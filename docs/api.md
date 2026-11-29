@@ -579,23 +579,14 @@ is never archived, and teaching failure preserves its input bootstrap draft.
 
 ## Shared word introduction (Mandarin)
 
-Mounted after authentication and maintenance controls. See
-[serving word content](word-content-serving.md#private-association-api) for the
-package-association mechanism and its separation from study progress.
-
-| Method | Route | Effect |
-| --- | --- | --- |
-| POST | `/api/words/:wordId/introduction/open` | Exact packageId; privately pin an eligible ready package without generation |
-| POST | `/api/words/:wordId/introduction/complete` | Exact packageId; private navigation marker only |
-
-Preparation uses the stored lexical word through the reserve workflow and never pins a package.
-Missing words return 404; unavailable/withdrawn sources return 409.
-Opening and completing accept only `{ "packageId": "..." }`.
-
-Review preparation is independent and requested after the first durable study
-commit. Opening a lesson does not wait for, trigger, or retry review.
-Automatic retries and operator recovery own failures; usable teaching and existing
-review fallback remain available.
+For requests that pass the preceding middleware, the legacy
+`POST /api/words/:wordId/introduction/open` and
+`POST /api/words/:wordId/introduction/complete` calls return
+`409 VOCABULARY_CUTOVER` before reaching the old package-association handlers.
+Current introductions use the [adaptive vocabulary session API](#adaptive-vocabulary);
+see [Introduction and warmup](implementation/vocabulary-ui.md#introduction-and-warmup)
+for the current flow and [private association records](word-content-serving.md#private-association-api)
+for the historical package behavior.
 
 ## Content quality
 

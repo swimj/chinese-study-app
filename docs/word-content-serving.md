@@ -67,7 +67,10 @@ The [service and routes](../server/word-content/routes.ts) keep private navigati
 separate from background preparation and the session's durable study commits.
 `learner_word_introduction_events` stores append-only opened/completed markers.
 
-Authenticated Mandarin endpoints:
+The Mandarin cutover fence returns `409 VOCABULARY_CUTOVER` before these
+legacy POST handlers can run. Use the
+[adaptive vocabulary session API](api.md#adaptive-vocabulary) for current study.
+For interpreting retained records, the earlier handlers accepted:
 
 - `POST /api/words/:wordId/introduction/open`, body `{ "packageId": "..." }`:
   privately associate the exact eligible prepared package, without generation.
