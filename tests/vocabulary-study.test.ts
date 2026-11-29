@@ -622,6 +622,30 @@ for(const timed of [false,true]) test(`${timed?'timed':'untimed'} Start serves o
   assert.equal(payload.snapshots['contrast/general'],undefined);
 }));
 
+for (const timed of [false, true]) test(`${timed ? 'timed' : 'untimed'} Start excludes a word whose only due skill is contrast`, () => owner(() => {
+  contrastContent(); // A usable two-choice cluster targeting a. Both members are learned.
+  db.prepare("UPDATE service_controls SET enabled=? WHERE control_key='timed_sessions'").run(Number(timed));
+  db.exec(`INSERT INTO learner_settings VALUES('alice','daily_new_word_limit','0','2026-01-01');
+    UPDATE learner_words SET mode='practice' WHERE word_id IN ('a','b')`);
+
+  const dayMs = 24 * 60 * 60 * 1000;
+  const yesterday = new Date(Date.now() - dayMs).toISOString();
+  const nextReview = new Date(Date.parse(yesterday) + 30 * dayMs).toISOString();
+  db.prepare(`UPDATE learner_word_schedules SET enabled=1, interval_hours=720, last_practised_at=?, next_eligible_at=?
+    WHERE learner_id='alice' AND word_id='a'`).run(yesterday, nextReview);
+  db.prepare(`INSERT INTO learner_owned_word_skill_state
+    (learner_id,word_id,skill_id,enabled,interval_hours,ease_factor,last_studied_at,next_due_at) VALUES
+    ('alice','a','recognition',1,720,2.5,?,?),
+    ('alice','a','contextual_selection',1,6,2.5,'2020-01-01T00:00:00.000Z','2020-01-01T06:00:00.000Z')`).run(yesterday, nextReview);
+  db.prepare(`UPDATE learner_word_schedules SET enabled=1, last_practised_at=NULL, next_eligible_at=NULL
+    WHERE learner_id='alice' AND word_id='b'`).run();
+
+  const view = startVocabularyStudy();
+  assert.deepEqual(view.session.context.words.map(word => word.wordId), ['b']);
+  assert.deepEqual(view.session.context.reviewOrder, [{kind:'word', id:'b'}]);
+  assert.equal(view.currentWordId, 'b');
+}));
+
 test('fresh diet enrollment admits only selected ready words, honors quota and records introduction preferences',()=>owner(()=>{
   db.prepare("INSERT INTO learner_settings VALUES('alice','daily_new_word_limit','1','2026-01-01'),('alice','stash_diet_split','0','2026-01-01')").run();
   db.prepare("UPDATE learner_settings SET value_json='\"mixed\"' WHERE setting_key='unstudied_admission_source'").run();
