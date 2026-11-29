@@ -1,4 +1,4 @@
-import { contrastEligible, isContrast, reviewContentUsable } from './review-content.ts';
+import { isContrast, reviewContentUsable } from './review-content.ts';
 import { isSenseContentReconciliationPending } from '../db/sense-content-reconciliation-state.ts';
 import { DEFAULT_TEACHING_SET } from '../db/teaching-sense-sets.ts';
 import type { VocabularySessionPayload } from '../../src/domain/vocabulary-session-payload.ts';
@@ -91,17 +91,17 @@ function solidifyPriming(wordId:string):VocabularyContent|null {
 function availableGeneral(wordId:string,mode:'solidify'|'practice'|'maintain'):VocabularyContent[] {
   const allowProduction=mode==='solidify'||!hasExplicitlyEmptyProductionScope(wordId);
   const allowFallback=allowProduction&&(mode==='solidify'||!isVocabularyProductionProxied(wordId));
-  let pool=listVocabularyExercises({wordId,mode}).filter((entry)=>eligible(entry)&&entry.kind==='exercise'&&entry.exerciseType!=='pure_cue'
+  let pool=listVocabularyExercises({wordId,mode}).filter((entry)=>entry.kind==='exercise'&&entry.exerciseType!=='pure_cue'&&!isContrast(entry)&&eligible(entry)
     // Scope repair retains old baseline identities. Only serve this learner's
     // selected baseline, rather than every migrated copy for the same word.
     &&(object(object(entry.body).source).kind!=='dictionary_baseline'
       ||entry.contentId===getDictionaryBaseline(wordId,entry.skill==='recognition'?'recognition':'production','general')?.contentId)
     &&(allowFallback||entry.skill!=='production'||!isVocabularyDefinitionFallback(entry))
-    &&(mode==='solidify'?!isContrast(entry)&&(entry.skill==='recognition'||entry.skill==='production')
-      :isContrast(entry)?contrastEligible(entry,wordId):entry.skill==='recognition'?skillEnabled(wordId,'recognition'):allowProduction&&skillEnabled(wordId,'production')));
+    &&(mode==='solidify'?(entry.skill==='recognition'||entry.skill==='production')
+      :entry.skill==='recognition'?skillEnabled(wordId,'recognition'):allowProduction&&skillEnabled(wordId,'production')));
   // Persisted baselines remain fallback material, even after a previous session
   // created them. They must not compete with eligible authored production.
-  if(pool.some((entry)=>entry.kind==='exercise'&&entry.skill==='production'&&!isContrast(entry)&&!isVocabularyDefinitionFallback(entry))) {
+  if(pool.some((entry)=>entry.kind==='exercise'&&entry.skill==='production'&&!isVocabularyDefinitionFallback(entry))) {
     pool=pool.filter((entry)=>entry.kind!=='exercise'||entry.skill!=='production'||!isVocabularyDefinitionFallback(entry));
   }
   // Recognition remains its own self-assessed objective and never supplies production coverage.
@@ -113,7 +113,7 @@ function availableGeneral(wordId:string,mode:'solidify'|'practice'|'maintain'):V
       data:{contentId:direct.contentId,reason:'no eligible curated current exercise',curated:false}});
     return direct?[direct]:[];
   }
-  if(!pool.some((entry)=>entry.kind==='exercise'&&entry.skill==='production'&&!isContrast(entry))) {
+  if(!pool.some((entry)=>entry.kind==='exercise'&&entry.skill==='production')) {
     const direct=allowFallback?baseline(wordId,'production','general',mode==='solidify'):null;if(direct)pool.push(direct);
   }
   if(recognize&&!pool.some((entry)=>entry.contentId===recognize.contentId))pool.push(recognize);

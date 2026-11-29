@@ -156,7 +156,7 @@ test('suppressed or unavailable objectives fall back to eligible recognition wit
   db.prepare("INSERT INTO learner_owned_word_skill_relevance VALUES('alice','a','production','suppressed')").run();
   reviewWord('b',96);skill('b','recognition',48);skill('b','contextual_selection',240);
   const plan=composeVocabularyStudy({now,teachingReady:()=>false,
-    isReviewContentUsable:(id,kind)=>kind==='recognition'||(id==='a'&&kind==='contextual_selection')});
+    isReviewContentUsable:(_id,kind)=>kind==='recognition'});
   assert.deepEqual(plan.reviewSelections,[{wordId:'a',skillId:'recognition'},{wordId:'b',skillId:'recognition'}]);
 }));
 
@@ -169,10 +169,12 @@ test('word recency guard blocks every review skill, and future or disabled objec
   assert.deepEqual(compose().reviewSelections,[]);
 }));
 
-test('contextual review participates in the same one-objective choice when usable',()=>owner(()=>{
-  reviewWord('a',48);skill('a','contextual_selection',96);
+test('due contrast neither admits a word nor outranks its other due skills',()=>owner(()=>{
+  reviewWord('contrast-only',12);skill('contrast-only','contextual_selection',240);
+  reviewWord('a',48);skill('a','contextual_selection',240);
+  reviewWord('b',12);skill('b','recognition',72);
   const plan=composeVocabularyStudy({now,teachingReady:()=>false,isReviewContentUsable:()=>true});
-  assert.deepEqual(plan.reviewSelections,[{wordId:'a',skillId:'contextual_selection'}]);
+  assert.deepEqual(plan.reviewSelections,[{wordId:'b',skillId:'recognition'},{wordId:'a',skillId:'production'}]);
 }));
 
 test('shared session cap redistributes capacity between review and Solidify lanes',()=>owner(()=>{
@@ -357,7 +359,7 @@ test('sparse due review skips content checks for the future population',async(t)
   const checked:string[]=[];
   for(let index=0;index<1000;index++) {
     const id=`sparse-${String(index).padStart(4,'0')}`;
-    reviewWord(id,index<3?48:12);skill(id,'contextual_selection',index<3?48:12);
+    reviewWord(id,index<3?48:12);skill(id,'recognition',index<3?48:12);
   }
   const started=performance.now();
   const plan=composeVocabularyStudy({now,teachingReady:()=>false,

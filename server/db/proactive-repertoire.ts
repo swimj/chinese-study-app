@@ -58,7 +58,7 @@ export function dueRepertoireWords(horizon: string, wordId?: string): string[] {
     if (existing) return existing;
     const ids = runWithLearnerId(learnerId, () => {
       const bound = timedReviewBound(getDailyStudyMinutes().minutes * 60_000);
-      const { reviewWords } = admitTimedReview(horizon, bound, (id, skill) => reviewContentUsable(id, skill, horizon));
+      const { reviewWords } = admitTimedReview(horizon, bound, reviewContentUsable);
       return new Set(reviewWords.map(word => word.wordId));
     });
     slices.set(learnerId, ids);

@@ -193,17 +193,20 @@ a newer external choice is preserved when an older session closes.
 
 Scheduling supplies candidates to bounded session composition. A due date does
 not promise exhaustive practice. Recognition has separate scheduling and does
-not provide production coverage. Contrast selection has its own assessment and
-schedule. Pure cues accept several words, have independent learner scheduling,
-and do not award word progress to every accepted member.
+not provide production coverage. For Practice and Maintain words, new sessions
+select either recognition or production. Contrast selection is paused.
+A session that already selected contrast can finish using its frozen choices
+and update the word's separate contrast schedule. Pure cues accept several
+words, have independent learner scheduling, and do not award word progress to
+every accepted member.
 
 For Practice and Maintain, the [pure-cue proxy policy](pure-cue-elicitation.md#production-coverage)
 also governs production admission. A word is **proxied** when active shared pure
 content accepts it and no active shared general word-specific production cue
 remains. Its production objective cannot enter through dictionary fallback,
 including a previously materialized baseline or an enriched fallback supplement.
-A usable private word-specific cue can still serve; recognition and contrast
-remain independently eligible. Adding active shared targeted content removes
+A usable private word-specific cue can still serve. Recognition remains
+independently eligible. Adding active shared targeted content removes
 proxy coverage. Teaching and Solidify requirements are unchanged.
 
 Proxy coverage derives from the shared repertoire, independently of pure-cue
@@ -219,7 +222,7 @@ explicit way to resume it. Existing content deactivation remains effective.
 Production suppression is learner-specific and stops individual-word production
 training in Practice and Maintain across dictionary baselines and authored cues.
 It expresses a judgment about the value of practising that skill for the word:
-even a good cue may not make the training useful. Recognition and contrast remain
+even a good cue may not make the training useful. Recognition remains
 independently eligible.
 Changing mode, requesting refresh, or improving content does not clear suppression.
 A suppressed word cannot qualify a pure cue for scheduling, but remains an accepted
@@ -231,7 +234,7 @@ An established empty effective sense set makes individual-word production inelig
 in Practice and Maintain, including dictionary fallback and authored exercises. A
 learner can take up a sense even when the shared defaults are explicitly empty.
 Unknown defaults retain legacy eligibility with explicit learner choices applied.
-Recognition, contrast, and pure cues have their own eligibility.
+Recognition and pure cues have their own eligibility.
 
 New teaching and Solidify practise both recognition and production, regardless of
 review skill enablement or suppression. Review settings are preserved for later
