@@ -4,7 +4,8 @@ import { requireLearnerId } from '../db/learner-context.ts';
 import { reviewUrgency, compareReviewCandidates } from '../db/review-policy.ts';
 import { canServeVocabularyReviewProduction } from './production-coverage.ts';
 
-export type VocabularyReviewSkill = 'recognition' | 'production' | 'contextual_selection';
+/** Word skills admitted to new review sessions. */
+export type VocabularyReviewSkill = 'recognition' | 'production';
 export type VocabularyReviewSelection = { wordId: string; skillId: VocabularyReviewSkill };
 /** A due objective that passed the SQL policy filters, before content-dependent checks. */
 export type VocabularyDueReviewObjective = VocabularyReviewSelection & {
@@ -33,7 +34,7 @@ export function readVocabularyDueReviewObjectives(now: string): VocabularyDueRev
       UNION ALL
       SELECT word_id, skill_id, interval_hours, last_studied_at, next_due_at, enabled, NULL
       FROM learner_owned_word_skill_state
-      WHERE learner_id = :learner AND review_due_at <= :now AND skill_id IN ('recognition', 'contextual_selection')
+      WHERE learner_id = :learner AND review_due_at <= :now AND skill_id = 'recognition'
     )
     SELECT s.*, w.mode FROM schedules s
     JOIN learner_words w ON w.word_id = s.word_id AND w.learner_id = :learner
@@ -61,7 +62,7 @@ export function readVocabularyDueReviewObjectives(now: string): VocabularyDueRev
 /** Content-dependent checks for one due objective, in the order selection has always applied them. */
 export function canUseVocabularyReviewObjective(objective: VocabularyDueReviewObjective,
   canUseSkill?: (wordId: string, skillId: VocabularyReviewSkill) => boolean): boolean {
-  if (canUseSkill ? !canUseSkill(objective.wordId, objective.skillId) : objective.skillId === 'contextual_selection') return false;
+  if (canUseSkill && !canUseSkill(objective.wordId, objective.skillId)) return false;
   return objective.skillId !== 'production' || canServeVocabularyReviewProduction(objective.wordId, objective.mode);
 }
 

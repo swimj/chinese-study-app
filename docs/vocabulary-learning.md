@@ -154,7 +154,7 @@ defaults to `[]`. A fresh nonempty inventory leaves unknown defaults for Decisio
 when needed. If Decisions selects no senses, its recommendation goes to operator review.
 
 `server/db/vocabulary-sense-eligibility.ts` supplies the shared empty-inventory
-check that excludes those words from new session admission, ordinary and pure-cue accepted answers, and contrast choices.
+check that excludes those words from new session admission and from ordinary and pure-cue accepted answers.
 It applies before capacity allocation and when retaining the session's content.
 Stash membership, learner scheduling and historical content are not deleted.
 Existing session payloads keep their pinned material. The learner interface has
@@ -190,9 +190,13 @@ defines its boundaries with suppression, recognition and Solidify.
 ## Learner state and composition
 
 `vocabulary-learners.ts` owns word modes, stash membership, dismissal, and separate
-scheduler records. Mode changes preserve schedules. Recognition and contextual
-selection retain their independent skill scheduling. Pure cues retain independent
-learner schedules. Learner reactions do not implicitly deactivate an exercise.
+scheduler records. Mode changes preserve schedules. Both timed and untimed Start
+read only recognition and production objectives when ranking review words. An
+overdue contrast schedule therefore contributes no review priority or pressing
+status. New general exercise pools exclude contrast cards. Sessions that already
+selected contrast use their frozen pool and apply the usual contrast schedule at
+closure. Pure cues retain independent learner schedules. Learner reactions do not
+implicitly deactivate an exercise.
 
 Practice/Maintain composition reads existing learner-owned production skill enablement and
 relevance records. At composition, production relevance `suppressed` excludes
@@ -200,8 +204,8 @@ individual-word production, including authored exercises, despite the legacy com
 `suppress_definition_production`. This is the intended skill-level meaning in
 the vocabulary runtime. Mode changes, refresh and content repair leave that flag
 intact. Pure-cue adoption and selection require at least one unsuppressed eligible
-member; other suppressed members remain accepted answers. Recognition and contrast
-use their own eligibility. The initial vocabulary UI and operator proposals do
+member; other suppressed members remain accepted answers. Recognition has its
+own eligibility. The initial vocabulary UI and operator proposals do
 not expose suppression or its reversal.
 
 New teaching and Solidify use fixed recognition and production directions, regardless

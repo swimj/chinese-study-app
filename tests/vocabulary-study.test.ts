@@ -559,15 +559,28 @@ test('return from wrap-up with no unstarted work finishes through ordinary Next'
   assert.equal(view.session.actions.filter(action=>action.kind==='response').length,1);
 }));
 
+const contrastPrompt='Choose the expression for this context.';
 function contrastContent(){return createVocabularyContent({contentId:'contrast',kind:'exercise',payloadVersion:1,
-  body:{prompt:'Choose the expression for this context.',choices:[{wordId:'a',hanzi:'甲'},{wordId:'b',hanzi:'乙'}],reveal:{correctWordId:'a',explanation:'The first expression fits.'}},
+  body:{prompt:contrastPrompt,choices:[{wordId:'a',hanzi:'甲'},{wordId:'b',hanzi:'乙'}],reveal:{correctWordId:'a',explanation:'The first expression fits.'}},
   exerciseType:'contrast',skill:'production',exerciseRole:'general',assessment:{responseMode:'word_choice',correctWordId:'a'},
   accessScope:'shared',availability:'active',originKind:'import',words:[{wordId:'a',relation:'target'},{wordId:'b',relation:'context'}],answers:[{wordId:'a',acceptedForms:['甲']}]},actor);}
 
-test('imported contrast uses selected identity and independent contextual schedule without production credit',()=>owner(()=>{
-  contrastContent();db.prepare("INSERT INTO learner_owned_word_skill_state(learner_id,word_id,skill_id,interval_hours,ease_factor,enabled,next_due_at,last_studied_at) VALUES('alice','a','contextual_selection',6,2.5,1,NULL,NULL)").run();
+// Reproduce the pool and snapshot frozen by a Start before the scheduling pause.
+function storeRetainedContrastSession(sessionId:string) {
+  const contrast=contrastContent();
+  assert.ok(contrast.kind==='exercise');
+  db.prepare("INSERT INTO learner_owned_word_skill_state(learner_id,word_id,skill_id,interval_hours,ease_factor,enabled,next_due_at,last_studied_at) VALUES('alice','a','contextual_selection',6,2.5,1,NULL,NULL)").run();
   db.prepare("UPDATE learner_words SET mode='practice' WHERE word_id='a'").run();
-  createVocabularySession({sessionId:'contrast-session',words:[{wordId:'a',mode:'practice',selectedSkill:'contextual_selection'}]});
+  const context:VocabularySessionInitialContext={sessionId,words:[{wordId:'a',mode:'practice',selectedSkill:'contextual_selection'}]};
+  const payload=composeVocabularySessionPayload(context);
+  payload.words.a.general.practice.push(contrast);
+  payload.snapshots['contrast/general']={contentId:contrast.contentId,contentVersion:contrast.version,kind:'contrast',role:'general',
+    body:{prompt:contrastPrompt,material:contrast.body},assessment:{acceptedAnswers:['甲'],criteria:contrast.assessment}};
+  createStoredSession({...context,payload});
+}
+
+test('retained contrast uses selected identity and independent contextual schedule without production credit',()=>owner(()=>{
+  storeRetainedContrastSession('contrast-session');
   const before=getVocabularyWordSchedule('a');let view=nextVocabularyExercise('contrast-session','next');
   assert.equal(view.currentEncounter?.snapshot.kind,'contrast');assert.equal(view.currentEncounter?.snapshot.body.prompt,'Choose the expression for this context.');
   // Even a raw string matching the expected form cannot override the selected word identity.
@@ -592,12 +605,21 @@ test('imported contrast uses selected identity and independent contextual schedu
   assert.equal(db.prepare("SELECT count(*) AS n FROM learner_state_effects WHERE kind='contextual_selection_outcome'").get()?.n,1);
 }));
 
-test('contrast choices require learned eligible cluster members and a due contextual objective',()=>owner(()=>{
-  contrastContent();db.prepare("UPDATE learner_words SET mode='practice' WHERE word_id='a'").run();
-  let view=startVocabularyStudy();assert.notEqual(view.session.context.words.find((word)=>word.wordId==='a')?.selectedSkill,'contextual_selection');
-  db.prepare("INSERT INTO learner_owned_word_skill_state(learner_id,word_id,skill_id,interval_hours,ease_factor,enabled,next_due_at,last_studied_at) VALUES('alice','a','contextual_selection',6,2.5,1,NULL,NULL)").run();
-  db.prepare("UPDATE learner_words SET mode='unstudied' WHERE word_id='b'").run();
-  view=startVocabularyStudy();assert.notEqual(view.session.context.words.find((word)=>word.wordId==='a')?.selectedSkill,'contextual_selection');
+for(const timed of [false,true]) test(`${timed?'timed':'untimed'} Start serves ordinary review for learned cluster members with due contrast`,()=>owner(()=>{
+  contrastContent();
+  db.prepare("UPDATE service_controls SET enabled=? WHERE control_key='timed_sessions'").run(Number(timed));
+  db.exec(`INSERT INTO learner_settings VALUES('alice','daily_new_word_limit','0','2026-01-01');
+    UPDATE learner_words SET mode='practice' WHERE word_id IN ('a','b');
+    UPDATE learner_word_schedules SET last_practised_at='2000-01-01T00:00:00.000Z',next_eligible_at=NULL WHERE word_id='a';
+    UPDATE learner_word_schedules SET enabled=0 WHERE word_id='b';
+    INSERT INTO learner_owned_word_skill_state(learner_id,word_id,skill_id,interval_hours,ease_factor,enabled)
+      VALUES('alice','a','contextual_selection',6,2.5,1)`);
+  const view=startVocabularyStudy();
+  assert.equal(view.session.context.words.find(word=>word.wordId==='a')?.selectedSkill,'production');
+  assert.equal(view.currentEncounter?.snapshot.kind,'production');
+  const payload=getVocabularySession(view.session.sessionId).context.payload!;
+  assert.equal(payload.words.a.general.practice.some(content=>content.contentId==='contrast'),false);
+  assert.equal(payload.snapshots['contrast/general'],undefined);
 }));
 
 test('fresh diet enrollment admits only selected ready words, honors quota and records introduction preferences',()=>owner(()=>{
@@ -1097,14 +1119,15 @@ for (const mode of ['practice', 'maintain'] as const) test(`${mode} with explici
   assert.equal(nextVocabularyExercise(before.sessionId,'next').currentEncounter?.snapshot.contentId,fallback?.contentId);
 }));
 
-test('recognition and contrast do not displace a Practice production fallback',()=>owner(()=>{
-  db.prepare("UPDATE learner_words SET mode='practice' WHERE word_id='a'").run();
+for(const mode of ['practice','maintain'] as const) test(`contrast does not displace a ${mode} production fallback`,()=>owner(()=>{
+  db.prepare("UPDATE learner_words SET mode=? WHERE word_id='a'").run(mode);
   contrastContent();
+  if(mode==='maintain')db.prepare("INSERT INTO content_mode_suitability VALUES('contrast','maintain','curated',1)").run();
   for(const id of ['general-1','general-2'])db.prepare("INSERT INTO learner_content_deactivations VALUES('alice',?,'2026-10-28T00:00:00.000Z')").run(id);
   db.prepare("INSERT INTO learner_owned_word_skill_state(learner_id,word_id,skill_id,interval_hours,ease_factor,enabled,next_due_at,last_studied_at) VALUES('alice','a','contextual_selection',6,2.5,1,NULL,NULL)").run();
-  const session=createVocabularySession({sessionId:'independent-objectives',words:[{wordId:'a',mode:'practice',selectedSkill:'production'}]});
-  const pool=session.context.payload!.words.a.general.practice;
-  assert.ok(pool.some(content=>content.contentId==='contrast'));
+  const session=createVocabularySession({sessionId:'independent-objectives',words:[{wordId:'a',mode,selectedSkill:'production'}]});
+  const pool=session.context.payload!.words.a.general[mode];
+  assert.ok(pool.every(content=>content.contentId!=='contrast'));
   assert.ok(pool.some(content=>content.skill==='recognition'));
   assert.equal(nextVocabularyExercise(session.sessionId,'next').currentEncounter?.snapshot.contentId,'vocabulary:baseline:v1:shared:production:general:a');
 }));
@@ -1301,10 +1324,7 @@ test('pure cues with an empty-inventory answer stop fresh admission without chan
 }));
 
 test('contrast choices with empty inventories cannot enter a fresh session but retained contrasts remain usable',()=>owner(()=>{
-  contrastContent();
-  db.prepare("INSERT INTO learner_owned_word_skill_state(learner_id,word_id,skill_id,interval_hours,ease_factor,enabled,next_due_at,last_studied_at) VALUES('alice','a','contextual_selection',6,2.5,1,NULL,NULL)").run();
-  db.prepare("UPDATE learner_words SET mode='practice' WHERE word_id='a'").run();
-  createVocabularySession({sessionId:'retained-contrast',words:[{wordId:'a',mode:'practice',selectedSkill:'contextual_selection'}]});
+  storeRetainedContrastSession('retained-contrast');
   makeInventoryEmpty('b');
   const fresh=startVocabularyStudy();
   assert.equal(fresh.session.context.words.some(word=>word.selectedSkill==='contextual_selection'),false);

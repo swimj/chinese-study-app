@@ -131,6 +131,9 @@ test('review words and fragile cues share one urgency ranking; items overdue by 
   // Urgency is time since study over the 24-hour interval.
   const studied = (id: string, hours: number) => db.prepare(`UPDATE learner_word_schedules SET last_practised_at=? WHERE word_id=?`).run(at(-hours), id);
   studied('w0000', 52); studied('w0001', 48); studied('w0003', 40);
+  // Paused contrast must neither lift w0003 in the ranking nor mark it pressing.
+  db.prepare(`INSERT INTO learner_owned_word_skill_state(learner_id,word_id,skill_id,enabled,interval_hours,last_studied_at,next_due_at,ease_factor)
+    VALUES ('alice','w0003','contextual_selection',1,24,?,NULL,2.5)`).run(at(-240));
   // An objective with no study history ranks first but is not overdue; w0002's studied objective is 1.25.
   db.prepare(`UPDATE learner_word_schedules SET last_practised_at=NULL WHERE word_id='w0002'`).run();
   db.prepare(`INSERT INTO learner_owned_word_skill_state(learner_id,word_id,skill_id,enabled,interval_hours,last_studied_at,next_due_at,ease_factor)

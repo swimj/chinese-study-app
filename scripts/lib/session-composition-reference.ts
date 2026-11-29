@@ -17,7 +17,7 @@ import type { VocabularyDueReviewObjective, VocabularyReviewSkill } from '../../
  */
 export function referenceDueReviewObjectives(now: string): VocabularyDueReviewObjective[] {
   const learnerId = requireLearnerId();
-  // The pre-index query, verbatim apart from where the production facts live.
+  // Use the full-scan query with the current set of schedulable skills.
   const columns = hasScheduleColumns(getDb(), 'learner_word_schedules');
   const production = columns
     ? `s.interval_hours AS interval_hours, s.last_practised_at AS last_studied_at, s.next_eligible_at AS next_due_at,
@@ -32,7 +32,7 @@ export function referenceDueReviewObjectives(now: string): VocabularyDueReviewOb
       FROM learner_word_schedules s WHERE s.learner_id = ?
       UNION ALL
       SELECT word_id, skill_id, interval_hours, last_studied_at, next_due_at, enabled, NULL
-      FROM learner_owned_word_skill_state WHERE learner_id = ? AND skill_id IN ('recognition', 'contextual_selection')
+      FROM learner_owned_word_skill_state WHERE learner_id = ? AND skill_id = 'recognition'
     )
     SELECT s.*, w.mode FROM schedules s
     JOIN learner_words w ON w.word_id = s.word_id AND w.learner_id = ?
