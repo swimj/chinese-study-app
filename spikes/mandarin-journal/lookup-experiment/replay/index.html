@@ -4,6 +4,7 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reader lookup comparison</title>
+<link rel="stylesheet" href="decision-view.css">
 <style>
 :root {color-scheme:light; font: 105%/1.5 "DM Sans",system-ui,sans-serif; color:#2d3840; background:#f8f6ef}
 * {box-sizing:border-box} body {max-width:90rem;margin:5vh auto;padding:0 1.3rem 2rem}
@@ -24,19 +25,60 @@ summary {cursor:pointer} #reveal {accent-color:#3c7664}
 </style>
 <main>
 <h1>Reader lookup comparison</h1>
-<nav class="modes" aria-label="Comparisons"><a id="lookup-mode" href="index.html">Lookup answers</a><a id="sense-mode" href="index.html?senses">Sense selection</a></nav>
+<nav class="modes" aria-label="Comparisons"><a id="lookup-mode" href="index.html">Lookup answers</a><a id="sense-mode" href="index.html?senses">Sense selection</a><a id="decision-mode" href="index.html?decisions">Decision eval</a></nav>
+<div id="answer-replay">
 <nav aria-label="Passages"><label for="cases">Passage</label><select id="cases"></select><button id="next">Next</button></nav>
 <p id="passage" lang="zh-Hans"></p>
 <div class="actions"><button id="replay">Replay measured wait</button><button id="now">Show answers now</button><label><input type="checkbox" id="reveal"> Reveal models</label></div>
 <section id="cards" aria-label="Lookup answers" aria-live="polite"></section>
 <details id="criteria"><summary>What this passage tests</summary><p id="intent"></p><small>Dictionary entries from <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict">CC-CEDICT, published by MDBG</a>, under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Pronunciations are rendered with tone marks.</small></details>
+</div>
+<div id="decision-replay" hidden>
+<p id="decision-message" role="status">Loading decision results…</p>
+<div id="decision-results" hidden>
+<div class="decision-controls">
+  <label>Question
+    <select id="decision-question">
+      <option value="unit">Lexical unit</option>
+      <option value="sense">Catalog sense</option>
+    </select>
+  </label>
+  <label>Confidence cutoff
+    <select id="decision-threshold"></select>
+  </label>
+</div>
+<details id="decision-overview" open>
+  <summary>Model results</summary>
+  <p class="muted" id="decision-metrics"></p>
+  <ul id="decision-summary" class="decision-grid"></ul>
+</details>
+<section id="decision-inspector" aria-labelledby="decision-inspector-heading">
+  <h2 id="decision-inspector-heading">Inspect a passage</h2>
+  <div class="decision-controls">
+    <label>Passage <select id="decision-case"></select></label>
+    <label>Model <select id="decision-model"></select></label>
+  </div>
+  <p id="decision-context" lang="zh-Hans"></p>
+  <dl id="decision-expected"></dl>
+  <details id="decision-evidence">
+    <summary>Catalog choices and label rationale</summary>
+    <ul id="decision-options"></ul>
+    <p id="decision-rationale"></p>
+    <p id="decision-provenance" class="muted"></p>
+  </details>
+  <div id="decision-repeats"></div>
+</section>
+</div>
+</div>
 </main>
 <script src="results.js"></script>
 <script src="senses.js"></script>
 <script src="comparison.js"></script>
 <script>
+const params = new URLSearchParams(location.search);
+if (!params.has('decisions')) {
 const get = id => document.getElementById(id);
-const senseMode = new URLSearchParams(location.search).has('senses');
+const senseMode = params.has('senses');
 const additions = comparisonTrials[senseMode ? 'selector' : 'lookup'];
 const trials = (senseMode ? senseTrials : lookupTrials).map(c => ({
   ...c, results: [...c.results.map(r => ({ ...r, reference: true })), ...additions[c.id]],
@@ -120,5 +162,7 @@ get('replay').onclick=()=>{
   timers=current().results.map((r,i)=>setTimeout(()=>{visible.add(i);cards();},r.ms)); cards();
 };
 reset();
+}
 </script>
+<script src="decision-view.js"></script>
 </html>

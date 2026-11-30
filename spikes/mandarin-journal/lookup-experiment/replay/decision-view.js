@@ -1,0 +1,216 @@
+(() => {
+  if (!new URLSearchParams(location.search).has('decisions')) return;
+
+  const get = id => document.getElementById(id);
+  get('answer-replay').hidden = true;
+  get('decision-replay').hidden = false;
+  get('decision-mode').setAttribute('aria-current', 'page');
+  document.querySelector('h1').textContent = document.title = 'Reader lookup decision eval';
+
+  // Only the decision view needs the export. A classic script also works from file://.
+  const dataScript = document.createElement('script');
+  dataScript.src = 'decisions.js';
+  dataScript.onload = () => {
+    const data = window.DECISION_EVAL;
+    if (!data) showMessage('Decision results are unavailable. Check the replay export.');
+    else if (!data.cases.length) showMessage('The replay export contains no decision cases.');
+    else renderDecisionReplay(data);
+  };
+  dataScript.onerror = () => showMessage('Decision results are unavailable. Generate replay/decisions.js to load them here.');
+  document.head.append(dataScript);
+
+  function showMessage(message) {
+    get('decision-message').textContent = message;
+  }
+
+  function element(tag, value, className) {
+    const node = document.createElement(tag);
+    if (value !== undefined) node.textContent = value;
+    if (className) node.className = className;
+    return node;
+  }
+
+  function fact(label, value) {
+    const node = element('div');
+    node.append(element('dt', label), element('dd', value));
+    return node;
+  }
+
+  const duration = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+  const percent = new Intl.NumberFormat(undefined, { style: 'percent', maximumFractionDigits: 1 });
+  const dollars = new Intl.NumberFormat('en-US', {
+    style: 'currency', currency: 'USD', minimumFractionDigits: 2, maximumFractionDigits: 8,
+  });
+  const probability = new Intl.NumberFormat(undefined, { style: 'percent', maximumSignificantDigits: 6 });
+  const isCorrect = row => !row.error && row.prediction === row.gold;
+
+  function formatProbability(value) {
+    return value == null ? 'Unavailable' : probability.format(value);
+  }
+
+  function formatRatio(numerator, denominator) {
+    return denominator ? percent.format(numerator / denominator) + ' (' + numerator + '/' + denominator + ')' : '—';
+  }
+
+  function labelFor(value, question, fixture) {
+    if (value == null) return 'Unavailable';
+    if (question === 'unit') return value === 'yes' ? 'Yes' : 'No';
+    if (value === 'none') return 'No matching sense';
+    return fixture.options.find(option => option.id === value)?.label ?? value;
+  }
+
+  function renderDecisionReplay({ cases, rows, thresholds }) {
+    const casesById = new Map(cases.map(fixture => [fixture.id, fixture]));
+    const models = [...new Set(rows.map(row => row.model))];
+    const question = get('decision-question');
+    const threshold = get('decision-threshold');
+    const passage = get('decision-case');
+    const model = get('decision-model');
+
+    threshold.add(new Option('No cutoff', ''));
+    for (const cutoff of thresholds) threshold.add(new Option(formatProbability(cutoff), cutoff));
+    for (const fixture of cases) passage.add(new Option(fixture.span + ' · ' + fixture.id, fixture.id));
+    model.add(new Option('All models', ''));
+    for (const name of models) model.add(new Option(name, name));
+
+    const cutoff = () => threshold.value === '' ? null : Number(threshold.value);
+    const accepts = row => {
+      if (row.error || row.prediction === null) return false;
+      const positive = row.question === 'unit' ? row.prediction === 'yes'
+        : casesById.get(row.caseId).options.some(option => option.id === row.prediction);
+      const minimum = cutoff();
+      return positive && (minimum === null || (row.confidence != null && row.confidence >= minimum));
+    };
+
+    function renderSummary() {
+      const acceptLabel = question.value === 'unit' ? 'a Yes prediction' : 'a catalog sense prediction';
+      get('decision-metrics').textContent =
+        'An accepted trial has ' + acceptLabel + ' and meets the chosen cutoff. ' +
+        'Coverage uses all trials. Precision uses accepted trials. ' +
+        'Accuracy and median time use all trials. At a numeric cutoff, a missing probability cannot qualify.';
+      const cards = [];
+      for (const name of models) {
+        const trials = rows.filter(row => row.model === name && row.question === question.value);
+        if (!trials.length) continue;
+        const card = element('li', undefined, 'decision-card');
+        const outcomes = element('dl');
+        const accepted = trials.filter(accepts);
+        const latencies = trials.map(row => row.latencyMs).sort((a, b) => a - b);
+        const median = (latencies[Math.floor((latencies.length - 1) / 2)] +
+                        latencies[Math.floor(latencies.length / 2)]) / 2;
+        const priced = trials.filter(row => row.costUsd != null);
+        const total = priced.reduce((sum, row) => sum + row.costUsd, 0);
+        const cost = priced.length ? dollars.format(total) : 'Unavailable';
+        outcomes.append(
+          fact('Accuracy', formatRatio(trials.filter(isCorrect).length, trials.length)),
+          fact('Coverage', formatRatio(accepted.length, trials.length)),
+          fact('Precision', formatRatio(accepted.filter(isCorrect).length, accepted.length)),
+          fact('Median time', duration.format(median) + ' ms'),
+          fact('Reported cost', priced.length && priced.length < trials.length
+            ? cost + ' (' + priced.length + '/' + trials.length + ' priced)' : cost),
+          fact('Errors', trials.filter(row => row.error).length),
+        );
+        card.append(element('h3', name), outcomes);
+        cards.push(card);
+      }
+      if (!cards.length) cards.push(element('li', 'No trials for this question.'));
+      get('decision-summary').replaceChildren(...cards);
+    }
+
+    function trialCard(row, fixture) {
+      const card = element('li', undefined, 'decision-card');
+      const decision = labelFor(row.prediction, row.question, fixture);
+      const status = row.error ? 'Error' : isCorrect(row) ? 'Correct' : 'Incorrect';
+      const statusClass = isCorrect(row) ? 'decision-correct' : 'decision-incorrect';
+      const outcome = element('p');
+      outcome.append(element('strong', status, statusClass));
+      if (!row.error) {
+        outcome.append(' · ' + decision);
+        if (row.question === 'sense' && row.prediction !== 'none' && row.prediction !== null) {
+          outcome.append(' (', element('code', row.prediction), ')');
+        }
+      }
+      const data = element('dl');
+      data.append(
+        fact('Confidence', formatProbability(row.confidence)),
+        fact('Elapsed time', duration.format(row.latencyMs) + ' ms'),
+        fact('Reported cost', row.costUsd == null ? 'Unavailable' : dollars.format(row.costUsd)),
+        fact('Accepted', accepts(row) ? 'Yes' : 'No'),
+      );
+      card.append(element('h4', 'Repeat ' + row.repeat), outcome, data);
+      if (row.error) card.append(element('p', row.error, 'muted'));
+      const probabilities = element('details');
+      probabilities.append(element('summary', 'Option probabilities'));
+      if (row.probabilities) {
+        const list = element('ul');
+        const choices = row.question === 'unit' ? ['yes', 'no'] : [...fixture.options.map(option => option.id), 'none'];
+        for (const choice of choices) {
+          const item = element('li');
+          item.append(labelFor(choice, row.question, fixture));
+          if (row.question === 'sense' && choice !== 'none') item.append(' (', element('code', choice), ')');
+          item.append(' · ' + formatProbability(row.probabilities[choice]));
+          list.append(item);
+        }
+        probabilities.append(list);
+      } else {
+        probabilities.append(element('p', 'Unavailable for this trial.', 'muted'));
+      }
+      card.append(probabilities);
+      return card;
+    }
+
+    function renderTrials() {
+      const fixture = casesById.get(passage.value);
+      const visibleModels = model.value ? [model.value] : models;
+      const groups = [];
+      for (const name of visibleModels) {
+        const trials = rows.filter(row => row.caseId === fixture.id && row.model === name && row.question === question.value);
+        if (!trials.length) continue;
+        const group = element('div');
+        const cards = element('ul', undefined, 'decision-grid decision-repeat');
+        cards.append(...trials.sort((a, b) => a.repeat - b.repeat).map(row => trialCard(row, fixture)));
+        group.append(element('h3', name), cards);
+        groups.push(group);
+      }
+      if (!groups.length) groups.push(element('p', 'No trials for this selection.'));
+      get('decision-repeats').replaceChildren(...groups);
+    }
+
+    function renderPassage() {
+      const fixture = casesById.get(passage.value);
+      const end = fixture.start + fixture.span.length;
+      get('decision-context').replaceChildren(
+        fixture.context.slice(0, fixture.start),
+        element('mark', fixture.context.slice(fixture.start, end)),
+        fixture.context.slice(end),
+      );
+      const sense = fact('Expected catalog sense', labelFor(fixture.senseGold ?? 'none', 'sense', fixture));
+      if (fixture.senseGold !== null) sense.lastChild.append(' (', element('code', fixture.senseGold), ')');
+      get('decision-expected').replaceChildren(fact('Expected lexical unit', fixture.unitGold ? 'Yes' : 'No'), sense);
+      const options = fixture.options.map(option => {
+        const item = element('li', option.label + ' (');
+        item.append(element('code', option.id), ')');
+        return item;
+      });
+      if (!options.length) options.push(element('li', 'No catalog choices supplied.'));
+      get('decision-options').replaceChildren(...options);
+      get('decision-rationale').textContent = fixture.rationale;
+      get('decision-provenance').textContent = fixture.provenance;
+      renderTrials();
+    }
+
+    function renderQuestion() {
+      renderSummary();
+      renderTrials();
+    }
+
+    question.onchange = renderQuestion;
+    threshold.onchange = renderQuestion;
+    passage.onchange = renderPassage;
+    model.onchange = renderTrials;
+    renderSummary();
+    renderPassage();
+    get('decision-message').hidden = true;
+    get('decision-results').hidden = false;
+  }
+})();
