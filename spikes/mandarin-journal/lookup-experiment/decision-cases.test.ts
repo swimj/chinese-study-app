@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { loadDictionary, lookupLocal } from '../reader-dictionary.ts';
+import { createLookupService } from '../reader-lookup-service.ts';
 import { decisionCases, type DecisionCase } from './decision-cases.ts';
 import { senseCases } from './sense-cases.ts';
 
@@ -81,13 +81,18 @@ test('matched singleton cases preserve the form and candidate while the passage 
   }
 });
 
-test('frozen sample dictionary admits two targeted singleton misses to the current instant path', () => {
-  const dictionary = loadDictionary(fileURLToPath(new URL('./reader-dictionary.sample.u8', import.meta.url)));
+test('taps on two targeted misses and their controls reach the singleton catalog route with the frozen dictionary', async () => {
+  const dictionaryPath = fileURLToPath(new URL('./reader-dictionary.sample.u8', import.meta.url));
   for (const id of ['only-screwdriver-tool', 'only-screwdriver-drink', 'only-ticket-fit', 'only-ticket-cross-boundary']) {
     const item = decisionCase(id);
-    const local = lookupLocal(dictionary, { kind: 'selection', ...item.occurrence });
-    assert.equal(local.reason, 'single-reading-and-gloss', id);
+    const service = createLookupService({ dictionaryPath, selectorEnabled: false, contextEnabled: false,
+      catalogSnapshot: () => ({ hash: id, forms: decisionCases.map(form),
+        sensesFor: spelling => spelling === form(item) ? item.candidates : [] }),
+    });
+    const { text, start } = item.occurrence;
+    const local = await service.lookup({ kind: 'tap', text, start, end: start + 1 });
+    assert.equal(local.route, 'catalog', id);
     assert.equal(local.answer?.span, form(item), id);
-    assert.deepEqual(local.occurrence, item.occurrence, id);
+    assert.equal(local.evidence.selectedSenseId, item.candidates[0].senseId, id);
   }
 });

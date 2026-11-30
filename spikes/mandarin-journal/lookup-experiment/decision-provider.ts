@@ -8,7 +8,7 @@ export const decisionArms = {
   'd1-ultra': { model: 'liquid/d1-ultra' },
   'drex-max': { model: 'nace-ai/drex-max' },
   'mercury-decide': { model: 'inception/mercury-decide' },
-  'pplx-decider': { model: 'perplexity/pplx-decider-v1.3:free' },
+  'pplx-decider-v1.3-free': { model: 'perplexity/pplx-decider-v1.3:free' },
   'pplx-decider-v1.2': { model: 'perplexity/pplx-decider-v1.2' },
   'luna-low': { model: 'openai/gpt-6-luna', effort: 'low' },
   'sol-low': { model: 'openai/gpt-6.2-sol', effort: 'low' },
@@ -69,16 +69,15 @@ function readNativeAnswer(raw: unknown, ids: string[], binary: boolean): Answer 
   }
   if (binary || answer.type !== 'choice' || !ids.includes(answer.choice)) throw new Error('Unexpected native choice');
   const scores = answer.probabilities;
-  if (scores) {
-    if (Object.keys(scores).length !== ids.length || !ids.every(id => Object.hasOwn(scores, id))) {
-      throw new Error('Incomplete native probability distribution');
-    }
-    if (Math.abs(Object.values(scores).reduce((sum, p) => sum + p, 0) - 1) > 0.002 ||
-        scores[answer.choice] < Math.max(...Object.values(scores))) {
-      throw new Error('Inconsistent native probability distribution');
-    }
+  if (!scores) throw new Error('Missing native option probabilities');
+  if (Object.keys(scores).length !== ids.length || !ids.every(id => Object.hasOwn(scores, id))) {
+    throw new Error('Incomplete native probability distribution');
   }
-  return { selectedId: answer.choice, probabilities: scores ?? null, confidence: scores?.[answer.choice] ?? null, providerConfidence };
+  if (Math.abs(Object.values(scores).reduce((sum, p) => sum + p, 0) - 1) > 0.002 ||
+      scores[answer.choice] < Math.max(...Object.values(scores))) {
+    throw new Error('Inconsistent native probability distribution');
+  }
+  return { selectedId: answer.choice, probabilities: scores, confidence: scores[answer.choice], providerConfidence };
 }
 
 async function runChat(arm: OpenRouterArm, question: string, criteria: Record<string, string>, state: DecisionState) {

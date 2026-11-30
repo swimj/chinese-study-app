@@ -47,7 +47,7 @@ test('native binary returns P(yes) and P(no) and handles ties conservatively', a
   for (const [yes, expected] of [[0.98, 'yes'], [0.5, 'no'], [0, 'no']] as const) {
     const http = fixture(t, { answers: { selection: { type: 'noul', noul: yes } } });
     const input = { ...state, candidate: 'hái · still' };
-    const row = await runDecision('pplx-decider', 'Does this label fit?', binary, input);
+    const row = await runDecision('pplx-decider-v1.3-free', 'Does this label fit?', binary, input);
     assert.deepEqual(row.request, { model: 'perplexity/pplx-decider-v1.3:free', state: input,
       questions: { selection: { type: 'noul', instructions: 'Does this label fit?', criteria: { true: 'Yes', false: 'No' } } } });
     assert.equal(row.selectedId, expected);
@@ -83,7 +83,7 @@ test('an enum baseline uses the existing router effort, schema, options and occu
   assert.deepEqual(JSON.parse(body.messages[1].content), { state, criteria: Object.fromEntries(choice.map(o => [o.id, o.label])) });
 });
 
-test('malformed native scores are failures with measured cost, and absent scores remain unknown', async t => {
+test('malformed or absent native scores are failures with any measured cost', async t => {
   for (const probabilities of [{ A: 1 }, { A: 0.8, B: 0.3, C: 0 }, { A: 0.5, B: 0.7, C: -0.2 }, { A: 0.2, B: 0.7, C: 0.1 }]) {
     const http = fixture(t, { answers: { selection: { type: 'choice', choice: 'A', probabilities } }, usage: { cost: 0.003 } });
     const row = await runDecision('drex-max', question, choice, state);
@@ -95,7 +95,8 @@ test('malformed native scores are failures with measured cost, and absent scores
   }
   fixture(t, { answers: { selection: { type: 'choice', choice: 'C' } } });
   const row = await runDecision('drex-max', question, choice, state);
-  assert.equal(row.selectedId, 'C');
+  assert.equal(row.selectedId, null);
+  assert.equal(row.error, 'Missing native option probabilities');
   assert.equal(row.probabilities, null);
   assert.equal(row.confidence, null);
   assert.equal(row.costUsd, null);

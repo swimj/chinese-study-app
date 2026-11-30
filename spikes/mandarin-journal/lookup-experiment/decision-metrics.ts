@@ -1,0 +1,75 @@
+import { exportDecisions, thresholds, type ReplayDecision } from './export-decisions.ts';
+
+function quantile(values: number[], p: number) {
+  return values.toSorted((a, b) => a - b)[Math.ceil(p * values.length) - 1];
+}
+
+function positive(row: ReplayDecision, threshold: number | null) {
+  return !row.error && row.prediction !== null && row.prediction !== (row.question === 'unit' ? 'no' : 'none') &&
+    (threshold === null || (row.confidence !== null && row.confidence >= threshold));
+}
+
+function fraction(n: number, d: number) { return d ? (100 * n / d).toFixed(1) : '—'; }
+
+function precisionCoverage(accepted: number, correct: number, total: number) {
+  return fraction(correct, accepted) + ' / ' + fraction(accepted, total);
+}
+
+export function questionMetrics(rows: ReplayDecision[], threshold: number | null) {
+  const accepted = rows.filter(r => positive(r, threshold));
+  const hits = accepted.filter(r => r.prediction === r.gold).length;
+  const priced = rows.filter(r => r.costUsd !== null);
+  return { total: rows.length, correct: rows.filter(r => !r.error && r.prediction === r.gold).length,
+    accepted: accepted.length, hits, p50: quantile(rows.map(r => r.latencyMs), .50),
+    p90: quantile(rows.map(r => r.latencyMs), .90), unpriced: rows.length - priced.length,
+    cost: priced.length ? priced.reduce((sum, r) => sum + r.costUsd!, 0) : null };
+}
+
+export function jointMetrics(rows: ReplayDecision[], threshold: number | null) {
+  const units = rows.filter(r => r.question === 'unit');
+  const senseByKey = new Map(rows.filter(r => r.question === 'sense').map(r => [[r.caseId, r.repeat].join('/'), r]));
+  let accepted = 0, hits = 0;
+  const times: number[] = [];
+  for (const u of units) {
+    const s = senseByKey.get([u.caseId, u.repeat].join('/'));
+    if (!s || u.model !== s.model) throw new Error('Unpaired trial');
+    if (positive(u, threshold) && positive(s, threshold)) {
+      accepted++;
+      if (u.prediction === u.gold && s.prediction === s.gold) hits++;
+      times.push(u.latencyMs + s.latencyMs);
+    }
+  }
+  return { total: units.length, accepted, hits, p50: quantile(times, .50), p90: quantile(times, .9) };
+}
+
+if (import.meta.main) {
+  const paths = process.argv.slice(2);
+  if (!paths.length) throw new Error('Usage: decision-metrics.ts ARM.jsonl [ARM.jsonl ...]');
+  const { rows } = exportDecisions(paths);
+  const models = [...new Set(rows.map(r => r.model))];
+  for (const model of models) {
+    const panel = rows.filter(r => r.model === model);
+    const hasScores = panel.some(r => r.confidence !== null);
+    for (const question of ['unit', 'sense'] as const) {
+      const q = panel.filter(r => r.question === question);
+      const m = questionMetrics(q, null);
+      const points = [null, ...thresholds].map(t => {
+        const p = questionMetrics(q, t);
+        return t !== null && !hasScores ? '—' : precisionCoverage(p.accepted, p.hits, p.total);
+      });
+      const cost = (m.cost?.toFixed(6) ?? 'unknown') + (m.cost !== null && m.unpriced ? ` + ${m.unpriced} unpriced` : '');
+      console.log('|', [model, question, m.correct + '/' + m.total, ...points,
+        m.p50 + ' / ' + m.p90, cost].join(' | '), '|');
+    }
+  }
+  console.log('\nJoint catalog acceptance (precision / coverage; accepted-lookups p50 / p90 ms)');
+  for (const model of models) {
+    const panel = rows.filter(r => r.model === model);
+    for (const t of [null, ...thresholds]) {
+      if (t !== null && panel.every(r => r.confidence === null)) continue;
+      const m = jointMetrics(panel, t);
+      console.log(model, t ?? 'all', precisionCoverage(m.accepted, m.hits, m.total),
+        `(${m.hits}/${m.accepted} correct, ${m.total} lookups; ${m.p50 ?? '—'} / ${m.p90 ?? '—'} ms)`);
+    }
+  }
+}
