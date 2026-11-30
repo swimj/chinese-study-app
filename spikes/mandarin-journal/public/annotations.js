@@ -88,7 +88,7 @@ function clamp(value, lo, hi) {
   return Math.max(lo, Math.min(value, hi));
 }
 
-export function createAnnotations({ submit, getState, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup }) {
+export function createAnnotations({ submit, getState, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup, setBookmark }) {
   const toolbar = element('div', 'an-quote-action');
   toolbar.hidden = true;
   toolbar.setAttribute('role', 'group');
@@ -118,7 +118,8 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   const compose = button('an-compose', 'Ask');
   const withNote = button('an-with-note', 'Add note');
   const inspect = button('an-inspect', 'Look up');
-  quickActions.append(capture, withNote, compose, inspect);
+  const bookmark = button('an-set-bookmark', 'Set bookmark here');
+  quickActions.append(capture, withNote, compose, inspect, bookmark);
   toolbar.append(dictionary, quickActions);
   const confirmation = element('span', 'an-confirmation');
   confirmation.setAttribute('role', 'status');
@@ -199,6 +200,9 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     capture.textContent = saved ? 'Saved' : 'Save';
     withNote.textContent = saved ? 'Add note' : 'Save with note';
     capture.disabled = Boolean(saved) || !canSubmit();
+    bookmark.hidden = candidate?.surface !== 'read' ||
+      (Boolean(lookup) && getState().reading.positions[candidate.ownerId] === candidate.startId);
+    bookmark.disabled = !canSubmit();
   }
 
   function updateButtons() {
@@ -714,14 +718,14 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   withNote.onclick = () => openCandidate('capture');
   appendNote.onclick = () => show(current.anchor, current.id, current.trigger, 'capture');
   discuss.onclick = () => show(current.anchor, current.id, current.trigger, 'ask');
-  capture.onclick = async () => {
-    if (!candidate || capture.disabled) return;
+  async function confirmPassageAction(action, message) {
+    if (!candidate) return;
     const anchor = candidate;
     const activeLookup = lookup;
     const target = lookupTrigger || startBlock(anchor)?.parentElement;
     const rect = toolbar.getBoundingClientRect();
     const keyboard = toolbar.contains(document.activeElement);
-    if (!await submit({ type: 'captureReading', anchor })) return;
+    if (!await action(anchor)) return;
     if (!candidate || lookup !== activeLookup || anchorKey(candidate) !== anchorKey(anchor)) return;
     window.getSelection()?.removeAllRanges();
     clearCandidate();
@@ -729,9 +733,11 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     clearTimeout(confirmationTimer);
     confirmation.style.left = rect.left + 'px';
     confirmation.style.top = rect.top + 'px';
-    confirmation.textContent = 'Saved';
+    confirmation.textContent = message;
     confirmationTimer = setTimeout(() => { confirmation.textContent = ''; }, 1100);
-  };
+  }
+  capture.onclick = () => confirmPassageAction(anchor => submit({ type: 'captureReading', anchor }), 'Saved');
+  bookmark.onclick = () => confirmPassageAction(anchor => setBookmark(anchor.ownerId, anchor.startId), 'Bookmark set');
   dismiss.onclick = () => close(true);
   panel.onpointerenter = () => clearTimeout(hoverTimer);
   panel.onpointerleave = releasePreview;

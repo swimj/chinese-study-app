@@ -1,8 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildScrapbook, libraryReadings, wallOffers } from './public/scrapbook.js';
-import { applyReadingPosition, documentsFor, initialReading } from './reading.ts';
-import { isReadingFinished } from './public/reading.js';
+import { applyReadingPosition, documentsFor, initialReading, recentReadingIds } from './reading.ts';
 
 const readingLabel = (state, id) => state.reading.documents.find((d) => d.id === id)?.title || id;
 const kiosk = { id: 'kiosk', title: '河边的报刊亭', paragraphs: [{ id: 'p1', text: '每次路过，我总觉得亭子在等什么人。' }, { id: 'p2', text: '窗台上搁着半杯茶。' }, { id: 'p3', text: '窗子还开着。' }] };
@@ -21,7 +20,7 @@ function journal(overrides = {}) {
       { id: 'r1-takeaway-0', anchor: { surface: 'chat', ownerId: 'birds', quote: '等着鸟来喂' }, messages: [{ role: 'assistant', text: 'Try 等着鸟来吃鸟食.' }] },
       { id: 'n1', anchor: { surface: 'read', ownerId: 'kiosk', quote: '等什么人' }, messages: [{ role: 'user', text: 'Why 什么人?' }, { role: 'assistant', text: 'It stays open.' }] },
     ],
-    reading: { positions: { kiosk: 'p2' }, documents: [kiosk, encore] },
+    reading: { ...initialReading(), positions: { kiosk: 'p2' }, documents: [kiosk, encore] },
     saved: [
       { id: 'w1', kind: 'Word', title: '透透气', source: '图书馆太闷了', word: { pinyin: 'tòu tou qì', meaning: 'Get some air.' } },
       { id: 'w2', kind: 'Word', title: '报备', source: '', word: { pinyin: 'bàobèi', meaning: 'Notify.' } },
@@ -45,7 +44,7 @@ test('board edits hide groups and pieces in place while keeping their sources av
   assert.deepEqual(visible.loose.scraps.map(s => s.title), ['报备']);
   assert.equal(state.saved.length, 3);
   assert.equal(state.reflections[0].takeaways.length, 1);
-  assert.equal(wallOffers(state, Object.values(visible)).reading, undefined);
+  assert.equal(offers(state).reading, undefined);
   state.board.archivedGroups = [];
   const restored = byKey(buildScrapbook(state, { readingLabel }))['read:kiosk'];
   assert.equal(restored.scraps[0].id, 'n1');
@@ -81,6 +80,13 @@ test('a fresh journal still offers its readings and nothing else', () => {
   assert.ok(clusters.every((c) => !c.scraps.length));
 });
 
+test('a historical whole-reading piece keeps its excerpt in the collection shared by table and list', () => {
+  const piece = { id: 'old-reading', kind: 'Reading', title: kiosk.title, detail: 'An earlier excerpt', source: kiosk.id };
+  const clusters = buildScrapbook(journal({ saved: [piece] }), { readingLabel });
+  const scrap = clusters.flatMap(c => c.scraps).find(s => s.id === piece.id);
+  assert.deepEqual([scrap.kind, scrap.title, scrap.meaning], ['saved', piece.title, piece.detail]);
+});
+
 test('an unreflected conversation restored while another thread is open has a board entry', () => {
   const state = journal();
   state.threads.push({ id: 'other', title: 'Another topic', hasTurns: true });
@@ -91,6 +97,7 @@ test('an unreflected conversation restored while another thread is open has a bo
 });
 
 function offers(state) {
+  state.reading.recentIds = recentReadingIds(state.reading);
   return wallOffers(state, buildScrapbook(state, { readingLabel }));
 }
 
@@ -113,14 +120,6 @@ test('wall offers point to the current session, exact paragraph, conversation an
   assert.equal(offers(state).practice, 'Continue after feedback');
 });
 
-test('only a saved last paragraph finishes a reading, including a one-paragraph piece', () => {
-  assert.equal(isReadingFinished(kiosk, 'p3'), true);
-  assert.equal(isReadingFinished(kiosk, 'p2'), false);
-  assert.equal(isReadingFinished(kiosk, 'missing'), false);
-  assert.equal(isReadingFinished(encore, undefined), false);
-  assert.equal(isReadingFinished(encore, 'e1'), true);
-});
-
 test('Library puts unfinished bookmarks first, then unopened readings, then finished, newest additions first', () => {
   const state = journal();
   state.reading.documents.push(
@@ -128,6 +127,7 @@ test('Library puts unfinished bookmarks first, then unopened readings, then fini
     { ...encore, id: 'letter' }, { ...encore, id: 'postcard' },
   );
   state.reading.positions = { kiosk: 'p2', essay: 'p1', encore: 'e1', postcard: 'e1' };
+  state.reading.finished = { encore: true, postcard: true };
   const entries = libraryReadings(state);
   assert.deepEqual(entries.map(r => r.id), ['essay', 'kiosk', 'letter', 'poem', 'postcard', 'encore']);
   assert.deepEqual(entries[0].progress, { at: 1, of: 3 });
@@ -144,22 +144,32 @@ test('Library follows archive and restore, and a missing bookmark leaves the rea
   assert.deepEqual(libraryReadings(state), [{ id: encore.id, title: encore.title }]);
 });
 
-test('the wall passes over a recently finished reading and follows an earlier bookmark on reread', () => {
-  const state = journal();
-  state.reading.positions.encore = 'e1';
-  assert.equal(offers(state).reading.title, kiosk.title);
-
-  state.reading.positions.kiosk = 'p3';
-  const finished = byKey(buildScrapbook(state, { readingLabel }))['read:kiosk'];
-  assert.equal(finished.finished, true);
-  assert.equal(finished.progress, undefined);
-  assert.equal(offers(state).reading, undefined);
-
-  state.reading.positions.kiosk = 'p1';
-  const reread = byKey(buildScrapbook(state, { readingLabel }))['read:kiosk'];
-  assert.ok(!reread.finished);
-  assert.deepEqual(reread.progress, { at: 1, of: 3 });
-  assert.equal(offers(state).reading.href, '#read/source/kiosk%2Fp1');
+test('scrolling back and explicitly moving the bookmark both keep a finished reading finished', () => {
+  const stored = initialReading();
+  const documents = documentsFor(stored);
+  const [doc, other] = documents;
+  const state = journal({ reading: { ...stored, documents } });
+  const at = '2026-11-27T12:00:00.000Z';
+  const visit = (index, setBookmark = false) =>
+    applyReadingPosition(stored, doc.id, doc.paragraphs.at(index).id, at, setBookmark);
+  applyReadingPosition(stored, other.id, other.paragraphs[0].id, at);
+  visit(2);
+  visit(0);
+  assert.equal(stored.positions[doc.id], doc.paragraphs[2].id);
+  assert.equal(offers(state).reading.documentId, doc.id);
+  visit(-1);
+  visit(0);
+  function assertFinishedAt(index) {
+    assert.equal(stored.positions[doc.id], doc.paragraphs.at(index).id);
+    assert.deepEqual(libraryReadings(state).at(-1), { id: doc.id, title: doc.title, finished: true });
+    assert.equal(offers(state).reading.documentId, other.id);
+    assert.equal(byKey(buildScrapbook(state, { readingLabel }))['read:' + doc.id].finished, true);
+  }
+  assertFinishedAt(-1);
+  visit(0, true);
+  assertFinishedAt(0);
+  visit(1);
+  assertFinishedAt(1);
 });
 
 test('Read offers the latest unfinished bookmark, then the latest visible import', () => {
@@ -168,11 +178,13 @@ test('Read offers the latest unfinished bookmark, then the latest visible import
   const pdf = { ...kiosk, id: 'pdf', importMethod: 'pdf' };
   state.reading.documents.push(article, pdf);
   state.reading.positions = { kiosk: 'p1', article: 'p2', pdf: 'p3' };
+  state.reading.finished.pdf = true;
   state.reading.bookmarkedAt = { kiosk: '2026-11-27T12:00:00Z', article: '2026-11-26T12:00:00Z', pdf: '2026-11-28T12:00:00Z' };
   assert.equal(offers(state).reading.documentId, kiosk.id);
   state.board = { archivedGroups: ['read:kiosk'] };
   assert.equal(offers(state).reading.documentId, article.id);
   state.reading.positions.article = 'p3';
+  state.reading.finished.article = true;
   assert.equal(offers(state).reading.href, '#read/source/pdf');
   state.board.deletedGroups = ['read:pdf'];
   assert.equal(offers(state).reading.documentId, article.id);
@@ -202,7 +214,7 @@ test('wall skips hidden pieces and invalid bookmarks and can open on a fresh jou
   assert.equal(wall.conversation, undefined);
   assert.equal(wall.piece.href, '#scrapbook/piece/saved%3Aw2');
   const fresh = offers(journal({ threads: [], chat: [], reflections: [], annotationThreads: [], saved: [],
-    practice: { card: null, done: false }, reading: { positions: {}, documents: [] } }));
+    practice: { card: null, done: false }, reading: { ...initialReading(), documents: [] } }));
   assert.equal(fresh.practice, 'Start a session');
   assert.equal(fresh.reading, undefined);
   assert.equal(fresh.conversation, undefined);

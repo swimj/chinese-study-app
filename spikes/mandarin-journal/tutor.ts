@@ -38,6 +38,7 @@ export interface TurnContext {
   /** Practice generation: the exercise forms this card may take, chosen by its purpose. */
   exerciseForms?: ('choice' | 'open' | 'recall')[];
   readingContext?: string;
+  recentReadings?: string[];
 }
 
 // The loose shape any tutor backend may return. Each situation's validator

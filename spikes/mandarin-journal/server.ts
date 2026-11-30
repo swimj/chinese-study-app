@@ -84,12 +84,12 @@ for (const [folder, extensions] of [
   }
 }
 
-const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'readingPosition'>, string> = {
+const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'readingPosition' | 'saveReading'>, string> = {
   capture: 'Home capture', tutor: 'Ask the tutor', chat: 'Send chat message', reflect: 'Reflect on chat',
   practice: 'Prepare practice', next: 'Next practice card', answer: 'Answer practice card',
   newThread: 'Start conversation', selectThread: 'Open conversation', importReading: 'Import reading',
   importPdf: 'Import PDF', captureReading: 'Save passage',
-  annotate: 'Annotate reading', annotationPost: 'Post margin note', saveReading: 'Save reading',
+  annotate: 'Annotate reading', annotationPost: 'Post margin note',
   mediaReaction: 'Respond to picture', settings: 'Change settings', addWord: 'Add word',
   timeZone: 'Set learning time zone', flagExercise: 'Flag practice exercise',
   clarifyWord: 'Clarify word', retryWord: 'Retry word preparation',
@@ -201,7 +201,7 @@ const server = createServer(async (req, res) => {
         return;
       }
       const action = actionSchema.parse(payload);
-      if (action.type === 'readingPosition') {
+      if (action.type === 'readingPosition' || action.type === 'saveReading') {
         json(200, await journal.act(action));
         return;
       }

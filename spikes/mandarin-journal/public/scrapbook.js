@@ -1,7 +1,7 @@
 // Home as a scrapbook: the learner's material, clustered by what it is about.
 // Everything here is derived from journal state; nothing is invented or stored.
 
-import { importedDocument, isReadingFinished } from './reading.js';
+import { importedDocument } from './reading.js';
 
 const hanzi = /[㐀-鿿]/;
 const LOOSE = 'loose';
@@ -16,9 +16,10 @@ function hiddenGroups(board) {
   return new Set([...(board?.archivedGroups || []), ...(board?.deletedGroups || [])]);
 }
 
-function readingPlace(doc, paragraphId) {
+function readingPlace(reading, doc) {
+  if (reading.finished[doc.id]) return { finished: true };
+  const paragraphId = reading.positions[doc.id];
   if (paragraphId === undefined) return {};
-  if (isReadingFinished(doc, paragraphId)) return { finished: true };
   const index = doc.paragraphs.findIndex(p => p.id === paragraphId);
   return index < 0 ? {} : { progress: { at: index + 1, of: doc.paragraphs.length } };
 }
@@ -32,7 +33,7 @@ function visibleDocuments({ reading, board }) {
 export function libraryReadings(state) {
   const inProgress = [], notStarted = [], finished = [];
   for (const doc of visibleDocuments(state).reverse()) {
-    const place = readingPlace(doc, state.reading.positions[doc.id]);
+    const place = readingPlace(state.reading, doc);
     const shelf = place.progress ? inProgress : place.finished ? finished : notStarted;
     shelf.push({ id: doc.id, title: doc.title, ...place });
   }
@@ -93,10 +94,10 @@ export function buildScrapbook(state, { readingLabel, media }) {
       href: '#' + surface + '/annotation/' + encodeURIComponent(note.id),
     });
   }
-  for (const [id, paragraphId] of Object.entries(state.reading?.positions || {})) {
+  for (const id of Object.keys(state.reading?.positions || {})) {
     const home = readingCluster(id);
     if (!home) continue;
-    Object.assign(home, readingPlace(home.doc, paragraphId));
+    Object.assign(home, readingPlace(state.reading, home.doc));
   }
   for (const message of state.tutor || []) {
     if (message.kind !== 'observation' || message.reference?.kind === 'reflection') continue;
@@ -186,16 +187,13 @@ export function buildScrapbook(state, { readingLabel, media }) {
     .sort((a, b) => (a.kind === LOOSE) - (b.kind === LOOSE) || b.recency - a.recency);
 }
 
-// Old bookmarks have no timestamp. For those, preserve the wall's reverse key order.
 export function readingOffer(state) {
   const { reading } = state;
   const visible = visibleDocuments(state);
   const documents = new Map(visible.map(doc => [doc.id, doc]));
-  const dated = Object.entries(reading.bookmarkedAt ?? {}).reverse().sort((a, b) => b[1].localeCompare(a[1]));
-  const bookmarks = new Set([...dated.map(([id]) => id), ...Object.keys(reading.positions).reverse()]);
-  for (const id of bookmarks) {
+  for (const id of reading.recentIds) {
     const doc = documents.get(id);
-    const progress = doc && readingPlace(doc, reading.positions[id]).progress;
+    const progress = doc && readingPlace(reading, doc).progress;
     if (!progress) continue;
     const paragraph = doc.paragraphs[progress.at - 1];
     return {
