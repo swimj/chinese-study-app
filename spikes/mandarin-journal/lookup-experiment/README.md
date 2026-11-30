@@ -1,10 +1,10 @@
 # What should a Mandarin lookup underline?
 
-Open [the recorded comparison](replay/index.html) in a browser from this checkout. Choose a tap or selection, then replay the completed-answer wait or show both answers immediately. Model names can be revealed after reading. The replay runs offline. The journal reader now uses the same dictionary, selector and contextual model.
+Open the [offline replay](replay/index.html) from this checkout. Choose **Lookup answers** or **Sense selection**, pick a passage, and choose **Show answers now** or **Replay measured wait**. The cards are shuffled for each passage. **Reveal models** shows the provider, effort and time beside each model answer. The [November 30 results](#november-30-2026--openrouter-on-both-stages) compare eight settings against the recorded references.
 
-## Select a sense for a fixed occurrence
+## Original fixed-occurrence sense comparison
 
-The follow-up [sense comparison](replay/index.html?senses) keeps the underlined text identical across three cards. The instant reminder is an editorial, context-free label for the spelling. Gemini 3.5 Flash Lite selects from precomputed senses, and GPT-6.2 Sol writes a contextual gloss. Choose “Replay measured wait” to compare the recorded response times. A selector abstention has its own card. An eventual fallback to Sol would add a second call to the elapsed time.
+The three reference cards in the [sense comparison](replay/index.html?senses) keep the underlined text identical. The instant reminder is an editorial, context-free label for the spelling. Gemini 3.5 Flash Lite selects from precomputed senses, and GPT-6.2 Sol writes a contextual gloss. Choose “Replay measured wait” to compare the recorded response times. A selector abstention has its own card. An eventual fallback to Sol would add a second call to the elapsed time.
 
 The [sample catalog](sense-catalog.sample.json) has 8 headwords, 9 entries by pronunciation and 14 senses. Five headwords take their labels and usage notes from the app's [retained sense-authoring comparison](../../../scripts/fixtures/sense-inventory-review.json). The others are authored fixture entries. IDs are local to the sample. A spelling can find several entries across readings, and simplified and traditional spellings can resolve to the same entry. Each sense belongs to one entry and has its own ID, label and optional notes. The journal uses this file as its seed and keeps learned senses in a journal-specific JSON catalog. The [runbook](../RUNBOOK.md#inspect-the-growing-dictionary) explains growth and inspection.
 
@@ -53,7 +53,7 @@ When that test defers, send the occurrence in its sentence to the stronger model
 
 The first reader trial should compare instant local answers plus Sol on unresolved deliberate lookups against how long readers are willing to wait. The faster arm established a real latency advantage. Its errors on exactly the ambiguous cases that reach the fallback make it a poor default there on this evidence. The replay retains all answers, including straightforward cases where Flash Lite worked well.
 
-## Reproduce
+## Reproduce the original reference runs
 
 From the journal spike directory, install dependencies as described in the [journal runbook](../RUNBOOK.md). Set LOOKUP_DICTIONARY to an extracted CC-CEDICT v1 text file. The snapshot used 125,413 entries, published November 14, 2026, SHA-256 `3532048c5c434b1be952b327082d71e1957099db8e6d6e531722643f75fd308b`. The recorded dictionary excerpts retain the source license. Tone marks were converted from numbered pinyin. [CC-CEDICT, published by MDBG](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
@@ -67,3 +67,89 @@ node lookup-experiment/export-replay.ts .local/comparison lookup-experiment/repl
 The fast arm uses OPENROUTER_API_KEY and the strong arm uses OPENAI_API_KEY. LOOKUP_FAST_MODEL and LOOKUP_STRONG_MODEL override the defaults. An explicit LOOKUP_FAST_PROVIDER=openai selects the direct OpenAI adapter for a different experiment. Each invocation requires a fresh output filename. Append one case ID to pilot an arm. Raw JSONL includes exact requests, provider responses, errors and elapsed time. Only the shareable fixture answers and timings are exported to the replay.
 
 The lookup prompt adapts the journal's contextual teaching in situations/core.ts, situations/ask.ts and situations/word-intake.ts as of 78c91f1a. It retains judgment about compound boundaries, contextual senses and pragmatic meaning. This one-shot call omits journal history, practice actions and follow-up dialogue. OpenRouter's latency-sorted provider preference is distinct from the client’s completed-response measurement. [Model details](https://openrouter.ai/google/gemini-3.5-flash-lite) · [Provider routing](https://openrouter.ai/docs/features/provider-routing)
+
+## November 30, 2026 · OpenRouter on both stages
+
+Eight model and effort settings each saw the same 24 contextual lookups and 14 selector fixtures, with one call per setting and passage. All 304 calls ran sequentially through OpenRouter with latency-sorted routing, required parameters, the journal’s existing strict JSON schemas and the same stage-specific prompts and output limits. Six contextual replies failed the reader’s validation. All 112 selector calls produced a valid decision. Total reported spend was **$0.226484**.
+
+### Explain in context
+
+Times in both tables are seconds from request to validated response, including network time. Median and slowest use completed answers (including valid selector abstentions). Cost is OpenRouter’s reported USD for **every attempt** in that stage, including rejected answers. A span counts only when the reader can display the answer. The two sets of 12 have separate denominators.
+
+| Model and requested effort | Accepted taps /12 | Exact selections /12 | Completed /24 | Median s | Slowest s | Stage USD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sol medium | 12 | 12 | 24 | 1.105 | 1.769 | 0.039694 |
+| Sol low | 11 | 12 | 24 | 1.121 | 1.414 | 0.038644 |
+| DeepSeek Flash none | 10 | 11 | 23 | 0.616 | 1.010 | 0.001307 |
+| Luna none | 10 | 11 | 23 | 0.864 | 1.235 | 0.001885 |
+| Luna low | 11 | 12 | 23 | 1.841 | 2.375 | 0.002929 |
+| Haiku low | 12 | 10 | 22 | 1.552 | 3.175 | 0.004571 |
+| Hydrogen low | 12 | 12 | 24 | 2.020 | 3.597 | 0.071960 |
+| Flash Lite minimal | 11 | 11 | 23 | 0.716 | 0.804 | 0.006315 |
+| Nov 23 direct OpenAI Sol medium (reference) | 12 | 12 | 24 | 2.410 | 5.552 | unavailable |
+
+Three rejected selections preserved the raw span but supplied chunks that failed to reconstruct it. These were the long listening selection for DeepSeek and Flash Lite, and 聪明反被聪明误 for Haiku. The table counts exact selections delivered to the reader.
+
+All eight returned 报刊亭 with the newsstand reading. The current prompt includes that boundary as a worked example. The November 23 prompt predated that example, and the saved direct-provider replay contains no usage or cost. Compare providers across dates with those differences in mind.
+
+| Model and effort | 还 on the posted ad / 再还 / second 还 in 还没还 | 发白 reading and displayed result group | Taps in 研究生命 / 研究生 and selection of 究生 |
+| --- | --- | --- | --- |
+| Sol medium | hái / huán / huán | fābái, broad 被雨冲得发白 | Both words and readings correct. Explains the cut. |
+| Sol low | hái / huán / huán | fābái, broad 被雨冲得发白 | Both correct. Explains the cut. |
+| DeepSeek Flash none | hái / huán / huán | fābái, broad 被雨冲得发白 | Expands 生命 to 生命的起源. Gets 研究生. Invokes “graduate student” before correctly locating the cut. |
+| Luna none | hái / huán / huán | fābái, no chunks | Returns 生命 with only shēng, and 生 for the student. Changes the selection, which the reader rejects. |
+| Luna low | hái / huán / huán | fābái, broad 被雨冲得发白 | Gets 生命. Misses the pointed occurrence in the student tap. Explains the cut. |
+| Haiku low | hái / huán / **hái** | fābái, broad 被雨冲得发白 | Both spans accepted, but gives yánjiùshēng for yánjiūshēng. Changes the selection. |
+| Hydrogen low | hái / huán / huán | fābái, explains the result but splits 冲得 / 发白 | Both correct. Identifies and pronounces both words around the cut. |
+| Flash Lite minimal | hái / huán / huán | **fǎ** bái, no chunks | Both taps correct. Calls 究生 part of “graduate student” in the study-of-life sentence. |
+| Nov 23 direct Sol medium | hái / huán / huán | fābái, isolates 得发白 and explains it | Both correct. Explains the cut. |
+
+Sol medium’s “As I kept listening…” gives the reader a way back into the passage and underlines the full 听着听着. Sol low sounds similar and explains the repetition, but underlines only the second 听. Both Sol settings explain what 把 and 到周五 contribute to rescheduling the meeting. Their rain glosses are fluent translations. The historical direct answer goes further and tells the reader how 被雨 and 得发白 produce that meaning.
+
+Hydrogen gives a one-word gloss for 螺丝刀, then gives 跟着 and 唱了起来 separate chunks where they help explain the listening passage. On the posted ad it offers “still; also,” leaving the reader to choose. Haiku sometimes addresses the task itself, telling the reader to “return it as is” for 车票. Luna low usually gives compact English, though it turns the first-person listener into “they.” Luna none gives “tīngzhe” as the English gloss for 听着. DeepSeek and Flash Lite both lost the long listening selection to invalid chunks. These examples are starting points for Justin’s blind read of tone.
+
+### Sense selector
+
+The selector receives an exact occurrence and can only choose a supplied sense or abstain. Its cards display the catalog’s wording. Tap boundaries, chunking and free-form tone apply to the contextual stage. These fixtures include the whole newsstand and both occurrences in 还没还. They have no 得发白 or 研究生命 probes. Ten passages call for a sense and four call for abstention.
+
+| Model and requested effort | Correct /14 | Correct abstentions /4 | 报刊亭 | First / second 还 decision | Median s | Slowest s | Stage USD |
+| --- | ---: | ---: | --- | --- | ---: | ---: | ---: |
+| Sol medium | 13 | 3 | newsstand | hái / huán | 0.922 | 1.438 | 0.013034 |
+| Sol low | 13 | 3 | newsstand | hái / huán | 0.884 | 0.983 | 0.013034 |
+| DeepSeek Flash none | 11 | 1 | newsstand | hái / huán | 0.288 | 1.384 | 0.000317 |
+| Luna none | 8 | 2 | defer | huán / hái | 0.577 | 0.711 | 0.000652 |
+| Luna low | 13 | 3 | newsstand | hái / huán | 0.850 | 2.864 | 0.000874 |
+| Haiku low | 12 | 3 | newsstand | hái / hái | 0.887 | 1.978 | 0.001267 |
+| Hydrogen low | 13 | 3 | newsstand | hái / huán | 1.613 | 2.392 | 0.028272 |
+| Flash Lite minimal | 12 | 3 | newsstand | huán / huán | 0.632 | 0.783 | 0.001730 |
+
+Every arm chose “give; grant” for 与 inside 授与, where the catalog should defer. DeepSeek correctly picked all ten expected senses, but also assigned a physical drooping sense to 垂 in 垂危 and a definite reading to an isolated 还. Those false selections matter because the reader would show the wrong label immediately. Luna none both over-selected and deferred on straightforward matches, including 报刊亭.
+
+### Rerun one or all arms
+
+From the journal directory, supply a key file with OPENROUTER_API_KEY and a fresh output directory per arm. Each `arm` command writes `lookup.jsonl` then `selector.jsonl`, including requests, raw responses, timing and validation failures. A per-case failure sets a nonzero exit status and the remaining fixtures still run. Export complete arms together, including any failed cards. The checked-in export carries the fixture answers, model settings, times and reported charges.
+
+```sh
+run_dir=.local/lookup-2026-11-30
+arm() {
+  node --env-file=/path/to/keys.env lookup-experiment/run-arm.ts "$1" "$2" "$run_dir/$3"
+}
+arm openai/gpt-6.2-sol low sol-low
+arm deepseek/deepseek-v4.1-flash-1017 none deepseek-none
+arm openai/gpt-6-luna none luna-none
+arm openai/gpt-6-luna low luna-low
+arm anthropic/claude-haiku-5.5 low haiku-low
+arm google/gemini-4-hydrogen low hydrogen-low
+arm google/gemini-3.5-flash-lite minimal flash-lite-minimal
+arm openai/gpt-6.2-sol medium sol-medium
+
+node lookup-experiment/export-comparison.ts "$run_dir" lookup-experiment/replay/comparison.js \
+  sol-low deepseek-none luna-none luna-low haiku-low hydrogen-low flash-lite-minimal sol-medium
+```
+
+The model catalog listed structured output for all six slugs. DeepSeek uses the dated Flash 1017 snapshot. **Sol minimal was skipped on both stages** because OpenRouter lists low as Sol’s minimum effort. The table labels are the settings sent to the router. Its usage records report zero reasoning tokens for both “none” arms. [OpenRouter model catalog](https://openrouter.ai/api/v1/models) · [Sol model](https://openrouter.ai/openai/gpt-6.2-sol) · [Reasoning settings](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
+
+### What to latency-tune next
+
+- **Selector — Luna low and Sol low.** Both distinguished the two occurrences of 还 and made the same 13/14 decisions. Luna cost about one fifteenth as much as Sol, though its slowest response took 2.86 s. Sol low finished every selector call within 0.99 s. Keep Flash Lite’s 0.63 s median as the speed reference. Drop Luna none and DeepSeek none for their false selections. Haiku missed the return reading, and Hydrogen added wait and cost for the same decisions as Luna low.
+- **Explain in context — start with Sol medium.** It delivered all 24 answers with the familiar tone, and its 1.10 s OpenRouter median was effectively tied with Sol low. Reducing effort alone showed no median benefit. **Hydrogen low** is the non-Sol candidate worth a provider-latency trial if its explanations appeal in the blind replay. It matched all boundaries and explained the rain construction, though it took 2.02 s at the median. Drop Flash Lite, DeepSeek none, Luna none and Haiku low for the reading, selection or sense errors above. Luna low had a slower median than Sol and rejected the graduate-student tap. These are single observations per case, so small timing differences and the observed maxima are poor predictors of live latency.

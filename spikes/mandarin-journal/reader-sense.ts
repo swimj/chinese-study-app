@@ -1,4 +1,4 @@
-import { runReaderModel, type Trace } from './reader-model.ts';
+import { runReaderModel, type OpenRouterArm, type Trace } from './reader-model.ts';
 
 import type { ReaderSense } from './reader-catalog.ts';
 
@@ -12,7 +12,7 @@ Return the reference of the single defensible candidate. Return null when the ne
 
 export async function selectReaderSense(
   occurrence: ReaderOccurrence, candidates: readonly ReaderSense[],
-  options: { signal?: AbortSignal; onTrace?: (trace: Trace) => void } = {},
+  options: { signal?: AbortSignal; onTrace?: (trace: Trace) => void; arm?: OpenRouterArm } = {},
 ): Promise<ReaderSense | null> {
   const { text, start, end } = occurrence;
   const focus = text.slice(start, end);
@@ -28,7 +28,7 @@ export async function selectReaderSense(
   const references = choices.map(choice => choice.ref);
   const schema = { type: 'object', additionalProperties: false, required: ['ref'],
     properties: { ref: { anyOf: [{ type: 'string', enum: references }, { type: 'null' }] } } };
-  const { answer, ...trace } = await runReaderModel('fast', {
+  const { answer, ...trace } = await runReaderModel(options.arm ?? 'fast', {
     prompt, message: JSON.stringify({ before: text.slice(0,start), focus, after: text.slice(end), candidates: choices }),
     format: { name: 'reader_sense', strict: true, schema }, maxTokens: 256, signal: options.signal,
     parse(output) {
