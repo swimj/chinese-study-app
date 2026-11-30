@@ -52,6 +52,10 @@
     return denominator ? percent.format(numerator / denominator) + ' (' + numerator + '/' + denominator + ')' : '—';
   }
 
+  function percentile(sorted, quantile) {
+    return sorted[Math.ceil(sorted.length * quantile) - 1];
+  }
+
   function labelFor(value, question, fixture) {
     if (value == null) return 'Unavailable';
     if (question === 'unit') return value === 'yes' ? 'Yes' : 'No';
@@ -85,9 +89,9 @@
     function renderSummary() {
       const acceptLabel = question.value === 'unit' ? 'a Yes prediction' : 'a catalog sense prediction';
       get('decision-metrics').textContent =
-        'An accepted trial has ' + acceptLabel + ' and meets the chosen cutoff. ' +
-        'Coverage uses all trials. Precision uses accepted trials. ' +
-        'Accuracy and median time use all trials. At a numeric cutoff, a missing probability cannot qualify.';
+        'Coverage is the share of all trials with ' + acceptLabel + ' that meets the cutoff. ' +
+        'Precision is the share of accepted trials that were correct. ' +
+        'Numeric cutoffs require a confidence score. Accuracy and time include all trials.';
       const cards = [];
       for (const name of models) {
         const trials = rows.filter(row => row.model === name && row.question === question.value);
@@ -95,17 +99,19 @@
         const card = element('li', undefined, 'decision-card');
         const outcomes = element('dl');
         const accepted = trials.filter(accepts);
+        const hasConfidence = trials.some(row => !row.error && row.confidence != null);
+        const canApplyCutoff = cutoff() === null || hasConfidence;
         const latencies = trials.map(row => row.latencyMs).sort((a, b) => a - b);
-        const median = (latencies[Math.floor((latencies.length - 1) / 2)] +
-                        latencies[Math.floor(latencies.length / 2)]) / 2;
+        const p50 = duration.format(percentile(latencies, .5));
+        const p90 = duration.format(percentile(latencies, .9));
         const priced = trials.filter(row => row.costUsd != null);
         const total = priced.reduce((sum, row) => sum + row.costUsd, 0);
         const cost = priced.length ? dollars.format(total) : 'Unavailable';
         outcomes.append(
           fact('Accuracy', formatRatio(trials.filter(isCorrect).length, trials.length)),
-          fact('Coverage', formatRatio(accepted.length, trials.length)),
-          fact('Precision', formatRatio(accepted.filter(isCorrect).length, accepted.length)),
-          fact('Median time', duration.format(median) + ' ms'),
+          fact('Coverage', canApplyCutoff ? formatRatio(accepted.length, trials.length) : 'Unavailable'),
+          fact('Precision', canApplyCutoff ? formatRatio(accepted.filter(isCorrect).length, accepted.length) : 'Unavailable'),
+          fact('P50 / P90 time', p50 + ' / ' + p90 + ' ms'),
           fact('Reported cost', priced.length && priced.length < trials.length
             ? cost + ' (' + priced.length + '/' + trials.length + ' priced)' : cost),
           fact('Errors', trials.filter(row => row.error).length),
