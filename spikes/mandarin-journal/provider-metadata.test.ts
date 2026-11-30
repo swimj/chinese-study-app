@@ -21,3 +21,38 @@ test('missing and malformed OpenRouter metadata do not imply an upstream or dura
       { upstreamProvider: 'Google', providerTiming: {} });
   }
 });
+
+test('OpenRouter routing metadata can identify the successful provider after a fallback', () => {
+  const raw = { openrouter_metadata: {
+    attempts: [{ provider: 'Google', status: 503 }, { provider: 'Google Vertex', status: 200 }],
+    endpoints: { available: [{ provider: 'Google', selected: true }] },
+  } };
+  assert.equal(readProviderMetadata('openrouter', raw).upstreamProvider, 'Google Vertex');
+  assert.equal(readProviderMetadata('openrouter', { ...raw, provider: 'Explicit provider' }).upstreamProvider, 'Explicit provider');
+});
+
+test('OpenRouter endpoint metadata names only an unambiguous selected provider', () => {
+  const available = [
+    { provider: 'Google Vertex', selected: true },
+    { provider: 'Google', selected: false },
+    { provider: 'Implicit', selected: 'true' },
+  ];
+  const metadata = (endpoints: unknown[]) => ({
+    openrouter_metadata: { endpoints: { available: endpoints } },
+  });
+  assert.equal(readProviderMetadata('openrouter', metadata(available)).upstreamProvider, 'Google Vertex');
+  assert.equal(readProviderMetadata('openrouter', metadata(available.slice(1))).upstreamProvider, null);
+  assert.equal(readProviderMetadata('openrouter', metadata([...available, { provider: 'Another', selected: true }])).upstreamProvider, null);
+  assert.equal(readProviderMetadata('openrouter', metadata([...available, { selected: true }])).upstreamProvider, null);
+});
+
+test('ambiguous successful attempts are not resolved by a selected endpoint', () => {
+  const raw = { openrouter_metadata: {
+    attempts: [{ provider: 'Google', status: 200 }, { provider: 'Google Vertex', status: 200 }],
+    endpoints: { available: [{ provider: 'Google', selected: true }] },
+  } };
+  assert.equal(readProviderMetadata('openrouter', raw).upstreamProvider, null);
+  assert.equal(readProviderMetadata('openrouter', { openrouter_metadata: {
+    attempts: [{ provider: 'Google', status: 503 }],
+  } }).upstreamProvider, null);
+});
