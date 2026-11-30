@@ -86,21 +86,47 @@
       return positive && (minimum === null || (row.confidence != null && row.confidence >= minimum));
     };
 
+    const canApplyCutoff = trials => cutoff() === null || trials.some(row => !row.error && row.confidence != null);
+
+    function fastPathOutcomes(unitTrials, senseTrials) {
+      const key = row => JSON.stringify([row.caseId, row.repeat]);
+      const senses = new Map(senseTrials.map(row => [key(row), row]));
+      const available = unitTrials.length > 0 && senseTrials.length > 0 &&
+        canApplyCutoff(unitTrials) && canApplyCutoff(senseTrials);
+      let accepted = 0;
+      let correct = 0;
+      for (const unit of unitTrials) {
+        const sense = senses.get(key(unit));
+        if (!sense || !accepts(unit) || !accepts(sense)) continue;
+        accepted++;
+        if (isCorrect(unit) && isCorrect(sense)) correct++;
+      }
+      const outcomes = element('dl', undefined, 'decision-fast-path');
+      outcomes.append(
+        fact('Fast-path coverage', available ? formatRatio(accepted, unitTrials.length) : 'Unavailable'),
+        fact('Fast-path precision', available ? formatRatio(correct, accepted) : 'Unavailable'),
+      );
+      return outcomes;
+    }
+
     function renderSummary() {
       const acceptLabel = question.value === 'unit' ? 'a Yes prediction' : 'a catalog sense prediction';
       get('decision-metrics').textContent =
         'Coverage is the share of all trials with ' + acceptLabel + ' that meets the cutoff. ' +
         'Precision is the share of accepted trials that were correct. ' +
-        'Numeric cutoffs require a confidence score. Accuracy and time include all trials.';
+        'Numeric cutoffs require a confidence score. Accuracy and time include all trials. ' +
+        'The fast path requires a Yes and a catalog sense at the cutoff for the same passage and repeat.';
       const cards = [];
       for (const name of models) {
-        const trials = rows.filter(row => row.model === name && row.question === question.value);
+        const modelTrials = rows.filter(row => row.model === name);
+        const unitTrials = modelTrials.filter(row => row.question === 'unit');
+        const senseTrials = modelTrials.filter(row => row.question === 'sense');
+        const trials = question.value === 'unit' ? unitTrials : senseTrials;
         if (!trials.length) continue;
         const card = element('li', undefined, 'decision-card');
         const outcomes = element('dl');
         const accepted = trials.filter(accepts);
-        const hasConfidence = trials.some(row => !row.error && row.confidence != null);
-        const canApplyCutoff = cutoff() === null || hasConfidence;
+        const available = canApplyCutoff(trials);
         const latencies = trials.map(row => row.latencyMs).sort((a, b) => a - b);
         const p50 = duration.format(percentile(latencies, .5));
         const p90 = duration.format(percentile(latencies, .9));
@@ -109,14 +135,14 @@
         const cost = priced.length ? dollars.format(total) : 'Unavailable';
         outcomes.append(
           fact('Accuracy', formatRatio(trials.filter(isCorrect).length, trials.length)),
-          fact('Coverage', canApplyCutoff ? formatRatio(accepted.length, trials.length) : 'Unavailable'),
-          fact('Precision', canApplyCutoff ? formatRatio(accepted.filter(isCorrect).length, accepted.length) : 'Unavailable'),
+          fact('Coverage', available ? formatRatio(accepted.length, trials.length) : 'Unavailable'),
+          fact('Precision', available ? formatRatio(accepted.filter(isCorrect).length, accepted.length) : 'Unavailable'),
           fact('P50 / P90 time', p50 + ' / ' + p90 + ' ms'),
           fact('Reported cost', priced.length && priced.length < trials.length
             ? cost + ' (' + priced.length + '/' + trials.length + ' priced)' : cost),
           fact('Errors', trials.filter(row => row.error).length),
         );
-        card.append(element('h3', name), outcomes);
+        card.append(element('h3', name), outcomes, fastPathOutcomes(unitTrials, senseTrials));
         cards.push(card);
       }
       if (!cards.length) cards.push(element('li', 'No trials for this question.'));

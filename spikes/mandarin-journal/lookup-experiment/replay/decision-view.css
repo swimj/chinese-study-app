@@ -44,6 +44,10 @@
   gap:.5rem .75rem;
   margin:.55rem 0 0;
 }
+.decision-card .decision-fast-path {
+  border-top:1px solid #d9d0c3;
+  padding-top:.55rem;
+}
 #decision-expected { grid-template-columns:repeat(auto-fit,minmax(min(100%,12rem),1fr)) }
 .decision-card dt, #decision-expected dt { font-size:.85rem; color:#515e60 }
 .decision-card dd, #decision-expected dd { margin:0; font-variant-numeric:tabular-nums }
