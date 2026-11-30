@@ -80,17 +80,26 @@ function noteProvider(cell, call) {
 
 const lookupStages = [
   ['dictionaryMs', 'Dictionary'],
-  ['catalogMs', 'Catalog'],
+  ['catalogMs', 'Catalog load'],
   ['selectorMs', 'Selector'],
   ['contextMs', 'Context'],
   ['modelMs', 'Model call sum'],
   ['serverMs', 'Server reply'],
-  ['clientMs', 'Browser round trip'],
+  ['clientMs', 'Gesture to answer'],
 ];
 function rowHeading(row, label) {
   const heading = node('th', label);
   heading.scope = 'row';
   row.append(heading);
+}
+function lookupTimings(values) {
+  const timings = node('dl', undefined, 'lookup-timings');
+  for (const [key, label] of lookupStages) {
+    const pair = node('div');
+    pair.append(node('dt', label), node('dd', duration(values[key])));
+    timings.append(pair);
+  }
+  return timings;
 }
 function slowLookup(lookup) {
   const item = node('li', undefined, 'lookup-result');
@@ -105,13 +114,7 @@ function slowLookup(lookup) {
   trace.setAttribute('aria-controls', 'trace');
   trace.setAttribute('aria-label', 'View action trace for ' + lookup.route + ', ' + started.textContent);
   heading.append(lookupLabel, trace);
-  const timings = node('dl', undefined, 'lookup-timings');
-  for (const [key, label] of lookupStages) {
-    const pair = node('div');
-    pair.append(node('dt', label), node('dd', duration(lookup.timings[key])));
-    timings.append(pair);
-  }
-  item.append(heading, timings);
+  item.append(heading, lookupTimings(lookup.timings));
   if (lookup.calls.length) {
     const calls = node('ul', undefined, 'lookup-calls');
     for (const call of lookup.calls) {
@@ -209,12 +212,16 @@ function startPage() {
     for (const group of [{ ...latency, route: 'All routes' }, ...latency.routes]) {
       const row = body.insertRow();
       rowHeading(row, group.route);
-      row.insertCell().textContent = count(group.count);
+      const lookups = row.insertCell();
+      lookups.textContent = count(group.count);
+      lookups.dataset.label = 'Lookups';
       for (const key of ['serverMs', 'clientMs']) {
         const cell = row.insertCell();
+        cell.dataset.label = key === 'serverMs' ? 'Server reply' : 'Gesture to answer';
         const stats = group.stages[key];
         if (stats?.count) {
           cell.append(node('div', 'Median ' + duration(stats.median)), node('div', 'p90 ' + duration(stats.p90)));
+          if (stats.count < group.count) note(cell, count(stats.count) + (stats.count === 1 ? ' sample' : ' samples'));
         } else cell.textContent = duration(null);
       }
     }
@@ -227,8 +234,6 @@ function startPage() {
     paintLookupStages();
     const list = byId('lookup-slowest-list');
     list.replaceChildren(...latency.slowest.map(slowLookup));
-    list.hidden = !latency.slowest.length;
-    byId('lookup-slowest-empty').hidden = Boolean(latency.slowest.length);
   }
 
   function paintList() {
@@ -298,7 +303,7 @@ function startPage() {
     }
   }
 
-  function paintTrace({ action, spans }) {
+  function paintTrace({ action, spans, lookup }) {
     const { entries, throughMs } = traceLayout(action, spans);
     const content = byId('trace-content');
     content.replaceChildren();
@@ -309,6 +314,7 @@ function startPage() {
     if (action.phase === 'foreground' && action.finishedAt) annotations.push('Server reply ' + duration(elapsed(action)));
     annotations.push(duration(throughMs) + ' through latest recorded event', count(action.callCount) + ' model calls', actionSpend(action) + ' model spend');
     content.append(node('div', annotations.join(' · ')));
+    if (lookup) content.append(node('h3', lookup.route), lookupTimings(lookup.timings));
     const list = node('ol', undefined, 'trace-list');
     list.setAttribute('aria-label', 'Action timeline');
     for (const entry of entries) {

@@ -45,7 +45,7 @@
             <table id="lookup-routes" aria-label="Lookup latency by route" aria-describedby="lookup-missing">
               <thead><tr>
                 <th scope="col">Route</th><th scope="col">Lookups</th>
-                <th scope="col">Server reply</th><th scope="col">Browser round trip</th>
+                <th scope="col">Server reply</th><th scope="col">Gesture to answer</th>
               </tr></thead>
               <tbody></tbody>
             </table>
@@ -59,10 +59,9 @@
               </tr></thead>
               <tbody></tbody>
             </table>
-            <p id="lookup-missing" class="context">— indicates a missing measurement.</p>
+            <p id="lookup-missing" class="context">Gesture to answer runs from the reader’s lookup gesture until the browser can paint the answer. A dash means the stage was skipped or no timing was received.</p>
             <details id="lookup-slowest">
               <summary>Slowest lookups by server time</summary>
-              <p id="lookup-slowest-empty" class="context" hidden>No server reply measurements available.</p>
               <ol id="lookup-slowest-list"></ol>
             </details>
           </div>

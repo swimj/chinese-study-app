@@ -79,3 +79,96 @@ test('window totals include calls beyond the row limit and abandoned spans do no
     assert.equal(interrupted.finishedAt,null);
   } finally { db.close(); }
 });
+
+test('lookup timing uses complete window samples, keeps sequential calls and accepts one browser receipt', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = createActivity(db);
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  const measure = (id: string, serverMs: number, selectorMs: number | null, contextMs: number | null) => {
+    const route = selectorMs === null ? 'Local' : contextMs === null ? 'Selector hit' : 'Selector abstain → Sol';
+    return store.action('Reader lookup', id, async () => {
+      // Model details come from foreground spans; the sample uses only stage elapsed times.
+      if (selectorMs !== null) await activityStep('model', 'Sense selection', async span =>
+        recordProviderUsage(span, { provider: 'Google', openrouter_metadata: { generation_time: 22 },
+          usage: { prompt_tokens: 678, completion_tokens: 5 }, choices: ['private result'] }),
+      { provider: 'openrouter', model: 'fast', reference: 'reader_sense' });
+      if (contextMs !== null) await activityStep('model', 'Contextual lookup', async () => {},
+        { provider: 'openai', model: 'strong', reference: 'reading_lookup' });
+      store.lookupDecision(id, { latency: { route, dictionaryMs: 0, catalogMs: 0.25 }, calls: [
+        ...(selectorMs === null ? [] : [{ stage: 'selector' as const, elapsedMs: selectorMs }]),
+        ...(contextMs === null ? [] : [{ stage: 'context' as const, elapsedMs: contextMs }]),
+      ] });
+      now += serverMs;
+    }, now);
+  };
+  await measure('fallback', 240, 30, 200);
+  await measure('hit', 40, 35, null);
+  await measure('local', 2, null, null);
+  await measure('older', 888, 800, null);
+  db.prepare("UPDATE activity_spans SET startedAt=? WHERE reference='older'").run(new Date(Date.now() - 2 * 3600000).toISOString());
+  // Push the slow action off the existing ledger's first page.
+  for (let i = 0; i < 250; i++) await store.action('Other', String(i), async () => {});
+  store.lookupShown('hit', 60);
+  store.lookupShown('fallback', 270);
+  store.lookupShown('fallback', 7);
+  store.lookupShown('missing', 1000);
+
+  const report = store.report(1);
+  const { stages, routes, count, slowest } = report.lookupLatency;
+  assert.equal(report.truncatedActions, true);
+  assert.equal(count, 3);
+  assert.deepEqual(stages.serverMs, { count: 3, median: 40, p90: 240 });
+  assert.deepEqual(stages.clientMs, { count: 2, median: 165, p90: 270 });
+  assert.deepEqual(stages.catalogMs, { count: 3, median: 0.25, p90: 0.25 });
+  assert.deepEqual(stages.selectorMs, { count: 2, median: 32.5, p90: 35 });
+  const local = routes.find(r => r.route === 'Local')!;
+  assert.deepEqual(local.stages.dictionaryMs, { count: 1, median: 0, p90: 0 });
+  assert.deepEqual(local.stages.selectorMs, { count: 0, median: null, p90: null });
+  const [fallback] = slowest;
+  assert.equal(fallback.route, 'Selector abstain → Sol');
+  assert.deepEqual(fallback.timings, {
+    dictionaryMs: 0, catalogMs: 0.25, selectorMs: 30, contextMs: 200, modelMs: 230, serverMs: 240, clientMs: 270,
+  });
+  assert.deepEqual(fallback.calls.map(call => call.stage), ['selector', 'context']);
+  assert.deepEqual(fallback.calls[0], { stage: 'selector', model: 'fast', provider: 'openrouter',
+    upstreamProvider: 'Google', providerTiming: { 'Upstream generation': 22 }, inputTokens: 678, outputTokens: 5 });
+  const trace = store.trace(fallback.actionId)!;
+  assert.equal(trace.action.reference, 'fallback');
+  assert.deepEqual(trace.lookup, { route: fallback.route, timings: fallback.timings });
+  assert.equal(store.report(24).lookupLatency.count, 4);
+  assert.ok(!JSON.stringify(report).includes('private result'));
+});
+
+test('activity journals created before lookup timing retain their history without acquiring samples', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  await createActivity(db).action('Reader lookup', 'existing', async () => {});
+  db.exec(`DROP INDEX activity_lookup_decision;
+    ALTER TABLE activity_spans DROP COLUMN lookupLatency;
+    ALTER TABLE activity_spans DROP COLUMN providerMetadata;`);
+  const store = createActivity(db);
+  assert.equal(store.report(1).summary.actions, 1);
+  assert.equal(store.report(1).lookupLatency.count, 0);
+  await store.action('Reader lookup', 'new', async () =>
+    store.lookupDecision('new', { latency: { route: 'Local', dictionaryMs: 0.12, catalogMs: 0.7 }, calls: [] }));
+  assert.equal(createActivity(db).report(1).lookupLatency.count, 1);
+});
+
+test('slowest ten and nearest-rank p90 are computed over the full lookup cohort', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = createActivity(db);
+  let now = 0;
+  t.mock.method(performance, 'now', () => now);
+  for (let i = 1; i <= 12; i++) {
+    await store.action('Reader lookup', String(i), async () => {
+      store.lookupDecision(String(i), { latency: { route: 'Local', catalogMs: i, dictionaryMs: 0 }, calls: [] });
+      now += i;
+    });
+  }
+  const { stages, slowest } = store.report(1).lookupLatency;
+  assert.deepEqual(stages.serverMs, { count: 12, median: 6.5, p90: 11 });
+  assert.deepEqual(slowest.map(row => row.timings.serverMs), [12,11,10,9,8,7,6,5,4,3]);
+});

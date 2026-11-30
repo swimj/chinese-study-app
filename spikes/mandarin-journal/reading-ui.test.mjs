@@ -46,7 +46,6 @@ test('a bookmark snapshots the visible paragraph as the reader scrolls either wa
   assert.equal(paragraphAtScroll(scroller, rows, 'second'), 'second'); // The whole reading fits at its restored place.
 });
 
-
 test('lookup timing includes a paint opportunity and skips answers that become hidden or are replaced', t => {
   const frames = [];
   const oldRequestAnimationFrame = globalThis.requestAnimationFrame;
