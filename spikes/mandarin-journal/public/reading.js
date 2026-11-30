@@ -32,10 +32,6 @@ export function readingLabel(state, referenceId) {
   return lookup(state, referenceId)?.document.title || '';
 }
 
-export function isReadingFinished(document, paragraphId) {
-  return paragraphId !== undefined && document.paragraphs.at(-1)?.id === paragraphId;
-}
-
 export function referenceForSource(state, source) {
   if (!source) return '';
   if (lookup(state, source)) return source;
@@ -77,7 +73,8 @@ export function createReading({
   let rows = new Map();
   let active = false;
   let busy = true;
-  const pendingPositions = new Map();
+  const pendingPositions = [];
+  let sendingPosition;
   let positionTimer;
   let scrollIntent = 0;
   let currentParagraphId;
@@ -252,15 +249,6 @@ export function createReading({
   importProgress.hidden = true;
   importPanel.append(importForm, pdfTools, importProgress);
 
-  const save = button('Save reading', () => {
-    if (!documentView) return;
-    submit({
-      type: 'saveReading',
-      title: documentView.title,
-      detail: importedDocument(documentView) ? documentView.title : documentView.paragraphs.map((entry) => entry.text).join('\n'),
-      source: documentView.id,
-    });
-  });
   const discuss = button('Discuss in Chinese', () => {
     if (!documentView) return;
     discussInChinese({
@@ -273,7 +261,7 @@ export function createReading({
   }, 'reader-resume');
   resume.hidden = true;
   const tools = node('div', undefined, 'tools reader-tools');
-  tools.append(discuss, save, resume);
+  tools.append(discuss, resume);
   const passage = node('div', undefined, 'passage reader-passage');
   const importWarning = node('p', '', 'notice');
   importWarning.hidden = true;
@@ -356,12 +344,7 @@ export function createReading({
 
     if (!documentView) return;
     const position = state.reading.positions[documentView.id];
-    resume.hidden = !position || position === documentView.paragraphs[0].id || isReadingFinished(documentView, position);
-    const saved = state.saved.some(item => item.kind === 'Reading' && (
-      item.source === documentView.id || (!importedDocument(documentView) && item.title === documentView.title && !lookup(state, item.source))
-    ));
-    save.textContent = saved ? 'Reading saved' : 'Save reading';
-    save.disabled = busy || saved;
+    resume.hidden = !position || position === documentView.paragraphs[0].id || position === documentView.paragraphs.at(-1).id;
     discuss.disabled = busy;
   }
 
@@ -390,7 +373,7 @@ export function createReading({
     mount(source.document);
     update();
     refreshAnnotations();
-    const bookmark = pendingPositions.get(documentView.id) || state.reading.positions[documentView.id];
+    const bookmark = bookmarkFor(documentView);
     const firstParagraphId = documentView.paragraphs[0].id;
     const position = rows.has(bookmark) ? bookmark : firstParagraphId;
     const paragraphId = source.paragraph?.id || position;
@@ -400,31 +383,68 @@ export function createReading({
     else title.focus({ preventScroll: true });
     updateProgress();
     if (source.annotation) openAnnotation(source.annotation.id);
-    queuePosition(position, 0);
+    // A visit at an unchanged bookmark still refreshes the tutor's recent readings.
+    // Sending the first paragraph lets the server keep a newer bookmark from another tab.
+    queuePosition(firstParagraphId, 0, true);
     return true;
   }
 
-  function flushPosition() {
-    if (!canSubmit()) return;
-    for (const [documentId, paragraphId] of pendingPositions) {
-      // Opening a one-paragraph piece already places the reader at its end.
-      // Keep that bookmark pending until they leave the piece.
-      if (active && documentView?.id === documentId && documentView.paragraphs.length === 1) continue;
-      pendingPositions.delete(documentId);
-      if (state.reading.positions[documentId] === paragraphId) continue;
-      submit({ type: 'readingPosition', documentId, paragraphId });
-      break;
+  function paragraphIndex(doc, id) {
+    return doc.paragraphs.findIndex(p => p.id === id);
+  }
+
+  function bookmarkFor(doc) {
+    let bookmark = state.reading.positions[doc.id];
+    for (const entry of [sendingPosition, ...pendingPositions]) {
+      if (entry?.documentId !== doc.id) continue;
+      if (entry.setBookmark || paragraphIndex(doc, entry.paragraphId) > paragraphIndex(doc, bookmark)) {
+        bookmark = entry.paragraphId;
+      }
+    }
+    return bookmark;
+  }
+
+  async function flushPosition() {
+    if (sendingPosition || !pendingPositions.length || !canSubmit()) return;
+    sendingPosition = pendingPositions.shift();
+    const { onSaved, ...fields } = sendingPosition;
+    try {
+      const saved = await submit({ type: 'readingPosition', ...fields });
+      onSaved?.(saved);
+    } finally {
+      sendingPosition = undefined;
+      if (positionTimer === undefined) flushPosition();
     }
   }
 
-  function queuePosition(paragraphId, delay) {
+  function queuePosition(paragraphId, delay, opening = false) {
+    const index = paragraphIndex(documentView, paragraphId);
+    if (!opening && index <= paragraphIndex(documentView, bookmarkFor(documentView))) return;
+    const last = pendingPositions.at(-1);
+    if (last?.documentId === documentView.id && !last.setBookmark) {
+      if (index > paragraphIndex(documentView, last.paragraphId)) last.paragraphId = paragraphId;
+    } else pendingPositions.push({ documentId: documentView.id, paragraphId });
     window.clearTimeout(positionTimer);
-    pendingPositions.delete(documentView.id);
-    pendingPositions.set(documentView.id, paragraphId);
+    if (!delay || index === documentView.paragraphs.length - 1) {
+      positionTimer = undefined;
+      flushPosition();
+      return;
+    }
     positionTimer = window.setTimeout(() => {
       positionTimer = undefined;
       flushPosition();
     }, delay);
+  }
+
+  function setBookmark(documentId, paragraphId) {
+    if (!active || documentView?.id !== documentId || !canSubmit()) return false;
+    // Send any furthest paragraph (including completion) before moving the bookmark back.
+    window.clearTimeout(positionTimer);
+    positionTimer = undefined;
+    return new Promise(onSaved => {
+      pendingPositions.push({ documentId, paragraphId, setBookmark: true, onSaved });
+      flushPosition();
+    });
   }
 
   function trackPosition(event) {
@@ -432,6 +452,13 @@ export function createReading({
     if (event.target.closest('#tutor, input, textarea, select, [contenteditable]')) return;
     if (event.type === 'keydown' && event.key === ' ' && event.target.closest('button, a')) return;
     scrollIntent = performance.now() + 1500;
+    // A short reading can fit on screen, so a forward gesture at its end produces no scroll event.
+    if (documentView && scroller.scrollHeight <= scroller.clientHeight &&
+        ((event.type === 'wheel' && event.deltaY > 0) ||
+         (event.type === 'keydown' && ['End', 'PageDown', 'ArrowDown', ' '].includes(event.key)))) {
+      currentParagraphId = documentView.paragraphs.at(-1).id;
+      queuePosition(currentParagraphId, 0);
+    }
   }
 
   scroller.addEventListener('wheel', trackPosition, { passive: true });
@@ -529,6 +556,7 @@ export function createReading({
     documentId: () => documentView?.id,
     title: () => documentView?.title || 'Reading',
     currentReference: () => documentView ? documentView.id + '/' + currentParagraphId : '',
+    setBookmark,
     source: () => {
       const current = documentView && lookup(state, documentView.id + '/' + currentParagraphId);
       return current ? sourceFor(current.document, current.paragraph).slice(0, 12000) : 'Reading';

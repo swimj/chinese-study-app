@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { actionSchema, openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
+import { situations } from './situations/index.ts';
 import type { TurnContext } from './tutor.ts';
 const demo = {
   mode: 'demo' as const,
@@ -269,6 +270,35 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
     assert.equal(back.practice.card?.id, continued.practice.card?.id);
   } finally {
     j.close();
+  }
+});
+
+test('opening or revisiting a reading supplies recent material to the tutor and practice', async () => {
+  const inputs: TurnContext[] = [];
+  const journal = openJournal(':memory:', {
+    ...demo, tutor: async ctx => { inputs.push(ctx); return demoTutor(ctx); },
+  });
+  try {
+    const docs = [];
+    for (const title of ['一', '二', '三', '四', '五']) {
+      const text = title.repeat(219) + '𠀀尾';
+      const { documentId } = await journal.importFromExtension({
+        sourceUrl: 'https://example.org/' + title, title, paragraphs: [{ text }, { text: '还有一段。' }],
+      });
+      docs.push({ id: documentId, source: title + ' · ' + title.repeat(219) + '𠀀…' });
+    }
+    for (const doc of [docs[0], docs[1], docs[2], docs[3], docs[0]]) {
+      await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: doc.id, paragraphId: 'p1' });
+    }
+    await journal.act({ id: randomUUID(), type: 'tutor', source: '', surface: 'home', message: 'What have I been reading?' });
+    assert.deepEqual(situations.ask.buildInput(inputs[0]).recentReadings,
+      [docs[0].source, docs[3].source, docs[2].source]);
+    await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    const practice = inputs.find(ctx => ctx.trigger === 'practice')!;
+    assert.equal(situations.practiceGen.buildInput(practice).source, docs[0].source);
+    assert.deepEqual(journal.get().saved, []);
+  } finally {
+    journal.close();
   }
 });
 

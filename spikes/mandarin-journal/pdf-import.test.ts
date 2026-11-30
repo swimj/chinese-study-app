@@ -48,21 +48,15 @@ test('a PDF and its anchors survive restart, renaming the file, and another PDF 
     await journal.act({ type: 'readingPosition', id: randomUUID(), ...place });
     const note = randomUUID();
     await journal.act({ type: 'annotate', id: note, ...place, quote: '回家', text: '旅途的结束' });
-    const save = {
-      type: 'saveReading' as const, id: randomUUID(), title: doc.title, detail: doc.title, source: doc.id,
-    };
-    const saved = (await journal.act(save)).saved.at(-1)!;
-    assert.equal(saved.reference?.id, doc.id);
-    assert.ok(saved.detail.startsWith('我走到河边。 风吹过来了。'));
-    assert.equal(Array.from(saved.detail).length, 221);
-
     const second = await journal.act(pdf(['大家好。'], 'b'.repeat(64)));
     const secondId = second.documentId;
     assert.ok(secondId);
     assert.notEqual(secondId, doc.id);
     assert.equal(second.reading.documents.at(-1)!.title, doc.title);
-    const both = await journal.act({ ...save, id: randomUUID(), source: secondId });
-    assert.deepEqual(both.saved.map(item => item.reference?.id), [doc.id, secondId]);
+    assert.deepEqual(second.reading.finished, { [doc.id]: true });
+    const both = await journal.act({ type: 'readingPosition', id: randomUUID(), documentId: secondId, paragraphId: 'p1' });
+    assert.deepEqual(both.reading.finished, { [doc.id]: true, [secondId]: true });
+    assert.deepEqual(both.saved, []);
 
     journal.close();
     journal = openJournal(file, backend);
@@ -77,6 +71,7 @@ test('a PDF and its anchors survive restart, renaming the file, and another PDF 
     });
     assert.match(lastContext!.readingContext!, /我回家了。/);
     assert.match(lastContext!.readingContext!, /旅途的结束/);
+    assert.deepEqual(lastContext!.recentReadings, ['河边 · 大家好。', '河边 · 我走到河边。']);
 
     await journal.act({ type: 'newThread', id: randomUUID(), title: doc.title, source: doc.id });
     await journal.act({ type: 'chat', id: randomUUID(), message: '后来呢？', source: doc.id });
