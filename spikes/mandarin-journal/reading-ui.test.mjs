@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { afterLookupPaint } from './public/annotations.js';
 import { paragraphAtScroll, renderReadingFolio } from './public/reading.js';
 
 test('the reader folio links to the current web source and clears it when switching readings', () => {
@@ -43,4 +44,41 @@ test('a bookmark snapshots the visible paragraph as the reader scrolls either wa
   scroller.scrollTop = 0;
   scroller.clientHeight = scroller.scrollHeight;
   assert.equal(paragraphAtScroll(scroller, rows, 'second'), 'second'); // The whole reading fits at its restored place.
+});
+
+
+test('lookup timing includes a paint opportunity and skips answers that become hidden or are replaced', t => {
+  const frames = [];
+  const oldRequestAnimationFrame = globalThis.requestAnimationFrame;
+  globalThis.requestAnimationFrame = callback => frames.push(callback);
+  t.after(() => {
+    if (oldRequestAnimationFrame) globalThis.requestAnimationFrame = oldRequestAnimationFrame;
+    else delete globalThis.requestAnimationFrame;
+  });
+  let now = 100;
+  t.mock.method(performance, 'now', () => now);
+
+  const reported = [];
+  let visible = true;
+  const measure = () => afterLookupPaint(46, () => visible, ms => reported.push(ms));
+  measure();
+  frames.shift()();
+  assert.deepEqual(reported, []);
+  now = 115.6;
+  frames.shift()();
+  assert.deepEqual(reported, [70]);
+
+  // An answer that becomes hidden either before or after the first frame is skipped.
+  for (const framesBeforeHide of [0, 1]) {
+    visible = true;
+    measure();
+    if (framesBeforeHide) frames.shift()();
+    visible = false;
+    frames.shift()();
+    assert.deepEqual(frames, []);
+    assert.deepEqual(reported, [70]);
+  }
+
+  measure();
+  assert.deepEqual(frames, []);
 });
