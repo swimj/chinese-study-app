@@ -11,9 +11,11 @@ export function actionSpend(action) {
 function elapsed(row) {
   return row.finishedAt === null ? null : Date.parse(row.finishedAt) - Date.parse(row.startedAt);
 }
+const milliseconds = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 function duration(ms) {
-  if (ms === null) return '—';
-  if (ms < 1000) return Math.round(ms) + ' ms';
+  if (ms == null) return '—';
+  if (ms > 0 && ms < 0.01) return '<0.01 ms';
+  if (ms < 1000) return milliseconds.format(ms) + ' ms';
   if (ms < 60_000) return Number((ms / 1000).toFixed(2)) + ' s';
   return Math.floor(ms / 60_000) + 'm ' + Math.floor(ms % 60_000 / 1000) + 's';
 }
@@ -68,6 +70,65 @@ function node(tag, text, className) {
   return element;
 }
 function note(cell, text) { if (text) cell.append(node('small', text)); }
+function noteProvider(cell, call) {
+  if (call.upstreamProvider) note(cell, 'Upstream provider · ' + call.upstreamProvider);
+  const timing = Object.entries(call.providerTiming ?? {});
+  if (timing.length) {
+    note(cell, 'Provider-reported timing · ' + timing.map(([label, ms]) => label + ' ' + duration(ms)).join(' · '));
+  }
+}
+
+const lookupStages = [
+  ['dictionaryMs', 'Dictionary'],
+  ['catalogMs', 'Catalog'],
+  ['selectorMs', 'Selector'],
+  ['contextMs', 'Context'],
+  ['modelMs', 'Model call sum'],
+  ['serverMs', 'Server reply'],
+  ['clientMs', 'Browser round trip'],
+];
+function rowHeading(row, label) {
+  const heading = node('th', label);
+  heading.scope = 'row';
+  row.append(heading);
+}
+function slowLookup(lookup) {
+  const item = node('li', undefined, 'lookup-result');
+  const heading = node('div', undefined, 'lookup-heading');
+  const lookupLabel = node('div');
+  const started = node('time', utc(lookup.startedAt) + ' UTC');
+  started.dateTime = lookup.startedAt;
+  lookupLabel.append(node('strong', lookup.route), started);
+  const trace = node('button', 'View action trace', 'pick');
+  trace.type = 'button';
+  trace.dataset.action = lookup.actionId;
+  trace.setAttribute('aria-controls', 'trace');
+  trace.setAttribute('aria-label', 'View action trace for ' + lookup.route + ', ' + started.textContent);
+  heading.append(lookupLabel, trace);
+  const timings = node('dl', undefined, 'lookup-timings');
+  for (const [key, label] of lookupStages) {
+    const pair = node('div');
+    pair.append(node('dt', label), node('dd', duration(lookup.timings[key])));
+    timings.append(pair);
+  }
+  item.append(heading, timings);
+  if (lookup.calls.length) {
+    const calls = node('ul', undefined, 'lookup-calls');
+    for (const call of lookup.calls) {
+      const model = node('li');
+      const stage = call.stage === 'selector' ? 'Selector' : 'Context';
+      const details = [stage, identity(call)];
+      if (call.inputTokens != null) details.push(count(call.inputTokens) + ' input tokens');
+      if (call.outputTokens != null) details.push(count(call.outputTokens) + ' output tokens');
+      model.textContent = details.join(' · ');
+      noteProvider(model, call);
+      calls.append(model);
+    }
+    item.append(calls);
+  }
+  return item;
+}
+
 const sorts = {
   latest: 'Newest first', spend: 'Highest known spend', duration: 'Longest recorded time', calls: 'Most model calls',
 };
@@ -87,7 +148,7 @@ export function sortRows(rows, sort, actions) {
 function startPage() {
   const byId = id => document.getElementById(id);
   let data, view = 'actions', visible = 12;
-  let periodRequest, traceRequest, selection = null;
+  let periodRequest, traceRequest, traceTrigger, selection = null;
   const order = { actions: 'latest', calls: 'latest' };
   const switches = document.querySelectorAll('button[data-view]');
 
@@ -113,6 +174,61 @@ function startPage() {
         + count(group.calls) + (group.calls === 1 ? ' call · ' : ' calls · ') + average + ' calls/action · ' + spend));
       list.append(item);
     }
+  }
+
+  function paintLookupStages() {
+    const latency = data.lookupLatency;
+    const selected = latency.routes.find(route => route.route === byId('lookup-route').value);
+    const stages = selected?.stages ?? latency.stages;
+    const body = byId('lookup-stages').tBodies[0];
+    body.replaceChildren();
+    for (const [key, label] of lookupStages) {
+      const row = body.insertRow();
+      const stats = stages[key];
+      rowHeading(row, label);
+      row.insertCell().textContent = count(stats?.count ?? 0);
+      row.insertCell().textContent = duration(stats?.median);
+      row.insertCell().textContent = duration(stats?.p90);
+    }
+  }
+
+  function paintLookup() {
+    const latency = data.lookupLatency;
+    const hasSamples = Boolean(latency?.count);
+    byId('lookup-latency-empty').hidden = hasSamples;
+    byId('lookup-latency-data').hidden = !hasSamples;
+    if (!hasSamples) return;
+
+    const select = byId('lookup-route');
+    const previous = select.value;
+    const body = byId('lookup-routes').tBodies[0];
+    const all = node('option', 'All routes');
+    all.value = '';
+    select.replaceChildren(all);
+    body.replaceChildren();
+    for (const group of [{ ...latency, route: 'All routes' }, ...latency.routes]) {
+      const row = body.insertRow();
+      rowHeading(row, group.route);
+      row.insertCell().textContent = count(group.count);
+      for (const key of ['serverMs', 'clientMs']) {
+        const cell = row.insertCell();
+        const stats = group.stages[key];
+        if (stats?.count) {
+          cell.append(node('div', 'Median ' + duration(stats.median)), node('div', 'p90 ' + duration(stats.p90)));
+        } else cell.textContent = duration(null);
+      }
+    }
+    for (const group of latency.routes) {
+      const option = node('option', group.route);
+      option.value = group.route;
+      select.append(option);
+    }
+    select.value = latency.routes.some(route => route.route === previous) ? previous : '';
+    paintLookupStages();
+    const list = byId('lookup-slowest-list');
+    list.replaceChildren(...latency.slowest.map(slowLookup));
+    list.hidden = !latency.slowest.length;
+    byId('lookup-slowest-empty').hidden = Boolean(latency.slowest.length);
   }
 
   function paintList() {
@@ -154,7 +270,8 @@ function startPage() {
         cell(row.phase === 'background' ? '—' : duration(elapsed(row)), row.phase === 'background' ? 'Background action' : '');
         cell(actionSpend(row), row.unpriced ? count(row.unpriced) + ' unpriced' : '');
       } else {
-        cell(pick, identity(row));
+        const model = cell(pick, identity(row));
+        noteProvider(model, row);
         cell(row.actionLabel, row.phase);
         cell(utc(row.startedAt));
         cell(count(row.inputTokens) + ' / ' + count(row.outputTokens));
@@ -226,6 +343,7 @@ function startPage() {
       if (!reply && row.reference) note(result, row.reference);
       if (kind === 'model') {
         note(result, identity(row));
+        noteProvider(result, row);
         const spend = row.costUsd === null ? 'Unpriced' : money(row.costUsd) + ' ' + row.costSource;
         note(result, [spend, count(row.inputTokens) + ' in', count(row.outputTokens) + ' out'].join(' · '));
         const tokenDetails = [];
@@ -307,6 +425,7 @@ function startPage() {
 
   async function load() {
     periodRequest?.abort(); traceRequest?.abort();
+    traceTrigger = null;
     const request = new AbortController();
     periodRequest = request;
     const hours = Number(byId('period').value);
@@ -321,8 +440,10 @@ function startPage() {
       data = snapshot;
       byId('status').textContent = '';
       byId('activity-data').hidden = false;
-      paintSummary(hours); setView(view);
-      const selected = selection && [...data.actions, ...data.calls].some(row => row.actionId === selection.actionId);
+      paintSummary(hours); paintLookup(); setView(view);
+      const selected = selection && [data.actions, data.calls, data.lookupLatency?.slowest].some(
+        rows => rows?.some(row => row.actionId === selection.actionId)
+      );
       const first = data[view][0];
       if (selected) void showTrace(selection.actionId, selection.callId);
       else if (first) void showTrace(first.actionId, view === 'calls' ? first.id : null);
@@ -341,11 +462,21 @@ function startPage() {
     visible += 24; paintList();
     byId('ledger').tBodies[0].rows[previousLength]?.querySelector('button')?.focus();
   });
-  byId('ledger').addEventListener('click', event => {
+  function openTrace(event) {
     const button = event.target.closest('button[data-action]');
-    if (button) void showTrace(button.dataset.action, button.dataset.call, true);
-  });
+    if (!button) return;
+    traceTrigger = button;
+    void showTrace(button.dataset.action, button.dataset.call, true);
+  }
+  byId('ledger').addEventListener('click', openTrace);
+  byId('lookup-slowest-list').addEventListener('click', openTrace);
+  byId('lookup-route').addEventListener('change', paintLookupStages);
   function returnToList() {
+    if (traceTrigger?.isConnected) {
+      traceTrigger.closest('details')?.setAttribute('open', '');
+      traceTrigger.focus();
+      return;
+    }
     const previous = byId('ledger').querySelector('[aria-current="true"]');
     (previous ?? document.querySelector('button[data-view][aria-pressed="true"]')).focus();
   }
