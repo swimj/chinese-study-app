@@ -27,11 +27,11 @@ body[data-view="home"] {
   container: wall / inline-size;
 }
 .with-tutor .wall { margin-right: min(27rem, 42vw); }
+.wall [data-icon] .icon { vertical-align: -.14em; }
 .wall-header { display: flex; gap: .3rem .9rem; align-items: baseline; flex-wrap: wrap; color: #422c1c; }
 .wall-header h1, .wall-header time { font-family: var(--hand); text-transform: lowercase; }
 .wall-header h1 { margin: 0; font-size: clamp(2.8rem, 4vw, 3.55rem); font-weight: 700; line-height: .95; transform: rotate(-2deg); }
 .wall-header time { font-size: 1.45rem; font-weight: 600; line-height: 1.1; }
-.wall-header .tutor-seal { margin-left: auto; }
 .wall-objects {
   display: grid;
   align-items: start;
@@ -109,7 +109,7 @@ body[data-view="home"] {
 .book-page a:first-child::after, .postcard a:first-child::after, .shoebox a:first-child::after { content: ''; position: absolute; inset: 0; }
 .pinned .wall-secondary { position: relative; }
 @media (min-width: 761px) {
-  body:is([data-view="home"], [data-view="scrapbook"]) #tutor { width: min(27rem, 42vw); }
+  body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor { width: min(27rem, 42vw); }
   .with-tutor .scrapbook { right: min(27rem, 42vw); }
 }
 .shoebox {

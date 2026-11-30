@@ -88,7 +88,7 @@ function clamp(value, lo, hi) {
   return Math.max(lo, Math.min(value, hi));
 }
 
-export function createAnnotations({ submit, getState, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup, setBookmark }) {
+export function createAnnotations({ submit, getState, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup }) {
   const toolbar = element('div', 'an-quote-action');
   toolbar.hidden = true;
   toolbar.setAttribute('role', 'group');
@@ -118,8 +118,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   const compose = button('an-compose', 'Ask');
   const withNote = button('an-with-note', 'Add note');
   const inspect = button('an-inspect', 'Look up');
-  const bookmark = button('an-set-bookmark', 'Set bookmark here');
-  quickActions.append(capture, withNote, compose, inspect, bookmark);
+  quickActions.append(capture, withNote, compose, inspect);
   toolbar.append(dictionary, quickActions);
   const confirmation = element('span', 'an-confirmation');
   confirmation.setAttribute('role', 'status');
@@ -200,9 +199,6 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     capture.textContent = saved ? 'Saved' : 'Save';
     withNote.textContent = saved ? 'Add note' : 'Save with note';
     capture.disabled = Boolean(saved) || !canSubmit();
-    bookmark.hidden = candidate?.surface !== 'read' ||
-      (Boolean(lookup) && getState().reading.positions[candidate.ownerId] === candidate.startId);
-    bookmark.disabled = !canSubmit();
   }
 
   function updateButtons() {
@@ -737,7 +733,6 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     confirmationTimer = setTimeout(() => { confirmation.textContent = ''; }, 1100);
   }
   capture.onclick = () => confirmPassageAction(anchor => submit({ type: 'captureReading', anchor }), 'Saved');
-  bookmark.onclick = () => confirmPassageAction(anchor => setBookmark(anchor.ownerId, anchor.startId), 'Bookmark set');
   dismiss.onclick = () => close(true);
   panel.onpointerenter = () => clearTimeout(hoverTimer);
   panel.onpointerleave = releasePreview;

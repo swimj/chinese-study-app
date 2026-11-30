@@ -1,3 +1,5 @@
+import { withIcon } from './icons.js';
+
 function node(tag, text, className) {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -65,8 +67,21 @@ function sourceFor(document, paragraph) {
   return [document.title, ...paragraphs.map((entry) => entry.text)].join('\n');
 }
 
+// Follow the paragraph crossing the upper third of the reading viewport.
+export function paragraphAtScroll(scroller, rows, currentParagraphId) {
+  if (scroller.scrollHeight <= scroller.clientHeight) return currentParagraphId;
+  const atEnd = scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1;
+  const line = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
+  let current = rows.keys().next().value;
+  for (const [id, prose] of rows) {
+    if (!atEnd && prose.getBoundingClientRect().top > line) break;
+    current = id;
+  }
+  return current;
+}
+
 export function createReading({
-  host, importPanel, submit, canSubmit, getPending, retryPending, discussInChinese, openImported, openAnnotation, refreshAnnotations,
+  host, importPanel, submit, canSubmit, getPending, retryPending, chatAboutReading, setRoomActions, openImported, openAnnotation, refreshAnnotations,
 }) {
   let state;
   let documentView;
@@ -249,19 +264,22 @@ export function createReading({
   importProgress.hidden = true;
   importPanel.append(importForm, pdfTools, importProgress);
 
-  const discuss = button('Discuss in Chinese', () => {
-    if (!documentView) return;
-    discussInChinese({
+  const chat = withIcon(button('Chat about this', () => {
+    chatAboutReading({
       title: documentView.title,
       source: importedDocument(documentView) ? documentView.id : sourceFor(documentView),
     });
-  });
-  const resume = button('Go to saved place', () => {
+  }), 'talk');
+  chat.title = 'Chat about this reading in Talk';
+  const resume = withIcon(button('Go to bookmark', () => {
     focusPassage(state.reading.positions[documentView.id]);
-  }, 'reader-resume');
-  resume.hidden = true;
-  const tools = node('div', undefined, 'tools reader-tools');
-  tools.append(discuss, resume);
+  }), 'resume');
+  resume.title = 'Go to saved place';
+  const bookmarkButton = withIcon(button('Set bookmark', setBookmark), 'bookmark');
+  bookmarkButton.title = 'Set bookmark at current paragraph';
+  const bookmarkStatus = node('span', '', 'bookmark-status');
+  bookmarkStatus.setAttribute('role', 'status');
+  let feedbackTimer;
   const passage = node('div', undefined, 'passage reader-passage');
   const importWarning = node('p', '', 'notice');
   importWarning.hidden = true;
@@ -276,7 +294,7 @@ export function createReading({
   scroller.setAttribute('role', 'region');
   scroller.setAttribute('aria-label', 'Reading passage');
   const sheet = node('article', undefined, 'reader-sheet');
-  sheet.append(folio, title, importWarning, pasteHistorical, passage, tools);
+  sheet.append(folio, title, importWarning, pasteHistorical, passage);
   scroller.append(sheet);
   const returnControl = node('div', undefined, 'reader-return');
   returnControl.append(back, progress);
@@ -343,9 +361,9 @@ export function createReading({
     pasteSave.disabled = blocked;
 
     if (!documentView) return;
-    const position = state.reading.positions[documentView.id];
-    resume.hidden = !position || position === documentView.paragraphs[0].id || position === documentView.paragraphs.at(-1).id;
-    discuss.disabled = busy;
+    resume.disabled = !state.reading.positions[documentView.id];
+    bookmarkButton.setAttribute('aria-disabled', String(!canSetBookmark()));
+    chat.disabled = busy;
   }
 
   function focusPassage(paragraphId) {
@@ -364,13 +382,16 @@ export function createReading({
     back.href = fromLibrary ? '#library' : '#home';
     const source = lookup(state, reference);
     scroller.hidden = progress.hidden = !source;
+    bookmarkStatus.textContent = '';
     if (!source) {
+      setRoomActions();
       documentView = undefined;
       passage.replaceChildren();
       flushPosition();
       return false;
     }
     mount(source.document);
+    setRoomActions(bookmarkButton, resume, chat, bookmarkStatus);
     update();
     refreshAnnotations();
     const bookmark = bookmarkFor(documentView);
@@ -407,10 +428,8 @@ export function createReading({
   async function flushPosition() {
     if (sendingPosition || !pendingPositions.length || !canSubmit()) return;
     sendingPosition = pendingPositions.shift();
-    const { onSaved, ...fields } = sendingPosition;
     try {
-      const saved = await submit({ type: 'readingPosition', ...fields });
-      onSaved?.(saved);
+      await submit({ type: 'readingPosition', ...sendingPosition });
     } finally {
       sendingPosition = undefined;
       if (positionTimer === undefined) flushPosition();
@@ -436,15 +455,19 @@ export function createReading({
     }, delay);
   }
 
-  function setBookmark(documentId, paragraphId) {
-    if (!active || documentView?.id !== documentId || !canSubmit()) return false;
+  function canSetBookmark() {
+    // A tap can arrive while the automatic scroll save is still in flight.
+    return canSubmit() || Boolean(sendingPosition && getPending().busy);
+  }
+
+  function setBookmark() {
+    if (!active || !documentView || !canSetBookmark()) return;
+    const paragraphId = paragraphAtScroll(scroller, rows, currentParagraphId);
     // Send any furthest paragraph (including completion) before moving the bookmark back.
     window.clearTimeout(positionTimer);
     positionTimer = undefined;
-    return new Promise(onSaved => {
-      pendingPositions.push({ documentId, paragraphId, setBookmark: true, onSaved });
-      flushPosition();
-    });
+    pendingPositions.push({ documentId: documentView.id, paragraphId, setBookmark: true, bookmarkOrigin: location.hash });
+    flushPosition();
   }
 
   function trackPosition(event) {
@@ -472,17 +495,8 @@ export function createReading({
   scroller.addEventListener('scroll', () => {
     updateProgress();
     if (!active || performance.now() > scrollIntent || !documentView) return;
-    const line = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
-    let current = documentView.paragraphs[0].id;
-    for (const [id, prose] of rows) {
-      if (prose.getBoundingClientRect().top > line) break;
-      current = id;
-    }
-    if (scroller.scrollTop + scroller.clientHeight >= scroller.scrollHeight - 1) {
-      current = documentView.paragraphs.at(-1).id;
-    }
-    currentParagraphId = current;
-    queuePosition(current, 550);
+    currentParagraphId = paragraphAtScroll(scroller, rows, currentParagraphId);
+    queuePosition(currentParagraphId, 550);
   }, { passive: true });
 
   return {
@@ -556,13 +570,18 @@ export function createReading({
     documentId: () => documentView?.id,
     title: () => documentView?.title || 'Reading',
     currentReference: () => documentView ? documentView.id + '/' + currentParagraphId : '',
-    setBookmark,
+    bookmarkSaved() {
+      clearTimeout(feedbackTimer);
+      bookmarkStatus.textContent = 'Bookmark set';
+      feedbackTimer = setTimeout(() => { bookmarkStatus.textContent = ''; }, 1600);
+    },
     source: () => {
       const current = documentView && lookup(state, documentView.id + '/' + currentParagraphId);
       return current ? sourceFor(current.document, current.paragraph).slice(0, 12000) : 'Reading';
     },
     enter,
     leave() {
+      setRoomActions();
       active = false;
       scrollIntent = 0;
       window.clearTimeout(positionTimer);

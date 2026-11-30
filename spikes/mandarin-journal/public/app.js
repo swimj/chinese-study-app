@@ -1,3 +1,4 @@
+import { withIcon } from './icons.js';
 import { readChatStream } from './chat-stream.js';
 import { createTurnProgress } from './turn-progress.js';
 import { createCapture, replyTarget, wordForTurn } from './capture.js';
@@ -38,27 +39,12 @@ function button(title, action, cls, mutation = false) {
   el.onclick = action;
   return el;
 }
-// Small line icons that inherit the text color; decorative, so screen readers read only the label.
-const ICONS = {
-  ask: 'M4 5h16v11H9l-5 4z',
-  flag: 'M5 21V4m0 0c2.5-1.5 4.5-1.5 7 0s4.5 1.5 7 0v8c-2.5 1.5-4.5 1.5-7 0s-4.5-1.5-7 0',
-};
 function labelled(el, name) {
   el.setAttribute('aria-label', name);
   el.title = name;
   return el;
 }
-function withIcon(el, name) {
-  const svg = document.createElementNS('http://www.w3.org/2000/svg', 'svg');
-  svg.setAttribute('viewBox', '0 0 24 24');
-  svg.setAttribute('aria-hidden', 'true');
-  svg.classList.add('icon');
-  const path = document.createElementNS('http://www.w3.org/2000/svg', 'path');
-  path.setAttribute('d', ICONS[name]);
-  svg.append(path);
-  el.prepend(svg);
-  return el;
-}
+for (const el of document.querySelectorAll('[data-icon]')) withIcon(el, el.dataset.icon);
 function link(title, href, cls) {
   const a = node('a', title, cls);
   a.href = href;
@@ -123,15 +109,6 @@ async function readerRequest(path, body) {
 }
 const annotations = createAnnotations({
   getPending, retryPending, onViewChange: displayPendingError,
-  async setBookmark(documentId, paragraphId) {
-    const hash = location.hash;
-    const saved = await reader.setBookmark(documentId, paragraphId);
-    // Reload from the new bookmark even if the wall originally linked to an exact paragraph.
-    if (saved && location.hash === hash && route().kind === 'source') {
-      history.replaceState(null, '', href('read', 'source', documentId));
-    }
-    return saved;
-  },
   lookupPassage: body => readerRequest('/api/reader-lookup', body),
   flagLookup: id => readerRequest('/api/reader-lookup/feedback', { id }),
   submit,
@@ -165,7 +142,8 @@ const reader = createReading({
   host: document.querySelector('[data-page="read"]'),
   importPanel: get('home-import'),
   canSubmit: () => Boolean(state && !busy && !ui.pending),
-  submit, discussInChinese,
+  submit, chatAboutReading,
+  setRoomActions: (...actions) => get('room-actions').replaceChildren(...actions),
   openImported: id => { location.hash = href('read', page === 'library' ? 'library' : 'source', id); },
 });
 let importUrl = '';
@@ -188,8 +166,17 @@ const scrapbook = createScrapbook({
     if (id === state.activeThreadId || await submit({ type: 'selectThread', threadId: id })) location.hash = 'chat';
   },
 });
-const tutorSeals = document.querySelectorAll('[data-tutor-toggle]');
-for (const seal of tutorSeals) seal.onclick = () => setTutor(get('tutor-body').inert, true, true, seal);
+get('jump-to-tools').onclick = () => {
+  document.querySelector('.room-toolbar button:not(:disabled)').focus({ preventScroll: true });
+};
+const tutorToggle = get('tutor-toggle');
+function labelTutorToggle() {
+  const open = tutorToggle.getAttribute('aria-expanded') === 'true';
+  get('tutor-toggle-label').textContent = open ? 'Close tutor' : 'Tutor';
+  const label = open ? 'Close tutor'
+    : tutorToggle.classList.contains('needs-reply') ? 'Tutor has a question' : 'Open tutor';
+  labelled(tutorToggle, label);
+}
 const pointButton = get('tutor-point');
 function setPointing(on) {
   pointButton.setAttribute('aria-pressed', String(on));
@@ -262,15 +249,13 @@ get('wall-date').textContent = new Intl.DateTimeFormat(undefined, {
 
 function setTutor(open, focus = false, remember = true, opener = document.activeElement) {
   if (remember) { ui.tutorOpen = open; persist(); }
-  for (const seal of tutorSeals) seal.setAttribute('aria-expanded', String(open));
   if (!open && typeof scrapbook !== 'undefined') { scrapbook.stopPicking(); scrapbook.clearAsked(); }
-  const toggle = get('tutor-toggle');
   const body = get('tutor-body');
-  const changed = toggle.getAttribute('aria-expanded') !== String(open);
-  if (!open && body.contains(document.activeElement)) toggle.focus({ preventScroll: true });
+  const changed = tutorToggle.getAttribute('aria-expanded') !== String(open);
+  if (!open && body.contains(document.activeElement)) tutorToggle.focus({ preventScroll: true });
   get('layout').classList.toggle('with-tutor', open);
-  toggle.setAttribute('aria-expanded', String(open));
-  toggle.setAttribute('aria-label', open ? 'Tuck tutor away' : 'Expand tutor');
+  tutorToggle.setAttribute('aria-expanded', String(open));
+  labelTutorToggle();
   body.inert = !open;
   body.setAttribute('aria-hidden', String(!open));
   displayPendingError();
@@ -281,10 +266,10 @@ function setTutor(open, focus = false, remember = true, opener = document.active
       tutorDraft.focus({ preventScroll: true });
     }
   } else if (focus) {
-    (focusBeforeTutor?.offsetParent && !body.contains(focusBeforeTutor) ? focusBeforeTutor : toggle).focus({ preventScroll: true });
+    (focusBeforeTutor?.offsetParent && !body.contains(focusBeforeTutor) ? focusBeforeTutor : tutorToggle).focus({ preventScroll: true });
   }
 }
-get('tutor-toggle').onclick = event => setTutor(get('tutor-body').inert, true, true, event.currentTarget);
+tutorToggle.onclick = event => setTutor(get('tutor-body').inert, true, true, event.currentTarget);
 get('tutor').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); setTutor(false, true); }
 });
@@ -485,10 +470,8 @@ function renderTutor() {
   });
   for (const extra of existing.slice(state.tutor.length)) extra.remove();
   const needsReply = state.tutor.some(turn => replyTarget(state, turn));
-  for (const seal of tutorSeals) {
-    seal.classList.toggle('needs-reply', needsReply);
-    seal.setAttribute('aria-label', needsReply ? 'Tutor has a question' : 'Tutor');
-  }
+  tutorToggle.classList.toggle('needs-reply', needsReply);
+  labelTutorToggle();
   get('tutor-attention').hidden = !needsReply;
   if (!state.tutor.length && ui.pending?.type !== 'tutor') log.replaceChildren(node('p', 'What’s on your mind?', 'sub'));
   if (atEnd || !existing.length) scroll.scrollTop = scroll.scrollHeight;
@@ -1125,7 +1108,9 @@ async function runAction(action) {
   markBusy(true);
   showError('');
   try {
-    const { documentId, ...updated } = await sendAction(action);
+    // Keep the originating reading link with the pending bookmark for a retry, and off the wire.
+    const { bookmarkOrigin, ...request } = action;
+    const { documentId, ...updated } = await sendAction(request);
     const follow = (action.type === 'chat' || action.type === 'tutor') && followsConversation(action.type);
     if (isImport && !documentId) throw new Error('The journal did not return a reading link.');
     state = updated;
@@ -1139,6 +1124,13 @@ async function runAction(action) {
     renderState();
     if (follow) followConversation(action.type);
     if (currentImport()) reader.imported(documentId);
+    if (action.type === 'readingPosition' && action.setBookmark && page === 'read' &&
+        reader.documentId() === action.documentId && location.hash === (bookmarkOrigin ?? startingHash)) {
+      // Exact passage and annotation links should now reload at the chosen bookmark.
+      const kind = route().kind === 'library' ? 'library' : 'source';
+      history.replaceState(null, '', href('read', kind, action.documentId));
+      reader.bookmarkSaved();
+    }
     if (action.type === 'capture') {
       const result = state.captureResult;
       const atCapture = page === 'home' && location.hash === startingHash && !importDialog.open
@@ -1243,7 +1235,7 @@ get('thread-form').onsubmit = async (e) => {
     chatDraft.focus();
   }
 };
-async function discussInChinese({ title, source }) {
+async function chatAboutReading({ title, source }) {
   const existing = state.threads.find((t) => t.title === title && t.source === source);
   const action = existing ? { type: 'selectThread', threadId: existing.id } : { type: 'newThread', title, source };
   if (await submit(action)) location.hash = 'chat';
