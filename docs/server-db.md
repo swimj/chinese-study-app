@@ -515,11 +515,17 @@ works with one merged state object; `server/db/vocabulary-schedule-columns.ts` i
 the only place that splits it for a write or merges a row on read. Guard triggers
 reject a write that puts a moved key back into JSON or omits a positive interval.
 
-`review_due_at` (production schedules and recognition/contextual-selection states)
-is maintained by triggers from each row's own columns, and covering indexes lead
-with the learner and due time. Pure cues store no due time: a learner's cue set is
-small, so one covering index serves the whole read and roles are decided in code. See the
-[rehearsal note](ops/migration-notes.md#vocabulary-due-columns-0077).
+Triggers derive `review_due_at` for production schedules and word-skill state
+rows, and covering indexes lead with the learner and derived due time. That
+timestamp is a lookup key, not a session eligibility decision. New hosted timed
+and untimed sessions use only production and recognition for review admission;
+a stored `contextual_selection` timestamp cannot admit a word. Closing a session
+that froze a contrast objective can still update that skill's schedule. See
+[Learner state and composition](vocabulary-learning.md#learner-state-and-composition).
+
+Pure cues store `next_eligible_at` rather than a derived `review_due_at`. A
+covering index serves the learner's cue read, and code determines cue roles from
+the schedule facts. See the [0077 rehearsal](ops/migration-notes.md#vocabulary-due-columns-0077).
 
 ## Independent introduction components
 
