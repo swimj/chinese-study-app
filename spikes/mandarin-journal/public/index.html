@@ -28,16 +28,16 @@
         <span id="error-message"></span><button id="retry">Retry</button>
       </div>
       <div id="layout" class="layout">
+        <button id="jump-to-tools" type="button" accesskey="j">Jump to room tools</button>
         <main id="content">
           <section data-page="home" class="wall" aria-labelledby="wall-title">
             <header class="wall-header">
               <h1 id="wall-title">My wall</h1>
               <time id="wall-date"></time>
-              <button type="button" class="tutor-seal" data-tutor-toggle aria-label="Tutor" aria-controls="tutor-body" aria-expanded="false">师</button>
             </header>
             <div class="wall-objects">
               <a class="pinned ticket" id="wall-practice" href="#practice">
-                <span class="object-label"><span aria-hidden="true">Admit one · </span>Practice</span>
+                <span class="object-label" data-icon="practice"><span aria-hidden="true">Admit one · </span>Practice</span>
                 <strong class="offer">Open practice</strong>
                 <span class="offer-detail"></span>
               </a>
@@ -48,17 +48,17 @@
                   <span class="offer-detail" lang="zh"></span>
                   <span class="bookmark-note"></span>
                 </a>
-                <a class="wall-secondary library-door" href="#library">Library <span aria-hidden="true">→</span></a>
+                <a class="wall-secondary library-door" data-icon="read" href="#library">Library <span aria-hidden="true">→</span></a>
               </article>
               <article class="pinned postcard">
-                <a id="wall-talk" href="#chat"><span class="object-label">Talk</span>
+                <a id="wall-talk" href="#chat"><span class="object-label" data-icon="talk">Talk</span>
                   <strong class="offer">Open Talk</strong></a>
                 <p id="wall-talk-line" class="postscript" hidden></p>
                 <button id="wall-just-talk" class="wall-secondary" type="button" data-mutation>…or just talk</button>
               </article>
               <article class="pinned shoebox">
                 <a href="#scrapbook" class="box-label"><span class="sr">Scrapbook</span>
-                  <strong class="offer">the shoebox</strong></a>
+                  <strong class="offer" data-icon="scrapbook">the shoebox</strong></a>
                 <a class="wall-secondary" id="wall-piece" hidden></a>
               </article>
               <span class="wall-sticker" aria-hidden="true" lang="zh">加油</span>
@@ -100,11 +100,11 @@
               <details class="dock-menu" id="dock-menu">
                 <summary aria-label="Journal menu"><span class="seal" lang="zh" aria-hidden="true">记</span></summary>
                 <nav class="dock-panel" aria-label="Journal">
-                  <a href="#read">Read</a>
+                  <a data-icon="read" href="#read">Read</a>
                   <a href="#home/import">Import reading</a>
-                  <a href="#chat">Talk</a>
-                  <a href="#practice">Practice</a>
-                  <a href="#saved">List</a>
+                  <a data-icon="talk" href="#chat">Talk</a>
+                  <a data-icon="practice" href="#practice">Practice</a>
+                  <a data-icon="scrapbook" href="#saved">List</a>
                   <a id="archive-link" href="#saved/archive" hidden>Archive</a>
                   <a href="/operator/activity">Model activity</a>
                   <button type="button" data-zoom="fit">See everything</button>
@@ -117,7 +117,6 @@
                 </nav>
               </details>
               <a class="room-home" href="#home">← Home</a>
-              <button type="button" class="tutor-seal" data-tutor-toggle aria-label="Tutor" aria-controls="tutor-body" aria-expanded="false">师</button>
             </div>
           </section>
           <section data-page="read" hidden class="page article"></section>
@@ -178,11 +177,13 @@
             </details>
           </section>
         </main>
-        <aside id="tutor" aria-label="Tutor">
-          <button class="tutor-handle" id="tutor-toggle" type="button" aria-controls="tutor-body" aria-expanded="false" aria-label="Expand tutor">
-            <span class="avatar" lang="zh" aria-hidden="true">师</span>
-            <span>Tutor</span><span class="tuck-chevron" aria-hidden="true"></span>
-          </button>
+        <aside id="tutor" aria-label="Journal tools">
+          <div class="room-toolbar" role="group" aria-label="Room actions">
+            <div id="room-actions"></div>
+            <button id="tutor-toggle" type="button" aria-controls="tutor-body" aria-expanded="false" aria-label="Open tutor" title="Open tutor">
+              <span class="tutor-seal" lang="zh" aria-hidden="true">师</span><span id="tutor-toggle-label">Tutor</span>
+            </button>
+          </div>
           <div class="tutor-fold"><div id="tutor-body" inert aria-hidden="true">
           <div id="tutor-messages" class="thread">
             <div id="tutor-history" class="turn-list" role="log" aria-label="Tutor conversation"></div>

@@ -32,8 +32,7 @@ body:is([data-view="home"], [data-view="scrapbook"]) #notice {
 }
 /* The tutor is a sheet beside the table. Opening it narrows the view of the
    table instead of covering it, so nothing being discussed is hidden. */
-body:is([data-view="home"], [data-view="scrapbook"]) .layout:not(.with-tutor) #tutor { display: none; }
-body:is([data-view="home"], [data-view="scrapbook"]) #tutor {
+body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor {
   position: fixed;
   inset: 0 0 0 auto;
   margin: 0;
@@ -370,34 +369,6 @@ a.scrap:focus-visible {
 .dock-panel a:hover,
 .dock-panel button:hover { background: var(--tint); text-decoration: none; }
 .dock-panel button { border-top: 1px solid #dfe7e0; border-radius: 0 0 .5rem .5rem; margin-top: .2rem; }
-.tutor-seal {
-  flex: 0 0 auto;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  width: 1.75rem;
-  height: 1.75rem;
-  margin: 0 .55rem 0 -.3rem;
-  padding: 0;
-  border-radius: 4px;
-  background: var(--clay);
-  color: #fff;
-  font: .95rem/1 var(--han);
-}
-.tutor-seal.needs-reply { position: relative; }
-.tutor-seal.needs-reply[aria-expanded="false"]::after {
-  content: "";
-  position: absolute;
-  right: -.15rem;
-  top: -.15rem;
-  width: .6rem;
-  height: .6rem;
-  border: 2px solid var(--panel);
-  border-radius: 50%;
-  background: var(--clay);
-}
-.tutor-seal:hover:enabled { text-decoration: none; filter: brightness(1.1); }
-.tutor-seal[aria-expanded="true"] { box-shadow: 0 0 0 2px var(--panel), 0 0 0 4px var(--clay); }
 @media (prefers-reduced-motion: reduce) {
   .scrap, .scrap-world { transition: none !important; }
 }
@@ -418,8 +389,8 @@ a.scrap:focus-visible {
   .cluster { position: static; width: auto !important; margin: 0 0 2.2rem; }
   .dock { position: sticky; top: max(.6rem, env(safe-area-inset-top)); left: 0; order: -1; margin: 0 0 1.6rem; max-width: none; z-index: 4; }
   .with-tutor .scrapbook { right: auto; }
-  body:is([data-view="home"], [data-view="scrapbook"]) #tutor { inset: auto 0 0 0; width: 100%; height: 72dvh; border-width: 1px 0 0; border-radius: 1.1rem 1.1rem 0 0; }
-  body:is([data-view="home"], [data-view="scrapbook"]) #tutor { transition: transform var(--tutor-duration, 340ms) var(--tutor-ease, ease); }
+  body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor { inset: auto 0 0 0; width: 100%; height: 72dvh; border-width: 1px 0 0; border-radius: 1.1rem 1.1rem 0 0; }
+  body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor { transition: transform var(--tutor-duration, 340ms) var(--tutor-ease, ease); }
   body.picking-piece[data-view="scrapbook"] #tutor { transform: translateY(calc(100% - 3.1rem)); }
   .pieces {
     flex-wrap: nowrap;

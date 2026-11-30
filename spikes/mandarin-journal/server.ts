@@ -55,6 +55,7 @@ const files = new Map([
   ['/annotations.js', ['annotations.js', 'text/javascript']],
   ['/annotations.css', ['annotations.css', 'text/css']],
   ['/pdf-import.js', ['pdf-import.js', 'text/javascript']],
+  ['/icons.js', ['icons.js', 'text/javascript']],
   ['/reading.js', ['reading.js', 'text/javascript']],
   ['/reader-lookup.js', ['reader-lookup.js', 'text/javascript']],
   ['/reading.css', ['reading.css', 'text/css']],
