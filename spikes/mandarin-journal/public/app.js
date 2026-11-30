@@ -354,8 +354,6 @@ function renderPending() {
 function markBusy(value) {
   busy = value;
   const waiting = value || !state || Boolean(ui.pending);
-  const mode = state ? (state.mode === 'live' ? 'Live tutor' : 'Demo tutor') : 'Connecting…';
-  get('runtime').textContent = mode;
   const chatting = value && (ui.pending?.type === 'chat' || ui.pending?.type === 'tutor');
   get('pending').textContent = chatting ? 'Waiting for a reply…' : '';
   renderPending();
@@ -835,6 +833,7 @@ function renderPictures() {
   for (const option of document.querySelectorAll('input[name="pictures"]')) option.checked = option.value === (state.settings?.pictures || 'normal');
 }
 function renderState() {
+  get('demo-footer').hidden = state.mode !== 'demo';
   renderPictures();
   get('session-notice').textContent = state.notice || '';
   get('session-notice').hidden = !state.notice;
