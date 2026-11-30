@@ -84,11 +84,15 @@ test('lookup timing uses complete window samples, keeps sequential calls and acc
   const db = new DatabaseSync(':memory:');
   t.after(() => db.close());
   const store = createActivity(db);
+  const wallOrigin = Date.now();
   let now = 0;
   t.mock.method(performance, 'now', () => now);
-  const measure = (id: string, serverMs: number, selectorMs: number | null, contextMs: number | null) => {
+  t.mock.method(Date, 'now', () => wallOrigin + now);
+  const measure = async (id: string, serverMs: number, selectorMs: number | null, contextMs: number | null) => {
     const route = selectorMs === null ? 'Local' : contextMs === null ? 'Selector hit' : 'Selector abstain → Sol';
-    return store.action('Reader lookup', id, async () => {
+    const received = now;
+    now += 1; // Time spent reading the HTTP body before starting the action.
+    await store.action('Reader lookup', id, async () => {
       // Model details come from foreground spans; the sample uses only stage elapsed times.
       if (selectorMs !== null) await activityStep('model', 'Sense selection', async span =>
         recordProviderUsage(span, { provider: 'Google', openrouter_metadata: { generation_time: 22 },
@@ -100,8 +104,10 @@ test('lookup timing uses complete window samples, keeps sequential calls and acc
         ...(selectorMs === null ? [] : [{ stage: 'selector' as const, elapsedMs: selectorMs }]),
         ...(contextMs === null ? [] : [{ stage: 'context' as const, elapsedMs: contextMs }]),
       ] });
-      now += serverMs;
-    }, now);
+      now += serverMs - 1;
+    }, received);
+    const { startedAt } = db.prepare('SELECT startedAt FROM activity_spans WHERE reference=?').get(id)!;
+    assert.equal(Date.parse(String(startedAt)), wallOrigin + received);
   };
   await measure('fallback', 240, 30, 200);
   await measure('hit', 40, 35, null);

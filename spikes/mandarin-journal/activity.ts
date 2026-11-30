@@ -48,12 +48,17 @@ function observe<T>(operation: () => T): T | undefined {
 }
 
 function begin(db: DatabaseSync, kind: Kind, label: string, phase: Phase, meta: Meta,
-  parent?: Pick<Context, 'id' | 'actionId'>, started = performance.now()): Context | undefined {
+  parent?: Pick<Context, 'id' | 'actionId'>, requestStarted?: number): Context | undefined {
+  const now = performance.now();
+  const started = requestStarted ?? now;
+  // A lookup is named after reading its request body. Put that time on the same
+  // timeline as its foreground stages and its request-to-reply measurement.
+  const startedAt = new Date(Date.now() - Math.round(now - started)).toISOString();
   const id = randomUUID();
   const actionId = parent?.actionId ?? id;
   const inserted = observe(() => db.prepare(`INSERT INTO activity_spans (id,actionId,parentId,kind,label,phase,reference,provider,model,startedAt,ownerPid,dependencies)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, actionId, parent?.id ?? null, kind, label, phase, meta.reference ?? null,
-      meta.provider ?? null, meta.model ?? null, new Date().toISOString(), process.pid, JSON.stringify(meta.dependsOn ?? [])));
+      meta.provider ?? null, meta.model ?? null, startedAt, process.pid, JSON.stringify(meta.dependsOn ?? [])));
   if (!inserted) return;
   const span: ActivitySpan = {
     id,
