@@ -123,6 +123,15 @@ async function readerRequest(path, body) {
 }
 const annotations = createAnnotations({
   getPending, retryPending, onViewChange: displayPendingError,
+  async setBookmark(documentId, paragraphId) {
+    const hash = location.hash;
+    const saved = await reader.setBookmark(documentId, paragraphId);
+    // Reload from the new bookmark even if the wall originally linked to an exact paragraph.
+    if (saved && location.hash === hash && route().kind === 'source') {
+      history.replaceState(null, '', href('read', 'source', documentId));
+    }
+    return saved;
+  },
   lookupPassage: body => readerRequest('/api/reader-lookup', body),
   flagLookup: id => readerRequest('/api/reader-lookup/feedback', { id }),
   submit,

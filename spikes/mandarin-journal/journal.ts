@@ -11,6 +11,8 @@ import {
   initialReading,
   documentsFor,
   applyReadingPosition,
+  recentReadingIds,
+  recentReadingSources,
   resolveReadingReference,
   readingSource,
   type ReadingState,
@@ -107,7 +109,8 @@ export const actionSchema = z.discriminatedUnion('type', [
     fingerprint: z.string().regex(/^[a-f0-9]{64}$/), paragraphs: z.array(z.string()),
   }),
   // Keep the legacy flag in the fingerprint when an older tab retries a bookmark.
-  z.object({ id, type: z.literal('readingPosition'), documentId: text, paragraphId: text, bookmarkOnly: z.literal(true).optional() }),
+  z.object({ id, type: z.literal('readingPosition'), documentId: text, paragraphId: text,
+    bookmarkOnly: z.literal(true).optional(), setBookmark: z.literal(true).optional() }),
   z.object({
     id, type: z.literal('captureReading'), anchor: anchorSchema.extend({ surface: z.literal('read') }),
     note: z.string().trim().min(1).max(1600).optional(),
@@ -288,6 +291,8 @@ function publicState(s: State, mode: Backend['mode'], now = new Date()) {
     reading: {
       bookmarkedAt: s.reading.bookmarkedAt,
       positions: s.reading.positions,
+      finished: s.reading.finished,
+      recentIds: recentReadingIds(s.reading),
       annotations: readingNotes(annotationThreads),
       documents: documentsFor(s.reading).map(doc => {
         const importWarning = legacyImportWarning(doc);
@@ -401,6 +406,7 @@ function context(
     source: src,
     tutorHistory: s.tutor,
     topic: chat.title,
+    recentReadings: trigger === 'ask' ? recentReadingSources(s.reading) : undefined,
     chatHistory: chat.turns,
     annotations: s.annotationThreads.flatMap((t) => {
       const { title } = resolveAnchor(s, t.anchor);
@@ -418,7 +424,7 @@ function context(
     saved: s.saved,
   };
 }
-function keep(s: State, kind: string, title: string, detail: string, src: string, reference?: Reference) {
+function keep(s: State, kind: 'Word' | 'Note', title: string, detail: string, src: string, reference?: Reference) {
   const previous = s.saved.find(item => item.kind === kind && item.title === title && item.detail === detail && item.source === src);
   if (previous) return showSaved(s.board, [previous.id]);
   s.saved.push({ id: randomUUID(), savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
@@ -469,11 +475,7 @@ function practiceSources(s: State, admittedForms: Map<string, string>): string[]
     .slice(-8)
     .reverse()
     .map((t) => describeAnnotation(s, t));
-  const readings = s.saved
-    .filter((item) => item.kind === 'Reading')
-    .slice(-3)
-    .reverse()
-    .map((item) => (item.title + ' · ' + item.detail).slice(0, 1800));
+  const readings = recentReadingSources(s.reading);
   const places = Object.entries(s.reading.positions).map(
     ([doc, paragraph]) => 'Encountered in reading: ' + readingSource(s.reading, doc + '/' + paragraph),
   );
@@ -1064,8 +1066,10 @@ async function mutate(
   onChatText?: (text: string) => void,
 ) {
   const now = new Date().toISOString();
+  // Older tabs can still retry a whole-reading save, including one with a receipt.
+  if (a.type === 'saveReading') return;
   if (a.type === 'readingPosition') {
-    applyReadingPosition(s.reading, a.documentId, a.paragraphId, now);
+    applyReadingPosition(s.reading, a.documentId, a.paragraphId, now, a.setBookmark);
     return;
   }
   s.notice = '';
@@ -1223,19 +1227,6 @@ async function mutate(
         { role: 'assistant', text: response.reply, source: ctx.source, reference: anchor?.reference },
       );
       applyAction(s, response.action, ctx, outbox, a.id, anchor?.reference);
-      return;
-    }
-    case 'saveReading': {
-      const imported = s.reading.imports.find(entry => entry.id === a.source);
-      if (imported) {
-        const excerpt = Array.from(imported.paragraphs.map(p => p.text).join(' '));
-        const detail = excerpt.length > 220 ? excerpt.slice(0, 220).join('') + '…' : excerpt.join('');
-        keep(s, 'Reading', imported.title, detail, imported.id, {
-          kind: 'reading', id: imported.id, label: imported.title, quote: '',
-        });
-      } else {
-        keep(s, 'Reading', a.title, a.detail, a.source);
-      }
       return;
     }
     case 'practice':
@@ -1416,6 +1407,9 @@ function upgrade(body: string): State {
   if ('documentId' in parsed.reading) delete parsed.reading.documentId;
   parsed.reading.bookmarkedAt ??= {};
   parsed.reading.imports ??= [];
+  parsed.reading.finished ??= Object.fromEntries(documentsFor(parsed.reading)
+    .filter(doc => parsed.reading.positions[doc.id] === doc.paragraphs.at(-1)?.id)
+    .map(doc => [doc.id, true]));
   if (!parsed.annotationThreads) {
     parsed.annotationThreads = parsed.reading.annotations.map((note) => ({
       id: note.id,

@@ -113,7 +113,7 @@ test('follows a relative redirect, decodes text, and stops on unusable sources',
   );
 });
 
-test('owns article snapshots per journal, resuming, annotating, saving and discussing the same text after reopen', async () => {
+test('owns article snapshots per journal, resuming, annotating and discussing the same text after reopen', async () => {
   const folder = mkdtempSync(join(tmpdir(), 'journal-import-'));
   const file = join(folder, 'journal.sqlite');
   let downloads = 0;
@@ -142,16 +142,19 @@ test('owns article snapshots per journal, resuming, annotating, saving and discu
       id: randomUUID(),
       type: 'readingPosition',
       documentId: seed.id,
-      paragraphId: seed.paragraphs[1].id,
+      paragraphId: seed.paragraphs.at(-1)!.id,
     });
     // Reopen a journal saved before URL imports existed.
     journal.close();
     const db = new DatabaseSync(file);
-    db.prepare(`UPDATE journal SET body=json_set(json_remove(body, '$.reading.imports', '$.reading.bookmarkedAt'),
-      '$.reading.documentId', ?)`).run(seed.id);
+    const oldPiece = { id: randomUUID(), kind: 'Reading', title: seed.title, detail: 'Original excerpt', source: seed.id };
+    db.prepare(`UPDATE journal SET body=json_set(json_remove(body, '$.reading.imports', '$.reading.bookmarkedAt', '$.reading.finished'),
+      '$.reading.documentId', ?, '$.saved[0]', json(?))`).run(seed.id, JSON.stringify(oldPiece));
     db.close();
     journal = openJournal(file, backend);
     assert.ok(!Object.hasOwn(journal.get().reading, 'documentId'));
+    assert.deepEqual(journal.get().reading.finished, { [seed.id]: true });
+    await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: seed.id, paragraphId: seed.paragraphs[1].id, setBookmark: true });
     const request = { id: randomUUID(), type: 'importReading' as const, url: address.href };
     const added = await journal.act(request);
     const doc = added.reading.documents.at(-1)!;
@@ -170,6 +173,8 @@ test('owns article snapshots per journal, resuming, annotating, saving and discu
     const again = await journal.act({ ...request, id: randomUUID(), url: address.href + '#second' });
     assert.equal(downloads, 1);
     assert.deepEqual(again.reading.positions, { [seed.id]: seed.paragraphs[1].id, [doc.id]: 'p1' });
+    assert.deepEqual(again.reading.finished, { [seed.id]: true });
+    assert.deepEqual(again.saved, [oldPiece]);
     assert.deepEqual(again.reading.documents.at(-1), doc);
     assert.equal(again.reading.documents.length, 3);
     await journal.act({
@@ -187,7 +192,7 @@ test('owns article snapshots per journal, resuming, annotating, saving and discu
       detail: doc.title,
       source: doc.id,
     });
-    assert.match(saved.saved.at(-1)!.detail, /我们聊了聊/);
+    assert.deepEqual(saved.saved, [oldPiece], 'a request from an old tab adds no new Reading piece');
     await journal.act({ id: randomUUID(), type: 'newThread', title: doc.title, source: doc.id });
     await journal.act({ id: randomUUID(), type: 'chat', message: '后来呢？', source: doc.id });
     assert.match(context!.source, /朋友也来了。/);
@@ -200,6 +205,9 @@ test('owns article snapshots per journal, resuming, annotating, saving and discu
       referenceId: doc.id + '/p2',
     });
     assert.match(context!.readingContext!, /第二天/);
+    assert.deepEqual(context!.recentReadings, [
+      doc.title + ' · ' + doc.paragraphs[0].text, seed.title + ' · ' + seed.paragraphs[0].text,
+    ]);
     const beforeFailure = journal.get();
     await assert.rejects(
       journal.act({ ...request, id: randomUUID(), url: 'https://example.org/unavailable' }),

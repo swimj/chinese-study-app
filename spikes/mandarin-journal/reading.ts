@@ -77,12 +77,13 @@ export type Annotation = {
 export type ReadingState = {
   bookmarkedAt: Record<string, string>;
   positions: Record<string, string>;
+  finished: Record<string, true>;
   imports: ImportedReading[];
   annotations: Annotation[];
 };
 
 export function initialReading(): ReadingState {
-  return { bookmarkedAt: {}, positions: {}, annotations: [], imports: [] };
+  return { bookmarkedAt: {}, positions: {}, finished: {}, annotations: [], imports: [] };
 }
 
 export function documentsFor(reading: ReadingState) {
@@ -110,7 +111,7 @@ export function resolveReadingReference(referenceId: string, state: ReadingState
   return { document, paragraph, annotation };
 }
 
-export function applyReadingPosition(state: ReadingState, documentId: string, paragraphId: string, at: string) {
+export function applyReadingPosition(state: ReadingState, documentId: string, paragraphId: string, at: string, setBookmark = false) {
   const { document, paragraph } = resolveReadingReference(documentId + '/' + paragraphId, state);
   if (!paragraph || document.id !== documentId || paragraph.id !== paragraphId) {
     throw new ReadingConflict('This passage is unavailable.');
@@ -118,7 +119,28 @@ export function applyReadingPosition(state: ReadingState, documentId: string, pa
   // Preserve save order for bookmarks written in the same millisecond.
   delete state.bookmarkedAt[document.id];
   state.bookmarkedAt[document.id] = at;
-  state.positions[document.id] = paragraph.id;
+  const previous = document.paragraphs.findIndex(p => p.id === state.positions[document.id]);
+  const reached = document.paragraphs.indexOf(paragraph);
+  if (setBookmark || reached > previous) state.positions[document.id] = paragraph.id;
+  if (reached === document.paragraphs.length - 1) state.finished[document.id] = true;
+}
+
+// Older bookmarks have no timestamp. Keep their original reverse key order after the dated visits.
+export function recentReadingIds(state: ReadingState): string[] {
+  const dated = Object.entries(state.bookmarkedAt).reverse().sort((a, b) => b[1].localeCompare(a[1]));
+  return [...new Set([...dated.map(([id]) => id), ...Object.keys(state.positions).reverse()])];
+}
+
+export function recentReadingSources(state: ReadingState): string[] {
+  const documents = new Map(documentsFor(state).map(doc => [doc.id, doc]));
+  const recent = recentReadingIds(state).map(id => documents.get(id)).filter(doc => doc !== undefined);
+  return recent.slice(0, 3).map(doc => {
+    const limit = 220;
+    // At most two UTF-16 code units per character, plus one to detect truncation.
+    const opening = Array.from(doc.paragraphs[0].text.slice(0, 2 * limit + 1));
+    const excerpt = opening.length > limit ? opening.slice(0, limit).join('') + '…' : opening.join('');
+    return doc.title + ' · ' + excerpt;
+  });
 }
 
 export function addAnnotation(

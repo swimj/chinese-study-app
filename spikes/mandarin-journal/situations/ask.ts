@@ -19,6 +19,7 @@ ${exerciseDesign} For stash and note set exercise=null. For practice supply a co
     recentChatTurns: input.surface.toLowerCase() === 'chat' ? input.chatHistory.slice(-6) : undefined,
     topic: input.topic,
     readingContext: input.readingContext,
+    recentReadings: input.recentReadings,
     practiceStatus: input.practiceStatus,
     captureClarification: input.captureFollowUp,
     message: input.message,
