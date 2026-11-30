@@ -49,9 +49,9 @@ if (import.meta.main) {
   const models = [...new Set(rows.map(r => r.model))];
   for (const model of models) {
     const panel = rows.filter(r => r.model === model);
-    const hasScores = panel.some(r => r.confidence !== null);
     for (const question of ['unit', 'sense'] as const) {
       const q = panel.filter(r => r.question === question);
+      const hasScores = q.some(r => r.confidence !== null);
       const m = questionMetrics(q, null);
       const points = [null, ...thresholds].map(t => {
         const p = questionMetrics(q, t);
@@ -70,6 +70,22 @@ if (import.meta.main) {
       const m = jointMetrics(panel, t);
       console.log(model, t ?? 'all', precisionCoverage(m.accepted, m.hits, m.total),
         `(${m.hits}/${m.accepted} correct, ${m.total} lookups; ${m.p50 ?? '—'} / ${m.p90 ?? '—'} ms)`);
+    }
+  }
+  console.log('\nSelected-option calibration, including rejections (mean probability / observed accuracy %)\n' +
+    'Bands: <.80 | [.80,.90) | [.90,.95) | [.95,.99) | [.99,1]');
+  for (const model of models) {
+    for (const question of ['unit', 'sense'] as const) {
+      const scored = rows.filter(r => r.model === model && r.question === question && !r.error && r.confidence !== null);
+      if (!scored.length) continue;
+      const edges = [0, ...thresholds, Infinity];
+      const bins = edges.slice(0, -1).map((lo, i) => {
+        const bin = scored.filter(r => r.confidence! >= lo && r.confidence! < edges[i + 1]);
+        const mean = fraction(bin.reduce((sum, r) => sum + r.confidence!, 0), bin.length);
+        const correct = bin.filter(r => r.prediction === r.gold).length;
+        return `${mean} / ${fraction(correct, bin.length)} (${correct}/${bin.length})`;
+      });
+      console.log('|', [model, question, ...bins].join(' | '), '|');
     }
   }
 }

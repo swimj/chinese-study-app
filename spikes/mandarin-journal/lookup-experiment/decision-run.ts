@@ -1,5 +1,6 @@
 import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
+import { setTimeout as delay } from 'node:timers/promises';
 import { decisionCases } from './decision-cases.ts';
 import { decisionArms, type DecisionArm, runDecision } from './decision-provider.ts';
 import { decisionQuestion, questionTypes } from './decision-questions.ts';
@@ -11,6 +12,11 @@ if (!arm || !Object.hasOwn(decisionArms, arm) || !destination || !Number.isSafeI
   throw new Error(`Usage: decision-run.ts ARM NEW_OUTPUT.jsonl [REPEATS>=5]\nArms: ${Object.keys(decisionArms).join(', ')}`);
 }
 if (!process.env.OPENROUTER_API_KEY) throw new Error('Missing OPENROUTER_API_KEY');
+const model = arm as DecisionArm;
+// OpenRouter free routes allow 20 requests/minute. Pace request starts outside
+// the measured interval so the trial records reader-visible network latency.
+const spacingMs = decisionArms[model].model.endsWith(':free') ? 3050 : 0;
+let nextStart = 0;
 
 mkdirSync(dirname(destination), { recursive: true });
 const out = openSync(destination, 'wx', 0o600);
@@ -21,8 +27,11 @@ try {
     for (const fixture of decisionCases) {
       for (const question of questionTypes) {
         const input = decisionQuestion(fixture, question);
+        const waitMs = nextStart - performance.now();
+        if (waitMs > 0) await delay(waitMs);
         const at = new Date().toISOString();
-        const result = await runDecision(arm as DecisionArm, input.question, input.options, input.state);
+        nextStart = performance.now() + spacingMs;
+        const result = await runDecision(model, input.question, input.options, input.state);
         writeSync(out, JSON.stringify({
           caseId: fixture.id, arm, question, repeat, repeats, at, input, ...result,
         }) + '\n');
