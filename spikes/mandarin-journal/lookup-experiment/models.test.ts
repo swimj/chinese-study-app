@@ -35,6 +35,7 @@ test('the contextual lookup marks the occurrence and retains reproducible, crede
   assert.ok(result.elapsedMs >= 0);
   const [url, init] = fetch.mock.calls[0].arguments;
   assert.equal(url, 'https://api.openai.com/v1/responses');
+  assert.equal(new Headers(init?.headers).has('X-OpenRouter-Metadata'), false);
   assert.deepEqual(JSON.parse(String(init?.body)), result.request);
   assert.equal(result.request.instructions, lookupPrompt);
   assert.deepEqual(JSON.parse(String(result.request.input)), {
@@ -56,7 +57,9 @@ test('fast arm accepts its configured provider and keeps exact selected text wit
   assert.deepEqual(result.request.reasoning, { effort: direct ? 'low' : 'minimal' });
   assert.equal(fetch.mock.callCount(), 1);
   if (!direct) {
-    assert.equal(fetch.mock.calls[0].arguments[0], 'https://openrouter.ai/api/v1/chat/completions');
+    const [url, init] = fetch.mock.calls[0].arguments;
+    assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(new Headers(init?.headers).get('X-OpenRouter-Metadata'), 'enabled');
     assert.deepEqual(result.request.provider, { sort: 'latency', require_parameters: true });
     const messages = result.request.messages as { role: string; content: string }[];
     assert.equal(messages[0].content, lookupPrompt);
