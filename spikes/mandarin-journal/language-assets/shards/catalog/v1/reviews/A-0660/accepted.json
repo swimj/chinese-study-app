@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0660",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bacf459b72a10df5c39957be58977a186e5fc6fed0dbf8f96fd4b2c95929515b",
+  "submission": "shards/catalog/v1/submissions/three/A-0660.1.tsv",
+  "submissionSha256": "e22ba25931cf97e5f4de4c20bcf9988576fc0c6c01fabaf85cf6cfa44ae2275d",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d3d220eeaf061f13d034d1d0ac6072f160ba5eeb1327210509b53e7346fde53e",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:03:43+00:00",
+  "sampleKeys": [
+    "A-0660.09",
+    "A-0660.32"
+  ],
+  "disposition": "Checked the sampled menus, readings, usage distinctions and exact marked examples.",
+  "status": "accept"
+}

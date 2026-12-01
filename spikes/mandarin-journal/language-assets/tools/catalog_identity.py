@@ -185,6 +185,17 @@ def review_groups(args):
             fp = fingerprint(group,rows)
             if not needs_review(group,rows) or (first in existing and existing[first]['claimsSha256']==fp):
                 continue
+            if args.only and first not in args.only:
+                continue
+            if args.bucket and int(sha(first.encode()), 16) % args.bucket[1] != args.bucket[0]:
+                continue
+            if args.compact:
+                print('/'.join(group), ' | '.join(
+                    f"{i} {r['source']} {r['pinyin']} {r['label']}" for i,r in enumerate(rows,1)) or 'all held')
+                n += 1
+                if n == args.limit:
+                    break
+                continue
             print(' / '.join(group),'| suggestion',proposal(group,rows))
             for i,r in enumerate(rows,1):
                 print(i,r['source'],r['pinyin'],r['label'],r['example'],' '.join(r['forms']))
@@ -363,6 +374,9 @@ def main():
     p.add_argument('command',choices=['list','record','merge'])
     p.add_argument('--input',type=Path)
     p.add_argument('--limit',type=int,default=20)
+    p.add_argument('--compact',action='store_true',help='Show numbered readings and labels on a single line per group')
+    p.add_argument('--only',nargs='+',help='Inspect these groups in detail by their first form')
+    p.add_argument('--bucket',nargs=2,type=int,metavar=('INDEX','COUNT'),help='Disjoint review queue, zero-based')
     p.add_argument('--reviewer',default='Codex coordinator (GPT-6)')
     p.add_argument('--out',type=Path,default=ROOT)
     p.add_argument('--reverse',action='store_true')

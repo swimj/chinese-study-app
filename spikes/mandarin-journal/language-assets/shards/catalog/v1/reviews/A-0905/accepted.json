@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0905",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cfdd2a7578a002f69890065cb599610fab9f92ebbe2b042c0237bcbf7e707313",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0905.2.tsv",
+  "submissionSha256": "2d97ab19cbcff55fe02bd7b99a1d4a2bbfc8de73dd858145f88a3c766fdc1708",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "751cb05ad1cfa94db5bb6213993b4cf96b984b7057d8400c5a9fdc3047f53df7",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:03:33+00:00",
+  "sampleKeys": [
+    "A-0905.23",
+    "A-0905.28",
+    "A-0905.16"
+  ],
+  "disposition": "Peer verified revised senses and exact boundaries against the previous failure and fresh sample.",
+  "status": "accept"
+}

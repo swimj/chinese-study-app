@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0656",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9758dc98e101c21db9d3fe1ac1f4ef0142e2cea4578ed56d37917ce0076fd002",
+  "submission": "shards/catalog/v1/submissions/three/A-0656.2.tsv",
+  "submissionSha256": "01e7fa5fe459ffd1de3cd1ad7fe84a0d41c576f0900fd38974034ee4ab202344",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1c58b85c72ae9a5adf2e7dc87eb196685f84f5e602da8c68cd07981c0a23c0f1",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:05:57+00:00",
+  "sampleKeys": [
+    "A-0656.28",
+    "A-0656.22"
+  ],
+  "disposition": "Rechecked the earlier failure and the fresh sample. Revised examples, sense-specific exclusions and readings fit the input spelling.",
+  "status": "accept"
+}

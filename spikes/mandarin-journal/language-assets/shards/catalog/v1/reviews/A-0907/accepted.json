@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0907",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "61aa032d4dda0147d40b6a69a9b662c88458a78bffb9fb75b348e9d222a592ca",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0907.1.tsv",
+  "submissionSha256": "35835d046fe999d0ed28926f325ee60ccf814b573e56e895e0863cd458e200db",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "1bd43a1545daa04ec2780b9b8e3755341d45341b35ccb2e713016e93452d0187",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:05:57+00:00",
+  "sampleKeys": [
+    "A-0907.01",
+    "A-0907.07"
+  ],
+  "disposition": "Peer independently checked the sampled forms, including each sense of 翻 and 刚, against the marked examples.",
+  "status": "accept"
+}

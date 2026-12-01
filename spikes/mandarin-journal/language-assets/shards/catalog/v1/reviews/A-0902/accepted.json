@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0902",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "39f1510c78927a20dc98599aa09cba6129861abda0f778e07663c6e21c18ae77",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0902.1.tsv",
+  "submissionSha256": "357988aa42e294e335ec5c75790ff830b99aec8724188685c893055a47c026bb",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "2cb0cdd8610cfaa1dc2af074737c799b49c0b61b69b1655ffe12f664c9f2f722",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:00:28+00:00",
+  "sampleKeys": [
+    "A-0902.11",
+    "A-0902.03"
+  ],
+  "disposition": "下雨 has an exact, natural intransitive example. 閉塞 contrasts physical blockage, geographic isolation and a poor flow of information.",
+  "status": "accept"
+}
