@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0197",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "6dba78083427120df098a2d38f55b4fce60efdda48ce64f896839e59c2c824be",
+  "compactSha256": "bc962faa0ddbe53331b71f913c44ad7c4901cc94dd2903880ddd61f2b65ff6da",
+  "outputSha256": "ac1f4c93babcf31155526ff82b0b5fe8745cb310057437b0a9db78e8eed61ba9",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:01:02.377Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:04:44.917Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "舰船",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "氫氣球",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "亚罗号",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "龍里縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "遊俠騎士",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "感受器",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "國際航空聯合會",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "这天",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed all displayed words and previous failed forms. The sample has defensible lexical matches and plausible exclusions, including the corrected claims on retries.",
+  "status": "accept"
+}

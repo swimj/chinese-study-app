@@ -1,0 +1,58 @@
+{
+  "group": "p0021",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:05:55.920Z",
+  "inputSha256": "20eb59bc14655fa955ef6e116debd4b27c01cb04b004432368a665e5346cb42a",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "ea7f119a6608f77885ccbc0a3a5af0c1d0b3b7fc728f6db3b945a2827c9b9d67",
+  "outputSha256": "17b0907b514a048bbad07002db2e64d0db4fcd478a8e62c6bbebe418fa7eb451",
+  "sample": [
+    {
+      "form": "紧跟",
+      "priority": "high",
+      "shard": "0021"
+    },
+    {
+      "form": "風味",
+      "priority": "normal",
+      "shard": "0022"
+    },
+    {
+      "form": "滑板",
+      "priority": "normal",
+      "shard": "0023"
+    },
+    {
+      "form": "波兰语",
+      "priority": "low",
+      "shard": "0023"
+    },
+    {
+      "form": "就近",
+      "priority": "high",
+      "shard": "0021"
+    },
+    {
+      "form": "靓女",
+      "priority": "low",
+      "shard": "0022"
+    },
+    {
+      "form": "地下",
+      "priority": "high",
+      "shard": "0021"
+    },
+    {
+      "form": "镑",
+      "priority": "low",
+      "shard": "0021"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:06:23.200Z",
+  "disposition": "Reviewed random priority rows and high/low examples. The frequent verbs and function words separate from regional names, narrower objects and other situational spellings.",
+  "status": "accept"
+}

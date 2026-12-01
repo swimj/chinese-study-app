@@ -1,0 +1,58 @@
+{
+  "group": "p0001",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:05:37.807Z",
+  "inputSha256": "4d2ef839fe35ba89192ca90ef2b2a33b1c73fc83cc7a60c9b9ef39646c10f5e3",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "2ed3e1f359cf4c50f76ec8ca918bf900e4a2ab9ff1c4e6ecf657848e995b7f22",
+  "outputSha256": "c33d6b152f7605246b5b9a10c47f1fd6a47bc21f8ab5958dca79e19ae51da21e",
+  "sample": [
+    {
+      "form": "她",
+      "priority": "high",
+      "shard": "0002"
+    },
+    {
+      "form": "長褲",
+      "priority": "normal",
+      "shard": "0004"
+    },
+    {
+      "form": "乡村",
+      "priority": "high",
+      "shard": "0004"
+    },
+    {
+      "form": "撕碎",
+      "priority": "normal",
+      "shard": "0003"
+    },
+    {
+      "form": "摔破",
+      "priority": "high",
+      "shard": "0004"
+    },
+    {
+      "form": "饭",
+      "priority": "high",
+      "shard": "0003"
+    },
+    {
+      "form": "翻過",
+      "priority": "high",
+      "shard": "0004"
+    },
+    {
+      "form": "北边儿",
+      "priority": "low",
+      "shard": "0003"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:06:22.879Z",
+  "disposition": "Reviewed random priority rows and high/low examples. The frequent verbs and function words separate from regional names, narrower objects and other situational spellings.",
+  "status": "accept"
+}

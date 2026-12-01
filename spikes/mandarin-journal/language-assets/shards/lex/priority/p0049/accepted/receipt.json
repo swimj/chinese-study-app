@@ -1,0 +1,58 @@
+{
+  "group": "p0049",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:06:34.877Z",
+  "inputSha256": "4f2d762f4ec1892d77b329b4feb9ee9a36a3e84eb3539d77a89e6bcf4fab7720",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "fbecb2de5c4a3d02afa7c9b118e03b1aa3c29966039f0459b8d8989c5ae4bf0b",
+  "outputSha256": "1ea7220c031e00b5db334dd8f2c5a8c980a76ae4b478ea72758ffc3ed4915c87",
+  "sample": [
+    {
+      "form": "薪",
+      "priority": "high",
+      "shard": "0052"
+    },
+    {
+      "form": "說",
+      "priority": "high",
+      "shard": "0049"
+    },
+    {
+      "form": "开始",
+      "priority": "high",
+      "shard": "0052"
+    },
+    {
+      "form": "胶",
+      "priority": "high",
+      "shard": "0049"
+    },
+    {
+      "form": "小马",
+      "priority": "high",
+      "shard": "0050"
+    },
+    {
+      "form": "心痛",
+      "priority": "high",
+      "shard": "0051"
+    },
+    {
+      "form": "梳頭",
+      "priority": "high",
+      "shard": "0050"
+    },
+    {
+      "form": "雄鸡",
+      "priority": "low",
+      "shard": "0052"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:07:22.032Z",
+  "disposition": "Reviewed the sampled high, normal and low priorities. Core words such as 說, 班 and 再見 now separate from narrower names, objects and regional vocabulary.",
+  "status": "accept"
+}

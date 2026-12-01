@@ -1,0 +1,58 @@
+{
+  "group": "p0017",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:05:55.920Z",
+  "inputSha256": "300881988e06bfa693d5bad254a16e670fb03c4a246bbb42b5138450822777ad",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "f35d4ec74093c2e7d2ee31b4cc5462eb3d6fe93db480bdf8c11936c6fdea6178",
+  "outputSha256": "936f4ea33d58b4784cd5412ef98b11c4c6f639730f55fc7c13f70366b114e58b",
+  "sample": [
+    {
+      "form": "旅遊團",
+      "priority": "normal",
+      "shard": "0020"
+    },
+    {
+      "form": "故事",
+      "priority": "high",
+      "shard": "0018"
+    },
+    {
+      "form": "设施",
+      "priority": "high",
+      "shard": "0019"
+    },
+    {
+      "form": "破旧",
+      "priority": "high",
+      "shard": "0020"
+    },
+    {
+      "form": "寻开心",
+      "priority": "normal",
+      "shard": "0019"
+    },
+    {
+      "form": "並",
+      "priority": "high",
+      "shard": "0017"
+    },
+    {
+      "form": "到期",
+      "priority": "high",
+      "shard": "0017"
+    },
+    {
+      "form": "白切雞",
+      "priority": "low",
+      "shard": "0020"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:06:23.136Z",
+  "disposition": "Reviewed random priority rows and high/low examples. The frequent verbs and function words separate from regional names, narrower objects and other situational spellings.",
+  "status": "accept"
+}

@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0213",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "386fa74750fb6a3c8d4a28725bd681a82faded51a2f007c0b4222a930cfc7264",
+  "compactSha256": "7c082a45848c77eb82955bd873b53cb662f9cc229a14a9d3d736ba64ed1641c1",
+  "outputSha256": "b036d5caeb9f68a2a404a25004c3997346aa8021d1f2c359f67ef650cd8239ec",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:03:20.492Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:04:46.101Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "溫飽",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "今早",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "檔案袋",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "油嘴滑舌",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "天淵",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "狼孩",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "人算不如天算",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "不求人",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "不求人 has a conventional lexical noun meaning backscratcher, distinct from the literal clause. Include the exact spelling at a scope and priority suitable for that sense.",
+  "status": "reject"
+}
