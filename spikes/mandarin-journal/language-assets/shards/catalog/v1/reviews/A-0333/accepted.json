@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0333",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e865e4d48c69fdbb89901a46b7c532c6e524abc7f036d268fe24f2c5dff258ea",
+  "submission": "shards/catalog/v1/submissions/two/A-0333.2.tsv",
+  "submissionSha256": "bbb064bbd522d38fc805d9c7bab9c1132fb7e976d3b9606822566bcce895408d",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0b741b5df6f40c0e358956567323d315d0dace009d59bf1fd3301d6dc6f14f79",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:53:03+00:00",
+  "sampleKeys": [
+    "A-0333.19",
+    "A-0333.20",
+    "A-0333.07"
+  ],
+  "disposition": "Corrected pronunciations distinguish the intended meanings. The original and fresh samples pass.",
+  "status": "accept"
+}

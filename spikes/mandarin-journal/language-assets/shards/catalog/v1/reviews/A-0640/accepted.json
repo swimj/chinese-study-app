@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0640",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c4afb5f70ad3e85e83aefa7d49f5e2b067187dc152e97cedfebe5d2927d3d31b",
+  "submission": "shards/catalog/v1/submissions/three/A-0640.1.tsv",
+  "submissionSha256": "33d8cd8f9d51d96d3496043bddf436d3a85f0d54be636c62aa22f01f307d5c78",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f2fa13f6db23b47846fce8493fdf51a080e71f19c5fb95666a8f162332f1f480",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:51:20+00:00",
+  "sampleKeys": [
+    "A-0640.14",
+    "A-0640.30"
+  ],
+  "disposition": "Checked readings and lexical owners against the two full sampled inventories, including marked examples.",
+  "status": "accept"
+}

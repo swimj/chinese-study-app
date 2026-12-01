@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0639",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "66fb1066262932502951c9bd89334fe3d1bcc38b846bf107de927ee8b48a17e3",
+  "submission": "shards/catalog/v1/submissions/three/A-0639.1.tsv",
+  "submissionSha256": "7d307e536bab4b8da7d4818ff9e1ce11903e33adea33565c05be81e9250a9e6e",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "402017707579796e7c6fd8438949b69fcea527f6880e4e3d8a1673a622fbf865",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:50:34+00:00",
+  "sampleKeys": [
+    "A-0639.01",
+    "A-0639.11"
+  ],
+  "disposition": "Wrong reading A-0639.17 for moss and tongue coating, also wrong reading A-0639.11 for keeping a stern face. Author reported these errors before acceptance. Check both in the retry.",
+  "status": "reject"
+}
