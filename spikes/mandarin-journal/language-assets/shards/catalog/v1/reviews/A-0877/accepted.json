@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0877",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e089cf5ba7c48c9a4524c670a851da20d9c4c539a8edf10e93e3c56a4e3f003d",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0877.1.tsv",
+  "submissionSha256": "d9f1edc1ca58f43441ed053ba16118865d61810f12886fb377f29767fd2a8c01",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0692496423b8a8123544ab957407cc8844994e7706438afb00ef92bd698c98eb",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:23:08+00:00",
+  "sampleKeys": [
+    "A-0877.05",
+    "A-0877.10"
+  ],
+  "disposition": "A-0877.10 gives the responsibility noun, blame verb and literary demand. A-0877.05 demonstrates losing in court as opposed to losing a general competition.",
+  "status": "accept"
+}

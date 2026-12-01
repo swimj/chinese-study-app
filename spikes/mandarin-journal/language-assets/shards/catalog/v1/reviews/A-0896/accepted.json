@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0896",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cda4a37e42498a8143b26a05f948fc920e87c0e6deabfa25b6ca0eac8c3f6ff1",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0896.2.tsv",
+  "submissionSha256": "f18444a2b8db112511b43c5e0cd7eff459029ccc885e11271f40732dc659beb6",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "78bb0b92625a598f3cfbcebc71cffc32dd45c2f3375e65e22c72da131b0b70fa",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:27:48+00:00",
+  "sampleKeys": [
+    "A-0896.05",
+    "A-0896.10",
+    "A-0896.11"
+  ],
+  "disposition": "The red-side chess piece is now labeled accurately. All prior examples and the added 莊 sample support their distinctions, including village, estate, banker, dignified manner and surname.",
+  "status": "accept"
+}

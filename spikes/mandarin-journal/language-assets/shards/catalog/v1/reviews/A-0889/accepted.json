@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0889",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "43556906a06d5a3b36dbc382cf7d93c796999a39c3a714b2fd6e653fb27ec4a6",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0889.1.tsv",
+  "submissionSha256": "1ffcf0375e1d63e7c2739d084da3c95be80c1dea7a0c3d1486125a25c2359b50",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "321f1fadfa7001f11a93b70e144219b0d0f57a2895b8fbd0d29a0d502a87bb17",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:24:55+00:00",
+  "sampleKeys": [
+    "A-0889.15",
+    "A-0889.01"
+  ],
+  "disposition": "A-0889.01 differentiates flourishing, starting, fashion and acceptability under xīng from animated interest under xìng. A-0889.15 distinguishes hate and literary regret.",
+  "status": "accept"
+}

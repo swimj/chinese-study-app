@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0859",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "668319c5914827588f1b3ffec8ec9946abee8f94485705376790ab14f434330b",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0859.2.tsv",
+  "submissionSha256": "644369902a34d6b1e9b85b11ea2e23405741380a7e2247a3f49efc20d5a2d92b",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "86ac5839ad097183b6653073ef152c291f13f1bf165a382822b35717996c3163",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:24:55+00:00",
+  "sampleKeys": [
+    "A-0859.21",
+    "A-0859.24",
+    "A-0859.14"
+  ],
+  "disposition": "A-0859.24 now demonstrates approaching the fire, using available light and taking an official position as separate uses of 就. The application-program and solicitation examples pass.",
+  "status": "accept"
+}
