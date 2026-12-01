@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0299",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ef4aa224f0a2ca13b14543d26c80227ed5718f8a1641f4cf17ec0acdfe7f2fe4",
+  "compactSha256": "f39e1a878510d72a4c2f6a8ec16ce30f332644a5e6554d8c8139181f699ff6a2",
+  "outputSha256": "48365bf497670c6c17370071d3631b8a979a647eb15fb925839ab1365a4fb0b1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:16:24.319Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:18:32.408Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "撐場面",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "不",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "固定资产",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "寿诞",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "厺",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "驲",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "巴馬瑤族自治縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "有才干",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read all displayed forms and past failed forms. Corrections are present, with defensible lexical boundaries and no clearly consequential priority issue in these samples.",
+  "status": "accept"
+}

@@ -1,21 +1,71 @@
 {
   "schema": 1,
   "id": "0075",
-  "attempt": 1,
+  "attempt": 2,
   "agent": "lex_east",
   "model": "gpt-6.2-sol",
   "reasoning": "low",
   "snapshot": null,
   "inputSha256": "94b0bd7e3a9c92d606f9e31d1f1bb48f5424fe468fd2f85347496741faeb0c68",
-  "compactSha256": "674838f7c3fa0d8eaf60736dbe3c09a96518e1a0a7b2ccc8e998bb61ea9978dc",
-  "outputSha256": "3dce033ddc981cdcc1070f7cbe1761efa65f90f2002a3dc4f635f72924f772ca",
+  "compactSha256": "f64687adaaea090cda8691c71dcb3c982eb8b30c7581db18e03d3e9acfe95003",
+  "outputSha256": "c6350c51a9773aab4eb3fe6b393ddf7e231789680b1606241f66c0e61df13e0f",
   "forms": 256,
-  "authoredAt": "2026-12-01T18:54:08.664Z",
+  "authoredAt": "2026-12-01T19:20:00.836Z",
   "guidelines": "lex-band-v1",
   "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
-  "reviewer": "Codex coordinator (GPT-6)",
-  "reviewedAt": "2026-12-01T18:56:27.924Z",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:20:48.598Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
   "sample": [
+    {
+      "form": "附体",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "生祠",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "臺子",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "秋收",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "压腿",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "斑羚",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "中國航空運輸協會",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "如火",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
     {
       "form": "底蕴",
       "band": "A",
@@ -53,18 +103,18 @@
       "reasonCode": "general"
     },
     {
-      "form": "中國航空運輸協會",
-      "band": "C",
-      "priority": "normal",
-      "reasonCode": "domain-or-region"
+      "form": "杀人案件",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
     },
     {
-      "form": "杀人案件",
+      "form": "蠟燭兩頭燒",
       "band": "X",
       "priority": null,
       "reasonCode": "open-phrase"
     }
   ],
-  "disposition": "Reviewed random and risk rows, including prior failures on resubmissions. Conventional lexicalized expressions and regional terminology may stay in their assigned general-reading or specialist bands.",
+  "disposition": "Read each displayed entry and prior rejected form. The corrected forms and sampled decisions are defensible for the exact spelling, including lexical boundaries and priorities.",
   "status": "accept"
 }

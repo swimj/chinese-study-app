@@ -1,0 +1,78 @@
+{
+  "schema": 1,
+  "id": "0075",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "94b0bd7e3a9c92d606f9e31d1f1bb48f5424fe468fd2f85347496741faeb0c68",
+  "compactSha256": "674838f7c3fa0d8eaf60736dbe3c09a96518e1a0a7b2ccc8e998bb61ea9978dc",
+  "outputSha256": "3dce033ddc981cdcc1070f7cbe1761efa65f90f2002a3dc4f635f72924f772ca",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:54:08.664Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:19:13.791Z",
+  "sample": [
+    {
+      "form": "底蕴",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "潁泉區",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "启",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "舒緩",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "也",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "恃才傲物",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "中國航空運輸協會",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "杀人案件",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "蠟燭兩頭燒",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    }
+  ],
+  "disposition": "Direct counterpart to the adjudicated full clause 蜡烛两头烧. Same printed expression with internal boundaries.",
+  "status": "revoked",
+  "previousDisposition": "Reviewed random and risk rows, including prior failures on resubmissions. Conventional lexicalized expressions and regional terminology may stay in their assigned general-reading or specialist bands.",
+  "revokedBy": "Codex coordinator (GPT-6)"
+}

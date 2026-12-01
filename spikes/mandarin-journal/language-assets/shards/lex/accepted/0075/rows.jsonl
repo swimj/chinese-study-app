@@ -169,7 +169,7 @@
 {"form":"惡浪","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"斑羚","band":"D","priority":"normal","reasonCode":"specialist"}
 {"form":"实事求是","band":"B","priority":"high","reasonCode":"general"}
-{"form":"顺我者昌逆我者亡","band":"B","priority":"normal","reasonCode":"general"}
+{"form":"顺我者昌逆我者亡","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"裝運","band":"B","priority":"high","reasonCode":"general"}
 {"form":"走偏鋒","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"篷布","band":"B","priority":"normal","reasonCode":"general"}
@@ -198,14 +198,14 @@
 {"form":"求購","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"駁復","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"戍卒","band":"B","priority":"normal","reasonCode":"general"}
-{"form":"蠟燭兩頭燒","band":"B","priority":"normal","reasonCode":"general"}
+{"form":"蠟燭兩頭燒","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"氣鑽","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"杀人案件","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"不清","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"乳白天空","band":"X","priority":null,"reasonCode":"uncertain"}
 {"form":"工作餐","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"重峦叠嶂","band":"B","priority":"high","reasonCode":"general"}
-{"form":"一力降十會","band":"B","priority":"normal","reasonCode":"general"}
+{"form":"一力降十會","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"缆绳","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"生祠","band":"C","priority":"normal","reasonCode":"domain-or-region"}
 {"form":"話裡套話","band":"B","priority":"normal","reasonCode":"general"}

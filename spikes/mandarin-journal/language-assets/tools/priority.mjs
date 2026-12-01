@@ -66,6 +66,27 @@ if(command==='prepare') {
     ready++;
   }
   console.log(ready,'of 56 A-priority groups ready');
+} else if(command==='pending') {
+  for(const group of readdirSync(area).filter(n=>/^p\d{4}$/.test(n)).sort()) {
+    const dir=join(area,group);
+    if(existsSync(join(dir,'accepted'))) continue;
+    const meta=JSON.parse(read(join(dir,'manifest.json')));
+    const forms=[];
+    let available=true;
+    for(const id of meta.inputs) {
+      const rows=join(parent,'accepted',id,'rows.jsonl');
+      if(!existsSync(rows)) {available=false;break;}
+      for(const row of read(rows).trimEnd().split('\n').map(line=>JSON.parse(line)))
+        if(row.band==='A') forms.push(row.form);
+    }
+    if(!available) continue;
+    const keys=read(join(dir,'inputs.tsv')).trimEnd().split('\n').flatMap(line=>line.split('\t').slice(1));
+    if(keys.length!==forms.length || !forms.every((form,i)=>form===keys[i])) continue;
+    const prior=readdirSync(dir).flatMap(name=>/^rejected-(\d+)\.json$/.exec(name)?.[1] ?? []).map(Number);
+    const next=1+Math.max(0,...prior);
+    const name=group+'.catalog_early'+(next===1 ? '' : '.r'+next)+'.txt';
+    if(!existsSync(join(scratch,name))) console.log(name);
+  }
 } else {
   const match=/^(p\d{4})\.(catalog_early|lex_east|lex_west)(?:\.r(\d+))?\.txt$/.exec(filename);
   assert(match && ['sample','accept','reject'].includes(command));

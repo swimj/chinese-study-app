@@ -191,7 +191,7 @@
 {"form":"黃白交點","band":"D","priority":"normal","reasonCode":"specialist"}
 {"form":"連坐","band":"C","priority":"normal","reasonCode":"domain-or-region"}
 {"form":"水靈靈","band":"A","priority":"high","reasonCode":"everyday"}
-{"form":"懶驢上磨屎尿多","band":"B","priority":"normal","reasonCode":"general"}
+{"form":"懶驢上磨屎尿多","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"电控","band":"B","priority":"high","reasonCode":"general"}
 {"form":"青草茶","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"格林威治","band":"B","priority":"high","reasonCode":"general"}
@@ -209,7 +209,7 @@
 {"form":"搖擺樂","band":"B","priority":"high","reasonCode":"general"}
 {"form":"四方","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"懶得搭理","band":"X","priority":null,"reasonCode":"open-phrase"}
-{"form":"性別比","band":"B","priority":"normal","reasonCode":"general"}
+{"form":"性別比","band":"B","priority":"high","reasonCode":"general"}
 {"form":"直肠子","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"警誡","band":"C","priority":"low","reasonCode":"domain-or-region"}
 {"form":"开颜","band":"B","priority":"high","reasonCode":"general"}

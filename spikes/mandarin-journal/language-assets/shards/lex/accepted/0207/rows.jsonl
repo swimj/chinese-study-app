@@ -83,7 +83,7 @@
 {"form":"说到做到","band":"B","priority":"high","reasonCode":"general"}
 {"form":"範縣","band":"C","priority":"low","reasonCode":"domain-or-region"}
 {"form":"纯文字","band":"X","priority":null,"reasonCode":"doubtful-variant"}
-{"form":"飛過","band":"A","priority":"high","reasonCode":"everyday"}
+{"form":"飛過","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"冰染染料","band":"C","priority":"normal","reasonCode":"domain-or-region"}
 {"form":"前世","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"心广体胖","band":"B","priority":"normal","reasonCode":"general"}
@@ -176,7 +176,7 @@
 {"form":"吓得发抖","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"湘阴县","band":"C","priority":"low","reasonCode":"domain-or-region"}
 {"form":"神經病","band":"A","priority":"high","reasonCode":"everyday"}
-{"form":"誓死不从","band":"X","priority":null,"reasonCode":"open-phrase"}
+{"form":"誓死不从","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"酸甜","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"争权夺利","band":"B","priority":"high","reasonCode":"general"}
 {"form":"循環","band":"A","priority":"high","reasonCode":"everyday"}
@@ -194,7 +194,7 @@
 {"form":"语意","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"临夏市","band":"C","priority":"normal","reasonCode":"domain-or-region"}
 {"form":"瓦砾堆","band":"X","priority":null,"reasonCode":"open-phrase"}
-{"form":"推荐书","band":"B","priority":"high","reasonCode":"general"}
+{"form":"推荐书","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"挂毯","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"牙關緊閉症","band":"C","priority":"normal","reasonCode":"domain-or-region"}
 {"form":"派勢","band":"C","priority":"low","reasonCode":"domain-or-region"}

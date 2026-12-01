@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0296",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "07f2a744da9dea51a4a55236b302f97204a221acbbf7cde4b0c3701d222639c2",
+  "compactSha256": "463b5b9f072e829b43e54c56dee13b906c186fbd2e168386b1af2de61d4ffb69",
+  "outputSha256": "8c729dea1133f76b884eb0545a8b3046f703c161b8fd40bd9280e03178f7e564",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:15:54.864Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:18:32.282Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "話匣子",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "删剪",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "榆林市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "變回",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "太空行走",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "服务质量",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "克雷伯氏菌屬",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "掉过",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read all displayed forms and past failed forms. Corrections are present, with defensible lexical boundaries and no clearly consequential priority issue in these samples.",
+  "status": "accept"
+}

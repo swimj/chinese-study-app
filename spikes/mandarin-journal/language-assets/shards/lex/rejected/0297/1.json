@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0297",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "a0e06b4ab8e67ea71a7021400e0f63a92104f266a27679ebfe1d68404e1f66ba",
+  "compactSha256": "81c8eb1c38a85def8b1b46f5c88a7dc781452e7159981974933e1d59c403dc3f",
+  "outputSha256": "815184e76de50e99f175030be92ac5c688ebf6962d244a8da3375776eef98548",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:16:09.533Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:18:32.965Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "怀仁市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "擡",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "善后",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "鸹",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "刀马旦",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "呼吸道",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "企业联合组织",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "改学",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "擡 is a recognized traditional variant of 抬 and can stand as an ordinary verb. Include it with a lower priority that reflects the uncommon spelling.",
+  "status": "reject"
+}

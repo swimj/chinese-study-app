@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0428",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "077c1a15ae203757c3a99dd1f7da1f19226f718afdacda3edfed9fb75c366c62",
+  "compactSha256": "3028f1ad5d39986cec8c8c892bd70cb74b7042bbe9c3f041efa0f74221e0d0a4",
+  "outputSha256": "9b1ed328da76322df02938a1cd4c2c0ccf2561d1514eda0dfea99ea3ec469624",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:18:58.229Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:20:49.352Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "虚文浮礼",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "转头",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "三足烏",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "輳",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "承德縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "吕",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "备用二级头呼吸器",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "联产到劳",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Read each displayed entry and prior rejected form. The corrected forms and sampled decisions are defensible for the exact spelling, including lexical boundaries and priorities.",
+  "status": "accept"
+}

@@ -1,0 +1,27 @@
+{
+  "schema": 1,
+  "run": "2026-12-01-local-build",
+  "start": "2026-12-01T18:44:21Z",
+  "parentRevision": "e05dc9ca2895a7730826c7b2a4ebdfd31d40222f",
+  "workerSlots": 3,
+  "coordinator": "Codex coordinator (GPT-6)",
+  "lexWorkers": [
+    {
+      "name": "lex_east",
+      "model": "gpt-6.2-sol",
+      "reasoning": "low",
+      "ranges": [[1,24],[49,120],[193,304],[417,528],[641,704]]
+    },
+    {
+      "name": "lex_west",
+      "model": "gpt-6.2-sol",
+      "reasoning": "low",
+      "ranges": [[25,48],[121,192],[305,416],[529,640],[705,769]]
+    }
+  ],
+  "earlyCatalogWorker": {"name":"catalog_early","model":"gpt-6.2-sol","reasoning":"medium"},
+  "priorityBrief": "a-priority-v1",
+  "priorityFromFirstPassShard": 225,
+  "retrospectivePrioritySourceShards": [1,224],
+  "cutCeiling": 30000
+}

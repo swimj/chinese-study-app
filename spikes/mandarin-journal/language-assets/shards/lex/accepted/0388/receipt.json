@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0388",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "9a0abd7edab16c2c730beba618e51a6d47e2a965007ad6d2a2e71de9fdc54422",
+  "compactSha256": "907610daff1ae64c7ffc61665085cdbc54b3727a0230c9b34e20e80bd41596eb",
+  "outputSha256": "26bb1f9d34471fe4f95bf8a1907d63d6ab23fcfe44a92b3a11ee6a765bce7fa8",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:18:15.195Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:19:05.639Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "找齐",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "全勝",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "伊塔",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "良性循环",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "区域性",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "黑嘴",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    },
+    {
+      "form": "二氯异三聚氰酸钠",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "絚",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Reviewed every displayed sample. 斤斗 is restored at lower priority. Other exact forms and exclusions for raw clauses or modifiers are defensible within the coarse priority bands.",
+  "status": "accept"
+}

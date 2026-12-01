@@ -104,11 +104,20 @@ if (process.argv[2]==='--baseline') {
   console.log(JSON.stringify({input:hashes,counts:base.all,controls:testControls(baseline)},null,2));
 } else {
   const candidateRoot='lex/candidates/';
-  const manifest=JSON.parse(read(candidateRoot+'manifest.json'));
+  const manifestText=read(candidateRoot+'manifest.json');
+  const manifest=JSON.parse(manifestText);
   const sample=read(candidateRoot+'band-sample.jsonl');
   assert.equal(sha(sample),manifest.sampleSha256);
   const dispositions=JSON.parse(read(candidateRoot+'band-review.json'));
   assert.equal(dispositions.sampleSha256,manifest.sampleSha256);
+  assert.equal(dispositions.candidateManifestSha256,sha(manifestText));
+  const sampled=jsonl(sample);
+  for (const verdict of dispositions.bands) {
+    assert(verdict.reviewer && verdict.disposition && verdict.reviewedAt);
+    const expected=sampled.filter(row=>row.band===verdict.band).map(row=>row.form);
+    assert.equal(expected.length,24);
+    assert.deepEqual(verdict.forms,expected);
+  }
   assert.deepEqual(dispositions.bands.map(row=>[row.band,row.status]), ['A','B','C','D','X'].map(b=>[b,'pass']));
   const dir=join(root,'lex/evaluation');
   mkdirSync(dir,{recursive:true});

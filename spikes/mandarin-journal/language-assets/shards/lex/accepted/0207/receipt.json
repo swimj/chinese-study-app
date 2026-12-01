@@ -1,23 +1,71 @@
 {
   "schema": 1,
   "id": "0207",
-  "attempt": 1,
+  "attempt": 2,
   "agent": "lex_east",
   "model": "gpt-6.2-sol",
   "reasoning": "low",
   "snapshot": null,
   "inputSha256": "752f488d200d9310a21ab1d4d1c72765132e298c9e5053056f77c4a576b04027",
-  "compactSha256": "f0f188c92086f822c478bf6dc7e0994034a4152259e216b243044027d701bc51",
-  "outputSha256": "7ad5027a482c9af9197e0711c7ee855a9be73c05c76e87496cc2484931503d9e",
+  "compactSha256": "e2fae1b9c02ff5dedbdceaf2c05597a8c7e6df9a11f4a46205e0b83f2347218c",
+  "outputSha256": "a62b15d22ea76d53097cef1b80cee48e539218037b3326c8561bc119cdb7cbb7",
   "forms": 256,
-  "authoredAt": "2026-12-01T19:02:37.665Z",
+  "authoredAt": "2026-12-01T19:20:00.954Z",
   "guidelines": "lex-band-v1",
   "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
   "reviewer": "lex_west",
-  "reviewedAt": "2026-12-01T19:04:45.544Z",
+  "reviewedAt": "2026-12-01T19:20:48.724Z",
   "reviewerModel": "gpt-6.2-sol",
   "reviewerReasoning": "low",
   "sample": [
+    {
+      "form": "反面教員",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "全色",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "農房",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "代工廠",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "临夏市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "地产大亨",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "白水江自然保护区",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "纯文字",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
     {
       "form": "鎦銀器",
       "band": "C",
@@ -55,18 +103,18 @@
       "reasonCode": "everyday"
     },
     {
-      "form": "白水江自然保护区",
-      "band": "C",
-      "priority": "normal",
-      "reasonCode": "domain-or-region"
+      "form": "商業機構",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
     },
     {
-      "form": "商業機構",
+      "form": "飛過",
       "band": "X",
       "priority": null,
       "reasonCode": "open-phrase"
     }
   ],
-  "disposition": "Reviewed all displayed words and previous failed forms. The sample has defensible lexical matches and plausible exclusions, including the corrected claims on retries.",
+  "disposition": "Read each displayed entry and prior rejected form. The corrected forms and sampled decisions are defensible for the exact spelling, including lexical boundaries and priorities.",
   "status": "accept"
 }

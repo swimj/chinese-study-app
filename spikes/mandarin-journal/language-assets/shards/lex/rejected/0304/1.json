@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0304",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "17e3e71f4bb483164c54768334bf410ef5d35f29fbd89adf17916651b1d08f57",
+  "compactSha256": "4a901272dc3f9aebff71ecc44f5e357596691661efc1eefb5f8a8bd6801f7aad",
+  "outputSha256": "a4d4588fb8f73e8656701c02260e98b5d14432b22512dfbb74b8296f72da0fad",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:16:53.368Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:18:33.086Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "彻夜",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "乐高",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "方头",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "波瀾老成",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "多细胞生物",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "推荐信",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "好汉不提当年勇",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "工业大学",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "多细胞生物 is an established biology term, yet substantially below broadly foundational words in practical frequency. This Ah affects the allocation of the top band.",
+  "status": "reject"
+}

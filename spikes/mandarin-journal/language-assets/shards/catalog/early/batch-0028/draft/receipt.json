@@ -1,0 +1,24 @@
+{
+  "id": "batch-0028",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:17:19.215Z",
+  "inputSha256": "082dfb4d39645e8b97fd101d800b22bc0f5544a4846088bc0b524bb37789c6a1",
+  "outputSha256": "88d0f529cb19903a923a9ce04003d12d30b48dfad207aca141b355f29b6aa1a6",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 39,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:18:58.539Z",
+  "sampleKeys": [
+    "G011d6156bb5b9bfbea162004",
+    "G00694f17c7cc188890fffe6f"
+  ],
+  "disposition": "Verified 纪念日 and the physical, social and computing senses of 後門.",
+  "status": "cache"
+}

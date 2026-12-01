@@ -15,6 +15,10 @@ assert(match, 'Expected NNNN.agent[.r2].txt');
 const [, id, agent, revision = '1'] = match;
 const lex = join(root, 'shards/lex');
 const manifest = JSON.parse(readFileSync(join(lex, 'manifest.json')));
+const run = JSON.parse(readFileSync(join(lex, 'run.json')));
+const owners = run.lexWorkers.filter(w=>w.ranges.some(([lo,hi])=>lo<=Number(id) && Number(id)<=hi));
+assert.equal(owners.length,1);
+assert.equal(owners[0].name,agent,'Submission from an unassigned author');
 const shard = manifest.shards.find(row => row.id === id);
 assert(shard);
 const prompt = readFileSync(join(root,'briefs/lex-band-v1.md'));
@@ -88,10 +92,10 @@ if(operation==='revoke'){
     assert.equal(peer.compactSha256, sha(compact));
     assert.equal(peer.op, operation);
   }
-  const receipt={schema:1,id,attempt:Number(revision),agent,model:'gpt-6.2-sol',reasoning:'low',snapshot:null,
+  const receipt={schema:1,id,attempt:Number(revision),agent,model:owners[0].model,reasoning:owners[0].reasoning,snapshot:null,
     inputSha256:shard.sha256,compactSha256:sha(compact),outputSha256:sha(output),forms:rows.length,
     authoredAt:statSync(path).mtime.toISOString(),guidelines:manifest.guidelines,promptSha256:manifest.promptSha256,
-    ...(Number(id)>=225 ? {priorityBrief:'a-priority-v1',priorityPromptSha256:sha(readFileSync(join(root,'briefs/a-priority-v1.md')))} : {}),
+    ...(Number(id)>=run.priorityFromFirstPassShard ? {priorityBrief:'a-priority-v1',priorityPromptSha256:sha(readFileSync(join(root,'briefs/a-priority-v1.md')))} : {}),
     reviewer:peer?.reviewer ?? 'Codex coordinator (GPT-6)',reviewedAt:peer?.reviewedAt ?? new Date().toISOString(),
     ...(peer ? {reviewerModel:peer.model,reviewerReasoning:peer.reasoning} : {}),sample,disposition:notes.join(' '),status:operation};
   if(operation==='reject'){
