@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0201",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "124ecb877b51f0fe0ec02ba25681c746f8f4c365b35cb5b630dd8696fe2f7c2a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0201.1.tsv",
+  "submissionSha256": "799292138dcd54cb96f82d25d65043293e775afd55e97d8638006875422b268e",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "078f3e84395ad2f71a864846f18c903663156cdc82368c86f02a929f9fb8c6af",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0201.30",
+    "A-0201.07"
+  ],
+  "disposition": "A-0201.07 example: 山口 is a lexical compound and does not give clean evidence for bare 口 opening or entry. Use an independent opening example such as 山洞只有這一個口可通過. The rest of the sampled inventory and A-0201.30 are sound.",
+  "status": "reject"
+}

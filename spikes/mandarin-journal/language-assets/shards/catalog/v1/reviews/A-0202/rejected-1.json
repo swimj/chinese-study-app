@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0202",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e42f7d7a1a11737f8d123e1931f6f8a8bd729361e262ebcb0204efd1c49ec734",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0202.1.tsv",
+  "submissionSha256": "3f46ef614c9fc4fbaffac4f2fb07f56b393380431004f3894877f160f1f091d4",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "00fecdd05d30d558ea164548f68ddbe29fd803b72697656ddbb98e67d5139f38",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:10+00:00",
+  "sampleKeys": [
+    "A-0202.18",
+    "A-0202.03"
+  ],
+  "disposition": "A-0202.03 example / lexical boundary: 道【觀】 marks inside the compound 道觀. Use 觀 independently as a count noun for the temple, e.g. 山腰有一【觀】，香客常來參拜.",
+  "status": "reject"
+}
