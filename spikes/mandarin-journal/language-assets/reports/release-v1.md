@@ -1,6 +1,28 @@
 # First release of the Mandarin Journal language assets
 
-The frozen cut contains 30,000 band A forms. Independent peers have accepted **22,704 forms in 710 of 938 catalog shards**. The local authoring pool reached its five-hour usage limit during the continuation on [PR #683](https://github.com/swimj/chinese-study-app/pull/683). The verified lex database is available. The 7,296 remaining forms, outstanding alias decisions and final band sample precede publication of the catalog, permanent registry and release manifest.
+Release `v1` accounts for all **30,000** spellings in the frozen band A cut. **29,490** have catalog senses and **510** have an empty menu with a recorded reason. The catalog contains 23,441 reading IDs, 32,081 sense IDs and 42,300 ordered spelling–sense rows. Both databases and the manifest reproduced byte for byte from source commit `b7cc928278dd24f40ff9ac0e0c1e0b826628dee9`. [Release manifest](../releases/v1/manifest.json) · [Spelling menus and holds](../catalog/A/menus.jsonl)
+
+## Release files
+
+| File | Bytes | SHA-256 |
+| --- | ---: | --- |
+| [catalog.sqlite](../catalog.sqlite) | 5,738,496 | `85a0a46c99708b9ceacd801bf6c4d0b17390d3ba0dfa8316f13badfdd3e7bf94` |
+| [lex.sqlite](../lex.sqlite) | 1,572,864 | `d30ffe682c068a83d9bc993f54e3e86a181cb63806e4fbca549c7b521ad89dee` |
+| [manifest.json](../releases/v1/manifest.json) | 109,269 | `4e491102df2603dc0d558098254d84ae5d884a6fd99c4f724b655505255cc39a` |
+
+The top-level SQLite paths resolve into the [immutable bundle](../releases/v1/). The 510 empty menus comprise 96 `alias-uncertainty`, 78 `lexical-boundary`, 284 `open-construction` and 52 `uncertain-reading-or-meaning`. Each empty menu records its source key and the editor's reason. A direct draft hold can still acquire a verified equivalent card during alias reconciliation.
+
+| Catalog source or registry file | Bytes |
+| --- | ---: |
+| [catalog/A/words.jsonl](../catalog/A/words.jsonl) | 10,403,020 |
+| [catalog/A/menus.jsonl](../catalog/A/menus.jsonl) | 2,247,836 |
+| [registry/allocations.jsonl](../registry/allocations.jsonl) | 5,973,288 |
+| [registry/v1.json](../registry/v1.json) | 378 |
+| [registry/transitions/seed-to-v1.jsonl](../registry/transitions/seed-to-v1.jsonl) | 11,137,275 |
+
+The five canonical catalog and identity files total 29,761,797 bytes. Accepted draft JSONL occupies 9,539,344 bytes, initial and retry author submissions 4,224,139 bytes, and alias decisions 2,097,429 bytes.
+
+All **9 archived reading IDs and 14 archived sense IDs** resolve under their original IDs. The seed spellings in the cut retain their historical menu order. The archived idiom outside the cut retains its IDs in the registry. Every old and new ID/revision occurs on its respective side of one transition. The seed-to-v1 map records 55,499 additions and 23 keeps. [Allocations](../registry/allocations.jsonl) · [Transition map](../registry/transitions/seed-to-v1.jsonl) · [Registry state](../registry/v1.json)
 
 ## Lex base
 
@@ -12,11 +34,11 @@ An independent local reviewer compared every row with the frozen cut, checked al
 
 ## Early drafts
 
-The original cache verifier passed for 80 claims and 73 completed batches covering 2,336 forms. The coordinator read the entries, examples, pinyin, spelling restrictions and holds for every one of the 1,316 in-cut forms. The initial audit kept 1,293 drafts, regenerated 18 and dropped all claims on five forms with an editorial reason. Shard peers can supersede these first-pass dispositions. The progress command below counts each form by its latest accepted disposition. The remaining 1,020 cached forms fall outside the cut. Each [audit receipt](../shards/catalog/v1/early-audit/) links the disposition to its exact input key and cache digest. For example, the retained meaning of 机制 as an institutional mechanism applies to 機制, while the manufacturing adjective “machine-made” can use 機製.
+The original cache verifier passed for 80 claims and 73 completed batches covering 2,336 forms. The coordinator read the entries, examples, pinyin, spelling restrictions and holds for every one of the 1,316 in-cut forms. The initial audit kept 1,293 drafts, regenerated 18 and dropped all claims on five forms with an editorial reason. The final shard reviews kept 1,274, regenerated 37 and dropped five. Run `python3 tools/catalog_progress.py` to reproduce those counts. The remaining 1,020 cached forms fall outside the cut. Each [audit receipt](../shards/catalog/v1/early-audit/) links the disposition to its exact input key and cache digest. For example, the retained meaning of 机制 as an institutional mechanism applies to 機制, while the manufacturing adjective “machine-made” can use 機製.
 
-## Continuation from #681
+## Shard review and provenance
 
-This run continues [PR #681](https://github.com/swimj/chinese-study-app/pull/681) from `5b90803e`. At that head, 370 shards covering 11,824 forms had received a peer decision. Of those, 367 shards covering 11,728 forms had passed. These totals count each form in a reviewed shard once. The peer reads the frozen random and risk forms and all prior failure keys on a retry.
+The continuation began with [PR #681](https://github.com/swimj/chinese-study-app/pull/681) at `5b90803e`. At that head, 370 shards covering 11,824 forms had received a peer decision. Of those, 367 shards covering 11,728 forms had passed. These totals count each form in a reviewed shard once. The peer reads the frozen random and risk forms and all prior failure keys on a retry.
 
 | State at the start of the continuation | Shards (A prefix) |
 | --- | --- |
@@ -27,41 +49,63 @@ This run continues [PR #681](https://github.com/swimj/chinese-study-app/pull/681
 
 Independent peers reassembled and sampled all five inherited submissions. Four passed. A-0293.1 was rejected because the example for 上場 contained the compositional phrase “previous game.” Its full reread follows the original rejection in the ledger.
 
-Ten subscription-authenticated local Claude Code authors worked from the frozen forms and [catalog brief](../briefs/catalog-v1.md), using `claude-sonnet-5-5` at medium effort. The coordinator validated the response model and structural checks before publishing complete TSVs. Three local `gpt-6.2-sol` sessions at medium effort authored disjoint ranges, read peer samples and reconciled aliases. East initially reviewed odd-numbered shards and west reviewed even-numbered shards. Two additional subscription-authenticated Claude Code peers later took shard numbers congruent to 2 and 3 modulo 4. West kept 0 and east kept 1. Four separate local Claude Code sessions also reviewed alias groups. The [author roster](../shards/catalog/v1/authors.json), [submissions](../shards/catalog/v1/submissions/) and [alias receipts](../shards/catalog/v1/aliases/) identify the participants and evidence. The build scripts made no direct model API calls. CC-CEDICT supplied only headword forms and their source pairing.
+| Measure | #681 head | Reset checkpoint | v1 |
+| --- | ---: | ---: | ---: |
+| Shards with a peer decision, of 938 | 370 | 720 | 938 |
+| Forms in those shards, of 30,000 | 11,824 | 23,024 | 30,000 |
+| Accepted shards, of 938 | 367 | 710 | 938 |
+| Forms in accepted shards, of 30,000 | 11,728 | 22,704 | 30,000 |
+| Accepted forms with no direct draft reading | 44 | 378 | 437 |
+| Retained in-cut early drafts | 1,289 | 1,276 | 1,274 |
+| Regenerated in-cut early drafts | 22 | 35 | 37 |
+| Dropped in-cut early drafts | 5 | 5 | 5 |
+| Alias receipts including superseded decisions | 703 | 3,390 | 6,777 |
 
-| Measure | #681 head | Usage-limit checkpoint |
+The reset checkpoint was `2230eb84` on [PR #683](https://github.com/swimj/chinese-study-app/pull/683), stacked on `codex/journal-language-assets-v1`. At that point 188 shards needed a first submission, 32 needed a peer decision and eight needed a retry. The native resumption replayed the accepted, rejected and pending attempts before continuing. All three queues are now empty. The pool gained 7,296 accepted forms in the first 34 minutes 30 seconds of the resumption, about 12,690 forms per elapsed hour across three worker slots. That interval includes reviews of inherited submissions and concurrent alias work. The band sample and its retries followed.
+
+The earlier continuation used ten local Claude Code authors (`claude-sonnet-5-5`, medium effort), additional Claude Code peers and alias reviewers, and three local `gpt-6.2-sol` workers. After the reset, three native Codex subagents (`gpt-6.2-sol`, medium effort) filled all available worker slots. Each authored its own shard queue, reviewed another queue and adjudicated a disjoint set of alias groups. The coordinator checkpointed accepted attempts and assigned permanent IDs. Three fresh native Codex peers (`gpt-6.2-sol`, medium effort) reviewed the frozen band sample and independently checked the compiled lex membership, ordered menus and identity transitions. Each receipt records its actual author or reviewer. Generation made no direct model API calls. CC-CEDICT supplied the headword list and paired spellings only. [Author roster](../shards/catalog/v1/authors.json) · [Peer receipts](../shards/catalog/v1/reviews/) · [Alias decisions](../shards/catalog/v1/aliases/)
+
+| Native Codex worker | Accepted author submissions | Shard acceptances as peer | Alias decisions recorded | Additional band menus judged |
+| --- | ---: | ---: | ---: | ---: |
+| native-zero | 72 | 72 | 1,221 | 0 |
+| native-one | 73 | 76 | 935 | 0 |
+| native-two | 64 | 80 | 1,231 | 0 |
+| verify_lex (gpt-6.2-sol) | 0 | 0 | 0 | 6 |
+| verify_menus (gpt-6.2-sol) | 0 | 2 | 0 | 5 |
+| verify_registry (gpt-6.2-sol) | 0 | 0 | 0 | 5 |
+
+The shard review covered 1,876 distinct first-attempt sample keys. 267 first attempts required a reread, including withdrawn acceptances. The ledger contains 302 rejected attempts across all retries. Alias reconciliation finished with 6,768 current adjudications.
+
+## Band A spot check
+
+Peers examined 16 additional spelling menus after alias reconciliation. The frozen sample covers shared, simplified and traditional spellings, empty menus and the largest remaining menus. Each rate counts sampled spellings with at least one error in the named category. The same spelling can contribute to multiple categories. [Frozen sample](../shards/catalog/v1/band-sample/input.json) · [Findings](../shards/catalog/v1/band-sample/findings/) · [Band acceptance](../shards/catalog/v1/band-review.json)
+
+| Error category | First review | Released menus |
 | --- | ---: | ---: |
-| Shards with at least one independent decision | 370 | 720 |
-| Forms in those shards, out of 30,000 | 11,824 | 23,024 |
-| Accepted shards, out of 938 | 367 | 710 |
-| Forms in accepted shards, out of 30,000 | 11,728 | 22,704 |
-| Forms with no direct draft reading in accepted shards | 44 | 378 |
-| In-cut early drafts kept / regenerated / dropped | 1,289 / 22 / 5 | 1,276 / 35 / 5 |
-| Alias decision receipts, including superseded decisions | 703 | 3,390 |
+| Wrong sense | 2/16 (12.50%) | 0/16 (0.00%) |
+| Wrong reading | 1/16 (6.25%) | 0/16 (0.00%) |
+| Wrong gloss | 1/16 (6.25%) | 0/16 (0.00%) |
 
-The accepted draft JSONL occupies **7,181,282 bytes** and contains 22,797 provisional readings and 30,606 provisional senses before alias reconciliation. Author submissions, including retries, occupy 3,269,511 bytes. The alias ledger occupies 1,100,132 bytes. All 3,386 active decisions matched their current claims at the checkpoint. Another 502 groups are ready for reconciliation. Further groups become eligible when their selected spellings have accepted drafts.
+The first 片子 menu used piànzi for mainland film and X-ray examples and conflated X-ray film with a generic sheet. The corrected menu uses piānzi and gives each meaning its own example. The first 态 menu was empty because the draft treated the form as bound. The new card shows the independent technical noun tài in a sentence about the energy levels of an atom. The same 16 frozen keys passed re-review.
 
-The 720 reviewed shards supplied 1,440 distinct first-attempt sampled keys. Two hundred first attempts have rejection receipts, including withdrawals after later inspection. Band A is the only band in the selected cut. Its **wrong-sense, wrong-reading and wrong-gloss rates are unmeasured**. Each rate uses the additional 16-form sample from the reconciled band menus.
+A retry also removed a productive 来 + 得 example from 来得 and kept its conventional comparative use. Another retry receipt flagged an omitted chime sense of 叮 even though the existing insect-bite card was accurate. The ledger preserves that verdict. The final peer accepted the insect and chime cards on their own evidence.
 
-## Resume after the usage reset
+## Verify or reproduce v1
 
-The local Claude Code clients returned HTTP 429 and reported a five-hour usage window ending December 1 at 8:10 p.m. Eastern. Dispatch stopped at that signal. The checkpoint preserves complete submissions, rejections and accepted attempts. A peer encountered a membership error while A-0747.1 was being prepared. Its complete saved submission passed structural replay and still awaits its independent decision.
+From this directory, with Python linked to SQLite 3.54.0, run the following commands. The verifier regenerates the canonical catalog and permanent IDs in opposite shard arrival orders, compiles both bundles, checks SQLite integrity and foreign keys, and compares all 30,000 ordered lookup results and the published files.
 
-| Next operation | Shards | Exact shard or attempt (A prefix) |
-| --- | ---: | --- |
-| Author a first attempt | 188 | 0477–0499, 0603–0604, 0606–0607, 0610–0620, 0622–0626, 0756–0900 |
-| Review a complete submission | 32 | 0467.1, 0471.1, 0472.2, 0475.1, 0523.1, 0531.1, 0535.1, 0539.1, 0543.1, 0547.1, 0551.1, 0555.1, 0559.1, 0563.1, 0567.1, 0571.1, 0575.1, 0579.1, 0583.1, 0586.2, 0587.1, 0591.1, 0595.1, 0599.1, 0602.1, 0605.1, 0609.1, 0621.1, 0747.1, 0751.1, 0754.1, 0755.1 |
-| Reread and submit the next attempt | 8 | 0457.2, 0463.2, 0573.3, 0576.3, 0585.2, 0592.2, 0593.2, 0601.2 |
+```sh
+python3 tools/build_release.py verify releases/v1
+python3 tools/check_release.py
+python3 tools/test_catalog_release.py
+```
 
-Run the commands below from `language-assets/`. `python3 tools/catalog_progress.py --list` lists the exact outstanding authoring, peer review and retry queues. `python3 tools/build_release.py verify-partial` verifies the frozen inputs, replays accepted and rejected decisions, and reassembles pending submissions. Run it on the committed checkout before dispatch. Each attempt needs a complete submission before review, and each accepted draft needs a matching receipt.
+To reproduce the published files from their source revision alone, check out the manifest's `sourceRevision` in a clean worktree, enter `spikes/mandarin-journal/language-assets/`, and build to a new directory. The explicit source revision supplies the pin that was recorded after the source commit.
 
-1. Run `python3 tools/catalog_shards.py freeze` to reproduce the ordered inputs, cache join and lex source. The command rejects conflicting existing bytes. Run `node tools/verify-cache.mjs` to verify the original cache.
-2. Author the missing keys in a single input TSV, skipping rows with an early-draft reference. Write each sense as tab-separated form, citation pinyin, English label, and an original example with one tilde marking the input form. An optional fifth column lists comma-separated equivalent forms for that sense. For a hold, write the form, `HOLD`, a specific reason, and a dash. Submit the complete file atomically as `shards/catalog/v1/submissions/<author>/A-NNNN.<attempt>.tsv`.
-3. Run `python3 tools/catalog_shards.py pending 12 --author two` for the next independent samples from author two, or use `sample A-NNNN --attempt N` for one. After inspection run `accept` or `reject` with the same shard and attempt, the actual `--reviewer`, and `--reason 'editorial disposition'`. For rejection, include the failed key and error category. Retain each rejected attempt and reread its entire shard. A fresh attempt samples the original failures again. Only a verified [accepted receipt](../shards/catalog/v1/reviews/) and matching [draft JSONL](../catalog/A/drafts/) complete this step.
-4. Reconcile the groups shown by `python3 tools/catalog_identity.py list --bucket 1 3 --snapshot /tmp/catalog-alias-sample.json`. The bucket index is the SHA-256 of the first spelling modulo the number of buckets. For resumption, divide the same ready groups among the available local editors. Cover every bucket index from zero to the bucket count minus one and give each editor a distinct snapshot path. A reviewed TSV contains the group leader, approved numbered clusters and the reason. Use `1+3;2@*` to join claims 1 and 3 and extend claim 2 to all listed spellings. Use `@后` for a restricted spelling and `!2` to hold a claim. An optional slash separates the sense decisions from an explicit partition of reading owners. Record with `python3 tools/catalog_identity.py record --snapshot /tmp/catalog-alias-sample.json --input file.tsv --reviewer 'reviewer name'`. Receipts pin the claims. A fourth TSV field can identify a previous receipt digest being corrected.
-5. If a band sample uncovers an error in an accepted attempt, the peer can run `python3 tools/catalog_shards.py withdraw A-NNNN --attempt N --reason 'failure including exact key' --reviewer 'reviewer name'` before allocation. The command archives the accepted payload and reopens that shard for a full reread. A retry can supply replacements for cached forms. The compiler replays both the rejected and accepted attempts.
-6. To reproduce the lex database alone, run `python3 tools/build_release.py lex /tmp/journal-lex-v1.sqlite`. The full builder requires all 938 accepted shards, the reconciled source menus, allocations and transitions. An interrupted run must finish those stages before publishing a catalog binary.
+```sh
+python3 tools/build_release.py build /tmp/journal-language-v1 --source-revision "$(git rev-parse HEAD)"
+```
 
-After all 938 shards pass, clear the alias `list` and `conflicts` queues. Run `python3 tools/catalog_identity.py merge --out /tmp/journal-v1-candidate` to assemble a candidate. Freeze the additional band sample with `python3 tools/catalog_band_review.py freeze --source /tmp/journal-v1-candidate --reviewers PEER1 PEER2 PEER3`, using the real reviewers’ labels. Have each assigned peer sample and record findings against the candidate. Resolve any failed content before committing permanent allocations. The [release builder](../tools/build_release.py) verifies both clean builds in forward and reverse order. The [lookup check](../tools/check_release.py) exercises 回答, 学会 and the form index on the compiled bundle.
+The controls returned huídá for 回答 (verb “answer” and noun “reply”) and xuéhuì for 学会 (“learn how to” and “learned society”). SQLite used the composite primary key of `form_senses` to retrieve each menu in order and primary keys for the reading and sense joins. Offline release checks cover the prior seed, retries, outside-cut draft exclusion, restricted spellings, empty menus, and historical split, merge, retirement and reorder fixtures.
 
-The continuation passed all 281 existing journal tests with the checkout's fixture environment, the journal typecheck and nine offline release checks. An independent verifier reopened the published lex binary read-only. All 30,000 ordered tuples matched the cut, SQLite integrity and foreign keys passed, and both control words used the binary primary-key index. A fresh lex build reproduced the published SHA-256. The successful catalog checks at this checkpoint cover partial source and fixture behavior. The real catalog binary, final ID map, transitions and full-bundle digest comparison await completion.
+Journal typechecking passed. With the checkout's fixture, 272 of 281 existing journal tests passed in this session. Seven listener tests failed with `EPERM` when the sandbox denied binding to 127.0.0.1. Two enclosing tests consequently failed. All 281 tests passed at the reset checkpoint. This release changes only the offline language assets. Runtime wiring, boundary repair and phase 4 passage measurement remain separate work.

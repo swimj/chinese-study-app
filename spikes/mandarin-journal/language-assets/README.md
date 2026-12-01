@@ -1,6 +1,8 @@
 # Mandarin Journal language assets
 
-The first release uses the frozen 30,000-form band A cut. Its [release report](reports/release-v1.md) tracks catalog authoring, review and compilation. The [first build report](reports/first-build.md) preserves the comparative boundary scores and initial draft-cache evidence.
+Release `v1` contains the frozen 30,000-form lexicon and its word catalog. Use [lex.sqlite](lex.sqlite) for exact membership and [catalog.sqlite](catalog.sqlite) for ordered sense lookups. The [release manifest](releases/v1/manifest.json) pins the source revision, stable registry, transitions and database digests.
+
+Run `python3 tools/build_release.py verify releases/v1` here with SQLite 3.54.0 to rebuild both databases and verify all 30,000 menus. The [release report](reports/release-v1.md) gives the coverage, spot-check results and reproduction commands. The [first build report](reports/first-build.md) preserves the comparative boundary scores and initial draft-cache evidence.
 
 ## Reproduce and resume the lex build
 
