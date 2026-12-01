@@ -11,7 +11,7 @@ function rows(file, header) {
 }
 
 const raw = rows('raw.tsv', 'batch\trecord\ttext');
-const segmented = rows('segmented.tsv', 'batch\trecord\tunits...');
+const segmented = rows('segmented.txt', 'batch\trecord\tunits...');
 const { batches } = JSON.parse(read('batches.json'));
 const totals = new Map(batches.map(({ id }) => [id, { records: 0, han: 0, tokens: 0 }]));
 const records = new Set();
@@ -33,7 +33,11 @@ for (const [index, [batch, record, ...units]] of segmented.entries()) {
   total.han += (text.match(/\p{Script=Han}/gu) ?? []).length;
 
   for (const unit of units) {
-    if (!han.test(unit) || [...unit].length > 8) continue;
+    if (!han.test(unit)) {
+      assert.doesNotMatch(unit, /\p{Script=Han}/u, key + ' has a Han/non-Han boundary inside a unit');
+      continue;
+    }
+    if ([...unit].length > 8) continue;
     if (number.test(unit) && !lexicalExceptions.has(unit)) continue;
     total.tokens++;
     const contributions = counts.get(unit) ?? new Map();
