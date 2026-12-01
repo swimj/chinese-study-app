@@ -1,17 +1,17 @@
 # Build the Mandarin Journal lex set and word catalog
 
-**For owner review.** Recommend a ceiling of **30,000 distinct spellings** and **three concurrent local subagents** per coordinator. Compare 20k, 30k and 40k lex sets before generating the catalog. At 30k the first build and evaluation budget is **89–150 elapsed hours**. Even a spelling with no catalog entry can give contextual lookup the right span. [Budget](#wall-clock-and-effort-budget) · [Owner decisions](#questions-for-the-product-owner)
+**For owner review.** Recommend a ceiling of **30,000 distinct spellings** and **ten concurrent local workers** plus one coordinator. Compare 20k, 30k and 40k lex sets before generating the catalog. At 30k, budget **1–2 hours for headword banding** and **5–8 hours for parallel catalog authoring**, including shard spot checks. With tooling, cut comparison, compilation and passage evaluation, the provisional first-build budget is **20–33 elapsed hours**. Even a spelling with no catalog entry can give contextual lookup the right span. [Budget](#wall-clock-and-effort-budget) · [Owner decisions](#questions-for-the-product-owner)
 
 The raw 128-spelling pilot found two invalid cards in 237 natural catalog acceptances (0.84%, including one borderline) and zero wrong readings. 回 in 狗【回】答说 and 会 in 我学【会】写数字 each had a defensible standalone card. Missing compounds caused both errors. Sol routing fell from 99.95% to 87.79%, with 1,208 of 1,712 fallbacks due to no candidate. Use headword banding for the lex set and raw generation with spot checks for the catalog. The million-character annotation plan and full catalog cross-check are superseded. [128-spelling pilot](word-catalog-pilot/README.md) · [48-spelling calibration](word-catalog-generation.md) · [Boundary pilot](segmentation-lexicon.md#what-the-pilot-produced)
 
 ## Run order and ownership
 
 1. **Lex set.** Classify the fixed headwords, compare the three cuts and freeze one lex release.
-2. **Catalog.** Run once per included band, highest first, through the selected cut. Each run delivers generation and identity decisions for its selected spellings.
+2. **Catalog.** One coordinator run dispatches all selected shards in band order and delivers the reconciled catalog and identity decisions.
 3. **Indexed base.** Compile the accepted sources and ID map into a versioned release.
 4. **Offline experiment.** Measure that release on the pilot and new passages. Deliver the decision report.
 
-Each phase is one local agent run. Its coordinator dispatches shards in waves, reuses worker slots and merges the results. Shard sampling can overlap later authoring within the run. Phases and successive catalog bands run in order. Workers author and judge the linguistic content directly. Scripts parse, validate, score and compile. The existing model endpoint is used only to measure decisions in phase 4.
+Each phase is one local agent run. The coordinator keeps a queue. As soon as a worker finishes, it takes another shard or a peer sample. Workers can finish in any order. The lex cut must be fixed before catalog generation, and the indexed base must exist before measurement. Workers author and judge the linguistic content directly. Scripts parse, validate, score and compile. The existing model endpoint is used only to measure decisions in phase 4.
 
 ### Shared shard protocol
 
@@ -22,9 +22,9 @@ Each phase is one local agent run. Its coordinator dispatches shards in waves, r
 
 ## 1. Build and test the lex set
 
-**Input.** Pin a CC-CEDICT v1 release, URL, UTC date, credits, license and file SHA-256. The [prior snapshot](../lookup-experiment/README.md#reproduce-the-original-reference-runs) had 125,413 entries. Project **only** its two headword fields before dispatch. Deduplicate exact spellings across both columns and preserve form pairs and source row references. 回答 counts once, 学会 and 學會 count twice. Exclude pinyin, glosses and dictionary examples from every authoring input. Budget for 180,000 eligible spellings, **704 shards of up to 256**. Replace that estimate with the actual count and `ceil(count/256)` before dispatch.
+**Input.** Use the [pinned November 14 CC-CEDICT snapshot](../lookup-experiment/README.md#reproduce-the-original-reference-runs). Project only its two headword fields. Deduplicate exact spellings across both columns and preserve form pairs and source row references. 回答 counts once, 学会 and 學會 count twice. The 125,413 entries yield **196,725 eligible distinct spellings, or 769 shards of up to 256**, after the filter below. Record URL, UTC date, credits, license and file SHA-256. If the snapshot changes, recount before dispatch.
 
-**Worker brief.** Estimate how often a Mandarin reader encounters each form as one unit in conversation, instructions, narrative and general reporting. Apply the same rubric in both scripts. Emit `{form, band, priority, reasonCode}`, with high/normal/low priority for usefulness within an eligible band. CC-CEDICT membership alone does not settle the boundary.
+**Worker brief.** Use a low-reasoning local worker (timed here with `gpt-6.2-sol` on low). Give it numbered headwords only. For each existing spelling, judge its rough usefulness as a single reader lookup in conversation, instructions, narrative and general reporting. Return the input ID, band, high/normal/low priority within an eligible band, and a short reason code. Workers may group IDs with the same verdict. A script validates coverage and expands these decisions to canonical `{form, band, priority, reasonCode}` rows. A pre-existing word list already supplies the candidates. Passage segmentation is a downstream test.
 
 | Band | Inclusion test |
 | --- | --- |
@@ -36,21 +36,21 @@ Each phase is one local agent run. Its coordinator dispatches shards in waves, r
 
 Apply the pilot’s 1–8 Han code-point limit and numeral filter, including the 万一/萬一 exception. Retain singletons and log mechanical exclusions. Test doubtful compounds by substituting an object or inserting a particle. A replaceable object (买 / 菜), an attached particle (换 / 好 / 了) or a whole headline can create a misleading longest match. Never invent a spelling or expand a productive pattern to fill a band. [Boundary guidelines](segmentation-lexicon.md#boundary-guidelines--journal-seg-v1) · [Exact filter](segmentation-pilot/recount.mjs)
 
-**Additions and cuts.** Submit a missing form separately with two independent attested uses, source/rights/offsets and a reason both edges hold. A second local reader vets the evidence, filter and band. Deduplicate accepted proposals, retain all sources and resolve disputed grades before merging. Future usage can supply new proposals. Keep both pilots’ test passages out of intake. Rank A→D, high→low, then by SHA-256 of the exact spelling and binary spelling. Take nested 20k, 30k and 40k prefixes. Record counts by band/script, partial-band cutoffs and any shortfall. Never promote X to reach a quota.
+**Additions and cuts.** Submit a missing form separately with two independent attested uses, source/rights/offsets and a reason both edges hold. A second local reader vets the evidence, filter and band. Deduplicate accepted proposals, retain all sources and resolve disputed eligibility before merging. Future usage can supply new proposals. Keep both pilots’ test passages out of intake. Rank A→D, high→low, then by SHA-256 of the exact spelling and binary spelling. Take nested 20k, 30k and 40k prefixes. Record counts by band/script, partial-band cutoffs and any shortfall. Never promote X to reach a quota.
 
-**Sample gate.** A different worker checks six hash-sampled forms and two risk cases per shard (long forms, compounds or X). Inspect 24 more per merged band, including X, both scripts and each cutoff. Fix the sample seed in the manifest before review. An invented/overlong inclusion or everyday compound in X rejects its shard. Two substantial band disagreements trigger rereading it. Retain the complete classification and sample dispositions so another cut needs no new authoring.
+**Sample gate.** A different worker checks six hash-sampled forms and two risk cases per shard (long forms, compounds or X). Inspect 24 more per merged band, including X, both scripts and each cutoff. Fix the sample seed in the manifest before review. An invented/overlong inclusion or everyday compound in X rejects its shard. For an ordinary B/C disagreement, keep the assigned worker’s grade. Accept uneven band sizes. Reread a shard if its sample shows systematic exclusion of common words or overlong matches. Retain the complete classification and sample dispositions so another cut needs no new authoring.
 
 **Boundary test.** Freeze the lists before scoring. Reconstruct the 76 raw records from the gold units and reproduce the original recount (six batches, 3,121 Han characters). Tap every Han code point through the reader’s bidirectional longest match using UTF-16 offsets. Compare bundled sample + seed against each cut in isolation (cut membership and maximum code-point length, empty dictionary card map). Compare both span edges to gold. Tabulate exact, wrong, competing and unknown, by source and script. Separate overlong joins, fragments and shifted spans. Report exact/all and wrong/resolved. Keep excluded gold forms in the test. [Raw text](segmentation-pilot/raw.tsv) · [Gold](segmentation-pilot/segmented.txt) · [Credits](segmentation-pilot/batches.json) · [Matcher](../reader-dictionary.ts)
 
 Require both characters to return 回答 and 学会 in the failure sentences, plus 看见 in 我看见一只鸟, 找到 in 她终于找到钥匙 and 聽懂 in 我聽懂了. Test against overlong joins in 买 / 菜, 看 / 不 / 清 and 换 / 好 / 了. Inspect every newly wrong span. A passing cut improves exact/all over baseline, passes the controls, and gets ≥97% of newly or differently resolved taps exactly right (denominator excludes unchanged spans and abstentions). Start with the smallest passing cut under the approved ceiling. Move to a larger passing cut only for ≥1 additional percentage point exact/all without increasing wrong/resolved. Skip failed intermediate cuts. If none passes, return the failures before generating a catalog. Phase 4 provides the fresh generalization check.
 
-## 2. Generate the catalog, one run per band
+## 2. Generate the catalog in band order
 
-**Input.** Dispatch the selected band’s exact spellings in shards of 32 (two groups of 16). Apply the [calibrated brief](word-catalog-calibration/generate-v1.md) in the input’s actual script. Freeze drafts generated from bare forms before showing workers earlier cards for identity matching. [Calibration examples](word-catalog-calibration/generation.jsonl) · [Raw pilot and abstentions](word-catalog-pilot/generation.jsonl)
+**Input.** Queue shards of 32 exact spellings within each selected band (two groups of 16). Dispatch A before B, then C and D as needed. Once the last A shard is assigned, a free worker can start B while others finish A. Apply the [calibrated brief](word-catalog-calibration/generate-v1.md) in the input’s actual script. Freeze drafts generated from bare forms before showing workers earlier cards for identity matching. [Calibration examples](word-catalog-calibration/generation.jsonl) · [Raw pilot and abstentions](word-catalog-pilot/generation.jsonl)
 
 **Output.** Emit `{key, form, entries[], held[]}`. Each reading has a temporary reference, eligible forms and lowercase NFC citation pinyin. Each sense has a temporary reference, short English label, optional contrast note/form subset and an original example bracketing the target in 【】. Split when one label would teach the wrong meaning in a contrasting passage. Preserve lexical neutral tones and underlying citation tones. Hold uncertain material with a reason. A held spelling stays in the lex set.
 
-**Acceptance.** Validate every key, reference, pinyin normalization, form subset and marked span. Publish cards only on spellings in the cut. Use both overlapping aliases and source form pairs to find cross-shard or earlier-band matches, even when two workers emit 学会 and 學會 separately. The coordinator groups linked claims and assigns each group to one worker for reconciliation in this run. Match by reading and meaning with sense-specific spelling restrictions (e.g. 后/後). Confirmed equivalents share one registry owner. Preserve distinct homographs and hold ambiguous overlaps. A peer checks two spellings per shard (one random, one risk) and 16 more per band across scripts and holds. A wrong reading, meaning, lexical owner or alias rejects its shard. Deliver accepted entries, holds, sample decisions and registry transitions. Missing peripheral uses can enter through growth.
+**Acceptance.** Validate every key, reference, pinyin normalization, form subset and marked span. Publish cards only on spellings in the cut. Use both overlapping aliases and source form pairs to find matches across all selected shards and bands, even when two workers emit 学会 and 學會 separately. After drafts arrive, the coordinator groups linked claims across the cut and assigns one worker per group. Unrelated groups reconcile in parallel. The coordinator allocates permanent IDs in a single deterministic merge. Match by reading and meaning with sense-specific spelling restrictions (e.g. 后/後). Confirmed equivalents share one registry owner. Preserve distinct homographs and hold ambiguous overlaps. A peer checks two spellings per shard (one random, one risk) and 16 more per band across scripts and holds. A wrong reading, meaning, lexical owner or alias rejects its shard. Deliver accepted entries, holds, sample decisions and registry transitions. Missing peripheral uses can enter through growth.
 
 ### Identity when a batch is regenerated
 
@@ -88,32 +88,35 @@ The pilot had 742 natural taps with candidates, 433 below-threshold positive win
 
 ## Wall-clock and effort budget
 
-First-build planning estimates, rounded up. Band volumes are budget assumptions. Time the first eight authoring shards of each type inside its run and reforecast from actual throughput. Assume three occupied worker slots. Worker minutes include dispatch, peer samples and ordinary retries. Add coordinator hours for serial setup, audits and merge. For example, band B takes 167 waves plus 1–2 serial hours.
+**Lex timing.** One local `gpt-6.2-sol` worker on low reasoning classified the first hash-ordered shard from the pinned list in **27 seconds** from dispatch to output. All 256 IDs appeared exactly once. The coordinator then inspected six hash-sampled forms, the longest form and one X entry. The main judgment call in that sample was C versus D for a specialist name. Passage-level boundary accuracy still needs the cut comparison. This is one shard, with no ten-worker load test. At its raw pace the 769 shards would take about 35 minutes at ten-way concurrency. Budget **45–90 seconds per finished shard**, or **1–2 elapsed hours** for banding including dispatch, peer sampling and ordinary retries. The separate 4–6 hour allowance in the table is for first-build tooling and the three-cut boundary comparison. [Pinned source and license](../lookup-experiment/README.md#reproduce-the-original-reference-runs)
 
-| One coordinator run | Shards × size | Worker time per shard | Serial coordinator hours | Total agent-hours | Elapsed hours |
+**Catalog timing.** In the original 128-spelling pilot worktree, the requests file was written at 16:47:41 UTC and the raw output was frozen at 16:54:13 UTC on December 1. One agent produced 152 readings and 376 senses in that **6 min 32 s request-to-freeze interval**, or **98 seconds per 32 spellings**. The start comes from original file metadata and the finish from the manifest. The blueprint’s 3–6 minutes per 16 was a planning allowance. [Pilot method and counts](word-catalog-pilot/README.md#reproduction-and-scope) · [Pilot manifest](word-catalog-pilot/manifest.json) · [Blueprint estimate](word-catalog-generation.md#pilot-and-scale-decision)
+
+At 30k, assume 4k forms in A, 16k in B and 10k in C. That gives 125 + 500 + 313 = **938 catalog shards**. At ten occupied slots the pilot pace implies **2 h 34 min for raw drafts**. Allow **3–5 worker-minutes per finished shard** for drafting, dispatch, samples, routine aliases and retries. That gives **4.7–7.8 elapsed hours**, plus **1–2 hours** for the coordinator.
+
+| Phase at 30k | Work inside one run | Worker time per shard | Serial coordinator hours | Total agent-hours | Elapsed hours |
 | --- | --- | ---: | ---: | ---: | ---: |
-| Lex intake, banding, cuts and boundary test | 704 × ≤256 forms | 6–10 min | 4–6 | 75–124 | 28–46 |
-| Catalog A · 4k | 125 × 32 | 8–14 min | 1–2 | 18–32 | 7–12 |
-| Catalog B · 16k | 500 × 32 | 8–14 min | 1–2 | 68–119 | 24–41 |
-| Catalog C · 10k | 313 × ≤32 | 8–14 min | 1–2 | 43–76 | 15–27 |
-| Catalog D · 10k | 313 × ≤32 | 8–14 min | 1–2 | 43–76 | 15–27 |
-| Compile and verify base | 3 verification assignments | 45–90 min | 2–4 | 5–9 | 3–6 |
-| Paired experiment and judgments | 20 pilot + 6 new + 1 challenge shard | 50–80 min | 4–6 | 27–42 | 12–18 |
+| Lex set and cut comparison | 769 shards × ≤256 forms | 45–90 sec | 4–6 | 14–25 | 5.0–7.9 |
+| Catalog across A–C | 938 shards × ≤32 forms | 3–5 min | 1–2 | 48–80 | 5.7–9.8 |
+| Compile and verify base | 3 independent checks | 45–90 min | 2–4 | 4–9 | 2.8–5.5 |
+| Paired experiment and judgments | 20 pilot + 6 new + 1 challenge shard | 50–80 min | 4–6 | 27–42 | 6.5–10.0 |
 
-The [blueprint](word-catalog-generation.md#pilot-and-scale-decision) budgeted 3–6 minutes per 16 generated forms. Allow two more minutes per 32-form shard for sampling and dispatch. Lex workers make short categorical decisions. The budget assumes workers settle routine script pairs within their shard time and at most ten disputed groups per band reach the coordinator. The experiment includes annotation, capture (two in-flight requests total) and judgment. Use `ceil(forms/32)` for partial catalog bands. Elapsed time is `ceil(shards/workers) × shard time + serial time`. Agent-hours sum worker and coordinator time. The estimates exclude idle time, owner review and widespread rework.
+Shard counts use the actual band populations once known. The 20k scenario includes A and B. At 40k another 10k in D adds 313 shards. The compiler has three parallel checks. The experiment uses up to ten adjudicators and retains its two-request limit on the selector. Serial allowances cover one-time tooling, audits and merge. Totals below use unrounded inputs and exclude owner review, idle time and widespread rework.
 
-| Approved cut | First-release agent-hours | First-release elapsed hours |
-| --- | ---: | ---: |
-| 20k | 193–326 | 74–123 |
-| 30k | 236–402 | 89–150 |
-| 40k | 279–478 | 104–177 |
+| Cut | Catalog shards | First-release agent-hours | Elapsed with ten workers |
+| --- | ---: | ---: | ---: |
+| 20k | 625 | 77–130 | 18–31 h |
+| 30k | 938 | 92–156 | 20–33 h |
+| 40k | 1,251 | 108–182 | 22–36 h |
 
-On regeneration budget the same authoring time for affected shards plus **4–8 minutes per 32 forms** for identity matching. Reuse the lex release and unaffected bands and rebuild once. Measure ambiguous split/merge review before commissioning a full regeneration.
+**Replace the forecast during the approved run.** Start ten real shards immediately. After the first 20 accepted shards of each authoring phase, divide completed forms by elapsed wall time across the pool, including sampling, retries and time waiting for dispatch. Estimate remaining elapsed hours by dividing remaining forms by the pool’s observed forms/hour. Add outstanding serial work. Refresh as each catalog band fills in. An extra minute per shard adds about 1.3 elapsed hours for lex or 1.6 for catalog at ten workers. The first 20 shards count toward the release.
+
+On regeneration allow the same authoring time for affected shards plus an untimed **4–8 worker-minutes per 32 forms** for identity matching. Reuse the lex release and unaffected bands and rebuild once. Measure ambiguous split/merge review before commissioning a full regeneration.
 
 ## Questions for the product owner
 
 1. **Which lex ceiling should the cut comparison authorize?** Recommend **30k distinct spellings** with the smaller-cut rule above. Choose 20k to cap generation cost, or authorize 40k if the extra 10k earns its boundary gain.
-2. **How many concurrent subagents per run?** Recommend **three plus the coordinator**. Two reduces local demand and takes roughly 1.5× the parallel portion. Six roughly halves that portion if the local runner has the slots.
+2. **Worker count?** Budget **ten workers plus the coordinator**, requiring eleven available agent slots during banding and generation. Use the measured pool rate if fewer workers are available.
 3. **Which licensing path?** Recommend crediting CC-CEDICT contributors and MDBG, documenting the projection and ranking, and distributing the derived list and databases reproducing its selection under **CC BY-SA 4.0**. Record independent authorship of readings, glosses and examples. If separate catalog terms matter, obtain a rights determination before distribution or commission an independently sourced list. Headwords alone still raise the question of database rights. [Publisher](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) · [License §§3–4](https://creativecommons.org/licenses/by-sa/4.0/legalcode.en)
 
 ## Artifact contract for integration
