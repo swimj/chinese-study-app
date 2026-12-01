@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0026",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "3a309c417e600ecccd62fc49c0177ec08589d1a03ff965235704566f0e5055b4",
+  "compactSha256": "079d8066278cd1c0b2e31f70bcf1a6ea3f1fecb25b2986920aa09ee3c6dc75b9",
+  "outputSha256": "5a56aa4b7459d58c2366b8f5891fe67e2fa881a2df6a604fd77c9d40908c280a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:46:57.944Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.615Z",
+  "sample": [
+    {
+      "form": "第一島鏈",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "王伾",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "灵丘县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "鹅卵石",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "將功補過",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "登广告",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "多行不義必自斃",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "嚴格來講",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "登广告 and 嚴格來講 are appropriately conservative holds. The military geographic term and proverb are conventional.",
+  "status": "accept"
+}

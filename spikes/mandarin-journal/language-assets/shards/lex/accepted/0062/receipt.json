@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0062",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "3c8902f2400446f62c651609d4ef4dc7a9d83e060137b7ac761003f144fe5184",
+  "compactSha256": "d8125903949c54748859e7a14a1117b72b9e6b9e381f5c7a30267b6e65e20b3d",
+  "outputSha256": "db19737e68be938d62320b778a793b596a8fa4d8652c145ce53ea2acc2259cc8",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:52:21.980Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:33.050Z",
+  "sample": [
+    {
+      "form": "岡下肌",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "脈輪",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "啅",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "人人有责",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "反用换流器",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "夢",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "货比三家不吃亏",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "鴣",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Inspected the eight recorded spellings including the longest and held case. The sampled words and conventional names/expressions are plausible lexical units; minor band differences accepted.",
+  "status": "accept"
+}

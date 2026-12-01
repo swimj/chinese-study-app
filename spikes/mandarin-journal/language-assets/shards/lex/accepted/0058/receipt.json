@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0058",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "3aa380b94bbd0ea7db4b161dedba1c7b780ffb26f721f986d52d1aa12a8ccf76",
+  "compactSha256": "18119c7c999689cf2e7de2d32b5ede167360fe0c4132c9476127f7b8d40d3f03",
+  "outputSha256": "afa53e53ad44d024fa11ce0066816597a4554f208b2367004c0ca273e5a2ce03",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:51:32.825Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:32.854Z",
+  "sample": [
+    {
+      "form": "中脊",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "卖国",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "名校",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "黃宗羲",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "毛刷",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "劝和",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "大安的列斯群岛",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "重提旧事",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Inspected the eight recorded spellings including the longest and held case. The sampled words and conventional names/expressions are plausible lexical units; minor band differences accepted.",
+  "status": "accept"
+}

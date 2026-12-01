@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "id": "0124",
+  "attempt": 2,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e0b52b42abe1f926d45214ddb85b426406705443f64ad45faa43177848e96c12",
+  "compactSha256": "c491d5af412148a5f3d647e49a439bf516bbf8116778fbdebcd97798b59dffd4",
+  "outputSha256": "37e07cd3316ad8ec9ff9b29cbbf85835f4b33078474eea95dfd9f8242f572561",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:55:19.303Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:56:28.699Z",
+  "sample": [
+    {
+      "form": "黄帝内经",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "談妥",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "水鸡",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "丁青县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "開鐮",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "实",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "斯瓦尔巴和扬马延",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "曖",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    },
+    {
+      "form": "跳脱",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "仪队",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "丹東",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "仓卒",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "东京湾",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "一个人",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "中國長城工業公司",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "顏值高",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed random and risk rows, including prior failures on resubmissions. Conventional lexicalized expressions and regional terminology may stay in their assigned general-reading or specialist bands.",
+  "status": "accept"
+}

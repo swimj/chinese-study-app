@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0054",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "2c9b9d7a14fef267324fdd1cbfe8b5e65d63637edd430227fc2ee8d4f61ef144",
+  "compactSha256": "8fb8100f66da4fc10178205870f9dbc7347340e7e8c08fafbbb51a45a9e7d8f4",
+  "outputSha256": "17e597297b4e3b43005ba5aadef7e179502d6e62dd9c1228cde4f1c56c955dcd",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:51:03.216Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:32.595Z",
+  "sample": [
+    {
+      "form": "除惡務盡",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "隽材",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "长宁区",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "新聞",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "尽是",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "蚕食",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "不撞南墙不回头",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "殊深軫念",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Inspected the eight recorded spellings including the longest and held case. The sampled words and conventional names/expressions are plausible lexical units; minor band differences accepted.",
+  "status": "accept"
+}

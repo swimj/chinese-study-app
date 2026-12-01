@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0076",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ed83a2b1bd051016e0dfc0c6a2836ed6c10e3774a82e1edc5fd6e5d805a5be1a",
+  "compactSha256": "cd5954334994efe3e8c24e0b11e4842e63b8284ee6cf465777a09d3a354b9939",
+  "outputSha256": "6a650dc11d0d2f90ce91a9d6c1cc47ec0ae2f9004378847783539384e8dea97a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:54:08.730Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:56:27.988Z",
+  "sample": [
+    {
+      "form": "瞷",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "转战",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "楷书",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "木莓",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "凝肩",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "风挡",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "大化瑤族自治縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "纽约人",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed random and risk rows, including prior failures on resubmissions. Conventional lexicalized expressions and regional terminology may stay in their assigned general-reading or specialist bands.",
+  "status": "accept"
+}

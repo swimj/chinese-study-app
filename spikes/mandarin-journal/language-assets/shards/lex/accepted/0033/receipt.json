@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0033",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "98d303b8697213e44701f9f30786fa935a10cd021249f7a49af8254ec0afaf5e",
+  "compactSha256": "fa43b2276c6d07a8628d300b543186a1fc854dbc835ab96d82a98bd050229f21",
+  "outputSha256": "797554c692a14cb658f8c135aaca855dc27ea608cd4e31559ccf1bf41a492f2a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:04.521Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:10.000Z",
+  "sample": [
+    {
+      "form": "绿花菜",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "雲南柳鶯",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "勢不可當",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "匹克球",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "地理極",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "猪拱菌",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "中国北方工业公司",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "威厉",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "The sport, vegetable and species have clear edges; the company is a named entity.",
+  "status": "accept"
+}

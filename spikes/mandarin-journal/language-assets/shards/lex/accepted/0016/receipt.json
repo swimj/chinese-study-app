@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0016",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "35bcaf9e4b6da588940f64f812c6cd4bc8039241933d14021813a769bd481666",
+  "compactSha256": "5659d84e3a84bbb7cf8f35d116c01bab185202811f9079fcd120f1089acac1b3",
+  "outputSha256": "cdeb9ee0765a3fd9b35755d43d00e517464a13663ead497eb023bb7aa18dfbea",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:40.792Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.487Z",
+  "sample": [
+    {
+      "form": "架子鼓",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "防線",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "驾驶",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "包夾",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "看到",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "結連",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "江山易改稟性難移",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "蛐",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "看到 is conventional. The withheld saying and bound character do not create overlong matches.",
+  "status": "accept"
+}

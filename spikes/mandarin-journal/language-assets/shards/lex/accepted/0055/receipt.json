@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0055",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "820449ca2b1dcb301800c92b4f242239c65401959321b77594d279dc1805540c",
+  "compactSha256": "143785c6c54112ae3c9e325dce9890d20180bd9413a3e011901b307a2a939c59",
+  "outputSha256": "00b653ad111b7ea7cbed378fe869521b51cb65b621ffb6aa8e6ace1b9a352e96",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:51:17.381Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:32.659Z",
+  "sample": [
+    {
+      "form": "相得益彰",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "不安好心",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "壁網球",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "蒙面",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "电视秀",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "天刚亮",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "光脚的不怕穿鞋的",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "钥",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Inspected the eight recorded spellings including the longest and held case. The sampled words and conventional names/expressions are plausible lexical units; minor band differences accepted.",
+  "status": "accept"
+}

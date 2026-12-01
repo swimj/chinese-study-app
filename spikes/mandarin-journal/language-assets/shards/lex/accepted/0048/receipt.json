@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0048",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0d2d7291948762b8872c161fea7aafa3f6c5a70570b7db93571798661049f202",
+  "compactSha256": "534e041df9850026c5968faae82eb68b6f4b21cf07d8063b2137efd9156daf34",
+  "outputSha256": "1e9caee21266932e6d314edc8f3f56f146a1c9c84814d190fc5adbd2a1998f0b",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:50:15.812Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:51:18.548Z",
+  "sample": [
+    {
+      "form": "雙唑泰栓",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "兇猛",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "屈從",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "貝雷帽",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "雹",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "轮番",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "既有今日何必當初",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "雅片",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Coordinator inspected all eight recorded samples. Accepted lexical words, fixed idioms and identifiable names have plausible edges; specific/obscure names may differ by one relevance band.",
+  "status": "accept"
+}

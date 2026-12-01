@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0123",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "951308f9b157fcc1eed0b2e0ff699cee625bf2ff9f1f91596ba6c0792045a4a3",
+  "compactSha256": "7e1e255cdc7dbe6b125d206ce01c711c8258283badf2162a9a31ee909b9c329e",
+  "outputSha256": "4c9ba381d3806fe0c0006dbb2fcdd7d4ec8835d221722ff8a10e3a234d277160",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:51:18.218Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:33.373Z",
+  "sample": [
+    {
+      "form": "印绶",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "金蟬脫殼",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "氟化物",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "疣赘",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "蚕山",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "计划生育",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "國際腫瘤研究機構",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "鸵",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Inspected the eight recorded spellings including the longest and held case. The sampled words and conventional names/expressions are plausible lexical units; minor band differences accepted.",
+  "status": "accept"
+}

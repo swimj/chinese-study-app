@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0044",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "37417c157e610831876915acc8f319eadd99551b2cae0dbdedfac43d309d3748",
+  "compactSha256": "2135e4f4357b047b0d2b4ca26de69f1a4de2324b7fa6fee09b43c721b2f96293",
+  "outputSha256": "4e19ecbcd21992fe301abf550aa2fc0e85586703612a704d1e76813add358b66",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:49:42.349Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:51:18.352Z",
+  "sample": [
+    {
+      "form": "冷涩",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "师母",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "座子",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "麥哲倫",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "折返",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "国土安全局",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "中国地球物理学会",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "深圳交易所",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Coordinator inspected all eight recorded samples. Accepted lexical words, fixed idioms and identifiable names have plausible edges; specific/obscure names may differ by one relevance band.",
+  "status": "accept"
+}

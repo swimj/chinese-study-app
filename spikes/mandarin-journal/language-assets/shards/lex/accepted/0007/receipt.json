@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0007",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "3bf89e53d8fdc2a0e853e68e8bca1208ffd5f0a06583ed34ebb633599957fe95",
+  "compactSha256": "bf26d8913cda1eea021b2fb62fa1c1917c24168fe28fa922a61ff7f4b55d084d",
+  "outputSha256": "a08ea7a67614e4a88d537cafcba8e60d69408532c99268c7ec1f8b0f4acbc50e",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:47:23.859Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.038Z",
+  "sample": [
+    {
+      "form": "垭",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "表面",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "積不相能",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "分税制",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "挫敗",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "代表队",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "翻手為雲覆手變雨",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "眼距宽",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "The proverb and result terms are established. 眼距宽 is properly withheld.",
+  "status": "accept"
+}

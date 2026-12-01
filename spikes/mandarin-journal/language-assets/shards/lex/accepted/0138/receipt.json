@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0138",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "b3a99b119a7421811cd4a8dd84f5a104b1658e858b2c16a3efb9835036e3f536",
+  "compactSha256": "008a9dcce4b221aaa5c673626b54232c989f7b3a4b40fd32bbef147dfb7cdaf0",
+  "outputSha256": "eae23f9433368d4d5f0bc2233775f6f08fe80c9b95581bed623a0a9d1fa1a10b",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:53:51.453Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:56:29.089Z",
+  "sample": [
+    {
+      "form": "魈",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "瀲",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    },
+    {
+      "form": "市镇",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "旗袍",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "毛黴菌病",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "不動聲色",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "中美文化研究中心",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "奉辛比克党",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed random and risk rows, including prior failures on resubmissions. Conventional lexicalized expressions and regional terminology may stay in their assigned general-reading or specialist bands.",
+  "status": "accept"
+}

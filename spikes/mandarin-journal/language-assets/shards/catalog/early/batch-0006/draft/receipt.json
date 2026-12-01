@@ -1,0 +1,24 @@
+{
+  "id": "batch-0006",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T18:53:43.393Z",
+  "inputSha256": "9d71e04e0cfff1a0ee9836d6e73fa0ab8e2ee61b1df07844e397bf97f9a86b34",
+  "outputSha256": "89fb8e32abd9685ab3d4455307e3cf90274bb37025fcd9d05aae2b9a274979e6",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 53,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:56:05.456Z",
+  "sampleKeys": [
+    "G2b11b216867342e5d2299c5c",
+    "G262f2b97eb2e2aaa2670a5b7"
+  ],
+  "disposition": "易碎 and the verbal, locative and progressive uses of 在 fit their examples.",
+  "status": "cache"
+}

@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0017",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "9e604cdf96351854430d768ce215f83c9749da770d5e578277ac05648a76c75c",
+  "compactSha256": "da069c848626139edb4184b969e9ca99bd7397a153d108f4d91ca5a15f4627ed",
+  "outputSha256": "04b4a5c3fe89920bae4649943c1c7f186fecafe4f4804e3763fda953cd571fcf",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:40.858Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.551Z",
+  "sample": [
+    {
+      "form": "颠儿丫子",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "荒弃",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "谮",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "潮汕",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "黄州区",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "连滚带爬",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "爱丽丝漫游奇境记",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "繁鬧",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "连滚带爬 is fixed. The named book has an established title; its relevance grade is debatable.",
+  "status": "accept"
+}

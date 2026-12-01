@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0038",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0d8152c26a69f46a531636158453bbfeeb0a2f55edc6b4f33d347cd663fe26a6",
+  "compactSha256": "9dfccaddaef6fd64b444999a344e0cbfeddba2e520ae66c14549e55aee01f92e",
+  "outputSha256": "2242e9e497c00206a3a8e26d526e9642a21505c38dae61ee2d88f996f4921aca",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:48.511Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:10.260Z",
+  "sample": [
+    {
+      "form": "驻车制动器",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "軸線",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "爱现",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "对象",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "轟趕",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "机会主义",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "茄二十八星瓢虫",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "挑三窝四",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "The brake component and beetle taxon are specific terms. The other accepted items are conventional.",
+  "status": "accept"
+}

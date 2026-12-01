@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0010",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0e864625ad33a40bf5c80b9613a63cef12c378813a69aec4982455776b544a11",
+  "compactSha256": "a631b3a7b7e24d1db9143128d9fc09049c9a84cce2bf4f2233180d19e6682962",
+  "outputSha256": "d06d74e4b8b6880ea6cdaeb13e7568bebddb04d8c0cfc60af7b912ee3d10dfb8",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:47:56.868Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.165Z",
+  "sample": [
+    {
+      "form": "虚岁",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "體認",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "水户",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "分组交换",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "搉",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "瞅睬",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "華南斑胸鉤嘴鶥",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "令人滿意",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "The technical and zoological forms are specific; the productive 令人滿意 is held.",
+  "status": "accept"
+}

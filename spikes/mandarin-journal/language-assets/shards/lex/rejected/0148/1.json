@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0148",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "4dc588c8caa6fad6020bd54870e47da734f8fe9be0eea8108fc2684b7493009a",
+  "compactSha256": "43f9a949eaa5ed7aea0a182477feab66bdb888b2ce2820e7651009f0afe7af33",
+  "outputSha256": "dd0d10c2c8e6f8d6701884a8de7126598ca2f11331160a655c804309f5b83a94",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:55:29.687Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:56:05.841Z",
+  "sample": [
+    {
+      "form": "挚诚",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "迎賓",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "書蟲",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "漏洞百出",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "剪頭髮",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "仰韶",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "塔克拉瑪干沙漠",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "凡尔丁",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "剪頭髮 has the same replaceable object boundary as 买菜 in the brief.",
+  "status": "reject"
+}

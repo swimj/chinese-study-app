@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0015",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e940489cb7d587db70e4930969dd8b82b44ff545aca9eecdd0ee759f1202228f",
+  "compactSha256": "506a863e39c0e08953dd7f4220018426708e4f2cd7599a8b22804b9b0e622dfd",
+  "outputSha256": "9a6ddb8f90a584a17aaafab50e4ceaa41fb6e3af732f816fcba91cbc9574aa7d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:26.626Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.422Z",
+  "sample": [
+    {
+      "form": "玒",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "端倪",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "暴徒",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "飛航",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "打中",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "杯葛",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "圖雷特氏綜合症",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "王家",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "打中 is a resultative. 王家 is ambiguous and holding it is reasonable.",
+  "status": "accept"
+}

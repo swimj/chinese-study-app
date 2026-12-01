@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0019",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "82b8e9c43b7e80b6bde073f9504ffbacfa203f2a1181f0f97de91e10ca6307cb",
+  "compactSha256": "fff276fa7898f78442a54b1ff3b4c1c9db64f8f9f5e19429b47a8cf961c98cae",
+  "outputSha256": "1efcef315521f04bc1bebbbaac52444ad6ee89c68a94eb6f3cb0cbcf7bed02e1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:59.170Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:51:17.637Z",
+  "sample": [
+    {
+      "form": "暴雨",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "打开天窗说亮话",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "黃建南",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "肉丝",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "絕產",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "提及",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "美國國家偵察局",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "挍",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Coordinator inspected all eight recorded samples. Accepted lexical words, fixed idioms and identifiable names have plausible edges; specific/obscure names may differ by one relevance band.",
+  "status": "accept"
+}

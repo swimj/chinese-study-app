@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0063",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "9e99a2d07218b57343885ef1e94fef76d25a92a76219b900aacdfe4078cf506b",
+  "compactSha256": "84105734785cf92e09c77396df323c8b6f1615a9ff5305fcfe33715d5d9aab8d",
+  "outputSha256": "eece13940da5610fda6de1d08ad759ba5a48005b907fe3b8b933086f98cfc1d3",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:52:36.677Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:33.954Z",
+  "sample": [
+    {
+      "form": "洗净",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "凤毛麟角",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "拼起來",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "军国主义",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "白花蛇",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "养鸡场",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "河口瑶族自治县",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "胱",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "拼起來 is an open verb plus productive directional complement, rather than the independent resultative type exemplified by 找到.",
+  "status": "reject"
+}
