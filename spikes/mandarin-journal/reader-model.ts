@@ -1,6 +1,8 @@
 import { activityStep, recordProviderUsage } from './activity.ts';
 import { z } from 'zod';
 export type Arm = 'fast' | 'strong';
+export const reasoningEfforts = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
+export type OpenRouterArm = { model: string; effort: typeof reasoningEfforts[number] };
 type Provider = 'openai' | 'openrouter';
 
 const fastProvider = process.env.LOOKUP_FAST_PROVIDER || 'openrouter';
@@ -9,6 +11,10 @@ export const modelIds = {
   fast: process.env.LOOKUP_FAST_MODEL || (fastProvider === 'openai' ? 'gpt-5.4-nano' : 'google/gemini-3.5-flash-lite'),
   strong: process.env.LOOKUP_STRONG_MODEL || 'gpt-6.2-sol',
 };
+const defaultTargets = {
+  fast: { model: modelIds.fast, provider: fastProvider, effort: fastProvider === 'openrouter' ? 'minimal' : 'low' },
+  strong: { model: modelIds.strong, provider: 'openai', effort: 'medium' },
+} as const;
 
 const openRouterEnvelope = z.object({ choices: z.tuple([z.object({
   finish_reason: z.literal('stop'), message: z.object({ content: z.string(), refusal: z.null().optional() }),
@@ -44,22 +50,21 @@ export class LookupModelError extends Error implements Trace {
   }
 }
 
-export async function runReaderModel<T>(arm: Arm, options: {
+export async function runReaderModel<T>(arm: Arm | OpenRouterArm, options: {
   prompt: string; message: string; format: { name: string; strict: boolean; schema: Record<string, unknown> };
   parse: (output: string) => T; maxTokens: number; signal?: AbortSignal;
 }): Promise<Trace & { answer: T }> {
   const { prompt, message, format, parse, maxTokens, signal } = options;
-  const provider: Provider = arm === 'strong' ? 'openai' : fastProvider as Provider;
-  const model = modelIds[arm];
+  const { provider, model, effort } = typeof arm === 'string' ? defaultTargets[arm] : { ...arm, provider: 'openrouter' as const };
   const router = provider === 'openrouter';
   const request = router ? {
     model, messages: [{ role: 'system', content: prompt }, { role: 'user', content: message }],
     response_format: { type: 'json_schema', json_schema: format },
     provider: { sort: 'latency', require_parameters: true },
-    reasoning: { effort: 'minimal' }, max_tokens: maxTokens,
+    reasoning: { effort }, max_tokens: maxTokens,
   } : {
     model, instructions: prompt, input: message, text: { format: { type: 'json_schema', ...format } },
-    reasoning: { effort: arm === 'fast' ? 'low' : 'medium' }, max_output_tokens: maxTokens, store: false,
+    reasoning: { effort }, max_output_tokens: maxTokens, store: false,
   };
   const keyName = router ? 'OPENROUTER_API_KEY' : 'OPENAI_API_KEY';
   const key = process.env[keyName];
