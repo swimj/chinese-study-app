@@ -122,7 +122,7 @@ The tool verifies the archive and each extracted file in the ignored `language-a
 
 Open **Model activity** in the scrapbook menu, or visit `/operator/activity` on the running journal. Choose the last hour, 24 hours, or seven days. The summary counts actions and individual provider attempts by their start times in UTC. Actions include valid local operations and receipt replays. Saving a reading position updates the bookmark without adding an action to Model activity. After a restart, work queued before recording began can appear under **Previously queued**. Expand **Usage by app behavior** to compare action frequency, total calls, calls per action, and spend for actions started in the period. Use **Refresh** for new activity.
 
-**Lookup latency** groups measured reader requests by route. Choose a route under **Stage timings** to compare the count, median and p90 for its dictionary stage (segmentation and local entry lookup), catalog load, decision and contextual call. Historical selector timings appear separately when present. The catalog time includes rebuilding the form index when its contents change. A decision that defers to Sol contributes to both call stages and their sum. The median averages the middle two samples for an even count. The p90 is the observed sample at the 90th percentile by nearest rank. Each stage counts only requests that measured it.
+**Lookup latency** groups measured reader requests by route. Choose a route under **Stage timings** to compare the count, median and p90 for its dictionary stage (segmentation and local entry lookup), catalog load, decision and contextual call. Historical selector timings appear separately when present. Catalog time includes reading the journal overlay and fetching the exact spelling’s menu from the active catalog. A decision that defers to Sol contributes to both call stages and their sum. The median averages the middle two samples for an even count. The p90 is the observed sample at the 90th percentile by nearest rank. Each stage counts only requests that measured it.
 
 **Server reply** covers request handling through the answer, including the decision ledger write. **Gesture to answer** measures from activation in the reader to a browser paint opportunity with the answer still visible. Dismissed answers and missing browser receipts still contribute their server measurements. Expand **Slowest lookups by server time** to inspect up to ten requests from the whole period or open their action traces. Any measured lookup in the action ledger also opens its stage breakdown. OpenRouter can report the upstream provider and its generation time, measured from dispatch to the end of the upstream response body. Where available, compare that duration with the full model call to see how much time fell outside the upstream request. [OpenRouter chat completion metadata](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion)
 
@@ -136,9 +136,9 @@ Recording begins when this version serves the journal. The activity tables live 
 
 Tap a Han character for a quick lookup. Escape, ×, or another tap on the underlined text closes it. Tapping a different word opens its lookup directly. Selecting a span opens Save, Ask and **Look up**. Only Look up requests a definition for that selection.
 
-Tap segmentation uses forms from the journal’s sense catalog (seeded with 8 headwords and 14 senses) and a legacy dictionary. The [bundled CC-CEDICT excerpt](lookup-experiment/reader-dictionary.sample.u8) is the stopgap default. `LOOKUP_DICTIONARY` still accepts a full extracted CC-CEDICT v1 file, but support for this legacy override will end. A generated segmentation word list is planned to replace the legacy dictionary.
+The journal defaults to language release `v1`. It segments taps with the generated lex set and catalog spellings, including active learned spellings in this journal. The reader queries the base catalog by exact spelling in menu order, then considers the journal's learned senses. A lex-set spelling can establish a span even when it has no card. In that case the span goes directly to Sol.
 
-A tap proposes a span when dictionary segmentation agrees. A deliberate selection supplies its exact characters. With `OPENROUTER_API_KEY`, one d1-ultra decision checks the proposed card against those characters in their passage. A single catalog sense, or a clear dictionary gloss for a spelling with no catalog sense, needs P(yes) ≥0.90. A menu offers every catalog sense and **None fits**. A winning sense needs probability ≥0.90.
+A tap proposes a span when dictionary segmentation agrees. A deliberate selection supplies its exact characters. With `OPENROUTER_API_KEY`, one d1-ultra decision checks the proposed card against those characters in their passage. A single catalog sense needs P(yes) ≥0.90. Seed mode also checks a clear CC-CEDICT gloss for a spelling with no catalog sense. A menu offers every catalog sense and **None fits**. A winning sense needs probability ≥0.90.
 
 With `OPENAI_API_KEY`, Sol explains a lookup that has no candidate, defers, or encounters a decision error. A missing OpenRouter key also sends the lookup to Sol. A candidate lookup is unavailable if neither stage can answer. `JOURNAL_DEMO=1` disables both models and retains the built-in passage examples.
 
@@ -150,7 +150,7 @@ JOURNAL_PROFILE=fixture JOURNAL_PORT=4386 node --env-file=/path/to/keys.env serv
 
 **Check in context** asks the stronger model to revisit a quick answer. On a tap, the model can move the underline to a better expression containing the tapped character. Save and Ask follow the visible underline. A deliberate selection keeps its exact span. **Mark as wrong** flags a contextual answer. The ledger records the request for a second look, any difference in span, pronunciation or gloss text, and explicit feedback separately. A change in wording alone can have the same meaning.
 
-Each completed lookup is recorded before the server responds, including answers the learner may dismiss before they arrive. The record includes UTC times, source document and block IDs, the original gesture, the exact text sent for lookup, UTF-16 offsets, the returned range and answer, dictionary and catalog hashes, candidate labels and IDs, selected sense, and routing steps. Model steps include provider, model, prompt hash, elapsed time, outcome and available usage. A flag is a separate, timestamped record linked to the original decision. Repeated feedback preserves the first timestamp.
+Each completed lookup is recorded before the server responds, including answers the learner may dismiss before they arrive. The record includes UTC times, source document and block IDs, the original gesture, the exact text sent for lookup, UTF-16 offsets, the returned range and answer, the release ID and manifest SHA-256 in `evidence.release`, dictionary and catalog snapshot hashes, the ordered candidate IDs and labels, generated reading and sense revisions, selected sense, and routing steps. Model steps include provider, model, prompt hash, elapsed time, outcome and available usage. A flag is a separate, timestamped record linked to the original decision. Repeated feedback preserves the first timestamp.
 
 In `evidence.calls`, a `decision` records its source, question type, options, probabilities, selected option and threshold. For a singleton, inspect the `yes` probability even when the decision defers. For a menu, match each probability key to its offered sense ID. An accepted catalog card carries `acceptedSenseId`. An error records a short reason and null probabilities. The live policy sets the model, threshold and timeout together. [Reader decision policy](reader-decision.ts)
 
@@ -160,11 +160,43 @@ Export one JSON object per decision from the fixture with the command below. Set
 npm run --silent journal:lookups > .local/lookup-decisions.jsonl
 ```
 
+### Select, install or roll back a language release
+
+Set `JOURNAL_LANGUAGE_RELEASE` in the journal directory’s ignored `.env` and restart the server. The startup line, **Reader dictionary**, and **Model activity** identify the active release.
+
+| Setting | On restart |
+| --- | --- |
+| Unset or `v1` | Open the first generated release. This default stays pinned when another release is installed. |
+| Another release ID | Open that immutable bundle from `language-assets/releases/<id>/`. |
+| `latest` | Follow the parent manifests to the newest installed release. Ambiguous or incomplete installations fail at startup. |
+| `seed` | Use the 8-headword seed catalog with its 14 senses and the [bundled CC-CEDICT excerpt](lookup-experiment/reader-dictionary.sample.u8). Set `LOOKUP_DICTIONARY` to use a full extracted CC-CEDICT v1 file in this mode. |
+
+**Install.** Commit the prebuilt SQLite pair with each release. On the home machine, pull the commit containing the complete bundle. Keep `lex.sqlite`, `catalog.sqlite` and `manifest.json` together in their versioned directory, with the manifest-pinned ID registry and transition map at their repository paths. The compiler pins a SQLite version and source revision. Shipping its output keeps that toolchain off the journal's startup path. A regenerated catalog gets a new release ID, a parent manifest digest and a complete map of kept, replaced, split, merged, retired and added IDs. Retain earlier bundles and maps. The runtime checks the installed files before opening the SQLite pair read-only. A missing file, unknown release or mismatched checksum stops startup. [Artifact contract](design/lex-and-catalog-build-plan.md#artifact-contract-for-integration)
+
+**Before the first switch on a real journal**, stop the server and take a matching copy of the SQLite database, its `*.catalog.json` sidecar and its `*.lookups/` directory if present. For example, in the primary checkout on the Mac mini, run the following from the journal directory. It also preserves any SQLite WAL files after shutdown. Keep this backup private.
+
+```sh
+(
+  set -e
+  journal_dir="${JOURNAL_HOME:-$HOME/Library/Application Support/Mandarin Journal}"
+  backup_dir=$(mktemp -d "$journal_dir/before-language-release.XXXXXXXX")
+  for file in "$journal_dir/live.sqlite" "$journal_dir/live.sqlite-wal" "$journal_dir/live.sqlite-shm" \
+    "$journal_dir/live.sqlite.catalog.json" "$journal_dir/live.sqlite.lookups"; do
+    if [ -e "$file" ]; then cp -pR "$file" "$backup_dir/"; fi
+  done
+  echo "Backup saved to $backup_dir"
+)
+```
+
+**Roll back.** Keep this version of the journal installed. Set `JOURNAL_LANGUAGE_RELEASE=seed`, restart and check for `language release seed` in the startup log. Leave the journal files in place. Learned entries retain their own spellings, pronunciation, sense IDs and labels. Receipts linked to a generated-only base sense keep their original ID and release. The change ledger shows that the sense is unavailable in seed mode. Selecting its release again makes the base card available. For a retired, replaced, merged or split ID, inspect the original ID and its transition in the change ledger. Successors receive no support from that receipt.
+
+The active release opens the sidecar without converting it. Growth publishes the next complete sidecar by rename and preserves its previous version as `*.catalog.json.bak`. A later SQLite overlay migration would need to preserve learned IDs, spelling restrictions, release-qualified receipts, flags, supersession and the original decision/candidate records. Keep the journal’s learned layer separate from each immutable base.
+
 ### Inspect the growing dictionary
 
-Open `/operator/dictionary` on the running journal to search entries or switch to its change ledger. For the default fixture, visit [Reader dictionary](http://127.0.0.1:4320/operator/dictionary).
+Open `/operator/dictionary` to see the active release, search base and learned senses, or inspect the newest 50 matching decisions in the change ledger. Model activity shows base and learned counts. A lookup trace links to its decision. For the default fixture, visit [Reader dictionary](http://127.0.0.1:4320/operator/dictionary).
 
-For terminal access, run these commands from the journal directory. The first shows the available readings and senses for a spelling. Omit the spelling to list the whole catalog. The second shows lookup decisions in completion order, their catalog outcomes and reasons. Add `--json` for IDs and structured evidence. Both commands use the same journal selection as `journal:lookups`.
+For terminal access, run these commands from the journal directory. The first shows the available readings and senses for a spelling. An empty search previews up to 50 readings. The second shows lookup decisions in completion order, their catalog outcomes and reasons. Add `--json` for IDs and structured evidence. Both commands use the same journal selection as `journal:lookups`.
 
 ```sh
 npm run --silent journal:dictionary -- 还

@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
 const tailnetHost = 'journal-host.bird-tailnet.ts.net';
@@ -23,8 +24,9 @@ before(() => {
   // A disposable primary checkout exercises the real live-profile startup guard.
   cpSync(checkout, spike, {
     recursive: true,
-    filter: (path) => !['node_modules', '.env', '.local', '.cache'].includes(basename(path)),
+    filter: (path) => !['node_modules', '.env', '.local', '.cache', 'language-assets'].includes(basename(path)),
   });
+  writeReleaseFixture(join(spike, 'language-assets'));
   symlinkSync(join(checkout, 'node_modules'), join(spike, 'node_modules'));
   symlinkSync(join(checkout, '../../scripts'), join(root, 'scripts'));
   execFileSync('git', ['init', '-q', '--template=', root]);
@@ -162,6 +164,7 @@ test('the live server discovers its HTTPS host and enforces the matching origin'
   const localHost = `localhost:${port}`;
   const localOrigin = `http://${localHost}`;
   assert.ok(stdout.includes(tailnetOrigin));
+  assert.match(stdout, /language release v1 · SHA-256 [a-f0-9]{64}/);
   assert.equal(await send(port, tailnetHost), 200);
   assert.equal(await send(port, tailnetHost, { origin: tailnetOrigin, write: true }), 200);
   assert.equal(await send(port, localHost), 200);

@@ -18,12 +18,14 @@ import { extensionAuthorized, extensionImport } from './extension-import.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { dictionaryPage } from './reader-catalog-report.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
+import { openLanguageRelease } from './reader-language-release.ts';
 import { startReaderGrowth } from './reader-growth-queue.ts';
 import { readerWorkflow, ReaderRequestError } from './reader-workflow.ts';
 import { lookupShownRequest } from './reader-lookup-input.ts';
 import { feedbackRequest, readerLedger } from './reader-ledger.ts';
 
 const dir = dirname(fileURLToPath(import.meta.url));
+const release = openLanguageRelease();
 let resolved;
 try {
   resolved = await resolveStorage({ checkout: dir });
@@ -36,8 +38,9 @@ mkdirSync(dirname(storage), { recursive: true });
 if (resolved.profile === 'fixture' && resolved.fresh) await buildFixture(storage);
 const activity = createActivity(new DatabaseSync(storage));
 const journal = openJournal(storage, undefined, activity);
-const catalog = openReaderCatalog(storage);
-const lookups = createLookupService({ catalogSnapshot: catalog.snapshot });
+const catalog = openReaderCatalog(storage, release);
+catalog.snapshot();
+const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot });
 const ledger = readerLedger(storage);
 const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity), activity);
 const defaultPorts = { live: 4317, copy: 4319, fixture: 4320, custom: 4320 } as const;
@@ -167,7 +170,7 @@ const server = createServer(async (req, res) => {
       throw new RequestError(403, 'Unexpected request origin.');
     if (req.method === 'GET' && req.url?.split('?')[0] === '/operator/dictionary') {
       const params = new URL(req.url, 'http://localhost').searchParams;
-      const page = dictionaryPage(storage, params);
+      const page = dictionaryPage(storage, params, catalog);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
         'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
       res.end(page);
@@ -176,7 +179,7 @@ const server = createServer(async (req, res) => {
     if (req.method === 'GET' && req.url?.split('?')[0] === '/api/operator/activity') {
       const hours = Number(new URL(req.url, 'http://localhost').searchParams.get('hours') ?? 24);
       if (![1, 24, 168].includes(hours)) throw new RequestError(400, 'Choose a 1, 24 or 168 hour window.');
-      json(200, activity.report(hours));
+      json(200, { ...activity.report(hours), catalog: { release: catalog.release, ...catalog.summary() } });
       return;
     }
     if (req.method === 'GET' && req.url?.startsWith('/api/operator/activity/')) {
@@ -256,6 +259,7 @@ const server = createServer(async (req, res) => {
 server.listen(port, '127.0.0.1', () =>
   console.log(
     'Mandarin Journal · ' + resolved.profile + ' journal · ' + engine.mode + ' tutor · http://127.0.0.1:' + port +
+      '\n  language release ' + release.identity.id + ' · SHA-256 ' + release.identity.digest +
       '\n  ' + storage + (resolved.snapshot ? '\n  snapshot ' + resolved.snapshot : ''),
   ),
 );
