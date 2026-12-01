@@ -7,9 +7,11 @@ import { readerDecisionPolicy } from '../reader-decision.ts';
 import { validFocus } from '../reader-lookup-input.ts';
 import { createLookupService } from '../reader-lookup-service.ts';
 
-const [output, mode, ...extra] = process.argv.slice(2);
-if (!output || (mode !== undefined && mode !== '--resume') || extra.length) {
-  throw new Error('Usage: node --env-file-if-exists=../../.env lookup-experiment/catalog-pilot-run.ts OUTPUT.jsonl [--resume]');
+const [output, ...flags] = process.argv.slice(2);
+const resume = flags.includes('--resume');
+const sample = flags.includes('--extension') ? 'extension/' : '';
+if (!output || new Set(flags).size !== flags.length || flags.some(f => f !== '--resume' && f !== '--extension')) {
+  throw new Error('Usage: node --env-file-if-exists=../../.env lookup-experiment/catalog-pilot-run.ts OUTPUT.jsonl [--extension] [--resume]');
 }
 if (!process.env.OPENROUTER_API_KEY || process.env.JOURNAL_DEMO === '1') {
   throw new Error('A real decision run requires OPENROUTER_API_KEY with JOURNAL_DEMO disabled');
@@ -23,8 +25,8 @@ function parseLines<T>(raw: string, schema: z.ZodType<T>) {
 }
 
 const input = {
-  passages: read(data('passages.jsonl')),
-  taps: read(data('taps.jsonl')),
+  passages: read(data(sample + 'passages.jsonl')),
+  taps: read(data(sample + 'taps.jsonl')),
   pilot: read(data('generation.jsonl')),
   seed: read(here('sense-catalog.sample.json')),
 };
@@ -91,7 +93,7 @@ const remaining = new Map(jobs.map(j => [key(j.tap.id, j.arm), j]));
 const lock = output + '.lock';
 writeFileSync(lock, String(process.pid) + '\n', { flag: 'wx' });
 try {
-  if (mode === '--resume') {
+  if (resume) {
     const old = readFileSync(output, 'utf8');
     if (old && !old.endsWith('\n')) throw new Error('Partial trailing JSONL row; inspect the output before resuming');
     for (const line of old.trimEnd().split('\n').filter(Boolean)) {
@@ -101,7 +103,7 @@ try {
       }
     }
   }
-  const fd = openSync(output, mode === '--resume' ? 'a' : 'wx', 0o600);
+  const fd = openSync(output, resume ? 'a' : 'wx', 0o600);
   try {
     const queue = remaining.values();
     async function worker() {

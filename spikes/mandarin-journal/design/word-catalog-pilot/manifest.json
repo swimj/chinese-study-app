@@ -1,0 +1,105 @@
+{
+  "status": "Frozen first attempt; no linguistic cross-check or repairs",
+  "createdDateUtc": "2026-12-01",
+  "input": {
+    "repository": "https://github.com/swimj/chinese-study-app",
+    "revision": "4f5f644118606444fd9935479b9d3cabd7dbe59a",
+    "path": "spikes/mandarin-journal/design/segmentation-pilot/forms.tsv",
+    "sha256": "68ea2064d210c3a6811fd907767d876fc9bf0e4184a414a724757f6f0816e0c4",
+    "selection": "Sort distinct exact forms by decreasing integer count and then ascending UTF-8 bytes. Take ranks 1–128, in eight consecutive batches of 16. Counts do not condition the linguistic content. Each request retains its original script.",
+    "requests": "requests.jsonl",
+    "requestsSha256": "a544173e15562acff3eece70994646308426de48ca9679242cb1e3829331be3f"
+  },
+  "generator": {
+    "agent": "Codex, primary implementing agent",
+    "model": "GPT-6",
+    "snapshot": null,
+    "samplingSettings": null,
+    "method": "Authored in-session from the ranked spellings and generation brief. Mechanical serialization assigned batch-local IDs, expanded form restrictions, checked marked examples, and recorded provenance. No catalog content was delegated.",
+    "brief": "../word-catalog-calibration/generate-v1.md",
+    "briefSha256": "719a71709206449b7a62cfd4d1de1d45bba9ede5fda4a4c445f0808687e928b1",
+    "instructions": "Prioritize defensible readings, English labels and exact lexical ownership over completeness. Hold uncertain material. Name the counted unit. When an input is already covered by an earlier script alias, record that relationship and emit only additional readings. The raw experiment ends after the first generation attempt.",
+    "output": "generation.jsonl",
+    "outputSha256": "d8c4a293d6cf307c172bad581ed59517dbdcf59cc1a83b035ff0b82ed88b004e",
+    "frozenAtUtc": "2026-12-01T16:54:13Z",
+    "modelApiCalls": 0
+  },
+  "checker": {
+    "status": "Not run at the requester’s direction. A null checker on each reading identifies the untreated baseline. No pre-run linguistic reviews, fixes or drops. The held arrays are first-draft author decisions.",
+    "modelApiCalls": 0
+  },
+  "batches": [
+    {
+      "batch": "raw-01",
+      "firstKey": "P001",
+      "lastKey": "P016",
+      "attempt": 1
+    },
+    {
+      "batch": "raw-02",
+      "firstKey": "P017",
+      "lastKey": "P032",
+      "attempt": 1
+    },
+    {
+      "batch": "raw-03",
+      "firstKey": "P033",
+      "lastKey": "P048",
+      "attempt": 1
+    },
+    {
+      "batch": "raw-04",
+      "firstKey": "P049",
+      "lastKey": "P064",
+      "attempt": 1
+    },
+    {
+      "batch": "raw-05",
+      "firstKey": "P065",
+      "lastKey": "P080",
+      "attempt": 1
+    },
+    {
+      "batch": "raw-06",
+      "firstKey": "P081",
+      "lastKey": "P096",
+      "attempt": 1
+    },
+    {
+      "batch": "raw-07",
+      "firstKey": "P097",
+      "lastKey": "P112",
+      "attempt": 1
+    },
+    {
+      "batch": "raw-08",
+      "firstKey": "P113",
+      "lastKey": "P128",
+      "attempt": 1
+    }
+  ],
+  "runs": [
+    {
+      "sample": "initial",
+      "runnerSha256": "246193e02b6cb5e042329fafcae121ec8cec50b19b8fabe1d9f6c63c2fae7dae",
+      "runHash": "879c8553985ee766391b05f2f7bc49c70a62d0d9f4f8013aab507228d9e14eb1",
+      "passagesSha256": "b6d6f80cd49304a9103462e87cd8be0a46d85c82c8513a9ae4abeafa556b24d0",
+      "tapsSha256": "89bdffd751f09267c0be3c3074c2bfddf8aef23846fbbea94b678c85a7bd8dee",
+      "traceSha256": "816087ea90ea47fba92e9c4332728a7cc1aea0fac6c02ce1ab63b8db6a994a0c",
+      "attempts": 748,
+      "firstAttemptAtUtc": "2026-12-01T16:54:18.677Z",
+      "lastAttemptAtUtc": "2026-12-01T16:54:35.974Z"
+    },
+    {
+      "sample": "extension",
+      "runnerSha256": "67d3e6204b2ed4ad09216c29612efe44bbcc508196a4dd4b01b2a3ff64ccd919",
+      "runHash": "9408d212861673b5b0ed155e1918ca3aba89d2043bbe511c99895bdb8a2a5b68",
+      "passagesSha256": "78f14085a6a86a7b09836048d5aff46f650b3127422f0a457885576a84a94c95",
+      "tapsSha256": "ca4f1d1fc85456197c47e4e187ea9f1ad6f181d2a5c43cc9d012176f9035c718",
+      "traceSha256": "cdaf43ecada62b4757c7b76f6dafd07495ff88e8a65a2208e5892439c4189571",
+      "attempts": 3200,
+      "firstAttemptAtUtc": "2026-12-01T16:56:40.792Z",
+      "lastAttemptAtUtc": "2026-12-01T16:57:41.165Z"
+    }
+  ]
+}

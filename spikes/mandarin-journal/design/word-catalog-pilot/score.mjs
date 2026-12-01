@@ -73,20 +73,24 @@ const catalog = {
 for (const id of catalog.pilot.byId.keys()) assert(!catalog.seed.byId.has(id), 'Overlapping inventories: ' + id);
 
 const [header, ...records] = readFileSync(join(base, 'judgments.tsv'), 'utf8').trimEnd().split('\n');
-assert.equal(header, 'tapId\tfitSenseIds\tnote');
+assert.equal(header, 'tapId\tfitSenseIds\tacceptedSubspan\tnote');
 const judgments = index(records.map(line => {
-  const [tapId, fitSenseIds, note = '', ...more] = line.split('\t');
+  const [tapId, fitSenseIds, subspanValue, noteValue, ...more] = line.split('\t');
+  assert(nonempty(subspanValue) && nonempty(noteValue), 'Incomplete judgment: ' + tapId);
+  const acceptedSubspan = subspanValue === '-' ? '' : subspanValue;
+  const note = noteValue === '-' ? '' : noteValue;
+  assert(['', 'valid', 'invalid'].includes(acceptedSubspan), 'Bad span judgment: ' + tapId);
   assert(!more.length && nonempty(fitSenseIds), 'Malformed judgment: ' + tapId);
   const fits = fitSenseIds === '-' ? [] : fitSenseIds.split(',');
   assert.equal(fits.length, new Set(fits).size, 'Repeated fit ID: ' + tapId);
-  return { tapId, fits, note };
+  return { tapId, fits, acceptedSubspan, note };
 }), 'tapId');
 
 const arms = ['seed', 'pilot'];
 function summary() {
-  return { taps: 0, accepted: 0, invalidAccepted: 0, fallback: 0,
+  return { taps: 0, accepted: 0, invalidAccepted: 0, acceptedOtherSpan: [], fallback: 0,
     fallbackByCause: { 'no-candidate': 0, no: 0, 'none-fits': 0, 'below-threshold': 0, failure: 0 },
-    unnecessaryOffered: 0, unnecessaryOffMenu: 0, mustDefer: 0, correctlyDeferred: 0, invalid: [] };
+    unnecessaryOffered: 0, unnecessaryOffMenu: 0, unnecessaryByCause: {}, mustDefer: 0, correctlyDeferred: 0, invalid: [] };
 }
 const counts = Object.fromEntries(['natural', 'challenge'].map(cohort =>
   [cohort, { seed: summary(), pilot: summary() }]));
@@ -126,6 +130,7 @@ for (const dir of [base, extension]) {
       assert(fit === 'dictionary' ? rows.some(r => r?.decision?.source === 'dictionary' &&
         r.localSpan?.start === gold.goldStart && r.localSpan?.end === gold.goldEnd) : eligible.includes(fit), 'Ineligible fit ' + fit + ' for ' + id);
     }
+    let reviewedSubspan = false;
     for (const [i, arm] of arms.entries()) {
       const r = rows[i];
       assert(r && r.cohort === tap.cohort && counts[r.cohort], 'Missing or wrong run row: ' + id + '/' + arm);
@@ -149,6 +154,7 @@ for (const dir of [base, extension]) {
         assert.equal(r.cause, d?.outcome === 'error' ? 'failure' : d?.outcome ?? 'no-candidate', id);
         n.fallback++;
         n.fallbackByCause[r.cause]++;
+        if (usable.length) n.unnecessaryByCause[r.cause] = (n.unnecessaryByCause[r.cause] ?? 0) + 1;
         if (offered) n.unnecessaryOffered++;
         else if (usable.length) n.unnecessaryOffMenu++;
       } else {
@@ -161,14 +167,20 @@ for (const dir of [base, extension]) {
           assert(stored && stored.pinyin === card.pinyin && stored.label === card.label, id);
         }
         n.accepted++;
-        if (!exact || !usable.includes(card.senseId ?? 'dictionary')) {
+        if (!exact) {
+          assert(judgment?.acceptedSubspan && judgment.note, 'Unreviewed accepted span: ' + id);
+          reviewedSubspan = true;
+          n.acceptedOtherSpan.push({ id, form: span.form, gold: gold.focus, verdict: judgment.acceptedSubspan });
+        }
+        const valid = exact ? usable.includes(card.senseId ?? 'dictionary') : judgment.acceptedSubspan === 'valid';
+        if (!valid) {
           n.invalidAccepted++;
           n.invalid.push({ id, passage: tap.passageId, span, card, gold: gold.meaning, note: judgment?.note });
         }
       }
       // A missing sense requires deferral even on an independently clear span.
       // A broken local span must also be declined even if the full gold word has a card.
-      if (!offered) {
+      if (!offered && (defer || exact || judgment.acceptedSubspan !== 'valid')) {
         n.mustDefer++;
         if (defer) n.correctlyDeferred++;
       }
@@ -177,6 +189,7 @@ for (const dir of [base, extension]) {
           !usable.length ? 'missing-sense' : !offered ? 'not-offered' : 'fit-offered', route: r.route, cause: r.cause });
       }
     }
+    assert.equal(Boolean(judgment?.acceptedSubspan), reviewedSubspan, 'Unexpected span verdict: ' + id);
   }
 }
 for (const id of judgments.keys()) assert(allIds.has(id), 'Unknown judgment: ' + id);

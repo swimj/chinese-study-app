@@ -2,6 +2,8 @@
 
 **Run a 128-spelling pilot before commissioning 2,000 spellings.** The model produced useful reading menus from spellings alone. It also gave 干 the meaning of 能干 and missed a common háng in an otherwise convincing inventory for 行. Scale when fresh passages show that the generated menus reduce contextual calls while preserving correct answers.
 
+The [raw 128-spelling pilot on fresh passages](word-catalog-pilot/README.md) reached 237 natural catalog acceptances. Two cards explained part of a longer verb, including one borderline case. The next comparison should test whether a cross-check catches those errors.
+
 ## Calibration
 
 I authored 48 hand-picked spellings in Codex, froze the batch, then checked every card in a separate pass. The result was **61 reading entries and 143 senses**. 蜘蛛 got “spider.” Its first character 蜘 got an explicit abstention. Both passes used the same agent's knowledge, with zero model API calls. The linked files preserve the uncorrected draft and a check result for every input. [Inputs](word-catalog-calibration/requests.jsonl) · [Generated cards and examples](word-catalog-calibration/generation.jsonl) · [Cross-check findings](word-catalog-calibration/cross-check.jsonl) · [Provenance and hashes](word-catalog-calibration/manifest.json)
