@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0547",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d16fee4bfd2c883b00f3ed8e87f5e02df81362407ed64ab1b3ce7b363aa1c6fa",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0547.1.tsv",
+  "submissionSha256": "7a2d1901057f4ac3bbfc07354dc868246af0400311b082654a93639951c0d9f6",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2df07f2b03502b29b53c53c74a7feead71349b99766b51c4d10aab17009e5f10",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0547.20",
+    "A-0547.22"
+  ],
+  "disposition": "A-0547.22 wrong example and sense: the only measure example 一【輪】明月 demonstrates a round celestial object. The common event-round sense requires a distinguishable frame such as 新增一【輪】談判. Use 轉到 or 順次交替 only where the target supplies it. The 年复一年 card passes.",
+  "status": "reject"
+}

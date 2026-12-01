@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0480",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f7dd782ef70e493646a43895207f621f617b84d7ee9fe8f837abbeb5f3ef32b9",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0480.1.tsv",
+  "submissionSha256": "1a10712c75954fa7efef0c2797878e20f39d33a3449d5bd33bc8d603473c43e1",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6bd60d2945f71b189993489fd990c51b787e94cfa654cec5e1acd08f3247c842",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:56:07+00:00",
+  "sampleKeys": [
+    "A-0480.05",
+    "A-0480.14"
+  ],
+  "disposition": "皱起 is shown in its conventional brow gesture, and the 辞 examples distinguish leaving, declining, taking leave, wording, excuse and the poetic genre.",
+  "status": "accept"
+}

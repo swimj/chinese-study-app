@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0457",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e033afcac19818ba3e642ae7ec069ff7a1302b011fe93d7c4725db479365676d",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0457.2.tsv",
+  "submissionSha256": "e9bc6bd7a70b544a69645e105bb80cf970c838f1f1e07b79fee92c7520d6243f",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "21c66c3bf73a200a75e093de537173166e1032810b924b0a18675a882c8f5618",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0457.21",
+    "A-0457.13",
+    "A-0457.25"
+  ],
+  "disposition": "A-0457.13 now distinguishes the Lí trigram from the doubled Li hexagram, alongside independent departure and distance frames. A-0457.21 and A-0457.25 support intoxication and physical or narrative reversal.",
+  "status": "accept"
+}

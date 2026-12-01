@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0494",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "767ca42ee2e5dfea2f26193cfc380c236c4adfc6f25048ad0eb32fd4df3ccee6",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0494.1.tsv",
+  "submissionSha256": "1a4687fe52e694a9ecd56d6f0367999a9675e733f06e22cb27597cbe12fcd13c",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9017defc9a6a1d131cc54003db6a9075acfa9e826598514a13894df380858723",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:57:52+00:00",
+  "sampleKeys": [
+    "A-0494.07",
+    "A-0494.28"
+  ],
+  "disposition": "更是 conveys additional emphasis in the mountain contrast; 主干 distinguishes a trunk, structural network and central argument.",
+  "status": "accept"
+}

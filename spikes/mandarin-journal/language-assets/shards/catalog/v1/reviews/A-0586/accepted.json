@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0586",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2613e9eefbf6e7f48a297270507a290e10f6fd2bf4270d3d029822cd346e4c81",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0586.2.tsv",
+  "submissionSha256": "134ba02a39d73b5cb535ad4c81d23814ed296a9f758acd1750307683900fb06e",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "92f2f5af8f1b9ccacad2b7a7a9b0c878e9fa70d9f2931fcad25924f68481580a",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0586.06",
+    "A-0586.17",
+    "A-0586.29"
+  ],
+  "disposition": "A-0586.17 now gives a grammatical backing-in frame and a separate dǎochē transfer frame, both with the equivalent traditional spelling. The ethos and pillowcase readings and examples pass.",
+  "status": "accept"
+}

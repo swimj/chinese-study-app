@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0463",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "06a6c3fb6163e1b2eaa3d484f1828f637abbd6fc8eaa7ce0f9d9d45921358b06",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0463.2.tsv",
+  "submissionSha256": "9cf681aaf2b4202c315219794f5a11417c414d139d5843b408c4897d6c52ae46",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "399b76602bebd6e4f3594da6b23dbd817c46cfb38bf6d99cc7dcb5b4d7591b88",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0463.04",
+    "A-0463.31",
+    "A-0463.15",
+    "A-0463.06"
+  ],
+  "disposition": "A-0463.06 now uses an unambiguously literary secret becoming known and holds the weaker venting and diarrhea claims. A-0463.04, A-0463.15 and A-0463.31 support hardness, publication and distinct godfather uses.",
+  "status": "accept"
+}
