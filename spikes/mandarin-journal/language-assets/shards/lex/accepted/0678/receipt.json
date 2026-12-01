@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0678",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "54feac87bf6a27890f4e97a0dc7b723f8dbb8ac83d720a6fcff3bbb931ca5f18",
+  "compactSha256": "dd70255742593472facfa91799891449a98cffe3207aa58778bd2f64a369c4b6",
+  "outputSha256": "8e1fa44b56bac4a862088dfc213627c54525ebd308b6e3571e205e475a05389d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:43:03.179Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:44:35.774Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "來訪",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "聚丙烯",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "不当紧",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "鹽鹵",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "摄像机",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "鳕",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "聖皮埃爾和密克隆",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "开除党籍",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Checked every random and risk sample against the lexical boundary and everyday omission gate.",
+  "status": "accept"
+}

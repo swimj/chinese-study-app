@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0137",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d7b72ccd46e7c077737d7a6b0a957c860968c882026c569192b319b5742e2ed5",
+  "compactSha256": "2836c47e004b44bb8e24b739a0a8cdf56bd9c43f97e80dc9c2282a408fa747ee",
+  "outputSha256": "8a3fe93d6075cf963e80a0d620dc4d87e8a7ddd47ee0291365eb95a3ba9b5a19",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:53:43.389Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:56:29.024Z",
+  "sample": [
+    {
+      "form": "鼠竄",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "開苞",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "麥芽",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "虑",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "低陷",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "寡頭壟斷",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "搬石头砸自己的脚",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "覌",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Reviewed random and risk rows, including prior failures on resubmissions. Conventional lexicalized expressions and regional terminology may stay in their assigned general-reading or specialist bands.",
+  "status": "accept"
+}

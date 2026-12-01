@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0670",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "fa7ea19f4f1235cc2f0bce74ecec9b5fc8e821b7c6aea835827aa35b9acf6711",
+  "compactSha256": "a8ba604cdc184e035cb675c8d6590739af2ad24e12c5814929efa85469195a6b",
+  "outputSha256": "c0098bbeda72fa7080449517f598d9d59f690c5864dfaed841629d4b9bff7c75",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:41:43.666Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:42:45.044Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "將要",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "引申義",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "飼餵",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "牙縫兒",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "劃撥",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "普氏立克次體",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "赶前不赶后",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    },
+    {
+      "form": "尝尽心酸",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Checked every random and risk sample and the prior 坐電梯 failure. No material boundary or omission warrants another read.",
+  "status": "accept"
+}

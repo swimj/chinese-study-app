@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0355",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "36969b6deeae83b2c8d400a79b2bba8aa61972c9d5b998dd895802cc89255c95",
+  "compactSha256": "17a51025df5a7ee93d029e4f4efdba99aa957f233900b465cf6d4546349f496d",
+  "outputSha256": "b459d7b038067bbec5808b4f57b46f11c484a997d5dd5b36b0050ec7434ea6d6",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:12:09.458Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:13:13.752Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "闊綽",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "通用語",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "擬游隼",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "荷尔蒙",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "固定電話",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "至高无上",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "人肉搜索引擎",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "槓掉",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Read the full samples, including prior spot checks for the retries. The recurrent phrase 激動人心 is restored and new samples support the thresholds for ordinary, specialist and open forms.",
+  "status": "accept"
+}

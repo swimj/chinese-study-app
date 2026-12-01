@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0602",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "b3412ef447018877b54d0c155c3533ef0829d2bd2920f4b672dd3b2ce5f22c20",
+  "compactSha256": "fb5ff3331b1569334fbafaa1f7662c74420e4274d10915731c2749d8fa1b49b0",
+  "outputSha256": "94ea416d3a72dc1985cf0fc6342fba17ceb60b6640d87638be073320bd544756",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:37:21.270Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:38:49.155Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "撒马尔干",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "年之久",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    },
+    {
+      "form": "酒至半酣",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "硕果",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "波鞋",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "听书",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "樂東黎族自治縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "吉米",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Sampled ordinary and domain units are defensible. The other differences fit routine choices on exact span, register, and priority.",
+  "status": "accept"
+}

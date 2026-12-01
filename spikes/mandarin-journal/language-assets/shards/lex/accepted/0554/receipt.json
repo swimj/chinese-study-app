@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "id": "0554",
+  "attempt": 2,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "a5b431d426ee69287c281641ec99e24d2f019c96a3f4dc611602bf9ce7be2c20",
+  "compactSha256": "dbc09392ea0b9673f695f5fc03ab260665a02bae23b75822774e659796284647",
+  "outputSha256": "3f008a65b4e343178cdfc453a477d8f2aeb9bd54e8ce36923fd0df763e9d74d3",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:31:18.775Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:32:25.826Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "膩歪",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "蒙茏",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "番椒",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "沁人心肺",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "会意",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "供應室",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "浪子回头金不换",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "瞩",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    },
+    {
+      "form": "杂多",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "周树人",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "剽",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "悲愴",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "蔫儿",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "傍",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "同母异父",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    }
+  ],
+  "disposition": "Each displayed sample makes defensible lexical boundary choices. Remaining choices concern relative priority or cautious treatment of less common forms.",
+  "status": "accept"
+}

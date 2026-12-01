@@ -1,0 +1,24 @@
+{
+  "id": "batch-0019",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:04:07.968Z",
+  "inputSha256": "e18e32b80a8cb328e46d9aae18785926b1f8960f4eac19a3952435e0164d41d0",
+  "outputSha256": "897490873f8d2225c60af9a7c35a24477b539be6daf2221752c73bae5e8ea250",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 56,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:04:25.695Z",
+  "sampleKeys": [
+    "G35c9b5c86354b6b3ef05e0ad",
+    "G39bab650c01d188368c72477"
+  ],
+  "disposition": "Verified 原圖 and the distinct common readings of 抽 in the examples.",
+  "status": "cache"
+}

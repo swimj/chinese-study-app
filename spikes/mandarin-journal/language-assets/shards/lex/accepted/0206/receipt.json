@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0206",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "4420a5a8e4b72ea007829f92f581aa561ae28f299794331d96d91712de93cd91",
+  "compactSha256": "b8dd1bce770909c206cb3f9ebaeb4441c7e405c232b9d8655aec5f1acc9d16a3",
+  "outputSha256": "7fb56683e35c0334ad512e098fc284e07b2a4113a9ed638751c6332941d8951a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:02:22.890Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:04:45.482Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "荒蕪",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "梁河縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "吸氣",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "奏折",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "带薪",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "恢复常态",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "大化瑶族自治县",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "讀寫能力",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed all displayed words and previous failed forms. The sample has defensible lexical matches and plausible exclusions, including the corrected claims on retries.",
+  "status": "accept"
+}

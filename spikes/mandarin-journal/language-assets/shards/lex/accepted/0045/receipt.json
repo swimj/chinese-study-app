@@ -1,0 +1,160 @@
+{
+  "schema": 1,
+  "id": "0045",
+  "attempt": 3,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e870b56149a6854e75982413a0c556c3f611f59725574d5148cc24bfa1993440",
+  "compactSha256": "e3a728bcb56a6e7dba1244a8e02c7fb712fe76281db0a0bfeff70a07b2c6bb27",
+  "outputSha256": "4ab042683fc712f4833ee2b3196a46ec370b720aa2001e6118256ac5e4b146c6",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:53:32.217Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:56:27.269Z",
+  "sample": [
+    {
+      "form": "花垣县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "堆金積玉",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "處理器",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "蹇涩",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "阿魏",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "王益",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "圣安德列斯断层",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "乐色",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "嚜",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "拉夫桑賈尼",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "改良主義",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "一員",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "近距離",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "䦕",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "占着茅坑不拉屎",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "百岁老人",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "難以捉摸",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "羊肉",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "北京师范大学",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "如临深渊",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "云龙区",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "矮腳白花蛇利草",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "復習",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    }
+  ],
+  "disposition": "Reviewed random and risk rows, including prior failures on resubmissions. Conventional lexicalized expressions and regional terminology may stay in their assigned general-reading or specialist bands.",
+  "status": "accept"
+}

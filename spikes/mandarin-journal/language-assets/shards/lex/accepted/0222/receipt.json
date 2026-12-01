@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0222",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "5da3642880098e07df57b6fcbbb8af8ca9dbcaa0e84a694838c5416576cffdf6",
+  "compactSha256": "ce8f130daf32644df50d09f5775b2dffab20ec95fbe9818661ce26ae7821bba8",
+  "outputSha256": "65dcb35ef5637b6935c73b69d618cf97729749e8190aa05a8e4732ea724258ce",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:04:28.930Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:06:58.033Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "所有主",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "自封",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "猃狁",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "螟",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "通俗小說",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "恶梦",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "黃花崗七十二烈士",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "社会环境",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed all spot checks, including within-A priority for IDs at 0225 and after. Selected matches and exclusions are defensible.",
+  "status": "accept"
+}

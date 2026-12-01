@@ -1,0 +1,1078 @@
+{
+  "schema": 1,
+  "ceiling": 30000,
+  "hashes": {
+    "matcher": "c08516b10625514df32902a24b4596c8949fc7ffc45eeedb8475d7a3adab91aa",
+    "scorer": "9fc64d9d55471ac2847f1ba740410bab337b21b5410f0e5ec9cdd4ba184f3424",
+    "raw": "5a477e4fba9b8479faead588cb61bfe31c12f4dab3db999fa854c91186176db9",
+    "gold": "f1ab8e0901b76f11918f1b1ef01a7d332989fb0e64736dd7711eb9e1d582975d",
+    "sourceDescriptions": "acc83d1390a30690f0139498ff39f25ebd5a840a66879ea56c24191707e5b8cd",
+    "dictionary": "261d00f5372369392119123ef30827c98fd469770914a34f159ff0286d857f11",
+    "seed": "ae4fc2bd75af0b55549088f13c34e250fa4ef955e5682a2b391b4d0b43f2900f"
+  },
+  "candidateManifestSha256": "004ab54e822f075281ff8cef44e9552bbb71432520fdebcda8e91f1f1ff5a919",
+  "bandReviewSha256": "190477a2a9d32911af5bfcc7c822ffab7984b554bf3e9b4fc64dd7d349ca79b6",
+  "reviewedShards": 769,
+  "baseline": {
+    "all": {
+      "total": 3121,
+      "exact": 22,
+      "overlong": 4,
+      "fragment": 0,
+      "shifted": 0,
+      "competing": 0,
+      "unknown": 3095,
+      "wrong": 4,
+      "resolved": 26,
+      "exactPerTap": 0.007049022749118872,
+      "wrongPerResolved": 0.15384615384615385
+    },
+    "bySource": {
+      "reading": {
+        "total": 857,
+        "exact": 12,
+        "overlong": 2,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 843,
+        "wrong": 2,
+        "resolved": 14,
+        "exactPerTap": 0.014002333722287048,
+        "wrongPerResolved": 0.14285714285714285
+      },
+      "fixture": {
+        "total": 92,
+        "exact": 0,
+        "overlong": 0,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 92,
+        "wrong": 0,
+        "resolved": 0,
+        "exactPerTap": 0,
+        "wrongPerResolved": null
+      },
+      "tatoeba": {
+        "total": 630,
+        "exact": 2,
+        "overlong": 0,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 628,
+        "wrong": 0,
+        "resolved": 2,
+        "exactPerTap": 0.0031746031746031746,
+        "wrongPerResolved": 0
+      },
+      "news": {
+        "total": 520,
+        "exact": 0,
+        "overlong": 0,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 520,
+        "wrong": 0,
+        "resolved": 0,
+        "exactPerTap": 0,
+        "wrongPerResolved": null
+      },
+      "guide": {
+        "total": 527,
+        "exact": 3,
+        "overlong": 0,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 524,
+        "wrong": 0,
+        "resolved": 3,
+        "exactPerTap": 0.0056925996204933585,
+        "wrongPerResolved": 0
+      },
+      "chat": {
+        "total": 495,
+        "exact": 5,
+        "overlong": 2,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 488,
+        "wrong": 2,
+        "resolved": 7,
+        "exactPerTap": 0.010101010101010102,
+        "wrongPerResolved": 0.2857142857142857
+      }
+    },
+    "byGoldFormScript": {
+      "simplified": {
+        "total": 1038,
+        "exact": 17,
+        "overlong": 2,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 1019,
+        "wrong": 2,
+        "resolved": 19,
+        "exactPerTap": 0.016377649325626204,
+        "wrongPerResolved": 0.10526315789473684
+      },
+      "shared": {
+        "total": 1650,
+        "exact": 0,
+        "overlong": 2,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 1648,
+        "wrong": 2,
+        "resolved": 2,
+        "exactPerTap": 0,
+        "wrongPerResolved": 1
+      },
+      "undetermined": {
+        "total": 77,
+        "exact": 0,
+        "overlong": 0,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 77,
+        "wrong": 0,
+        "resolved": 0,
+        "exactPerTap": 0,
+        "wrongPerResolved": null
+      },
+      "traditional": {
+        "total": 356,
+        "exact": 5,
+        "overlong": 0,
+        "fragment": 0,
+        "shifted": 0,
+        "competing": 0,
+        "unknown": 351,
+        "wrong": 0,
+        "resolved": 5,
+        "exactPerTap": 0.014044943820224719,
+        "wrongPerResolved": 0
+      }
+    }
+  },
+  "arms": [
+    {
+      "cut": 20000,
+      "sha256": "797a03d45a23e3ae558a765aa2b940266232dda3772f7e709742a87844234fa8",
+      "stats": {
+        "all": {
+          "total": 3121,
+          "exact": 2069,
+          "overlong": 117,
+          "fragment": 538,
+          "shifted": 5,
+          "competing": 52,
+          "unknown": 340,
+          "wrong": 660,
+          "resolved": 2729,
+          "exactPerTap": 0.6629285485421339,
+          "wrongPerResolved": 0.24184683034078416
+        },
+        "bySource": {
+          "reading": {
+            "total": 857,
+            "exact": 615,
+            "overlong": 43,
+            "fragment": 93,
+            "shifted": 1,
+            "competing": 16,
+            "unknown": 89,
+            "wrong": 137,
+            "resolved": 752,
+            "exactPerTap": 0.7176196032672112,
+            "wrongPerResolved": 0.18218085106382978
+          },
+          "fixture": {
+            "total": 92,
+            "exact": 61,
+            "overlong": 2,
+            "fragment": 10,
+            "shifted": 0,
+            "competing": 6,
+            "unknown": 13,
+            "wrong": 12,
+            "resolved": 73,
+            "exactPerTap": 0.6630434782608695,
+            "wrongPerResolved": 0.1643835616438356
+          },
+          "tatoeba": {
+            "total": 630,
+            "exact": 453,
+            "overlong": 25,
+            "fragment": 96,
+            "shifted": 2,
+            "competing": 12,
+            "unknown": 42,
+            "wrong": 123,
+            "resolved": 576,
+            "exactPerTap": 0.719047619047619,
+            "wrongPerResolved": 0.21354166666666666
+          },
+          "news": {
+            "total": 520,
+            "exact": 270,
+            "overlong": 4,
+            "fragment": 176,
+            "shifted": 2,
+            "competing": 0,
+            "unknown": 68,
+            "wrong": 182,
+            "resolved": 452,
+            "exactPerTap": 0.5192307692307693,
+            "wrongPerResolved": 0.4026548672566372
+          },
+          "guide": {
+            "total": 527,
+            "exact": 327,
+            "overlong": 33,
+            "fragment": 87,
+            "shifted": 0,
+            "competing": 15,
+            "unknown": 65,
+            "wrong": 120,
+            "resolved": 447,
+            "exactPerTap": 0.6204933586337761,
+            "wrongPerResolved": 0.2684563758389262
+          },
+          "chat": {
+            "total": 495,
+            "exact": 343,
+            "overlong": 10,
+            "fragment": 76,
+            "shifted": 0,
+            "competing": 3,
+            "unknown": 63,
+            "wrong": 86,
+            "resolved": 429,
+            "exactPerTap": 0.692929292929293,
+            "wrongPerResolved": 0.20046620046620048
+          }
+        },
+        "byGoldFormScript": {
+          "simplified": {
+            "total": 1038,
+            "exact": 639,
+            "overlong": 14,
+            "fragment": 261,
+            "shifted": 3,
+            "competing": 13,
+            "unknown": 108,
+            "wrong": 278,
+            "resolved": 917,
+            "exactPerTap": 0.615606936416185,
+            "wrongPerResolved": 0.3031624863685932
+          },
+          "shared": {
+            "total": 1650,
+            "exact": 1215,
+            "overlong": 91,
+            "fragment": 142,
+            "shifted": 2,
+            "competing": 32,
+            "unknown": 168,
+            "wrong": 235,
+            "resolved": 1450,
+            "exactPerTap": 0.7363636363636363,
+            "wrongPerResolved": 0.16206896551724137
+          },
+          "undetermined": {
+            "total": 77,
+            "exact": 0,
+            "overlong": 0,
+            "fragment": 53,
+            "shifted": 0,
+            "competing": 0,
+            "unknown": 24,
+            "wrong": 53,
+            "resolved": 53,
+            "exactPerTap": 0,
+            "wrongPerResolved": 1
+          },
+          "traditional": {
+            "total": 356,
+            "exact": 215,
+            "overlong": 12,
+            "fragment": 82,
+            "shifted": 0,
+            "competing": 7,
+            "unknown": 40,
+            "wrong": 94,
+            "resolved": 309,
+            "exactPerTap": 0.6039325842696629,
+            "wrongPerResolved": 0.3042071197411003
+          }
+        }
+      },
+      "controls": [
+        {
+          "type": "recover",
+          "text": "诺孜贝儿吃了一惊，开门的是一只会说话的狗：“你来干嘛？”诺孜贝儿说：“我迷路了，我要找个地方睡觉。”狗回答说：“进来吧，不然我就咬你！”然后诺孜贝儿就进了屋。",
+          "tap": 51,
+          "expected": "回答",
+          "actual": "回",
+          "pass": false
+        },
+        {
+          "type": "recover",
+          "text": "诺孜贝儿吃了一惊，开门的是一只会说话的狗：“你来干嘛？”诺孜贝儿说：“我迷路了，我要找个地方睡觉。”狗回答说：“进来吧，不然我就咬你！”然后诺孜贝儿就进了屋。",
+          "tap": 52,
+          "expected": "回答",
+          "actual": "答",
+          "pass": false
+        },
+        {
+          "type": "recover",
+          "text": "我学会写数字。",
+          "tap": 1,
+          "expected": "学会",
+          "actual": "学会",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我学会写数字。",
+          "tap": 2,
+          "expected": "学会",
+          "actual": "学会",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我看见一只鸟",
+          "tap": 1,
+          "expected": "看见",
+          "actual": "看见",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我看见一只鸟",
+          "tap": 2,
+          "expected": "看见",
+          "actual": "看见",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "她终于找到钥匙",
+          "tap": 3,
+          "expected": "找到",
+          "actual": "找到",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "她终于找到钥匙",
+          "tap": 4,
+          "expected": "找到",
+          "actual": "找到",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我聽懂了",
+          "tap": 1,
+          "expected": "聽懂",
+          "actual": "聽",
+          "pass": false
+        },
+        {
+          "type": "recover",
+          "text": "我聽懂了",
+          "tap": 2,
+          "expected": "聽懂",
+          "actual": null,
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "买菜",
+          "tap": 0,
+          "expected": "买",
+          "actual": "买",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "买菜",
+          "tap": 1,
+          "expected": "菜",
+          "actual": "菜",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 0,
+          "expected": "看",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 1,
+          "expected": "不",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 2,
+          "expected": "清",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 0,
+          "expected": "换",
+          "actual": "换",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 1,
+          "expected": "好",
+          "actual": null,
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 2,
+          "expected": "了",
+          "actual": "了",
+          "pass": true
+        }
+      ],
+      "changed": 2713,
+      "changedExact": 2057,
+      "changedPrecision": 0.7582012532252119,
+      "pass": false
+    },
+    {
+      "cut": 30000,
+      "sha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+      "stats": {
+        "all": {
+          "total": 3121,
+          "exact": 2429,
+          "overlong": 150,
+          "fragment": 339,
+          "shifted": 4,
+          "competing": 91,
+          "unknown": 108,
+          "wrong": 493,
+          "resolved": 2922,
+          "exactPerTap": 0.7782761935277155,
+          "wrongPerResolved": 0.16872005475701574
+        },
+        "bySource": {
+          "reading": {
+            "total": 857,
+            "exact": 718,
+            "overlong": 57,
+            "fragment": 40,
+            "shifted": 0,
+            "competing": 18,
+            "unknown": 24,
+            "wrong": 97,
+            "resolved": 815,
+            "exactPerTap": 0.8378063010501751,
+            "wrongPerResolved": 0.11901840490797547
+          },
+          "fixture": {
+            "total": 92,
+            "exact": 71,
+            "overlong": 4,
+            "fragment": 6,
+            "shifted": 0,
+            "competing": 9,
+            "unknown": 2,
+            "wrong": 10,
+            "resolved": 81,
+            "exactPerTap": 0.7717391304347826,
+            "wrongPerResolved": 0.12345679012345678
+          },
+          "tatoeba": {
+            "total": 630,
+            "exact": 526,
+            "overlong": 25,
+            "fragment": 32,
+            "shifted": 1,
+            "competing": 31,
+            "unknown": 15,
+            "wrong": 58,
+            "resolved": 584,
+            "exactPerTap": 0.834920634920635,
+            "wrongPerResolved": 0.09931506849315068
+          },
+          "news": {
+            "total": 520,
+            "exact": 331,
+            "overlong": 8,
+            "fragment": 143,
+            "shifted": 0,
+            "competing": 6,
+            "unknown": 32,
+            "wrong": 151,
+            "resolved": 482,
+            "exactPerTap": 0.6365384615384615,
+            "wrongPerResolved": 0.3132780082987552
+          },
+          "guide": {
+            "total": 527,
+            "exact": 390,
+            "overlong": 39,
+            "fragment": 63,
+            "shifted": 3,
+            "competing": 15,
+            "unknown": 17,
+            "wrong": 105,
+            "resolved": 495,
+            "exactPerTap": 0.7400379506641366,
+            "wrongPerResolved": 0.21212121212121213
+          },
+          "chat": {
+            "total": 495,
+            "exact": 393,
+            "overlong": 17,
+            "fragment": 55,
+            "shifted": 0,
+            "competing": 12,
+            "unknown": 18,
+            "wrong": 72,
+            "resolved": 465,
+            "exactPerTap": 0.793939393939394,
+            "wrongPerResolved": 0.15483870967741936
+          }
+        },
+        "byGoldFormScript": {
+          "simplified": {
+            "total": 1038,
+            "exact": 780,
+            "overlong": 24,
+            "fragment": 168,
+            "shifted": 0,
+            "competing": 35,
+            "unknown": 31,
+            "wrong": 192,
+            "resolved": 972,
+            "exactPerTap": 0.7514450867052023,
+            "wrongPerResolved": 0.19753086419753085
+          },
+          "shared": {
+            "total": 1650,
+            "exact": 1376,
+            "overlong": 113,
+            "fragment": 59,
+            "shifted": 3,
+            "competing": 41,
+            "unknown": 58,
+            "wrong": 175,
+            "resolved": 1551,
+            "exactPerTap": 0.833939393939394,
+            "wrongPerResolved": 0.11283043197936815
+          },
+          "undetermined": {
+            "total": 77,
+            "exact": 0,
+            "overlong": 0,
+            "fragment": 63,
+            "shifted": 0,
+            "competing": 4,
+            "unknown": 10,
+            "wrong": 63,
+            "resolved": 63,
+            "exactPerTap": 0,
+            "wrongPerResolved": 1
+          },
+          "traditional": {
+            "total": 356,
+            "exact": 273,
+            "overlong": 13,
+            "fragment": 49,
+            "shifted": 1,
+            "competing": 11,
+            "unknown": 9,
+            "wrong": 63,
+            "resolved": 336,
+            "exactPerTap": 0.7668539325842697,
+            "wrongPerResolved": 0.1875
+          }
+        }
+      },
+      "controls": [
+        {
+          "type": "recover",
+          "text": "诺孜贝儿吃了一惊，开门的是一只会说话的狗：“你来干嘛？”诺孜贝儿说：“我迷路了，我要找个地方睡觉。”狗回答说：“进来吧，不然我就咬你！”然后诺孜贝儿就进了屋。",
+          "tap": 51,
+          "expected": "回答",
+          "actual": "回答",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "诺孜贝儿吃了一惊，开门的是一只会说话的狗：“你来干嘛？”诺孜贝儿说：“我迷路了，我要找个地方睡觉。”狗回答说：“进来吧，不然我就咬你！”然后诺孜贝儿就进了屋。",
+          "tap": 52,
+          "expected": "回答",
+          "actual": "回答",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我学会写数字。",
+          "tap": 1,
+          "expected": "学会",
+          "actual": "学会",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我学会写数字。",
+          "tap": 2,
+          "expected": "学会",
+          "actual": "学会",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我看见一只鸟",
+          "tap": 1,
+          "expected": "看见",
+          "actual": "看见",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我看见一只鸟",
+          "tap": 2,
+          "expected": "看见",
+          "actual": "看见",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "她终于找到钥匙",
+          "tap": 3,
+          "expected": "找到",
+          "actual": "找到",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "她终于找到钥匙",
+          "tap": 4,
+          "expected": "找到",
+          "actual": "找到",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我聽懂了",
+          "tap": 1,
+          "expected": "聽懂",
+          "actual": "聽懂",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我聽懂了",
+          "tap": 2,
+          "expected": "聽懂",
+          "actual": "聽懂",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "买菜",
+          "tap": 0,
+          "expected": "买",
+          "actual": "买",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "买菜",
+          "tap": 1,
+          "expected": "菜",
+          "actual": "菜",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 0,
+          "expected": "看",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 1,
+          "expected": "不",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 2,
+          "expected": "清",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 0,
+          "expected": "换",
+          "actual": "换",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 1,
+          "expected": "好",
+          "actual": "好",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 2,
+          "expected": "了",
+          "actual": "了",
+          "pass": true
+        }
+      ],
+      "changed": 2899,
+      "changedExact": 2410,
+      "changedPrecision": 0.8313211452224906,
+      "pass": false
+    },
+    {
+      "cut": 40000,
+      "sha256": "7719f182d29a4b8eeb0751660b15dd9f837d295b150d6226b34614a26cf75fd6",
+      "stats": {
+        "all": {
+          "total": 3121,
+          "exact": 2441,
+          "overlong": 152,
+          "fragment": 318,
+          "shifted": 4,
+          "competing": 104,
+          "unknown": 102,
+          "wrong": 474,
+          "resolved": 2915,
+          "exactPerTap": 0.7821211150272349,
+          "wrongPerResolved": 0.16260720411663807
+        },
+        "bySource": {
+          "reading": {
+            "total": 857,
+            "exact": 716,
+            "overlong": 59,
+            "fragment": 34,
+            "shifted": 0,
+            "competing": 24,
+            "unknown": 24,
+            "wrong": 93,
+            "resolved": 809,
+            "exactPerTap": 0.8354725787631272,
+            "wrongPerResolved": 0.11495673671199011
+          },
+          "fixture": {
+            "total": 92,
+            "exact": 73,
+            "overlong": 4,
+            "fragment": 5,
+            "shifted": 0,
+            "competing": 9,
+            "unknown": 1,
+            "wrong": 9,
+            "resolved": 82,
+            "exactPerTap": 0.7934782608695652,
+            "wrongPerResolved": 0.10975609756097561
+          },
+          "tatoeba": {
+            "total": 630,
+            "exact": 528,
+            "overlong": 25,
+            "fragment": 32,
+            "shifted": 1,
+            "competing": 31,
+            "unknown": 13,
+            "wrong": 58,
+            "resolved": 586,
+            "exactPerTap": 0.8380952380952381,
+            "wrongPerResolved": 0.09897610921501707
+          },
+          "news": {
+            "total": 520,
+            "exact": 336,
+            "overlong": 8,
+            "fragment": 136,
+            "shifted": 0,
+            "competing": 9,
+            "unknown": 31,
+            "wrong": 144,
+            "resolved": 480,
+            "exactPerTap": 0.6461538461538462,
+            "wrongPerResolved": 0.3
+          },
+          "guide": {
+            "total": 527,
+            "exact": 394,
+            "overlong": 39,
+            "fragment": 60,
+            "shifted": 3,
+            "competing": 15,
+            "unknown": 16,
+            "wrong": 102,
+            "resolved": 496,
+            "exactPerTap": 0.7476280834914611,
+            "wrongPerResolved": 0.2056451612903226
+          },
+          "chat": {
+            "total": 495,
+            "exact": 394,
+            "overlong": 17,
+            "fragment": 51,
+            "shifted": 0,
+            "competing": 16,
+            "unknown": 17,
+            "wrong": 68,
+            "resolved": 462,
+            "exactPerTap": 0.795959595959596,
+            "wrongPerResolved": 0.1471861471861472
+          }
+        },
+        "byGoldFormScript": {
+          "simplified": {
+            "total": 1038,
+            "exact": 789,
+            "overlong": 24,
+            "fragment": 156,
+            "shifted": 0,
+            "competing": 41,
+            "unknown": 28,
+            "wrong": 180,
+            "resolved": 969,
+            "exactPerTap": 0.7601156069364162,
+            "wrongPerResolved": 0.18575851393188855
+          },
+          "shared": {
+            "total": 1650,
+            "exact": 1377,
+            "overlong": 115,
+            "fragment": 52,
+            "shifted": 3,
+            "competing": 48,
+            "unknown": 55,
+            "wrong": 170,
+            "resolved": 1547,
+            "exactPerTap": 0.8345454545454546,
+            "wrongPerResolved": 0.10989010989010989
+          },
+          "undetermined": {
+            "total": 77,
+            "exact": 0,
+            "overlong": 0,
+            "fragment": 63,
+            "shifted": 0,
+            "competing": 4,
+            "unknown": 10,
+            "wrong": 63,
+            "resolved": 63,
+            "exactPerTap": 0,
+            "wrongPerResolved": 1
+          },
+          "traditional": {
+            "total": 356,
+            "exact": 275,
+            "overlong": 13,
+            "fragment": 47,
+            "shifted": 1,
+            "competing": 11,
+            "unknown": 9,
+            "wrong": 61,
+            "resolved": 336,
+            "exactPerTap": 0.7724719101123596,
+            "wrongPerResolved": 0.18154761904761904
+          }
+        }
+      },
+      "controls": [
+        {
+          "type": "recover",
+          "text": "诺孜贝儿吃了一惊，开门的是一只会说话的狗：“你来干嘛？”诺孜贝儿说：“我迷路了，我要找个地方睡觉。”狗回答说：“进来吧，不然我就咬你！”然后诺孜贝儿就进了屋。",
+          "tap": 51,
+          "expected": "回答",
+          "actual": "回答",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "诺孜贝儿吃了一惊，开门的是一只会说话的狗：“你来干嘛？”诺孜贝儿说：“我迷路了，我要找个地方睡觉。”狗回答说：“进来吧，不然我就咬你！”然后诺孜贝儿就进了屋。",
+          "tap": 52,
+          "expected": "回答",
+          "actual": "回答",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我学会写数字。",
+          "tap": 1,
+          "expected": "学会",
+          "actual": "学会",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我学会写数字。",
+          "tap": 2,
+          "expected": "学会",
+          "actual": "学会",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我看见一只鸟",
+          "tap": 1,
+          "expected": "看见",
+          "actual": "看见",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我看见一只鸟",
+          "tap": 2,
+          "expected": "看见",
+          "actual": "看见",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "她终于找到钥匙",
+          "tap": 3,
+          "expected": "找到",
+          "actual": "找到",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "她终于找到钥匙",
+          "tap": 4,
+          "expected": "找到",
+          "actual": "找到",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我聽懂了",
+          "tap": 1,
+          "expected": "聽懂",
+          "actual": "聽懂",
+          "pass": true
+        },
+        {
+          "type": "recover",
+          "text": "我聽懂了",
+          "tap": 2,
+          "expected": "聽懂",
+          "actual": "聽懂",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "买菜",
+          "tap": 0,
+          "expected": "买",
+          "actual": "买",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "买菜",
+          "tap": 1,
+          "expected": "菜",
+          "actual": "菜",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 0,
+          "expected": "看",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 1,
+          "expected": "不",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "看不清",
+          "tap": 2,
+          "expected": "清",
+          "actual": "看不清",
+          "pass": false
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 0,
+          "expected": "换",
+          "actual": "换",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 1,
+          "expected": "好",
+          "actual": "好",
+          "pass": true
+        },
+        {
+          "type": "avoid-join",
+          "text": "换好了",
+          "tap": 2,
+          "expected": "了",
+          "actual": "了",
+          "pass": true
+        }
+      ],
+      "changed": 2892,
+      "changedExact": 2422,
+      "changedPrecision": 0.8374827109266944,
+      "pass": false
+    }
+  ],
+  "newlyWrongTapsSha256": "5116b14ed69ed0634ed9dab7c3bdddb5d6cd0682df954f74a62e3eebb5863437",
+  "selectedCut": null
+}

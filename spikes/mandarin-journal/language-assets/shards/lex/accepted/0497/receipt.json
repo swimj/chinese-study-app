@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0497",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ffcd7f47bd9ecc8e51e50064b4be1e2283b035c30e5228b9f97aa0ae30035fd9",
+  "compactSha256": "d71fb282cb6ab0d26e284630580882109cb776989bf4f58c652b8084cd4c505d",
+  "outputSha256": "8364aa12f25e6d2fdc36e30916b0ffd5e39ec1364bd8b9406a0c38ba4102ad2b",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:32:03.048Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:33:09.883Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "行政法",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "划拨",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "打杀",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "后院起火",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "臻於郅治",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "花椰菜",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "玉樹藏族自治州",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "歇了吧",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Checked the fresh random and risk samples and past failures. Earlier revisions address their flagged forms, and no reader-impacting boundary or priority issue warrants a reread.",
+  "status": "accept"
+}

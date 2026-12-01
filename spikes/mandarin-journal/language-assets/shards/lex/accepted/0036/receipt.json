@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0036",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "70ae3766f27c97834fc540573e18e70bb5e96da485c4d06a8f1d18f80a6d2620",
+  "compactSha256": "72e2779444603b270a7bbc693d5e9f7bb8aa3c4c8cb77e63618d7471b8f288de",
+  "outputSha256": "4402d3d60f82a98629f6f4a11d0272896d5cdd5b279c592cf4bd0fbb99258890",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:30.967Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:10.129Z",
+  "sample": [
+    {
+      "form": "結痂",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "带病",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "永生",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "海損",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "收报",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "諾曼底",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "阿尔茨海默氏症",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "录相",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "結痂, 带病 and the illness name are conventional. Variant hold is conservative.",
+  "status": "accept"
+}

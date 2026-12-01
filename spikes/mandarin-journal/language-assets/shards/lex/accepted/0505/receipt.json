@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0505",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d9ed4c57d035cab866e0db976453c1eb7b7e9cfcb8038335326321c896b9a5b8",
+  "compactSha256": "0fac910c6dd75a477982a7460128df327e546a8f1c380b13eada9a0bfc418225",
+  "outputSha256": "fb2dc93751744bb229cfdb20100cd5452d3ecf08923d3f78ced49c5d93067422",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:33:28.751Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:35:05.934Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "伤怀",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "渐近",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "京广铁路",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "词眼",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "顓頊",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "蒸馏水",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "情人眼裡出西施",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "白扯蛋",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Checked the supplied random and risk samples. No clear reader-impacting boundary or omission warrants a reread.",
+  "status": "accept"
+}

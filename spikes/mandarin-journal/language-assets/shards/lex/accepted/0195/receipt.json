@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0195",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "28114d6a965613294b688d2ee2bd4d5b1ad119e6385b15a91646a73d44648d4d",
+  "compactSha256": "db79507e22a2ec7e46369544f4cf3c72c0b4ecafc619dc75ff3427fd5caafa47",
+  "outputSha256": "35249d6c60d9e142db844531c63bffa05822b32fc222295b3075925658fd04b0",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:00:47.788Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:01:08.467Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "挖礦",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "嵌",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "记叙",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "双音节",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "高瞻远瞩",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "球磨",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "中國殘疾人聯合會",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "科林",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed every displayed form and prior failed form where applicable. Retained forms in the sample have plausible independent uses and previously flagged sentences are excluded.",
+  "status": "accept"
+}

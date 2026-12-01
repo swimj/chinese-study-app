@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "id": "0128",
+  "attempt": 2,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "86623105f909e348e2b90234d703d7a974fc308e69ceebe7f61a382e39da1697",
+  "compactSha256": "a6578201290adcb4446c370598c9ed80d32d435b39f0db21e2623346c8b1eabc",
+  "outputSha256": "95ae0556d07d403a59945dc95838a485056826e295ea6d7cd1d93a0456274281",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:55:19.321Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:56:28.765Z",
+  "sample": [
+    {
+      "form": "联合古大陆",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    },
+    {
+      "form": "岩层",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "柄",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "珍珠母",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "招生",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "吉普賽人",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "加勒比國家聯盟",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "湯博樂",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "著陸場",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "仁懷",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "短剧",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "飞过",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "软饮料",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "机伶",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "花樣刀",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Reviewed random and risk rows, including prior failures on resubmissions. Conventional lexicalized expressions and regional terminology may stay in their assigned general-reading or specialist bands.",
+  "status": "accept"
+}

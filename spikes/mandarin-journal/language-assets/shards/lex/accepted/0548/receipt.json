@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0548",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "5ea635728a2b98a0bfcec953df8ddf5282b04ba37cf0f6518cdaa13dd22081db",
+  "compactSha256": "161fb642485f4ea8f889f7650c3048f274c9daee3cafcde0378a5d7b196695fd",
+  "outputSha256": "70b1eb993e5aabc5dd0575095e4b58ccf56a202b37cefa43ce9844ddfeeedca1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:27:32.568Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:28:32.115Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "中華仙鶲",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "分门别类",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "圣路易斯",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "吐故納新",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "走偏锋",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "饒有",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "人心不足蛇吞象",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "举报者",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Samples distinguish conventional units from productive phrases and full clauses. The remaining differences are within routine priority judgment.",
+  "status": "accept"
+}

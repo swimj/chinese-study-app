@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0409",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0cc543c845c18eabbf9f856fe5ca912279bc2de64542111e2827ccde1443f2fe",
+  "compactSha256": "16892caebb53e71a1dd9a4964b89d51501822a88f3d38b2b1d11d7e1cc79b5e2",
+  "outputSha256": "039c5d61e1e95aff9c1240dde47a7e5e90229ca07aac3c604289d316be380c53",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:22:28.094Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:22:42.832Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "天涯何处无芳草",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "绕组",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "雙人舞",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "有何貴幹",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "攀谈",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "催肥剂",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "長陽土家族自治縣",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "舊損",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Read all samples and retry rows. Open constructions and full sayings are generally excluded while lexical items such as 釘書機, 燭淚 and 熱水瓶 are retained. The retry exclusions for 有決心, 屢出狂言, 誤判案 and 行使职权 resolve the prior boundary errors.",
+  "status": "accept"
+}

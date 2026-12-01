@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0270",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "f07b22426405503ecbb51fdccf3221c6809c5803ab2b19873f61423334693007",
+  "compactSha256": "c170ff11917a39f80cbbdab389c969a6ed3e9ac337362b67fc9980efb9ef0023",
+  "outputSha256": "5791169244071a100fe86571b55c383602abf710981592ad7da7b79852e73841",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:11:50.424Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:13:53.181Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "鄰水",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "楞严",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "希律王",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "長安",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "躡腳根",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "外設",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "塞翁失马焉知非福",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "糺",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "All displayed entries and prior failed entries were read. The chosen A priorities, lexical boundaries and spelling decisions in the sample are defensible.",
+  "status": "accept"
+}

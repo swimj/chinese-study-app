@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0539",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "343c064103b8a58ea65ee2e1dbef94249ad1a69da0f2c319482ecf398e48d152",
+  "compactSha256": "bb5483ca4a44e4e0a85029199e5033cfa9f21421a41cb256013e3498f2825f6f",
+  "outputSha256": "fc825a0cb23731f033f2d0f7fadc57e8fb92dc4b7f9e2aecd3eff1949102ba57",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:25:48.521Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:26:27.462Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "震驚",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "分拆",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "皮試",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "金额雀鹛",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "直陈",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "說長道短",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "玉龙纳西族自治县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "天旱",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "金额雀鹛 is the established Chinese bird name for the golden-fronted fulvetta. The apparent 金额 reading is 金 + 额 in this term.",
+  "status": "reject"
+}

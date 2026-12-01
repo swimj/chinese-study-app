@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0251",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "8b0508fae56c53b80023d272b6e8aba0f06d123468e53d0a9d81eee8804c895a",
+  "compactSha256": "ba262adc1c96e71e6bbb39df4eb5fda9d9296d0b598d8f06c7fe7e6b45469b37",
+  "outputSha256": "92f891a08b4c49a4c73a5020e455da668ef5bbbc1737b7b2336314a6c06b9959",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:09:04.922Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:11:31.835Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "开山祖师",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "调制",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "躬行",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "政治",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "陣營",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "路加福音",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "太陽照在桑乾河上",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "西萬尼",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed all displayed forms and prior failed cases. Current lexical boundaries and A priority choices are within the expected range.",
+  "status": "accept"
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0434",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "eb5a58d66a452690b99e63dd6c10daaac02b11171c88370af57040879da2b4bd",
+  "compactSha256": "51c461c780fe009bf135addfde2750ddfdd3612abb633ae9052ef968105d78a4",
+  "outputSha256": "60c9948a5b3217d0c84c53018d73d46e16da9d977bcd46680d8df4c7506297e9",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:20:23.121Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:20:49.730Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "露體",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "豆科植物",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "罚不当罪",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "效勞",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "秭歸縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "新市镇",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "多个朋友多条路",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "国际民间组织",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read each displayed entry and prior rejected form. The corrected forms and sampled decisions are defensible for the exact spelling, including lexical boundaries and priorities.",
+  "status": "accept"
+}

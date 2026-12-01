@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0680",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "5838efd9a283d9e7c1dc06a4bbf082f98d713a1c6c3fe81cfb64bb68a1d5833c",
+  "compactSha256": "45d3bcff9ff4fa048e92e61195d3503773c03218a4ce0a1adc09e407ab19ccdb",
+  "outputSha256": "d72e074063f55e71fa14bbe4e12821aa0be2cddce7e1c552836e616f79f57f06",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:43:20.481Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:44:35.903Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "侚",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "一笑了之",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "离谱",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "光明日报",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "歐蝶魚",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "阳奉阴违",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "注意力缺陷多动症",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "雷轰",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Checked every random and risk sample against the lexical boundary and everyday omission gate.",
+  "status": "accept"
+}

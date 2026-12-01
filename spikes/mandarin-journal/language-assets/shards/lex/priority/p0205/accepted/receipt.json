@@ -1,0 +1,98 @@
+{
+  "group": "p0205",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 2,
+  "authoredAt": "2026-12-01T19:21:31.095Z",
+  "inputSha256": "e5c6991cbd1774cca605b5575003820d4a3c2979af520653431951330744a32b",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "0a33747d13fce235b6d7d01b1f6eaa1289bab3a082b5dbbcd3730466995f8fb1",
+  "outputSha256": "5b89ae4f6c6cadcfc4eec81e098efaecc88250490ca32558b1936bb52f45cf16",
+  "sample": [
+    {
+      "form": "碎塊",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "市场经济",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "收讯",
+      "priority": "low",
+      "shard": "0206"
+    },
+    {
+      "form": "爛攤子",
+      "priority": "high",
+      "shard": "0205"
+    },
+    {
+      "form": "險情",
+      "priority": "normal",
+      "shard": "0208"
+    },
+    {
+      "form": "本届",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "動真格",
+      "priority": "high",
+      "shard": "0205"
+    },
+    {
+      "form": "被窩兒",
+      "priority": "low",
+      "shard": "0207"
+    },
+    {
+      "form": "火车票",
+      "priority": "high",
+      "shard": "0205"
+    },
+    {
+      "form": "亿万富豪",
+      "priority": "normal",
+      "shard": "0208"
+    },
+    {
+      "form": "通風",
+      "priority": "high",
+      "shard": "0207"
+    },
+    {
+      "form": "动土",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "背靠背",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "泻药",
+      "priority": "normal",
+      "shard": "0205"
+    },
+    {
+      "form": "入围",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "长照",
+      "priority": "low",
+      "shard": "0208"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:21:58.318Z",
+  "disposition": "Reviewed the updated priority set after 飛過 was withdrawn, including the retained positions from the original sample.",
+  "status": "accept"
+}

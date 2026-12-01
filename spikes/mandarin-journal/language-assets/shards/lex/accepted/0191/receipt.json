@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0191",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "7f6824637e5e7369d677b0437385a5305a53b8e9d69cc54036ca89fcd4a735b1",
+  "compactSha256": "c6b362e594013a5e3d9b9071900972b6de18a0b3ac3c86f3cea420030f0e8152",
+  "outputSha256": "037034d46bb85a39e04186d8eeb31fe1e71a7b580a941afbf284f57036d60d3f",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:02:38.123Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:03:43.180Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "奪走",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "隱晦",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "燒",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "贈芍",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "寻觅",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "全球氣候升溫",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "黄花岗七十二烈士",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "招唤",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Sampled lexical terms and exact variants look defensible. Open clauses and raw phrases are excluded. For the later shards, the distinction between 於 Ah, 衣领 and 变焦 An, and 孫兒 Al fits the scripted spelling and expected utility.",
+  "status": "accept"
+}

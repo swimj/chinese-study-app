@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0563",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "199f35314790ff3802fb43cf800b4bce8249be568a241689769aec998830b0fe",
+  "compactSha256": "a94422494bf88ef99f9127d21ba1f17ef4b2456bbb7678fb7477c7cf50c1fac5",
+  "outputSha256": "fb8b54a0aeb0b129daa67ca6de86a9d14ce0ca5c716abdd75cda3898bb7a9e9b",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:30:45.983Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:32:26.017Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "選舉團",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "自身",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "伻",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "酌情",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "然鵝",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "圓圈",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "功能性磁共振成像",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "雙抽",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Each displayed sample makes defensible lexical boundary choices. Remaining choices concern relative priority or cautious treatment of less common forms.",
+  "status": "accept"
+}

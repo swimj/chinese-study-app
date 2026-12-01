@@ -1,0 +1,58 @@
+{
+  "group": "p0009",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:05:37.807Z",
+  "inputSha256": "0cc3a1eddb372d21640c857618f8c10ff6dc626fc642ae9696c644555562c8db",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "39ab97eabd142a298d8cdb130fad1c797fe8a19c8b66ce85bfa13e7a747b3c98",
+  "outputSha256": "6ad86d2a1a9bb24552f1c38fd130c3dc2e1f6420359176ed0bead3204282c265",
+  "sample": [
+    {
+      "form": "懒人",
+      "priority": "low",
+      "shard": "0012"
+    },
+    {
+      "form": "頗多",
+      "priority": "low",
+      "shard": "0011"
+    },
+    {
+      "form": "这年头",
+      "priority": "normal",
+      "shard": "0012"
+    },
+    {
+      "form": "脚底板",
+      "priority": "low",
+      "shard": "0010"
+    },
+    {
+      "form": "當上",
+      "priority": "high",
+      "shard": "0009"
+    },
+    {
+      "form": "齐",
+      "priority": "high",
+      "shard": "0010"
+    },
+    {
+      "form": "打通",
+      "priority": "high",
+      "shard": "0012"
+    },
+    {
+      "form": "蠍子",
+      "priority": "low",
+      "shard": "0012"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:06:23.008Z",
+  "disposition": "Reviewed random priority rows and high/low examples. The frequent verbs and function words separate from regional names, narrower objects and other situational spellings.",
+  "status": "accept"
+}

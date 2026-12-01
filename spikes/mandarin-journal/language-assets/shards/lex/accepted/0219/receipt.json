@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0219",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "02b4a9c4d5218c5dda9f1aaf2dd1d3586dc1841c4ae3c60925d3035b22b164c2",
+  "compactSha256": "2e7cda51dc7bf0d4816931980f937a97b96e712a75daddfa839002a1b2470546",
+  "outputSha256": "ebfb18264e0243b4b7ecd31b5ba9d1ec6615ad668dfb038f0734508012af3892",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:04:14.647Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:06:57.909Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "胡匪",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "綺想曲",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "公事公辦",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "浑身解数",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "怯羞",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "顶轮",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "不管三七二十一",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "蒡",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Reviewed all spot checks, including within-A priority for IDs at 0225 and after. Selected matches and exclusions are defensible.",
+  "status": "accept"
+}

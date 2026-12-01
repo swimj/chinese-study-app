@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0529",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "512a768f468234355ede424d1540db0b5ef3913e9be33b8944c9a1027e232ad7",
+  "compactSha256": "02d25ef5fb2e7ef23e82af8421a8a84dac3e6bde0a2e4f3ed790ff5b8b20c5f9",
+  "outputSha256": "835e8df54a9632696810fe47e813a8ac1059ffd51ccd474dd0839afbdb49690d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:24:12.965Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:26:26.228Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "纙",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "雲龍",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "罗城仫佬族自治县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "宗教學",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "班线",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "中山區",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "威斯敏斯特教堂",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "服务提供者",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Sampled boundaries preserve generally useful ordinary and specialist headwords while excluding productive sequences and fragments. Routine priority differences are acceptable.",
+  "status": "accept"
+}

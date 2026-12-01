@@ -1,0 +1,93 @@
+{
+  "group": "p0217",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 2,
+  "authoredAt": "2026-12-01T19:18:59.111Z",
+  "inputSha256": "ba6097dad110d9df9d0f33133e4df3d7caa605b8093135d08aaaee2ce768fbc6",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "88347601a5550ec2fa6fb7d3dfade040644c3d06979da365394aa1681c82b9a6",
+  "outputSha256": "f67d0f580e3f2f55e9957ecb31e0eb4654477bdb6fc40c109216e0f273f808c4",
+  "sample": [
+    {
+      "form": "携带",
+      "priority": "high",
+      "shard": "0219"
+    },
+    {
+      "form": "怪事",
+      "priority": "high",
+      "shard": "0217"
+    },
+    {
+      "form": "登錄",
+      "priority": "high",
+      "shard": "0219"
+    },
+    {
+      "form": "穩定",
+      "priority": "high",
+      "shard": "0218"
+    },
+    {
+      "form": "满溢",
+      "priority": "normal",
+      "shard": "0217"
+    },
+    {
+      "form": "認養",
+      "priority": "normal",
+      "shard": "0218"
+    },
+    {
+      "form": "秀氣",
+      "priority": "high",
+      "shard": "0218"
+    },
+    {
+      "form": "藏镜人",
+      "priority": "low",
+      "shard": "0220"
+    },
+    {
+      "form": "結案",
+      "priority": "high",
+      "shard": "0219"
+    },
+    {
+      "form": "字词",
+      "priority": "high",
+      "shard": "0218"
+    },
+    {
+      "form": "增多",
+      "priority": "high",
+      "shard": "0219"
+    },
+    {
+      "form": "賽場",
+      "priority": "high",
+      "shard": "0218"
+    },
+    {
+      "form": "齊活",
+      "priority": "high",
+      "shard": "0218"
+    },
+    {
+      "form": "物體",
+      "priority": "high",
+      "shard": "0219"
+    },
+    {
+      "form": "欧巴",
+      "priority": "low",
+      "shard": "0220"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:19:27.461Z",
+  "disposition": "Confirmed 一员 was removed from the revised input. Reviewed new and surviving previous priority sample rows.",
+  "status": "accept"
+}

@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0638",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "9d2a3b66ec78451557ea33b4fcec17e53eb2cdb0153ace5ff7b2b15b96bb6352",
+  "compactSha256": "aa5a42b0386e6d01dac9973d74d9f44b2de8650aa60bf3a2251b444c356626ca",
+  "outputSha256": "ee0ce04f67718f4479d12a66071b7c7079c3d674a684f9ba671722e53bf3d0f0",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:43:04.044Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:44:58.679Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "苦窯",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "關門弟子",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "黄帝",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "雕弊",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "括弧",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "得无",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "国际刑事警察组织",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "迴旋處",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Samples support the key everyday, formal and specialist lookup units. The few variant and scope differences are defensible.",
+  "status": "accept"
+}

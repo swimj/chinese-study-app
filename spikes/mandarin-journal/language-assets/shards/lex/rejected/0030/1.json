@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0030",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "02ffb7afead18bce2397ac63edb9420fbb81e572cda3f87f7b5447d5fcaf7974",
+  "compactSha256": "6f30b7c865c8c814a352438ac7278d3d1dc8fe87ad8b32634209244e5273af5d",
+  "outputSha256": "c6341bb4dfa1a19bf0d7abc12518539fe3860600533eaacfe3a66a97cd09a4e1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:47:33.600Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:19:13.726Z",
+  "sample": [
+    {
+      "form": "人尽皆知",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "冷水機組",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "哭笑不得",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "白薯",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "审结",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "江淮官話",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "劉姥姥進大觀園",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "有決心",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Direct CC-CEDICT counterpart to 0183: the same complete subject-verb-location clause in the other script.",
+  "status": "revoked",
+  "previousDisposition": "Conventional idioms and the dialect label are lexical. 有決心 is held.",
+  "revokedBy": "Codex coordinator (GPT-6)"
+}

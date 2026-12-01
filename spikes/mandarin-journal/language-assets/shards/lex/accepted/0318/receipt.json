@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0318",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "102da55638c0186485e4c8e459aa10d36dd927401a92ae263d7368b467afec76",
+  "compactSha256": "eef77ae74cc8c4b989bddb1d0e21fd3fef083d4a0409e839f3ea521d47096dc2",
+  "outputSha256": "2bdbe06637e9a194829ddb5b2267762af3dece29c64ab3973cc584debb3fd192",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:05:13.423Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:06:52.732Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "先礼后兵",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "艨艟",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "裸官",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "做球",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "辯證唯物主義",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "擤",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "世貿中心大樓",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "洛克西德",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Sampled A priorities distinguish common forms from narrower everyday words and regional or colloquial entries. Established title 大红灯笼高高挂 refers to the film. Ordinary and proverbial sentence strings with open boundaries are excluded.",
+  "status": "accept"
+}

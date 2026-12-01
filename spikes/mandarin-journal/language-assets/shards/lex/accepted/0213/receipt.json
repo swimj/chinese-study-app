@@ -1,0 +1,114 @@
+{
+  "schema": 1,
+  "id": "0213",
+  "attempt": 2,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "386fa74750fb6a3c8d4a28725bd681a82faded51a2f007c0b4222a930cfc7264",
+  "compactSha256": "d68ed46bee4da588206159a868e9b37e9807e22f42c3cf369304cccbb5992b26",
+  "outputSha256": "4df220e9fd6cdc1b1af398d3b575d920cdb1fa28a2afc349665563d82ffa6858",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:06:58.135Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:09:19.084Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "造价",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "武庫",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "绝域",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "驯马",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "精干",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "殛",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "人算不如天算",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "综合报导",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "溫飽",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "今早",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "檔案袋",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "油嘴滑舌",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "天淵",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "狼孩",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "不求人",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    }
+  ],
+  "disposition": "Read every current spot check and failed form from prior attempts, including within-A priorities since 0225. Corrected cases and sampled lexical boundaries are defensible.",
+  "status": "accept"
+}

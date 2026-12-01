@@ -1,0 +1,58 @@
+{
+  "group": "p0061",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:06:34.877Z",
+  "inputSha256": "584ace3f1117e6f001287e8d97cae8a734648dd5d2ff0eb7283a2532181d6139",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "8c62311719680cdae1846a7413c0a158c226bd9ac0e63577a46f27fb7ee01c00",
+  "outputSha256": "6b20bcc196acaf196db18d49166171ef2f0d6842c52e08d1b3b4768c73437000",
+  "sample": [
+    {
+      "form": "囤积",
+      "priority": "normal",
+      "shard": "0062"
+    },
+    {
+      "form": "样子",
+      "priority": "high",
+      "shard": "0061"
+    },
+    {
+      "form": "一见钟情",
+      "priority": "normal",
+      "shard": "0063"
+    },
+    {
+      "form": "搭话",
+      "priority": "high",
+      "shard": "0063"
+    },
+    {
+      "form": "补课",
+      "priority": "high",
+      "shard": "0061"
+    },
+    {
+      "form": "把关",
+      "priority": "high",
+      "shard": "0063"
+    },
+    {
+      "form": "還清",
+      "priority": "high",
+      "shard": "0061"
+    },
+    {
+      "form": "三不五时",
+      "priority": "low",
+      "shard": "0061"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:07:22.226Z",
+  "disposition": "Reviewed the sampled high, normal and low priorities. Core words such as 說, 班 and 再見 now separate from narrower names, objects and regional vocabulary.",
+  "status": "accept"
+}

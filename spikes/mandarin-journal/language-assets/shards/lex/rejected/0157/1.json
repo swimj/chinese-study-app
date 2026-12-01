@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0157",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "5aaa7b45bde6748afa2bdcc240aa9ecad294ef60cba5d4506d82f2a4d1dd31c4",
+  "compactSha256": "82739bdb04cb0e1672847e60d2edeeef94de31cb0bad9fe8cad4b7850472bdcb",
+  "outputSha256": "01689fe47f53c283c845782fb0f7af81894df35bc9a0cf50f0fb56000d655562",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:56:53.679Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:57:56.347Z",
+  "sample": [
+    {
+      "form": "管它",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "轏",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "夔州",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "底线",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "品相",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "反叛",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "宽甸满族自治县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "心眼好",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "管它 binds an interchangeable pronoun as an everyday unit.",
+  "status": "reject"
+}

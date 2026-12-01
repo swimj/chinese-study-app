@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0011",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "c75bc0017320a38df19f61b9eb0ad99b6a8de4ce634fdd36dc1e2bc5a4d8f026",
+  "compactSha256": "7b93c08915be87525680a8f840bd278d6964f39b3c1555ee49c0dc94f5f674b2",
+  "outputSha256": "cc5f2d750d657ff5f0fae88c597e86952b51419374c34db8f18d0b20f53bf1b2",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:47:56.937Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.229Z",
+  "sample": [
+    {
+      "form": "鸵鸟",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "冷戰",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "琐闻",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "军曹鱼",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "費力",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "進度條",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "歐洲自由貿易聯盟",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "重臂",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Technical names and progress bar are lexical. 歐洲自由貿易聯盟 names a particular association.",
+  "status": "accept"
+}

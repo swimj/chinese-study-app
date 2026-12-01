@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0109",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0efb9dc71a9ba4306abb0e149a9d87408d60e00981e0f9ce718cf197ae5d0c5e",
+  "compactSha256": "1ac42530e8049e8bf7f10acb5f9177bbb12030f6a189c8045d9d69a1a23bb740",
+  "outputSha256": "1f78309a2e5b4307990e9863151028f6db296bfcfbf009f194f5cebca4555508",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:58:41.998Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T18:58:58.407Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "復稱",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "休寧縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "纯爱",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "瀋陽",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "谯城区",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "燕國",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "北京航空航天大學",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "乌齐雅",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed all eight selected forms in each candidate. Included forms have defensible standalone lookup uses and exclusions are plausible in context of the exact spelling.",
+  "status": "accept"
+}

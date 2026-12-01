@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0517",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "9539eb5d6cdaf9bffa2f374d0dfd99cac3930d62473f390aa67b6d4f91223d07",
+  "compactSha256": "4accfeda46cd2b7cf6527ac83e9bb2ee0d6850952566a58282d8f5bb6cd7f6a0",
+  "outputSha256": "2add93ef2257a5b1597a70dee6b46dbbae54d5034940fb487e5cd2be36a24933",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:35:23.918Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:37:01.039Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "啦啦队长",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "邃",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "敗毒",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "班禪喇嘛",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "阿什哈巴德",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "睢阳",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "中國天主教愛國會",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "菲利普",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed the random and risk samples and prior failures. Both sleep/nap revisions preserve the open verb-object boundary. Other sampled distinctions meet the gate.",
+  "status": "accept"
+}

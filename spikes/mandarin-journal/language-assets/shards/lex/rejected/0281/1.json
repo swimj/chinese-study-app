@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0281",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "65a42e7c13b85c1b86f2ae2894180c45afea2805c5cf5ba5c88f09fc61eabc7f",
+  "compactSha256": "ec78fb73a93c0137e1f82feb9f9d99869adb77d5b35959da11676996feb2e3eb",
+  "outputSha256": "1410c57428c805ac527e731928e75916b474e2f81ac38b3f222eb57d683e045b",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:13:46.967Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:16:14.253Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "严打",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "有线",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "纪元",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "差額選舉",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "同卵双胞胎",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "怜香惜玉",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "延邊朝鮮族自治州",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "嚏噴",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "同卵双胞胎 is a valid standalone term and warrants ordinary or situational A priority. Ah overstates general practical frequency.",
+  "status": "reject"
+}

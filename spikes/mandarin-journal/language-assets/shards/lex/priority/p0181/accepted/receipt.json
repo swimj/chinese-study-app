@@ -1,0 +1,58 @@
+{
+  "group": "p0181",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:10:12.268Z",
+  "inputSha256": "f09bc9faef67155bbeed375c25e74431fd75ad338e8614f014e154f2d9951674",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "024a00e438b96b64038631a675c65c229048a924571ec2172c56761ef2e33ff7",
+  "outputSha256": "a3cdcd633c9fdf17940384f29af1d263a11fd165517c151fd11a763d8a85bcae",
+  "sample": [
+    {
+      "form": "挂靠",
+      "priority": "normal",
+      "shard": "0184"
+    },
+    {
+      "form": "宜",
+      "priority": "high",
+      "shard": "0181"
+    },
+    {
+      "form": "劝",
+      "priority": "high",
+      "shard": "0183"
+    },
+    {
+      "form": "馄饨",
+      "priority": "high",
+      "shard": "0183"
+    },
+    {
+      "form": "黄山",
+      "priority": "normal",
+      "shard": "0183"
+    },
+    {
+      "form": "夺金",
+      "priority": "normal",
+      "shard": "0181"
+    },
+    {
+      "form": "翻盤",
+      "priority": "high",
+      "shard": "0181"
+    },
+    {
+      "form": "大黄蜂",
+      "priority": "low",
+      "shard": "0183"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:10:29.694Z",
+  "disposition": "Reviewed the sampled core words, common actions and lower-frequency domain or regional vocabulary in both scripts.",
+  "status": "accept"
+}

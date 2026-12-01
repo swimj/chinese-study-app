@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0183",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d89f606ddf1db942eb2d2944602e3303bc0b7dec34ed5ccf77519f29963e905e",
+  "compactSha256": "f0dbc8f96fba11322a5299ee0981ae54f1a5b42716e288bba1f54b12e90d135f",
+  "outputSha256": "5d8888abe2a686530390afd60967726cc3619c5197e3fee94f69e9029958e74d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:01:29.518Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:01:57.327Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "均差",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "包產",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "腦梗死",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "仁",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "智𫖮",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "多哈",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "刘姥姥进大观园",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "观后镜",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "刘姥姥进大观园 is a full subject-verb-location clause from a familiar episode. Its customary use as an allusion does not justify matching the whole sentence as one lookup unit. Reread for other full-clause matches.",
+  "status": "reject"
+}

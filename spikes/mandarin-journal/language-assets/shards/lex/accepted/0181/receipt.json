@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0181",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "4d885fe7d35efc40b25dcdf87e0426c4acc6339c9f2bc4f793d3e9e000ac92c5",
+  "compactSha256": "14cddc3fa86a982a43ff0b47596ef88169c3be099e7af00f9d153e55fb696ae3",
+  "outputSha256": "6aa6ccfce310c1fc7989e4cad069bb9e6798b0e37505d01ce51d532823dca380",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:00:55.064Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:01:56.895Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "劵",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "嵯",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    },
+    {
+      "form": "比划",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "毫米水银柱",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "去路",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "有膽量",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "阿拉伯聯合酋長國",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "介蒂",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Common forms remain available, specialized terms have identifiable uses, and sampled ordinary phrases and full-sentence proverbs receive X labels. 驴唇不对马嘴 is a lexicalized figurative idiom.",
+  "status": "accept"
+}

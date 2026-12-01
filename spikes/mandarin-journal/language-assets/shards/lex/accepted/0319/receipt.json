@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0319",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "38f952a90b395172a22c4842e8f712722d83355326259ce513aa77734b28dc66",
+  "compactSha256": "4e5cb078a7d26eaf8b52a3fc338793fc7916c749d9f030250c051284acdb2541",
+  "outputSha256": "524b495f55343ff479cea9c45636d8a8286908597c27b4d2cda68059fb74d611",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:05:22.275Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:06:52.795Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "緊扣",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "現世",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "劫营",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "买下",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "骨水泥",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "细思极恐",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "低放射性廢物",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "相對象",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Sampled A priorities distinguish common forms from narrower everyday words and regional or colloquial entries. Established title 大红灯笼高高挂 refers to the film. Ordinary and proverbial sentence strings with open boundaries are excluded.",
+  "status": "accept"
+}

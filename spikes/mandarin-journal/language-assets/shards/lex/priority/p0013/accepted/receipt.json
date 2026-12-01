@@ -1,0 +1,58 @@
+{
+  "group": "p0013",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:05:37.807Z",
+  "inputSha256": "1ca7daea4d6795616201257fc6cd9ea2eb7c53f2b62b233bd166e43e9ffcfd50",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "82875eef4ae8f2f4e37c94a91962fc340b068fedc2f10707995c35fa9ff47cb6",
+  "outputSha256": "15ab04b08707d2a0f9aefcb35c12abd517318943e9eaadadb8a373e40735bb97",
+  "sample": [
+    {
+      "form": "書房",
+      "priority": "normal",
+      "shard": "0013"
+    },
+    {
+      "form": "后果",
+      "priority": "high",
+      "shard": "0016"
+    },
+    {
+      "form": "打顫",
+      "priority": "normal",
+      "shard": "0015"
+    },
+    {
+      "form": "有時",
+      "priority": "high",
+      "shard": "0013"
+    },
+    {
+      "form": "依据",
+      "priority": "high",
+      "shard": "0013"
+    },
+    {
+      "form": "取笑",
+      "priority": "high",
+      "shard": "0015"
+    },
+    {
+      "form": "撞见",
+      "priority": "high",
+      "shard": "0015"
+    },
+    {
+      "form": "鉤住",
+      "priority": "low",
+      "shard": "0014"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:06:23.072Z",
+  "disposition": "Reviewed random priority rows and high/low examples. The frequent verbs and function words separate from regional names, narrower objects and other situational spellings.",
+  "status": "accept"
+}

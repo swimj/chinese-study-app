@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0343",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "3a7c918b117d472709f6612838f2a4a27148641cd79b5038e47526f678de8b87",
+  "compactSha256": "d5b9cec81795d3e5b807956b6a94513949d4a6db34fa95c6ffba5662d45c7af8",
+  "outputSha256": "6dde9de1e6c71d5033dfe766e704a816f505a3858ddf5cb7bca8ed1209d5dbcc",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:09:52.345Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:11:30.140Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "前驅",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "好了傷疤忘了疼",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "亚比利尼",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "州長",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "歡快",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "採暖",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "血管粥樣硬化",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "圣涡",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed each sampled form. Useful everyday grades such as 退房 and 蓋頭 have plausible distinction, and full clauses, generated frames and doubtful entries are excluded.",
+  "status": "accept"
+}

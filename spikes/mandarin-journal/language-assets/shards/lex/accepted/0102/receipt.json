@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0102",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "a2ec4f1920193a37133617f7638357152a2031c47a659d37bf0f41e23435642f",
+  "compactSha256": "885787cdc0098e210a642ebace452a4c30bc098c1c9d0691d0ec3d5ccb80ffea",
+  "outputSha256": "86f3df276c5c19d30c096e578ed720e238bc5256a3453382fbad18ee3cacc7c1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:57:38.586Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T18:58:58.034Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "作鳥獸散",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "河道",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "寫法",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "备忘录",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "审美活动",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "麵包店",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "伊通自然保護區",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "坐电梯",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed all eight selected forms in each candidate. Included forms have defensible standalone lookup uses and exclusions are plausible in context of the exact spelling.",
+  "status": "accept"
+}

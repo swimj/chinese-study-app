@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0237",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "4cb07b1860b4e2c14834cf468c6513772b1bb091885c1f40ab5016445654edd4",
+  "compactSha256": "a5a6eb9c25b8596952fdf47b26317a2030853be4bc8cca698c0a117eaee8329d",
+  "outputSha256": "3aa2fd918c188381e8aa284c4f751878529a138c9ab7cb6d0e23dc240c2e6886",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:06:46.310Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:09:19.850Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "胡塗",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "絎",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "红原",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "男性厭惡",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "熱帶",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "甜美",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "強中更有強中手",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "先有后婚",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Read every current spot check and failed form from prior attempts, including within-A priorities since 0225. Corrected cases and sampled lexical boundaries are defensible.",
+  "status": "accept"
+}

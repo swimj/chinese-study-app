@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0115",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "8c74380a4c39bc256735a4b3bcde6705ff314b1bbacef6ff487ce242604b0227",
+  "compactSha256": "b27a2da722bad38dab4fd3360d25e761d542be74424788ea6e41bd362140cf14",
+  "outputSha256": "fc94250ebdd82a6b1b423e8552accc6f89756794861adfd8b10a2134e6ff0665",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:59:33.483Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:01:08.093Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "晚節不保",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "憐愛",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "稻田苇莺",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "房贷",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "海溝",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "平谷区",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "不見棺材不落淚",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "做張做致",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Reviewed every displayed form and prior failed form where applicable. Retained forms in the sample have plausible independent uses and previously flagged sentences are excluded.",
+  "status": "accept"
+}

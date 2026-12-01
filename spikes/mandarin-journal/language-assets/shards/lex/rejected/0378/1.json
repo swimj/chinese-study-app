@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0378",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "05aba886d6f17d3be712bd3362eb2b2e7b37842fcc650d972ac78b3bfd637c4f",
+  "compactSha256": "3a3ed24392d4b08eacb83156a3c0303761f1648e4ab882b5bf83c042690cb2a9",
+  "outputSha256": "6e92d51288aa154673461129e703c47a4175e8fd98dcfd34e2fc99f764cb9bce",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:16:37.311Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:17:00.220Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "塔夫綢",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "阿斯馬拉",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "封神",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "適格",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "斤斗",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "拨浪鼓",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "环太平洋火山带",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "调查人员",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "斤斗 is a recognizable established variant noun for somersault, also independently used with 翻. Preserve the exact spelling at an appropriate lower priority and reread script-specific variants.",
+  "status": "reject"
+}

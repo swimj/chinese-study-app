@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0099",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "1da55ba628d19c18188a9dbc1023439ea2ef83a946c15edf7b7baed86aa3a466",
+  "compactSha256": "66a72c11e21f38c9a25ffddf4b53bb56282bff6132861ca256b5a7b6e9ac7dd2",
+  "outputSha256": "2f441937878b307c16f5f723bb23b47255cb20fcbab5071d1c79cbcb99540368",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:57:22.991Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T18:58:57.909Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "納粹德國",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "痖",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "隻眼獨具",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "俩",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "洗发剂",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "其三",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "蘇聯最高蘇維埃",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "猖厉",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Reviewed all eight selected forms in each candidate. Included forms have defensible standalone lookup uses and exclusions are plausible in context of the exact spelling.",
+  "status": "accept"
+}

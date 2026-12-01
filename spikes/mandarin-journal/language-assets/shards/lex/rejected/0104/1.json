@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0104",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "09617ad9a1c62b5be96132eae4a57554873bed26c965559cbf2238c75f6cf6a9",
+  "compactSha256": "b1792d9a8754d7f4627baab1718747a52cbdbde3ad32c8fb85f96d9595f87593",
+  "outputSha256": "9996f5d18a697bdaa2a8ce523a81a067f0cf104a19bffa5d5eafc501d87e00c7",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:57:52.885Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T18:58:58.837Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "銀髮族",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "泡泡袜",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "假象",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "懷抱",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "包头市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "詹天佑",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "瘦死的駱駝比馬大",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "倜",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "瘦死的駱駝比馬大 is a complete comparative sentence even though proverbial. Exclude the whole sentence as Xp and recheck longer clauses.",
+  "status": "reject"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "batch-0017",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:02:28.706Z",
+  "inputSha256": "665fe2dcc1ab378012ef7ab76a9c10e09a347989bb6b953a7d1ae7574e6a0eb9",
+  "outputSha256": "467cc9e654a34e1ed67c7acb86a09b7cf02d264d75ce1a2708f72cf269a592b7",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 52,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:03:31.002Z",
+  "sampleKeys": [
+    "G244cfff10ef945081ca305d3",
+    "G257bcfaca37e7fe45a43bec8"
+  ],
+  "disposition": "Verified 伴娘 and four uses of 广播, including the marked networking example.",
+  "status": "cache"
+}

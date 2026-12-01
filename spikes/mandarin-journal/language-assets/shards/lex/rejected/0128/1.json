@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0128",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "86623105f909e348e2b90234d703d7a974fc308e69ceebe7f61a382e39da1697",
+  "compactSha256": "bc0cc97c22103f0baf866b2eed24ef748713d2c70b83b7f5e396c57220ff057e",
+  "outputSha256": "14afc9b793517a6327e8a1a7bf04a81001a350c1777a6085aa681cf7fb0f45dd",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:52:02.160Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:34.144Z",
+  "sample": [
+    {
+      "form": "著陸場",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "仁懷",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "短剧",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "飞过",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "软饮料",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "机伶",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "加勒比國家聯盟",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "花樣刀",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "飞过 is productive verb plus aspect/direction in ordinary passages. Holding the ambiguous spelling protects both edges.",
+  "status": "reject"
+}

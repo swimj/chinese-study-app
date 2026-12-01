@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0260",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "23fd7b8156dac25aa165b245142e6fdb767d50dc6afe2ffa543fbcd5bc6bd12b",
+  "compactSha256": "4ca59fa44a9270000f8936cbc6d783201902acbc6b8b3a07afdb9390c0fe7567",
+  "outputSha256": "9550ba1548701032327d13c939c2a220c4921096ea38ec03e4a8941c5866c551",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:10:23.444Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:11:32.895Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "正弦",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "威远",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "洗面",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "银屑病",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "共谋者",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "不念舊惡",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "國家級旅遊度假區",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "时间进程",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "正弦 is established mathematical vocabulary. Ah overstates its frequency in everyday, practical and general reading. Recheck A priorities for other subject-specific words.",
+  "status": "reject"
+}

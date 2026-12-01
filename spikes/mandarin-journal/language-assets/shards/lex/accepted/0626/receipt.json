@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0626",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d8e2f20ce5736e68c4018e64864cccce024a87388d815235092c2bb6436181ac",
+  "compactSha256": "6c08e40b3efbe166f4ea2eb2ff43bc60eec8c2dfc0b42b4076d10f1fa1a1efc8",
+  "outputSha256": "f710014e043bd5ca9dd7906d94b46b411e976e4392beb0ee8a5d59c52eca404d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:41:14.580Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:42:32.363Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "金鸡独立",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "事过境迁",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "武力",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "压根",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "搁板",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "副熱帶",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "眉毛胡子一把抓",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "伯特兰德",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "The samples support the ordinary units and their boundaries, including restored 洗头. Other differences stay within routine handling of register, variants, and specialist terms.",
+  "status": "accept"
+}

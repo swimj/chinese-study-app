@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0212",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d2d43f2daa9ecbb80039dbe095fc40bf74eacee9ccb381fe833036ec060ea361",
+  "compactSha256": "08cc1ea0cb3612a1a2f1d4426fe4ebc3b80cf9a63d4bddf1f345784ea2f54051",
+  "outputSha256": "0669cee08a4a07f5ff6211a87155e3d25dfcf9bc0e3a0d8f92f3df1c2d1f2970",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:03:05.874Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:04:45.858Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "手式",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "幾個",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "黯淡",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "病殃殃",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "文化传统",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "赤條條",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "神聖不可侵犯",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "氊",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Reviewed all displayed words and previous failed forms. The sample has defensible lexical matches and plausible exclusions, including the corrected claims on retries.",
+  "status": "accept"
+}

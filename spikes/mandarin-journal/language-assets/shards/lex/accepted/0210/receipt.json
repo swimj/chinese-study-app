@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0210",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "4c3c569270b50bbdd06e95a9e102e04e1f710ad9fd7a5bdfb802480ae2ea2803",
+  "compactSha256": "a28ee89aa3b5fe46e870345ff404753821837298fa5b81dbea2503b4d734972b",
+  "outputSha256": "737ab9ffb6c000b2fc6a411b442a0c809bac0ede8cf41a21d94a3dc0252c95ba",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:02:51.213Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:04:45.731Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "欽州",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "尾巴",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "通讯",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "摄取",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "俏美",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "腳癬",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "小不忍則亂大謀",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "保語",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Reviewed all displayed words and previous failed forms. The sample has defensible lexical matches and plausible exclusions, including the corrected claims on retries.",
+  "status": "accept"
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0261",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ebed3fcbe83355a5a5f8e691f18c74caf5ca78ea7fb1058961df2d334dd04786",
+  "compactSha256": "e732d4cf997839538fb0caf2e97584b195f21e8a6f7fa7cc87b95ff2489fb6d7",
+  "outputSha256": "c05ec6542aab6e07ed77d9b6706fcc3ee11e7333e39e90183689e3f946f65ad2",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:10:38.943Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:11:32.276Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "倚仗",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "楼船",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "仪典",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "老拙",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "年輕化",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "抓周",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "北大西洋公約組織",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "總回報",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed all displayed forms and prior failed cases. Current lexical boundaries and A priority choices are within the expected range.",
+  "status": "accept"
+}

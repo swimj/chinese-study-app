@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0090",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "390d732061bbe892dd6b7663ac21ecaa1bf6fd65ba35fbab159a783e0db063f6",
+  "compactSha256": "b0f77c74d11082d57f1af5b8586edbeab30613975673c6ec112033997d283814",
+  "outputSha256": "03e30fe064237bd8ccfc531ac2669057984762a2e485ebe3ac8b8b3c78992fa9",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:56:05.102Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:57:56.880Z",
+  "sample": [
+    {
+      "form": "轜",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "涧壑",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "嘔心瀝血",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "金門島",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "你我",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "潘安",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "无心插柳柳成阴",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "深入显出",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Inspected lexical units, X exclusions and banding in both scripts. Revised samples restore 裏 and exclude the reported open phrases where applicable.",
+  "status": "accept"
+}

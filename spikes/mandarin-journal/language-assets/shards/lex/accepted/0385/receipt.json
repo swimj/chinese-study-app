@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0385",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "fc6b72c7903c3e53b23bb101d97419fdfe439b6ff4248dc312c912c5d1e731f7",
+  "compactSha256": "a4a2fd99d4404d2f6ca8931779bcea69b27fa04d43dc1216fb5f2df728dec68d",
+  "outputSha256": "080dc4824640b1b1b58c864ab194fc350c2b0b80a4c8daadc0dafecc9b6ce21a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:17:45.506Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:19:05.446Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "长虫",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "忽而",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "货源",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "相加",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "半音",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "穹形",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "关税与贸易总协定",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "翻作",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed every displayed sample. 斤斗 is restored at lower priority. Other exact forms and exclusions for raw clauses or modifiers are defensible within the coarse priority bands.",
+  "status": "accept"
+}

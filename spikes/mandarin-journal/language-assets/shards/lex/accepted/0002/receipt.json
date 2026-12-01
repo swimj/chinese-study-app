@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0002",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "dc80f89c3197d3d7d08ad5c563c26d90236553fa61373b0e5d6c0da4c9ff70c7",
+  "compactSha256": "264221dd96c7a959c26c5e18d82089e17938b459a2d435357eb61e2d1283799e",
+  "outputSha256": "59cdba53ea1b2983aebb3650bda096fec6a1177241be6ebc658d993cbf983c09",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:46:50.733Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:08.717Z",
+  "sample": [
+    {
+      "form": "干涉",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "想不开",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "轉義序列",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "幻灯机",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "師",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "碇",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "国际航空运输协会",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "马村",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "干涉 and 想不开 are conventional units; the technical escape sequence is specific. IATA is an identifiable established name.",
+  "status": "accept"
+}

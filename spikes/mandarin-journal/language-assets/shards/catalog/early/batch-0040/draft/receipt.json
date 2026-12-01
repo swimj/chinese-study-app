@@ -1,0 +1,24 @@
+{
+  "id": "batch-0040",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:27:14.541Z",
+  "inputSha256": "1c927563fe0bf9826e3996bcec89badd2bcbdb38b9cb166040b2218b3b6c41b7",
+  "outputSha256": "0530fffbfb27f087447111fdb87777cd09a1e366e4dc18844ff878842888ce67",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 43,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:28:26.467Z",
+  "sampleKeys": [
+    "G10b432e26ef73e4191dd83e0",
+    "G1076b1190f2d7b04df536c64"
+  ],
+  "disposition": "Verified 买醉 and the verbal and literary garment classifier readings of 袭.",
+  "status": "cache"
+}

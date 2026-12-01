@@ -1,0 +1,16 @@
+1	Bn Cl Bn Xf Bn An An Bn Xv Bn An Cn An Bn Cn Bn
+17	Bn Bh Bn Cn An Xv Bn An Xv Ah An Cn Ah Ah Cn An
+33	Bn An Bn Ah Bn Cn Xf Bn Bn Bl Bn Bn Bn Dn Dn Cl
+49	Cn Cn An Bn Bn Bn Ah Bn Cn Cn Bh An Bn An Xp Dn
+65	Ch Bn Dn An Xv Ch An Bn Bn Cn An Bn An An Bn Ah
+81	Xp Bn Bn Bh Bn Ah An Bn Bn Cn Bn Bn An Bn An Bn
+97	Bn Bh Bn Bn An Cn Ah Cl Bn Cn An Bn Bh Dn Ch Bn
+113	Ch An Bn Dl Bn An Dn An Bh Bn Bn An An An Ah Xu
+129	An Cn Bn Dn An Bn Dn Bn Ah Bn Bn Bn Ah Cn Ch Bn
+145	Bn Bn Cn Dl Ch An Dn Cn Bn Bh Ch Xu Dn Ch An Ah
+161	Cl Xu Bn Cn Dn Dn Bn Ch Ch An Dl Cn Cn Ah An Bn
+177	Bn Cn Ah Cn An Bn Bn Bn Bn Bn Bn An An Ch Bh Bn
+193	Xv Ch Bn An Dl Dn Xp Bn Bn Bn Cn An Ah Ah Dn Bn
+209	Ch An Dn An Bn Bn An Cl Ch An Bn Cn An Al Ah Bn
+225	Bn Bn An An Dn Ch An An Bh Cn An Cn Ch An Ah Bn
+241	Cl Dn Ch Bn Bn An Bn Bh Bn Ah Bn An An An Bn An

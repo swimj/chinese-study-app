@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0320",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "6189c960e3ce98169c351df562d92935cf01725eed6135501e04c895fc84020f",
+  "compactSha256": "faa402dc55e85578e51987d137ce90a60ad0a931ddc626f505992deea44783ee",
+  "outputSha256": "09120af35503a7a6cf452aefbc25aa798b3c5ac1079c9c1100140341c7eff367",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:05:31.974Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:06:52.857Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "苟安",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "核球",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "胡锦涛",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "荒漠化",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "难倒",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "稀罕",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "大红灯笼高高挂",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "馬爾卡河",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Sampled A priorities distinguish common forms from narrower everyday words and regional or colloquial entries. Established title 大红灯笼高高挂 refers to the film. Ordinary and proverbial sentence strings with open boundaries are excluded.",
+  "status": "accept"
+}

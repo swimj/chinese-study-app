@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0180",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ff3572336bd6c1b7dbb246e7ded41614a9855a1647b268ab7e4f0b7245b49f52",
+  "compactSha256": "fd0819fb3c11b3ef97468c2ff14867acd5c4f6958402ad8dedcdd7ba7ce3085f",
+  "outputSha256": "a93ea87703960d2d049fc3a70d4a5b8f8a53bf08bfab277332e7386b1551e738",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:00:46.804Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:01:56.833Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "潤肺",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "时事",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "萊特幣",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "卜卦",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "可",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "渾然不覺",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "等效百万吨当量",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "莭",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Common forms remain available, specialized terms have identifiable uses, and sampled ordinary phrases and full-sentence proverbs receive X labels. 驴唇不对马嘴 is a lexicalized figurative idiom.",
+  "status": "accept"
+}

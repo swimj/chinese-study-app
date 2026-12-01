@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0554",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "a5b431d426ee69287c281641ec99e24d2f019c96a3f4dc611602bf9ce7be2c20",
+  "compactSha256": "a2d021609d66d7dc8a2f2b3d75c2a615fe76d9b32ea5eb1b652e962d306cb06a",
+  "outputSha256": "bbf99e4d3ce2c4d192be44ac0d42d7dc1348c22c4b20492f91c6b92ea6654b74",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:29:28.352Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:30:29.862Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "杂多",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "周树人",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "剽",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "悲愴",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "蔫儿",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "傍",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "浪子回头金不换",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "同母异父",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "同母异父 is a conventional compact kinship descriptor with a stable meaning, referring to siblings with the same mother and different fathers. It is a usable headword.",
+  "status": "reject"
+}

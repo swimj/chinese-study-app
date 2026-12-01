@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0392",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "7445b34d4d7af6e19c171298633eb23c6b37b11f427ad8ec60795b4bb1565829",
+  "compactSha256": "4f24428ba3db9d207943084f6bb24203f2d46e49fc18215a494cbf7b5e64ad95",
+  "outputSha256": "a694120762cc9d06da0de7f21f762bf80d66fc59410b7e5b2f3ace2d21fd3057",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:19:17.432Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:19:54.674Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "绯胸鹦鹉",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "谈虎色变",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "干妈",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "好氣",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "歷代志下",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "峻嶺",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "梅里斯达斡尔族区",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "真象",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Read all displayed samples. Defensible names, terms, and everyday vocabulary remain selectable. Unfinished or raw strings receive appropriate exclusions.",
+  "status": "accept"
+}

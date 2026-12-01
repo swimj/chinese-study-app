@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "id": "0480",
+  "attempt": 2,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e77dd3630515c3f63ee0ce61e2c1a71d60be1259712712393cb4077356b8264c",
+  "compactSha256": "dcb59520023df3eb68f7b1087e56ccd24bb702dd4e64248e9bd125179c8ba17d",
+  "outputSha256": "5028f779cff3d2274dc2038feaa794b01c3ca2cee06e948d02cbc2cccd263295",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:32:33.107Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:33:09.319Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "一点一滴",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "啞鈴",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "地速",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "好險",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "寶葫蘆的秘密",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "預覽",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "冤冤相报何时了",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "奧布里",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "女傑",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "玉米粒",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "專輯",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "深层政府",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "默寫",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "戎車",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "子細",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    }
+  ],
+  "disposition": "Checked the fresh random and risk samples and past failures. Earlier revisions address their flagged forms, and no reader-impacting boundary or priority issue warrants a reread.",
+  "status": "accept"
+}

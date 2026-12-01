@@ -1,0 +1,58 @@
+{
+  "group": "p0033",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:06:17.274Z",
+  "inputSha256": "980bd9d2e1522a6d256e68369e9b9550a6e9e67f5d988940d2023eb37361f4db",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "3028cfb0db4c185422a25da7f50dfb51bbb35eaa551300e1456d72f5a2757714",
+  "outputSha256": "8c8318ad32e9502af03831acf8a733723fe6f1ce2cede7d36eba73dfe8703bea",
+  "sample": [
+    {
+      "form": "字號",
+      "priority": "high",
+      "shard": "0033"
+    },
+    {
+      "form": "拍賣",
+      "priority": "high",
+      "shard": "0035"
+    },
+    {
+      "form": "年級",
+      "priority": "high",
+      "shard": "0034"
+    },
+    {
+      "form": "發給",
+      "priority": "high",
+      "shard": "0035"
+    },
+    {
+      "form": "请客",
+      "priority": "high",
+      "shard": "0035"
+    },
+    {
+      "form": "詭異",
+      "priority": "normal",
+      "shard": "0034"
+    },
+    {
+      "form": "种种",
+      "priority": "high",
+      "shard": "0033"
+    },
+    {
+      "form": "刷頭",
+      "priority": "low",
+      "shard": "0034"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:07:21.774Z",
+  "disposition": "Reviewed the sampled high, normal and low priorities. Core words such as 說, 班 and 再見 now separate from narrower names, objects and regional vocabulary.",
+  "status": "accept"
+}

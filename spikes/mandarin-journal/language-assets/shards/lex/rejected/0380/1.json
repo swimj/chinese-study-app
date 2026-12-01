@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0380",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "bb6184f75fec0a6fd6767409771660500c67b9b963a9a146504e5fd55d2798fc",
+  "compactSha256": "7e3f2f1e93e3e7b687af34d97799b0a6d4a21d61fa1cb4d955cc0e6224e93b45",
+  "outputSha256": "af4d44f1b5188fb6a43557fbb83999beddff7885cd742f164d4e215b94148cf1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:16:56.291Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:19:05.830Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "預示",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "進行性失語",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "習以成俗",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "撒拉語",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "振興",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "楊玉環",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "不扩散核武器条约",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "龜殼花",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "龜殼花 is the widespread Taiwan Mandarin common name for the snake species Protobothrops mucrosquamatus. The exact form is established and useful in its region. Include at suitable regional or specialist priority and reread comparable terms.",
+  "status": "reject"
+}

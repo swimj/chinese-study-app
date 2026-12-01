@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": "0632",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "7363f33379b0b1c427e9d965ad7e8b8c8c396684a741f0029c8c62d73eb753ad",
+  "compactSha256": "ea68eb8c7065816dcf7498965eb91e36d96d237c06646873934abe8544f46802",
+  "outputSha256": "784a10276914e7d841c6b676a9e1b46e0056232344813be51eb2e98a48473687",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:42:05.047Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:44:12.842Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "核磁共振",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "稚气未脱",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "罗盘座",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "不尽然",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "祝賀詞",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "扣屎盆子",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "巧婦難為無米之炊",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "非自然",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "身體是革命的本錢",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    }
+  ],
+  "disposition": "Traditional counterpart to the reviewed full slogan 身体是革命的本钱 in 0013. The complete subject-predicate sentence has multiple lexical boundaries.",
+  "status": "revoked",
+  "previousDisposition": "The samples support the ordinary units and their boundaries, including restored 洗头. Other differences stay within routine handling of register, variants, and specialist terms.",
+  "revokedBy": "Codex coordinator (GPT-6)"
+}

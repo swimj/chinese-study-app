@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0234",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "4d777bee7a77841df67bebb41f8dfa7b604f2d940f6736cf93224c8e58451ea5",
+  "compactSha256": "af57ae1bf9011d35977b9b5be1446f7b53bcb05149f908087f2dad6f9fc492ea",
+  "outputSha256": "b87f3c95acd8189ccd98a520a5f8f01fc45267bfd377a833cf63f02f61d368db",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:06:15.936Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:09:19.635Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "站點",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "多重性",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "背山臨水",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "枣泥",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "變分原理",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "榛雞",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "卧龙大熊猫保护区",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "具體問題",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read every current spot check and failed form from prior attempts, including within-A priorities since 0225. Corrected cases and sampled lexical boundaries are defensible.",
+  "status": "accept"
+}

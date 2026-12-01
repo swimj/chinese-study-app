@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0622",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "362e6716d72875abd6c695da5875647ed367afa09d8d25d938adf8bd4a393b61",
+  "compactSha256": "608e08fab0264dbe2c3068d3b25cc1380e7eed501a4928901e1b26defddb8156",
+  "outputSha256": "88bf7e1fb6df4e0a8bfce68626182dc2ef74dc73e1be06193e5df127f73660f1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:40:29.560Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:40:40.158Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "電阻",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "麻疯",
+      "band": "B",
+      "priority": "low",
+      "reasonCode": "general"
+    },
+    {
+      "form": "国际和平基金会",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "帕爾瓦蒂",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "二哈",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "灰岩残丘",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "好心當成驢肝肺",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "圓形木材",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Sampled units and exclusions preserve ordinary lookup boundaries. Disagreements about less common names, variants, and sayings do not warrant revisions.",
+  "status": "accept"
+}

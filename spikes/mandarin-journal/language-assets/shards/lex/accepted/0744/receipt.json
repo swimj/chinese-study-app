@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0744",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d45ce87503c5136bb543f0e4d7c0db23c03d1c1125fc7a276f6584f7d39ff674",
+  "compactSha256": "fd2e4a0a1ba5903e54e6f0b36c678fdba3934df43115e23aa8c7f32add5cbde4",
+  "outputSha256": "1e67b6a133c0b778ab7d1370552619a299daafcb2c316262d363e9bd0ba2ed28",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:49:32.732Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:49:42.105Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "户枢不蠹",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "共識",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "荆棘载途",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "舌尖后音",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "卸除",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "广东外语外贸大学",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "貨問三家不吃虧",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "雙臂抱胸",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Sampled inclusions and boundaries are defensible. The residual differences concern contextual priority or uncommon spellings.",
+  "status": "accept"
+}

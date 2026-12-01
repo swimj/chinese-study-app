@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0161",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "63ee3cbcd1bd61f2da7c9d0e2298ffefd6769387e85a20bdae66b5fae77bf50f",
+  "compactSha256": "8ae06e0362a70beba0cdef4ee90ffa5b3164813ea85b2e9e52851375ae1e730c",
+  "outputSha256": "ef9902d85d062e5985f29c6f37fde42c81651b3f1b98ab47735bdffd21466b17",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:57:42.696Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T18:58:11.325Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "得荣县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "待價而沽",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "柯式印刷",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "永安市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "按",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "歇氣",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "人類免疫缺陷病毒",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "麦提莎",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Spot checks preserve common and specialist terms and flag the open predicate 道德敗壞, obscure 麦提莎 and doubtful variants.",
+  "status": "accept"
+}

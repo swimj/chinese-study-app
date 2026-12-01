@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0442",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "262e7afeeffe642e144bbb364d40da95560eba75e8cc0b2dbeaa08721ebba7fb",
+  "compactSha256": "8f4f62a6dd8f0fbaf64eba1adc6c62675c614dacc95c0e39979b1309abe523a4",
+  "outputSha256": "44d7197207684e099efba3b680b33564546b77a5558c98c34ef3241c6f2ba2d1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:21:50.850Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:23:09.962Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "本内特",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "应用文",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "遺蛻",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "細碎",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "干係",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "学识",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "恒生中资企业指数",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "八度",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "八度 has a conventional noun meaning octave, independently useful as familiar music vocabulary. Retain it despite the compositional reading of eight degrees.",
+  "status": "reject"
+}

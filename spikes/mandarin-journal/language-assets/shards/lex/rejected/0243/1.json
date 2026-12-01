@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0243",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "84956ff14d35d93e76e3ebfecb245e0e7f7e4d0cddafd3dd0d52fbb29fdf18cd",
+  "compactSha256": "be8d5c2e452c744dffb53ed3bc2a27ddc8bb6099e304f9636a1b9f2dd76ab427",
+  "outputSha256": "a9d51730ccb5cc868e2fec1d60083f42ab248ff7da4bdc332acb3f8c0f3d2ce1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:07:47.482Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:09:21.275Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "重者",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "蒸汽",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "常态编班",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "許親",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "幫會",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "珠崖",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "上海浦东发展银行",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "奧西娜斯",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "重者 is ordinary 重 plus the productive nominalizer 者 and the meaning stays open to whatever adjective or condition applies. Ah overjoins the phrase.",
+  "status": "reject"
+}

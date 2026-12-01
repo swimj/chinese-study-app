@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0031",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "385741a51e7ea0559f155efa5afbe5510a60f75d806d6720ce161023eca0c13e",
+  "compactSha256": "552b471aff01b48048ed586d52fb32201efc8e4416bed231e2c43dcbdc82e835",
+  "outputSha256": "4a88ee3c5204997dad3fb595938c71f6f68403087623bb3e43ff31aaaeac6fb1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:47:45.023Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:08.572Z",
+  "sample": [
+    {
+      "form": "对空射击",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "匪徒集團",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "保险",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "群龍無首",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "下沉",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "酂",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "杀人不过头点地",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "取银",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "匪徒集團 combines an open modifier and a group noun. Re-read other compositional strings.",
+  "status": "reject"
+}

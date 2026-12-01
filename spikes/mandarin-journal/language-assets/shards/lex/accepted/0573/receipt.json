@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0573",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "4c236501bcc47a9b91804fe087e08108441cb73f1761b5cd42b9efc8b684686d",
+  "compactSha256": "a4ec4b999791081fdc4c91a2ec2d251430be57f520367e7e59f868f8b56241ff",
+  "outputSha256": "06cb3909d3423c81d6fc3c9c3f653b801dca234e96694ff07640377ee70742e6",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:32:36.415Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:34:25.392Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "蝇营狗苟",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "氣旋",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "鹜",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "板滯",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "拿鐵咖啡",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "苯丙胺",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "千里达及托巴哥",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "坷",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "The sampled everyday and domain headwords are defensible, and exclusions concern productive spans, fragments, or less certain variants rather than missing foundational vocabulary.",
+  "status": "accept"
+}

@@ -1,0 +1,58 @@
+{
+  "group": "p0077",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:06:59.526Z",
+  "inputSha256": "77982269f6e6e96413e79f04ec9abfce056aedef785dd57adffd109d1dbc49f7",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "eb68f593a2ccc35f2b305180bb8763ef7a8f576c5170622ef5b16412208f6fe0",
+  "outputSha256": "cda6e8199a264a460ffb5d274a9b0f38544aab82534aeae0f7a1da1edafa815b",
+  "sample": [
+    {
+      "form": "招商",
+      "priority": "normal",
+      "shard": "0080"
+    },
+    {
+      "form": "不治",
+      "priority": "normal",
+      "shard": "0080"
+    },
+    {
+      "form": "拔掉",
+      "priority": "high",
+      "shard": "0079"
+    },
+    {
+      "form": "羊毛衫",
+      "priority": "normal",
+      "shard": "0078"
+    },
+    {
+      "form": "瑜伽",
+      "priority": "normal",
+      "shard": "0080"
+    },
+    {
+      "form": "再見",
+      "priority": "high",
+      "shard": "0078"
+    },
+    {
+      "form": "补足",
+      "priority": "high",
+      "shard": "0079"
+    },
+    {
+      "form": "泡饃",
+      "priority": "low",
+      "shard": "0079"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:07:22.484Z",
+  "disposition": "Reviewed the sampled high, normal and low priorities. Core words such as 說, 班 and 再見 now separate from narrower names, objects and regional vocabulary.",
+  "status": "accept"
+}

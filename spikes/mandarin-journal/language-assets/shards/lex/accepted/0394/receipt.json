@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0394",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ef6e92f88e343e6a74b9d090c29493170878164803320d1846b7e59707d7eb1d",
+  "compactSha256": "59c5a5d73514d6f0c23c107fd9c4baaea1bc1b310fc7d5f13915a72a97866ce7",
+  "outputSha256": "c20ab79f6a427a946f358f34085453e53fed13005beb7a72f46f3653900a1c87",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:19:38.291Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:19:54.735Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "夜飯",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "交",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "小河",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "領鵂鶹",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "军妓",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "電吹風",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "創傷後壓力症候群",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "李会昌",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Read all displayed samples. Defensible names, terms, and everyday vocabulary remain selectable. Unfinished or raw strings receive appropriate exclusions.",
+  "status": "accept"
+}

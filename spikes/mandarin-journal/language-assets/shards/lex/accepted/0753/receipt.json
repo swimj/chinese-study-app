@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0753",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "7332d467c963d16b2344b4ef045bf63d04a7eba2e9184eed95e8b8a73ad5f477",
+  "compactSha256": "76e5e04312ad0a1656ff0f8e1a65d101e8a04c0266f5b0c7e6d22bc8afb2e967",
+  "outputSha256": "a344ccd41356efde22dd818a433a5b02d173df3e132f82b5b91908e64e71c576",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:48:59.672Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:49:57.503Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "筒子米糕",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "英汉",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "寻欢作乐",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "话里套话",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "丹藥",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "面授機宜",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "澳大利亞首都特區",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "崔明慧",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Inspected every random and risk sample. No reader-impacting boundary error, everyday omission or systematic material error warrants a reread.",
+  "status": "accept"
+}

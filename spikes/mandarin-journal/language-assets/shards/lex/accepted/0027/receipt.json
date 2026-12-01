@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0027",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "3614fea7eff0e9c28eccd59af48bf4e58d0d6cbf22048d676dee0cfd26efe9e5",
+  "compactSha256": "9783d2374c09ea0ea3a46731a0f6fd6de3c6f5f4aa9e210888bde90e007f529f",
+  "outputSha256": "d4c2715fcc3e98af2518f038bbb5788aab64ba0bf94d4501284a066e870123f4",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:47:07.040Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.680Z",
+  "sample": [
+    {
+      "form": "针箍",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "利川",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "青山",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "克什米尔",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "蓝本",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "尼泊爾鷦鶥",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "天祝藏族自治縣",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "那還用説",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "鹅卵石, 蓝本 and the geographical names have defensible boundaries. The open question is withheld.",
+  "status": "accept"
+}

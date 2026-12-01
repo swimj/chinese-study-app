@@ -1,0 +1,24 @@
+{
+  "id": "batch-0029",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:18:00.668Z",
+  "inputSha256": "c4cbc1cbd29d230e6fede2e1b7b29341a073afbde560238cfaa00f31ba0f8533",
+  "outputSha256": "cf4f90836f13df3cdc6112d32648679e3bfaadc7c48b9a85299175df45182d65",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 47,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:18:58.611Z",
+  "sampleKeys": [
+    "G022b6740c04e1145dd5f6e1c",
+    "G016f03ae5b50a0e142215736"
+  ],
+  "disposition": "Verified older euphemistic use of 淨手 and the movement, market and upheaval senses of 震蕩.",
+  "status": "cache"
+}

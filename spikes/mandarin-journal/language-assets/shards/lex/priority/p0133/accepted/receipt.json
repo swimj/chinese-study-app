@@ -1,0 +1,58 @@
+{
+  "group": "p0133",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:08:41.269Z",
+  "inputSha256": "2e09aeed614b0a17177ac3a8af0519356c498594cbd10ce6b0f19102d08a02cf",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "db05ba0265d5813a1a27937e1189a37185402fd0f021978cdb5e20f17bdcc5be",
+  "outputSha256": "fae984aa546a3efc3d711f36efd3c589ff99cb21f5436c99aff8176ab8a2c99a",
+  "sample": [
+    {
+      "form": "不忍",
+      "priority": "high",
+      "shard": "0135"
+    },
+    {
+      "form": "肉類",
+      "priority": "high",
+      "shard": "0136"
+    },
+    {
+      "form": "一说",
+      "priority": "high",
+      "shard": "0136"
+    },
+    {
+      "form": "大舌頭",
+      "priority": "normal",
+      "shard": "0135"
+    },
+    {
+      "form": "邓",
+      "priority": "normal",
+      "shard": "0133"
+    },
+    {
+      "form": "戒指",
+      "priority": "high",
+      "shard": "0134"
+    },
+    {
+      "form": "疗法",
+      "priority": "high",
+      "shard": "0133"
+    },
+    {
+      "form": "納豆",
+      "priority": "low",
+      "shard": "0136"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:09:07.018Z",
+  "disposition": "Reviewed relative usefulness in the sampled high-frequency, regional and situational examples.",
+  "status": "accept"
+}

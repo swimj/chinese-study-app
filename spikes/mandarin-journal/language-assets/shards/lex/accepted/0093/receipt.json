@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0093",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "644b81ad54d2076de78076d74f417649b2672368c3445edc978e1cc08e933125",
+  "compactSha256": "306ff697703db67992bb817641f4eb3b5e4b673a4c72cee3246ef822da322f62",
+  "outputSha256": "85974b9724b9e1fd6da74e4dff30d9b4d62c8f00cf6ffd7a2be8508abe00ba63",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:56:33.540Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:57:57.071Z",
+  "sample": [
+    {
+      "form": "畏缩不前",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "华语",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "曾孙女",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "冰鎬",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "褫奪",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "合輯",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "包子有肉不在褶上",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "告誦",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Inspected lexical units, X exclusions and banding in both scripts. Revised samples restore 裏 and exclude the reported open phrases where applicable.",
+  "status": "accept"
+}

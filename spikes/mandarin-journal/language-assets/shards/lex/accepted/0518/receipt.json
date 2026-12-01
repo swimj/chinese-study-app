@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0518",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e5e9217477d0f289cca562e28c9d6b6abdb14a96b022a09ac4679b96706643dc",
+  "compactSha256": "e4cf7fcb86d8c27130e90f55c56cb34cb7f4c051c0d99125a1d7531fcb70d544",
+  "outputSha256": "fed8d433ae27c7cc7b5d1a0f481a42b031626153b831903b9525d685d9c9acdd",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:35:33.275Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:37:01.103Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "溫良恭儉",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "持久戰",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "勒",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "防患未萌",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "靖國神社",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "騶從",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "化隆回族自治縣",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "顯赫人物",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed the random and risk samples and prior failures. Both sleep/nap revisions preserve the open verb-object boundary. Other sampled distinctions meet the gate.",
+  "status": "accept"
+}

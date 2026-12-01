@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0412",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "1a486a39851ed870883b9dd0d3d053577240896b543a9793f9fea427825ccc08",
+  "compactSha256": "5f5b54ee0b98bce71417d806489fc6e238b17e89f1d7727d71c681d182c91e41",
+  "outputSha256": "981e7d779f8d1f8ee5f9c1eda32c8b7c1ca949e76dc481ab581f059de666ecf8",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:22:57.432Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:26:27.085Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "偽幣",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "即时通讯",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "吳哥城",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "鸿门宴",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "柘丝",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "第三地",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "數據鏈路連接標識",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "援助交际",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "援助交际 is a conventional Japanese-origin term for compensated dating and has a stable standalone meaning in Chinese reporting on the subject. Retain in C.",
+  "status": "reject"
+}

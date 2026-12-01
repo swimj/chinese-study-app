@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0037",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "95991a3ce40b7984b75c69206d008f5e59819e6a930ef273f42cde257bcedcb1",
+  "compactSha256": "7d791b5f8b2b33c16aede6ad9308b2dfa2a3b155b08a3430ac126f352a6e7bf0",
+  "outputSha256": "835a603e1f64340ff9c33cba40f2aaa849e52c9b91c6b5d2ab70aff6401c82e5",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:40.302Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:10.195Z",
+  "sample": [
+    {
+      "form": "乌龙球",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "架構師",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "连击",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "宋襄公",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "嬰兒床",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "酒杯",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "羊肚子毛巾",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "秘密活動",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "The sports term, baby furniture and glass are lexical. 秘密活動 is appropriately held.",
+  "status": "accept"
+}

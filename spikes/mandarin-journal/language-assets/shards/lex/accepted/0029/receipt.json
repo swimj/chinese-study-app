@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0029",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "864972a4e2bdc39bfee9646c7348bd55e0d2a75c3b22e8fcdf1982b801b82621",
+  "compactSha256": "360173f274fb5a6cd4df0b720e5ac487ddc5a5a37b6f01a7280973087d2301ac",
+  "outputSha256": "ca59efb5ffcec8d6e9520542843b65d8cb06bbf84639e991c3d309ba629ddeac",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:47:24.813Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.808Z",
+  "sample": [
+    {
+      "form": "优步",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "屠宰場",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "特种部队",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "藥物",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "中醫",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "冰上運動",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "克里斯蒂娃",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "冗數",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Platform name, slaughterhouse, medicines and transliterated name are plausible units.",
+  "status": "accept"
+}

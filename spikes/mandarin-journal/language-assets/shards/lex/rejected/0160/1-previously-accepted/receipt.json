@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0160",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d22a3f194327ff9dbbd9329d7eaaf5588734a720b07c50f3aa89eb88415ba3d1",
+  "compactSha256": "ab8b9bc05562d2884a952222714e6f2f39bb87c85e8fbc051815571c2e87b4e5",
+  "outputSha256": "2fa7a7e6229a89216f0bb1960ec953799cf3b195f86f291fb499e86e290d6494",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:57:34.535Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T18:58:11.260Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "駠",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "鰆魚",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "斑腰燕",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "细目",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "索菲亚",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "饔",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "黃酮類化合物",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "道德敗壞",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Spot checks preserve common and specialist terms and flag the open predicate 道德敗壞, obscure 麦提莎 and doubtful variants.",
+  "status": "accept"
+}

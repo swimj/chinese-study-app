@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0066",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "8ed43bd5e6faacea736994aa5692d54f064e9d5e6341857c35ae06fdcb3d7f87",
+  "compactSha256": "4849539cd931479b4619cf81f407652bb4e07ba55082e205fdbe50a344efae65",
+  "outputSha256": "6cf39e389cc04087deb022665c96b58bfbe080bb1c6cc959d45bcabf06fd4460",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:52:55.117Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:34.017Z",
+  "sample": [
+    {
+      "form": "摊事儿",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "三度",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "號令",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "半履帶車",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "恶",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "骁将",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "亚太经济合作组织",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "亽",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "三度 is usually an open number + unit or number of times. A musical interval use does not justify treating it as an everyday longest match.",
+  "status": "reject"
+}

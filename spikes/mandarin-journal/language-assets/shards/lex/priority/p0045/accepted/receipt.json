@@ -1,0 +1,58 @@
+{
+  "group": "p0045",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:06:17.275Z",
+  "inputSha256": "b0e385c537cda0ccc34149898edebe601072ff87bdc9cab9d7f25e54200e2678",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "2aa9e0e1767584e2884542407fbdef7fc85d8cdbf4e2de6cc4823618ccac5e9f",
+  "outputSha256": "70d386c84f8e45dbed3d6f73cfd77abc8fbe1788059d26c212a044405d2dd87e",
+  "sample": [
+    {
+      "form": "出品",
+      "priority": "high",
+      "shard": "0047"
+    },
+    {
+      "form": "对头",
+      "priority": "high",
+      "shard": "0048"
+    },
+    {
+      "form": "但願",
+      "priority": "high",
+      "shard": "0048"
+    },
+    {
+      "form": "扑克",
+      "priority": "normal",
+      "shard": "0048"
+    },
+    {
+      "form": "网络红人",
+      "priority": "normal",
+      "shard": "0048"
+    },
+    {
+      "form": "活該",
+      "priority": "high",
+      "shard": "0046"
+    },
+    {
+      "form": "岁月",
+      "priority": "high",
+      "shard": "0046"
+    },
+    {
+      "form": "堂姊妹",
+      "priority": "low",
+      "shard": "0046"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:07:21.968Z",
+  "disposition": "Reviewed the sampled high, normal and low priorities. Core words such as 說, 班 and 再見 now separate from narrower names, objects and regional vocabulary.",
+  "status": "accept"
+}

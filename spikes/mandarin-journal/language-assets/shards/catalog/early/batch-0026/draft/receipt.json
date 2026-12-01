@@ -1,0 +1,24 @@
+{
+  "id": "batch-0026",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:15:50.351Z",
+  "inputSha256": "4df240a3503a01d6086a6577a645890f2157da4ef78c5e1e98a0a4d8b456bcc3",
+  "outputSha256": "c45b86896d30a37107f9d57858ade9944697ce8d60aca34378543135dbbfb813",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 48,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:17:15.949Z",
+  "sampleKeys": [
+    "G1e37369f68626858716a328f",
+    "G192487f2cdda331fd4c9d925"
+  ],
+  "disposition": "Verified the friend noun and independent uses of 集 as a verb, collection, episode and market.",
+  "status": "cache"
+}

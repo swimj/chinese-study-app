@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0014",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e9b12a4d87b245c2a40e748c51e3418254ca9d41e4de62b34d92b9a3f29d0f8f",
+  "compactSha256": "760040b9fc1ab6ebbf1d62b48a642a23a62f328fce1513377df68ad2a1370ccc",
+  "outputSha256": "a8e34bb3c1f653e3eec40deff2605c55583b27403ba5cf8d84148d6d13710d4e",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:48:26.557Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:50:09.358Z",
+  "sample": [
+    {
+      "form": "堂倌",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "无牵无挂",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "蓴鱸之思",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "疑团",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "記掛",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "月嫂",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "维基媒体基金会",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "窈",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "The idiom and occupation are units. The foundation has an established name.",
+  "status": "accept"
+}

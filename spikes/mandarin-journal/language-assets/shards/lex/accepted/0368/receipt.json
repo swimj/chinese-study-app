@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0368",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "b43b82eed952460fa28e7208e48e30cdb18af8b3a8a1e4063e76b72e9c2ed65b",
+  "compactSha256": "991085740899e2fd53aa5c2339120d17792e1a0483b635cf782bd318c243e497",
+  "outputSha256": "6b730c402425120df78c7bc90abf9d068c8c7f3be0314eb9d7cbc794b6939808",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:14:41.601Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:15:09.270Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "發揚踔厲",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "落網",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "惟恐",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "看门",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "莫不是",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "东光县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "麻阳苗族自治县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "面带",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Inspected all prior and fresh samples. The schedule term and earlier everyday name and relationship priorities are corrected. New samples use narrower grades for subject labels and exclude doubtful variants and open clauses.",
+  "status": "accept"
+}

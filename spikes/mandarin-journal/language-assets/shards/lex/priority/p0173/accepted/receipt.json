@@ -1,0 +1,58 @@
+{
+  "group": "p0173",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:09:36.735Z",
+  "inputSha256": "5bb00658de555e1703783031c93c040afac34e444ae24a25a942cfe8c6506fa9",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "0c33843cb8f38b8da28b8254c8a033253c81714c8010c891f11e884d99eb1ae4",
+  "outputSha256": "d91838e8da777089cfad940fd74fb2b04f21b90d70f434853b950d7f0b57fd0a",
+  "sample": [
+    {
+      "form": "有福",
+      "priority": "high",
+      "shard": "0175"
+    },
+    {
+      "form": "姻缘",
+      "priority": "normal",
+      "shard": "0173"
+    },
+    {
+      "form": "眼睛",
+      "priority": "high",
+      "shard": "0173"
+    },
+    {
+      "form": "意式奶凍",
+      "priority": "low",
+      "shard": "0176"
+    },
+    {
+      "form": "四下裡",
+      "priority": "high",
+      "shard": "0174"
+    },
+    {
+      "form": "打烊",
+      "priority": "high",
+      "shard": "0174"
+    },
+    {
+      "form": "呼唤",
+      "priority": "high",
+      "shard": "0176"
+    },
+    {
+      "form": "魚鷹",
+      "priority": "low",
+      "shard": "0176"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:10:29.558Z",
+  "disposition": "Reviewed the sampled core words, common actions and lower-frequency domain or regional vocabulary in both scripts.",
+  "status": "accept"
+}

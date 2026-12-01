@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0443",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "36e73e73d3eef86370c48c3fe9fe55bb3dc70a1c9ea01735010d448c02a2a067",
+  "compactSha256": "1a06f2733b055dbf0deecf2900041b27fc9fb6e08257f25f11963cfd0f23a852",
+  "outputSha256": "90e7924fbcb0b6ebd26668e22383037e0c4f01a2925190aeab167823e477a3ec",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:22:00.642Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:23:09.449Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "发动",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "講",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "终产物",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "旋涡状",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "自身利益",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "不正之風",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "古爾班通古特沙漠",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "说曹操曹操就到",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read every sampled entry and failed forms on retries. The retained forms have defensible lexical uses and exclusions in the sample are plausible.",
+  "status": "accept"
+}

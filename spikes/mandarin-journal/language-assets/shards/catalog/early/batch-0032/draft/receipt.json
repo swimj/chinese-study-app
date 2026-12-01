@@ -1,0 +1,24 @@
+{
+  "id": "batch-0032",
+  "attempt": 2,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:22:23.467Z",
+  "inputSha256": "e6521412f61e799e57cae27a56e46a62551c582de9c3b8068bf5e35fe2cef094",
+  "outputSha256": "68e29dbf9659ff586464d8830c7723876fba9bfefb6a38767f0791f99c170db3",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 52,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:22:37.388Z",
+  "sampleKeys": [
+    "G05cffb9f27e89884f9d091ba",
+    "G058f3c993862f75760c800af"
+  ],
+  "disposition": "The revised 來 card identifies a numbered-reason marker. Its directional and repeated-pattern glosses describe the contribution of the marked character.",
+  "status": "cache"
+}

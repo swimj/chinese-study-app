@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0025",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "869284f3461b850212c0d2ab9059c9c57e4141c0a94dae2a5e944f79ad4f1fcd",
+  "compactSha256": "5d4926d8a1524be915f069864d16d96701376a34245bfc6d0a68344e4fe62fa5",
+  "outputSha256": "9a0180608d01494e630a3dc264cc4bd4754403a7d68292c2273165327acf7305",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:46:45.181Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:47:51.244Z",
+  "sample": [
+    {
+      "form": "黃滔",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "二百方针",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "陸地",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "收敛序列",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "暗察明訪",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "點播",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "話到嘴邊留三分",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "墻",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Sample passes. 陸地 and 點播 are ordinary units, the technical term has clear edges, and the withheld phrase is conservative.",
+  "status": "accept"
+}

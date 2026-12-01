@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0436",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "aa7fdb1dc283a27b247da3c563e3b441c007bac0ae8277fbd9b03696168378a4",
+  "compactSha256": "4e7a2b93fc1cda1751cb8dc86d856f8e0bfc71ec0ecd740abdd176c52e97eb05",
+  "outputSha256": "dfe71ab3ae7c4709951738858736d3dd7bc16daba8dc059e5c358ae99ee0af27",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:20:37.612Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:23:09.122Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "漢密爾頓",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "称得上",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "小写字母",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "地區",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "單鍵",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "豪萨语",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "男人膝下有黄金",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "特殊關係",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read every sampled entry and failed forms on retries. The retained forms have defensible lexical uses and exclusions in the sample are plausible.",
+  "status": "accept"
+}

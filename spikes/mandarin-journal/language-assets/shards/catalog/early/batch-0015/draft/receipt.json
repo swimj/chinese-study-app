@@ -1,0 +1,24 @@
+{
+  "id": "batch-0015",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:00:56.834Z",
+  "inputSha256": "8d09190bdbfa76510477376bb84afc55c18b4ab21ff6f32b76ce0bbe231035bb",
+  "outputSha256": "d27bc7a91f030bbd090d86cd448280532e0ed1fbc06a7e4a684c3fdbe7f4a7a5",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 48,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:03:30.871Z",
+  "sampleKeys": [
+    "G0c0b7f3498499936439e7203",
+    "G1335fc7b996d7ebfd33730a9"
+  ],
+  "disposition": "Verified 声称 and the limited independent particle and spoken digit readings of 么.",
+  "status": "cache"
+}

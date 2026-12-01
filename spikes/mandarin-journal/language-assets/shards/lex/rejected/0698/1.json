@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0698",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "c9850571ba3e301170329848c585ac656664281ccdc1327618a1f289aaabd2cb",
+  "compactSha256": "fb51ccd4f30324079a469773ea91e97bb89b205c10b45beed95330c0993dd813",
+  "outputSha256": "da763fe9ff855ccab5be15223d8fdfcd29c3323c02d0359b147e585d92cb18a5",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:46:49.601Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:48:21.506Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "攪混",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "订金",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "陶宗仪",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "阿尔法",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "滴蜡",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "口头禅",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "圆口纲脊椎动物",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "秋後算帳",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "秋後算帳 is a familiar fixed idiom in this exact traditional spelling, including Taiwan usage. Its figurative sense of waiting to settle scores calls for a lexical grade.",
+  "status": "reject"
+}

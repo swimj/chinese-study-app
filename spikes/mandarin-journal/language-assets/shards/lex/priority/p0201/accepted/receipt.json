@@ -1,0 +1,58 @@
+{
+  "group": "p0201",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:10:46.787Z",
+  "inputSha256": "dbc22f7e7caac0b82651d4ca5a007ee8eca3a418eec0f601a9484eaead1646d9",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "9ccc2be1578196d6b770229d8644825872b1bbdb9236ce3bee10d730a7de88f0",
+  "outputSha256": "4946fe3de6c29098ca7b49f07dd6c0a53a71483cd5e59bf82b4da9a7b1ad6178",
+  "sample": [
+    {
+      "form": "费神",
+      "priority": "high",
+      "shard": "0204"
+    },
+    {
+      "form": "跑遍",
+      "priority": "high",
+      "shard": "0203"
+    },
+    {
+      "form": "自焚",
+      "priority": "normal",
+      "shard": "0202"
+    },
+    {
+      "form": "貌",
+      "priority": "high",
+      "shard": "0202"
+    },
+    {
+      "form": "国货",
+      "priority": "high",
+      "shard": "0202"
+    },
+    {
+      "form": "影像會議",
+      "priority": "normal",
+      "shard": "0204"
+    },
+    {
+      "form": "市场",
+      "priority": "high",
+      "shard": "0204"
+    },
+    {
+      "form": "葡萄语",
+      "priority": "low",
+      "shard": "0204"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:16:33.569Z",
+  "disposition": "Reviewed the sampled everyday, narrower and regional priorities. The grades distinguish usable foundational and situational vocabulary.",
+  "status": "accept"
+}

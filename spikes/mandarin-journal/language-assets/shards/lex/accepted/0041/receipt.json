@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0041",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0bed72fa3dbe7dc2ebb5b4e70b80a55449b2c11ca914d893e5695b0a98a44263",
+  "compactSha256": "e44964c6f020d5f07206ee842a87f363fc6727db501bb98530f739f4bc52110c",
+  "outputSha256": "c513ea23534052d51eb528ca7d77ad9ddc053cd24b058447a504bfa21e715cb9",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:49:16.859Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:51:18.152Z",
+  "sample": [
+    {
+      "form": "老人",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "强迫性性行为",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "奖章",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "聲名",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "零担",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "棕臀噪鶥",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "好漢不提當年勇",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "散话",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Coordinator inspected all eight recorded samples. Accepted lexical words, fixed idioms and identifiable names have plausible edges; specific/obscure names may differ by one relevance band.",
+  "status": "accept"
+}

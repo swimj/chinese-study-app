@@ -1,0 +1,58 @@
+{
+  "group": "p0205",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:10:46.788Z",
+  "inputSha256": "5f34420911f3c235e07442d7c377c7e733c73114abd335aaf8078a1842df3984",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "c90f6589c578146504651b07cbc75418215d3d5c0ed406957169ec9b11e1dd85",
+  "outputSha256": "13f17ea8d46368cbd49f9af4512a44057a1125127199857008be34d343783f09",
+  "sample": [
+    {
+      "form": "火车票",
+      "priority": "high",
+      "shard": "0205"
+    },
+    {
+      "form": "亿万富豪",
+      "priority": "normal",
+      "shard": "0208"
+    },
+    {
+      "form": "通風",
+      "priority": "high",
+      "shard": "0207"
+    },
+    {
+      "form": "动土",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "背靠背",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "泻药",
+      "priority": "normal",
+      "shard": "0205"
+    },
+    {
+      "form": "入围",
+      "priority": "high",
+      "shard": "0206"
+    },
+    {
+      "form": "长照",
+      "priority": "low",
+      "shard": "0208"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:16:33.635Z",
+  "disposition": "The source A keys changed after a lex reread.",
+  "status": "superseded"
+}

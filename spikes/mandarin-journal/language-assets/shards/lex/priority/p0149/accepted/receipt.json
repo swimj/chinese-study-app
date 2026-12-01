@@ -1,0 +1,58 @@
+{
+  "group": "p0149",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:09:10.675Z",
+  "inputSha256": "2622ecfb323b88e3710e891d0d1c3d92a9cda4f65e479e5cabac19c913cb320b",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "b978ff927bbae23ce693e1bf130fbbf104fedb2e47413558f22bb8441e7f9ea5",
+  "outputSha256": "ea34596cd5be2a4595dde05ac95bcb000fb5f553d1d792321a0dde126ab35f75",
+  "sample": [
+    {
+      "form": "叠",
+      "priority": "high",
+      "shard": "0151"
+    },
+    {
+      "form": "解暑",
+      "priority": "normal",
+      "shard": "0151"
+    },
+    {
+      "form": "傾倒",
+      "priority": "high",
+      "shard": "0149"
+    },
+    {
+      "form": "表明",
+      "priority": "high",
+      "shard": "0151"
+    },
+    {
+      "form": "春季",
+      "priority": "high",
+      "shard": "0152"
+    },
+    {
+      "form": "取缔",
+      "priority": "high",
+      "shard": "0149"
+    },
+    {
+      "form": "亲临",
+      "priority": "high",
+      "shard": "0151"
+    },
+    {
+      "form": "希腊语",
+      "priority": "low",
+      "shard": "0149"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:09:39.874Z",
+  "disposition": "Reviewed relative usefulness and frequency in each sample, including regional and narrower terms.",
+  "status": "accept"
+}

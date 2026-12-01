@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0313",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "73705f20d9cfeb0dec28bb671d6bbdd07e241f5daf036362572860144746cdee",
+  "compactSha256": "50c14112c224b7019d4a401a050c4cd4cd6fad5b7ccc33962938f32c55154b12",
+  "outputSha256": "7fd6c59d146b3813fe7610cf1eacd4df29ae3b99b1f4763ee22c1eb6e8f874c1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:04:07.899Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:05:07.133Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "鬵",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "喊住",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "巨乳",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "車手",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "緯紗",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "野雞大學",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "最大似然估計",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "落于下风",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Verified the revised prior samples and the new samples. Everyday priorities distinguish items including 胆大, 考勤, 喊住, and 蒜苗. Rechecked productive boundaries and exact alternate spelling 胡涂.",
+  "status": "accept"
+}

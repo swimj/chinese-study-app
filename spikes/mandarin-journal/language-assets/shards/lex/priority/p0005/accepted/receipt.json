@@ -1,0 +1,58 @@
+{
+  "group": "p0005",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:05:37.807Z",
+  "inputSha256": "edb1453bd4f02510b8464e71027baa6a9b0c5e98d09772553ea7d6cb4fdf9092",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "cbd970f4db255436a71a9ea32698560421c2311b8dccd12602a0a3292c7609f4",
+  "outputSha256": "3bd77d9fcd74489764c0df9fe53482e3a5952a87c1c30de26eb7fb01d147cf46",
+  "sample": [
+    {
+      "form": "远程",
+      "priority": "high",
+      "shard": "0006"
+    },
+    {
+      "form": "麵食",
+      "priority": "normal",
+      "shard": "0006"
+    },
+    {
+      "form": "加法",
+      "priority": "normal",
+      "shard": "0007"
+    },
+    {
+      "form": "仍旧",
+      "priority": "high",
+      "shard": "0007"
+    },
+    {
+      "form": "消除",
+      "priority": "high",
+      "shard": "0008"
+    },
+    {
+      "form": "话虽如此",
+      "priority": "low",
+      "shard": "0008"
+    },
+    {
+      "form": "开设",
+      "priority": "high",
+      "shard": "0006"
+    },
+    {
+      "form": "脓",
+      "priority": "low",
+      "shard": "0005"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:06:22.943Z",
+  "disposition": "Reviewed random priority rows and high/low examples. The frequent verbs and function words separate from regional names, narrower objects and other situational spellings.",
+  "status": "accept"
+}

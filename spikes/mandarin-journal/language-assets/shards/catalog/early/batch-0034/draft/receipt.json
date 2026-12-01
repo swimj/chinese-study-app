@@ -1,0 +1,24 @@
+{
+  "id": "batch-0034",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:22:12.956Z",
+  "inputSha256": "9d550dc93484f7bb020d32e6ff6cf023a34eccfed7b522bb8febed83bf8a40b9",
+  "outputSha256": "859f5fb2e7991fafea4d6a1bdfebeb60254b74af603700b48f0a0c60d01b67c9",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 42,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:22:37.453Z",
+  "sampleKeys": [
+    "G0801be61e4eebc526902f35d",
+    "G07f5255d34e818208f54c743"
+  ],
+  "disposition": "Verified 破灭 in the dashed-hope example and 慌里慌张 as a conventional descriptive form.",
+  "status": "cache"
+}

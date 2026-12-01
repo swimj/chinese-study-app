@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0193",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "cfd2bd7f245dd743bc2884d65946b0280959605e45f74263d1b23aeed9e0e85a",
+  "compactSha256": "f3f015bdc17a472687464da26b14d1ffba346b9fe2ea690b3b7bef07996f1ee3",
+  "outputSha256": "a28b864f75775025d5c2b595b8f932de1637052fcec469e69fd4e6a1c421f077",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:00:32.382Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:01:08.343Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "守势",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "永城",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "视频会议",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "櫆",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "金发碧眼",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "坎子",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "寒武紀大爆發",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "蚂",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Reviewed every displayed form and prior failed form where applicable. Retained forms in the sample have plausible independent uses and previously flagged sentences are excluded.",
+  "status": "accept"
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0359",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "cecfb458badc7145a7f8e741396491ece3870da0a588af2a8cabdd9c62f84519",
+  "compactSha256": "f1272628e245a8d291188be37a498109783f36cafa36292b3f42cb1bf213e71e",
+  "outputSha256": "dd8f72585905ed43c2faca3349a550087ad7a8e83f7247a640f82aa2807952a6",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:12:46.320Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:13:13.939Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "代數曲線",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "廣度",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "终南山",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "黑喉鴉雀",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "穨",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "橫標",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "石柱土家族自治县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "小树林",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read the full samples, including prior spot checks for the retries. The recurrent phrase 激動人心 is restored and new samples support the thresholds for ordinary, specialist and open forms.",
+  "status": "accept"
+}

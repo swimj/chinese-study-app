@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0052",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "41dfa1329a2d1e230f419dcc17d9bd4e7f5cbfd6cd3ac08addb8712a9812bdcc",
+  "compactSha256": "a6c93378818bdc0f0f38566a03f5cfe9b82a7e0ea799a598a2fb8e76878ff1f6",
+  "outputSha256": "6d32d0d8034e0ebecfecb40fdfbd0268ed5da26f061096de5ce03881094bd5bd",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:50:47.729Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:32.464Z",
+  "sample": [
+    {
+      "form": "莲花落",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "邊控",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "心細",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "攙合",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "强奸",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "谦让",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "麦迪逊广场花园",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "身陷牢笼",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Inspected the eight recorded spellings including the longest and held case. The sampled words and conventional names/expressions are plausible lexical units; minor band differences accepted.",
+  "status": "accept"
+}

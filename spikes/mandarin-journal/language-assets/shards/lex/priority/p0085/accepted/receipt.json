@@ -1,0 +1,58 @@
+{
+  "group": "p0085",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:07:28.724Z",
+  "inputSha256": "a24620d4428c420986a240baeafa877d116a44f55dcb10f290046c952e61b275",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "7763174448cda5588ed61ff7b23d3873284a5beca063e692cf3daed05a3f11eb",
+  "outputSha256": "cc8e18102efe6c759c3b5e2784db8146e029e4eb13a2a0a851e43c570251adc1",
+  "sample": [
+    {
+      "form": "灌肠",
+      "priority": "normal",
+      "shard": "0086"
+    },
+    {
+      "form": "室友",
+      "priority": "high",
+      "shard": "0085"
+    },
+    {
+      "form": "爛大街",
+      "priority": "normal",
+      "shard": "0088"
+    },
+    {
+      "form": "除數",
+      "priority": "normal",
+      "shard": "0088"
+    },
+    {
+      "form": "车铃",
+      "priority": "normal",
+      "shard": "0085"
+    },
+    {
+      "form": "菜場",
+      "priority": "high",
+      "shard": "0086"
+    },
+    {
+      "form": "夥伴",
+      "priority": "high",
+      "shard": "0087"
+    },
+    {
+      "form": "奈米",
+      "priority": "low",
+      "shard": "0088"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:08:28.156Z",
+  "disposition": "Reviewed the sampled contrasts in each script. Foundational forms, ordinary prose vocabulary and narrowly useful or regional forms all use the intended priority field.",
+  "status": "accept"
+}

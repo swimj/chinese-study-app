@@ -1,0 +1,24 @@
+{
+  "id": "batch-0027",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:16:37.319Z",
+  "inputSha256": "2c003282d2362de6d9ac687520f042b8d81fe322beb2341a84a7761ff504045a",
+  "outputSha256": "711c4a015afe21d229c16d61b56f74f58a405950afaf5c23ffa2ebe0d0b22067",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 46,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:17:16.014Z",
+  "sampleKeys": [
+    "G228abab1a2650e53e22ff789",
+    "G245acd9de3e2153d135351de"
+  ],
+  "disposition": "Reviewed 步行 and the appearance, manner, template and approximation readings of 样子.",
+  "status": "cache"
+}

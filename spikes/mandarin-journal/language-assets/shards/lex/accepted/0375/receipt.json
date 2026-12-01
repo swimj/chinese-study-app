@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0375",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "fe5f0c69b626bec02d5a286f0561069723dc105852c32b2100e9f34819a025f9",
+  "compactSha256": "c4b43357b0e44cab63cf923fc4b2c56fb5585cf3ca8c2e4ba4ce1427eb5ea178",
+  "outputSha256": "99abe30430737605c77898050fbe62747f8a5be8840a6c673c8ad0ffd618795a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:15:47.942Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:16:59.902Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "无丝分裂",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "大黄鱼",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "里程",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "签订",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "身心爽快",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "单色画",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "死无葬身之地",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "万位",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed all displayed forms and the earlier sample for the revised shard. The valid name retains a suitable band. Open modifiers, numbered frames and proverbial sentences are excluded.",
+  "status": "accept"
+}

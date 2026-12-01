@@ -1,0 +1,98 @@
+{
+  "group": "p0093",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 2,
+  "authoredAt": "2026-12-01T19:38:44.291Z",
+  "inputSha256": "1b26c229293daee164ccfb24c600c99ff6ce3bac8af13957bf51be6812799fac",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "f5652d865f9196c890ee7f0bdba0914a41d04c81718a9ec793c355b40b2ae550",
+  "outputSha256": "eabd3e291ec1364a4ffd76db4fbca403db835ee35103a06b24712b2a429f0fff",
+  "sample": [
+    {
+      "form": "淋濕",
+      "priority": "high",
+      "shard": "0094"
+    },
+    {
+      "form": "交谈",
+      "priority": "high",
+      "shard": "0094"
+    },
+    {
+      "form": "韓式",
+      "priority": "normal",
+      "shard": "0095"
+    },
+    {
+      "form": "声波",
+      "priority": "normal",
+      "shard": "0094"
+    },
+    {
+      "form": "麵點",
+      "priority": "normal",
+      "shard": "0095"
+    },
+    {
+      "form": "公里",
+      "priority": "high",
+      "shard": "0093"
+    },
+    {
+      "form": "够意思",
+      "priority": "high",
+      "shard": "0093"
+    },
+    {
+      "form": "桦树",
+      "priority": "low",
+      "shard": "0096"
+    },
+    {
+      "form": "逗人",
+      "priority": "high",
+      "shard": "0093"
+    },
+    {
+      "form": "华",
+      "priority": "high",
+      "shard": "0095"
+    },
+    {
+      "form": "常綠樹",
+      "priority": "normal",
+      "shard": "0095"
+    },
+    {
+      "form": "加固",
+      "priority": "normal",
+      "shard": "0093"
+    },
+    {
+      "form": "接驳",
+      "priority": "low",
+      "shard": "0095"
+    },
+    {
+      "form": "填字遊戲",
+      "priority": "normal",
+      "shard": "0095"
+    },
+    {
+      "form": "大会",
+      "priority": "high",
+      "shard": "0096"
+    },
+    {
+      "form": "蟾蜍",
+      "priority": "low",
+      "shard": "0094"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:38:57.698Z",
+  "disposition": "Reviewed the refreshed inputs after the open sleep-plus-object form was removed. Checked the new and previously sampled priorities.",
+  "status": "accept"
+}

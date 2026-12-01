@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0580",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d4a790a39fc8d1bfdb3ee629cb30396bc59f2773c9d95f515868d38e017abc2c",
+  "compactSha256": "85770ecbf27d4ad8f6e0dfe7b2371575323332f6ee3e383fca7ef432d24da2cf",
+  "outputSha256": "c665c512509c2adf5bdf76f2a5e40f588bbbb7f842d64f891a631ba9021d7988",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:33:49.198Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:34:25.835Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "松开",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "公務",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "反剪",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "北京南苑机场",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "啦",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "黃麻",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "横挑鼻子竖挑眼",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "躕",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "The sampled everyday and domain headwords are defensible, and exclusions concern productive spans, fragments, or less certain variants rather than missing foundational vocabulary.",
+  "status": "accept"
+}

@@ -1,0 +1,58 @@
+{
+  "group": "p0093",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:07:28.724Z",
+  "inputSha256": "7ce5f25a10e1f1709d8baecbba5fdf16aaf59d71ed3043d4a8e101efe5e1e181",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "22ecd6d6948f6a0d2a2779e0e2b86ade06143b04c9dba12ad352f712274ee3e1",
+  "outputSha256": "2c114e6cdf49de0dd4684e2d7091b8849cde0b02ec899997468a39647bc145c0",
+  "sample": [
+    {
+      "form": "逗人",
+      "priority": "high",
+      "shard": "0093"
+    },
+    {
+      "form": "华",
+      "priority": "high",
+      "shard": "0095"
+    },
+    {
+      "form": "常綠樹",
+      "priority": "normal",
+      "shard": "0095"
+    },
+    {
+      "form": "加固",
+      "priority": "normal",
+      "shard": "0093"
+    },
+    {
+      "form": "接驳",
+      "priority": "low",
+      "shard": "0095"
+    },
+    {
+      "form": "填字遊戲",
+      "priority": "normal",
+      "shard": "0095"
+    },
+    {
+      "form": "大会",
+      "priority": "high",
+      "shard": "0096"
+    },
+    {
+      "form": "蟾蜍",
+      "priority": "low",
+      "shard": "0094"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:08:28.286Z",
+  "disposition": "The source A keys changed after a lex reread.",
+  "status": "superseded"
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0253",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "33a6f0932e2eba9c4b0db0b0686c023efaff61a5975505be446dfcd575045ff7",
+  "compactSha256": "2b285a62fd5dc9166932ccbc10e63b1c62cfd32cc536f94111da058e35e610de",
+  "outputSha256": "fe8bcd2d171ed03c0fa64e10022ef85a64ace1edecb2c6f5c407a3720a35bf41",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:09:20.518Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:11:32.648Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "零號病人",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "折辱",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "繡像",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "足壇",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "蛋黄素",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "美不胜收",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "應用程序編程接口",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "与时间赛跑",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "零號病人 is a meaningful lexical term even though 零號 alone is productive. It is situational medical/reporting vocabulary, so Ah is too high under the defined within-A priorities.",
+  "status": "reject"
+}

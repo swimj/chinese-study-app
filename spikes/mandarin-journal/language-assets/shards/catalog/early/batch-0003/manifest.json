@@ -1,0 +1,203 @@
+{
+  "id": "batch-0003",
+  "schema": 1,
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "claimedAt": "2026-12-01T18:50:10.327Z",
+  "inputSha256": "f212e1412911cb62bfd284c9478c5984b26e39f817e33ebf81a678d738c93cb9",
+  "sources": [
+    {
+      "key": "G0812268990e026327b26e91b",
+      "shard": "0005",
+      "attempt": 1,
+      "sha256": "9c388d186215aec586893d89405a6920458e756fa855aed6bd4f73d76e2d63d8"
+    },
+    {
+      "key": "G087d8aea166cc37fa880bd0c",
+      "shard": "0033",
+      "attempt": 1,
+      "sha256": "797554c692a14cb658f8c135aaca855dc27ea608cd4e31559ccf1bf41a492f2a"
+    },
+    {
+      "key": "G0881e529a83c9549f3377f43",
+      "shard": "0007",
+      "attempt": 1,
+      "sha256": "a08ea7a67614e4a88d537cafcba8e60d69408532c99268c7ec1f8b0f4acbc50e"
+    },
+    {
+      "key": "G08bfe2eb6b25a1310cb43fe7",
+      "shard": "0036",
+      "attempt": 1,
+      "sha256": "4402d3d60f82a98629f6f4a11d0272896d5cdd5b279c592cf4bd0fbb99258890"
+    },
+    {
+      "key": "G08c5017bb453898c8282eb3b",
+      "shard": "0004",
+      "attempt": 1,
+      "sha256": "34359eb9b29333f5d85b8176a65e83f9064e3cced315adb45c1b19b13eebde5a"
+    },
+    {
+      "key": "G08ce841cb6dbf8b8cec468cd",
+      "shard": "0012",
+      "attempt": 1,
+      "sha256": "37f149fa0e2ea674427a1bd732738c033f1b6db50d0b649adfc293e3c385df74"
+    },
+    {
+      "key": "G097d6e58dff3544f8c43b0f9",
+      "shard": "0015",
+      "attempt": 1,
+      "sha256": "9a6ddb8f90a584a17aaafab50e4ceaa41fb6e3af732f816fcba91cbc9574aa7d"
+    },
+    {
+      "key": "G09a809e5c63dc8b5aa40bc8a",
+      "shard": "0028",
+      "attempt": 1,
+      "sha256": "5a26e7335d00a8a55dec75ff613bb86779d6414fe88acee5ec15da55da17d677"
+    },
+    {
+      "key": "G09e566d721dae3fdbaead130",
+      "shard": "0015",
+      "attempt": 1,
+      "sha256": "9a6ddb8f90a584a17aaafab50e4ceaa41fb6e3af732f816fcba91cbc9574aa7d"
+    },
+    {
+      "key": "G09f2e5e711b89e485aa1b20b",
+      "shard": "0035",
+      "attempt": 1,
+      "sha256": "0d1ce441d02a245545473fdea7ad196300a80aabcb863bf8881e1d31aa58b8bc"
+    },
+    {
+      "key": "G09fd1a1c669bfe6d29037837",
+      "shard": "0038",
+      "attempt": 1,
+      "sha256": "2242e9e497c00206a3a8e26d526e9642a21505c38dae61ee2d88f996f4921aca"
+    },
+    {
+      "key": "G0a37ca42aa5419b879fb267e",
+      "shard": "0037",
+      "attempt": 1,
+      "sha256": "835a603e1f64340ff9c33cba40f2aaa849e52c9b91c6b5d2ab70aff6401c82e5"
+    },
+    {
+      "key": "G0ae8b3ea30e9b64c87e227ee",
+      "shard": "0036",
+      "attempt": 1,
+      "sha256": "4402d3d60f82a98629f6f4a11d0272896d5cdd5b279c592cf4bd0fbb99258890"
+    },
+    {
+      "key": "G0aeedd1bba9a402da0ad356b",
+      "shard": "0032",
+      "attempt": 1,
+      "sha256": "19bfb3b46a9634f773d706b7b81dee345271dcb32ee44554baa90b2d3388e942"
+    },
+    {
+      "key": "G0ba5a8ca0e439bc47301c35e",
+      "shard": "0030",
+      "attempt": 1,
+      "sha256": "c6341bb4dfa1a19bf0d7abc12518539fe3860600533eaacfe3a66a97cd09a4e1"
+    },
+    {
+      "key": "G0c1d3a07ea46536677ad3643",
+      "shard": "0007",
+      "attempt": 1,
+      "sha256": "a08ea7a67614e4a88d537cafcba8e60d69408532c99268c7ec1f8b0f4acbc50e"
+    },
+    {
+      "key": "G0c2361d229a93b90185b02af",
+      "shard": "0036",
+      "attempt": 1,
+      "sha256": "4402d3d60f82a98629f6f4a11d0272896d5cdd5b279c592cf4bd0fbb99258890"
+    },
+    {
+      "key": "G0c33ce32d4f2f13764131647",
+      "shard": "0017",
+      "attempt": 1,
+      "sha256": "04b4a5c3fe89920bae4649943c1c7f186fecafe4f4804e3763fda953cd571fcf"
+    },
+    {
+      "key": "G0cba2e0c5c58fa2bcb43772c",
+      "shard": "0014",
+      "attempt": 1,
+      "sha256": "a8e34bb3c1f653e3eec40deff2605c55583b27403ba5cf8d84148d6d13710d4e"
+    },
+    {
+      "key": "G0dc7762370ee9c625fb948ad",
+      "shard": "0026",
+      "attempt": 1,
+      "sha256": "5a56aa4b7459d58c2366b8f5891fe67e2fa881a2df6a604fd77c9d40908c280a"
+    },
+    {
+      "key": "G0f60300c587556d013acb1a5",
+      "shard": "0004",
+      "attempt": 1,
+      "sha256": "34359eb9b29333f5d85b8176a65e83f9064e3cced315adb45c1b19b13eebde5a"
+    },
+    {
+      "key": "G0fa7b0e55aab1f71fc5b9c2f",
+      "shard": "0007",
+      "attempt": 1,
+      "sha256": "a08ea7a67614e4a88d537cafcba8e60d69408532c99268c7ec1f8b0f4acbc50e"
+    },
+    {
+      "key": "G0fce6df81ccd25c40254c283",
+      "shard": "0014",
+      "attempt": 1,
+      "sha256": "a8e34bb3c1f653e3eec40deff2605c55583b27403ba5cf8d84148d6d13710d4e"
+    },
+    {
+      "key": "G100bcdcea0f8f2a7b78ef836",
+      "shard": "0016",
+      "attempt": 1,
+      "sha256": "cdeb9ee0765a3fd9b35755d43d00e517464a13663ead497eb023bb7aa18dfbea"
+    },
+    {
+      "key": "G104674236e669317013fb9e1",
+      "shard": "0033",
+      "attempt": 1,
+      "sha256": "797554c692a14cb658f8c135aaca855dc27ea608cd4e31559ccf1bf41a492f2a"
+    },
+    {
+      "key": "G106281afcdee5058648a24ef",
+      "shard": "0037",
+      "attempt": 1,
+      "sha256": "835a603e1f64340ff9c33cba40f2aaa849e52c9b91c6b5d2ab70aff6401c82e5"
+    },
+    {
+      "key": "G107e8b52cda8b3439807be0f",
+      "shard": "0004",
+      "attempt": 1,
+      "sha256": "34359eb9b29333f5d85b8176a65e83f9064e3cced315adb45c1b19b13eebde5a"
+    },
+    {
+      "key": "G11079dabc06d511384d6247b",
+      "shard": "0033",
+      "attempt": 1,
+      "sha256": "797554c692a14cb658f8c135aaca855dc27ea608cd4e31559ccf1bf41a492f2a"
+    },
+    {
+      "key": "G116fc579732bf6253ea2ee70",
+      "shard": "0032",
+      "attempt": 1,
+      "sha256": "19bfb3b46a9634f773d706b7b81dee345271dcb32ee44554baa90b2d3388e942"
+    },
+    {
+      "key": "G11e80147c0ee065c49ff734c",
+      "shard": "0038",
+      "attempt": 1,
+      "sha256": "2242e9e497c00206a3a8e26d526e9642a21505c38dae61ee2d88f996f4921aca"
+    },
+    {
+      "key": "G1207e9fee90ff8aa6bc04c13",
+      "shard": "0011",
+      "attempt": 1,
+      "sha256": "cc5f2d750d657ff5f0fae88c597e86952b51419374c34db8f18d0b20f53bf1b2"
+    },
+    {
+      "key": "G12613da4435e880b0a2f6955",
+      "shard": "0012",
+      "attempt": 1,
+      "sha256": "37f149fa0e2ea674427a1bd732738c033f1b6db50d0b649adfc293e3c385df74"
+    }
+  ]
+}

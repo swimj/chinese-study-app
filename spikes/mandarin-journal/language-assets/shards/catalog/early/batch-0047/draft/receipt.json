@@ -1,0 +1,24 @@
+{
+  "id": "batch-0047",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:32:35.865Z",
+  "inputSha256": "45a7c32d157a6f8ad4a8a4b097142c0d71d33834e735caadddb18fe51cc1faa6",
+  "outputSha256": "b6182e842b44994b1c93f1923945d563431fbda6a749e8f7eda0cfff69f0e239",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 45,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:32:54.384Z",
+  "sampleKeys": [
+    "G021e9d2542f0c5cf36f5a5c7",
+    "G01e524068f6e20323d60d415"
+  ],
+  "disposition": "Reviewed literal and classificatory 家族 and the repayment, compensation and wish-fulfillment uses of 偿.",
+  "status": "cache"
+}

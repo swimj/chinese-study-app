@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0333",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "b3aad1337976ffdfcede191a4e39f96e392321442d5a270ca331be36f108ab3f",
+  "compactSha256": "97c6a685870ddf527c071269fff3601318783361d988ea9993a3abe3ef3b45bc",
+  "outputSha256": "359241f2cead988774e7f64c98d0f49198248aa9cb15ec5495850aa55a0632a0",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:07:54.222Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:08:23.668Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "最先",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "荣归故里",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "換位思考",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "破題",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "娇滴滴",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "超文件传输协定",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "环江毛南族自治县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "汚",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Read all fresh and prior samples. 運匠 is retained at appropriately low regional priority. Common action and function forms retain appropriate priority and generic phrases are excluded.",
+  "status": "accept"
+}

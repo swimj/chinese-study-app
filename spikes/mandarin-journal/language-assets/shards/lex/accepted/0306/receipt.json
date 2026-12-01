@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0306",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0001339bc7f29b0e4187f3d45d5c1e0823ce24018e1ebe06de815b3afd96ea36",
+  "compactSha256": "d974254cfb79cf4ee10be3abb1eb7240895b91a5c70f1215c90b31389e7c9470",
+  "outputSha256": "e2a1d65dd251e034fd224ed1b0124a264af2010f6a68665e1c5a08c31ef1aa97",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:03:05.737Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:03:43.369Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "雪利酒",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "鳩摩羅什",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "扣杀",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "孫兒",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "红新月",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "锁喉",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "大规模杀伤性武器",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "怎麼搞的",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Sampled lexical terms and exact variants look defensible. Open clauses and raw phrases are excluded. For the later shards, the distinction between 於 Ah, 衣领 and 变焦 An, and 孫兒 Al fits the scripted spelling and expected utility.",
+  "status": "accept"
+}

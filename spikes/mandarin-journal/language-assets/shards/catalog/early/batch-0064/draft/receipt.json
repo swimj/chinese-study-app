@@ -1,0 +1,24 @@
+{
+  "id": "batch-0064",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:45:12.994Z",
+  "inputSha256": "5c3e214b20670ea10f77f4d0914d007fb32dc6df6631c40b0d5c343672a4922e",
+  "outputSha256": "c32f9d0ba7d07b691ffd8afdc69e8e799ccea317a1ca3d25b603450262147ae2",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 34,
+  "senses": 47,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:45:59.847Z",
+  "sampleKeys": [
+    "G0914e546bfa53cac1a48ac47",
+    "G08fd870aaf9a72086c918cb7"
+  ],
+  "disposition": "Checked physical and digital erasure, and the concrete, communication, boundary and figurative senses of 綫.",
+  "status": "cache"
+}

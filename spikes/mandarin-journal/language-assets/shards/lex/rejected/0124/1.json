@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0124",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e0b52b42abe1f926d45214ddb85b426406705443f64ad45faa43177848e96c12",
+  "compactSha256": "cc56817f9d85cbaaa475115796c6b55bcd1742b03b86442bed8d0c2cc0880e53",
+  "outputSha256": "7fb1945b216b06bc073caf3160587b8407fe1bc82437c5125b16141788370864",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:51:26.216Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:53:34.080Z",
+  "sample": [
+    {
+      "form": "跳脱",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "仪队",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "丹東",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "仓卒",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "东京湾",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "一个人",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "中國長城工業公司",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "顏值高",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "一个人 is a numeral/classifier and person. The competing standalone-alone use does not warrant automatically joining all ordinary count phrases.",
+  "status": "reject"
+}

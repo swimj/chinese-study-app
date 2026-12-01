@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0345",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e54277cb54992325f83512c97c71ce40dfe3c1e30b4b0c115625727457438e86",
+  "compactSha256": "773d123406df8fbe4762ab70a06be64da57a53a14c7a3432f6cbaa025f8c01e9",
+  "outputSha256": "9bbbd6cf59f6299727c2eba4243b30d695f98a748a8556b75a6a08551922b824",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:10:11.141Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:11:30.265Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "考進",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "连接",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "神迹",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "共价键",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "量贩式",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "忙乱",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "反革命宣傳煽動罪",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "記不住",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed each sampled form. Useful everyday grades such as 退房 and 蓋頭 have plausible distinction, and full clauses, generated frames and doubtful entries are excluded.",
+  "status": "accept"
+}

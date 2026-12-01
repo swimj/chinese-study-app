@@ -1,0 +1,17 @@
+1 n h n h n h h n h n h n n h h h
+17 n h h h n h n n h h h h n h h n
+33 n l h h h n n h l h n n h h n h
+49 h n h h h n n h h l l n n h h h
+65 h n h n n h n n n h h n h h n n
+81 h h h h h n h n h h h n n h n h
+97 h h h h l n h h n n h h n h h h
+113 h h h l n h h h n h h n l n h n
+129 h h h n h n n h h n h h h h h h
+145 h n n h l n h n h h h n h l n n
+161 h n h n n h n h h h n h n h n h
+177 n h h n h h h h n n n h n h l h
+193 n l h n n n h n h h n h n n h n
+209 h h n h n h h h n h n l n n h n
+225 h h h h h h n n n h h h n l h l
+241 n h l n n n n n h h h n h h n n
+257 h h h h h h n n n n l n h h h

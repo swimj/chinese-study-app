@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0097",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "3307e303d211479207afd11b815adfc6b7d7af82a5021a923c613d79485de994",
+  "compactSha256": "5c3627e1100464a2e596b5e546a4e95de40f8431e9019cbeca60ed9b9e606ac3",
+  "outputSha256": "0211bd35750902c146c06b258c3976c8d644023ef22a9ec35f7afd1f48b3d15c",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:57:05.343Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T18:58:58.591Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "實操",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "拘牽",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "籌建",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "捆扎",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "鴟梟",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "名目",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "黄钟毁弃瓦釜雷鸣",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "檯安縣",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "黄钟毁弃瓦釜雷鸣 is an entire two-clause saying with punctuation removed; accepting it as Bn creates a sentence-level match. Recheck long clauses.",
+  "status": "reject"
+}

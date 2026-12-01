@@ -1,0 +1,58 @@
+{
+  "group": "p0025",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:05:55.920Z",
+  "inputSha256": "55ce371a56a823baebc6d2add24df6d55a5ad2013f6f3bdc7e234fc2226aaef6",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "aad6faa1997ce93d7d76f6473b78db7d3c5d5fff231222b6c7a17ff9b4b31769",
+  "outputSha256": "03ff6449dd0fa461bbc225c128230a3f8855b5d46c6c060ebe757f489136d490",
+  "sample": [
+    {
+      "form": "沸腾",
+      "priority": "normal",
+      "shard": "0026"
+    },
+    {
+      "form": "同意",
+      "priority": "high",
+      "shard": "0027"
+    },
+    {
+      "form": "自来水笔",
+      "priority": "low",
+      "shard": "0027"
+    },
+    {
+      "form": "外卖",
+      "priority": "high",
+      "shard": "0027"
+    },
+    {
+      "form": "洗衣",
+      "priority": "high",
+      "shard": "0027"
+    },
+    {
+      "form": "试穿",
+      "priority": "high",
+      "shard": "0028"
+    },
+    {
+      "form": "風雨",
+      "priority": "high",
+      "shard": "0028"
+    },
+    {
+      "form": "哲学家",
+      "priority": "low",
+      "shard": "0028"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:06:23.265Z",
+  "disposition": "Reviewed random priority rows and high/low examples. The frequent verbs and function words separate from regional names, narrower objects and other situational spellings.",
+  "status": "accept"
+}

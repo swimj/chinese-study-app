@@ -1,0 +1,24 @@
+{
+  "id": "batch-0039",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:26:30.234Z",
+  "inputSha256": "bb3a749896c1947a74062db40e85bc037ffbf35adc7361e055f1e2e56aa64236",
+  "outputSha256": "6b9351f966ee45a6c66372a8673b038c805338522a690c569b082fdef7258c33",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 53,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:26:43.265Z",
+  "sampleKeys": [
+    "G0efff39631b3133c99d770ae",
+    "G0f695bb58f6d27e1b3098634"
+  ],
+  "disposition": "Verified the food noun 油條 and four common independent meanings of 闪 in context.",
+  "status": "cache"
+}

@@ -1,0 +1,42 @@
+{
+  "group": "R027",
+  "inputSha256": "bbe0eb926e578d4ed2d430afebb0ff5e26f7899c5376d4e976e54054a8248821",
+  "reviewer": "catalog_early",
+  "reviewedAt": "2026-12-01T19:56:09.944Z",
+  "ids": [
+    "E0625",
+    "E0626",
+    "E0627",
+    "E0628",
+    "E0629",
+    "E0630",
+    "E0631",
+    "E0632",
+    "E0633",
+    "E0634",
+    "E0635",
+    "E0636",
+    "E0637",
+    "E0638",
+    "E0639",
+    "E0640",
+    "E0641",
+    "E0642",
+    "E0643",
+    "E0644",
+    "E0645",
+    "E0646",
+    "E0647",
+    "E0648"
+  ],
+  "alternateIds": [
+    "E0625",
+    "E0631",
+    "E0632",
+    "E0642",
+    "E0643",
+    "E0644",
+    "E0645"
+  ],
+  "note": "換成 conventionally names a substitution and its result. 不足以 allows an adequacy predicate 不足 with formal 以 introducing the action. 知之甚少 permits a syntactic parse with 知, anaphoric 之, degree marker 甚, and 少. 为期 in 为期末考试 improperly crosses from 为 into 期末. 安達盧西亞 is the full name."
+}

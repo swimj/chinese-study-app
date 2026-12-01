@@ -1,0 +1,24 @@
+{
+  "id": "batch-0035",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:23:11.402Z",
+  "inputSha256": "f1ba5f8d6bde0d7563d25b570a91c78571c2097597cdf5537300d27e6584a2bc",
+  "outputSha256": "3fcdf229295b36932ea96d5b884c0e4025ff6b03f1d8fc7c402fcdf8287a2519",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 51,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:23:39.832Z",
+  "sampleKeys": [
+    "G095236d90d01e9634ffd11df",
+    "G09d849f293bffd6d0cc61961"
+  ],
+  "disposition": "Checked 思绪 and both readings of 任, including the surname, terms of office and constructive uses.",
+  "status": "cache"
+}

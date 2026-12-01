@@ -1,0 +1,24 @@
+{
+  "id": "batch-0032",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:20:30.067Z",
+  "inputSha256": "e6521412f61e799e57cae27a56e46a62551c582de9c3b8068bf5e35fe2cef094",
+  "outputSha256": "3d01a866ebc156cd12a46b1d03274cb53f9d0b088348a536d5d5e271a36add4a",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 52,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:21:58.188Z",
+  "sampleKeys": [
+    "G05cffb9f27e89884f9d091ba",
+    "G058f3c993862f75760c800af"
+  ],
+  "disposition": "來 in 一【來】…二來 is an enumerating marker after a numeral; for one thing or for another glosses the whole numeral construction. Narrow that card to the target contribution or hold it. Keep other observed readings separate and reread the batch.",
+  "status": "reject"
+}

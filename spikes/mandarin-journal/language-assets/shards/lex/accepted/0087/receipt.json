@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0087",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "55f74211476d38ab7b2b557371829787e8b50d83ea1e8bbaf2ce15b625bb048b",
+  "compactSha256": "c889b02d810638849619efb3f7267e3b7d1f605ede9d0d28e17a06d381c2403d",
+  "outputSha256": "9095f26f6cc1a4ba22c085e5ac7fdb05f2936492bd5ef753522e594b18062818",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:55:49.522Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:57:56.688Z",
+  "sample": [
+    {
+      "form": "橫風",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "繼電器",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "隔牆有耳",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "魔改",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "附睪",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "沙瓦玛",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "整体数位服务网路",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "歡忭鼓舞",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Inspected lexical units, X exclusions and banding in both scripts. Revised samples restore 裏 and exclude the reported open phrases where applicable.",
+  "status": "accept"
+}

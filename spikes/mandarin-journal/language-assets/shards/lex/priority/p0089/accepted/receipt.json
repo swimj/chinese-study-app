@@ -1,0 +1,58 @@
+{
+  "group": "p0089",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:07:28.724Z",
+  "inputSha256": "22056b7e1ec947d0e2a28ee5a3a0988c4c472362a2d4734d26ec3ae408595bf1",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "f7d57a3093325578c2c2b053cf8e0dd79d82955aa7bbbdf11bca77cb0af13f25",
+  "outputSha256": "ab6021f880cc81ac7394dc43c28f249768e429ac1017657490137d47391c1448",
+  "sample": [
+    {
+      "form": "当道",
+      "priority": "normal",
+      "shard": "0091"
+    },
+    {
+      "form": "开黑",
+      "priority": "normal",
+      "shard": "0091"
+    },
+    {
+      "form": "掃碼槍",
+      "priority": "low",
+      "shard": "0089"
+    },
+    {
+      "form": "今后",
+      "priority": "high",
+      "shard": "0090"
+    },
+    {
+      "form": "夢中情人",
+      "priority": "normal",
+      "shard": "0089"
+    },
+    {
+      "form": "盲打",
+      "priority": "normal",
+      "shard": "0091"
+    },
+    {
+      "form": "你我",
+      "priority": "high",
+      "shard": "0090"
+    },
+    {
+      "form": "造币厂",
+      "priority": "low",
+      "shard": "0092"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:08:28.221Z",
+  "disposition": "Reviewed the sampled contrasts in each script. Foundational forms, ordinary prose vocabulary and narrowly useful or regional forms all use the intended priority field.",
+  "status": "accept"
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0342",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "f223cac9ffc3e6755e9ad72529ce5406939a80f33e9b372320fd02a0c1683af3",
+  "compactSha256": "59e85f89597140a00410da6125f9ee989fd25e348198663fa52b3a753a4c7e89",
+  "outputSha256": "f3e7d4985274f94b547f2ddb873ab071fd034b0d51055c7dafa61874bd07bff7",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:09:43.647Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:11:30.074Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "班车",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "缠夹",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "晦气",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "發行額",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "極南",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "竞争性",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "眼里揉不得沙子",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "年度大会",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed each sampled form. Useful everyday grades such as 退房 and 蓋頭 have plausible distinction, and full clauses, generated frames and doubtful entries are excluded.",
+  "status": "accept"
+}

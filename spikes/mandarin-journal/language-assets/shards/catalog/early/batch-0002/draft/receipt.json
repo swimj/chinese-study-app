@@ -1,0 +1,24 @@
+{
+  "id": "batch-0002",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T18:50:55.149Z",
+  "inputSha256": "84718a1f3a1dffd30cbf92a1089b7bb3d3eb00a9fb2b65f65d6a68c1f259cbc9",
+  "outputSha256": "f5682504ed3300a5504e26db3f1c0c30f1a7e230159e34a571f055fd8458f843",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 46,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:52:42.978Z",
+  "sampleKeys": [
+    "G015c2716f523d523405e71c5",
+    "G060a440d121c4de25169e893"
+  ],
+  "disposition": "呜 has distinct horn and crying uses. 公關 has defensible occupational, domain and informal verb labels.",
+  "status": "cache"
+}

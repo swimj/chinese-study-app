@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0420",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d693098c55320c21d3e10e169ac715884677c6abe426bfd9ed1fd1cc524751da",
+  "compactSha256": "9151147a134ef64318a2787a7ee93a668c1d633a54b41d5411d67471c380875f",
+  "outputSha256": "e89cd94324f03827f53d07dc329b27ff7a073e5ab872cae5a36942afdbb08262",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:17:54.441Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:18:33.207Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "摸不着边",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "张旭",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "棉簽",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "辐射强度",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "腰果",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "社会保障",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "三件套式西裝",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "呢呢癡癡",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "摸不着边 uses a productive potential insertion 摸 / 不着 / 边. Its longer span absorbs the noun complement. Recheck similar constructions.",
+  "status": "reject"
+}
