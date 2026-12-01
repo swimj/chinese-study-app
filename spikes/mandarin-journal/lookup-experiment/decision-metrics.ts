@@ -1,0 +1,124 @@
+import { decisionPanelArgs } from './decision-panels.ts';
+import { exportDecisions, thresholds, type ReplayDecision } from './export-decisions.ts';
+
+function quantile(values: number[], p: number) {
+  return values.toSorted((a, b) => a - b)[Math.ceil(p * values.length) - 1];
+}
+
+function positive(row: ReplayDecision, threshold: number | null) {
+  return !row.error && row.prediction !== null && row.prediction !== (row.question === 'unit' ? 'no' : 'none') &&
+    (threshold === null || (row.confidence !== null && row.confidence >= threshold));
+}
+
+function fraction(n: number, d: number) { return d ? (100 * n / d).toFixed(1) : '—'; }
+
+function precisionCoverage(accepted: number, correct: number, total: number) {
+  return fraction(correct, accepted) + ' / ' + fraction(accepted, total);
+}
+
+export function questionMetrics(rows: ReplayDecision[], threshold: number | null) {
+  const accepted = rows.filter(r => positive(r, threshold));
+  const hits = accepted.filter(r => r.prediction === r.gold).length;
+  const priced = rows.filter(r => r.costUsd !== null);
+  return { total: rows.length, correct: rows.filter(r => !r.error && r.prediction === r.gold).length,
+    accepted: accepted.length, hits, p50: quantile(rows.map(r => r.latencyMs), .50),
+    p90: quantile(rows.map(r => r.latencyMs), .90), unpriced: rows.length - priced.length,
+    cost: priced.length ? priced.reduce((sum, r) => sum + r.costUsd!, 0) : null };
+}
+
+// A catalog miss is a successful route when the selector defers. Count request
+// errors separately so a failed call earns no credit for a linguistic decision.
+export function selectorRoutes(senseRows: ReplayDecision[], cutoff: number | null) {
+  let rawNoneOnMiss = 0, correctDeferrals = 0, wrongOnMiss = 0, rightCards = 0, wrongOnFit = 0;
+  for (const row of senseRows) {
+    if (row.question !== 'sense') throw new Error('Expected only sense decisions');
+    if (row.error) continue;
+    const shown = positive(row, cutoff);
+    if (row.gold === 'none') {
+      if (row.prediction === 'none') rawNoneOnMiss++;
+      if (shown) wrongOnMiss++;
+      else correctDeferrals++;
+    } else if (shown) {
+      if (row.prediction === row.gold) rightCards++;
+      else wrongOnFit++;
+    }
+  }
+  return { rawNoneOnMiss, correctDeferrals, wrongOnMiss, rightCards, wrongOnFit,
+    intended: correctDeferrals + rightCards, total: senseRows.length };
+}
+
+export function jointMetrics(rows: ReplayDecision[], threshold: number | null) {
+  const units = rows.filter(r => r.question === 'unit');
+  const senseByKey = new Map(rows.filter(r => r.question === 'sense').map(r => [[r.caseId, r.repeat].join('/'), r]));
+  let accepted = 0, hits = 0;
+  const times: number[] = [];
+  for (const u of units) {
+    const s = senseByKey.get([u.caseId, u.repeat].join('/'));
+    if (!s || u.model !== s.model) throw new Error('Unpaired trial');
+    if (positive(u, threshold) && positive(s, threshold)) {
+      accepted++;
+      if (u.prediction === u.gold && s.prediction === s.gold) hits++;
+      times.push(u.latencyMs + s.latencyMs);
+    }
+  }
+  return { total: units.length, accepted, hits, p50: quantile(times, .50), p90: quantile(times, .9) };
+}
+
+if (import.meta.main) {
+  const { fixtures, positionals: paths } = decisionPanelArgs(process.argv.slice(2));
+  if (!paths.length) throw new Error('Usage: decision-metrics.ts [--panel original|missing-senses] ARM.jsonl [ARM.jsonl ...]');
+  const { rows } = exportDecisions(paths, fixtures);
+  const models = [...new Set(rows.map(r => r.model))];
+  for (const model of models) {
+    const panel = rows.filter(r => r.model === model);
+    for (const question of ['unit', 'sense'] as const) {
+      const q = panel.filter(r => r.question === question);
+      const hasScores = q.some(r => r.confidence !== null);
+      const m = questionMetrics(q, null);
+      const points = [null, ...thresholds].map(t => {
+        const p = questionMetrics(q, t);
+        return t !== null && !hasScores ? '—' : precisionCoverage(p.accepted, p.hits, p.total);
+      });
+      const cost = (m.cost?.toFixed(6) ?? 'unknown') + (m.cost !== null && m.unpriced ? ` + ${m.unpriced} unpriced` : '');
+      console.log('|', [model, question, m.correct + '/' + m.total, ...points,
+        m.p50 + ' / ' + m.p90, cost].join(' | '), '|');
+    }
+  }
+  console.log('\nSelector alone (intended route = correct card or correct deferral)');
+  console.log('Arm | cutoff | explicit none on miss | correct deferrals | wrong on miss | correct cards | wrong on fit | intended / trials');
+  for (const model of models) {
+    const senses = rows.filter(r => r.model === model && r.question === 'sense');
+    const cutoffs = senses.some(r => r.confidence !== null) ? [null, ...thresholds] : [null];
+    for (const cutoff of cutoffs) {
+      const r = selectorRoutes(senses, cutoff);
+      console.log([model, cutoff ?? 'all', r.rawNoneOnMiss, r.correctDeferrals, r.wrongOnMiss,
+        r.rightCards, r.wrongOnFit, r.intended + '/' + r.total].join(' | '));
+    }
+  }
+  console.log('\nJoint catalog acceptance (precision / coverage; accepted-lookups p50 / p90 ms)');
+  for (const model of models) {
+    const panel = rows.filter(r => r.model === model);
+    for (const t of [null, ...thresholds]) {
+      if (t !== null && panel.every(r => r.confidence === null)) continue;
+      const m = jointMetrics(panel, t);
+      console.log(model, t ?? 'all', precisionCoverage(m.accepted, m.hits, m.total),
+        `(${m.hits}/${m.accepted} correct, ${m.total} lookups; ${m.p50 ?? '—'} / ${m.p90 ?? '—'} ms)`);
+    }
+  }
+  console.log('\nSelected-option calibration, including rejections (mean probability / observed accuracy %)\n' +
+    'Bands: <.80 | [.80,.90) | [.90,.95) | [.95,.99) | [.99,1]');
+  for (const model of models) {
+    for (const question of ['unit', 'sense'] as const) {
+      const scored = rows.filter(r => r.model === model && r.question === question && !r.error && r.confidence !== null);
+      if (!scored.length) continue;
+      const edges = [0, ...thresholds, Infinity];
+      const bins = edges.slice(0, -1).map((lo, i) => {
+        const bin = scored.filter(r => r.confidence! >= lo && r.confidence! < edges[i + 1]);
+        const mean = fraction(bin.reduce((sum, r) => sum + r.confidence!, 0), bin.length);
+        const correct = bin.filter(r => r.prediction === r.gold).length;
+        return `${mean} / ${fraction(correct, bin.length)} (${correct}/${bin.length})`;
+      });
+      console.log('|', [model, question, ...bins].join(' | '), '|');
+    }
+  }
+}
