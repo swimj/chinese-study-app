@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0186",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2d1652443adb75fc581a1ccb7278833c5b1e926864547e3387709ff42675b86f",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0186.2.tsv",
+  "submissionSha256": "88eab56d8353b682925585c9b2d510213fd1393739241465460a3eedefc92901",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "36172886e8eaa759fe6bf30c329c2f09d0f4b0f41ea114e36558b62377d2d246",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:56+00:00",
+  "sampleKeys": [
+    "A-0186.04",
+    "A-0186.18",
+    "A-0186.28"
+  ],
+  "disposition": "A-0186.18 now demonstrates the softening hái and intransitive literary huán independently of the other readings. A-0186.28 has productive early-period and lunar-day frames and a literary adverb. New A-0186.04 separates growth and growing up somewhere.",
+  "status": "accept"
+}

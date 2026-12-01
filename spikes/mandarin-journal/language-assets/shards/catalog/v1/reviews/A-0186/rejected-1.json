@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0186",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2d1652443adb75fc581a1ccb7278833c5b1e926864547e3387709ff42675b86f",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0186.1.tsv",
+  "submissionSha256": "b80ac82e4aa00d04b60f766f1831abd0c2e7606b85d5c3ca49e3a62f8926dac9",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "56dea75a73c24238d018c75042d6f3c3a257a10f1b759abaa11282acf1346fd4",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:16+00:00",
+  "sampleKeys": [
+    "A-0186.28",
+    "A-0186.18"
+  ],
+  "disposition": "A-0186.18 sense: add independent huán for returning to a place, as in the literary 客自海上【還】, distinct from giving an object back. Also add the common hái softening a degree judgment, e.g. 這間屋住起來【還】不錯, which neither still nor additionally explains.",
+  "status": "reject"
+}

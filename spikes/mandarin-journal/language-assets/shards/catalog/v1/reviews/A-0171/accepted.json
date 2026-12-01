@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0171",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2e5d06a5da93f31bed217d55bea44d051b7a3a8b1a25fc8ad2c2c2cb7f39f554",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0171.1.tsv",
+  "submissionSha256": "22cbc583ab54c374caaaf97d5c274d7ba06b1e44351d83c0c68beb1450577f2e",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6d7064c6104cdacb9226495a37a0d34dec1ca6cde86edfa887ec6d3dbc5136f6",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0171.24",
+    "A-0171.23"
+  ],
+  "disposition": "A-0171.24 shows the fixed extraordinary expression. A-0171.23 supports the threshold construction for being on the verge of a condition and its spelling variants.",
+  "status": "accept"
+}

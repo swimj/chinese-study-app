@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0173",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0d68c1527a2023a47f760ac6330467f6e987471907b5f8dd925fdc5d7c7c0968",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0173.1.tsv",
+  "submissionSha256": "0282a342034c424b560b070109659faa2e0ed57639f65a018d52fdaacab71933",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "89ae3bc4f03796cbf231bde9696125a7b91ca0f906753143c3cf55ded5aa3c1c",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0173.26",
+    "A-0173.20"
+  ],
+  "disposition": "A-0173.26 means worry about someone. A-0173.20 demonstrates the written sense of a long separation.",
+  "status": "accept"
+}

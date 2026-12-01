@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0159",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ecc3bc18f00b835cccbfad3b810636edd9d546bb420fe40821bda700061c4fe9",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0159.1.tsv",
+  "submissionSha256": "3b053d2b1a6f88d5e7941a841182df09fb714dc8d1bdb2296f4986f559dd58d1",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9fe5e19898ee109e02c64df071a96b84a1c51c3f03441299e8a3f5da04dba67e",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:47+00:00",
+  "sampleKeys": [
+    "A-0159.19",
+    "A-0159.01"
+  ],
+  "disposition": "A-0159.19 gloss: architectural 挑高 describes a higher-than-usual ceiling or deliberately raised interior height. The English double-height claims an exact two-story scale unwarranted by 客厅采用挑高设计. Please revisit the citation independently as Taiwan usage admits a common tiāogāo pronunciation. A-0159.01 is sound.",
+  "status": "reject"
+}

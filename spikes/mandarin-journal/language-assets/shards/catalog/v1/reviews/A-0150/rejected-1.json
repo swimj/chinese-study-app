@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0150",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "491d4c54af6e9b11c82411d5d8ad56cbe23aca401b6d9880625382af755ef0eb",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0150.1.tsv",
+  "submissionSha256": "b48e643b84781d72f7380325899b4d4087e09958316d22a618a3645f7dfd8039",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "54f5e8218e84ec7699a7c2f52384c9f05fdeacd10a4daf0054e7c3b6c3164fdf",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:17:02+00:00",
+  "sampleKeys": [
+    "A-0150.04",
+    "A-0150.14"
+  ],
+  "disposition": "A-0150.14 script / alias: 作 and 做 have partly overlapping meanings, but are distinct Chinese characters in both scripts and are not script conversions. 做醫生 demonstrates the occupational use of 做. Remove 作 from this reading's eligible forms and let its independent entry establish any overlaps.",
+  "status": "reject"
+}

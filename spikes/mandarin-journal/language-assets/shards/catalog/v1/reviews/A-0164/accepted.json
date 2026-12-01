@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0164",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d772c613ec541f89588ed896dec9b8a443420187b55e59c51639b61d6f7ae888",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0164.1.tsv",
+  "submissionSha256": "10a90660ed389ade2a92bc256d918bfe93c4b396fe97820f56b782f782999eb8",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ac9ebba6dd461c7acec27c86f251e536eca8c601e96b1200edeb8ff9ac3dc2c7",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:17:02+00:00",
+  "sampleKeys": [
+    "A-0164.28",
+    "A-0164.27"
+  ],
+  "disposition": "A-0164.28 is a standard formation example. A-0164.27 illustrates strength of fastening, narrow spacing, time pressure, scarce cash, acute anxiety, and accelerating drumbeats with the same jǐn reading.",
+  "status": "accept"
+}

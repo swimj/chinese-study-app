@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0200",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "578da79f658ed1d8582622df2fc1bf7f4c2081202ee33a9b24bdd07b4b22ab90",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0200.1.tsv",
+  "submissionSha256": "fb3caa60002f16f166b5e8b166c586665063f4aac973bc24a3ff41b519b08f74",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9edd82d7b41fde4a7378f3a5ac0fe99947ccbdb84f10a3d228f45a84d0d3f093",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:56+00:00",
+  "sampleKeys": [
+    "A-0200.18",
+    "A-0200.06"
+  ],
+  "disposition": "A-0200.18 illustrates sobering up after drinking. A-0200.06 clearly distinguishes the director of an institute and a person's individual strength, with both spellings and tone patterns.",
+  "status": "accept"
+}

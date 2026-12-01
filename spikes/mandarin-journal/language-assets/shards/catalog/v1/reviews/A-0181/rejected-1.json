@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0181",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9af786179c71abfc778476278672f39c761793bc93387adf592765929adf3a1c",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0181.1.tsv",
+  "submissionSha256": "81834d8043a325d1fee0e1e6d9f8d27e5bb7ed43e7e83b4f1d47de6ac6b98749",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d5591eee355195cd9afde171ee019e57d48f10baffcc6c2bb1dce548acc2f439",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0181.18",
+    "A-0181.09"
+  ],
+  "disposition": "A-0181.09 example: the compound 剝落 gives no reliable boundary or evidence for the claimed bare formal strip or flay verb. Supply an independent formal use such as the deprivation construction 剝其爵位 if that is the intended claim, or hold the unsupported use with its intended lexical boundary. A-0181.18 example and gloss: the example supports the circular or bulletin noun only. Add a distinct notify or report verb example if retaining that action.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0175",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "11e8adc06f1afc4f1647ca13a66a28361f719c1f40fac28a7fdc938524868870",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0175.1.tsv",
+  "submissionSha256": "652d3c2b805b49b86b451008090ed68676ddfef462802f576fb16b8863c29292",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "52027c9be739c078faefae1ddb0d238d1b782feb04d8f679a9022bb7024437fa",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0175.13",
+    "A-0175.24"
+  ],
+  "disposition": "A-0175.13 concerns watching a broadcast. A-0175.24 distinguishes powering a device from starting production of a film.",
+  "status": "accept"
+}
