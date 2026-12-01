@@ -1,9 +1,10 @@
 """Compile and verify the Mandarin Journal's immutable first language-asset bundle."""
 import argparse
 import json
+import re
 import sqlite3
 import tempfile
-from collections import defaultdict
+from collections import Counter, defaultdict
 from pathlib import Path
 
 from catalog_shards import (BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, assemble, check, digest, line, sample,
@@ -12,7 +13,9 @@ from catalog_shards import (BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, assemble,
 RELEASE = 'v1'
 PARENT = 'seed'
 SQLITE = '3.54.0'
-SEED_PATH = ROOT.parent / 'lookup-experiment/sense-catalog.sample.json'
+SEED_PATH = ROOT / 'releases/seed/catalog.json'
+SEED_MANIFEST = SEED_PATH.with_name('manifest.json')
+SOURCE_REVISION = ROOT/'releases/v1/source-revision.txt'
 LEX = ROOT / 'lex/forms.tsv'
 WORDS = ROOT / 'catalog/A/words.jsonl'
 MENUS = ROOT / 'catalog/A/menus.jsonl'
@@ -113,13 +116,19 @@ def seed_ids(seed):
             [('word','wordId',[word]), ('sense','senseId',word['senses'])] for item in group}
 
 
-def accepted_batches(reverse):
+def accepted_batches(reverse=False, *, partial=False):
     manifest = read_json(MANIFEST)
     check(manifest['cutSha256'] == SHA_CUT and manifest['promptSha256'] == digest(BRIEF), 'Input manifest')
     shards = manifest['shards']
     expected = [s['id'] for s in shards]
     check(len(expected) == len(set(expected)) == 938, 'Release requires all 938 canonical shards')
-    check({p.stem for p in (ROOT/'catalog/A/drafts').glob('*.jsonl')} == set(expected), 'Draft shard membership')
+    accepted = {p.parent.name for p in (JOBS/'reviews').glob('*/accepted.json')}
+    check(accepted <= set(expected), 'Receipt outside frozen queue')
+    if partial:
+        shards = [s for s in shards if s['id'] in accepted]
+    else:
+        check(accepted == set(expected), 'Incomplete accepted receipts')
+        check({p.stem for p in (ROOT/'catalog/A/drafts').glob('*.jsonl')} == accepted, 'Draft shard membership')
     batches = {}
     for s in (reversed(shards) if reverse else shards):
         shard = s['id']
@@ -130,7 +139,10 @@ def accepted_batches(reverse):
               receipt['outputSha256'] == digest(draft) and receipt['promptSha256'] == digest(BRIEF), shard)
         attempt = receipt['attempt']
         submission, _, rows = assemble(shard, attempt)
-        check(str(submission.relative_to(ROOT)) == receipt['submission'] and
+        author = submission.parent.name
+        writer = 'Codex coordinator (GPT-6)' if author=='coordinator' else f'author_{author} (gpt-6.2-sol)'
+        check(receipt['agent']==author and receipt['reviewer']!=writer and
+              str(submission.relative_to(ROOT)) == receipt['submission'] and
               digest(submission) == receipt['submissionSha256'] and
               sha(''.join(map(line,rows)).encode()) == receipt['outputSha256'] and
               [r['key'] for r in sample(shard,attempt,rows)] == receipt['sampleKeys'] and
@@ -233,15 +245,22 @@ def compile_bundle(target, reverse):
     lex_rows = verified_lex()
     lex = {r[0] for r in lex_rows}
     batches = accepted_batches(reverse)
-    from catalog_band_review import RECEIPT, reviewed_view
+    from catalog_band_review import INPUT as BAND_INPUT, RECEIPT, reviewed_view
     reviewed_view(ROOT)
     words, menus = jsonl(WORDS), jsonl(MENUS)
     payload = payloads(words,menus,lex)
     word_rows, sense_rows, form_rows, expected = payload
     identity(words,expected,lex)
-    pinned = [LEX, WORDS, MENUS, MANIFEST, ALLOCATIONS, STATE, TRANSITIONS, RECEIPT,
+    pinned = [LEX, WORDS, MENUS, MANIFEST, ALLOCATIONS, STATE, TRANSITIONS, BAND_INPUT, RECEIPT,
               ROOT/'sources/headwords.tsv',ROOT/'registry/seed-examples.tsv',BRIEF]
+    pinned.extend([SEED_MANIFEST,SEED_PATH,ROOT/'lex/candidates/manifest.json'])
     pinned.extend(sorted((JOBS/'aliases').glob('*.jsonl')))
+    source_revision = SOURCE_REVISION.read_text().strip()
+    check(re.fullmatch('[a-f0-9]{40}',source_revision),'Expected a frozen source commit')
+    seed_manifest = read_json(SEED_MANIFEST)
+    check(seed_manifest['sha256']==digest(SEED_PATH) and
+          seed_manifest['catalogDigest']==sha(stable_json(read_json(SEED_PATH)).encode()) and
+          (seed_manifest['readingIds'],seed_manifest['senseIds'])==(9,14),'Historical seed archive')
     sources = {str(p.relative_to(ROOT)):digest(p) for p in pinned}
     catalog_digest = sha(stable_json(dict(batches=batches, sources=sources)).encode())
     target.parent.mkdir(parents=True,exist_ok=True)
@@ -267,20 +286,30 @@ def compile_bundle(target, reverse):
                 check(db.execute(LOOKUP,(form,)).fetchall() == source, 'Compiled menu mismatch: '+form)
             for form in ('回答','学会'):
                 check(form in lex and expected[form], 'Missing integration control: '+form)
+            check(dict(db.execute('SELECT key,value FROM metadata')) ==
+                  dict(schemaVersion='1',releaseId=RELEASE,sourceSha256=catalog_digest), 'Catalog metadata')
             plan = [row[3] for row in db.execute('EXPLAIN QUERY PLAN '+LOOKUP,('回答',))]
             check(any('SEARCH f USING' in detail and 'form=?' in detail for detail in plan) and
                   not any('TEMP B-TREE' in detail for detail in plan), plan)
         finally:
             db.close()
         binaries = {p.name:dict(bytes=p.stat().st_size,sha256=digest(p)) for p in sorted(folder.glob('*.sqlite'))}
-        manifest = dict(releaseId=RELEASE, parent=dict(releaseId=PARENT, source='../lookup-experiment/sense-catalog.sample.json',
-                        sha256=digest(SEED_PATH),catalogDigest=sha(stable_json(read_json(SEED_PATH)).encode())), schemaVersion=1, builder=dict(version=1,sqlite=SQLITE,pageSize=4096),
+        empty_categories = Counter(m['reasonCategory'] for m in menus if not m['senseIds'])
+        manifest = dict(releaseId=RELEASE, sourceRevision=source_revision,
+                        parent=dict(releaseId=PARENT,source=str(SEED_PATH.relative_to(ROOT)),
+                                    sha256=digest(SEED_PATH),catalogDigest=seed_manifest['catalogDigest'],
+                                    manifest=str(SEED_MANIFEST.relative_to(ROOT)),manifestSha256=digest(SEED_MANIFEST)),
+                        schemaVersion=1,builder=dict(version=1,sqlite=SQLITE,pageSize=4096,
+                            sources={p.name:digest(p) for p in [Path(__file__),ROOT/'tools/catalog_identity.py',
+                                                                 ROOT/'tools/catalog_shards.py',ROOT/'tools/catalog_band_review.py']}),
                         lexCut=dict(path='lex/candidates/30000.tsv',sha256=SHA_CUT,forms=len(lex),maximumLength=8),
                         acceptedBatches=batches, sources=sources, catalogSourceSha256=catalog_digest,
                         idMap=dict(path=str(STATE.relative_to(ROOT)),sha256=digest(STATE)),
                         transitionMap=dict(path=str(TRANSITIONS.relative_to(ROOT)),sha256=digest(TRANSITIONS)),
                         credits=dict(path='sources/NOTICE.md',sha256=digest(ROOT/'sources/NOTICE.md'),terms='CC BY-SA 4.0'),
-                        counts=dict(forms=len(lex),withSenses=sum(bool(ids) for ids in expected.values()),words=len(word_rows),
+                        counts=dict(forms=len(lex),withSenses=sum(bool(ids) for ids in expected.values()),
+                                    withoutSenses=sum(empty_categories.values()),withoutSensesByReason=dict(sorted(empty_categories.items())),
+                                    words=len(word_rows),
                                     senses=len(sense_rows),formSenses=len(form_rows)),binaries=binaries)
         (folder/'manifest.json').write_bytes(pretty(manifest))
         folder.rename(target)
@@ -288,10 +317,18 @@ def compile_bundle(target, reverse):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['lex','build','verify'])
-    p.add_argument('output',type=Path)
+    p.add_argument('command',choices=['lex','build','verify','verify-partial'])
+    p.add_argument('output',type=Path,nargs='?')
     p.add_argument('--reverse',action='store_true')
     args = p.parse_args()
+    if args.command=='verify-partial':
+        from catalog_shards import freeze
+        freeze(verify=True)
+        batches = accepted_batches(partial=True)
+        print(f'{len(batches)} accepted shards match their frozen inputs, samples and immutable author attempts.')
+        return
+    if not args.output:
+        p.error('A bundle directory or lex output path is required')
     if args.command == 'lex':
         rows = verified_lex()
         with tempfile.TemporaryDirectory() as tmp:

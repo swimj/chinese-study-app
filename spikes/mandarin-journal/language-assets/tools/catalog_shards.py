@@ -300,7 +300,9 @@ def review(shard, attempt, command, reason, reviewer=REVIEWER):
         return
     check(reason, 'Review requires a disposition')
     coordinator_authored = submission.parent.name == 'coordinator'
-    check(not coordinator_authored or reviewer != REVIEWER, 'Coordinator-authored drafts require a peer')
+    author = submission.parent.name
+    check(reviewer != (REVIEWER if coordinator_authored else f'author_{author} (gpt-6.2-sol)'),
+          'The author cannot review their own attempt')
     folder = JOBS/'reviews'/shard
     path = folder/('accepted.json' if command == 'accept' else f'rejected-{attempt}.json')
     check(not (folder/'accepted.json').exists() and not (folder/f'rejected-{attempt}.json').exists(), shard)
@@ -317,9 +319,45 @@ def review(shard, attempt, command, reason, reviewer=REVIEWER):
     save(path, pretty(receipt))
 
 
-def pending(limit):
+def withdraw(shard, attempt, reason, reviewer):
+    """Reopen a pre-release shard after a later peer or band sample finds an error."""
+    check(not (ROOT/'registry/v1.json').exists() and not (ROOT/'releases/v1/manifest.json').exists(),
+          'Published allocations are immutable; create a successor release')
+    check(reason and re.search(re.escape(shard)+r'\.\d{2}', reason),'Identify the failing source key')
+    folder = JOBS/'reviews'/shard
+    active = folder/'accepted.json'
+    archived = folder/'withdrawn'/str(attempt)
+    if (archived/'accepted.json').is_file():
+        receipt = read_json(archived/'accepted.json')
+    else:
+        receipt = read_json(active)
+    check(receipt['attempt']==attempt and receipt['status']=='accept', 'Incorrect accepted attempt')
+    draft = ROOT/'catalog/A/drafts'/(shard+'.jsonl')
+    original = archived/'generation.jsonl'
+    if not original.exists():
+        check(digest(draft)==receipt['outputSha256'], 'Invalid pre-withdrawal draft')
+        save(original,draft.read_bytes())
+    check(digest(original)==receipt['outputSha256'], 'Invalid archived draft')
+    save(archived/'accepted.json',pretty(receipt))
+    rejected = folder/f'rejected-{attempt}.json'
+    if rejected.exists():
+        rejection = read_json(rejected)
+        check(rejection['previousAcceptanceSha256']==digest(archived/'accepted.json') and
+              rejection['disposition']==reason, 'Conflicting withdrawal')
+    else:
+        token = digest(archived/'accepted.json')
+        save(rejected,pretty(dict(receipt,status='reject',reviewer=reviewer,reviewedAt=now(),
+            previousAcceptanceSha256=token,disposition=reason)))
+    # The receipt is the commit point. An interrupted withdrawal can replay from the archive.
+    if active.exists() and read_json(active)['attempt']==attempt:
+        active.unlink()
+    if not active.exists() and draft.exists() and digest(draft)==receipt['outputSha256']:
+        draft.unlink()
+
+
+def pending(limit, author=None):
     count = 0
-    for path in sorted((JOBS/'submissions').glob('*/*.tsv'), key=lambda p: (p.name, p.parent.name)):
+    for path in sorted((JOBS/'submissions').glob((author or '*')+'/*.tsv'), key=lambda p: (p.name, p.parent.name)):
         shard, attempt, _ = path.name.split('.')
         folder = JOBS/'reviews'/shard
         if (folder/'accepted.json').exists() or (folder/f'rejected-{attempt}.json').exists():
@@ -332,20 +370,24 @@ def pending(limit):
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['freeze','audit-view','audit-record','sample','accept','reject','pending','record'])
+    parser.add_argument('command', choices=['freeze','audit-view','audit-record','sample','accept','reject','pending','record','withdraw'])
     parser.add_argument('ids', nargs='*')
     parser.add_argument('--attempt', type=int, default=1)
+    parser.add_argument('--author',choices=['one','two','three','coordinator'],help='Filter pending attempts by their author')
     parser.add_argument('--reason')
     parser.add_argument('--reviewer',default=REVIEWER)
     args = parser.parse_intermixed_args()
     if args.command == 'pending':
-        return pending(int(args.ids[0]) if args.ids else 12)
+        return pending(int(args.ids[0]) if args.ids else 12,args.author)
+    if args.command == 'withdraw':
+        check(len(args.ids)==1,'Withdraw one accepted attempt at a time')
+        return withdraw(args.ids[0],args.attempt,args.reason,args.reviewer)
     if args.command == 'record':
         for filename in args.ids:
             for raw in Path(filename).read_text().splitlines():
                 shard, attempt, status, reason = raw.split('\t')
                 check(status in ('accept', 'reject'), raw)
-                review(shard, int(attempt), status, reason)
+                review(shard, int(attempt), status, reason,args.reviewer)
         return
     if args.command == 'freeze':
         freeze()

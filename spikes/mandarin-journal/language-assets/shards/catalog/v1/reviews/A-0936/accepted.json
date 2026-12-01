@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0936",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9423b119c2009387f91661d945c4776caad07405d1fc1c0b50a5b6761cdc4340",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0936.1.tsv",
+  "submissionSha256": "d70246e5e71e8c35636715b4bd6d4448b75d3aa5ce66abdb65f9dd16dc95d0d0",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "1fae46e550d6ae4fbcbc471325f002e3bed84e959dad3e748308ca737569d775",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:28:59+00:00",
+  "sampleKeys": [
+    "A-0936.11",
+    "A-0936.09"
+  ],
+  "disposition": "A-0936.11 購得 shows acquiring by purchase. A-0936.09 好些 distinguishes hǎoxiē a good number from the regular hǎo xiē somewhat better with clear sentence boundaries.",
+  "status": "accept"
+}

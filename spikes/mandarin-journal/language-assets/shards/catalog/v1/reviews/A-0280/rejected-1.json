@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0280",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "17c5f944d33e5dd91026158524133e16c5c27e48874dde919e4c87d9103c60db",
+  "submission": "shards/catalog/v1/submissions/two/A-0280.1.tsv",
+  "submissionSha256": "2d7fd2805bd0e3256d99b13c3df0e7299e3de5119e59bc2cb1a979b717a3419f",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "504d82b08104e7c9e7a9fe88ee9a5ccedcd362ddaef55d3e4b2fe19c8b95fe55",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:13+00:00",
+  "sampleKeys": [
+    "A-0280.01",
+    "A-0280.18"
+  ],
+  "disposition": "Lexical boundary A-0280.18: 充電 is a complete word for charging a battery. To show the singleton 充 independently for adding electricity use a context such as 這顆電池【充】了三個小時還不到一半, or give an independent filling example like 往氣墊裡【充】點空氣. Other 充 examples and A-0280.01 宅 pass.",
+  "status": "reject"
+}

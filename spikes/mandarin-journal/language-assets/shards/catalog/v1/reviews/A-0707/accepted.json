@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0707",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bc4be5eb58ff6e41b285fcd04dcd13517cbff27667b646f842e684475d7f3ce9",
+  "submission": "shards/catalog/v1/submissions/three/A-0707.2.tsv",
+  "submissionSha256": "44fb7e1dc4cabc192bd41894b9b92fae26fdcff26a7786de6630c86979345a4d",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3f374b049a60fb9951cfb0c2598b52cd52e384c53adcaf81f19a21b947c25fb4",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:21+00:00",
+  "sampleKeys": [
+    "A-0707.03",
+    "A-0707.31",
+    "A-0707.13"
+  ],
+  "disposition": "A-0707.31 now bounds literary convey and advancement separately from arrival and amount; A-0707.03 distinguishes canned food from empty can, and A-0707.13 appropriately distinguishes account unlinking from the open physical phrase.",
+  "status": "accept"
+}

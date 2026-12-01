@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0716",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "3cb3220da55baa6a8c18cd7557c4df1acbc287f3027cb6d99958cb34d244e76b",
+  "submission": "shards/catalog/v1/submissions/three/A-0716.1.tsv",
+  "submissionSha256": "c27d1a1da71f29e5897784e50e94fcb23aada661f1c4497c7517b12bb7a52df7",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "100ffadaf7652424192f15da088f0114cb8e73061ef78b75a77aecba5eacd5fc",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:32:35+00:00",
+  "sampleKeys": [
+    "A-0716.31",
+    "A-0716.08"
+  ],
+  "disposition": "A-0716.31 differentiates being digitally connected and production lines being in operation; A-0716.08 independently supports language, words, speaking and literary yù telling someone.",
+  "status": "accept"
+}

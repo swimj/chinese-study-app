@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0711",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "38412aade90cc2a65b663510aea1ca411230afdc68b6187300b6d293a70120cf",
+  "submission": "shards/catalog/v1/submissions/three/A-0711.2.tsv",
+  "submissionSha256": "69feef6fb45d650d96cce9693c6c21256d0c17a1c08be7ceb1e44c8696b0e0f3",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "90f53dfe84cd416f00bd508f21076c2c670e37f3762dbabd3a419dadf4f1a2c9",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:21+00:00",
+  "sampleKeys": [
+    "A-0711.31",
+    "A-0711.10",
+    "A-0711.32"
+  ],
+  "disposition": "A-0711.32 now uses 存 independently for saving a file and supports deposit, exist and harbor; A-0711.31 and A-0711.10 separately establish name or standing and both readings of 所長.",
+  "status": "accept"
+}

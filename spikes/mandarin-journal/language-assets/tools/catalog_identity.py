@@ -1,6 +1,5 @@
 """Reconcile draft senses, keep seed identities, then allocate permanent IDs once."""
 import argparse
-import json
 import re
 from collections import defaultdict
 from pathlib import Path
@@ -30,9 +29,10 @@ class Components:
 
 def draft_rows(reverse=False):
     forms = {}
-    paths = sorted((ROOT/'catalog/A/drafts').glob('*.jsonl'),reverse=reverse)
-    for path in paths:
-        receipt = read_json(JOBS/'reviews'/path.stem/'accepted.json')
+    receipts = sorted((JOBS/'reviews').glob('*/accepted.json'),reverse=reverse)
+    for receipt_path in receipts:
+        receipt = read_json(receipt_path)
+        path = ROOT/'catalog/A/drafts'/(receipt['shard']+'.jsonl')
         check(digest(path) == receipt['outputSha256'], path)
         for r in jsonl(path):
             check(r['form'] not in forms, r['form'])
@@ -64,6 +64,12 @@ def groups(forms, seed):
         for f in w['forms'][1:]:
             if f in members:
                 links.link(f,w['forms'][0])
+    # Revisit the entire formerly linked group after a retry changes an asserted alias.
+    # This only scopes the comparison. Every eligible spelling still requires adjudication.
+    for previous in decision_files().values():
+        first, *others = previous['group']
+        for other in others:
+            links.link(first,other)
     sets = defaultdict(list)
     for f in sorted(members):
         sets[links.root(f)].append(f)
@@ -164,6 +170,19 @@ def interpret(spec, group, rows):
     return output, held
 
 
+def conflicting_readings(clusters):
+    """Return true if a transitive match folds two draft readings of one spelling together."""
+    parents = Components(r['parent'] for match,_ in clusters for r in match)
+    for match,_ in clusters:
+        for r in match[1:]:
+            parents.link(match[0]['parent'],r['parent'])
+    by_source = defaultdict(set)
+    for match,_ in clusters:
+        for r in match:
+            by_source[parents.root(r['parent']),r['source']].add(r['parent'])
+    return any(len(v)>1 for v in by_source.values())
+
+
 def reconcile(spec, group, rows):
     """Optionally specify reading owners independently of the temporary draft parents.
 
@@ -183,7 +202,7 @@ def reconcile(spec, group, rows):
             check(all(ref in primary and ref not in owners for ref in refs), 'Reading representatives must be primary kept claims')
             check(len(set(refs)) == len(refs),'Duplicate reading representative')
             for ref in refs:
-                owners[ref] = 'reviewed-reading/'+min(refs)
+                owners[ref] = 'reviewed-reading/'+refs[0]
         check(owners.keys()==primary.keys(),'Reading decision must cover every accepted sense')
     return clusters,held,owners
 
@@ -202,12 +221,20 @@ def needs_review(group,rows):
 def review_groups(args):
     forms,seed,_,ready = context()
     existing = decision_files()
-    if args.command=='list':
+    if args.command in ('list','conflicts'):
         n = 0
         for first,group in sorted(ready.items()):
             rows = claims(group,forms,seed)
             fp = fingerprint(group,rows)
-            if not needs_review(group,rows) or (first in existing and existing[first]['claimsSha256']==fp):
+            current = existing.get(first)
+            if args.command == 'conflicts':
+                if not current or current['claimsSha256'] != fp or '/' in current['clusters']:
+                    continue
+                clusters, _ = interpret(current['clusters'],group,rows)
+                if not conflicting_readings(clusters):
+                    continue
+                print('REVISE',first,sha(line(current).encode()),current['clusters'])
+            elif not needs_review(group,rows) or (current and current['claimsSha256']==fp):
                 continue
             if args.only and first not in args.only:
                 continue
@@ -232,15 +259,22 @@ def review_groups(args):
         return
     output = []
     for raw in args.input.read_text().splitlines():
-        first, spec, reason = raw.split('\t')
+        first, spec, reason, *previous = raw.split('\t')
+        check(len(previous)<=1,'At most one previous decision digest per editorial revision')
         group = ready[first]
         rows = claims(group,forms,seed)
         old = [r for r in existing.values() if set(group).intersection(r['group'])]
-        check(all(r['claimsSha256'] != fingerprint(group, rows) and set(r['group']) <= set(group) for r in old)
-              and needs_review(group,rows) and reason,first)
+        fp = fingerprint(group,rows)
+        if previous:
+            check(len(old)==1 and sha(line(old[0]).encode())==previous[0], 'Stale editorial revision: '+first)
+        else:
+            check(all(r['claimsSha256'] != fp for r in old), 'Supply prior digest to revise unchanged evidence: '+first)
+        check(all(set(r['group'])<=set(group) for r in old) and needs_review(group,rows) and reason,first)
         if spec == '=':
             spec = proposal(group,rows)
-        reconcile(spec,group,rows)
+        clusters,_,owners = reconcile(spec,group,rows)
+        check(owners or not conflicting_readings(clusters),
+              'Specify reading owners after / to prevent conflicting prior readings from collapsing: '+first)
         disposition = dict(group=group,claimsSha256=fingerprint(group,rows),clusters=spec,reason=reason,
                            reviewer=args.reviewer,reviewedAt=now())
         if old:
@@ -281,10 +315,15 @@ def resolve_all(forms,seed,selected,ready):
         else:
             spec = proposal(group,rows)
         clusters, held, reading_owners = reconcile(spec,group,rows)
+        check(reading_owners or not conflicting_readings(clusters),'Resolve reading owner conflict: '+first)
         owners.update(reading_owners)
         for r in rows:
             if r['ref'] in held:
                 held_refs[r['source']].append(dict(ref=r['ref'],reason=reason))
+        published = {f for _,eligible in clusters for f in eligible}
+        for f in (set(group) & selected) - published:
+            if rows and reason and not held_refs[f] and not forms[f]['held']:
+                held_refs[f].append(dict(reason=reason))
         approved.extend(clusters)
     check(used==editorial.keys(),'Stale alias owner records')
     check(forms.keys()==selected,'Catalog generation incomplete')
@@ -314,10 +353,16 @@ def assign(approved,seed,selected,reviewed_owners=None):
         if r['source']=='seed':
             return (0, list(old).index(('sense',r['ref'])))
         return (1, r['source'].encode(), tuple(int(n) for n in re.findall(r'\d+',r['ref'])))
-    def word_key(item):
-        clusters = item[1]
-        spellings = {f for _,fs in clusters for f in fs}
+    def reading_claim(owner, clusters):
         first = min(clusters,key=ordering)[0][0]
+        if first['source']=='seed' or not owner.startswith('reviewed-reading/'):
+            return first
+        representative = owner.removeprefix('reviewed-reading/')
+        return next(m[0] for m,_ in clusters if m[0]['ref']==representative)
+    def word_key(item):
+        owner, clusters = item
+        spellings = {f for _,fs in clusters for f in fs}
+        first = reading_claim(owner,clusters)
         return (min(spellings).encode(), first['pinyin'].encode(), ordering(min(clusters,key=ordering)),item[0])
     words,transition,allocations = [],[],[]
     def record(entity,ident,rev,evidence):
@@ -325,16 +370,16 @@ def assign(approved,seed,selected,reviewed_owners=None):
         oldref = ([dict(id=ident,rev=1)] if kept else [])
         newref = dict(id=ident,rev=rev)
         allocations.append(dict(entity=entity,id=ident,firstRelease=PARENT if kept else RELEASE,
-                                firstPayloadRef=('../lookup-experiment/sense-catalog.sample.json#'+ident if kept else evidence)))
+                                firstPayloadRef=(str(SEED_PATH.relative_to(ROOT))+'#'+ident if kept else evidence)))
         transition.append(dict(fromRelease=PARENT,toRelease=RELEASE,entity=entity,op='keep' if kept else 'add',
                                old=oldref,new=[newref],reason='Retain archived identity' if kept else 'New approved catalog identity',
                                evidenceRef=evidence))
-    for _,clusters in sorted(by_word.items(),key=word_key):
+    for owner,clusters in sorted(by_word.items(),key=word_key):
         clusters = sorted(clusters,key=ordering)
         existing = {r['parent'] for match,_ in clusters for r in match if r['source']=='seed'}
         check(len(existing)<=1,'Ambiguous seed reading merge')
         wid = next(iter(existing)) if existing else allocate('word')
-        py = clusters[0][0][0]['pinyin']
+        py = reading_claim(owner,clusters)['pinyin']
         eligible_word = sorted({f for _,fs in clusters for f in fs})
         oldword = next((w for w in seed if w['wordId']==wid),None)
         wrev = 2 if oldword and set(oldword['forms'])!=set(eligible_word) else 1
@@ -400,7 +445,7 @@ def compile_sources(out,reverse):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['list','record','merge'])
+    p.add_argument('command',choices=['list','conflicts','record','merge'])
     p.add_argument('--input',type=Path)
     p.add_argument('--limit',type=int,default=20)
     p.add_argument('--compact',action='store_true',help='Show numbered readings and labels on a single line per group')

@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0699",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "63608124bb003ab139ea51216e32aec62429c41023a074aea7a2a0c0b7166c3f",
+  "submission": "shards/catalog/v1/submissions/three/A-0699.2.tsv",
+  "submissionSha256": "9f95a9c21968df661bc902308a661d89a3c08310e25c66932d7c4545905d4ff1",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "699fd7dc9059a8a87f75f6f8cbac4f510aa3bb0353dc5c165f5d79998b6fa47f",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:48+00:00",
+  "sampleKeys": [
+    "A-0699.12",
+    "A-0699.24",
+    "A-0699.08",
+    "A-0699.03"
+  ],
+  "disposition": "A-0699.12 shows reasonable conduct; A-0699.24 separates soup, hot water, medicinal decoction, and surname; prior samples A-0699.08 and A-0699.03 show so-so versus careless and distinct recognize, admit, social-role, and literacy uses.",
+  "status": "accept"
+}

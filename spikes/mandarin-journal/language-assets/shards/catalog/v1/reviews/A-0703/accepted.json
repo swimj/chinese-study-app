@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0703",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "53efead76bbe4608409fd4568be39d55ec0d4c7d33138c6646e0bf7727af8039",
+  "submission": "shards/catalog/v1/submissions/three/A-0703.1.tsv",
+  "submissionSha256": "b2b2ee10fc3ea103896842dfa46defba088f7aae6b83e5953c81288a9dac36f8",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5418b01739d6a0487f5512d76b058212b8ec4473e5c8146da163ca5054f72453",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:48+00:00",
+  "sampleKeys": [
+    "A-0703.30",
+    "A-0703.03"
+  ],
+  "disposition": "A-0703.30 identifies the business cycle; A-0703.03 distinguishes lifting the head, resurgence and invoice heading with separate contextual evidence.",
+  "status": "accept"
+}

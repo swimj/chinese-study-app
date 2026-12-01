@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0090",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "faf8acf8ec17df563cae732f1c1ce15b44898ffac3b0b3ae597d77067441e8c1",
+  "submission": "shards/catalog/v1/submissions/one/A-0090.2.tsv",
+  "submissionSha256": "d8a060b9f99e784d9399f1f0fcfbe64dcb359b530062cdc1be7d3058fb6fbcbc",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "aa8c49b4983f17ea328c029ef4a3fa66a963675ce4b915ca23cd15b653da6b1c",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:32:44+00:00",
+  "sampleKeys": [
+    "A-0090.20",
+    "A-0090.01",
+    "A-0090.12"
+  ],
+  "disposition": "The repaired 发 examples independently show a drum emitting a sound and a person venting anger at a colleague. The prior and new samples fit.",
+  "status": "accept"
+}

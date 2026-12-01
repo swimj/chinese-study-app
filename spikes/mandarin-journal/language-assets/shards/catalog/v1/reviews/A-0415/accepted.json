@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0415",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "55acad9da6278b95199128137f25072942ea61f32a3e9dab6446909f7041ac45",
+  "submission": "shards/catalog/v1/submissions/two/A-0415.2.tsv",
+  "submissionSha256": "fbadae0729d51590101c41ba45270e59267656c444439edb96f1261343cd235b",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6c9e234a52de11fe3a979061fdf9cfb0c003d27b63979ce39a431bb47d2075f3",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:22+00:00",
+  "sampleKeys": [
+    "A-0415.29",
+    "A-0415.11",
+    "A-0415.24"
+  ],
+  "disposition": "A-0415.29 停车位 and A-0415.24 謝謝 fit. A-0415.11 度 has independent degree, electricity unit, extent, passing time, occasion, capacity and estimation examples; duó is distinguished in formal estimation.",
+  "status": "accept"
+}

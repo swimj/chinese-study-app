@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0423",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f1ba66b50ac039f005ead7656c846e3c7f589e1c377a801b17d856f95da2d12a",
+  "submission": "shards/catalog/v1/submissions/two/A-0423.1.tsv",
+  "submissionSha256": "5f329970b0430a0e3b50df33e88bcc2fbb232f1aaa8d781ad90d6a17b620d1ac",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9c8e415c92c9be6d06e3d83b3efcbb304c86e97c4a1299589342bb4da0db604a",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:22+00:00",
+  "sampleKeys": [
+    "A-0423.01",
+    "A-0423.14"
+  ],
+  "disposition": "A-0423.01 添乱 means making a problem worse. A-0423.14 当年 separates dāngnián for a past time from dàngnián for the same year as planting.",
+  "status": "accept"
+}

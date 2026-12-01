@@ -7,7 +7,7 @@ from pathlib import Path
 
 from build_release import (CATALOG_SCHEMA, LOOKUP, connect_new, map_coverage,
                            payloads, readonly, seed_ids, stable_json, verified_lex)
-from catalog_identity import assign, claims, interpret, seed_claims
+from catalog_identity import assign, claims, conflicting_readings, draft_rows, interpret, reconcile, seed_claims
 from catalog_shards import EARLY, JOBS, assemble, jsonl, line, read_json
 
 
@@ -48,6 +48,33 @@ class ReleaseChecks(unittest.TestCase):
         self.assertTrue(all(not (set(s['forms']) & selected) for w in words for s in w['senses'] if s['senseId']=='clever'))
         reverse_words,reverse_allocations,reverse_edges,_ = assign(list(reversed(approved)),seed,selected)
         self.assertEqual((words,allocations,edges),(reverse_words,reverse_allocations,reverse_edges))
+
+    def test_distinct_readings_survive_a_broader_script_counterpart(self):
+        # The traditional raw entry groups both independent and unstressed complement uses.
+        forms = draft_rows()
+        group = ['进去','進去']
+        rows = claims(group,forms,[])
+        clusters,held,owners = reconcile('1+3;2+4;5@*;6@*/1+6;2+5',group,rows)
+        self.assertTrue(conflicting_readings(clusters))
+        self.assertEqual(held,[])
+        words,_,_,_ = assign(clusters,[],set(group),owners)
+        by_reading={w['pinyin']:w for w in words}
+        self.assertEqual(set(by_reading),{'jìnqù','jìnqu'})
+        self.assertEqual(len(by_reading['jìnqù']['senses']),2)
+        self.assertEqual(len(by_reading['jìnqu']['senses']),2)
+        reversed_words,_,_,_=assign(list(reversed(clusters)),[],set(group),owners)
+        self.assertEqual(reversed_words,words)
+
+    def test_peer_can_correct_a_previously_kept_cache_row(self):
+        attempts=[]
+        for attempt in (1,2):
+            _,_,rows=assemble('A-0928',attempt)
+            attempts.append(next(r for r in rows if r['form']=='佔'))
+        original,corrected=attempts
+        self.assertEqual(original['earlyDraft'],corrected['earlyDraft'])
+        self.assertEqual(corrected['earlyDisposition'],'regenerated')
+        self.assertNotEqual(original['entries'],corrected['entries'])
+        self.assertNotIn('earlyDisposition',original)
 
     def test_restricted_forms_empty_menu_and_index(self):
         words = [dict(wordId='fixture-word',rev=1,pinyin='hòu',forms=['后','後'],senses=[

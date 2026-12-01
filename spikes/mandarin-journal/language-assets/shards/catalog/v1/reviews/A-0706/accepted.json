@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0706",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "40f7a2c2a304e1845da6364987da6d1912745c31d31e2b48be65d6eeaeb4b74a",
+  "submission": "shards/catalog/v1/submissions/three/A-0706.1.tsv",
+  "submissionSha256": "079dab03b64ce063505fe88aeb7d06bed03371338b98a5c4936f8697f5160499",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "48b4eaa567c305515b779e6f973eb7521c2c76823972da0bc075caa93b627950",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:48+00:00",
+  "sampleKeys": [
+    "A-0706.23",
+    "A-0706.02"
+  ],
+  "disposition": "A-0706.23 introduces the comparison; A-0706.02 supports leaning, near, relying on, docking, coarse exclamation, and traditional opera armor.",
+  "status": "accept"
+}

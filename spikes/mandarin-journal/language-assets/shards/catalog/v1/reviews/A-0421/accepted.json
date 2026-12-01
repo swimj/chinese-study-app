@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0421",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "afd384cf111d60d27eddce6bb21f55f2bddd4eaeb5481adcd1dcf0ef81b5c0a2",
+  "submission": "shards/catalog/v1/submissions/two/A-0421.1.tsv",
+  "submissionSha256": "9e1a3473426e900c1306e0355fcc21e3ebad0d69a56542198f7417321263ae73",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a9f5ff5968e54ae3df9cedd936f872af209ff8ef550f62eff432786d3e88d0ca",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:22+00:00",
+  "sampleKeys": [
+    "A-0421.09",
+    "A-0421.28"
+  ],
+  "disposition": "A-0421.09 召開 uses a meeting object. A-0421.28 线 covers thread, a drawn line, a cable, a route, a threshold and the slender amount classifier with clear examples.",
+  "status": "accept"
+}

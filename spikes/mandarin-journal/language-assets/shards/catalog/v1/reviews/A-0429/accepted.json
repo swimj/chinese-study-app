@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0429",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "12972c9e8baf3e31ff9524dcacf4a19a0cfcdc59532e3aaf731e5e41f3a7c96f",
+  "submission": "shards/catalog/v1/submissions/two/A-0429.1.tsv",
+  "submissionSha256": "2a1913881fdf50bc13fca768b2cffef992abec20cce20f693449052d86203e41",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e0530da42622218850c708269f1c0c28b8774210a9a82eccf4df526a61511a2b",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:13+00:00",
+  "sampleKeys": [
+    "A-0429.15",
+    "A-0429.29"
+  ],
+  "disposition": "A-0429.15 玩乐 is leisure or seeking amusement. A-0429.29 断线 has clear physical and electronic disconnection examples.",
+  "status": "accept"
+}

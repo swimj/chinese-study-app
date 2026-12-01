@@ -1,72 +1,120 @@
-"""Select the 16 additional band A menus for independent linguistic inspection."""
+"""Freeze 16 additional band A menus, collect independent peer findings and verify the release."""
 import argparse
-import json
-from collections import Counter
+from pathlib import Path
 
-from catalog_shards import CUT, JOBS, ROOT, SEED, check, digest, jsonl, now, pretty, read_json, save, sha, tsv
+from catalog_shards import CUT, JOBS, ROOT, SEED, check, jsonl, now, pretty, read_json, save, sha, tsv
 
+BAND = JOBS/'band-sample'
+INPUT = BAND/'input.json'
 RECEIPT = JOBS/'band-review.json'
+FIELDS = ('wrongSense','wrongReading','wrongGloss')
+PEER = {'one':'three','two':'one','three':'two','coordinator':'one'}
+
+
+def freeze(menus):
+    script = {r['form']:r['script'] for r in tsv(CUT)}
+    seen = {key for p in (JOBS/'reviews').glob('*/*.json') for key in read_json(p)['sampleKeys']}
+    pool = sorted((m for m in menus if m['sourceKey'] not in seen),
+                  key=lambda m:sha((SEED+'/band/A/'+m['form']).encode()))
+    selected = []
+
+    def add(rows, count, category):
+        taken = {m['form'] for m in selected}
+        for m in [r for r in rows if r['form'] not in taken][:count]:
+            shard = m['sourceKey'].split('.')[0]
+            author = read_json(JOBS/'reviews'/shard/'accepted.json')['agent']
+            selected.append(dict(category=category,form=m['form'],sourceKey=m['sourceKey'],
+                                 script=script[m['form']],peer=PEER[author]))
+
+    for kind in ('shared','simplified','traditional'):
+        add((r for r in pool if script[r['form']]==kind),4,kind)
+    add((r for r in pool if not r['senseIds']),2,'empty-menu')
+    add(sorted(pool,key=lambda r:-len(r['senseIds'])),16-len(selected),'large-menu')
+    check(len(selected)==len({m['form'] for m in selected})==16,'Band sample coverage')
+    save(INPUT,pretty(dict(band='A',sampleSeed=SEED,
+                           earlierSampleKeysSha256=sha(pretty(sorted(seen))),
+                           candidateMenusSha256=sha(pretty(menus)),forms=selected)))
 
 
 def select(source):
     words = jsonl(source/'catalog/A/words.jsonl')
-    menus = jsonl(source/'catalog/A/menus.jsonl')
+    menus = {r['form']:r for r in jsonl(source/'catalog/A/menus.jsonl')}
     senses = {s['senseId']:dict(wordId=w['wordId'],pinyin=w['pinyin'],**s) for w in words for s in w['senses']}
-    script = {r['form']:r['script'] for r in tsv(CUT)}
-    seen = set()
-    for receipt in (JOBS/'reviews').glob('*/*.json'):
-        seen.update(read_json(receipt)['sampleKeys'])
-    pool = sorted((m for m in menus if m['sourceKey'] not in seen),
-                  key=lambda m:sha((SEED+'/band/A/'+m['form']).encode()))
-    sample = []
-    def add(rows,n,category):
-        taken = {m['form'] for _,m in sample}
-        batch = [m for m in rows if m['form'] not in taken][:n]
-        sample.extend((category,m) for m in batch)
-    for kind in ['shared','simplified','traditional']:
-        add((r for r in pool if script[r['form']]==kind),4,kind)
-    add((r for r in pool if not r['senseIds']),2,'empty-menu')
-    add(sorted(pool,key=lambda r:-len(r['senseIds'])),16-len(sample),'large-menu')
-    check(len(sample)==16 and len({m['sourceKey'] for _,m in sample})==16,'Band sample coverage')
-    return [dict(category=category,form=m['form'],sourceKey=m['sourceKey'],script=script[m['form']],
-                 cards=[senses[i] for i in m['senseIds']],reason=m.get('reason',[])) for category,m in sample]
+    frozen = read_json(INPUT)
+    check(frozen['sampleSeed']==SEED and len(frozen['forms'])==16,'Band sample manifest')
+    rows = []
+    for r in frozen['forms']:
+        m = menus[r['form']]
+        check(r['sourceKey']==m['sourceKey'], 'Band sample key: '+r['form'])
+        rows.append(dict(r,cards=[senses[i] for i in m['senseIds']],reason=m.get('reason',[])))
+    return rows
+
+
+def content_sha(row):
+    # Permanent numbers can shift in a pre-release rebuild. Check the approved linguistic payload.
+    fields = ('pinyin','label','notes','example','forms','provenance')
+    return sha(pretty(dict(row,cards=[{k:c[k] for k in fields} for c in row['cards']])))
+
+
+def peer_claims(source,peer,verdicts):
+    sample = [r for r in select(source) if r['peer']==peer]
+    records = tsv(verdicts)
+    check([r['form'] for r in sample]==[r['form'] for r in records], 'Provide all assigned forms in displayed order')
+    for row,record in zip(sample,records):
+        counts={field:int(record[field]) for field in FIELDS}
+        check(all(n in (0,1) for n in counts.values()) and record['reason'].strip(), 'Flag errors per sampled spelling')
+        fingerprint=content_sha(row)
+        path=BAND/'findings'/row['sourceKey']/(fingerprint+'.json')
+        finding=dict(form=row['form'],sourceKey=row['sourceKey'],contentSha256=fingerprint,
+                     reviewer=f'author_{peer} (gpt-6.2-sol)',status='reject' if any(counts.values()) else 'accept',
+                     reason=record['reason'],**counts)
+        if path.exists():
+            previous=read_json(path)
+            check(all(previous[k]==v for k,v in finding.items()), 'Conflicting disposition for an unchanged sample')
+        else:
+            save(path,pretty(dict(finding,reviewedAt=now())))
+
+
+def accepted_view(source):
+    sample=select(source)
+    verdicts=[]
+    for row in sample:
+        fp=content_sha(row)
+        record=read_json(BAND/'findings'/row['sourceKey']/(fp+'.json'))
+        check(record['status']=='accept' and record['reviewer']==f"author_{row['peer']} (gpt-6.2-sol)" and
+              record['form']==row['form'] and record['contentSha256']==fp and record['reason'] and
+              all(record[field]==0 for field in FIELDS), 'Outstanding band finding for '+row['form'])
+        verdicts.append(record)
+    return dict(status='accept',band='A',sampleSeed=SEED,sampleSha256=sha(pretty(sample)),verdicts=verdicts)
 
 
 def reviewed_view(source):
-    sample = select(source)
-    receipt = read_json(RECEIPT)
-    check(receipt['sampleSha256']==sha(pretty(sample)) and receipt['reviewer'] and
-          receipt['status']=='accept' and len(receipt['verdicts'])==16,'Band A review does not match final menus')
-    for row,record in zip(sample,receipt['verdicts']):
-        check(row['form']==record['form'] and record['reason'] and
-              record['wrongSense']==record['wrongReading']==record['wrongGloss']==0,'Band disposition')
-    return receipt
+    expected=accepted_view(source)
+    check(read_json(RECEIPT)==expected, 'Band A receipt differs from independent peer findings')
+    return expected
 
 
 def main():
-    from pathlib import Path
     parser=argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command',choices=['sample','accept','verify'])
+    parser.add_argument('command',choices=['freeze','sample','record','accept','verify'])
     parser.add_argument('--source',type=Path,default=ROOT)
     parser.add_argument('--verdicts',type=Path)
-    parser.add_argument('--reviewer',default='Codex coordinator (GPT-6)')
+    parser.add_argument('--peer',choices=['one','two','three'])
     args=parser.parse_args()
-    sample=select(args.source)
-    if args.command=='sample':
-        for s in sample:
-            print(s['category'],s['form'],s['script'],s['reason'])
-            for c in s['cards']:
-                print(' ',c['pinyin'],c['label'],c['example'],c['forms'])
+    if args.command=='freeze':
+        freeze(jsonl(args.source/'catalog/A/menus.jsonl'))
+    elif args.command=='sample':
+        for row in select(args.source):
+            if args.peer and row['peer'] != args.peer:
+                continue
+            print(row['sourceKey'],row['form'],row['script'],row['category'],row['reason'])
+            for card in row['cards']:
+                print(' ',card['pinyin'],card['label'],card['example'],card['forms'],card['notes'])
+    elif args.command=='record':
+        check(args.peer and args.verdicts,'Specify peer and verdicts TSV')
+        peer_claims(args.source,args.peer,args.verdicts)
     elif args.command=='accept':
-        verdicts=tsv(args.verdicts)
-        check([r['form'] for r in verdicts]==[s['form'] for s in sample] and all(r['reason'] for r in verdicts),
-              'Provide an editorial disposition for each displayed form in order')
-        for r in verdicts:
-            for field in ['wrongSense','wrongReading','wrongGloss']:
-                r[field]=int(r[field])
-                check(r[field]==0,'Correct failed menus and reread before band acceptance')
-        save(RECEIPT,pretty(dict(status='accept',band='A',sampleSeed=SEED,sampleSha256=sha(pretty(sample)),
-                                 reviewer=args.reviewer,reviewedAt=now(),verdicts=verdicts)))
+        save(RECEIPT,pretty(accepted_view(args.source)))
     else:
         reviewed_view(args.source)
 
