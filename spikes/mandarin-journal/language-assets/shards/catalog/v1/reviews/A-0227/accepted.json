@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0227",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c11e0104cd18487836c0501d0353a015f2f2deb2dc6213efce8cb369e0dfe4a9",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0227.2.tsv",
+  "submissionSha256": "6ada70e4c0032244d58e2e282028489ec6c17b43c48fa22ec87a73bf4f834954",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "cf389ae77a787718e893486af738094d1adf556ff734440ff18bdd8262ee25a1",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:45+00:00",
+  "sampleKeys": [
+    "A-0227.08",
+    "A-0227.12",
+    "A-0227.31"
+  ],
+  "disposition": "Reviewed A-0227.08, A-0227.12 and A-0227.31. A-0227.08 有學問 is held as a transparent 有 + 學問 construction, and that reasoning holds. A-0227.12 类/類 lèi has three sound senses. The noun 'kind; category' fits 不属同一【类】. The classifier fits 这两【类】植物, with numeral–classifier–noun. The literary verb 'resemble' fits 其声颇【类】钟鸣. The hold on a literary adverb is reasonable. A-0227.31 進度/进度 is now written jìndù as one word, so the prior reading failure is fixed. Its label and example 這個專案的【進度】落後了兩週 are correct.",
+  "status": "accept"
+}

@@ -1,0 +1,28 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0194",
+  "attempt": 4,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e9eb0a288e38db206ab3b3fcec926da87244b462c4aefc07b9d983ab368466ec",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0194.4.tsv",
+  "submissionSha256": "ab6a16179cc68b5be9d567027cded4ec5f42686096c1b6f79ac28a5f2146b29e",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "063190ac4e3bec041d9b6d55fa670160818e583ef4f538f9fa613819d266b817",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:13+00:00",
+  "sampleKeys": [
+    "A-0194.19",
+    "A-0194.22",
+    "A-0194.24",
+    "A-0194.01",
+    "A-0194.25"
+  ],
+  "disposition": "Reviewed A-0194.19 骨碌碌, A-0194.22 浆, A-0194.24 放任, A-0194.01 累累 and A-0194.25 泰山. 骨碌碌 gūlūlū fits rolling or darting eyes. 浆 jiāng (thick liquid) and jiàng (to starch laundry) are distinct readings, and both examples show the claimed sense with 漿 as a valid equivalent form. 放任 fàngrèn is correct and its example is apt. 累累 now has two entries. léiléi (clusters, 硕果累累) and lěilěi (repeated, 罪行累累) each have a distinct reading and a fitting example, so the earlier reading failure is fixed. 泰山 has two senses, Mount Tai and father-in-law. The father-in-law example gives a wife and in-law context that makes it decisive, so the earlier example failure is fixed. No prior failure remains in these samples.",
+  "status": "accept"
+}

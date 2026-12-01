@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0262",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "073a45fd81364f3d2f29502b542173c7883913616d4a73764d3c397efbe2b264",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0262.2.tsv",
+  "submissionSha256": "43e416e90c44a49e35af806ae8e142d77f39754469f563dae464954cf3c41594",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b7855d9d6debc0f96e0fab57b4af27ebfef114253349dc179db7bf905e826b21",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:22+00:00",
+  "sampleKeys": [
+    "A-0262.20",
+    "A-0262.19",
+    "A-0262.12"
+  ],
+  "disposition": "Sampled keys A-0262.12, A-0262.19 and A-0262.20 all pass. A-0262.19 呼号: both prior failures are fixed. The wail sense is now the joined hūháo, which fits the example 灾民在寒风中【呼号】. The call-sign sense is hūhào with the gloss \"call sign (of a station)\", \"slogan\" is gone, and the example 这家电台的【呼号】是什么？ shows exactly that use. A-0262.20 讚嘆 (forms 讚嘆/赞叹/讚歎): zàntàn is the right reading, the gloss \"marvel at, praise in admiration\" is correct, the variant forms all spell this sense, and the example uses it as a predicate with the exact boundary. A-0262.12 前不久: qiánbùjiǔ \"not long ago\" is correct, and the example 【前不久】我还见过他 is a sentence-initial time adverbial with clean boundaries.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0258",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f73b0465259471d6dfdf00d0fa2cff6f6ae266ce05e1fea2d19abdd10ed56618",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0258.1.tsv",
+  "submissionSha256": "fa4f2cbd93507fef59cf6c094f30ffd629499665c221570de3d09f3936e15916",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5096f505a081befbf530fa78f863b56d5d227243783071bd552d8ba8db49d312",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:45+00:00",
+  "sampleKeys": [
+    "A-0258.32",
+    "A-0258.08"
+  ],
+  "disposition": "Sampled keys A-0258.32 and A-0258.08. A-0258.32 歪歪扭扭 (wāiwāiniǔniǔ, \"crooked, irregular, or twisting\") passes: reading, gloss and example are fine. A-0258.08 has two failures. (1) Form 拼, sense 3 \"share or pool resources\" is a wrong example: the example 咱們幾個可以一塊兒【拼】 leaves out the object and depends on the hidden word 拼車, so it shows no exact-boundary use of bare 拼. The note \"Often followed by the resource or service shared\" contradicts the example. Correction: use an example with an explicit object such as 拼單 or 拼車 where 拼 is a verb with its object, or drop the sense and hold it as a compound-based use. (2) Forms 拼/拚, senses 4 and 5 (\"make an all-out effort\" and \"stake something important\") are one meaning, to put everything into it. 拼上前程 is a predictable object variant of 拼一把 and should be merged into sense 4.",
+  "status": "reject"
+}

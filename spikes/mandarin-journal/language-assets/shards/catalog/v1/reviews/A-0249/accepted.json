@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0249",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9aeaf85320dda0918311019f3f2a05a319ca095187433700b25fbb4d37d01727",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0249.1.tsv",
+  "submissionSha256": "387f7fa9605da8e9fed1788cc0db38f81681a9b195712bca333ac5a05753a58e",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "cb7cc5d2e16c157dc643b8a4d8d92ffc1cae5622b22b9c5da40f2c771bcb709e",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:24+00:00",
+  "sampleKeys": [
+    "A-0249.15",
+    "A-0249.04"
+  ],
+  "disposition": "A-0249.15 correctly identifies removal of a right. A-0249.04 distinguishes arranging, the arrangement as a noun and mathematical permutations.",
+  "status": "accept"
+}

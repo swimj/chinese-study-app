@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0742",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0db2d5ccc1838d4c6a48784a2d9aa59e78043c95e40ad72b294066a0b1e5a8b8",
+  "submission": "shards/catalog/v1/submissions/identity/A-0742.1.tsv",
+  "submissionSha256": "b3da6c215f445cf1f5b29d3e2a1ec197869feb9934b35faa6b24eb244500b802",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5a6023ddd2291c752e9d5169ca52cfb57b6291ecedb75b9db4d544149c987671",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:57+00:00",
+  "sampleKeys": [
+    "A-0742.17",
+    "A-0742.20"
+  ],
+  "disposition": "Reviewed sample keys A-0742.17 (先) and A-0742.20 (告訴). 先 xiān: all four senses use the correct reading and are distinguishable. 先量好…再 marks the first step in a sequence, and 先别订票 marks \"for now\". 比我先到 means ahead of someone, and 先外祖父 uses 先 as the prefix for a deceased elder. Each example fits its sense and the 【】 boundary is exact. 告訴: gàosu \"tell\" is correct, and the example 請告訴我 fits. gàosù \"formal complaint\" is correct for the legal noun, and 撤回告訴 is a natural usage. The forms are restricted to the traditional spelling, matching the input. No prior failures were listed.",
+  "status": "accept"
+}
