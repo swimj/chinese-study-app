@@ -19,6 +19,9 @@
       "ranges": [[25,48],[121,192],[305,416],[529,640],[705,769]]
     }
   ],
+  "workerSessionChanges": [
+    {"role":"lex_east","fromUTC":"2026-12-01T19:24:00.000Z","session":"lex_east_relief","firstUnwrittenShard":452,"reason":"The initial author ended its turn with assigned work outstanding."}
+  ],
   "earlyCatalogWorker": {"name":"catalog_early","model":"gpt-6.2-sol","reasoning":"medium"},
   "priorityBrief": "a-priority-v1",
   "priorityFromFirstPassShard": 225,

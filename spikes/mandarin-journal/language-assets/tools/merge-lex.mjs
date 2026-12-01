@@ -71,6 +71,7 @@ for (let start=1;start<=224;start+=4) {
     continue;
   }
   const meta=JSON.parse(read(dir+'/manifest.json'));
+  if (verify && meta.inputs.some(id=>!accepted.includes(id))) continue;
   const receipt=JSON.parse(read(dir+'/accepted/receipt.json'));
   const input=read(dir+'/inputs.tsv');
   const raw=read(dir+'/accepted/rows.jsonl');

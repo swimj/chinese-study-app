@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0404",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "a775a21da26fa94fe6e891afde03bed08980da3a434a9f22748062a4c217d519",
+  "compactSha256": "2ab1129069353d9d095d2a8a93ece2959c3ec4a01e444112a511b64520080421",
+  "outputSha256": "e001d0f73e421f6ada497ab15324d8e1da4dd1c128f0385862c8f6ed31c148e3",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:21:40.314Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:22:42.508Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "眑",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "罏",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "自治",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "鲸目",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "股東",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "存活率",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "好記性不如爛筆頭",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "運貨馬車",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read all samples and retry rows. Open constructions and full sayings are generally excluded while lexical items such as 釘書機, 燭淚 and 熱水瓶 are retained. The retry exclusions for 有決心, 屢出狂言, 誤判案 and 行使职权 resolve the prior boundary errors.",
+  "status": "accept"
+}

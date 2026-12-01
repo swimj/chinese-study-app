@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "id": "0380",
+  "attempt": 2,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "bb6184f75fec0a6fd6767409771660500c67b9b963a9a146504e5fd55d2798fc",
+  "compactSha256": "ad561c3ac79df961181c526c77b047626899801c81550548a2b3bf77b12a83bb",
+  "outputSha256": "b1fdff81bd12caff17685d098cc194b895c1d5b1d2c720b418695035e74ae390",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:20:58.416Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:22:41.845Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "色相",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "霓裳",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "銀手鐲",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "狗屁",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "國臺辦",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "花裡胡哨",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "不扩散核武器条约",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "屢出狂言",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "預示",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "進行性失語",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "習以成俗",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "撒拉語",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "振興",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "楊玉環",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "龜殼花",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    }
+  ],
+  "disposition": "Read all samples and retry rows. Open constructions and full sayings are generally excluded while lexical items such as 釘書機, 燭淚 and 熱水瓶 are retained. The retry exclusions for 有決心, 屢出狂言, 誤判案 and 行使职权 resolve the prior boundary errors.",
+  "status": "accept"
+}

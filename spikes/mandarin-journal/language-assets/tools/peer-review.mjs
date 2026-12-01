@@ -59,7 +59,10 @@ if (command === 'list') {
     if (already) continue;
     const sample = readFileSync(issued,'utf8').trimEnd();
     assert.equal(review('sample',file),sample);
-    const record={file,reviewer:worker,model:'gpt-6.2-sol',reasoning:'low',reviewedAt:new Date().toISOString(),
+    const reviewedAt=new Date().toISOString();
+    const run=JSON.parse(readFileSync(join(ledger,'run.json')));
+    const session=run.workerSessionChanges.filter(c=>c.role===worker && c.fromUTC<=reviewedAt).at(-1)?.session ?? worker;
+    const record={file,reviewer:worker,session,model:'gpt-6.2-sol',reasoning:'low',reviewedAt,
       compactSha256:sha(readFileSync(join(queue,file))),sampleSha256:sha(sample),op,disposition:rationale.join(' ')};
     writeFileSync(decision,JSON.stringify(record)+'\n',{flag:'wx'});
   }

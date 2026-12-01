@@ -3,13 +3,53 @@
   "worker": "catalog_early",
   "model": "gpt-6.2-sol",
   "reasoning": "medium",
-  "attempt": 1,
-  "authoredAt": "2026-12-01T19:05:55.920Z",
-  "inputSha256": "9af213767ed7beb95bc1332286e1c0ff60248dff3c578fc0d7e7015f18cb1eac",
+  "attempt": 2,
+  "authoredAt": "2026-12-01T19:24:04.525Z",
+  "inputSha256": "a34184d46d5e5a68a85031695dfffae139f9386dd1adf98ba20c2220af2f03bd",
   "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
-  "compactSha256": "13b4270e00dccab0bcef829c9f3cfe453f0790fbf7535cc9fbbdc3a3a89de91c",
-  "outputSha256": "25eb7a021800efdaa730fd23052d3d9f77ee16d30218327fe7bea24239763412",
+  "compactSha256": "88d28f6d3d3a51451c9f86921f2ff8dd7c124dcdee1dff61ea8ff3f4e5d58a4c",
+  "outputSha256": "d11983878339f969c16a03b6b507adf809d03a68c4501d37a008cf72a8752490",
   "sample": [
+    {
+      "form": "聯繫人",
+      "priority": "high",
+      "shard": "0031"
+    },
+    {
+      "form": "陷害",
+      "priority": "normal",
+      "shard": "0032"
+    },
+    {
+      "form": "粗糧",
+      "priority": "normal",
+      "shard": "0029"
+    },
+    {
+      "form": "繞路",
+      "priority": "high",
+      "shard": "0030"
+    },
+    {
+      "form": "拣",
+      "priority": "normal",
+      "shard": "0031"
+    },
+    {
+      "form": "女主人公",
+      "priority": "normal",
+      "shard": "0032"
+    },
+    {
+      "form": "補償",
+      "priority": "high",
+      "shard": "0029"
+    },
+    {
+      "form": "日韩",
+      "priority": "low",
+      "shard": "0030"
+    },
     {
       "form": "巅峰",
       "priority": "normal",
@@ -44,15 +84,10 @@
       "form": "只顾",
       "priority": "high",
       "shard": "0032"
-    },
-    {
-      "form": "日韩",
-      "priority": "low",
-      "shard": "0030"
     }
   ],
   "reviewer": "Codex coordinator (GPT-6)",
-  "reviewedAt": "2026-12-01T19:06:23.330Z",
-  "disposition": "Reviewed random priority rows and high/low examples. The frequent verbs and function words separate from regional names, narrower objects and other situational spellings.",
+  "reviewedAt": "2026-12-01T19:24:23.953Z",
+  "disposition": "Rechecked the corrected A membership and all surviving earlier and fresh priority examples.",
   "status": "accept"
 }

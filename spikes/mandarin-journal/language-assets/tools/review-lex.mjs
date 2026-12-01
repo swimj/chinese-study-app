@@ -92,12 +92,14 @@ if(operation==='revoke'){
     assert.equal(peer.compactSha256, sha(compact));
     assert.equal(peer.op, operation);
   }
-  const receipt={schema:1,id,attempt:Number(revision),agent,model:owners[0].model,reasoning:owners[0].reasoning,snapshot:null,
+  const authoredAt=statSync(path).mtime.toISOString();
+  const session=run.workerSessionChanges.filter(change=>change.role===agent && change.fromUTC<=authoredAt).at(-1)?.session ?? agent;
+  const receipt={schema:1,id,attempt:Number(revision),agent,authorSession:session,model:owners[0].model,reasoning:owners[0].reasoning,snapshot:null,
     inputSha256:shard.sha256,compactSha256:sha(compact),outputSha256:sha(output),forms:rows.length,
-    authoredAt:statSync(path).mtime.toISOString(),guidelines:manifest.guidelines,promptSha256:manifest.promptSha256,
+    authoredAt,guidelines:manifest.guidelines,promptSha256:manifest.promptSha256,
     ...(Number(id)>=run.priorityFromFirstPassShard ? {priorityBrief:'a-priority-v1',priorityPromptSha256:sha(readFileSync(join(root,'briefs/a-priority-v1.md')))} : {}),
     reviewer:peer?.reviewer ?? 'Codex coordinator (GPT-6)',reviewedAt:peer?.reviewedAt ?? new Date().toISOString(),
-    ...(peer ? {reviewerModel:peer.model,reviewerReasoning:peer.reasoning} : {}),sample,disposition:notes.join(' '),status:operation};
+    ...(peer ? {reviewerModel:peer.model,reviewerReasoning:peer.reasoning,reviewerSession:peer.session ?? peer.reviewer} : {}),sample,disposition:notes.join(' '),status:operation};
   if(operation==='reject'){
     mkdirSync(rejectedDir,{recursive:true});
     writeFileSync(join(rejectedDir,revision+'.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});
