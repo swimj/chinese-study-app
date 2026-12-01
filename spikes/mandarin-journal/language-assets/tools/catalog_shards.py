@@ -269,7 +269,8 @@ def sample(shard, attempt, rows):
     keys = [ordered[0]['key'], max(ordered[1:], key=risk)['key']]
     for prior in range(1, attempt):
         reject = read_json(JOBS/'reviews'/shard/f'rejected-{prior}.json')
-        keys.extend(k for k in reject['sampleKeys'] if k not in keys)
+        original = reject['sampleKeys'] + re.findall(r'A-\d{4}\.\d{2}', reject['disposition'])
+        keys.extend(k for k in original if k not in keys)
     by_key = {r['key']: r for r in rows}
     return [by_key[k] for k in keys]
 
@@ -316,7 +317,7 @@ def main():
     parser.add_argument('ids', nargs='*')
     parser.add_argument('--attempt', type=int, default=1)
     parser.add_argument('--reason')
-    args = parser.parse_args()
+    args = parser.parse_intermixed_args()
     if args.command == 'pending':
         return pending(int(args.ids[0]) if args.ids else 12)
     if args.command == 'record':
