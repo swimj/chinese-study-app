@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0851",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "961ae800a01b170ac87554b33619c30f7ff40f32b368ce0a139574e6deff8870",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0851.1.tsv",
+  "submissionSha256": "a5cdb6503513acca06746f24b8d765d44a8c0625f433bc6690fe474fac7e2d0b",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ef06985cf7f4bec952f93476fc8fa8fef498d4e396779d53c1699261542231b9",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:20:40+00:00",
+  "sampleKeys": [
+    "A-0851.31",
+    "A-0851.25"
+  ],
+  "disposition": "The exclamation and sequence marker are distinct. The two 一行 examples separate háng for written lines and xíng for a traveling group.",
+  "status": "accept"
+}

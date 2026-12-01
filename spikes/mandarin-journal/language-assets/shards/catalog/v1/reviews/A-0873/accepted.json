@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0873",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5600a70cb3a26bcbceaf43ebbe73f788309507ce7cdeb040933286aad03a6e86",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0873.1.tsv",
+  "submissionSha256": "30930e4fa2b9b6676a581978e40c18178b02573d673a7ecec2ae9899ee3d99e6",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8ecb58bfe2d813fc8064f77ba0bfca7a511fa03e13668302b9c60d64cd20f1b9",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:20:13+00:00",
+  "sampleKeys": [
+    "A-0873.18",
+    "A-0873.14"
+  ],
+  "disposition": "談天說地 depicts wide-ranging casual conversation. 打击 has physical impact, enforcement, discouragement and setback frames.",
+  "status": "accept"
+}

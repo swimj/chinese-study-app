@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0847",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f5c72b314b48ec3fd700d4677c82e2b5595423975c162c2414d06374450d03a2",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0847.1.tsv",
+  "submissionSha256": "843844d784f56bd8e18efbb5a495d7280a8fe6fe62676cf6a74c2fb6722dfbb0",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b45fc7c4075aa207984adf3556f322089211faf300a75a1b2fd0a6529a0b281f",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:19:56+00:00",
+  "sampleKeys": [
+    "A-0847.26",
+    "A-0847.21"
+  ],
+  "disposition": "A-0847.21 distinguishes pū laying/spreading from pù a shop or berth, and gives 舖 only to the shop. A-0847.26 clearly shows organizational restructuring.",
+  "status": "accept"
+}
