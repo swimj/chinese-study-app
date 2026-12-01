@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0601",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "802bd7109890e8ccbcaddcb85413a99c83e5a4451d8fcd59531a63ea8876ae99",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0601.1.tsv",
+  "submissionSha256": "3c34e90145ea3c95ecd7263170e2a60b62a2a662a6e25b3dd2e4e88e78f0fab3",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e262481bc011821489b6e6f5b6a64e2b0c58e97e9d27cda4d1113f75937fe591",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:31+00:00",
+  "sampleKeys": [
+    "A-0601.17",
+    "A-0601.20"
+  ],
+  "disposition": "A-0601.20 script-or-alias: 新臺币 mixes the explicitly traditional 臺 and simplified 币. The demonstrated traditional forms 新台幣 and 新臺幣 and simplified 新台币 cover the standard scripts. Hold the mixed form unless its eligibility is specifically established. A-0601.17 is sound.",
+  "status": "reject"
+}

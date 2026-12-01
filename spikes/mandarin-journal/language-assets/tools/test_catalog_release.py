@@ -191,6 +191,13 @@ class ReleaseChecks(unittest.TestCase):
             (catalog/'menus.jsonl').write_text(''.join(map(line,menus)))
             with patch.multiple(band,JOBS=jobs,BAND=jobs/'band',INPUT=jobs/'band/input.json',
                                 RECEIPT=jobs/'band-review.json',CUT=cut_file):
+                with patch.object(band,'INPUT',jobs/'other-reviewers.json'):
+                    peers = ['one','peer_west (gpt-6.2-sol)']
+                    band.freeze(menus,peers)
+                    band.freeze(menus,list(reversed(peers)))
+                    for row in band.select(root):
+                        if row['sourceKey'].startswith('A-0001.'):
+                            self.assertEqual(row['peer'],'peer_west (gpt-6.2-sol)')
                 band.freeze(menus)
                 sample=band.select(root)
                 self.assertEqual(len({r['form'] for r in sample}),16)

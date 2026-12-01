@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0473",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cd12ad3838e10ab990c9c9cddd1161689dbc42a121b937ba096aac02dc950002",
+  "submission": "shards/catalog/v1/submissions/west/A-0473.1.tsv",
+  "submissionSha256": "6db49481d83ec1ed201d9209d3a5d96fb9bf8ae3e7a7b1c8f003de9b0e8a371c",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "acd3add6aa81a1c31721c677fc95c48840f888d703344fd4c7d0e3766b1f6bb3",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:31+00:00",
+  "sampleKeys": [
+    "A-0473.05",
+    "A-0473.32"
+  ],
+  "disposition": "A-0473.05 gives the field of sociology. A-0473.32 distinguishes literal color, the literary expression or complexion, and the conventional harsh-lesson construction.",
+  "status": "accept"
+}

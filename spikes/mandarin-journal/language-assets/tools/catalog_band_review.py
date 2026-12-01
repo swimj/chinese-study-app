@@ -15,7 +15,7 @@ def peer_label(peer):
     return author_profile(peer)[0] if peer in PEER else peer
 
 
-def freeze(menus):
+def freeze(menus, reviewers=()):
     script = {r['form']:r['script'] for r in tsv(CUT)}
     seen = {key for p in (JOBS/'reviews').glob('*/*.json') for key in read_json(p)['sampleKeys']}
     pool = sorted((m for m in menus if m['sourceKey'] not in seen),
@@ -28,8 +28,14 @@ def freeze(menus):
             shard = m['sourceKey'].split('.')[0]
             receipt = read_json(JOBS/'reviews'/shard/'accepted.json')
             author = receipt['agent']
-            peer = PEER[author] if author in PEER else receipt['reviewer']
-            check(peer_label(peer) != author_profile(author)[0], 'Band review must be independent')
+            writer = author_profile(author)[0]
+            if reviewers:
+                eligible = sorted({p for p in reviewers if peer_label(p) != writer})
+                check(eligible, 'No independent band reviewer for '+shard)
+                peer = min(eligible, key=lambda p:sha((SEED+'/band-peer/'+m['sourceKey']+'/'+p).encode()))
+            else:
+                peer = PEER[author] if author in PEER else receipt['reviewer']
+            check(peer_label(peer) != writer, 'Band review must be independent')
             selected.append(dict(category=category,form=m['form'],sourceKey=m['sourceKey'],
                                  script=script[m['form']],peer=peer))
 
@@ -107,9 +113,10 @@ def main():
     parser.add_argument('--source',type=Path,default=ROOT)
     parser.add_argument('--verdicts',type=Path)
     parser.add_argument('--peer',help='Assigned peer from the frozen band sample')
+    parser.add_argument('--reviewers',nargs='+',help='Available independent peers for a new band sample')
     args=parser.parse_args()
     if args.command=='freeze':
-        freeze(jsonl(args.source/'catalog/A/menus.jsonl'))
+        freeze(jsonl(args.source/'catalog/A/menus.jsonl'),args.reviewers or ())
     elif args.command=='sample':
         for row in select(args.source):
             if args.peer and row['peer'] != args.peer:

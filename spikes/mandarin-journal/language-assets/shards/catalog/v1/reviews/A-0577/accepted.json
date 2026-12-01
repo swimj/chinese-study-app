@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0577",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c3dc93d6c9cce1206bad792758c42fc3b50f6cb6db3f68dbdc8fef74320e5c70",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0577.1.tsv",
+  "submissionSha256": "6dd82baa399d7be86b18b4bb97b7f3abacd74281709b6b2be737b79b594c180f",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "911d9b665b7e704bc7767e54b07fd115c3d2ec9a08d2523d8f595a215cb911c7",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:31+00:00",
+  "sampleKeys": [
+    "A-0577.07",
+    "A-0577.09"
+  ],
+  "disposition": "A-0577.07 shows cessation in a written context. A-0577.09 differentiates identity of kind and equal relevance.",
+  "status": "accept"
+}
