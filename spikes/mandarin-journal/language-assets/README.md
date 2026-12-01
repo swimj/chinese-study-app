@@ -2,6 +2,8 @@
 
 The [build plan](../design/lex-and-catalog-build-plan.md) defines the release gates. This directory holds the forms-only lex source, accepted local-agent classifications, and reusable catalog drafts. A cached draft has temporary IDs. Only a passing cut can become a base release.
 
+The [first build report](reports/first-build.md) records the frozen cut comparison and the retained draft cache.
+
 ## Reproduce and resume the lex build
 
 Run these commands here with the Node version used by the journal. The coordinator alone changes frozen manifests, accepts attempts, and commits checkpoints.
@@ -20,7 +22,7 @@ Run `node tools/claim-early.mjs 8` to claim up to eight additional jobs of at mo
 
 Write the complete UTF-8 JSONL attempt atomically to `../.local/asset-build/catalog/batch-NNNN.WORKER.jsonl`. Inspect `node tools/check-catalog.mjs sample FILENAME`, then use `cache FILENAME "verdict"` or `reject FILENAME "reason"` with the same tool. The accepted draft contains generation rows and a receipt with the sampled keys. On a retry, include the attempt suffix before the extension. Final catalog assembly must check current cut membership and generation inputs again.
 
-The cache may contain forms outside the eventual cut. A held spelling retains its lex grade. Catalog examples and glosses come from the authoring agent's own linguistic knowledge. This build uses the fixture and checked-in pilot data for evaluation.
+Run `node tools/verify-cache.mjs` to verify all claims and cached outputs from the checked-in files. The cache may contain forms outside the eventual cut. A held spelling retains its lex grade. Catalog examples and glosses come from the authoring agent's own linguistic knowledge. This build uses the fixture and checked-in pilot data for evaluation.
 
 ### Within-band A priority
 
