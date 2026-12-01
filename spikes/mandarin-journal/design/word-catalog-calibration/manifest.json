@@ -1,0 +1,47 @@
+{
+  "batchId": "journal-catalog-cal-20261201-01",
+  "status": "calibration, frozen before corrections",
+  "createdDateUtc": "2026-12-01",
+  "scope": "All entries, senses, abstentions and findings in these files inherit this batch ID. key joins each requested spelling to both passes. Prefixes A, B and C group the 48 inputs into three sets of 16 within one session.",
+  "input": {
+    "path": "requests.jsonl",
+    "sha256": "16f201e8924fb484a540822aadfbff6282a45ce4fab2986e048d7468b4e142d9",
+    "source": "Hand-selected stress sample, without glosses, pronunciations, frequency ranks or dictionary input."
+  },
+  "generator": {
+    "agent": "Codex, primary agent in the authoring conversation",
+    "model": "GPT-6",
+    "modelSnapshot": null,
+    "path": "in-session authorship",
+    "modelApiCalls": 0,
+    "promptVersion": "generate-v1",
+    "prompt": {
+      "path": "generate-v1.md",
+      "sha256": "719a71709206449b7a62cfd4d1de1d45bba9ede5fda4a4c445f0808687e928b1"
+    },
+    "output": {
+      "path": "generation.jsonl",
+      "sha256": "704b9c3dfa0fa211f5aa9d2d33b9be239b24084e499a2c532cfe793da9054f9a"
+    },
+    "frozenAtUtc": "2026-12-01T16:00:46Z"
+  },
+  "checker": {
+    "agent": "Codex, primary agent in the authoring conversation",
+    "model": "GPT-6",
+    "modelSnapshot": null,
+    "path": "in-session authorship",
+    "modelApiCalls": 0,
+    "promptVersion": "check-v1",
+    "prompt": {
+      "path": "check-v1.md",
+      "sha256": "f9264884566a2d1a25aa4a956df7f4856f11aedf1ebf352e007f2e69d996b3d9"
+    },
+    "inputSha256": "704b9c3dfa0fa211f5aa9d2d33b9be239b24084e499a2c532cfe793da9054f9a",
+    "output": {
+      "path": "cross-check.jsonl",
+      "sha256": "ffcfad8dca9636c275f0769db7c3e7e3a68543238b69e3b81a969303a9a46f4d"
+    },
+    "completedAtUtc": "2026-12-01T16:03:32Z"
+  },
+  "method": "The primary agent authored the linguistic fields, then reviewed the frozen output in a separate pass in the same conversation. Mechanical formatting assigned local ordinal references and serialized JSONL. No delegated output contributed. Prompt hashes identify the task briefs, not the surrounding conversation. An exact serving snapshot, provider usage and sampling settings were unavailable."
+}
