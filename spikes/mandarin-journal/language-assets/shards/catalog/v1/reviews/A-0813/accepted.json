@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0813",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "45db8dcb0766b730924b327e2161f6db9caeb660a680d841abf2d0945cacdf79",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0813.1.tsv",
+  "submissionSha256": "c294cd6b6a5fba8e864ed1eb4a8141387b5caa94c227632ea7a4eda97b4168cb",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bf305e6a333687c2eb8ba10767d7745a68cc20ff38f39205db1ab6a868dd855f",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:10:28+00:00",
+  "sampleKeys": [
+    "A-0813.30",
+    "A-0813.17"
+  ],
+  "disposition": "渣子 identifies the leftover solid residue. 亲 has distinct contexts for kissing, close relationship, blood kinship, personal action, association and familiar address.",
+  "status": "accept"
+}

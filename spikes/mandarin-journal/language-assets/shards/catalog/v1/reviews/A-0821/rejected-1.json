@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0821",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2a077ee423dd14864cf5c89f8cecd425d679ea8ccea62a303f869d267c9f606a",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0821.1.tsv",
+  "submissionSha256": "1caa2e1edf1a5fbab19186b2abfbf3b51ee963942423874b3f688534ae4e602f",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "cd98ab71b1097e05a407b447973c78faec95ca077c991449471d295f6050214a",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:11:34+00:00",
+  "sampleKeys": [
+    "A-0821.20",
+    "A-0821.02"
+  ],
+  "disposition": "A-0821.02 gloss and sense error: 逮其归来 is temporal and should teach when or by the time he returned. Use another exact literary example such as 恩澤不逮遠民 for the distinct reach or extend to meaning. The catch and arrest distinction passes.",
+  "status": "reject"
+}

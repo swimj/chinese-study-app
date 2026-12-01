@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0816",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "93c5378395edc5eb03ad14ea114949820d6864acf58be67563e7012e7f569f9a",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0816.1.tsv",
+  "submissionSha256": "1595464e4394cf1e3185762f2a72252b8c6b11e0ef7d7ff8c8405dddcc04ee42",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "57e22745082cf6797760a090e57a0c75c5910d494630454bc3f7e6c37d2e3a8a",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:10:28+00:00",
+  "sampleKeys": [
+    "A-0816.03",
+    "A-0816.18"
+  ],
+  "disposition": "A-0816.18 boundary: 暈車 is a complete lexical form. Show the yùn reading as an independently usable response to travel motion, e.g. 山路彎多，我坐車容易暈，麻煩開慢一點, with the motion trigger clear. The two yūn senses and the yùn circle and dispersal examples pass.",
+  "status": "reject"
+}

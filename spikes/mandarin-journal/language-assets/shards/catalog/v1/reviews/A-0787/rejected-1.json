@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0787",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1433fd35152db757697f663c663940ffe01d49b989a7e8bbf4b26c38f140a9e1",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0787.1.tsv",
+  "submissionSha256": "175a1b209247b3ff55bf8b30d0d4c31babfb3b6512e0fb2d40138e99174453fe",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "99c6c0e78b52d64811161279b9c1da85a74cbfd18c91864be791aa00694a0d18",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:10:40+00:00",
+  "sampleKeys": [
+    "A-0787.27",
+    "A-0787.24"
+  ],
+  "disposition": "A-0787.24 example: 一【項】 is a count construction with a recoverable omitted noun in this sentence, like 三【項】提案. To distinguish the item noun, use a named data or mathematical context with a genuine noun, such as 化簡公式時可先合併同類【項】, with the corresponding label. The measure, nape, surname and accuracy examples otherwise pass.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0810",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9c786e9211a3d0973df2edf036c7bf3da8b606434502b5398c0afb2ddb5362b9",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0810.1.tsv",
+  "submissionSha256": "13556fe20f947622ef0ca643185ca3f6d214bdc52c01a2888d189f96878264a2",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1d1fc7d5111ef558d2aea7e0a91a2b97b804bbf0e79fea0a84c0a993ceaf178b",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:10:28+00:00",
+  "sampleKeys": [
+    "A-0810.22",
+    "A-0810.07"
+  ],
+  "disposition": "男性 clearly denotes men in a demographic category. 牽 distinguishes leading by the hand, drawing something toward oneself, and having consequential ties.",
+  "status": "accept"
+}
