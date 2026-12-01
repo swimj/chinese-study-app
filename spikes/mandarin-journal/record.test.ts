@@ -340,6 +340,36 @@ test('new words wait behind a daily limit and behind open work, and a taught wor
   assert.equal(settled.length, 0, 'two clean days after teaching retire it');
 });
 
+test('a typed recall records the submitted text, reference answer and all accepted alternatives', async () => {
+  const box = sandbox();
+  const accepted = ['自行車', '单车'];
+  const j = openJournal(box.path, {
+    ...demo,
+    tutor: async (ctx) => ctx.trigger === 'ask' ? {
+      reply: 'Queued.',
+      action: {
+        kind: 'practice', title: 'Bicycle', detail: 'Recall the word for bicycle.',
+        exercise: { kind: 'recall', prompt: 'Bicycle.', answer: '自行车', accepted, choices: [], explanation: '自行车 means bicycle.' },
+      },
+    } : demoTutor(ctx),
+  });
+  try {
+    await j.act({ id: randomUUID(), type: 'tutor', message: 'Queue practice for bicycle.', surface: 'home', source: '' });
+    const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    const id = randomUUID();
+    const typed = '单 车。';
+    await j.act({ id, type: 'answer', cardId: practice.card!.id, answer: typed });
+    const event = read(box.path, events).find((e) => e.id === id)!;
+    assert.equal(event.context.correct, true);
+    assert.equal(event.text, typed);
+    assert.equal(event.context.reference, '自行车');
+    assert.deepEqual(event.context.accepted, accepted);
+  } finally {
+    j.close();
+    box.done();
+  }
+});
+
 test('an old-app review is typed from memory and graded by its forms, ignoring spacing and punctuation', async () => {
   const box = sandbox();
   const db = new DatabaseSync(box.path);

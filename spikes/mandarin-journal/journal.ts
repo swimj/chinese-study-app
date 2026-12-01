@@ -1035,6 +1035,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
     id: attempt.id, at, kind: 'answer', surface: 'practice', ref: c.id, text: attempt.answer,
     context: {
       kind: c.kind, prompt: c.prompt, reference: c.answer, explanation: c.explanation,
+      ...(c.accepted?.length ? { accepted: c.accepted } : {}),
       correct: attempt.result.correct,
       ...(attempt.result.outcome === 'revealed' ? { outcome: 'revealed' } : { tutorSaid: attempt.result.feedback }),
       ...(attempt.result.landed !== undefined ? { landed: attempt.result.landed } : {}),
