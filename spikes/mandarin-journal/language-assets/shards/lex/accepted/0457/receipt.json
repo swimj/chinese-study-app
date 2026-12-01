@@ -1,0 +1,118 @@
+{
+  "schema": 1,
+  "id": "0457",
+  "attempt": 2,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "35c266e4b71f62162824088cf8253804af7432056e44639135ff7fb881dca88a",
+  "compactSha256": "f4f78ba4539b05165cd9914a0215e7881757a61e02a52526a0d57ca67e582fe2",
+  "outputSha256": "b97145727809e2f4772731b7b7f350a062f1a9809f0448146d211afe765fcc31",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:26:35.964Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:28:51.701Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "邆",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "哈希",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "健友",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "增稠劑",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "眷愛",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "連片",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "睁一只眼闭一只眼",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "冉冉上升",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "一生一世",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "惨澹",
+      "band": "B",
+      "priority": "low",
+      "reasonCode": "general"
+    },
+    {
+      "form": "靴籬鶯",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "狼蟲虎豹",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "作主",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "核變形",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "嚣张气焰",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Checked the random and risk samples and prior failures. The sampled lexicality and priorities are defensible.",
+  "status": "accept"
+}

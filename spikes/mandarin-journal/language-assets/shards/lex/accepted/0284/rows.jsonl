@@ -3,7 +3,7 @@
 {"form":"贇","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"殒命","band":"B","priority":"normal","reasonCode":"general"}
 {"form":"隊旗","band":"A","priority":"normal","reasonCode":"everyday"}
-{"form":"詮釋資料","band":"A","priority":"normal","reasonCode":"everyday"}
+{"form":"詮釋資料","band":"C","priority":"normal","reasonCode":"domain-or-region"}
 {"form":"国际数学联盟","band":"C","priority":"normal","reasonCode":"domain-or-region"}
 {"form":"天衣无缝","band":"B","priority":"high","reasonCode":"general"}
 {"form":"肅殺","band":"A","priority":"normal","reasonCode":"everyday"}

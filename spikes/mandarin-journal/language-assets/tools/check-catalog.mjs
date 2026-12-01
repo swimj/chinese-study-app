@@ -4,16 +4,21 @@ import { basename, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
 
-const [command, submission, ...notes] = process.argv.slice(2);
-assert(['sample', 'cache', 'reject'].includes(command) && submission === basename(submission));
+const [command, argument, ...notes] = process.argv.slice(2);
+assert(['sample','cache','reject','verify'].includes(command) && argument === basename(argument));
+const root = fileURLToPath(new URL('../', import.meta.url));
+const read = filename => readFileSync(filename, 'utf8');
+const verification = command === 'verify';
+if (verification) assert(/^batch-\d{4}$/.test(argument), 'Expected a frozen batch ID');
+const saved = verification ? JSON.parse(read(join(root,'shards/catalog/early',argument,'draft/receipt.json'))) : null;
+const submission = saved ? argument+'.'+saved.worker+(saved.attempt===1?'':'.r'+saved.attempt)+'.jsonl' : argument;
 const match = /^(batch-\d{4})\.([a-z0-9_]+)(?:\.r([2-9]|[1-9]\d+))?\.jsonl$/.exec(submission);
 assert(match, 'Use batch-NNNN.worker[.r2].jsonl');
 const [, id, worker, version = '1'] = match;
 const attempt = Number(version);
-const root = fileURLToPath(new URL('../', import.meta.url));
-const path = fileURLToPath(new URL('../../.local/asset-build/catalog/' + submission, import.meta.url));
 const job = join(root, 'shards/catalog/early', id);
-const read = filename => readFileSync(filename, 'utf8');
+const path = verification ? join(job,'draft/generation.jsonl') :
+  fileURLToPath(new URL('../../.local/asset-build/catalog/' + submission, import.meta.url));
 const sha = data => createHash('sha256').update(data).digest('hex');
 const parse = raw => raw.trimEnd().split('\n').map(line => JSON.parse(line));
 const metadata = JSON.parse(read(join(job, 'manifest.json')));
@@ -61,7 +66,20 @@ if (attempt>1) {
     }
   }
 }
-if(command==='sample'){
+if(verification) {
+  assert.equal(saved.id,id);
+  assert.equal(saved.inputSha256,metadata.inputSha256);
+  assert.equal(saved.promptSha256,metadata.promptSha256);
+  assert.equal(saved.outputSha256,sha(raw));
+  assert.equal(saved.model,metadata.model);
+  assert.equal(saved.reasoning,metadata.reasoning);
+  assert.deepEqual(saved.sampleKeys,indices.map(i=>rows[i].key));
+  assert.equal(saved.forms,requests.length);
+  assert.equal(saved.readings,readings);
+  assert.equal(saved.senses,senses);
+  assert.equal(saved.holds,rows.filter(r=>!r.entries.length).length);
+  assert(saved.reviewer && saved.reviewedAt && saved.disposition && saved.status==='cache');
+} else if(command==='sample'){
   console.log(id,rows.length,'forms',readings,'readings',senses,'senses');
   for (const i of indices) console.log(requests[i].form,JSON.stringify(rows[i]));
 } else {

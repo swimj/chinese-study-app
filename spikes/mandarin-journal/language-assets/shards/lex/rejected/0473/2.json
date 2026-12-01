@@ -1,0 +1,124 @@
+{
+  "schema": 1,
+  "id": "0473",
+  "attempt": 2,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "36bfce59a66a1cadec6bd6102a3b7cc41d4ff2e73956532fc6f1020c7381d49c",
+  "compactSha256": "ca4f2164551f60aa1994fe7dd41949725e806f36728a30f58573739962206731",
+  "outputSha256": "91be26d9ff5447ffb28eed2e3b182fd52125a1853b643e8da025d39b65043448",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:30:35.024Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:31:10.337Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "高青",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "四散",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "鬼火绿",
+      "band": "B",
+      "priority": "low",
+      "reasonCode": "general"
+    },
+    {
+      "form": "誇稱",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "鸑",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "古驰",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "新晃侗族自治县",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "看著不管",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "函馆",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "有妇之夫",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "保殘守缺",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "混沌學",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "羞羞脸",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "上半身",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "航空母艦戰鬥群",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "粧",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    }
+  ],
+  "disposition": "粧 was corrected. 古驰 is the established designer brand and merits a recognizable name grade such as Ch; Ah is foundational everyday lexicon priority.",
+  "status": "reject"
+}

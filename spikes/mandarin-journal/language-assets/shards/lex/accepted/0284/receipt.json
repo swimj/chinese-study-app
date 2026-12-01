@@ -1,30 +1,50 @@
 {
   "schema": 1,
   "id": "0284",
-  "attempt": 2,
+  "attempt": 4,
   "agent": "lex_east",
+  "authorSession": "lex_east_relief",
   "model": "gpt-6.2-sol",
   "reasoning": "low",
   "snapshot": null,
   "inputSha256": "0f8243f64eb7babf1f44faa59d20b417d753dfc934ab030d508dade70327ddf9",
-  "compactSha256": "d925f3a3c6a957011a3ff812ea38ba8356c00b0dec0d9929c6e7d17a435142a4",
-  "outputSha256": "ee6f13974d5a1495effa63362313f274d8f365cb02eee778275fb53b7914417c",
+  "compactSha256": "5004773b981e75e4adf0e36a14b22db1405f5d885c1df64cebe9e4a36be018d0",
+  "outputSha256": "1b10c0433e1f76763ef0151fc2d9783f1fccd7f0bf144dd4e6f5747dc1cdbc35",
   "forms": 256,
-  "authoredAt": "2026-12-01T19:17:14.747Z",
+  "authoredAt": "2026-12-01T19:29:37.942Z",
   "guidelines": "lex-band-v1",
   "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
   "priorityBrief": "a-priority-v1",
   "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
   "reviewer": "lex_west",
-  "reviewedAt": "2026-12-01T19:18:32.095Z",
+  "reviewedAt": "2026-12-01T19:31:09.434Z",
   "reviewerModel": "gpt-6.2-sol",
   "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
   "sample": [
     {
-      "form": "游动",
-      "band": "A",
-      "priority": "high",
-      "reasonCode": "everyday"
+      "form": "声名大震",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "倔頭",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "決明子",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "贇",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
     },
     {
       "form": "捅",
@@ -33,28 +53,10 @@
       "reasonCode": "everyday"
     },
     {
-      "form": "偷漢子",
-      "band": "X",
-      "priority": null,
-      "reasonCode": "open-phrase"
-    },
-    {
-      "form": "露臉",
-      "band": "A",
+      "form": "溈",
+      "band": "B",
       "priority": "normal",
-      "reasonCode": "everyday"
-    },
-    {
-      "form": "冰山",
-      "band": "A",
-      "priority": "normal",
-      "reasonCode": "everyday"
-    },
-    {
-      "form": "連珠砲",
-      "band": "A",
-      "priority": "normal",
-      "reasonCode": "everyday"
+      "reasonCode": "general"
     },
     {
       "form": "多囊卵巢綜合症",
@@ -63,7 +65,7 @@
       "reasonCode": "general"
     },
     {
-      "form": "餐饮店",
+      "form": "網絡客",
       "band": "X",
       "priority": null,
       "reasonCode": "open-phrase"
@@ -99,12 +101,90 @@
       "reasonCode": "everyday"
     },
     {
-      "form": "網絡客",
+      "form": "游动",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "偷漢子",
       "band": "X",
       "priority": null,
       "reasonCode": "open-phrase"
+    },
+    {
+      "form": "露臉",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "冰山",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "連珠砲",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "餐饮店",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "詮釋資料",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "军衔",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "农工",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "黄大仙",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "小广播",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "待復",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "耗时",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "帀",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
     }
   ],
-  "disposition": "Read all displayed forms and past failed forms. Corrections are present, with defensible lexical boundaries and no clearly consequential priority issue in these samples.",
+  "disposition": "Inspected random and risk samples and earlier failures. For 0284 the adjudicated Taiwanese archival sense supports 詮釋資料.",
   "status": "accept"
 }

@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0413",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "8b1861cf5c4d483a01af9c109f460c39a63aa25d63b984f46360d1720ba58932",
+  "compactSha256": "72f2ca3de831d8bd4a77b3035d94565ed1fdff638cefd862ad0e8a163d1b6aa8",
+  "outputSha256": "d66b1b2599fe2aecf56c8cae56f1fcbbb41adb71b37153c56d04c35cf067f0f9",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:23:30.879Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:26:27.211Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "作廢",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "生辰八字",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "柴達木",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "一步一个脚印",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "滄州",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "北京理工大學",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "撿了芝麻丟了西瓜",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "燙衣",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "撿了芝麻丟了西瓜 is an established figurative expression for sacrificing a larger gain for a small one. The sampled spelling owns that figurative reading.",
+  "status": "reject"
+}

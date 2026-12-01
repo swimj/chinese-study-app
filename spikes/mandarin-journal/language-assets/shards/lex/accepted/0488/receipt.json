@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0488",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e8047f2aef3a41b4d7ca1491b3655e658cde2a398842336b023065d045cdf3f5",
+  "compactSha256": "173aa65fd63ddc3c0d82aa994828d46769d9de6e3b081d86ad04c557c7142e93",
+  "outputSha256": "7b87df5816cfa91a1451059b791d73ed1ea34193d44e0a3ebb0b266226c2d5cd",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:30:45.939Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:31:10.140Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "镅",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "颐指气使",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "冠軍賽",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "內部鬥爭",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "抽抽噎噎",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "扶掖",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "全国人民代表大会",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "說話要算數",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Inspected random and risk samples and earlier failures. For 0284 the adjudicated Taiwanese archival sense supports 詮釋資料.",
+  "status": "accept"
+}

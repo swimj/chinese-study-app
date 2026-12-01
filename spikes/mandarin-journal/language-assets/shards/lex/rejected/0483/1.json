@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0483",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "1f69fc745a3b3b1722c3bbe9a43ca0a26b88ca985d80d29a8f498862bf6d1a1b",
+  "compactSha256": "94b4e335104044ea4039985b6c70145d15e87cbc91ba20b369498f80faf2b5c6",
+  "outputSha256": "0d38f553edd4d0be30c9ca4a4c527ec74e071488a09e77a320eac1d7d2741f84",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:29:46.175Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:31:10.982Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "逆戟鯨",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "雨人",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "蔚起",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "有奶便是娘",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "保鮮期",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "不敢越雷池一步",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "不是魚死就是網破",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "朔风凛冽",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "有奶便是娘 is a conventional metaphor for fealty based on immediate benefit. Its idiomatic reading supports a lexical grade.",
+  "status": "reject"
+}

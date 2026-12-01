@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0411",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d04e2b763698573ed22700de0eb0b902b1ee95b6b86aa5f527a9f8576fec2d3b",
+  "compactSha256": "9873aaf6be6d63b562e1fc45e6a265dcae77999a509f9c1c3fda0cc58e6f891d",
+  "outputSha256": "9a8059ec0e5fc405d81e922e124107e650b083357fae4f9c1a29fec1d7d0cc47",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:22:46.793Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:26:26.958Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "薄荷",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "庭審",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "苷",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "青年期",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "南朝陈",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "无线电波",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "不是鱼死就是网破",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "放着明白装糊涂",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "放着明白装糊涂 is a fixed colloquial expression for deliberately feigning ignorance. This is a conventional idiomatic lookup rather than an open predicate.",
+  "status": "reject"
+}
