@@ -1,8 +1,22 @@
 # What should a Mandarin lookup underline?
 
-Open the [offline replay](replay/index.html) from this checkout. Choose **Decision eval** to compare fast-path coverage, precision and latency by confidence cutoff, or inspect a model’s decisions on a passage. The [catalog gate results](#november-30-2026--a-fast-catalog-gate) give the model and threshold recommendation.
+Open the [offline replay](replay/index.html) from this checkout. Choose **Decision eval** for the original lookups or **Missing-sense menus** for the paired passages where a definition was withheld and restored.
 
 For the earlier blind comparisons, choose **Lookup answers** or **Sense selection**, pick a passage, and choose **Show answers now** or **Replay measured wait**. The cards are shuffled for each passage. **Reveal models** shows the provider, effort and time beside each model answer. The [November 30 selector and explanation results](#november-30-2026--openrouter-on-both-stages) compare eight settings against the recorded references.
+
+## Recommended reader fast path
+
+Pilot **`liquid/d1-ultra` at ≥0.90**, with at most one decision per lookup. Give it the exact matched characters and the surrounding sentence.
+
+| Catalog senses for the matched span | Decision |
+| --- | --- |
+| Zero | Skip d1-ultra. There is no catalog card to show. |
+| One | Ask whether the stored pronunciation and meaning fit those exact characters here. Show the card if P(yes) ≥0.90. |
+| Several | Ask which sense fits, offering each pronunciation and meaning plus **None fits**. Show the winning catalog card if its probability is ≥0.90. |
+
+On acceptance, return the stored pronunciation and definition. For a catalog miss, **No**, **None fits**, a below-threshold choice or a failed decision, use the contextual Sol explanation. A broken word boundary is a reason to answer **No** or **None fits** in the same call. This also covers a valid word whose meaning is absent from the catalog.
+
+Keep the standalone unit question for evaluation. On the four new passages, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
 
 ## Original fixed-occurrence sense comparison
 
@@ -260,9 +274,9 @@ node lookup-experiment/decision-metrics.ts .local/decisions/*.jsonl
 
 Each JSONL row includes the exact request body and response, model, start time, measured duration, usage, charges when reported, fixture identity, question, repeat and scoring key. Keep raw files under the journal's ignored `.local/` directory. To review without keys or a server, open `replay/index.html`, choose **Decision eval**, then select the question, cutoff, passage and model. Open a repeat's **Option probabilities** to inspect its distribution.
 
-### Fast-path recommendation
+### Results for the two-call design
 
-**Pilot `perplexity/pplx-decider-v1.2` at ≥0.90 on both checks.** It would have displayed the right card on 65/135 paired lookups (**48.1%**) with no observed wrong cards. The same 13 of 27 fixtures passed on every repeat, including nine singleton inventories and four menus. That recovers 13 of the 17 eligible occurrences. The two calls took **400 ms p50 and 515 ms p90** on accepted lookups. Issuing both questions on every fixture cost about **$0.010 per 1,000 lookup pairs** at the observed charges.
+With a ≥0.90 cutoff on both checks, `perplexity/pplx-decider-v1.2` would have displayed the right card on 65/135 paired lookups (**48.1%**) with no observed wrong cards. The same 13 of 27 fixtures passed on every repeat, including nine singleton inventories and four menus. That recovers 13 of the 17 eligible occurrences. The two calls took **400 ms p50 and 515 ms p90** on accepted lookups. Issuing both questions on every fixture cost about **$0.010 per 1,000 lookup pairs** at the observed charges.
 
 At .80, v1.2 covered 59.3% but displayed the wrong card on five of 80 accepts, all 报刊 inside 报刊亭. At .95 it lost one more eligible fixture. Jev offered the shortest median at its clean point (247 ms, 32.6% coverage). D1-ultra at .80 was close to v1.2 (339 ms, 45.2% coverage). Sol low got 80/80 displayed cards right at 59.3% coverage and a 2.73 s median.
 
