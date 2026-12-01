@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0391",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4d1d8a40a46298bc3284edc55ed50e0f5698bfa8f028e3d0679add91755d25db",
+  "submission": "shards/catalog/v1/submissions/two/A-0391.1.tsv",
+  "submissionSha256": "d219e17151652cc1b9483014f4236f9a60aed8ce3f83d35bbed49a9e860b0737",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "511381e57ae0018177f4ca948b476422e6bba9e4d48f5d47edcf39d487c2fed4",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:16:42+00:00",
+  "sampleKeys": [
+    "A-0391.08",
+    "A-0391.07"
+  ],
+  "disposition": "Wrong example A-0391.07. 死里逃生 and 一生 are whole lexical forms. Demonstrate life and lifetime in independently bounded contexts (for example 生与死 for life); hold any extra unreliably bounded distinction.",
+  "status": "reject"
+}

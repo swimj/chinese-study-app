@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0918",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b2d3a5fd04661a98a4afa355b8ea97eaf0e8dfe49b5ff003a04f7d39c4c76317",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0918.1.tsv",
+  "submissionSha256": "1dcef7dbadea1e7ae6d0493ee8ca6058f5f7c6d3a17e5de945e08a3ad97bae25",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "b6224a6a068240738a52ef8d6776e1806fbba50796b55c50409309cb8f5ac720",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:14:13+00:00",
+  "sampleKeys": [
+    "A-0918.18",
+    "A-0918.02"
+  ],
+  "disposition": "Peer checked the sampled menus, including the independent and complement readings of 回来 and the two contexts for 創意.",
+  "status": "accept"
+}

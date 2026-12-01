@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0682",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "be228b11a5e45e0385e239a3eeb076aee0bec8cc73cac72971d0770b67fb2f79",
+  "submission": "shards/catalog/v1/submissions/three/A-0682.1.tsv",
+  "submissionSha256": "2f22ee2165c22d15822e85ea85b09682ba5c4bd27809d6b9f7b60ffb70358430",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "dcb49e0061ff1ea745c0f9411deb7eaec3eb77a619d2418ec28acd30baa71317",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:16:42+00:00",
+  "sampleKeys": [
+    "A-0682.06",
+    "A-0682.19"
+  ],
+  "disposition": "Peer checked the two sampled menus, citation readings, labels and marked examples.",
+  "status": "accept"
+}

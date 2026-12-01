@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0058",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "aea14f73a3c2a2619d7558e1abce39fbd10fb822e6560ba2c9aed42602211a12",
+  "submission": "shards/catalog/v1/submissions/one/A-0058.2.tsv",
+  "submissionSha256": "570ced7b20d178f8af5ec155c58b0353cf7b1a29fc3642b5ae931056f0275d73",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8c42f8fd15c213ddc602db93cfb1e6b7fa063e2391f674a807e6c6a5d59da3c6",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:13:37+00:00",
+  "sampleKeys": [
+    "A-0058.09",
+    "A-0058.30",
+    "A-0058.05"
+  ],
+  "disposition": "Revised bread mold, rabbit hair length and Taiping reference now distinguish the whole-word readings.",
+  "status": "accept"
+}

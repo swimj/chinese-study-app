@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0683",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "6b03519e95fed3b391d096d550ff1d78ede2d90ccccb5110b4d2be9bdab14627",
+  "submission": "shards/catalog/v1/submissions/three/A-0683.1.tsv",
+  "submissionSha256": "fa8fc925315b7663531a3e2d19a6393f454234e0a94769ba41d260b396515ee2",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f30df70615e2f47f4075b0f50fe8b0c087c32cf662ac85c828bfc4b64407b28c",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:16:42+00:00",
+  "sampleKeys": [
+    "A-0683.29",
+    "A-0683.28"
+  ],
+  "disposition": "Wrong reading A-0683.28. Colloquial 不鸟他 'pay attention' is commonly pronounced niǎo. The literary/vulgar diǎo reading needs a distinct clear construction. Reread both vulgar claims and hold uncertainty.",
+  "status": "reject"
+}

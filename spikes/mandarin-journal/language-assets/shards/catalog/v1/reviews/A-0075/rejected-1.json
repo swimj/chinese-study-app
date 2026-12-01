@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0075",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "18afce80287a903bb9df6e8bd50a0f5b6341cbdf9a44fab4b006f253b368448e",
+  "submission": "shards/catalog/v1/submissions/one/A-0075.1.tsv",
+  "submissionSha256": "b71cc8739cb4a04df0bb12b84023c7d4137ce73f5bfdd664656378b1b804b5b2",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1a1dfbb49976934a5359ce74a3b4048772e3ef61e38e5015bb15c96f9c7406cf",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:21:46+00:00",
+  "sampleKeys": [
+    "A-0075.21",
+    "A-0075.02"
+  ],
+  "disposition": "Wrong script A-0075.21. Write the whole original example for 算话 in simplified script. Confirm the 没算话/说话算话 meaning fits the label.",
+  "status": "reject"
+}

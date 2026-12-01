@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0681",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1bf148195f5b69f0b00c31471d46f3ff823013b74c0093ed4890b2d2807a5573",
+  "submission": "shards/catalog/v1/submissions/three/A-0681.1.tsv",
+  "submissionSha256": "5f98d204186ebb8268cb54fd8ba6c0b7a5ae2915a89ca120aece69e300b07b6d",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d090c0b2403174fb479e97b9d8f05fda0df6707d8a4205f3a42f9a6b98188764",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:16:42+00:00",
+  "sampleKeys": [
+    "A-0681.07",
+    "A-0681.17"
+  ],
+  "disposition": "Wrong example A-0681.17. 发蒙 owns the fixed combination. Use a bounded predicate such as 我当时完全蒙了，竟连门在哪儿都没看见。",
+  "status": "reject"
+}

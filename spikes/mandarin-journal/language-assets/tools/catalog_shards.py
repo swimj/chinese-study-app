@@ -257,10 +257,21 @@ def assemble(shard, attempt):
     submission, = sorted((JOBS/'submissions').glob(f'*/{shard}.{attempt}.tsv'))
     new = compact(submission)
     requests = tsv(inputs)
-    check(new.keys() == {r['form'] for r in requests if not r['earlyDraft']}, shard+' submission membership')
+    missing = {r['form'] for r in requests if not r['earlyDraft']}
+    check(missing <= new.keys() <= {r['form'] for r in requests}, shard+' submission membership')
+    if new.keys() - missing:
+        check(attempt > 1 and (JOBS/'reviews'/shard/f'rejected-{attempt-1}.json').is_file(),
+              'Override a frozen cache row only in a documented reread')
     rows = []
     for r in requests:
-        row = cached(r) if r['earlyDraft'] else expand(r['key'], r['form'], new[r['form']])
+        if r['earlyDraft']:
+            row = cached(r)
+            if r['form'] in new:
+                row = expand(r['key'], r['form'], new[r['form']])
+                row['earlyDraft'] = r['earlyDraft']
+                row['earlyDisposition'] = 'regenerated' if row['entries'] else 'dropped'
+        else:
+            row = expand(r['key'], r['form'], new[r['form']])
         validate(row, r['form'])
         rows.append(row)
     return submission, job, rows
