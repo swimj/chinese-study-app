@@ -2,13 +2,17 @@
 import argparse
 from pathlib import Path
 
-from catalog_shards import CUT, JOBS, ROOT, SEED, check, jsonl, now, pretty, read_json, save, sha, tsv
+from catalog_shards import CUT, JOBS, ROOT, SEED, author_profile, check, jsonl, now, pretty, read_json, save, sha, tsv
 
 BAND = JOBS/'band-sample'
 INPUT = BAND/'input.json'
 RECEIPT = JOBS/'band-review.json'
 FIELDS = ('wrongSense','wrongReading','wrongGloss')
 PEER = {'one':'three','two':'one','three':'two','coordinator':'one'}
+
+
+def peer_label(peer):
+    return author_profile(peer)[0] if peer in PEER else peer
 
 
 def freeze(menus):
@@ -22,9 +26,12 @@ def freeze(menus):
         taken = {m['form'] for m in selected}
         for m in [r for r in rows if r['form'] not in taken][:count]:
             shard = m['sourceKey'].split('.')[0]
-            author = read_json(JOBS/'reviews'/shard/'accepted.json')['agent']
+            receipt = read_json(JOBS/'reviews'/shard/'accepted.json')
+            author = receipt['agent']
+            peer = PEER[author] if author in PEER else receipt['reviewer']
+            check(peer_label(peer) != author_profile(author)[0], 'Band review must be independent')
             selected.append(dict(category=category,form=m['form'],sourceKey=m['sourceKey'],
-                                 script=script[m['form']],peer=PEER[author]))
+                                 script=script[m['form']],peer=peer))
 
     for kind in ('shared','simplified','traditional'):
         add((r for r in pool if script[r['form']]==kind),4,kind)
@@ -66,7 +73,7 @@ def peer_claims(source,peer,verdicts):
         fingerprint=content_sha(row)
         path=BAND/'findings'/row['sourceKey']/(fingerprint+'.json')
         finding=dict(form=row['form'],sourceKey=row['sourceKey'],contentSha256=fingerprint,
-                     reviewer=f'author_{peer} (gpt-6.2-sol)',status='reject' if any(counts.values()) else 'accept',
+                     reviewer=peer_label(peer),status='reject' if any(counts.values()) else 'accept',
                      reason=record['reason'],**counts)
         if path.exists():
             previous=read_json(path)
@@ -81,7 +88,7 @@ def accepted_view(source):
     for row in sample:
         fp=content_sha(row)
         record=read_json(BAND/'findings'/row['sourceKey']/(fp+'.json'))
-        check(record['status']=='accept' and record['reviewer']==f"author_{row['peer']} (gpt-6.2-sol)" and
+        check(record['status']=='accept' and record['reviewer']==peer_label(row['peer']) and
               record['form']==row['form'] and record['contentSha256']==fp and record['reason'] and
               all(record[field]==0 for field in FIELDS), 'Outstanding band finding for '+row['form'])
         verdicts.append(record)
@@ -99,7 +106,7 @@ def main():
     parser.add_argument('command',choices=['freeze','sample','record','accept','verify'])
     parser.add_argument('--source',type=Path,default=ROOT)
     parser.add_argument('--verdicts',type=Path)
-    parser.add_argument('--peer',choices=['one','two','three'])
+    parser.add_argument('--peer',help='Assigned peer from the frozen band sample')
     args=parser.parse_args()
     if args.command=='freeze':
         freeze(jsonl(args.source/'catalog/A/menus.jsonl'))

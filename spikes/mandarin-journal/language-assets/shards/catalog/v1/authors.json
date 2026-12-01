@@ -1,0 +1,37 @@
+[
+  {
+    "model": "GPT-6",
+    "reasoning": null,
+    "authors": {
+      "coordinator": "Codex coordinator (GPT-6)"
+    }
+  },
+  {
+    "model": "gpt-6.2-sol",
+    "reasoning": "medium",
+    "authors": {
+      "one": "author_one (gpt-6.2-sol)",
+      "two": "author_two (gpt-6.2-sol)",
+      "three": "author_three (gpt-6.2-sol)",
+      "east": "peer_east (gpt-6.2-sol)",
+      "west": "peer_west (gpt-6.2-sol)",
+      "identity": "identity (gpt-6.2-sol)"
+    }
+  },
+  {
+    "model": "claude-sonnet-5-5",
+    "reasoning": "medium",
+    "authors": {
+      "sonnet55-01": "Claude Code author 01 (claude-sonnet-5-5)",
+      "sonnet55-02": "Claude Code author 02 (claude-sonnet-5-5)",
+      "sonnet55-03": "Claude Code author 03 (claude-sonnet-5-5)",
+      "sonnet55-04": "Claude Code author 04 (claude-sonnet-5-5)",
+      "sonnet55-05": "Claude Code author 05 (claude-sonnet-5-5)",
+      "sonnet55-06": "Claude Code author 06 (claude-sonnet-5-5)",
+      "sonnet55-07": "Claude Code author 07 (claude-sonnet-5-5)",
+      "sonnet55-08": "Claude Code author 08 (claude-sonnet-5-5)",
+      "sonnet55-09": "Claude Code author 09 (claude-sonnet-5-5)",
+      "sonnet55-10": "Claude Code author 10 (claude-sonnet-5-5)"
+    }
+  }
+]

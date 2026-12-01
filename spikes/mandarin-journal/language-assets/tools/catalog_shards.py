@@ -19,6 +19,7 @@ BRIEF = ROOT / 'briefs/catalog-v1.md'
 MANIFEST = JOBS / 'manifest.json'
 SEED = 'journal-language-assets-v1/review-1'
 REVIEWER = 'Codex coordinator (GPT-6)'
+AUTHOR_ROSTER = JOBS / 'authors.json'
 SHA_CUT = '9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f'
 SHA_BRIEF = '7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba'
 
@@ -291,6 +292,13 @@ def sample(shard, attempt, rows):
     return [by_key[k] for k in keys]
 
 
+def author_profile(author):
+    for group in read_json(AUTHOR_ROSTER):
+        if author in group['authors']:
+            return group['authors'][author], group['model'], group['reasoning']
+    raise ValueError(f'Unknown catalog author {author!r} in {AUTHOR_ROSTER}')
+
+
 def review(shard, attempt, command, reason, reviewer=REVIEWER):
     submission, job, rows = assemble(shard, attempt)
     samples = sample(shard, attempt, rows)
@@ -299,9 +307,9 @@ def review(shard, attempt, command, reason, reviewer=REVIEWER):
             print(r['key'], r['form'], display(r))
         return
     check(reason, 'Review requires a disposition')
-    coordinator_authored = submission.parent.name == 'coordinator'
     author = submission.parent.name
-    check(reviewer != (REVIEWER if coordinator_authored else f'author_{author} (gpt-6.2-sol)'),
+    writer, model, reasoning = author_profile(author)
+    check(reviewer and reviewer not in (writer, author),
           'The author cannot review their own attempt')
     folder = JOBS/'reviews'/shard
     path = folder/('accepted.json' if command == 'accept' else f'rejected-{attempt}.json')
@@ -310,8 +318,8 @@ def review(shard, attempt, command, reason, reviewer=REVIEWER):
     receipt = dict(phase='catalog', band='A', shard=shard, attempt=attempt, schema='journal-catalog-draft-v1',
                    promptSha256=SHA_BRIEF, guidelineSha256=SHA_BRIEF, inputSha256=job['inputSha256'],
                    submission=str(submission.relative_to(ROOT)), submissionSha256=digest(submission),
-                   agent=submission.parent.name, model='GPT-6' if coordinator_authored else 'gpt-6.2-sol',
-                   reasoning=None if coordinator_authored else 'medium', snapshot=None,
+                   agent=submission.parent.name, model=model,
+                   reasoning=reasoning, snapshot=None,
                    outputSha256=sha(raw), reviewer=reviewer, reviewedAt=now(),
                    sampleKeys=[r['key'] for r in samples], disposition=reason, status=command)
     if command == 'accept':
@@ -373,7 +381,8 @@ def main():
     parser.add_argument('command', choices=['freeze','audit-view','audit-record','sample','accept','reject','pending','record','withdraw'])
     parser.add_argument('ids', nargs='*')
     parser.add_argument('--attempt', type=int, default=1)
-    parser.add_argument('--author',choices=['one','two','three','coordinator'],help='Filter pending attempts by their author')
+    parser.add_argument('--author',choices=sorted(name for group in read_json(AUTHOR_ROSTER) for name in group['authors']),
+                        help='Filter pending attempts by their author')
     parser.add_argument('--reason')
     parser.add_argument('--reviewer',default=REVIEWER)
     args = parser.parse_intermixed_args()

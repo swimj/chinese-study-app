@@ -144,11 +144,11 @@ class ReleaseChecks(unittest.TestCase):
             catalog = root/'catalog/A'
             catalog.mkdir(parents=True)
             words,menus,cut = [],[],['form\tscript']
-            for index,author in enumerate(('one','two','three')):
+            for index,author in enumerate(('one','two','sonnet55-10')):
                 shard=f'A-{index+1:04d}'
                 folder=jobs/'reviews'/shard
                 folder.mkdir(parents=True)
-                (folder/'accepted.json').write_text(json.dumps(dict(agent=author,sampleKeys=[shard+'.01'])))
+                (folder/'accepted.json').write_text(json.dumps(dict(agent=author,reviewer='peer_east (gpt-6.2-sol)',sampleKeys=[shard+'.01'])))
                 for n in range(16):
                     key=f'{shard}.{n+1:02d}'
                     form='fixture-'+key
@@ -183,7 +183,8 @@ class ReleaseChecks(unittest.TestCase):
                             lines.append(f"{row['form']}\tfixture inspection\t0\t0\t{wrong}")
                     verdicts.write_text('\n'.join(lines)+'\n')
                     band.peer_claims(root,peer,verdicts)
-                for peer in ('one','two','three'):
+                self.assertIn('peer_east (gpt-6.2-sol)', {r['peer'] for r in sample})
+                for peer in {r['peer'] for r in sample}:
                     review(peer,True)
                 with self.assertRaises(ValueError):
                     band.accepted_view(root)

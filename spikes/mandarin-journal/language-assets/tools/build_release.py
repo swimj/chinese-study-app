@@ -7,7 +7,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from catalog_shards import (BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, assemble, check, digest, line, sample,
+from catalog_shards import (AUTHOR_ROSTER, BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, assemble, author_profile, check, digest, line, sample,
                             jsonl, pretty, read_json, save, sha, tsv)
 
 RELEASE = 'v1'
@@ -149,8 +149,9 @@ def accepted_batches(reverse=False, *, partial=False):
         attempt = receipt['attempt']
         submission, _, rows = assemble(shard, attempt)
         author = submission.parent.name
-        writer = 'Codex coordinator (GPT-6)' if author=='coordinator' else f'author_{author} (gpt-6.2-sol)'
+        writer, model, reasoning = author_profile(author)
         check(receipt['agent']==author and receipt['reviewer']!=writer and
+              (receipt['model'],receipt['reasoning'])==(model,reasoning) and
               str(submission.relative_to(ROOT)) == receipt['submission'] and
               digest(submission) == receipt['submissionSha256'] and
               sha(''.join(map(line,rows)).encode()) == receipt['outputSha256'] and
@@ -262,7 +263,7 @@ def compile_bundle(target, reverse):
     payload = payloads(words,menus,lex)
     word_rows, sense_rows, form_rows, expected = payload
     identity(words,expected,lex)
-    pinned = [LEX, WORDS, MENUS, MANIFEST, ALLOCATIONS, STATE, TRANSITIONS, BAND_INPUT, RECEIPT,
+    pinned = [LEX, WORDS, MENUS, MANIFEST, AUTHOR_ROSTER, ALLOCATIONS, STATE, TRANSITIONS, BAND_INPUT, RECEIPT,
               ROOT/'sources/headwords.tsv',ROOT/'registry/seed-examples.tsv',BRIEF]
     pinned.extend([SEED_MANIFEST,SEED_PATH,ROOT/'lex/candidates/manifest.json',ROOT/'shards/lex/manifest.json'])
     pinned.extend(sorted((JOBS/'aliases').glob('*.jsonl')))
