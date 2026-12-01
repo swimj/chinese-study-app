@@ -164,6 +164,30 @@ def interpret(spec, group, rows):
     return output, held
 
 
+def reconcile(spec, group, rows):
+    """Optionally specify reading owners independently of the temporary draft parents.
+
+    After a slash, list one representative claim from each kept sense cluster.
+    Plus joins senses under one reading owner and semicolon separates owners.
+    This can separate same-sounding homographs in a single temporary parent.
+    """
+    sense_spec, sep, reading_spec = spec.partition('/')
+    clusters, held = interpret(sense_spec, group, rows)
+    owners = {}
+    if sep:
+        primary = {m[0]['ref']:(m,eligible) for m,eligible in clusters}
+        for group_spec in reading_spec.split(';'):
+            indices = [int(n)-1 for n in group_spec.split('+')]
+            check(all(0 <= i < len(rows) for i in indices),'Invalid reading representative')
+            refs = [rows[i]['ref'] for i in indices]
+            check(all(ref in primary and ref not in owners for ref in refs), 'Reading representatives must be primary kept claims')
+            check(len(set(refs)) == len(refs),'Duplicate reading representative')
+            for ref in refs:
+                owners[ref] = 'reviewed-reading/'+min(refs)
+        check(owners.keys()==primary.keys(),'Reading decision must cover every accepted sense')
+    return clusters,held,owners
+
+
 def context(reverse=False):
     forms = draft_rows(reverse)
     seed = seed_claims()
@@ -216,7 +240,7 @@ def review_groups(args):
               and needs_review(group,rows) and reason,first)
         if spec == '=':
             spec = proposal(group,rows)
-        interpret(spec,group,rows)
+        reconcile(spec,group,rows)
         disposition = dict(group=group,claimsSha256=fingerprint(group,rows),clusters=spec,reason=reason,
                            reviewer=args.reviewer,reviewedAt=now())
         if old:
@@ -243,7 +267,7 @@ def hold_category(reasons):
 def resolve_all(forms,seed,selected,ready):
     editorial = decision_files()
     used = set()
-    approved,held_refs = [],defaultdict(list)
+    approved,held_refs,owners = [],defaultdict(list),{}
     for first,group in sorted(ready.items()):
         rows = claims(group,forms,seed)
         reason = ''
@@ -256,25 +280,30 @@ def resolve_all(forms,seed,selected,ready):
             reason = decision['reason']
         else:
             spec = proposal(group,rows)
-        clusters, held = interpret(spec,group,rows)
+        clusters, held, reading_owners = reconcile(spec,group,rows)
+        owners.update(reading_owners)
         for r in rows:
             if r['ref'] in held:
                 held_refs[r['source']].append(dict(ref=r['ref'],reason=reason))
         approved.extend(clusters)
     check(used==editorial.keys(),'Stale alias owner records')
     check(forms.keys()==selected,'Catalog generation incomplete')
-    return approved,held_refs
+    return approved,held_refs,owners
 
 
-def assign(approved,seed,selected):
+def assign(approved,seed,selected,reviewed_owners=None):
     # Merge parent readings only on an editor-confirmed sense match.
+    reviewed_owners = reviewed_owners or {}
     parents = Components(r['parent'] for matched,_ in approved for r in matched)
     for matched,_ in approved:
+        if matched[0]['ref'] in reviewed_owners:
+            continue
         for other in matched[1:]:
             parents.link(matched[0]['parent'],other['parent'])
     by_word = defaultdict(list)
     for matched,eligible in approved:
-        by_word[parents.root(matched[0]['parent'])].append((matched,eligible))
+        owner = reviewed_owners.get(matched[0]['ref'], parents.root(matched[0]['parent']))
+        by_word[owner].append((matched,eligible))
     old = seed_ids(seed)
     seq = dict(word=0,sense=0)
     def allocate(entity):
@@ -331,8 +360,8 @@ def compile_sources(out,reverse):
     forms,seed,selected,ready = context(reverse)
     check(forms.keys()==selected,'Require all accepted source forms before allocating permanent IDs')
     accepted_batches(reverse)
-    clusters,held = resolve_all(forms,seed,selected,ready)
-    words,allocations,transition,seq = assign(clusters,seed,selected)
+    clusters,held,owners = resolve_all(forms,seed,selected,ready)
+    words,allocations,transition,seq = assign(clusters,seed,selected,owners)
     prior = defaultdict(list)
     for w in seed:
         for f in w['forms']:

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0383",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "384a4a5c45fdaa520ba70165c417a33be02f61328093f6255500e62a15b50202",
+  "submission": "shards/catalog/v1/submissions/two/A-0383.1.tsv",
+  "submissionSha256": "d7f13a8b1f9ee3abc186ccc5f8dfcb1cd0fe7ed8feed49e90ae5c8affec21d65",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "030a72140249b7b276b3149b4447fad8c4a803dc7bd10be0a2b580a53eabd510",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:10:37+00:00",
+  "sampleKeys": [
+    "A-0383.02",
+    "A-0383.18"
+  ],
+  "disposition": "Wrong example A-0383.18. 夺冠 is itself a fixed compound. A measure such as 这名选手已拿下两冠一亚 makes the nominal championship use recognizable.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0913",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4723a77f4bd8af1d4caa7ba25472c3b58303a96bd03b06d0760a71334bbd68f1",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0913.1.tsv",
+  "submissionSha256": "cce75f01dd1e447dc6f44dc88eecb85923ceaaa8a309674206cedcbac3fbdf2e",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "6b70f5291d6864ccaf88a1e9649cc4b7b3ab4d080e1ce807a4c909f414d158e7",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:11:53+00:00",
+  "sampleKeys": [
+    "A-0913.05",
+    "A-0913.25"
+  ],
+  "disposition": "Peer confirmed the sampled menus, including the contrast between kinship and address in 嬸子 and the dynasty use of 清.",
+  "status": "accept"
+}

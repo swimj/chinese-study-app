@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0373",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "47c48a7873a703d9bb367c254787a1e2ab488b66c964fba2f44d8ab92b7507e4",
+  "submission": "shards/catalog/v1/submissions/two/A-0373.2.tsv",
+  "submissionSha256": "b195e44613c02bd31265969f918c54e28f3690f66dea6209df863aa29ea4ed3b",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "09f3a98a6edc1a244c62b97c2ae8512c1ba2a69457022aa89e48678b177fe3b6",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:10:37+00:00",
+  "sampleKeys": [
+    "A-0373.15",
+    "A-0373.31",
+    "A-0373.05"
+  ],
+  "disposition": "Reviewed prior failures and new samples. The corrected pronunciation, classifier use, marked examples and targeted holds fit the forms.",
+  "status": "accept"
+}

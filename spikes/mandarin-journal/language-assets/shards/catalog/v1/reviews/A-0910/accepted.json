@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0910",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "221c90967a13b36b77d74d19a4e230bb6a3b7122afaab92fab019a26aa5ecd99",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0910.1.tsv",
+  "submissionSha256": "92ee4017d7fe8a786eb3574fd0b16ec9e76501bb83a98d36dfc133b13418a10e",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "c1832282fb2b6dba82f4395bb09bb754b6a352b623d96ae79e7c8d1ff5429ec0",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:08:39+00:00",
+  "sampleKeys": [
+    "A-0910.30",
+    "A-0910.05"
+  ],
+  "disposition": "Peer confirmed the random form and the exact readings and marked boundaries of each risk form.",
+  "status": "accept"
+}

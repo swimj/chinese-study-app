@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0373",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "47c48a7873a703d9bb367c254787a1e2ab488b66c964fba2f44d8ab92b7507e4",
+  "submission": "shards/catalog/v1/submissions/two/A-0373.1.tsv",
+  "submissionSha256": "d2e9b2a24989bfbf4dd304b750d6a59290bdcdbf8cb33799bc467c3aee5d1536",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f96369289f67ff468875de6c03f0b24228caaef1165e6ac9449ed20d629187d9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:07:31+00:00",
+  "sampleKeys": [
+    "A-0373.05",
+    "A-0373.31"
+  ],
+  "disposition": "Wrong example A-0373.31. 各门学问 uses the classifier, just as 两门课 does. Illustrate a distinct noun/category with a defensible independent use or keep only the classifier.",
+  "status": "reject"
+}

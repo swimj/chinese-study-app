@@ -99,14 +99,19 @@ def frozen_inputs():
     return inputs, manifest
 
 
-def freeze():
+def freeze(*, verify=False):
+    def install(path, data):
+        if verify:
+            check(path.is_file() and path.read_bytes() == data, 'Frozen source mismatch: '+str(path))
+        else:
+            save(path, data)
     inputs, manifest = frozen_inputs()
     for shard, data in inputs.items():
-        save(JOBS / 'inputs' / (shard + '.tsv'), data)
-    save(MANIFEST, pretty(manifest))
+        install(JOBS / 'inputs' / (shard + '.tsv'), data)
+    install(MANIFEST, pretty(manifest))
     rows = sorted(tsv(CUT), key=lambda r: r['form'].encode())
     fields = ['form', 'band', 'priority', 'rank', 'sourceKey']
-    save(ROOT / 'lex/forms.tsv', ('\t'.join(fields) + '\n' + ''.join(
+    install(ROOT / 'lex/forms.tsv', ('\t'.join(fields) + '\n' + ''.join(
         '\t'.join(r[k] for k in fields) + '\n' for r in rows)).encode())
 
 

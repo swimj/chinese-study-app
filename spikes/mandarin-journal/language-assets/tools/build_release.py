@@ -6,7 +6,7 @@ import tempfile
 from collections import defaultdict
 from pathlib import Path
 
-from catalog_shards import (BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, check, digest,
+from catalog_shards import (BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, assemble, check, digest, line, sample,
                             jsonl, pretty, read_json, save, sha, tsv)
 
 RELEASE = 'v1'
@@ -128,6 +128,19 @@ def accepted_batches(reverse):
         check(receipt['status'] == 'accept' and receipt['shard'] == shard and
               receipt['inputSha256'] == s['inputSha256'] == digest(JOBS/'inputs'/(shard+'.tsv')) and
               receipt['outputSha256'] == digest(draft) and receipt['promptSha256'] == digest(BRIEF), shard)
+        attempt = receipt['attempt']
+        submission, _, rows = assemble(shard, attempt)
+        check(str(submission.relative_to(ROOT)) == receipt['submission'] and
+              digest(submission) == receipt['submissionSha256'] and
+              sha(''.join(map(line,rows)).encode()) == receipt['outputSha256'] and
+              [r['key'] for r in sample(shard,attempt,rows)] == receipt['sampleKeys'] and
+              receipt['reviewer'] and receipt['reviewer'] != receipt['agent'], shard+' replay')
+        for i in range(1,attempt):
+            reject = read_json(JOBS/'reviews'/shard/f'rejected-{i}.json')
+            old_submission, _, old_rows = assemble(shard, i)
+            check(reject['status']=='reject' and reject['attempt']==i and reject['disposition'] and
+                  digest(old_submission)==reject['submissionSha256'] and
+                  sha(''.join(map(line,old_rows)).encode())==reject['outputSha256'], shard+' prior attempt')
         batches[shard] = receipt['outputSha256']
     return dict(sorted(batches.items()))
 
@@ -292,7 +305,7 @@ def main():
     else:
         from catalog_identity import compile_sources
         from catalog_shards import freeze
-        freeze()
+        freeze(verify=True)
         with tempfile.TemporaryDirectory() as tmp:
             for reverse in (False,True):
                 work = Path(tmp)/str(reverse)
