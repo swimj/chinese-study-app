@@ -4,6 +4,7 @@ import { z } from 'zod';
 import type { CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
+import type { RevealCard } from './situations/reveal.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { RawBeat } from './situations/teach.ts';
 import type { TeachRequest } from './teaching.ts';
@@ -11,10 +12,11 @@ import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
 import { instructionsFor, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
-  trigger: 'capture' | 'ask' | 'miss' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'admit';
+  trigger: 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'admit';
   captureFollowUp?: { text: string; question: string; previousReply?: string };
   wordIntake?: WordRequest;
   teach?: TeachRequest;
+  reveal?: RevealCard;
   notice?: NoticeRequest;
   /** Admission: whether something the learner asked about should also be taught. */
   admission?: AdmissionRequest;
@@ -123,7 +125,7 @@ export async function runSituation(name: SituationName, input: TurnContext): Pro
   return agentRun(name, modelFor(name).model, async () => {
     const result = await journalRunner.run(agentFor(name), JSON.stringify(situation.buildInput(input)), {
       context: input,
-      maxTurns: 5,
+      maxTurns: name === 'reveal' ? 1 : 5,
       // High-effort teaching can think for a while.
       signal: AbortSignal.timeout(name === 'teach' ? 120_000 : 60_000),
     });

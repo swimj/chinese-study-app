@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { situationFor, situations, validateTurn } from './situations/index.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
@@ -60,6 +60,30 @@ test('feedback may be silent, may carry one nonempty observation, and cannot cha
   assert.equal(validateTurn('feedback', { reply: 'Clear.', observation: 'Scope.', landed: true }, answer).observation, 'Scope.');
   assert.throws(() => validateTurn('feedback', { reply: 'Clear.', observation: ' ', landed: true }, answer), /empty observation/);
   assert.throws(() => validateTurn('feedback', { reply: 'Clear.', action: practice, landed: true }, answer), /cannot change the journal/);
+});
+
+test('reveals require one short hook and reject a grade, an observation, or a journal action', () => {
+  const ctx: TurnContext = { ...base, trigger: 'reveal', reveal: {
+    prompt: 'Grow old together: 白头____老。', expected: '偕', explanation: 'Together.', targets: ['偕'], encounter: '',
+  } };
+  const hook = validateTurn('reveal', demoTutor(ctx), ctx);
+  assert.match(hook.reply, /white-haired/);
+  assert.equal(situationFor(ctx.trigger), 'reveal');
+  for (const invalid of [{}, { reply: ' ' }, { reply: 'a'.repeat(401) }])
+    assert.throws(() => validateTurn('reveal', invalid, ctx), /short memory hook/);
+  for (const effect of [{ landed: false }, { observation: 'Note.' }, { action: practice }])
+    assert.throws(() => validateTurn('reveal', { ...hook, ...effect }, ctx));
+});
+
+test('the offline tutor has memory hooks for graded catalogue cards including caption and gloss choices', () => {
+  for (const card of catalogue.filter(card => card.kind !== 'open')) {
+    const ctx: TurnContext = { ...base, trigger: 'reveal', reveal: {
+      prompt: card.prompt, expected: card.answer, explanation: card.explanation, targets: [], encounter: card.source,
+    } };
+    const { reply } = validateTurn('reveal', demoTutor(ctx), ctx);
+    assert.notEqual(reply, card.answer);
+    assert.notEqual(reply, card.explanation);
+  }
 });
 
 test('feedback on an open answer judges whether it landed; a miss is not judged that way', () => {
