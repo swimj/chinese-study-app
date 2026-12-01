@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0478",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d8e60971cd682c9d6286d96103fce720611ec8230c64721b5fadf12e37b59faa",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0478.1.tsv",
+  "submissionSha256": "f3f17beca1003a76717ff3ef526a0ab234a2d8ac475007ae202611a17b1768ba",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f28f1afd151f6c73729a9bbb1b2edfdb4b9553937e2d8b66cbb760da3354a2e2",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:58:42+00:00",
+  "sampleKeys": [
+    "A-0478.17",
+    "A-0478.20"
+  ],
+  "disposition": "A-0478.17 distinguishes the affirmative discourse use from the predicate of expected conduct. A-0478.20 gives independent examples for the sum-final exactness marker, whole unit, arranging, fixing, general doing and targeting somebody.",
+  "status": "accept"
+}

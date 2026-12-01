@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0493",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ac78e22062c7bf4032abd469ca2591d6b2f764e235b58a1fce66078efe0b2276",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0493.1.tsv",
+  "submissionSha256": "da5e8bf4da926dd89e1868912e943b7ec9c4c3b03ff869c14c556b19648ac366",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b9f8365798fcf2be16d6165c681809bc658fa98499ab96ab4d5feb19c5e3be61",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:00:26+00:00",
+  "sampleKeys": [
+    "A-0493.10",
+    "A-0493.07"
+  ],
+  "disposition": "A-0493.07 sense and lexical owner: 「把茶杯【打】碎」 gives the strike meaning already covered by the first card. 碎 supplies the result of breaking and 【打】 does not mean smash independently. For employment show a separated object (他在書店【打】了兩年工 using consistent script) or hold the entire 打工 compound. The other sampled form passes.",
+  "status": "reject"
+}

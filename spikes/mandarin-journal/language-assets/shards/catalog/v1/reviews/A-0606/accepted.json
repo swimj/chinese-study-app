@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0606",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9eb012885487b46cc2e300b0779bd74c9d944754e7a043cb2646e0462238c550",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0606.1.tsv",
+  "submissionSha256": "7c882b2662bddb0d9de9451a2fd0ad040b488d81257429012ae978f4f738d21f",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "840688214eed41318f8ec6b6f99dc6c0d9e843838f2b471ff1fb4e0cda49c550",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:58:30+00:00",
+  "sampleKeys": [
+    "A-0606.24",
+    "A-0606.21"
+  ],
+  "disposition": "锻炼 covers bodily exercise and cultivating a skill. 甚 has a sound contrast between the intensifier, the adjective severe and the interrogative.",
+  "status": "accept"
+}

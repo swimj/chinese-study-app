@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0471",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "7c938679f9627c628bc80ce6eb852e642460442e6e7a3c93b88728816af836d4",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0471.2.tsv",
+  "submissionSha256": "9d6d2722909d8f6d49e86f7af83dc3e41ecf1cc08d88d66f1f53db513298a1ef",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "64aa6496ed0e981fec29f626eec7a5e9b53c58a114682b6d2c863a1944438f41",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:00:18+00:00",
+  "sampleKeys": [
+    "A-0471.20",
+    "A-0471.06",
+    "A-0471.30"
+  ],
+  "disposition": "轻率 and 牙龈 remain sound. The purpose construction now provides independent evidence for wèi alongside recipient and cause.",
+  "status": "accept"
+}

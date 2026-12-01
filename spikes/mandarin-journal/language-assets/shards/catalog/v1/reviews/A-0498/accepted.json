@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0498",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2b98e8a92e708759a71fdaddf772b77f70739b0b1f790a5d2bdfa0ee64307dd5",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0498.2.tsv",
+  "submissionSha256": "3328e47d05bb0ea82cb7b9677049a6a8793fbb6d1bc01ca8199e8f8807f53fe4",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "63e74e11748f4e6b7d317684206681e75c4767b1ca72c85baf91b6171c4e0a52",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:00:18+00:00",
+  "sampleKeys": [
+    "A-0498.09",
+    "A-0498.14",
+    "A-0498.01"
+  ],
+  "disposition": "劲 now has a usable literary jìng predicative frame. Its jìn examples and the sampled compounds retain their contrasts.",
+  "status": "accept"
+}

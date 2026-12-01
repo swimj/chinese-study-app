@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0495",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0aa18341bd1cc932e55ce6d294aec52f44c20368bc76afedddf4107bc1382dee",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0495.1.tsv",
+  "submissionSha256": "9e6ee431d0e9b0cee5a6ada5343549ea8a8655832a1746a461cb8b2a83eac649",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0e437dab448417c8b009546600930a2cc07117a41ef0dbe735f59bd991ac8da5",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:58:30+00:00",
+  "sampleKeys": [
+    "A-0495.03",
+    "A-0495.09"
+  ],
+  "disposition": "A-0495.09 lexical ownership: the zǐ entry gets its entire meaning from 仔細. None of the displayed examples demonstrates an independently available zǐ sense. Hold that reading and label zǎi as a suffix where justified.",
+  "status": "reject"
+}
