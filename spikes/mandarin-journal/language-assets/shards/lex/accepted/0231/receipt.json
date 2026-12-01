@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0231",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "e5939c0b70074b2e5fe356761df64ee7002b80dc9c07a4c552474eefbc05f8cb",
+  "compactSha256": "b66d7dde64d192ef30d372b558d503d421da4a2f36ca0b0703fa5e10a3a6171e",
+  "outputSha256": "da54be8d579bc904249757941b3ec22a2ccc240251d92bb17f4727b53fda72e1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:05:59.332Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:06:58.477Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "痙攣",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "智顗",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "攬勝",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "聘书",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "好兵帥克",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "幾何",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "塞翁失馬焉知非福",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "產糧大省",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed all spot checks, including within-A priority for IDs at 0225 and after. Selected matches and exclusions are defensible.",
+  "status": "accept"
+}

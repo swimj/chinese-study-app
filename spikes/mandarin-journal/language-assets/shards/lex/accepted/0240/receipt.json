@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0240",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "c4a87bcdaefc320fee8b19dd2b2beda0b3a115ebf410101649686d1d9f5a30bf",
+  "compactSha256": "421d5262770a1d808c9189b41a68b7f8d4ed266d9df9264ec64f21355cc11da4",
+  "outputSha256": "fab86a13372be44ca8c72f323ca9693192be0d3e10751211198ebcd479900f6d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:07:18.644Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:09:20.219Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "韩国",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "叙州",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "殘卷",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "亞文化",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "英倫腔",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "涼意",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "血债要用血来还",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "孕童",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Read every current spot check and failed form from prior attempts, including within-A priorities since 0225. Corrected cases and sampled lexical boundaries are defensible.",
+  "status": "accept"
+}

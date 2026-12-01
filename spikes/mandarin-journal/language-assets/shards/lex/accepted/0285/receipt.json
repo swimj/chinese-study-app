@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0285",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ed80a5ecfa06fb00e2b384adacda8881467d26eae31bb4bad95a242345237885",
+  "compactSha256": "3e0ce044dbcd9c4a1094978cef3bafd33ed500dd6f8b6a21285aa35360d03887",
+  "outputSha256": "0bdad7dfa7ec7866f8ee9a30dfe4aa3a0c281f8737630d37e7d8c00126dd4a12",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:14:18.887Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:16:13.337Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "雲龍縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "折秤",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "鐵鏈",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "鼠目寸光",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "横斑腹小鸮",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "傳來",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "纽芬兰与拉布拉多",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "藉詞推搪",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read all displayed forms, including past rejected forms on retries. Sampled lexical boundaries and within-A decisions are defensible.",
+  "status": "accept"
+}

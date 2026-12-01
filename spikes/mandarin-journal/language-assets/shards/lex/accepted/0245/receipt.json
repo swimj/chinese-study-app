@@ -1,0 +1,116 @@
+{
+  "schema": 1,
+  "id": "0245",
+  "attempt": 2,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "97a998dd4515640223fb0a498c91d3cc872f04d6ae015b7282fd0c9073388a16",
+  "compactSha256": "c65d9a4d36b004d482265328d42f7bf2eb5bea572a41ab72e715a7594ded6026",
+  "outputSha256": "5a661b793e998e8fd8c1ae3675c4c95ba4fca0326cc3ec2c2eee20e7cb8ea8ff",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:09:48.983Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:11:31.647Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "弥补",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "前方",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "阛",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "建立时间",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "搔首弄姿",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "现身",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "出來混遲早要還的",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "拖延時間",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "激將法",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "唯恐天下不亂",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "布莱克史密斯",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "汉姓",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "䝙",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "纷纭",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "原故",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    }
+  ],
+  "disposition": "Reviewed all displayed forms and prior failed cases. Current lexical boundaries and A priority choices are within the expected range.",
+  "status": "accept"
+}

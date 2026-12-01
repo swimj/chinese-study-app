@@ -1,0 +1,58 @@
+{
+  "group": "p0221",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:11:14.303Z",
+  "inputSha256": "f46a3df497e8c85914ed6765d642de17d5969db11f42dcc6a1c57070db6c2329",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "b94d070992982e884895c2c3cdce283f3fd1dc50dd8bee4a462ed78c521ef101",
+  "outputSha256": "8d236d904d70e59b2f6ddd5d8f71b12a9c6292512429f766906286d25a9442ab",
+  "sample": [
+    {
+      "form": "甜玉米",
+      "priority": "normal",
+      "shard": "0223"
+    },
+    {
+      "form": "理賠",
+      "priority": "high",
+      "shard": "0221"
+    },
+    {
+      "form": "后视镜",
+      "priority": "normal",
+      "shard": "0223"
+    },
+    {
+      "form": "儀表",
+      "priority": "normal",
+      "shard": "0222"
+    },
+    {
+      "form": "公仔",
+      "priority": "normal",
+      "shard": "0222"
+    },
+    {
+      "form": "比心",
+      "priority": "normal",
+      "shard": "0224"
+    },
+    {
+      "form": "总要",
+      "priority": "high",
+      "shard": "0223"
+    },
+    {
+      "form": "聖女果",
+      "priority": "low",
+      "shard": "0222"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:16:33.832Z",
+  "disposition": "Reviewed the sampled everyday, narrower and regional priorities. The grades distinguish usable foundational and situational vocabulary.",
+  "status": "accept"
+}

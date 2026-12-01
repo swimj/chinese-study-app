@@ -1,23 +1,71 @@
 {
   "schema": 1,
   "id": "0160",
-  "attempt": 1,
+  "attempt": 2,
   "agent": "lex_west",
   "model": "gpt-6.2-sol",
   "reasoning": "low",
   "snapshot": null,
   "inputSha256": "d22a3f194327ff9dbbd9329d7eaaf5588734a720b07c50f3aa89eb88415ba3d1",
-  "compactSha256": "ab8b9bc05562d2884a952222714e6f2f39bb87c85e8fbc051815571c2e87b4e5",
-  "outputSha256": "2fa7a7e6229a89216f0bb1960ec953799cf3b195f86f291fb499e86e290d6494",
+  "compactSha256": "ebab919b72f7da0b48725544fd2e049485c648fb6e75c9df858ecf36527a74f2",
+  "outputSha256": "b7eb9fdd8af87bb5709d7d80e3cf82e006b97e6a1fcde5b81c4a854e6f9d0859",
   "forms": 256,
-  "authoredAt": "2026-12-01T18:57:34.535Z",
+  "authoredAt": "2026-12-01T19:11:39.646Z",
   "guidelines": "lex-band-v1",
   "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
   "reviewer": "lex_east",
-  "reviewedAt": "2026-12-01T18:58:11.260Z",
+  "reviewedAt": "2026-12-01T19:13:13.565Z",
   "reviewerModel": "gpt-6.2-sol",
   "reviewerReasoning": "low",
   "sample": [
+    {
+      "form": "豪杰",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "書題",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "天津市",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "書局",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "昏聩",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "安拉",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "黃酮類化合物",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "帶上門",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
     {
       "form": "駠",
       "band": "X",
@@ -55,18 +103,18 @@
       "reasonCode": "domain-or-region"
     },
     {
-      "form": "黃酮類化合物",
-      "band": "C",
-      "priority": "normal",
-      "reasonCode": "domain-or-region"
+      "form": "道德敗壞",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
     },
     {
-      "form": "道德敗壞",
+      "form": "跟不上",
       "band": "X",
       "priority": null,
       "reasonCode": "open-phrase"
     }
   ],
-  "disposition": "Spot checks preserve common and specialist terms and flag the open predicate 道德敗壞, obscure 麦提莎 and doubtful variants.",
+  "disposition": "Read the full samples, including prior spot checks for the retries. The recurrent phrase 激動人心 is restored and new samples support the thresholds for ordinary, specialist and open forms.",
   "status": "accept"
 }

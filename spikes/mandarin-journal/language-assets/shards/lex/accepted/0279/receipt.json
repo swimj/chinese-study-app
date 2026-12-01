@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0279",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "61e3e7b88f64647fd75561bdbca29a74e58e485894e626d949cc5aae0aa312e0",
+  "compactSha256": "ae101d88b0d82486d3ea83eda542537e255040551e1aeca860f8a30d768a3804",
+  "outputSha256": "905bed89f5c762b047e0d842de3a90a0730fe4b60da4cfc83f897d3fd4c4fa65",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:13:05.950Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:13:53.560Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "引狗入寨",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "个资",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "收手",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "乳突竇",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "谶",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "北边",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "德国学术交流总署",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "熟練工人",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "All displayed entries and prior failed entries were read. The chosen A priorities, lexical boundaries and spelling decisions in the sample are defensible.",
+  "status": "accept"
+}

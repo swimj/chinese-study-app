@@ -1,0 +1,24 @@
+{
+  "id": "batch-0021",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:12:00.181Z",
+  "inputSha256": "254fc37fd4c04a7375badeaed6da2140aa65c2fb13629dbb53d9191f839cdaf7",
+  "outputSha256": "9bfd355cb07c87e4177747a9f1ea4fc0d7fd97e92d779dc4df2303393864eae6",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 52,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:16:43.817Z",
+  "sampleKeys": [
+    "G493bc9b9e10c8a7334d153bb",
+    "G46b12368dae5b90f5d870e49"
+  ],
+  "disposition": "Verified the conventional 下工夫 and independent failing, losing, defeating and decaying uses of 败.",
+  "status": "cache"
+}

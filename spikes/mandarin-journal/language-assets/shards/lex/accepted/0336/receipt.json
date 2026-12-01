@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0336",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "17bf3bc452a08880a1bd4eb53f148cf2a497423f3f969d06b6d6aa1f13c96992",
+  "compactSha256": "2d7e176c28f4097b14637c9e8f8f3f5627942a980a49999d0145e5e47f547c94",
+  "outputSha256": "2400e95852ea75f720c43ac2aef10fe811e4ec297e9abb6541636287a75cf0d8",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:08:19.997Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:09:42.174Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "搬楦頭",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "啄花鸟",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "紧巴巴",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "日行一善",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "红海",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "苦心經營",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "帖撒罗尼迦前书",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "带赛",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Fresh and prior samples retain defensible lexical units, practical A priorities, and exclusions for raw clauses, productive constructions and doubtful variants.",
+  "status": "accept"
+}

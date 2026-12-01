@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0295",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "728575877bcb2d322f8997a4fab5e0e8048c350e3595818a1685dcf12d2bc6bf",
+  "compactSha256": "c2215262eaa16ea34c400b2f51a6b7bc16d357f55b68715ddbf1b8503000abaf",
+  "outputSha256": "8fb48d560395ade265db468a1d68aa7e736225776c052e0677e39e17d1d59284",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:15:54.792Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:16:14.620Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "鷹潭市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "善後借款",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "反傾銷",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "恐鳥",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "失败是成功之母",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "枢机主教",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "裙帶資本主義",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "阿芙樂爾號",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "反傾銷 is established economics and trade vocabulary. Ah overstates broader everyday usefulness.",
+  "status": "reject"
+}

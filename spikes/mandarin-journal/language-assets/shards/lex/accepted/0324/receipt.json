@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0324",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "96b6d646bbf13784e75396314a5f755e0a0c8bf2182efb755e0f564638bcf840",
+  "compactSha256": "19e5774dad96c5a3448ec218c21485cd881fc311217adb01f17a0f56241fe1f4",
+  "outputSha256": "2f227914a781663c9c61363d2ce7301f84cb30f4d0e8356cfd8f6fe4bf1edece",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:06:09.323Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:06:53.106Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "氨",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "賴比瑞亞",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "龍山",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "肇源",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "耶稣基督",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "礓",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "国务院新闻办公室",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "業滿",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Sampled A priorities distinguish common forms from narrower everyday words and regional or colloquial entries. Established title 大红灯笼高高挂 refers to the film. Ordinary and proverbial sentence strings with open boundaries are excluded.",
+  "status": "accept"
+}

@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0360",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "baeb00c111859643e1c2a0ed12913617c0c44fbea23fbd0dc8d115ccdef7f778",
+  "compactSha256": "ab77b095ee4712e09f48b5204ad271686586dc12c343e4769efb31cdc45161ae",
+  "outputSha256": "feb3eaa4ad3ee32dd04a86a0d1514be1686f553fb6def12f3226aa7ded92e372",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:12:55.867Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:13:14.003Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "全地形車",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "重结晶",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "眾口皆碑",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "儋州市",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "抽稅",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "捕杀",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "国家环保总局",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "呋",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Read the full samples, including prior spot checks for the retries. The recurrent phrase 激動人心 is restored and new samples support the thresholds for ordinary, specialist and open forms.",
+  "status": "accept"
+}

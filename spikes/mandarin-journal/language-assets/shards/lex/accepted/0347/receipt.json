@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0347",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "57d264ea455765b89bd6755c2f15307501513a0133a5971b3c07b70a8c428850",
+  "compactSha256": "5019ed4e973e0c550b02ba0ad3ed273268d7b2fa5c324ef28008b065a2fb9868",
+  "outputSha256": "1b8982a241ba0939671001fdc8a1137e94d6cd8294296158c8b97d2327a72a3b",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:10:28.901Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:11:30.390Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "奶制品",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "鈔能力",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "光笔",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "公羊春秋",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "嗨皮",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "堂弟妹",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "异频雷达收发机",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "措辞强硬",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed each sampled form. Useful everyday grades such as 退房 and 蓋頭 have plausible distinction, and full clauses, generated frames and doubtful entries are excluded.",
+  "status": "accept"
+}

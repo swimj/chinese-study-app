@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0216",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "a00d0a30ef9a452e9aa80692ba1b359ae2990dbfc4e114485f69d2f3e346db6c",
+  "compactSha256": "cf42acc777478cae5bfdf57920daed7a02436de8802a7f98d8df3143dc188c15",
+  "outputSha256": "aff44dc5a3207497640b77948c3770a42a7f1853b3d9f0d36563bcd3005b2a0b",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:03:36.125Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:06:57.722Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "老大娘",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "关中平原",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "男排",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "无机",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "惩戒",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "竊密",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "英國工程技術學會",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "大生",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Reviewed all spot checks, including within-A priority for IDs at 0225 and after. Selected matches and exclusions are defensible.",
+  "status": "accept"
+}

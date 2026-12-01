@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0289",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "db60bc0be42e577239311acf1c65fe60f1129afb2bc8eef64ec1bcde3e4fa60d",
+  "compactSha256": "824ccf9bcff1ebe31cedab30fa56116d573fd985594377c79c6bcf2d2c07a17a",
+  "outputSha256": "0bba7fbb1bd64777c55c39803fdd0dc332a0494c9b8863a9490dee56fa840a56",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:14:46.787Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:16:13.536Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "有心无力",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "踏垫",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "拉取",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "楔尾鷗",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "口福",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "内院",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "眼觀六路耳聽八方",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "一條繩上的螞蚱",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read all displayed forms, including past rejected forms on retries. Sampled lexical boundaries and within-A decisions are defensible.",
+  "status": "accept"
+}

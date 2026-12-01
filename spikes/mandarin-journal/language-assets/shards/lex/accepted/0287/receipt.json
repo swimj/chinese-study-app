@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0287",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "5e6b79414252c431e696788a71519231b48d37bf9001e7d2903ba49d47537db8",
+  "compactSha256": "dbffc9808b6d8e6619a5ad09af80fc3f36aae5ec2c675f6ba8735d7b9f864032",
+  "outputSha256": "a7aee244e933f106f8e236c6473a5844c1df29a71d8b3ad1dd7c90fa5ed2f687",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:14:33.265Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:16:13.470Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "输移",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "孽缘",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "伤筋断骨",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "祕方",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "邊線",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "冲账",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "華語文能力測驗",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "釋俗",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Read all displayed forms, including past rejected forms on retries. Sampled lexical boundaries and within-A decisions are defensible.",
+  "status": "accept"
+}

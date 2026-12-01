@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0331",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "68d12bfd044931747956ed106fa6b5f7605f55409ee6594841a216dd3195dfcf",
+  "compactSha256": "92c640aeaa4ea854b5c083578e687663ae5d51deffde1a18a08b2a9cb3c77cd7",
+  "outputSha256": "53bf41500453abbbe8483e1ee63014037793d8f2fcb55d6e9d2c49c5e25e2805",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:07:36.103Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:08:23.542Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "傑斐遜城",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "月子中心",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "驾鹤西去",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "尊称",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "兰若",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "炉火",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "中国船舶贸易公司",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "犬伤",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read all fresh and prior samples. 運匠 is retained at appropriately low regional priority. Common action and function forms retain appropriate priority and generic phrases are excluded.",
+  "status": "accept"
+}

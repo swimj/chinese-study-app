@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0346",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "a4d62004b24897a80c08664b5a421139653986d3a2f28cfb392f491a9f36703d",
+  "compactSha256": "e9f910223b0d703bf4fec3e057f68337e2e151090e6879064e67fae708db59a2",
+  "outputSha256": "460db8560b664d5b14811578a3250a45fb35b5b844c76381a3bb33cea57e5651",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:10:19.925Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:11:30.327Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "一条绳上的蚂蚱",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "大作",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "戴菊",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "澱",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "劉厚總",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "酪农",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "新民主主義革命",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "数数",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed each sampled form. Useful everyday grades such as 退房 and 蓋頭 have plausible distinction, and full clauses, generated frames and doubtful entries are excluded.",
+  "status": "accept"
+}

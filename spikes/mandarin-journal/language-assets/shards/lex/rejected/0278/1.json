@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0278",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "6f4b74759a94ed0e0a152348390c13aac3c6af88a070a358e99d6890c954596a",
+  "compactSha256": "34c99d8a3a53cd78c6ee08d15ba9a3e88f05d72efb2747fbfd0d83665f7e2ae1",
+  "outputSha256": "df2724f655403961a334d0170d028d0974dc5ed6d2992a5c526c2a5f825b1b4d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:12:50.871Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:13:54.049Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "直排",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "恐鸟",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "微管",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "註冊",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "电脑断层扫描",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "瑞典语",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "他山之石可以攻玉",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "國勢日衰",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "恐鸟 is the term for a narrow extinct bird group. An overstates utility as an ordinary everyday item. Read other narrow domain labels again.",
+  "status": "reject"
+}

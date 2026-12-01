@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0241",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "470123a57c1a48008b4c7483ed66baf565843da0fd0d2d6fffd77f74a9af6e5c",
+  "compactSha256": "f0735598819ed7b355f88fa3e9e2205d5e88373260ee216de79242177b8e7be9",
+  "outputSha256": "34cdbd860861903b3718e8565d1ed728bb15d3821a0c2a80d029959fb59d4645",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:07:32.931Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:09:20.326Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "不抵抗主義",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "元数据",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "昭觉县",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "法隆寺",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "极限",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "臨河",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "曼彻斯特编码",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "搬出去",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read every current spot check and failed form from prior attempts, including within-A priorities since 0225. Corrected cases and sampled lexical boundaries are defensible.",
+  "status": "accept"
+}

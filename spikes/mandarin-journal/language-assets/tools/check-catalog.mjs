@@ -6,7 +6,7 @@ import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync,
 
 const [command, submission, ...notes] = process.argv.slice(2);
 assert(['sample', 'cache', 'reject'].includes(command) && submission === basename(submission));
-const match = /^(batch-\d{4})\.([a-z0-9_]+)(?:\.r([2-9]\d*))?\.jsonl$/.exec(submission);
+const match = /^(batch-\d{4})\.([a-z0-9_]+)(?:\.r([2-9]|[1-9]\d+))?\.jsonl$/.exec(submission);
 assert(match, 'Use batch-NNNN.worker[.r2].jsonl');
 const [, id, worker, version = '1'] = match;
 const attempt = Number(version);
@@ -66,6 +66,7 @@ if(command==='sample'){
   for (const i of indices) console.log(requests[i].form,JSON.stringify(rows[i]));
 } else {
   assert(notes.length && !existsSync(join(job,'draft')), 'Expected disposition and a new draft');
+  assert(!existsSync(join(job,'rejected-'+attempt+'.json')), 'Attempt already rejected');
   const receipt={id,attempt,worker,model:metadata.model,reasoning:metadata.reasoning,snapshot:null,
     createdAt:statSync(path).mtime.toISOString(),inputSha256:metadata.inputSha256,outputSha256:sha(raw),
     promptSha256:metadata.promptSha256,forms:rows.length,readings,senses,holds:rows.filter(r=>!r.entries.length).length,

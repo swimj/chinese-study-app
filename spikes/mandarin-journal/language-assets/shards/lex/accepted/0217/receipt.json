@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0217",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "85474e7c89f3160a5fa445e226a71b75a51e517ebbe7041493cf481dfaa88912",
+  "compactSha256": "cee17b9a32d4ec665e0898a648344f0dd8f6768760495ac95b85cfd9bb8825f7",
+  "outputSha256": "7b3e5dfc7328b62703f2bd7a8f76a843051796f6766d936db5209babc3bb5731",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:04:00.456Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:06:57.784Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "糖水",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "正无穷",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "难处",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "沙丽",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "𨱍",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "八目鰻",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "不作死就不会死",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "伊芙",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed all spot checks, including within-A priority for IDs at 0225 and after. Selected matches and exclusions are defensible.",
+  "status": "accept"
+}

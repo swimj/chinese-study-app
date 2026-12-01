@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0377",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "9b371165387673c8426f41f6eb80bcf59bc709e4234bab96b5e1cdce74b46dab",
+  "compactSha256": "f5a63e9c9b17f4f41ba414c8f7e90bc59321c7b9af0dac44b26c990a64a5661c",
+  "outputSha256": "4fb484ed3bd32b517d8424171adfa5ad777e4d6aa98a890880da238759cf42e8",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:16:27.373Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:17:00.030Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "克里奥尔语",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "徐",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "永德县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "个旧市",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "爪",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "夏威夷果",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "捡到篮里就是菜",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "小昊",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed all displayed forms and the earlier sample for the revised shard. The valid name retains a suitable band. Open modifiers, numbered frames and proverbial sentences are excluded.",
+  "status": "accept"
+}

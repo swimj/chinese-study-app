@@ -10,7 +10,7 @@ const sha = data => createHash('sha256').update(data).digest('hex');
 const [operation, filename, ...notes] = process.argv.slice(2);
 assert(['sample','accept','reject','revoke'].includes(operation) && filename, 'Usage: node review-lex.mjs sample|accept|reject|revoke 0001.worker[.r2].txt [disposition]');
 assert.equal(basename(filename), filename);
-const match = /^(\d{4})\.([a-z_0-9]+)(?:\.r([2-9]\d*))?\.txt$/.exec(filename);
+const match = /^(\d{4})\.([a-z_0-9]+)(?:\.r([2-9]|[1-9]\d+))?\.txt$/.exec(filename);
 assert(match, 'Expected NNNN.agent[.r2].txt');
 const [, id, agent, revision = '1'] = match;
 const lex = join(root, 'shards/lex');
@@ -67,7 +67,7 @@ if(operation==='revoke'){
   assert.equal(previous.attempt,Number(revision));
   assert.equal(previous.compactSha256,sha(compact));
   const failure=rows.find(r=>r.form===form);assert(failure);
-  const rejection={...previous,previousDisposition:previous.disposition,status:'revoked',disposition:why.join(' '),
+  const rejection={...previous,previousDisposition:previous.disposition,status:'revoked',revokedBy:'Codex coordinator (GPT-6)',disposition:why.join(' '),
     reviewedAt:new Date().toISOString(),sample:[...new Map([...sample,failure].map(r=>[r.form,r])).values()]};
   mkdirSync(rejectedDir,{recursive:true});
   const record=join(rejectedDir,revision+'.json');
@@ -79,6 +79,7 @@ if(operation==='revoke'){
 } else {
   assert(notes.length, 'Record an explicit editorial disposition');
   assert(!existsSync(target), 'Shard already accepted');
+  assert(!existsSync(join(rejectedDir,revision+'.json')), 'Attempt already rejected');
   const output=rows.map(r=>JSON.stringify(r)).join('\n')+'\n';
   const peer = process.env.JOURNAL_LEX_PEER ? JSON.parse(process.env.JOURNAL_LEX_PEER) : null;
   if (peer) {

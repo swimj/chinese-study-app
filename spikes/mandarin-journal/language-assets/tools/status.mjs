@@ -23,10 +23,11 @@ const draftReceipts = jobs.flatMap(id => {
 const total = (receipts, key) => receipts.reduce((sum,r) => sum+r[key],0);
 const submitted = list(fileURLToPath(new URL('../../.local/asset-build/submitted/', import.meta.url)));
 const groups=list(join(lex,'priority')).filter(n=>/^p\d{4}$/.test(n));
-const priorities=groups.filter(n=>existsSync(join(lex,'priority',n,'accepted/receipt.json')));
+const readyGroups=groups.filter(n=>read(join(lex,'priority',n,'manifest.json')).inputs.every(id=>accepted.includes(id)));
+const priorities=readyGroups.filter(n=>existsSync(join(lex,'priority',n,'accepted/receipt.json')));
 const clock = new Date().toISOString();
 console.log(JSON.stringify({at:clock,lex:{totalShards:manifest.shards.length,totalForms:manifest.source.eligibleForms,
   submittedShards:new Set([...accepted,...submitted.filter(n=>/^\d{4}\./.test(n)).map(n=>n.slice(0,4))]).size,
-  acceptedShards:accepted.length,acceptedForms:total(rows,'forms'),bands,priorityRepair:{ready:groups.length,accepted:priorities.length,total:56}},catalog:{claimedBatches:jobs.length,
+  acceptedShards:accepted.length,acceptedForms:total(rows,'forms'),bands,priorityRepair:{ready:readyGroups.length,accepted:priorities.length,total:56}},catalog:{claimedBatches:jobs.length,
   cachedBatches:draftReceipts.length,cachedForms:total(draftReceipts,'forms'),readings:total(draftReceipts,'readings'),
   senses:total(draftReceipts,'senses'),heldForms:total(draftReceipts,'holds')}},null,2));

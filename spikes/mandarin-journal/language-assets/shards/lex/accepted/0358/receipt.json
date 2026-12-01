@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0358",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "6c53d9ddf487f0e4434455c9f5571a8dc2d1d09491c96585b2ab3da72abf75c1",
+  "compactSha256": "a5669b55a8fc9f578a031f5869440b06303a16cd25f25c4c3f2d3562f23f0dd6",
+  "outputSha256": "86ea81715c0e53354bf4adf6dcaa89e6441054e6fe6a6da23d15246a10c3dd6d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:12:36.657Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:13:13.877Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "炕",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "充足理由律",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "企业管理",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "辅系",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "破竹之勢",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "眉飛色舞",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "歐洲核子研究中心",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "交骨",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Read the full samples, including prior spot checks for the retries. The recurrent phrase 激動人心 is restored and new samples support the thresholds for ordinary, specialist and open forms.",
+  "status": "accept"
+}

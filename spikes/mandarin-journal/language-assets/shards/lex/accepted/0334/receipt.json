@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0334",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "2ef20797efaa5c2b480476af27752cb21ff70efa28b50f9dd027ed7421c234c8",
+  "compactSha256": "800e95dc60ccb76a064bfd906905340b498767a06861f1d06f7263ee5f8ffbec",
+  "outputSha256": "f66e38fad5a8c55a5f8de50b0cfe3d1fc059a2457a16c06130e7e66048beb13b",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:08:02.573Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:08:23.730Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "五环会徽",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "输油管",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "巨头",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "反射疗法",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "谣言",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "工商管理碩士",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "二氯異三聚氰酸鈉",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "拼到底",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Read all fresh and prior samples. 運匠 is retained at appropriately low regional priority. Common action and function forms retain appropriate priority and generic phrases are excluded.",
+  "status": "accept"
+}

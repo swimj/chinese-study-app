@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0340",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "b0646192ff2fc8643ba217b2b159d0e2ea4fe54852f4c2f0fb9d502e432a36e4",
+  "compactSha256": "e989adee8f476fb4b25e97bf0a94713e55c5510355686200ae29e71456189362",
+  "outputSha256": "2afc0958d97830d7acaa5d0fa64e93d1383f66097f5ff736530855b690653e34",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:08:57.086Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:09:42.371Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "所见",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "繼子女",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "宴客",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "交由",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "暗滯",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "視距",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "什麼風把你吹來的",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "光能合成",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Fresh and prior samples retain defensible lexical units, practical A priorities, and exclusions for raw clauses, productive constructions and doubtful variants.",
+  "status": "accept"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "batch-0024",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:14:07.895Z",
+  "inputSha256": "41518caecf01052c0129f25b4981b692d978a85c1c55d6c5c50e091598be1305",
+  "outputSha256": "5918f0610c4b337d025e93f53bff050c139372106d8bac723087cf8a17e625a1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 50,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:16:44.010Z",
+  "sampleKeys": [
+    "G11d19352b372d08387a55c63",
+    "G0cbadbe1b578a3845c515d8b"
+  ],
+  "disposition": "Reviewed 轰隆 and independent modern uses of 润, including marked colloquial usage.",
+  "status": "cache"
+}

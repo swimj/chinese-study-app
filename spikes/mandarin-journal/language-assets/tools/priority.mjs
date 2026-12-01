@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { copyFileSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, renameSync, statSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 const root=fileURLToPath(new URL('../',import.meta.url));
@@ -35,15 +35,34 @@ if(command==='prepare') {
     for(let i=0;i<forms.length;i+=16) blocks.push([i+1,...forms.slice(i,i+16)].join('\t'));
     const data=blocks.join('\n')+'\n';
     const metadata={group,inputs,forms:forms.length,inputSha256:sha(data),promptSha256,keys};
-    if(existsSync(destination)) {
-      assert.deepEqual(JSON.parse(read(join(destination,'manifest.json'))),metadata,'Rebuild changed group '+group);
-      assert.equal(read(join(destination,'inputs.tsv')),data);
-    } else {
+    const makeGroup=()=>{
       const temp=mkdtempSync(join(area,'.new-'));
       writeFileSync(join(temp,'manifest.json'),JSON.stringify(metadata)+'\n');
       writeFileSync(join(temp,'inputs.tsv'),data);
-      renameSync(temp,destination);
-    }
+      return temp;
+    };
+    if(existsSync(destination)) {
+      const previous=JSON.parse(read(join(destination,'manifest.json')));
+      if(previous.inputSha256===metadata.inputSha256) {
+        assert.deepEqual(previous,metadata);
+        assert.equal(read(join(destination,'inputs.tsv')),data);
+      } else {
+        const retained=join(area,'superseded',group,previous.inputSha256);
+        mkdirSync(join(area,'superseded',group),{recursive:true});
+        const temp=makeGroup();
+        for(const name of readdirSync(destination).filter(n=>/^rejected-\d+\.json$/.test(n)))
+          copyFileSync(join(destination,name),join(temp,name));
+        const accepted=join(destination,'accepted/receipt.json');
+        if(existsSync(accepted)) {
+          const before=JSON.parse(read(accepted));
+          writeFileSync(join(temp,'rejected-'+before.attempt+'.json'),JSON.stringify({...before,status:'superseded',
+            disposition:'The source A keys changed after a lex reread.'},null,2)+'\n',{flag:'wx'});
+        }
+        renameSync(destination,retained);
+        renameSync(temp,destination);
+        console.log('Updated priority input', group, previous.inputSha256, 'to',metadata.inputSha256);
+      }
+    } else renameSync(makeGroup(),destination);
     ready++;
   }
   console.log(ready,'of 56 A-priority groups ready');
@@ -75,11 +94,12 @@ if(command==='prepare') {
   }
   for(let i=1;i<Number(version);i++) {
     const prior=JSON.parse(read(join(dest,'rejected-'+i+'.json')));
-    for(const old of prior.sample) {const r=rows.find(r=>r.form===old.form);if(!sample.includes(r)) sample.push(r);}
+    for(const old of prior.sample) {const r=rows.find(r=>r.form===old.form);if(r && !sample.includes(r)) sample.push(r);}
   }
   if(command==='sample') console.log(filename,sample.map(r=>r.form+'='+r.priority).join(' '));
   else {
     assert(notes.length && !existsSync(join(dest,'accepted')));
+    assert(!existsSync(join(dest,'rejected-'+version+'.json')), 'Attempt already rejected');
     const text=rows.map(r=>JSON.stringify(r)).join('\n')+'\n';
     const receipt={group,worker,model:'gpt-6.2-sol',reasoning:worker==='catalog_early'?'medium':'low',
       attempt:Number(version),authoredAt:statSync(path).mtime.toISOString(),inputSha256:metadata.inputSha256,

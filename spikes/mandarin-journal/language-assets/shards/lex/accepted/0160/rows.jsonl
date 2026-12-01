@@ -20,7 +20,7 @@
 {"form":"受降仪式","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"相襯","band":"B","priority":"high","reasonCode":"general"}
 {"form":"雷射","band":"A","priority":"high","reasonCode":"everyday"}
-{"form":"跟不上","band":"A","priority":"high","reasonCode":"everyday"}
+{"form":"跟不上","band":"X","priority":null,"reasonCode":"open-phrase"}
 {"form":"衣領","band":"A","priority":"high","reasonCode":"everyday"}
 {"form":"高甲戏","band":"C","priority":"normal","reasonCode":"domain-or-region"}
 {"form":"更動","band":"A","priority":"high","reasonCode":"everyday"}

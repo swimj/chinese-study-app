@@ -1,0 +1,24 @@
+{
+  "id": "batch-0023",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:13:20.863Z",
+  "inputSha256": "93a682d390dcb0e81e810f01662d85b06af8bb5a7789c594286b857ee0709f24",
+  "outputSha256": "5592ff3970fc74847bdcff3898f78926361e57807e334ef45af30ba40d593c4a",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 45,
+  "holds": 2,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:16:43.947Z",
+  "sampleKeys": [
+    "G096933014ac5358762b3e685",
+    "G074fa58459c028ab54bedbe3"
+  ],
+  "disposition": "Verified 戀愛 citation and the two zhèngdàng and zhèngdāng readings of 正当.",
+  "status": "cache"
+}

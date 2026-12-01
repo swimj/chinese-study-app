@@ -1,0 +1,58 @@
+{
+  "group": "p0213",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:11:14.303Z",
+  "inputSha256": "672749fcff09a27732854a2a4794b2bcf7315f401e64e9200c5422faa7da4fd8",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "de3c1665210dd58f585abd3d9cbf468fa0cac0056dc1521dc962f2a2b4ce67b8",
+  "outputSha256": "79b6c7b280f3d291fe43eebdcfe6b544a0f6da56cc63c232a3c0083c9df998c7",
+  "sample": [
+    {
+      "form": "蠻",
+      "priority": "high",
+      "shard": "0214"
+    },
+    {
+      "form": "失败",
+      "priority": "high",
+      "shard": "0215"
+    },
+    {
+      "form": "残暴",
+      "priority": "high",
+      "shard": "0213"
+    },
+    {
+      "form": "混合體",
+      "priority": "normal",
+      "shard": "0216"
+    },
+    {
+      "form": "驾",
+      "priority": "high",
+      "shard": "0215"
+    },
+    {
+      "form": "厨余",
+      "priority": "normal",
+      "shard": "0214"
+    },
+    {
+      "form": "赞美",
+      "priority": "high",
+      "shard": "0215"
+    },
+    {
+      "form": "滑蓋手機",
+      "priority": "low",
+      "shard": "0216"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:16:33.766Z",
+  "disposition": "Reviewed the sampled everyday, narrower and regional priorities. The grades distinguish usable foundational and situational vocabulary.",
+  "status": "accept"
+}

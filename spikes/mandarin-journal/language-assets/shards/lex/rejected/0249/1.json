@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0249",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d49e88286e9e6631d005b2a7f4e58a743259136b0f88c6cf6578c6b02b86a6ac",
+  "compactSha256": "325b8d1a452e763d663e06c7eadca7adb5df057417189efd3dc400b9d902b982",
+  "outputSha256": "dfc12120cbcdd167e6a2022404502e471735f5610d2dbfa70deaff34b06edd43",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:08:49.375Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:11:32.523Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "目迷五色",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "猛一看",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "破關",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "大權在握",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "軟組織",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "秀峰区",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "七大工业国集团",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "一派谎言",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "猛一看 is a productive adverb + 一 + verb sequence. Its exact literal reading is not a standalone everyday entry.",
+  "status": "reject"
+}

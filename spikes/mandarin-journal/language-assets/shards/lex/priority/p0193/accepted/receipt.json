@@ -1,0 +1,58 @@
+{
+  "group": "p0193",
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "attempt": 1,
+  "authoredAt": "2026-12-01T19:10:12.269Z",
+  "inputSha256": "7f4525d1ee970360f41c677c8fc54c9c5700ef3b999ba295af9f8fa7cd7651e7",
+  "promptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "compactSha256": "2f343707bcdd3b7a4404881a64fcdf67e9d3b31b88100dd416d9a3793e800804",
+  "outputSha256": "8d15d6e9e4547428c1fea37160546396fed2645fd8c2caf7c779e3ae82418605",
+  "sample": [
+    {
+      "form": "物主",
+      "priority": "normal",
+      "shard": "0194"
+    },
+    {
+      "form": "變相",
+      "priority": "high",
+      "shard": "0193"
+    },
+    {
+      "form": "馬槽",
+      "priority": "normal",
+      "shard": "0194"
+    },
+    {
+      "form": "次级",
+      "priority": "normal",
+      "shard": "0195"
+    },
+    {
+      "form": "降生",
+      "priority": "high",
+      "shard": "0196"
+    },
+    {
+      "form": "哎哟",
+      "priority": "high",
+      "shard": "0194"
+    },
+    {
+      "form": "謀劃",
+      "priority": "high",
+      "shard": "0196"
+    },
+    {
+      "form": "板塊理論",
+      "priority": "low",
+      "shard": "0196"
+    }
+  ],
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:10:29.890Z",
+  "disposition": "Reviewed the sampled core words, common actions and lower-frequency domain or regional vocabulary in both scripts.",
+  "status": "accept"
+}

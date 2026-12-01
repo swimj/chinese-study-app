@@ -1,0 +1,74 @@
+{
+  "schema": 1,
+  "id": "0266",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "b1ac1502163a249f699c5bfe8dd67f1d184377aaf0b00dc8a1ef61b299982c38",
+  "compactSha256": "29d5669bd0b5ee56cb435c268a56f10a858ae3662ec34d4d9495b4941f31f949",
+  "outputSha256": "9c5a48686096dded3e94fe24714b6917d876bff204062a2c7578f78bb60f8222",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:11:08.896Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:13:53.682Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "浮游",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "人道主义",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "减租",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "恶语中伤",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "花鼓戏",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "斜靠",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "麥迪遜花園廣場",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "國際公認",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "人道主义 is familiar general-reading vocabulary within a subject area. Ah is too high under the frozen within-A distinction.",
+  "status": "reject"
+}
