@@ -1,0 +1,121 @@
+{
+  "batch": "batch-0002",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:44:14+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "f5682504ed3300a5504e26db3f1c0c30f1a7e230159e34a571f055fd8458f843",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "放开",
+      "key": "G0061b25427c2ad98b01451cf",
+      "disposition": "kept"
+    },
+    {
+      "form": "姿势",
+      "key": "G013346169786d6d9dbe62f70",
+      "disposition": "kept"
+    },
+    {
+      "form": "不适",
+      "key": "G02a2ffc8de00d9eb02ecee54",
+      "disposition": "kept"
+    },
+    {
+      "form": "雖",
+      "key": "G02a8129dc5ce203dc5076a1b",
+      "disposition": "kept"
+    },
+    {
+      "form": "纯粹",
+      "key": "G02c7d599086bf7da1962acba",
+      "disposition": "kept"
+    },
+    {
+      "form": "不用說",
+      "key": "G02c8d8ee45f6a7758c7705f4",
+      "disposition": "kept"
+    },
+    {
+      "form": "熱飲",
+      "key": "G03050d07d62e767a01e8cdf2",
+      "disposition": "kept"
+    },
+    {
+      "form": "消氣",
+      "key": "G0396dc79383c3df0294fb480",
+      "disposition": "kept"
+    },
+    {
+      "form": "後半",
+      "key": "G03d71f65a3318a5bff848574",
+      "disposition": "kept"
+    },
+    {
+      "form": "記掛",
+      "key": "G042d33584b5f66f727fde744",
+      "disposition": "kept"
+    },
+    {
+      "form": "耀眼",
+      "key": "G046179fc77ac068e6d2bb917",
+      "disposition": "kept"
+    },
+    {
+      "form": "顯眼",
+      "key": "G046cf876479ad561ffc34e79",
+      "disposition": "kept"
+    },
+    {
+      "form": "请客",
+      "key": "G04c5612a84c9ebadd4311f8a",
+      "disposition": "kept"
+    },
+    {
+      "form": "承认",
+      "key": "G0530efd4e66116cc262f278a",
+      "disposition": "kept"
+    },
+    {
+      "form": "公關",
+      "key": "G060a440d121c4de25169e893",
+      "disposition": "kept"
+    },
+    {
+      "form": "主义",
+      "key": "G06442c38060cef4d23c04b1e",
+      "disposition": "kept"
+    },
+    {
+      "form": "消極",
+      "key": "G0689d151ce6e897819fb4818",
+      "disposition": "kept"
+    },
+    {
+      "form": "西瓜",
+      "key": "G073344662b6d95637fa209f1",
+      "disposition": "kept"
+    },
+    {
+      "form": "逃脫",
+      "key": "G077299e7d2818b83fe5b1de4",
+      "disposition": "kept"
+    },
+    {
+      "form": "含義",
+      "key": "G077583aeed61ca84b25eece8",
+      "disposition": "kept"
+    },
+    {
+      "form": "看到",
+      "key": "G07994c54c40b027b119c2a2c",
+      "disposition": "kept"
+    },
+    {
+      "form": "兩國",
+      "key": "G07b1879a675da288c2852b45",
+      "disposition": "kept"
+    }
+  ]
+}
