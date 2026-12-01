@@ -14,6 +14,8 @@ def progress():
     missing = []
     without_receipt = []
     retries = []
+    reviewed_shards = 0
+    reviewed_forms = 0
     raw_forms = 0
     empty_drafts = 0
     first_pass = Counter()
@@ -22,6 +24,9 @@ def progress():
         shard = job['id']
         folder = JOBS/'reviews'/shard
         rejected = sorted(folder.glob('rejected-*.json'))
+        if rejected or (folder/'accepted.json').is_file():
+            reviewed_shards += 1
+            reviewed_forms += job['forms']
         if rejected:
             reason = read_json(folder/'rejected-1.json')['disposition'].lower()
             if 'wrong reading' in reason:
@@ -52,7 +57,8 @@ def progress():
                 without_receipt.append(f'{shard}.{attempt}')
             else:
                 retries.append(f'{shard}.{attempt}')
-    return dict(shards=len(jobs),accepted=len(accepted),acceptedForms=raw_forms,
+    return dict(shards=len(jobs),reviewedShards=reviewed_shards,reviewedForms=reviewed_forms,
+                accepted=len(accepted),acceptedForms=raw_forms,
                 acceptedFormsWithNoDirectEntries=empty_drafts,
                 cachedFormsByCurrentDisposition=dict(sorted(Counter(early.values()).items())),
                 firstAttemptRejectionByPrimaryFinding=dict(sorted(first_pass.items())),

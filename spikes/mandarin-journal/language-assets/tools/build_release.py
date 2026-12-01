@@ -125,6 +125,49 @@ def seed_ids(seed):
             [('word','wordId',[word]), ('sense','senseId',word['senses'])] for item in group}
 
 
+def verify_attempt_queue(accepted):
+    """Check every unaccepted submission, including interrupted retries and withdrawals."""
+    jobs = {r['id']:r for r in read_json(MANIFEST)['shards']}
+    submissions = defaultdict(set)
+    for path in (JOBS/'submissions').glob('*/*.tsv'):
+        match = re.fullmatch(r'(A-[0-9]{4})\.([1-9][0-9]*)\.tsv',path.name)
+        check(match is not None and match[1] in jobs, 'Unexpected submission: '+str(path))
+        shard, attempt = match[1], int(match[2])
+        check(attempt not in submissions[shard], 'Duplicate submission owner: '+path.name)
+        submissions[shard].add(attempt)
+    check({p.stem for p in (ROOT/'catalog/A/drafts').glob('*.jsonl')}==set(accepted),
+          'A draft must have exactly one accepted receipt')
+    for folder in (JOBS/'reviews').iterdir():
+        check(folder.name in submissions, 'Receipt without a submitted shard: '+str(folder))
+    for shard, attempts in submissions.items():
+        folder = JOBS/'reviews'/shard
+        rejected = sorted(int(p.stem.removeprefix('rejected-')) for p in folder.glob('rejected-*.json'))
+        next_attempt = len(rejected)+1
+        check(rejected==list(range(1,next_attempt)) and set(rejected)<=attempts<=set(range(1,next_attempt+1)),
+              shard+' attempt sequence')
+        if shard in accepted:
+            check(read_json(folder/'accepted.json')['attempt']==next_attempt, shard+' accepted attempt sequence')
+        for attempt in sorted(attempts):
+            if shard in accepted and attempt==next_attempt:
+                continue  # accepted_batches already replayed the current receipt.
+            submission, job, rows = assemble(shard,attempt)
+            if attempt==next_attempt:
+                continue  # Ready for a peer. Assembly validates every requested key and row.
+            receipt = read_json(folder/f'rejected-{attempt}.json')
+            writer, model, reasoning = author_profile(submission.parent.name)
+            check(receipt['status']=='reject' and receipt['shard']==shard and receipt['attempt']==attempt and
+                  receipt['agent']==submission.parent.name and (receipt['model'],receipt['reasoning'])==(model,reasoning) and
+                  receipt['reviewer'] and receipt['reviewer'] not in (writer,receipt['agent']) and receipt['disposition'] and
+                  receipt['inputSha256']==job['inputSha256'] and receipt['promptSha256']==digest(BRIEF) and
+                  receipt['submission']==str(submission.relative_to(ROOT)) and receipt['submissionSha256']==digest(submission) and
+                  receipt['outputSha256']==sha(''.join(map(line,rows)).encode()) and
+                  receipt['sampleKeys']==[r['key'] for r in sample(shard,attempt,rows)], shard+' rejected attempt replay')
+            if 'previousAcceptanceSha256' in receipt:
+                archive = folder/'withdrawn'/str(attempt)
+                check(digest(archive/'accepted.json')==receipt['previousAcceptanceSha256'] and
+                      digest(archive/'generation.jsonl')==receipt['outputSha256'], shard+' withdrawn acceptance')
+
+
 def accepted_batches(reverse=False, *, partial=False):
     manifest = read_json(MANIFEST)
     check(manifest['cutSha256'] == SHA_CUT and manifest['promptSha256'] == digest(BRIEF), 'Input manifest')
@@ -257,6 +300,7 @@ def compile_bundle(target, reverse):
     lex_rows = verified_lex()
     lex = {r[0] for r in lex_rows}
     batches = accepted_batches(reverse)
+    verify_attempt_queue(batches)
     from catalog_band_review import INPUT as BAND_INPUT, RECEIPT, reviewed_view
     reviewed_view(ROOT)
     words, menus = jsonl(WORDS), jsonl(MENUS)
@@ -339,7 +383,8 @@ def main():
         from catalog_shards import freeze
         freeze(verify=True)
         batches = accepted_batches(partial=True)
-        print(f'{len(batches)} accepted shards match their frozen inputs, samples and immutable author attempts.')
+        verify_attempt_queue(batches)
+        print(f'{len(batches)} accepted shards verified. Replayed rejected attempts and validated pending submissions.')
         return
     if not args.output:
         p.error('A bundle directory or lex output path is required')

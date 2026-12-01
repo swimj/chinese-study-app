@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0119",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "31807932831af241a29858e5532390de316c6c54e6a7c175484c2b0c1748e13b",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0119.1.tsv",
+  "submissionSha256": "4c60f62b502d0a2ac6b835842784d05ff89d9286978f253e1525d56d6b0c36a9",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "252deae6f38e93286fa170f8068a1a15b5c0777b69630f8f973dedba6c7306f0",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0119.03",
+    "A-0119.01"
+  ],
+  "disposition": "A-0119.03 marks a film title as intended. A-0119.01 separates the theater backstage, a powerful patron, and an administrative or system back end.",
+  "status": "accept"
+}

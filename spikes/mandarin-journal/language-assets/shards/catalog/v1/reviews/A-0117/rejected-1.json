@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0117",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "956c2107dfa7a001936267cc249b06634274224e6950d6e475b404979f8c9c32",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0117.1.tsv",
+  "submissionSha256": "9718e561e8cad5b6baf601133bfd0a885b9e9b521de4dd9d1037d228d5ae46f4",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a577496cb8b0418bc72b77b22460e108554593a1ce6bb99571492a8373773df7",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0117.25",
+    "A-0117.26"
+  ],
+  "disposition": "A-0117.26 example: 兩岸青山相对出 is a line from Li Bai, while the brief requires newly composed examples. Replace it with an original river-bank sentence. The Taiwan Strait sense is distinct and appropriate. A-0117.25 is sound.",
+  "status": "reject"
+}

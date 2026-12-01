@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0728",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ee691574cb5cd26c65fbd4c3036df20d3f9309196c198ccd9a9f7651d7a272d4",
+  "submission": "shards/catalog/v1/submissions/identity/A-0728.1.tsv",
+  "submissionSha256": "c1c30f1b9886f8adfaa87ced01d7cee006aa45310190afcae390764af2a44691",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c81f664979ff71e8cc4bf677941e559b74f63eabffff9412e902bf50eb9efe69",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:24+00:00",
+  "sampleKeys": [
+    "A-0728.29",
+    "A-0728.30"
+  ],
+  "disposition": "A-0728.29 gives a formal proposal both a nominal role in voting and a verbal role in presenting it, with the correct syllable boundary. A-0728.30 contrasts considering a deterrent with a reservation one has, in clear exact contexts.",
+  "status": "accept"
+}

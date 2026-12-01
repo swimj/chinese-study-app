@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0149",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d1597df757de167d18593e51d6b5ecb1d6dfc65827022ee7a635a4af433e0622",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0149.1.tsv",
+  "submissionSha256": "f12add54b51084dd104ab4187d67cd6e42a7c0a2fca56c7844559e19309fe735",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8b43624fc92231dad132555f758dec4ea738d464fefbad1d05f26ba34c2d38ec",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:26+00:00",
+  "sampleKeys": [
+    "A-0149.22",
+    "A-0149.19"
+  ],
+  "disposition": "A-0149.22 sense-or-lexical-owner: the productive literal activity 搬 + 砖 is a transparent action and object. Keep the conventional figurative slog and record a hold for bare literal transport unless you can establish a contribution belonging to the whole. A-0149.19 examples support the listed senses.",
+  "status": "reject"
+}

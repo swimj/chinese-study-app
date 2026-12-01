@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0132",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b79dd61b53c75433acdc3f3e81380156521caf22800c8d94f2d793dace21e259",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0132.2.tsv",
+  "submissionSha256": "4f47b2dfc4ef0f2f0b04b9f8002ab2f0cf5d1c09c672c2b8df806089ef6bdf36",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a860d190ee0b42628153212ca21adf84a3dad40310111cb46ffd194fc83618af",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:15+00:00",
+  "sampleKeys": [
+    "A-0132.17",
+    "A-0132.29",
+    "A-0132.06"
+  ],
+  "disposition": "A-0132.29 now uses jué as an independently demonstrable role and preserves the four jiǎo uses. Previous A-0132.06 is a dark-green garment example, and new A-0132.17 separates literal chain from linked production stages.",
+  "status": "accept"
+}

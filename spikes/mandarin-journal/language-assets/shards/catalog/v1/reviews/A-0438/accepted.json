@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0438",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "730666b91ed103fc1c61634df853080f9b6126ebb1d2b683ffe48d387636de3b",
+  "submission": "shards/catalog/v1/submissions/east/A-0438.1.tsv",
+  "submissionSha256": "b0562f318cb689c9b14bd19d54bf390fec0ccac5107f0262ae8c5c19f7dd3a02",
+  "agent": "east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0b34377c9d642232da4b9d70cf5f8a7994252b31b985f901c2bf2be6185c626a",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:50+00:00",
+  "sampleKeys": [
+    "A-0438.30",
+    "A-0438.08"
+  ],
+  "disposition": "A-0438.30 names the early years of a specific era. A-0438.08 distinguishes applying a coating, erasing and the streak classifier from wiping with a rag and plastering with their different readings.",
+  "status": "accept"
+}

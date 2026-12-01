@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0142",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "db3e10ad329a2826ad4ffde9e2d3cec16ca7c4d3f6f7bd7951c2a418e145eed2",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0142.1.tsv",
+  "submissionSha256": "3acb4cd935655a4d09593c265cfdba0253b16c08e1a9fdb9fc8534e036509c27",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "61897251a44efb39b48eced5be1dd6d9b34745ace76ec02de4bb519ba5686658",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:15:36+00:00",
+  "sampleKeys": [
+    "A-0142.01",
+    "A-0142.13"
+  ],
+  "disposition": "A-0142.01 exemplifies containing an ingredient. A-0142.13 shows inspection, looking up a fact, formal investigation and a separate surname reading, with appropriate independent boundaries.",
+  "status": "accept"
+}

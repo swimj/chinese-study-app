@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0135",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "7501339f809e639223334c5d21444b6c20c288458939962ba6c4d18382929df3",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0135.1.tsv",
+  "submissionSha256": "e64d63948aa2ba3374541b132420a81e117051e3963f46271c487612d08435fe",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "37136bc76622b25eef285f87572ffa78582a1fee6dc130b8b9f1e2b5edaf203a",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:26+00:00",
+  "sampleKeys": [
+    "A-0135.30",
+    "A-0135.21"
+  ],
+  "disposition": "A-0135.30 demonstrates waking. A-0135.21 distinguishes abundance from causing something to be richer.",
+  "status": "accept"
+}

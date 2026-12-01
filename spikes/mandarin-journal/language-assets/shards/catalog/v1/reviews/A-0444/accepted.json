@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0444",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "6deb5910dec4858c921df907d26617ba8df3c926ef46e7cff2957471c8cd4d51",
+  "submission": "shards/catalog/v1/submissions/east/A-0444.1.tsv",
+  "submissionSha256": "4347c9b94d955897538ae26e8ecb124e894bc8eea4a2d65311eebbc734f8d103",
+  "agent": "east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f7d497015b7d48c5cc7a9a8571cd7ef5df09f7465e31ca9a328a53c7d0def372",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:15+00:00",
+  "sampleKeys": [
+    "A-0444.14",
+    "A-0444.10"
+  ],
+  "disposition": "A-0444.14 demonstrates exclusive control of seats. A-0444.10 separates attributable, nominalizing, final, and event-focus uses of de from the colloquial taxi and literary target readings. The dí hold avoids importing the whole compound's gloss.",
+  "status": "accept"
+}

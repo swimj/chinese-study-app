@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0157",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "99d31f4b153cb3e3d8cc5ed715bf0745e8daa2c69e981699c9d588bc0fa580b2",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0157.1.tsv",
+  "submissionSha256": "38c04c0e20525e27d7ac9f2790a5b3e32de3036153fd3500ccfa00d4e5ffef3a",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b373836a99469013b485fd9053aa35ca58ab69effcfa3e16664be71acf14ca09",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:26+00:00",
+  "sampleKeys": [
+    "A-0157.14",
+    "A-0157.28"
+  ],
+  "disposition": "A-0157.14 identifies an authorized edition. A-0157.28 supports distinct physical, electrical, software and institutional closing contexts in the given forms.",
+  "status": "accept"
+}

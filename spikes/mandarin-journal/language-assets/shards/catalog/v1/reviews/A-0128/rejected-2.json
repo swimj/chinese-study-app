@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0128",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "14180d023e0638db9a793969a8025beba202df2f80ed4d837c38f66499461c18",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0128.2.tsv",
+  "submissionSha256": "fc4d7fd21f328ebd00f91337a71c8a1363bc65de0a6ab429c39e38abcc6fd8dd",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "563c19ddf784e6d46edeb9534e56735b19d6328444582b93fb581429a6fa6cd7",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:15:36+00:00",
+  "sampleKeys": [
+    "A-0128.18",
+    "A-0128.16",
+    "A-0128.23",
+    "A-0128.27"
+  ],
+  "disposition": "A-0128.16 sense: the newly sampled 絕 inventory omits the productive independent absolute adverb in 他【絕】不肯去. Retain the two supported formal senses and the repaired indefinite 一點 at A-0128.27.",
+  "status": "reject"
+}

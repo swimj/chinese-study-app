@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0148",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "06697363643e14fa09e986b9ec889cfe6822284368bacec5c067a993f3f297a0",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0148.1.tsv",
+  "submissionSha256": "ae6a29c0c0358d5bf9cddc6e300048ce14145a1c323b73587694c2f0fb501e24",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a379085596319c708a16ed1e103d86b8b95b8404d30c02c1c67b59c3dc663efe",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:15:36+00:00",
+  "sampleKeys": [
+    "A-0148.04",
+    "A-0148.24"
+  ],
+  "disposition": "A-0148.04 establishes victory in a competition. A-0148.24 contrasts physical tangling with being mentally torn over a choice, across both scripts.",
+  "status": "accept"
+}

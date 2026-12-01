@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0293",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bcefb2ffeb253db2f30fc02648e3ef8036549d90dba082de780eabd8931f1b86",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0293.2.tsv",
+  "submissionSha256": "e8bcc943ac43f819bced179921046be8ba66b5245c7eb5a3b91a02a3844d635e",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "cb93a54f3cdef3a53b547f21626a030321e258acab827c885c6c7eda78126c67",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0293.13",
+    "A-0293.20",
+    "A-0293.32",
+    "A-0293.14"
+  ],
+  "disposition": "A-0293.14 now retains solely the entry for going on to the stage or field. A-0293.32, A-0293.13 and A-0293.20 have defensible separation, reading and examples.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0131",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "6eb037696bca2b4e6e8dee15734929bee5a9d4a383629e8e3649badadeae486e",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0131.1.tsv",
+  "submissionSha256": "58b56813b7932340a3e18e78aca5e16c722a3d3edadaba18822d5323b39d3a70",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "628513b7f8473ef53058a248e542b14480c75537aadefc07e1e434647206251e",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0131.28",
+    "A-0131.13"
+  ],
+  "disposition": "A-0131.28 gives the buildings or houses use. A-0131.13 demonstrates geometric, physical and two-dimensional presentation uses with clear contexts.",
+  "status": "accept"
+}

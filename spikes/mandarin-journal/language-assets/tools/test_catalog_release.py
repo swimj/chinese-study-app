@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import catalog_band_review as band
 import catalog_shards as shards
+import build_release as builder
 
 from build_release import (CATALOG_SCHEMA, LOOKUP, connect_new, map_coverage,
                            payloads, readonly, seed_ids, stable_json, verified_lex)
@@ -18,6 +19,28 @@ from catalog_shards import EARLY, JOBS, assemble, jsonl, line, read_json
 
 
 class ReleaseChecks(unittest.TestCase):
+    def test_partial_checkpoint_rejects_orphan_payload_and_replays_unreviewed_submission(self):
+        shard = 'A-0108'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jobs = root/'shards/catalog/v1'
+            (jobs/'reviews').mkdir(parents=True)
+            drafts = root/'catalog/A/drafts'
+            drafts.mkdir(parents=True)
+            orphan = drafts/(shard+'.jsonl')
+            orphan.write_text('{}\n')
+            with patch.multiple(builder,ROOT=root,JOBS=jobs):
+                with self.assertRaisesRegex(ValueError,'accepted receipt'):
+                    builder.verify_attempt_queue({})
+                orphan.unlink()
+                submission = jobs/'submissions/one'/(shard+'.1.tsv')
+                submission.parent.mkdir(parents=True)
+                submission.write_text('incomplete')
+                with patch.object(builder,'assemble',side_effect=ValueError('invalid pending payload')) as replay:
+                    with self.assertRaisesRegex(ValueError,'invalid pending payload'):
+                        builder.verify_attempt_queue({})
+                    replay.assert_called_once_with(shard,1)
+
     def test_frozen_inputs_ignore_outside_cut_and_choose_retried_attempt(self):
         cut = {r[0] for r in verified_lex()}
         outside = {r['form'] for p in EARLY.glob('*/draft/generation.jsonl')
