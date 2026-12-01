@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0816",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "93c5378395edc5eb03ad14ea114949820d6864acf58be67563e7012e7f569f9a",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0816.2.tsv",
+  "submissionSha256": "134cb03e0fe4079334cf14bdcd71dfa6819910538ae55c3da878af4ef7b03e93",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c602f03599d1b376eac71bce588ff0492bb4dcdf826af471d8993b0595812c08",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:12:21+00:00",
+  "sampleKeys": [
+    "A-0816.02",
+    "A-0816.18",
+    "A-0816.03"
+  ],
+  "disposition": "The yùn example explicitly names travel motion as the trigger with a standalone target. The remaining 暈 readings, 病史 and 礼品 pass.",
+  "status": "accept"
+}

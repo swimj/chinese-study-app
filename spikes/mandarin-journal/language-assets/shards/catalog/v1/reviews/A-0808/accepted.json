@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0808",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "37cadc003b6c112ac7fddf6c48b34354bb1d13ad7c5cc05c998994353abca3f6",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0808.1.tsv",
+  "submissionSha256": "e623d36519bf0a687705eabc4659b40ad6734b466261b6d140276b24efcdd246",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2b1d8b2ee375e4f854b65b6d51b318d554f253f822a9a2f80ec6f20c21fec39f",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:12:37+00:00",
+  "sampleKeys": [
+    "A-0808.09",
+    "A-0808.29"
+  ],
+  "disposition": "A-0808.29 distinguishes the bank branch noun and the typography action of dividing text into lines. A-0808.09 illustrates vocal imitation in performance.",
+  "status": "accept"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0769",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2afda8658dd190c30c3470045e1e8ec3283049534d5ca7e8f176cb346829b606",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0769.2.tsv",
+  "submissionSha256": "1d019e6b64064c2f96cfae7ecff9558df41adc13d3c06131cc3270c155ebe668",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8b7f89cdc79ffb1665b18450f9b1146854adb405e1c9ddc22e62e0e402e58226",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:12:37+00:00",
+  "sampleKeys": [
+    "A-0769.17",
+    "A-0769.19",
+    "A-0769.26"
+  ],
+  "disposition": "A-0769.19 now uses qiē for geometric tangency while preserving separate qiè cards and a show-switching qiē card. 防潮墊 and 創始人 pass.",
+  "status": "accept"
+}

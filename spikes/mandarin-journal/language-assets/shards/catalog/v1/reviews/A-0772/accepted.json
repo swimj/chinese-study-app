@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0772",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a6df68eff9ae326d720a30851516f933b3fa4d05a6fc6a09d65bb86ae0e9daa8",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0772.2.tsv",
+  "submissionSha256": "1e2de65ec24a9ce960cba29826eabd2523746bdd960a4af7e9ebce1d76d72fe0",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "52697012d3e3b38afc8dcd007be6aedac8b7d9d0aed44920feb6ce16468e631d",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:12:37+00:00",
+  "sampleKeys": [
+    "A-0772.11",
+    "A-0772.18",
+    "A-0772.20"
+  ],
+  "disposition": "A-0772.18 now demonstrates the orientation noun independently with 門之向 in a historical site-selection context. Its other directional, temporal and surname uses pass, as do the bird and insulated cup.",
+  "status": "accept"
+}
