@@ -1,0 +1,48 @@
+{"key":"A01","findings":[{"ref":"A01.w1.s2","kind":"gloss","severity":"error","reason":"In 我方, 方 supplies “side.” Showing 我 alone as “our side” transfers part of the host's meaning.","suggestion":"Test 我校 and 我队 as contrasts. Use “our” with a construction note only if the boundary is defensible."}]}
+{"key":"A02","findings":[]}
+{"key":"A03","findings":[]}
+{"key":"A04","findings":[{"ref":"A04.w2.s1","kind":"ownership","severity":"error","reason":"自给 can be the lexical word meaning to provide for oneself. This example does not establish that a tap on 给 warrants the jǐ card.","suggestion":"Hold this card until jǐ can be demonstrated in a syntactically independent supply use."}]}
+{"key":"A05","findings":[{"ref":"A05","kind":"coverage","severity":"error","reason":"她在姐妹中行三 reads háng and gives birth order. A row, a trade and a firm all give the wrong answer.","suggestion":"Test an additional “rank in order of birth” card against a row of writing."}]}
+{"key":"A06","findings":[{"ref":"A06.w2.s2","kind":"duplicate","severity":"review","reason":"草长高了 and 墙角长草了 might both be explained as things growing. Is emergence a separate reading decision?","suggestion":"Compare 长高了 with 脸上长了个包 before deciding whether to merge."}]}
+{"key":"A07","findings":[]}
+{"key":"A08","findings":[]}
+{"key":"A09","findings":[]}
+{"key":"A10","findings":[{"ref":"A10","kind":"coverage","severity":"error","reason":"我去买个本来记账 uses 本 as a notebook. The classifier requires a counted object and the edition label describes a different thing.","suggestion":"Add the notebook noun and contrast 买个本 with 买本书."}]}
+{"key":"A11","findings":[]}
+{"key":"A12","findings":[]}
+{"key":"A13","findings":[]}
+{"key":"A14","findings":[]}
+{"key":"A15","findings":[]}
+{"key":"A16","findings":[{"ref":"A16.w1.s1","kind":"example","severity":"review","reason":"俟 already introduces what one waits for. The added 后 in 俟雨停后 makes the temporal paraphrase easier to guess.","suggestion":"Try 俟河水退尽，再修便道 as a cleaner test."}]}
+{"key":"B01","findings":[{"ref":"B01.w1.s2","kind":"coverage","severity":"review","reason":"他是坐火车来的 puts the travel detail in focus without conceding anything. An “indeed” card can be awkward there.","suggestion":"Compare focus with 贵是贵 before choosing a broader label or another sense."}]}
+{"key":"B02","findings":[{"ref":"B02.w1.s4","kind":"ownership","severity":"review","reason":"In 有一天, the noun phrase 一天 already supplies an indefinite occasion. An existential analysis of 有 is plausible.","suggestion":"Try replacing 一天 with 一个人 or just 人 and check what 有 contributes."}]}
+{"key":"B03","findings":[]}
+{"key":"B04","findings":[{"ref":"B04","kind":"coverage","severity":"error","reason":"来碗面 is an everyday order. The motion cards and the card for volunteering before a verb do not explain this verb before a requested item.","suggestion":"Add or broaden a card for ordering or bringing something, with a noun-phrase example."}]}
+{"key":"B05","findings":[]}
+{"key":"B06","findings":[{"ref":"B06.w2.s2","kind":"example","severity":"review","reason":"还乡 is itself a common written unit, making the marked boundary weak evidence for the return sense.","suggestion":"Use a context such as 他一去三年，至今未还 where no following noun can complete a compound."}]}
+{"key":"B07","findings":[]}
+{"key":"B08","findings":[]}
+{"key":"B09","findings":[{"ref":"B09.w1.s3","kind":"example","severity":"review","reason":"高位 in 身居高位 could be the whole lexical noun. The illustration gives weak evidence for selecting 位 alone.","suggestion":"Find an example with a separable title or a contrast with 权."}]}
+{"key":"B10","findings":[{"ref":"B10.w1.s3","kind":"duplicate","severity":"review","reason":"Spreading a palm and stretching a net can share an “open or spread” card. The verb in 张网 also implies setting a net in place.","suggestion":"Compare the two examples with a bow being drawn and retain any actual contrast in the label."}]}
+{"key":"B11","findings":[]}
+{"key":"B12","findings":[{"ref":"B12.w1","kind":"spelling","severity":"error","reason":"消息 is listed twice in forms. The identical spelling gains no Traditional alias.","suggestion":"Deduplicate aliases before review and reject repeated values in the candidate artifact."}]}
+{"key":"B13","findings":[{"ref":"B13.w2.s2","kind":"ownership","severity":"error","reason":"能干 is a lexical adjective meaning capable. If 能 is parsed as a modal, 干 means do or work. Neither analysis supports this label for 干 alone.","suggestion":"Omit the capability card unless there is an example outside 能干 that licenses it."}]}
+{"key":"B14","findings":[]}
+{"key":"B15","findings":[{"ref":"B15.w1.s1","kind":"coverage","severity":"review","reason":"In 我们去出口守株待兔 one might deliberately wait in ambush. The wait need not be idle or depend on luck in that use.","suggestion":"Test contemporary ambush uses before deciding whether they extend the idiom productively."}]}
+{"key":"B16","findings":[]}
+{"key":"C01","findings":[{"ref":"C01.w2.s1","kind":"reading","severity":"review","reason":"In 这杯茶 both zhè and zhèi are defensible without audio. The classifier licenses zhèi but does not establish that pronunciation.","suggestion":"Keep the readings distinguishable in the inventory and test abstention on the shared written frame."}]}
+{"key":"C02","findings":[]}
+{"key":"C03","findings":[]}
+{"key":"C04","findings":[{"ref":"C04.w1.s2","kind":"ownership","severity":"review","reason":"这是最后一班车 survives after deleting 可. The marked 可是 can also be parsed as emphatic 可 plus copular 是.","suggestion":"Test an emphatic example before a noncopular predicate."}]}
+{"key":"C05","findings":[{"ref":"C05","kind":"coverage","severity":"error","reason":"得，我白跑了一趟 uses dé as an interjection of resignation. “Obtain” and “be satisfactory” explain neither its role nor its force.","suggestion":"Add a colloquial interjection card with its own example."}]}
+{"key":"C06","findings":[{"ref":"C06.w4","kind":"spelling","severity":"error","reason":"A Traditional reader can encounter 一著妙棋 with zhāo. The move/tactic entry lacks 著 even though other readings index it.","suggestion":"Include 著 on the zhāo entry and check a Traditional passage."}]}
+{"key":"C07","findings":[]}
+{"key":"C08","findings":[]}
+{"key":"C09","findings":[{"ref":"C09.w1.s1","kind":"gloss","severity":"review","reason":"“Individual matters or items” sounds nearly general-purpose. 两件衣服 works but 两件椅子 would not be the ordinary count for chairs.","suggestion":"Put typical counted classes such as matters, clothing and luggage directly in the label."}]}
+{"key":"C10","findings":[{"ref":"C10.w2.s1","kind":"example","severity":"review","reason":"这场雨 illustrates an episode but has no overt numeral for the requested classifier test.","suggestion":"Use 一场大雨 next to 两场球赛 and keep the reading contrast."}]}
+{"key":"C11","findings":[]}
+{"key":"C12","findings":[]}
+{"key":"C13","findings":[{"ref":"C13.w1.s7","kind":"gloss","severity":"error","reason":"In 一发子弹, 子弹 names the ammunition. 发 counts rounds or shots. The label presents it as the round itself.","suggestion":"Use “classifier for rounds or shots.” Also test 三发炮弹."},{"ref":"C13","kind":"coverage","severity":"error","reason":"他做生意发了 means he struck it rich. Sending, emitting, onset and fermentation all miss that common intransitive use.","suggestion":"Add a colloquial prosperity card for fā."}]}
+{"key":"C14","findings":[{"ref":"C14.w1","kind":"spelling","severity":"error","reason":"The alias array repeats 仿佛 after 彷彿.","suggestion":"Keep the two distinct spellings once each."}]}
+{"key":"C15","findings":[]}
+{"key":"C16","findings":[]}
