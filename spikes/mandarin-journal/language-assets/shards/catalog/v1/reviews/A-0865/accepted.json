@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0865",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "dd8d42c65d2e54f282b79878aa034c992ecf49c6e6f24c1b14723d3dee08702c",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0865.1.tsv",
+  "submissionSha256": "abb66a58cdd071d7aaafb6d91388fa79fe889f53eb11c4b502484d06ff48a6a3",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4f2beef89777b6050fcef829588d4e2a4d2f0b2ce232da6bb22b883afb1f7641",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:21:24+00:00",
+  "sampleKeys": [
+    "A-0865.21",
+    "A-0865.09"
+  ],
+  "disposition": "A-0865.09 distinguishes thanking, literary declining, withering and the Xie surname. A-0865.21 gives a natural square-kilometer area measure.",
+  "status": "accept"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0843",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ac75c87ecae899b2108541357882a13c75dc798960c82376ccfc266664fe7214",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0843.2.tsv",
+  "submissionSha256": "a87c56ec197476c48febc27b48361fab9764d14e33b7c7064290547df9524f25",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "97be87905c942fb29c6cecf87318a8a2e4c600101f47b9ede21a9967c10a75f6",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:19+00:00",
+  "sampleKeys": [
+    "A-0843.18",
+    "A-0843.01",
+    "A-0843.10"
+  ],
+  "disposition": "禁 now has an independent nominal ban and a potential-complement example for suppressing laughter. Physical endurance, prohibition, 奋斗 and 刺破 pass.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0897",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "11210ac68eb55da490be2563ce628c2906c7e4806b7c4f122e8d42f6c1bd31a8",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0897.1.tsv",
+  "submissionSha256": "03de1dd729be2bd2f37caaf468750367b8a25afd6939c657ac9f4c5f885be3ae",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b581192f11aaf85e111a55d2a855516acd2ff1cf5c9b83130a1e96145a87099f",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:19+00:00",
+  "sampleKeys": [
+    "A-0897.05",
+    "A-0897.04"
+  ],
+  "disposition": "A-0897.04 script: the stand-alone simplified 挂 appears in two otherwise traditional examples. Use 她把外套挂到门后 and 我还没问完，她就把电话挂了. Other 挂 uses pass; 说得上话 expresses ability or scope to weigh in.",
+  "status": "reject"
+}

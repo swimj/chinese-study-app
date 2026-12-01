@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0887",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "570fd044b491ba6488c301466c4ba5126cea40a385b9a7db2491045d093a79ee",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0887.1.tsv",
+  "submissionSha256": "ba6260eee360b9a70a02ceb933b43f034bc918c103f6c6913520f5db7cd40468",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "090fb640100376dd2ea24bb9a482a6993dfcf4eb494d29fa0fe6597a5f3a3097",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:43+00:00",
+  "sampleKeys": [
+    "A-0887.20",
+    "A-0887.16"
+  ],
+  "disposition": "Spraying water is clear; disciplinary action, a formal sanction and legal disposal each use a distinct frame.",
+  "status": "accept"
+}
