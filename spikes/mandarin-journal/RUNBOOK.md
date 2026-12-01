@@ -193,6 +193,8 @@ The reader verifies the cached SQLite files against the tracked manifest before 
 
 **Roll back.** Keep this version of the journal installed. Set `JOURNAL_LANGUAGE_RELEASE=seed`, restart and check for `language release seed` in the startup log. Leave the journal files in place. Learned entries retain their own spellings, pronunciation, sense IDs and labels. Receipts linked to a generated-only base sense keep their original ID and release. The change ledger shows that the sense is unavailable in seed mode. Selecting its release again makes the base card available. For a retired, replaced, merged or split ID, inspect the original ID and its transition in the change ledger. Successors receive no support from that receipt.
 
+Two releases built independently from seed can give the same spelling and meaning different IDs. If the active release has no mapping for the original ID, the change ledger shows the receipt as unavailable and retains the release that supplied it.
+
 The active release opens the sidecar without converting it. Growth publishes the next complete sidecar by rename and preserves its previous version as `*.catalog.json.bak`. A later SQLite overlay migration would need to preserve learned IDs, spelling restrictions, release-qualified receipts, flags, supersession and the original decision/candidate records. Keep the journal’s learned layer separate from each immutable base.
 
 ### Measure reader startup and lookup

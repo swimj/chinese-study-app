@@ -53,6 +53,36 @@ test('seed learned senses and receipts survive a fetched v1 → seed → v1 roun
   }
 });
 
+test('a selection from a sibling release keeps its original ID when the active catalog offers the same card', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-sibling-release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  writeReleaseFixture(dir);
+  const active = openLanguageRelease('v1', dir);
+  t.after(() => active.close());
+  const db = join(dir, 'journal.sqlite');
+  const store = openReaderCatalog(db, active);
+  const [card] = store.snapshot().sensesFor('回答');
+  assert.equal(card.senseId, 'fixture-answer');
+
+  // The other release also descended from seed and assigned its own ID for 回答.
+  const original = { id: 'preview', digest: 'a'.repeat(64) };
+  const selectedSenseId = 'preview/answer';
+  const receipt = await processReaderDecision(store, {
+    id: 'original', feedback: null, input: { kind: 'tap', text: '回答', start: 0, end: 1 },
+    result: { route: 'catalog', start: 0, end: 2, answer: { span: '回答', pinyin: card.pinyin, gloss: card.label },
+      evidence: { selectedSenseId, release: original, calls: [{ stage: 'decision' }] } },
+  }, { judge: null });
+  assert.equal(receipt?.senseId, selectedSenseId);
+  assert.deepEqual(receipt.release, original);
+
+  const bytes = readFileSync(store.path);
+  const reopened = openReaderCatalog(db, active);
+  assert.deepEqual(reopened.receipt('original'), receipt);
+  assert.equal(reopened.resolveSense(selectedSenseId, original).state, 'unavailable');
+  assert.deepEqual(reopened.snapshot().sensesFor('回答').map(s => s.senseId), [card.senseId]);
+  assert.deepEqual(readFileSync(reopened.path), bytes);
+});
+
 test('legacy receipts, local extensions and queued selections survive release changes and seed rollback', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-release-overlay-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
