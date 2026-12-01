@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0777",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5b540ae3673f3c3a65c21141d62013f8856e80ed9b8d98fddbb5422f8068408f",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0777.1.tsv",
+  "submissionSha256": "ba6a6246903bec627ad0ae4523a5b83a835322455b1316da833ca9109597c06f",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "383146d8c83e06f9e79593565c14b2e7285a70a5619b54417024c4fba672ba52",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:05:22+00:00",
+  "sampleKeys": [
+    "A-0777.17",
+    "A-0777.19"
+  ],
+  "disposition": "A-0777.19 gloss and boundary: 一橫 names the written horizontal stroke, not across or horizontal as a predicate. Give the physical orientation its own example if needed. 橫禍 is a lexicalized compound and its example supplies no independent evidence for the adversity reading.",
+  "status": "reject"
+}

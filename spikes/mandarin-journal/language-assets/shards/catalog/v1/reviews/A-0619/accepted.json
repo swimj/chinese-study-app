@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0619",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9e2d91024b5d72a80d3722ddea1b36d07cb6213cb896f2f32cc7151c33a28bee",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0619.2.tsv",
+  "submissionSha256": "0c11e43245fdd54f508f7a5c8ecec24698151549803020fd797b242744530657",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e316ec4e73d0d8f535a8232af83b3a2ef22e7fec12a506199b888a770676787a",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:06:40+00:00",
+  "sampleKeys": [
+    "A-0619.24",
+    "A-0619.10",
+    "A-0619.05",
+    "A-0619.16"
+  ],
+  "disposition": "A-0619.16 now makes the speaker's impression the subject of 改觀. The earlier changed-circumstances reading remains; 十字路口, 對比 and 憋闷 all pass.",
+  "status": "accept"
+}

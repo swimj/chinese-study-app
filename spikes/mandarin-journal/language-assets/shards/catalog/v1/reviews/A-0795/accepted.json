@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0795",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "13a326334373e8b45d78615d06a287e0618bf252ace9ec1d1d5386f24cdf30eb",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0795.1.tsv",
+  "submissionSha256": "486c138e49281535e13671baa757b193a6519158a316b93c211fec693b1bb16c",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0ade02d369ba87607af511c5b5dc649f9299c6fdb953ea0c8cea3ab4bd0f06ba",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:08:41+00:00",
+  "sampleKeys": [
+    "A-0795.13",
+    "A-0795.15"
+  ],
+  "disposition": "双击 explicitly illustrates two quick clicks. 感觉 has suitable contexts for the physical and subjective meanings in both noun and verb frames.",
+  "status": "accept"
+}
