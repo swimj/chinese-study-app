@@ -1,10 +1,26 @@
 # What should a Mandarin lookup underline?
 
-Open [the recorded comparison](replay/index.html) in a browser from this checkout. Choose a tap or selection, then replay the completed-answer wait or show both answers immediately. Model names can be revealed after reading. The replay runs offline. The journal reader now uses the same dictionary, selector and contextual model.
+Open the [offline replay](replay/index.html) from this checkout. Choose **Decision eval** for the original lookups or **Missing-sense menus** for the paired passages where a definition was withheld and restored.
 
-## Select a sense for a fixed occurrence
+For the earlier blind comparisons, choose **Lookup answers** or **Sense selection**, pick a passage, and choose **Show answers now** or **Replay measured wait**. The cards are shuffled for each passage. **Reveal models** shows the provider, effort and time beside each model answer. The [November 30 selector and explanation results](#november-30-2026--openrouter-on-both-stages) compare eight settings against the recorded references.
 
-The follow-up [sense comparison](replay/index.html?senses) keeps the underlined text identical across three cards. The instant reminder is an editorial, context-free label for the spelling. Gemini 3.5 Flash Lite selects from precomputed senses, and GPT-6.2 Sol writes a contextual gloss. Choose “Replay measured wait” to compare the recorded response times. A selector abstention has its own card. An eventual fallback to Sol would add a second call to the elapsed time.
+## Recommended reader fast path
+
+Pilot **`liquid/d1-ultra` at ≥0.90**, with at most one decision per lookup. Give it the exact matched characters and the surrounding sentence.
+
+| Catalog senses for the matched span | Decision |
+| --- | --- |
+| Zero | Skip d1-ultra. There is no catalog card to show. |
+| One | Ask whether the stored pronunciation and meaning fit those exact characters here. Show the card if P(yes) ≥0.90. |
+| Several | Ask which sense fits, offering each pronunciation and meaning plus **None fits**. Show the winning catalog card if its probability is ≥0.90. |
+
+On acceptance, return the stored pronunciation and definition. For a catalog miss, **No**, **None fits**, a below-threshold choice or a failed decision, use the contextual Sol explanation. A broken word boundary is a reason to answer **No** or **None fits** in the same call. This also covers a valid word whose meaning is absent from the catalog.
+
+Keep the standalone unit question for evaluation. On the four new passages, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
+
+## Original fixed-occurrence sense comparison
+
+The three reference cards in the [sense comparison](replay/index.html?senses) keep the underlined text identical. The instant reminder is an editorial, context-free label for the spelling. Gemini 3.5 Flash Lite selects from precomputed senses, and GPT-6.2 Sol writes a contextual gloss. Choose “Replay measured wait” to compare the recorded response times. A selector abstention has its own card. An eventual fallback to Sol would add a second call to the elapsed time.
 
 The [sample catalog](sense-catalog.sample.json) has 8 headwords, 9 entries by pronunciation and 14 senses. Five headwords take their labels and usage notes from the app's [retained sense-authoring comparison](../../../scripts/fixtures/sense-inventory-review.json). The others are authored fixture entries. IDs are local to the sample. A spelling can find several entries across readings, and simplified and traditional spellings can resolve to the same entry. Each sense belongs to one entry and has its own ID, label and optional notes. The journal uses this file as its seed and keeps learned senses in a journal-specific JSON catalog. The [runbook](../RUNBOOK.md#inspect-the-growing-dictionary) explains growth and inspection.
 
@@ -53,7 +69,7 @@ When that test defers, send the occurrence in its sentence to the stronger model
 
 The first reader trial should compare instant local answers plus Sol on unresolved deliberate lookups against how long readers are willing to wait. The faster arm established a real latency advantage. Its errors on exactly the ambiguous cases that reach the fallback make it a poor default there on this evidence. The replay retains all answers, including straightforward cases where Flash Lite worked well.
 
-## Reproduce
+## Reproduce the original reference runs
 
 From the journal spike directory, install dependencies as described in the [journal runbook](../RUNBOOK.md). Set LOOKUP_DICTIONARY to an extracted CC-CEDICT v1 text file. The snapshot used 125,413 entries, published November 14, 2026, SHA-256 `3532048c5c434b1be952b327082d71e1957099db8e6d6e531722643f75fd308b`. The recorded dictionary excerpts retain the source license. Tone marks were converted from numbered pinyin. [CC-CEDICT, published by MDBG](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
@@ -67,3 +83,268 @@ node lookup-experiment/export-replay.ts .local/comparison lookup-experiment/repl
 The fast arm uses OPENROUTER_API_KEY and the strong arm uses OPENAI_API_KEY. LOOKUP_FAST_MODEL and LOOKUP_STRONG_MODEL override the defaults. An explicit LOOKUP_FAST_PROVIDER=openai selects the direct OpenAI adapter for a different experiment. Each invocation requires a fresh output filename. Append one case ID to pilot an arm. Raw JSONL includes exact requests, provider responses, errors and elapsed time. Only the shareable fixture answers and timings are exported to the replay.
 
 The lookup prompt adapts the journal's contextual teaching in situations/core.ts, situations/ask.ts and situations/word-intake.ts as of 78c91f1a. It retains judgment about compound boundaries, contextual senses and pragmatic meaning. This one-shot call omits journal history, practice actions and follow-up dialogue. OpenRouter's latency-sorted provider preference is distinct from the client’s completed-response measurement. [Model details](https://openrouter.ai/google/gemini-3.5-flash-lite) · [Provider routing](https://openrouter.ai/docs/features/provider-routing)
+
+## November 30, 2026 · OpenRouter on both stages
+
+Eight model and effort settings each saw the same 24 contextual lookups and 14 selector fixtures, with one call per setting and passage. All 304 calls ran sequentially through OpenRouter with latency-sorted routing, required parameters, the journal’s existing strict JSON schemas and the same stage-specific prompts and output limits. Six contextual replies failed the reader’s validation. All 112 selector calls produced a valid decision. Total reported spend was **$0.226484**.
+
+### Explain in context
+
+Times in both tables are seconds from request to validated response, including network time. Median and slowest use completed answers (including valid selector abstentions). Cost is OpenRouter’s reported USD for **every attempt** in that stage, including rejected answers. A span counts only when the reader can display the answer. The two sets of 12 have separate denominators.
+
+| Model and requested effort | Accepted taps /12 | Exact selections /12 | Completed /24 | Median s | Slowest s | Stage USD |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sol medium | 12 | 12 | 24 | 1.105 | 1.769 | 0.039694 |
+| Sol low | 11 | 12 | 24 | 1.121 | 1.414 | 0.038644 |
+| DeepSeek Flash none | 10 | 11 | 23 | 0.616 | 1.010 | 0.001307 |
+| Luna none | 10 | 11 | 23 | 0.864 | 1.235 | 0.001885 |
+| Luna low | 11 | 12 | 23 | 1.841 | 2.375 | 0.002929 |
+| Haiku low | 12 | 10 | 22 | 1.552 | 3.175 | 0.004571 |
+| Hydrogen low | 12 | 12 | 24 | 2.020 | 3.597 | 0.071960 |
+| Flash Lite minimal | 11 | 11 | 23 | 0.716 | 0.804 | 0.006315 |
+| Nov 23 direct OpenAI Sol medium (reference) | 12 | 12 | 24 | 2.410 | 5.552 | unavailable |
+
+Three rejected selections preserved the raw span but supplied chunks that failed to reconstruct it. These were the long listening selection for DeepSeek and Flash Lite, and 聪明反被聪明误 for Haiku. The table counts exact selections delivered to the reader.
+
+All eight returned 报刊亭 with the newsstand reading. The current prompt includes that boundary as a worked example. The November 23 prompt predated that example, and the saved direct-provider replay contains no usage or cost. Compare providers across dates with those differences in mind.
+
+| Model and effort | 还 on the posted ad / 再还 / second 还 in 还没还 | 发白 reading and displayed result group | Taps in 研究生命 / 研究生 and selection of 究生 |
+| --- | --- | --- | --- |
+| Sol medium | hái / huán / huán | fābái, broad 被雨冲得发白 | Both words and readings correct. Explains the cut. |
+| Sol low | hái / huán / huán | fābái, broad 被雨冲得发白 | Both correct. Explains the cut. |
+| DeepSeek Flash none | hái / huán / huán | fābái, broad 被雨冲得发白 | Expands 生命 to 生命的起源. Gets 研究生. Invokes “graduate student” before correctly locating the cut. |
+| Luna none | hái / huán / huán | fābái, no chunks | Returns 生命 with only shēng, and 生 for the student. Changes the selection, which the reader rejects. |
+| Luna low | hái / huán / huán | fābái, broad 被雨冲得发白 | Gets 生命. Misses the pointed occurrence in the student tap. Explains the cut. |
+| Haiku low | hái / huán / **hái** | fābái, broad 被雨冲得发白 | Both spans accepted, but gives yánjiùshēng for yánjiūshēng. Changes the selection. |
+| Hydrogen low | hái / huán / huán | fābái, explains the result but splits 冲得 / 发白 | Both correct. Identifies and pronounces both words around the cut. |
+| Flash Lite minimal | hái / huán / huán | **fǎ** bái, no chunks | Both taps correct. Calls 究生 part of “graduate student” in the study-of-life sentence. |
+| Nov 23 direct Sol medium | hái / huán / huán | fābái, isolates 得发白 and explains it | Both correct. Explains the cut. |
+
+Sol medium’s “As I kept listening…” gives the reader a way back into the passage and underlines the full 听着听着. Sol low sounds similar and explains the repetition, but underlines only the second 听. Both Sol settings explain what 把 and 到周五 contribute to rescheduling the meeting. Their rain glosses are fluent translations. The historical direct answer goes further and tells the reader how 被雨 and 得发白 produce that meaning.
+
+Hydrogen gives a one-word gloss for 螺丝刀, then gives 跟着 and 唱了起来 separate chunks where they help explain the listening passage. On the posted ad it offers “still; also,” leaving the reader to choose. Haiku sometimes addresses the task itself, telling the reader to “return it as is” for 车票. Luna low usually gives compact English, though it turns the first-person listener into “they.” Luna none gives “tīngzhe” as the English gloss for 听着. DeepSeek and Flash Lite both lost the long listening selection to invalid chunks. These examples are starting points for Justin’s blind read of tone.
+
+### Sense selector
+
+The selector receives an exact occurrence and can only choose a supplied sense or abstain. Its cards display the catalog’s wording. Tap boundaries, chunking and free-form tone apply to the contextual stage. These fixtures include the whole newsstand and both occurrences in 还没还. They have no 得发白 or 研究生命 probes. Ten passages call for a sense and four call for abstention.
+
+| Model and requested effort | Correct /14 | Correct abstentions /4 | 报刊亭 | First / second 还 decision | Median s | Slowest s | Stage USD |
+| --- | ---: | ---: | --- | --- | ---: | ---: | ---: |
+| Sol medium | 13 | 3 | newsstand | hái / huán | 0.922 | 1.438 | 0.013034 |
+| Sol low | 13 | 3 | newsstand | hái / huán | 0.884 | 0.983 | 0.013034 |
+| DeepSeek Flash none | 11 | 1 | newsstand | hái / huán | 0.288 | 1.384 | 0.000317 |
+| Luna none | 8 | 2 | defer | huán / hái | 0.577 | 0.711 | 0.000652 |
+| Luna low | 13 | 3 | newsstand | hái / huán | 0.850 | 2.864 | 0.000874 |
+| Haiku low | 12 | 3 | newsstand | hái / hái | 0.887 | 1.978 | 0.001267 |
+| Hydrogen low | 13 | 3 | newsstand | hái / huán | 1.613 | 2.392 | 0.028272 |
+| Flash Lite minimal | 12 | 3 | newsstand | huán / huán | 0.632 | 0.783 | 0.001730 |
+
+Every arm chose “give; grant” for 与 inside 授与, where the catalog should defer. DeepSeek correctly picked all ten expected senses, but also assigned a physical drooping sense to 垂 in 垂危 and a definite reading to an isolated 还. Those false selections matter because the reader would show the wrong label immediately. Luna none both over-selected and deferred on straightforward matches, including 报刊亭.
+
+### Rerun one or all arms
+
+From the journal directory, supply a key file with OPENROUTER_API_KEY and a fresh output directory per arm. Each `arm` command writes `lookup.jsonl` then `selector.jsonl`, including requests, raw responses, timing and validation failures. A per-case failure sets a nonzero exit status and the remaining fixtures still run. Export complete arms together, including any failed cards. The checked-in export carries the fixture answers, model settings, times and reported charges.
+
+```sh
+run_dir=.local/lookup-2026-11-30
+arm() {
+  node --env-file=/path/to/keys.env lookup-experiment/run-arm.ts "$1" "$2" "$run_dir/$3"
+}
+arm openai/gpt-6.2-sol low sol-low
+arm deepseek/deepseek-v4.1-flash-1017 none deepseek-none
+arm openai/gpt-6-luna none luna-none
+arm openai/gpt-6-luna low luna-low
+arm anthropic/claude-haiku-5.5 low haiku-low
+arm google/gemini-4-hydrogen low hydrogen-low
+arm google/gemini-3.5-flash-lite minimal flash-lite-minimal
+arm openai/gpt-6.2-sol medium sol-medium
+
+node lookup-experiment/export-comparison.ts "$run_dir" lookup-experiment/replay/comparison.js \
+  sol-low deepseek-none luna-none luna-low haiku-low hydrogen-low flash-lite-minimal sol-medium
+```
+
+The model catalog listed structured output for all six slugs. DeepSeek uses the dated Flash 1017 snapshot. **Sol minimal was skipped on both stages** because OpenRouter lists low as Sol’s minimum effort. The table labels are the settings sent to the router. Its usage records report zero reasoning tokens for both “none” arms. [OpenRouter model catalog](https://openrouter.ai/api/v1/models) · [Sol model](https://openrouter.ai/openai/gpt-6.2-sol) · [Reasoning settings](https://openrouter.ai/docs/guides/best-practices/reasoning-tokens)
+
+### What to latency-tune next
+
+- **Selector — Luna low and Sol low.** Both distinguished the two occurrences of 还 and made the same 13/14 decisions. Luna cost about one fifteenth as much as Sol, though its slowest response took 2.86 s. Sol low finished every selector call within 0.99 s. Keep Flash Lite’s 0.63 s median as the speed reference. Drop Luna none and DeepSeek none for their false selections. Haiku missed the return reading, and Hydrogen added wait and cost for the same decisions as Luna low.
+- **Explain in context — start with Sol medium.** It delivered all 24 answers with the familiar tone, and its 1.10 s OpenRouter median was effectively tied with Sol low. Reducing effort alone showed no median benefit. **Hydrogen low** is the non-Sol candidate worth a provider-latency trial if its explanations appeal in the blind replay. It matched all boundaries and explained the rain construction, though it took 2.02 s at the median. Drop Flash Lite, DeepSeek none, Luna none and Haiku low for the reading, selection or sense errors above. Luna low had a slower median than Sol and rejected the graduate-student tap. These are single observations per case, so small timing differences and the observed maxima are poor predictors of live latency.
+
+## November 30, 2026 — a fast catalog gate
+
+### What the panel measures
+
+Each trial starts with a proposed span and at least one catalog sense. The unit question sees the exact passage split into before, focus and after. The sense question sees the same occurrence and the candidate pronunciations, stored labels and usage notes. A singleton gets a yes/no fit check. With several candidates the model picks one or “None fits.” Both questions run on every case so a failed unit check cannot conceal a sense error in the comparison. The gate would display a catalog card only when both decisions accept.
+
+The 27 fixtures retain the 14 previous sense judgments. All 27 unit judgments and the 13 additional sense judgments are provisional editorial labels, individually marked for review. There are 18 singleton inventories and nine multiple-choice ones. Six proposed spans have wrong boundaries. Four more are intact but lack a defensible catalog sense, including quoted 还 with unresolved pronunciation. Seventeen lookups could correctly finish on this panel's fast path (63%). The mixture deliberately overrepresents difficult cases. Estimating the catalog hit rate in reader traffic requires a separate sample. [Frozen cases](decision-cases.ts) · [Inspect the labeled passages offline](replay/index.html?decisions)
+
+Eight singleton pairs keep the spelling and candidate fixed across different contexts. For example, 橙汁加伏特加 makes 螺丝刀 a cocktail while its only candidate describes the tool. In 购【车票】据 the proposed span crosses 购车 and 票据. With these fixture inventories, a tap reaches the journal's existing instant catalog route on both traps and their positive controls. Other cases deliberately supply a competing boundary to the gate, including 报刊 in 报刊亭 and 研究生 in 研究生命. They test a boundary *if proposed*. [Tap checks](decision-cases.test.ts)
+
+The questions adapt the lexical ownership, repeated-occurrence, pronunciation and abstention criteria of the selector at revision `83d92f15`. The unit check judges boundaries independently of catalog coverage. The prompts omit the selector’s worked examples of 垂危 and 有所改善, both of which occur in the panel. The three chat baselines answer the same questions with a constrained enum and the existing 256-token budget. Their model IDs, reasoning effort and latency-sorted router settings match the earlier selectors. Their earlier one-call selection metrics appear in the preceding section. [Question text](decision-questions.ts) · [Reference selector](../reader-sense.ts)
+
+### Decisions, thresholds, latency and cost
+
+The tables exclude capability probes. Each measured model made five passes in fixture order, with one in-flight request per arm and up to three arms running concurrently. Each question has 135 timed attempts. Accuracy counts correct selections **and** correct rejections. A failed call counts against accuracy and cannot accept. In each threshold column the first number is **precision** (% of accepted positives that are correct) and the second is **coverage** (% of *all* attempts accepted). A positive is “yes” on unit or a particular catalog sense on sense. “All” takes every positive prediction. A dash alone means the model supplies no score, while “— / 0.0” means a scored gate accepted nothing.
+
+Times are nearest-rank p50 / p90 in milliseconds from request start through response parsing or failure. Cost is the sum of reported USD for all 135 attempts on that question. Each repeated call contributes to cost and latency. The five calls to the same question share one editorial judgment.
+
+| Arm | Question | Correct / attempts | All | ≥.80 | ≥.90 | ≥.95 | ≥.99 | p50 / p90 ms | Reported USD |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| jev | unit | 110/135 | 83.3 / 88.9 | 93.9 / 48.9 | 100.0 / 21.5 | 100.0 / 11.1 | — / 0.0 | 123 / 153 | 0.002394 |
+| jev | sense | 114/135 | 79.2 / 74.8 | 91.7 / 53.3 | 90.6 / 39.3 | 100.0 / 20.7 | 100.0 / 12.6 | 128 / 153 | 0.003011 |
+| d1.2 | unit | 110/135 | 80.8 / 96.3 | 91.7 / 80.0 | 96.5 / 63.0 | 100.0 / 41.5 | 100.0 / 1.5 | 187 / 238 | 0.000433 |
+| d1.2 | sense | 105/135 | 72.7 / 81.5 | 83.3 / 71.1 | 87.4 / 64.4 | 96.8 / 45.9 | 100.0 / 11.1 | 186 / 261 | 0.000693 |
+| d1-ultra | unit | 122/135 | 100.0 / 68.1 | 100.0 / 58.5 | 100.0 / 45.2 | 100.0 / 25.9 | — / 0.0 | 173 / 290 | 0.000903 + 1 unpriced |
+| d1-ultra | sense | 118/135 | 82.7 / 72.6 | 96.4 / 61.5 | 100.0 / 55.6 | 100.0 / 49.6 | 100.0 / 17.8 | 170 / 230 | 0.001456 |
+| drex-max | unit | 119/135 | 87.4 / 88.1 | 90.8 / 80.7 | 90.4 / 77.0 | 94.7 / 69.6 | 100.0 / 35.6 | 461 / 1511 | 0.001627 + 1 unpriced |
+| drex-max | sense | 114/135 | 79.2 / 74.8 | 80.0 / 74.1 | 88.9 / 66.7 | 94.1 / 63.0 | 93.8 / 59.3 | 468 / 2173 | 0.002405 |
+| pplx-decider-v1.2 | unit | 125/135 | 91.3 / 85.2 | 95.0 / 74.1 | 94.4 / 66.7 | 100.0 / 59.3 | 100.0 / 33.3 | 193 / 249 | 0.000538 |
+| pplx-decider-v1.2 | sense | 115/135 | 80.0 / 74.1 | 84.2 / 70.4 | 88.9 / 66.7 | 94.1 / 63.0 | 93.3 / 55.6 | 203 / 268 | 0.000794 |
+| pplx-decider-v1.3-free | unit | 115/135 | 87.0 / 85.2 | 90.5 / 77.8 | 90.0 / 74.1 | 94.7 / 70.4 | 100.0 / 37.0 | 216 / 272 | 0.000000 |
+| pplx-decider-v1.3-free | sense | 110/135 | 76.2 / 77.8 | 84.2 / 70.4 | 84.2 / 70.4 | 88.9 / 66.7 | 93.3 / 55.6 | 215 / 279 | 0.000000 |
+| luna-low | unit | 123/135 | 94.3 / 77.8 | — | — | — | — | 852 / 2031 | 0.005360 |
+| luna-low | sense | 120/135 | 85.4 / 71.1 | — | — | — | — | 1258 / 2078 | 0.007685 |
+| sol-low | unit | 130/135 | 100.0 / 74.1 | — | — | — | — | 1380 / 1644 | 0.069570 |
+| sol-low | sense | 130/135 | 94.4 / 66.7 | — | — | — | — | 1339 / 1562 | 0.093990 |
+| flash-lite-minimal | unit | 110/135 | 85.7 / 83.0 | — | — | — | — | 914 / 1099 | 0.010553 |
+| flash-lite-minimal | sense | 105/135 | 72.7 / 81.5 | — | — | — | — | 922 / 1143 | 0.014282 |
+
+OpenRouter reported **$0.215694** across 2,428 priced calls. The two unpriced calls were a d1-ultra HTTP 429 and a DReX-Max transport failure after 30.0 s. Luna reached its 256-token limit on one saying sense check and returned no valid choice. All three failures remain in the accuracy, coverage and latency denominators.
+
+### Which lookups would actually finish?
+
+Pair the two decisions for the same case and repeat. A card can appear only if the unit prediction is yes, a particular catalog sense wins and **both** scores meet the cutoff. For each native model the table shows the highest coverage among the four tested cutoffs with zero observed wrong cards. The chat rows use each model’s sole operating point. Times sum the two measured calls for accepted lookups. They exclude a contextual explanation. Bundling both questions into one native request would need a separate measurement.
+
+| Arm | Cutoff on both | Correct / displayed | Coverage of 135 lookups | Accepted p50 / p90 ms |
+| --- | ---: | ---: | ---: | ---: |
+| jev | 0.8 | 44/44 | 32.6% | 247 / 314 |
+| d1.2 | 0.95 | 38/38 | 28.1% | 376 / 435 |
+| d1-ultra | 0.8 | 61/61 | 45.2% | 339 / 544 |
+| drex-max | 0.99 | 38/38 | 28.1% | 1125 / 20152 |
+| pplx-decider-v1.2 | 0.9 | 65/65 | 48.1% | 400 / 515 |
+| pplx-decider-v1.3-free | 0.99 | 40/40 | 29.6% | 438 / 517 |
+| luna-low | unscored | 78/83 | 61.5% | 2285 / 3407 |
+| sol-low | unscored | 80/80 | 59.3% | 2731 / 3169 |
+| flash-lite-minimal | unscored | 75/95 | 70.4% | 1814 / 2159 |
+
+### Mandarin judgments and confidence
+
+The published judge study used an English leaderboard to select part of its panel and evaluated judgments about model responses. These journal cases ask about Chinese word boundaries, polyphony and sense ownership. Several models recognized a familiar definition inside a longer word and gave it a high score despite the broken boundary. [Study methodology](https://arxiv.org/html/2611.00505v1)
+
+| Arm | Singleton fit check correct / 90 | Menu including none correct / 45 | A recurring error |
+| --- | ---: | ---: | --- |
+| Jev | 81 | 33 | Read the first 还 in 还没还 as “return” on five of five passes. |
+| d1.2 | 75 | 30 | Accepted the graduate-student sense across 研究｜生命 five times. |
+| d1-ultra | 82 | 36 | Rejected valid 不堪 and 垂 units, while its sense check sometimes accepted 车票 across 购车｜票据. |
+| DReX-Max | 79 | 35 | Chose the standalone “grant” sense for 与 inside 授与 five times at ≥.99. |
+| Perplexity v1.2 | 80 | 35 | Both checks accepted 报刊 inside 报刊亭 at .80. Raising the cutoff to .90 deferred all five. |
+| Perplexity v1.3 free | 80 | 30 | At .95 it still passed 与 inside 授与, with .970 on unit and .994 on sense. |
+| Luna low | 82 | 38 | Selected the “grant” sense for 与 and the publications sense inside 报刊亭 five times each. |
+| Sol low | 85 | 45 | Got every menu right. The singleton publications label passed inside 报刊亭 on all five sense checks. Its unit check caught each one. |
+| Flash Lite minimal | 70 | 35 | Accepted 研究生 across 研究｜生命 on all five unit checks and read the first 还 in 还没还 as “return” on all five sense checks. |
+
+**The probabilities show material calibration errors on this Mandarin panel.** Looking at all scored predictions, including rejections, d1.2 gave sense predictions in the [.90, .95) band a mean probability of .932 and got 16/25 correct (64%). Perplexity v1.2 averaged .942 in the same band and got 5/10 correct. DReX-Max averaged .998 in its ≥.99 sense band and got 90/95 correct. The five DReX misses were repeats of 授与. For d1-ultra all 98 sense predictions at ≥.90 were correct, and its 24 predictions below .80 averaged .636 with 10 correct. These small bands show where a threshold helped on these fixtures. Chinese-wide calibration and traffic coverage need fresh passages. The metrics command prints mean probability, observed accuracy and counts for every model and band.
+
+### Routes and reproduction
+
+| Arm | OpenRouter model | Interface |
+| --- | --- | --- |
+| jev | `typesafe/jev-1.14` | Decisions |
+| d1.2 | `liquid/d1.2` | Decisions |
+| d1-ultra | `liquid/d1-ultra` | Decisions |
+| drex-max | `nace-ai/drex-max` | Decisions |
+| pplx-decider-v1.2 | `perplexity/pplx-decider-v1.2` | Decisions |
+| pplx-decider-v1.3-free | `perplexity/pplx-decider-v1.3:free` | Decisions |
+| luna-low | `openai/gpt-6-luna` | Chat, low |
+| sol-low | `openai/gpt-6.2-sol` | Chat, low |
+| flash-lite-minimal | `google/gemini-3.5-flash-lite` | Chat, minimal |
+
+OpenRouter returned HTTP 404 (“No endpoints found”) for `liquid/d1`, `inception/mercury-decide` and `inception/mercury-decide:free`. The d1.2 row is a separately identified successor. Perplexity v1.2 matches the version in the published judge comparison. The additional v1.3 panel measures the available free route. Its runner spaces request starts by at least 3.05 seconds to accommodate OpenRouter’s 20 requests per minute. The interval between requests is excluded from latency. [Free route limits](https://openrouter.ai/docs/api_reference/limits) · [Decisions model catalog](https://openrouter.ai/api/v1/models?output_modalities=decisions) · [Judge comparison and model versions](https://arxiv.org/html/2611.00505v1)
+
+Native calls post a state object and one typed question to `/api/alpha/decisions`. The `noul` result gives P(yes), with P(no) its complement. A `choice` result supplies the option probabilities. Thresholds use the selected option's probability. The separate provider confidence statistic, when available, stays in the raw trace. The routed chat endpoints advertised no logprobs for these three models, so each has one operating point. [Decisions API](https://openrouter.ai/docs/guides/features/decisions) · [Luna endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints) · [Sol endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints) · [Flash Lite endpoints](https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints)
+
+From the journal directory, supply a key file containing `OPENROUTER_API_KEY` and a new output filename per arm. The default is five complete passes through the panel. An individual failed request stays in its trial slot and produces a nonzero exit status. A rejected configuration stops the arm. Pass only complete panels to the export and metrics commands. The export checks the fixture questions, choices, gold labels and repeat grid, and copies shareable fields into a local classic script.
+
+```sh
+node --env-file=/path/to/keys.env lookup-experiment/decision-run.ts jev .local/decisions/jev.jsonl
+# Use any arm in the table in place of jev. The optional final argument sets the repeat count.
+node lookup-experiment/export-decisions.ts lookup-experiment/replay/decisions.js .local/decisions/*.jsonl
+node lookup-experiment/decision-metrics.ts .local/decisions/*.jsonl
+```
+
+Each JSONL row includes the exact request body and response, model, start time, measured duration, usage, charges when reported, fixture identity, question, repeat and scoring key. Keep raw files under the journal's ignored `.local/` directory. To review without keys or a server, open `replay/index.html`, choose **Decision eval**, then select the question, cutoff, passage and model. Open a repeat's **Option probabilities** to inspect its distribution.
+
+### Results for the two-call design
+
+With a ≥0.90 cutoff on both checks, `perplexity/pplx-decider-v1.2` would have displayed the right card on 65/135 paired lookups (**48.1%**) with no observed wrong cards. The same 13 of 27 fixtures passed on every repeat, including nine singleton inventories and four menus. That recovers 13 of the 17 eligible occurrences. The two calls took **400 ms p50 and 515 ms p90** on accepted lookups. Issuing both questions on every fixture cost about **$0.010 per 1,000 lookup pairs** at the observed charges.
+
+At .80, v1.2 covered 59.3% but displayed the wrong card on five of 80 accepts, all 报刊 inside 报刊亭. At .95 it lost one more eligible fixture. Jev offered the shortest median at its clean point (247 ms, 32.6% coverage). D1-ultra at .80 was close to v1.2 (339 ms, 45.2% coverage). Sol low got 80/80 displayed cards right at 59.3% coverage and a 2.73 s median.
+
+The shared cutoff worked partly because the two checks made different mistakes. On the first 还 in 还没还, v1.2 chose “return” at .941. Its .739 unit score would have sent that occurrence to the fallback even though the span itself was valid. The 27 occurrences were used to select the operating point. A held-out Mandarin panel with new compounds, repeated spellings and missing singleton senses would test whether the observed precision carries over to the reader.
+
+## 2026-11-30 · When the right sense is missing from a menu
+
+Can the selector alone recognize an incomplete catalog menu? On the original 27 lookups, a single call to d1-ultra at ≥.90 displayed 75 correct cards, displayed zero wrong cards and correctly deferred 50 times. That is 125/135 intended routes (92.6%) across five passes. The multi-sense menus in that run covered broken boundaries and an unresolved reading. Four new passages test a different reason to defer.
+
+Each highlighted span is an intact word with a clear meaning. In the **missing** version we offer two or three genuine senses of the word plus “None fits.” In the **restored** version we insert the appropriate sense and keep the sentence and other definitions identical. All eight labels are new editorial judgments for review. The distractors for 还 come from the frozen catalog. The other menus were written for this experiment.
+
+| Passage | Meaning withheld, then restored | Choices still available when withheld |
+| --- | --- | --- |
+| 新尺子比旧尺子**还**短两厘米。 | even, intensifying a comparison | return an object, still continuing, also |
+| 理事会以七票赞成、两票反对**通过**了这份提案。 | adopt a proposal by vote | traverse a place, by means of a channel |
+| 他怕被责怪，临时**编**了个借口，说末班车提前走了。 | fabricate an excuse | compile or edit existing material, weave strands |
+| 皮球落到地上，又**弹**了起来。 | bounce back up | play an instrument, a bullet or projectile |
+
+Each model saw each menu five times. The single-call policy shows a card when a named sense wins and meets .90, the cutoff carried forward from the original panel. Chat baselines use their returned choice directly. An intended route is either a deferral on a missing menu or the correct card on a restored menu. A request error counts in the denominator and earns no credit. “Explicit none” counts raw selections before applying a cutoff. The separate unit question sees identical inputs across each pair.
+
+| Selector | Explicit none on missing /20 | Wrong cards shown on missing /20 | Right cards shown on restored /20 | Intended routes /40 | Selector p50 / p90 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d1-ultra | 20 | 0 | 20 | 40 | 194 / 230 |
+| d1.2 | 15 | 0 | 15 | 35 | 174 / 243 |
+| Jev | 15 | 0 | 15 | 35 | 138 / 165 |
+| DReX-Max | 15 | 0 | 19 | 39 | 398 / 682 |
+| Perplexity v1.2 | 15 | 0 | 15 | 35 | 203 / 365 |
+| Perplexity v1.3 free | 15 | 0 | 15 | 35 | 211 / 222 |
+| Luna low | 19 | 0 | 20 | 39 | 886 / 1906 |
+| Sol low | 20 | 0 | 20 | 40 | 1453 / 1772 |
+| Flash Lite minimal | 15 | 5 | 20 | 35 | 887 / 1680 |
+
+**The disagreement was about 还.** All completed selectors rejected the incomplete menus for 通过, 编 and 弹. In the ruler comparison the catalog's “still” means continuation over time. Here 还 intensifies the difference in length. D1-ultra explicitly chose “None fits” in all five incomplete comparisons (.561–.745), then chose “even” in all five restored comparisons (.923–.975). The cutoff applies only when showing a card, so every “None fits” defers. Flash Lite picked “still” all five times and exposed no score to filter on. DReX also picked “still” (.883) and moved to “even” (.987) on restoration. Jev, d1.2 and both Perplexity arms kept both choices below .90, withholding five good cards along with the five bad ones. Luna had one failed call on the incomplete 还 menu. DReX had one HTTP 521 on the restored 弹 menu.
+
+**For the single-call fast path, pilot d1-ultra at ≥.90.** Use the binary fit question for a singleton and the selector with “None fits” for a menu. It served 75/135 lookups (55.6%) on the original fixtures and 20/40 on this deliberately half-missing panel, all with the correct card. Its selector took 194 ms p50 and 230 ms p90 on the new panel. Adding a .90 unit requirement here kept only the five restored 通过 cards and withheld 15 correct cards for 还, 编 and 弹, with zero wrong cards prevented. Four distinct passages establish that the selector can handle a missing sense and recover when it is supplied. They cannot establish a reader traffic rate or Mandarin-wide calibration.
+
+<details>
+<summary>Both questions at every measured cutoff, with latency and total reported cost</summary>
+
+Each threshold cell gives precision / coverage in percent. A missing price is identified separately. Latency is across all 40 attempts for that model and question. Chat rows have a single unscored operating point.
+
+| Arm | Question | Raw accuracy | No cutoff | .80 | .90 | .95 | .99 | p50 / p90 ms | Total USD |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| d1-ultra | unit | 39/40 | 100.0 / 97.5 | 100.0 / 52.5 | 100.0 / 25.0 | 100.0 / 7.5 | — / 0.0 | 180 / 225 | 0.000273 |
+| d1-ultra | sense | 40/40 | 100.0 / 50.0 | 100.0 / 50.0 | 100.0 / 50.0 | 100.0 / 37.5 | 100.0 / 12.5 | 194 / 230 | 0.000411 |
+| d1.2 | unit | 38/40 | 100.0 / 95.0 | 100.0 / 67.5 | 100.0 / 50.0 | 100.0 / 50.0 | — / 0.0 | 187 / 238 | 0.000130 |
+| d1.2 | sense | 35/40 | 80.0 / 62.5 | 100.0 / 42.5 | 100.0 / 37.5 | 100.0 / 37.5 | — / 0.0 | 174 / 243 | 0.000196 |
+| drex-max | unit | 40/40 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 75.0 | 100.0 / 75.0 | 100.0 / 25.0 | 377 / 616 | 0.000491 |
+| drex-max | sense | 34/40 | 79.2 / 60.0 | 79.2 / 60.0 | 100.0 / 47.5 | 100.0 / 47.5 | 100.0 / 35.0 | 398 / 682 | 0.000679 + 1 unpriced |
+| flash-lite-minimal | unit | 40/40 | 100.0 / 100.0 | — | — | — | — | 864 / 1024 | 0.003238 |
+| flash-lite-minimal | sense | 35/40 | 80.0 / 62.5 | — | — | — | — | 887 / 1680 | 0.004135 |
+| jev | unit | 40/40 | 100.0 / 100.0 | — / 0.0 | — / 0.0 | — / 0.0 | — / 0.0 | 139 / 163 | 0.000711 |
+| jev | sense | 35/40 | 80.0 / 62.5 | 100.0 / 37.5 | 100.0 / 37.5 | 100.0 / 35.0 | 100.0 / 2.5 | 138 / 165 | 0.000897 |
+| luna-low | unit | 28/40 | 100.0 / 70.0 | — | — | — | — | 697 / 1592 | 0.001193 |
+| luna-low | sense | 39/40 | 100.0 / 50.0 | — | — | — | — | 886 / 1906 | 0.002205 |
+| pplx-decider-v1.2 | unit | 40/40 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 25.0 | 206 / 484 | 0.000161 |
+| pplx-decider-v1.2 | sense | 35/40 | 80.0 / 62.5 | 100.0 / 37.5 | 100.0 / 37.5 | 100.0 / 37.5 | 100.0 / 37.5 | 203 / 365 | 0.000230 |
+| pplx-decider-v1.3-free | unit | 40/40 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 25.0 | 213 / 232 | 0.000000 |
+| pplx-decider-v1.3-free | sense | 35/40 | 80.0 / 62.5 | 100.0 / 50.0 | 100.0 / 37.5 | 100.0 / 37.5 | 100.0 / 37.5 | 211 / 222 | 0.000000 |
+| sol-low | unit | 40/40 | 100.0 / 100.0 | — | — | — | — | 1519 / 1910 | 0.020640 |
+| sol-low | sense | 40/40 | 100.0 / 50.0 | — | — | — | — | 1453 / 1772 | 0.026890 |
+
+</details>
+
+Open the offline replay and choose **Missing-sense menus** to inspect the eight menus and the per-option probabilities on each repeat. From the journal directory, these commands run an arm, export all completed arms, and reproduce the route counts. Use a fresh JSONL destination per run.
+
+```sh
+node --env-file=/path/to/keys.env lookup-experiment/decision-run.ts --panel missing-senses d1-ultra .local/missing-senses/d1-ultra.jsonl
+node lookup-experiment/export-decisions.ts --panel missing-senses lookup-experiment/replay/missing-senses.js .local/missing-senses/*.jsonl
+node lookup-experiment/decision-metrics.ts --panel missing-senses .local/missing-senses/*.jsonl
+```

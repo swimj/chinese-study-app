@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import test, { type TestContext } from 'node:test';
 import { LookupModelError, lookupPrompt, modelIds, runModel, type LookupInput } from './models.ts';
+import { selectReaderSense } from '../reader-sense.ts';
+import { senseCases } from './sense-cases.ts';
 
 const tap: LookupInput = { kind: 'tap', text: '快走，后来他走进了车站。', start: 6, end: 7 };
 const selection: LookupInput = { ...tap, kind: 'selection', end: 9 };
@@ -29,9 +31,11 @@ test('the contextual lookup marks the occurrence and retains reproducible, crede
   assert.deepEqual(result.raw, raw);
   assert.equal(result.model, modelIds.strong);
   assert.equal(result.provider, 'openai');
+  assert.deepEqual(result.request.reasoning, { effort: 'medium' });
   assert.ok(result.elapsedMs >= 0);
   const [url, init] = fetch.mock.calls[0].arguments;
   assert.equal(url, 'https://api.openai.com/v1/responses');
+  assert.equal(new Headers(init?.headers).has('X-OpenRouter-Metadata'), false);
   assert.deepEqual(JSON.parse(String(init?.body)), result.request);
   assert.equal(result.request.instructions, lookupPrompt);
   assert.deepEqual(JSON.parse(String(result.request.input)), {
@@ -50,13 +54,36 @@ test('fast arm accepts its configured provider and keeps exact selected text wit
   assert.deepEqual(result.answer, expected);
   assert.equal(result.model, modelIds.fast);
   assert.equal(result.provider, direct ? 'openai' : 'openrouter');
+  assert.deepEqual(result.request.reasoning, { effort: direct ? 'low' : 'minimal' });
   assert.equal(fetch.mock.callCount(), 1);
   if (!direct) {
-    assert.equal(fetch.mock.calls[0].arguments[0], 'https://openrouter.ai/api/v1/chat/completions');
+    const [url, init] = fetch.mock.calls[0].arguments;
+    assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+    assert.equal(new Headers(init?.headers).get('X-OpenRouter-Metadata'), 'enabled');
     assert.deepEqual(result.request.provider, { sort: 'latency', require_parameters: true });
     const messages = result.request.messages as { role: string; content: string }[];
     assert.equal(messages[0].content, lookupPrompt);
     assert.equal(JSON.parse(messages[1].content).focus, '走进了');
+  }
+});
+
+test('both lookup stages send the explicit model and effort through the same OpenRouter route', async t => {
+  const target = { model: 'fixture/alternative', effort: 'none' } as const;
+  const { occurrence, candidates } = senseCases[0];
+  for (const stage of ['context', 'selector'] as const) {
+    const content = JSON.stringify(stage === 'context' ? answer : { ref: null });
+    const transport = withProvider(t, { choices: [{ finish_reason: 'stop', message: { content } }] });
+    if (stage === 'context') await runModel(target, tap);
+    else assert.equal(await selectReaderSense(occurrence, candidates, { arm: target }), null);
+    const [url, init] = transport.mock.calls[0].arguments;
+    assert.equal(url, 'https://openrouter.ai/api/v1/chat/completions');
+    const request = JSON.parse(String(init?.body));
+    assert.equal(request.model, target.model);
+    assert.deepEqual(request.reasoning, { effort: target.effort });
+    assert.deepEqual(request.provider, { sort: 'latency', require_parameters: true });
+    assert.equal(request.response_format.type, 'json_schema');
+    assert.equal(request.response_format.json_schema.name, stage === 'context' ? 'reading_lookup' : 'reader_sense');
+    transport.mock.restore();
   }
 });
 

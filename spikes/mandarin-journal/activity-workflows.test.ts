@@ -87,6 +87,12 @@ test('a local lookup and its separately scheduled growth retain the decision ref
   const decision = await activity.action('Reader lookup', ref, () =>
     flow.lookup({ documentId: 'example', blockId: 'p', kind: 'tap', start: 4, end: 5 }));
   assert.equal(decision.route, 'catalog');
+  activity.lookupShown(decision.id, 28);
+  const { lookupLatency } = activity.report(24);
+  assert.equal(lookupLatency.count, 1);
+  assert.equal(lookupLatency.slowest[0].route, 'Local');
+  assert.equal(lookupLatency.slowest[0].timings.clientMs, 28);
+  assert.equal(lookupLatency.stages.selectorMs.count, 0);
   startReaderGrowth(readerLedger(path), catalog, activity);
   await settled(() => Boolean(catalog.receipt(decision.id)));
   const action = activity.report(24).actions.find(row => row.reference === ref)!;

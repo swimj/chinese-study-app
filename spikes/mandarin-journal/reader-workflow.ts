@@ -47,6 +47,7 @@ export function readerWorkflow(ledger: ReturnType<typeof readerLedger>, service:
         ...(parent && { previousDecisionId: parent.id }),
         ...(parent && result.answer && { revision: compareAnswers(parent.result, result) }),
       }, id => activity?.link('Dictionary growth', id));
+      activity?.lookupDecision(id, result.evidence);
       activityOutcome(result.route);
       enqueue(id);
       if (parent && !result.answer) throw new ReaderRequestError(503, 'Contextual lookup unavailable. Please retry.');

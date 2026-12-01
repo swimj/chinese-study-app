@@ -20,6 +20,7 @@ import { dictionaryPage } from './reader-catalog-report.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
 import { startReaderGrowth } from './reader-growth-queue.ts';
 import { readerWorkflow, ReaderRequestError } from './reader-workflow.ts';
+import { lookupShownRequest } from './reader-lookup-input.ts';
 import { feedbackRequest, readerLedger } from './reader-ledger.ts';
 
 const dir = dirname(fileURLToPath(import.meta.url));
@@ -130,6 +131,7 @@ async function body(req: IncomingMessage, renderedImport = false) {
   return value;
 }
 const server = createServer(async (req, res) => {
+  const requestStarted = performance.now();
   const json = (status: number, value: unknown) => {
     res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
     res.end(JSON.stringify(value));
@@ -186,10 +188,16 @@ const server = createServer(async (req, res) => {
       json(200, journal.get());
       return;
     }
-    if (req.method === 'POST' && ['/api/reader-lookup','/api/reader-lookup/feedback','/api/action'].includes(req.url ?? '')) {
+    if (req.method === 'POST' && ['/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/action'].includes(req.url ?? '')) {
       if (req.headers['content-type']?.split(';')[0] !== 'application/json')
         throw new RequestError(415, 'Expected JSON.');
       const payload = await body(req);
+      if (req.url === '/api/reader-lookup/shown') {
+        const { id, clientMs } = lookupShownRequest.parse(payload);
+        activity.lookupShown(id, clientMs);
+        res.writeHead(204).end();
+        return;
+      }
       if (req.url === '/api/reader-lookup/feedback') {
         const { id } = feedbackRequest.parse(payload);
         await activity.action('Flag reader lookup', id, async () => json(200, reader.flag(id)));
@@ -198,7 +206,7 @@ const server = createServer(async (req, res) => {
       if (req.url === '/api/reader-lookup') {
         const recheck = payload && typeof payload === 'object' && 'previousDecisionId' in payload;
         await activity.action(recheck ? 'Check lookup in context' : 'Reader lookup', randomUUID(),
-          async () => json(200, await reader.lookup(payload)));
+          async () => json(200, await reader.lookup(payload)), requestStarted);
         return;
       }
       const action = actionSchema.parse(payload);

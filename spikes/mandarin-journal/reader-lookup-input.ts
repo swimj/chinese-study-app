@@ -1,6 +1,8 @@
 import { z } from 'zod';
 import type { LookupInput } from './reader-dictionary.ts';
 
+export const lookupShownRequest = z.strictObject({ id: z.uuid(), clientMs: z.number().int().nonnegative() });
+
 export const lookupRequest = z.strictObject({
   documentId: z.string().min(1).max(256), blockId: z.string().min(1).max(256), endBlockId: z.string().min(1).max(256).optional(),
   kind: z.enum(['tap','selection']), start: z.number().int().nonnegative(), end: z.number().int().nonnegative(),

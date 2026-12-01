@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { runReaderModel, type Arm, type Trace } from '../reader-model.ts';
+import { runReaderModel, type Arm, type OpenRouterArm, type Trace } from '../reader-model.ts';
 export { LookupModelError, modelIds, type Arm } from '../reader-model.ts';
 export type { LookupInput } from '../reader-dictionary.ts';
 import type { LookupInput } from '../reader-dictionary.ts';
@@ -43,7 +43,7 @@ function validateAnswer(output: string, input: LookupInput, focus: string): Look
   return answer;
 }
 
-export async function runModel(arm: Arm, input: LookupInput, suggestedSpan?: string): Promise<Trace & { answer: LookupAnswer }> {
+export async function runModel(arm: Arm | OpenRouterArm, input: LookupInput, suggestedSpan?: string): Promise<Trace & { answer: LookupAnswer }> {
   const focus = focusOf(input);
   const message = JSON.stringify({ kind: input.kind, before: input.text.slice(0, input.start), focus,
     after: input.text.slice(input.end), suggestedSpan });

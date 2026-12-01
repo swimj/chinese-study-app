@@ -4,11 +4,15 @@
 <link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <title>Reader lookup comparison</title>
+<link rel="stylesheet" href="decision-view.css">
 <style>
 :root {color-scheme:light; font: 105%/1.5 "DM Sans",system-ui,sans-serif; color:#2d3840; background:#f8f6ef}
-* {box-sizing:border-box} body {max-width:60rem;margin:5vh auto;padding:0 1.3rem 2rem}
+* {box-sizing:border-box} body {max-width:90rem;margin:5vh auto;padding:0 1.3rem 2rem}
 h1 {font-family:Georgia,serif;font-weight:500;font-size:2rem;margin:0 0 1rem}
 nav,.actions {display:flex; flex-wrap:wrap; gap:.55rem; align-items:center}
+.modes {gap:1rem;margin-bottom:1rem}
+.modes a {color:#285a4b}
+.modes [aria-current] {font-weight:600;color:inherit}
 button, select {font:inherit;color:inherit;border:1px solid #bbb6aa;border-radius:.5rem;background:#fffdf8;padding:.45rem .65rem;max-width:100%}
 button {cursor:pointer} button:hover {background:#efebdf}
 :focus-visible {outline:3px solid #35705e;outline-offset:2px}
@@ -21,42 +25,116 @@ summary {cursor:pointer} #reveal {accent-color:#3c7664}
 </style>
 <main>
 <h1>Reader lookup comparison</h1>
+<nav class="modes" aria-label="Comparisons"><a id="lookup-mode" href="index.html">Lookup answers</a><a id="sense-mode" href="index.html?senses">Sense selection</a><a id="decision-mode" href="index.html?decisions">Decision eval</a><a id="missing-mode" href="index.html?decisions=missing-senses">Missing-sense menus</a></nav>
+<div id="answer-replay">
 <nav aria-label="Passages"><label for="cases">Passage</label><select id="cases"></select><button id="next">Next</button></nav>
 <p id="passage" lang="zh-Hans"></p>
 <div class="actions"><button id="replay">Replay measured wait</button><button id="now">Show answers now</button><label><input type="checkbox" id="reveal"> Reveal models</label></div>
 <section id="cards" aria-label="Lookup answers" aria-live="polite"></section>
 <details id="criteria"><summary>What this passage tests</summary><p id="intent"></p><small>Dictionary entries from <a href="https://www.mdbg.net/chinese/dictionary?page=cc-cedict">CC-CEDICT, published by MDBG</a>, under <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Pronunciations are rendered with tone marks.</small></details>
+</div>
+<div id="decision-replay" hidden>
+<p id="decision-message" role="status">Loading decision results…</p>
+<div id="decision-results" hidden>
+<div class="decision-controls">
+  <label>Question
+    <select id="decision-question">
+      <option value="unit">Lexical unit</option>
+      <option value="sense">Catalog sense</option>
+    </select>
+  </label>
+  <label>Confidence cutoff
+    <select id="decision-threshold"></select>
+  </label>
+</div>
+<details id="decision-overview" open>
+  <summary>Model results</summary>
+  <p class="muted" id="decision-metrics"></p>
+  <ul id="decision-summary" class="decision-grid"></ul>
+</details>
+<section id="decision-inspector" aria-labelledby="decision-inspector-heading">
+  <h2 id="decision-inspector-heading">Inspect a passage</h2>
+  <div class="decision-controls">
+    <label>Passage <select id="decision-case"></select></label>
+    <label>Model <select id="decision-model"></select></label>
+  </div>
+  <p id="decision-context" lang="zh-Hans"></p>
+  <dl id="decision-expected"></dl>
+  <details id="decision-evidence">
+    <summary>Catalog choices and label rationale</summary>
+    <ul id="decision-options"></ul>
+    <p id="decision-rationale"></p>
+    <p id="decision-provenance" class="muted"></p>
+  </details>
+  <div id="decision-repeats"></div>
+</section>
+</div>
+</div>
 </main>
 <script src="results.js"></script>
 <script src="senses.js"></script>
+<script src="comparison.js"></script>
 <script>
+const params = new URLSearchParams(location.search);
+if (!params.has('decisions')) {
 const get = id => document.getElementById(id);
-const senseMode = new URLSearchParams(location.search).has('senses');
-const trials = senseMode ? senseTrials : lookupTrials;
+const senseMode = params.has('senses');
+const additions = comparisonTrials[senseMode ? 'selector' : 'lookup'];
+const trials = (senseMode ? senseTrials : lookupTrials).map(c => ({
+  ...c, results: [...c.results.map(r => ({ ...r, reference: true })), ...additions[c.id]],
+}));
 if (senseMode) document.querySelector('h1').textContent = document.title = 'Reader sense comparison';
 if (senseMode) get('criteria').querySelector('small').hidden=true;
+get(senseMode ? 'sense-mode' : 'lookup-mode').setAttribute('aria-current','page');
 const selector = get('cases');
 let timers = [], visible = new Set();
 for (const [i,c] of trials.entries()) {
   selector.add(new Option((i+1)+' · '+(c.kind==='tap'?'Tap':'Selection')+' · '+c.text.slice(c.start,c.end),i));
 }
+const orders = trials.map(({ results }) => {
+  const order = results.map((_, index) => index);
+  for (let i = order.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [order[i], order[j]] = [order[j], order[i]];
+  }
+  return order;
+});
 const current = () => trials[selector.selectedIndex];
+const order = () => orders[selector.selectedIndex];
 function element(tag,value,cls) {
   const el = document.createElement(tag);
   el.textContent=value;
   if(cls) el.className=cls;
   return el;
 }
-function order() {
-  return selector.selectedIndex % 2 ? [0,2,1] : [0,1,2];
+function metadata(result) {
+  const info = [];
+  if (result.reference) info.push('Recorded reference');
+  if (result.provider) {
+    info.push(result.provider === 'openai' ? 'OpenAI' : 'OpenRouter',
+      result.effort === 'none' ? 'no reasoning' : result.effort + ' reasoning');
+  } else if (result.reference) {
+    // These are the configurations of the committed reference runs.
+    if (result.model.endsWith('gpt-6.2-sol')) info.push('OpenAI', 'medium reasoning');
+    if (result.model.endsWith('google/gemini-3.5-flash-lite')) info.push('OpenRouter', 'minimal reasoning');
+  }
+  return info;
 }
 function cards() {
   const nodes = order().map((idx,pos) => {
     const r = current().results[idx], card = document.createElement('article');
-    const showName = !idx || get('reveal').checked;
-    card.append(element('h2',showName ? r.model : 'Answer '+(pos===1?'A':'B')));
+    const showName = get('reveal').checked;
+    card.append(element('h2','Answer '+String.fromCharCode(65 + pos)));
+    if (showName) {
+      card.append(element('p', r.model));
+      const info = metadata(r);
+      if (info.length) card.append(element('small',info.join(' · ')));
+    }
     if (!visible.has(idx)) {card.append(element('p',timers.length?'Looking up…':'—','muted'));return card;}
-    if (!r.answer) card.append(element('p', r.failed ? 'Lookup failed' : 'Defer to context','muted'));
+    if (!r.answer) {
+      const failure = senseMode ? 'Selection failed' : 'Lookup failed';
+      card.append(element('p',r.failed ? failure : 'Defer to context','muted'));
+    }
     else {
       const a=r.answer;
       card.append(element('p',a.span,'han'),element('p',a.pinyin,'muted'),element('p',a.gloss));
@@ -84,5 +162,7 @@ get('replay').onclick=()=>{
   timers=current().results.map((r,i)=>setTimeout(()=>{visible.add(i);cards();},r.ms)); cards();
 };
 reset();
+}
 </script>
+<script src="decision-view.js"></script>
 </html>
