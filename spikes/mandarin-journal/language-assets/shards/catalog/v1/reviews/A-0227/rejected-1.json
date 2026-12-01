@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0227",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c11e0104cd18487836c0501d0353a015f2f2deb2dc6213efce8cb369e0dfe4a9",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0227.1.tsv",
+  "submissionSha256": "3d025df323c52aaa73c19edb306e9b4db148b9b78b189f289ce8a644729dc727",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "dfa2c74ab4107f432c93ca694de3370408893e98d03e84aac31640ec92b2b675",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:08+00:00",
+  "sampleKeys": [
+    "A-0227.31",
+    "A-0227.12"
+  ],
+  "disposition": "A-0227.31 進度/进度, wrong reading: the pinyin is \"jìn dù\" with a space, but 進度 is one word and should be jìndù. A-0227.12 类/類 is otherwise sound.",
+  "status": "reject"
+}

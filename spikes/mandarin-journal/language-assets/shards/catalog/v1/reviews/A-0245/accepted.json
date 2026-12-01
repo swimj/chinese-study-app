@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0245",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "22154c0b8fa1d297d2fd4a77300248b8688a9af60d87157382c791f03508b290",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0245.1.tsv",
+  "submissionSha256": "6724ff3cf54a4d2cb32ae553b6b7fae0d7f670bfccbc44e631ae21c8bcf832dc",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "eaf0378abec01c4b5d90480920f9c3cbf31af60570f2bcdbc90bd16a42fb84d2",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:30+00:00",
+  "sampleKeys": [
+    "A-0245.30",
+    "A-0245.10"
+  ],
+  "disposition": "A-0245.30 shows the physical shape. A-0245.10 shows tying objects and bundling linked offers, with applicable script variants.",
+  "status": "accept"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0220",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5dc87d0ff7cca9ddc90eca74887754d83971cc40a8f0b9b75bd8f53a9379fce1",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0220.2.tsv",
+  "submissionSha256": "f198655bfc0fd83edb367c98ed901902e235dbc09a8b620448e6c494d448dd0d",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3aced5177fc4ffaa89263a53ff3751be093558e4a74c4f5b986dab58a4d31c8a",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:03+00:00",
+  "sampleKeys": [
+    "A-0220.06",
+    "A-0220.07",
+    "A-0220.21"
+  ],
+  "disposition": "A-0220.07 now independently illustrates institutional affiliation and the literary request zhǔ, alongside the zodiac and taxonomy senses. Prior A-0220.21 and new A-0220.06 have clear frames.",
+  "status": "accept"
+}

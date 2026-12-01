@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0224",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bbe89b20ace307edacf8dd518d6f9b08b2ec059f19ee9123cee11bd1476ddbea",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0224.1.tsv",
+  "submissionSha256": "61644efdb1a07d848f4900898c18e1fbc8a580fefe0d1665306ccc9d0fc2f8cf",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5a93513e23759b76a6e402d4d5482131472f43828e74ce8d91de1ba3a3df4785",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:26+00:00",
+  "sampleKeys": [
+    "A-0224.07",
+    "A-0224.28"
+  ],
+  "disposition": "A-0224.28 reading / sense: add shù number or numerical value as an independent noun, distinct from a few, and the recognizable literary shuò adverb meaning repeatedly with a fresh historical example. The two shǔ examples already demonstrate different functions.",
+  "status": "reject"
+}

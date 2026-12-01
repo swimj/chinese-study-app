@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0228",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d13864592a9ecba0a3a0f58f959e28044912d501b6f8a886f9c152f027e8a597",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0228.2.tsv",
+  "submissionSha256": "436dfa47579eeddfb8fdfe6509a8fdd956d97d555fdb14242a719b1c2a9c753d",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "97fbca160195beeaafbf81db234a3bfcd3c518e8cd754287561b383b7bf7afb7",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:28+00:00",
+  "sampleKeys": [
+    "A-0228.02",
+    "A-0228.22",
+    "A-0228.18"
+  ],
+  "disposition": "A-0228.22 reading regression: the ordinary surname 勞 is Láo, not Lào. Restore láo for the teacher's surname. The new merit example establishes recognition of contribution and A-0228.18 now has correct joined dàshī.",
+  "status": "reject"
+}

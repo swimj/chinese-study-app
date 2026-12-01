@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0244",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a8823d0a49fb20e1c93dc9fb7a50b13846f7dfea586545fe19d9961b52f2dc01",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0244.1.tsv",
+  "submissionSha256": "a861f04567b5608d0c875ab096ddc4680337c622702301159dfd00828d575bf8",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ef1c47ac5470065059fc0799b2cea74b4b27c8aac1c42a06fc40b5e0fafd36ed",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:28+00:00",
+  "sampleKeys": [
+    "A-0244.04",
+    "A-0244.29"
+  ],
+  "disposition": "A-0244.04 demonstrates vocal tone with a natural predicate. A-0244.29 distinguishes outside a boundary, explicit exclusion, the outside public and foreign orientation, with the unrelated bound kinship construction held.",
+  "status": "accept"
+}

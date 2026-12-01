@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0456",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0e4c80eef7f0dd626a06acb54cd3e87832064fd595c7fc58963e6c5c1c959d70",
+  "submission": "shards/catalog/v1/submissions/east/A-0456.1.tsv",
+  "submissionSha256": "89e65ac71ac2e3a6854cc4fd455148043cc2580964f116809285132e41be5c31",
+  "agent": "east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3144a14ca0de0fb03f4541b22291c8a59bb3c5060bae33b0dfbc3b455fd46b58",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:28+00:00",
+  "sampleKeys": [
+    "A-0456.16",
+    "A-0456.07"
+  ],
+  "disposition": "A-0456.16 distinguishes securing a resource from winning people over. A-0456.07 separates the inconvenience noun, troublesome description, causing inconvenience and the polite request marker in clear frames.",
+  "status": "accept"
+}
