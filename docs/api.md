@@ -407,18 +407,23 @@ provider/model identifier, invocation type, learner identity and display name,
 `latencyMs`, status, USD spend, and its reported/estimated/unknown basis. Optional
 dates are validated; omitting them returns the full ledger without silent
 truncation. Unknown costs remain unknown and are counted separately.
-The ledger records actual production transport attempts from this release onward,
-including failed attempts. Latency covers the provider request through response
-receipt, excluding later domain validation and persistence. A timeout records
-`timed_out` with the configured request timeout as its latency. Other transport
-failures record `failed` with measured latency. Invalid JSON, malformed responses,
+The ledger records actual transport attempts, including failed attempts. Latency
+covers the provider request through response receipt, excluding later domain
+validation and persistence. A timeout records `timed_out` with the configured
+request timeout as its latency. Other transport failures record `failed` with
+measured latency. Invalid JSON, malformed responses,
 truncation, or rejected schema/domain output record `invalid_response`; validation
 may update an already `completed` call to this status without changing its cost or
-latency. Completed still does not imply published model output. Historical calls
-and unfinished calls have null latency; elapsed times are never invented. It
-stores no prompts, answers, or response bodies. OpenRouter `usage.cost` takes
-precedence over token-price estimates. Other current transports supply token usage
-rather than per-request USD charges; estimates use pinned pricing snapshots.
+latency. Completed does not imply published model output. Older or unfinished
+rows can have null latency; elapsed times are never invented.
+
+The list response omits prompts, learner inputs, and provider response bodies.
+See the [model invocation ledger](server-db.md#model-invocation-ledger) for what
+SQLite and the prompt archive retain and how to read that evidence offline.
+
+OpenRouter `usage.cost` takes precedence over token-price estimates. Other
+current transports supply token usage rather than per-request USD charges;
+estimates use pinned pricing snapshots.
 Existing usage-pulse spend snapshots retain their reflection/intake scope. No
 historical invocation rows or missing user attribution are fabricated.
 
