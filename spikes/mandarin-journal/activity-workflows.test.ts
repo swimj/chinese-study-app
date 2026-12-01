@@ -10,6 +10,7 @@ import { decisionResponse, stubDecision } from './test/decision-client.ts';
 import { activityStep, createActivity } from './activity.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
+import { events } from './record.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
 import { startReaderGrowth } from './reader-growth-queue.ts';
 import { readerLedger } from './reader-ledger.ts';
@@ -138,6 +139,8 @@ test('practice prepared ahead follows the action that opened each card position 
     assert.deepEqual(initial.spans.filter(s => s.kind === 'model').map(s => s.phase), ['foreground', 'background', 'background']);
     assert.equal(initial.spans.filter(s => s.kind === 'job' && s.parentId === initial.action.id).length, 2);
     const card = journal.get().practice.card!;
+    await assert.rejects(act({ type: 'reveal', id: randomUUID(), cardId: card.id }));
+    assert.equal(journal.get().attempts.length, 0);
     const answer = randomUUID();
     await act({ type: 'answer', id: answer, cardId: card.id, answer: '我想去散步。' });
     const next = randomUUID();
@@ -158,6 +161,79 @@ test('practice prepared ahead follows the action that opened each card position 
     assert.deepEqual([job.reference, job.parentId, job.outcome], [question, asked.action.id, 'Applied']);
     assert.ok(asked.spans.some(s => s.label === 'notice' && s.parentId === job.id));
   } finally {
+    journal.close();
+    activity.db.close();
+  }
+});
+
+test('a slow reveal hook belongs to its attempt, even when a receipt or the same card is replayed', { timeout: 6000 }, async () => {
+  const activity = createActivity(new DatabaseSync(':memory:'));
+  let releaseFirst!: () => void;
+  let releaseSecond!: () => void;
+  const firstHook = new Promise<void>((resolve) => (releaseFirst = resolve));
+  const secondHook = new Promise<void>((resolve) => (releaseSecond = resolve));
+  const hookText = 'Think of recovering a lost file.';
+  let calls = 0;
+  const journal = openJournal(':memory:', {
+    ...backend,
+    async tutor(ctx) {
+      if (ctx.trigger !== 'reveal') return backend.tutor(ctx);
+      return activityStep('model', 'reveal', async () => {
+        const first = ++calls === 1;
+        await (first ? firstHook : secondHook);
+        return first ? { reply: hookText } : {};
+      });
+    },
+  }, activity);
+  const act = (a: Parameters<typeof journal.act>[0]) => activity.action(a.type, a.id, () => journal.act(a));
+  try {
+    const started = await act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
+    const card = started.practice.card!;
+    assert.equal(card.kind, 'choice');
+    const reveal = { type: 'reveal' as const, id: randomUUID(), cardId: card.id };
+    const first = await act(reveal);
+    assert.deepEqual(first.practice.result?.hook, { status: 'pending' });
+    assert.match(first.practice.result!.feedback, /修复/);
+    await settled(() => calls === 1);
+    assert.equal((await act(reveal)).attempts.length, 1);
+    await assert.rejects(act({ ...reveal, id: randomUUID() }), /already/);
+    const next = await act({ type: 'next', id: randomUUID(), cardId: card.id });
+    assert.notEqual(next.practice.card?.id, card.id);
+    assert.equal(next.practice.result, null);
+    const replay = await act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
+    assert.equal(replay.practice.card?.id, card.id);
+    const secondReveal = { ...reveal, id: randomUUID() };
+    const second = await act(secondReveal);
+    assert.deepEqual(second.practice.result?.hook, { status: 'pending' });
+
+    releaseFirst();
+    await settled(() => journal.get().attempts[0]?.result.hook?.status === 'ready');
+    const duringReplay = journal.get();
+    assert.deepEqual(duringReplay.attempts[0]?.result.hook, { status: 'ready', text: hookText });
+    assert.deepEqual(duringReplay.practice.result?.hook, { status: 'pending' });
+    releaseSecond();
+    await settled(() => !journal.busy());
+    const failed = journal.get();
+    assert.deepEqual(failed.practice.result?.hook, { status: 'failed' });
+    assert.equal(failed.practice.result?.feedback, first.practice.result?.feedback);
+    assert.equal(failed.practice.canReviewMisses, true);
+    assert.deepEqual(failed.attempts.map((attempt) => [attempt.id, attempt.answer]), [[reveal.id, ''], [secondReveal.id, '']]);
+    assert.deepEqual(events(activity.db).filter((event) => event.kind === 'answer').map((event) => event.id),
+      [reveal.id, secondReveal.id]);
+    assert.equal(calls, 2);
+
+    const actions = activity.report(24).actions;
+    const original = actions.find((action) => action.reference === reveal.id && action.outcome !== 'Receipt replay')!;
+    const receipt = actions.find((action) => action.reference === reveal.id && action.outcome === 'Receipt replay')!;
+    assert.equal(receipt.callCount, 0);
+    const spans = activity.trace(original.id)!.spans;
+    const model = spans.find((span) => span.kind === 'model')!;
+    assert.equal(model.phase, 'background');
+    assert.equal(model.parentId, spans.find((span) => span.kind === 'job')?.id);
+    assert.equal(JSON.stringify(spans).includes(hookText), false);
+  } finally {
+    releaseFirst();
+    releaseSecond();
     journal.close();
     activity.db.close();
   }

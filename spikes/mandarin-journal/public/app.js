@@ -540,21 +540,42 @@ function renderChat() {
   });
   chatDraft.value = ui.chatDrafts?.[state.activeThreadId] || '';
 }
+function renderRevealHook(el, hook) {
+  if (el.dataset.status === hook.status) return;
+  const focused = el.parentElement?.querySelector('.feedback-actions :focus');
+  const bounds = focused?.getBoundingClientRect();
+  el.dataset.status = hook.status;
+  el.textContent = hook.status === 'ready' ? hook.text
+    : hook.status === 'pending' ? 'The tutor is thinking of a memory hook…' : 'The tutor couldn’t prepare a memory hook.';
+  // A longer hook can push a visible, focused control behind the floating tutor.
+  if (bounds && bounds.top >= 0 && bounds.top < innerHeight) focused.scrollIntoView({ block: 'nearest' });
+}
 function attemptContent(attempt, card, result, next) {
   const box = node('div', undefined, 'feedback');
-  if (attempt) {
-    box.append(node('p', 'Your answer', 'small'), node('p', attempt.answer, 'answer-text'));
+  const revealed = result.outcome === 'revealed';
+  if (revealed) {
+    const answer = node('p', result.feedback, 'answer-text');
+    const hook = node('p', undefined, 'reveal-hook');
+    hook.setAttribute('role', 'status');
+    renderRevealHook(hook, result.hook);
+    box.append(node('strong', 'Revealed'), answer, hook);
+    if (next) {
+      answer.id = 'revealed-answer';
+      next.setAttribute('aria-describedby', answer.id);
+    }
+  } else {
+    if (attempt) box.append(node('p', 'Your answer', 'small'), node('p', attempt.answer, 'answer-text'));
+    box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
+      node('p', result.feedback, 'result'));
   }
-  box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
-    node('p', result.feedback, 'result'));
   if (!attempt) {
     if (next) box.append(next);
     return box;
   }
   const actions = node('div', undefined, 'feedback-actions');
   actions.append(withIcon(labelled(button('Ask', () => primeTutor({
-    surface: 'practice', referenceId: attempt.id, label: 'your practice answer',
-    source: [card.prompt, attempt.answer, result.feedback].join('\n'),
+    surface: 'practice', referenceId: attempt.id, label: revealed ? 'the revealed answer' : 'your practice answer',
+    source: [card.prompt, attempt.answer, result.feedback].filter(Boolean).join('\n'),
   }), 'text-button'), 'Ask the tutor about this answer'), 'ask'));
   // A bad exercise counts neither for nor against the learner.
   if (attempt.flagged) actions.append(withIcon(node('p', 'Flagged · won’t count', 'small flagged'), 'flag'));
@@ -614,25 +635,30 @@ let practiceFocused = false;
 document.addEventListener('focusin', (e) => {
   practiceFocused = get('practice-body').contains(e.target);
 });
-// While the learner waits for a card being prepared, check back until it arrives.
+// Cards and reveal hooks can finish after the action returns.
 let practicePoll;
-function schedulePracticePoll() {
+function schedulePracticePoll(waiting) {
   clearTimeout(practicePoll);
-  if (page !== 'practice' || !state.practice.session?.waiting) return;
-  practicePoll = setTimeout(async () => {
+  practicePoll = undefined;
+  if (page !== 'practice' || !waiting) return;
+  const hash = location.hash;
+  const timer = setTimeout(async () => {
     const revision = requestRevision;
     try {
       const updated = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
-      if (revision !== requestRevision || busy || ui.pending) return schedulePracticePoll();
+      if (timer !== practicePoll || location.hash !== hash) return;
+      if (revision !== requestRevision || busy || ui.pending) return schedulePracticePoll(waiting);
       state.practice = updated.practice;
+      state.attempts = updated.attempts;
       state.notice = updated.notice;
       get('session-notice').textContent = state.notice || '';
       get('session-notice').hidden = !state.notice;
       renderPractice();
     } catch {
-      schedulePracticePoll();
+      if (timer === practicePoll && location.hash === hash) schedulePracticePoll(waiting);
     }
   }, 900);
+  practicePoll = timer;
 }
 function renderPractice() {
   const { mode, card, result, done } = state.practice;
@@ -648,9 +674,17 @@ function renderPractice() {
   const attempt = historical ? state.attempts.find((a) => a.id === target.id)
     : result && state.attempts.findLast((a) => a.card.id === card?.id);
   const session = state.practice.session;
-  const stamp = JSON.stringify([historical, target.id, mode, card, result, done, attempt, session]);
-  schedulePracticePoll();
-  if (renderedPractice === stamp) return;
+  const hook = (historical ? attempt?.result : card && result)?.hook;
+  schedulePracticePoll(hook?.status === 'pending' || (!historical && session?.waiting));
+  // The hook has its own live region. Update it in place so a waiting learner keeps
+  // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
+  const content = historical ? [target.id, attempt]
+    : [mode, card, result, done, attempt, session && { ...session, ready: undefined }];
+  const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
+  if (renderedPractice === stamp) {
+    if (hook) renderRevealHook((historical ? record : get('practice-body')).querySelector('.reveal-hook'), hook);
+    return;
+  }
   renderedPractice = stamp;
   renderSessionProgress(session);
   if (historical) {
@@ -757,10 +791,11 @@ function renderExercise(card, result, attempt, continueLabel = 'Continue →') {
   function answer(value) {
     if (value.trim()) return submit({ type: 'answer', cardId: card.id, answer: value.trim() });
   }
+  const reveal = () => button('Show me', () => submit({ type: 'reveal', cardId: card.id }), 'text-button show-me', true);
   if (card.kind === 'choice') {
     const choices = node('div', undefined, 'options');
     for (const choice of card.choices) choices.append(button(choice, () => answer(choice), '', true));
-    body.append(choices);
+    body.append(choices, reveal());
   } else {
     const recall = card.kind === 'recall';
     const form = node('form', undefined, 'practice-response');
@@ -788,7 +823,12 @@ function renderExercise(card, result, attempt, continueLabel = 'Continue →') {
       };
     }
     label.append(field);
-    form.append(label, send);
+    form.append(label);
+    if (recall) {
+      const actions = node('div', undefined, 'recall-actions');
+      actions.append(reveal(), send);
+      form.append(actions);
+    } else form.append(send);
     form.onsubmit = (e) => { e.preventDefault(); answer(field.value); };
     body.append(form);
   }
@@ -1062,7 +1102,7 @@ function hasCommittedTurn(action) {
   if (action.type === 'chat') return state.chat.some(m => m.id === action.id);
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
-  if (action.type === 'answer') return state.attempts.some(a => a.id === action.id);
+  if (action.type === 'answer' || action.type === 'reveal') return state.attempts.some(a => a.id === action.id);
   return false;
 }
 function showPendingError(message) {
@@ -1126,7 +1166,7 @@ async function runAction(action) {
       throw new Error('The journal did not return a result for this input.');
     }
     if (action.type === 'tutor' && action.wordReplyTo && ui.wordReplies) delete ui.wordReplies[action.wordReplyTo.intakeId];
-    if (action.type === 'answer') delete ui.practiceDraft;
+    if (action.type === 'answer' || action.type === 'reveal') delete ui.practiceDraft;
     delete ui.pending;
     persist();
     renderState();

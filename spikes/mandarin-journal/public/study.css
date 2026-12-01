@@ -134,6 +134,20 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   border-top: 1px solid var(--line);
   padding-top: 1rem;
 }
+.recall-actions {
+  display: flex;
+  width: 100%;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: .5rem 1rem;
+}
+.show-me { min-height: 2.75rem; }
+.options + .show-me { margin-top: .5rem; }
+.reveal-hook[data-status="pending"], .reveal-hook[data-status="failed"] {
+  color: var(--quiet);
+  font-size: .92rem;
+}
 .practice-response label { width: 100%; font-size: .9rem; color: var(--quiet); }
 .practice-response :is(input, textarea) {
   display: block;

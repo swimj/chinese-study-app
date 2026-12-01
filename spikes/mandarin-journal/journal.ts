@@ -137,6 +137,7 @@ export const actionSchema = z.discriminatedUnion('type', [
       'Choose a selection or an existing annotation.',
     ),
   z.object({ id, type: z.literal('answer'), answer: text, cardId: text }),
+  z.object({ id, type: z.literal('reveal'), cardId: text }),
   z.object({ id, type: z.literal('next'), cardId: text }),
   z.object({ id, type: z.literal('flagExercise'), attemptId: text }),
   z.object({ id, type: z.literal('saveReading'), title: text, detail: text, source }),
@@ -197,7 +198,10 @@ type QueuedCard = Omit<Card, 'kind'> & {
 type Outbox = { events: NewEvent[]; judgments: JudgmentRecord[]; priority: () => Ranked[]; admitted: () => Map<string, string> };
 type Item = { savedAt?: string; word?: WordContent; id: string; kind: string; title: string; detail: string; source: string; reference?: Reference };
 /** landed: whether an open answer landed as an apt reply, judged by the feedback; not shown as a grade. */
-type Result = { correct: boolean | null; feedback: string; landed?: boolean };
+type RevealHook = { status: 'pending' | 'failed' } | { status: 'ready'; text: string };
+type Result =
+  | { correct: boolean | null; feedback: string; landed?: boolean; outcome?: undefined; hook?: undefined }
+  | { correct: false; feedback: string; outcome: 'revealed'; hook: RevealHook; landed?: undefined };
 // cards holds the whole session in order; index is the card in front of the learner.
 type Practice = { started?: boolean; mode: string; cards: QueuedCard[]; index: number; result: Result | null; session?: Session };
 type State = {
@@ -717,7 +721,7 @@ async function generateNow(s: State, backend: Backend, ranked: () => Ranked[], a
     }
   applyGenerated(s, pick, outcome, now);
 }
-/** Choice cards whose latest attempt was a miss, newest first, as many as the budget holds. */
+/** Graded cards whose latest attempt was wrong or revealed and unflagged. */
 function missedExercises(s: State): QueuedCard[] {
   const latest = new Map(s.attempts.map((a) => [a.card.id, a]));
   return [...latest.values()].reverse().filter((a) => a.result.correct === false && !a.flagged).map((a) => a.card);
@@ -795,15 +799,16 @@ function resolveReference(s: State, key: string, supplied: string): { reference:
       source: describeAnnotation(s, annotation),
     };
   const attempt = s.attempts.find((a) => a.id === key);
-  if (attempt)
+  if (attempt) {
+    const { result } = attempt;
+    const response = result.outcome === 'revealed'
+      ? { outcome: result.outcome, expected: attempt.card.answer, hook: result.hook.status === 'ready' ? result.hook.text : undefined }
+      : { learnerAnswer: attempt.answer, feedback: result.feedback };
     return {
-      reference: { kind: 'attempt', id: key, label: 'Practice', quote: attempt.answer },
-      source: JSON.stringify({
-        exercise: attempt.card.prompt,
-        learnerAnswer: attempt.answer,
-        feedback: attempt.result.feedback,
-      }),
+      reference: { kind: 'attempt', id: key, label: 'Practice', quote: result.outcome === 'revealed' ? attempt.card.answer : attempt.answer },
+      source: JSON.stringify({ exercise: attempt.card.prompt, ...response }),
     };
+  }
   const reflection = s.reflections.find((r) => r.id === key);
   if (reflection) {
     const takeaway = reflection.takeaways.find((t) => supplied.includes(t.quote));
@@ -1030,7 +1035,8 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
     id: attempt.id, at, kind: 'answer', surface: 'practice', ref: c.id, text: attempt.answer,
     context: {
       kind: c.kind, prompt: c.prompt, reference: c.answer, explanation: c.explanation,
-      correct: attempt.result.correct, tutorSaid: attempt.result.feedback,
+      correct: attempt.result.correct,
+      ...(attempt.result.outcome === 'revealed' ? { outcome: 'revealed' } : { tutorSaid: attempt.result.feedback }),
       ...(attempt.result.landed !== undefined ? { landed: attempt.result.landed } : {}),
       // A card that introduced its target taught it (in older history, an exercise card could).
       taught: (!!c.introduction || !!c.teaching?.length) && !!c.targets?.length,
@@ -1043,6 +1049,14 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
 function choiceJudgment(eventId: string, correct: boolean, targets: string[], at: string, kind: 'choice' | 'recall' = 'choice'): JudgmentRecord {
   const body: ChoiceJudgment = { correct, targets };
   return { id: randomUUID(), eventId, at, source: kind === 'recall' ? 'rule:recall-v1' : 'rule:choice-v1', body };
+}
+function recordAttempt(s: State, attempt: Attempt, at: string, outbox: Outbox) {
+  const { card, result } = attempt;
+  s.practice.result = result;
+  s.attempts.push(attempt);
+  outbox.events.push(answerEvent(attempt, at));
+  if ((card.kind === 'recall' || card.kind === 'choice') && card.targets?.length)
+    outbox.judgments.push(choiceJudgment(attempt.id, result.correct === true, card.targets, at, card.kind));
 }
 /** Spacing and sentence punctuation are not part of a typed recall. */
 const normalized = (text: string) => text.normalize('NFKC').replace(/[\s。．.，,！!？?、“”"'「」]/g, '');
@@ -1261,12 +1275,13 @@ async function mutate(
       return;
     }
     case 'answer':
+    case 'reveal':
     case 'next': {
       const p = s.practice,
         c = p.session ? currentCard(p) : p.cards[p.index];
       if (!c || a.cardId !== c.id) throw new JournalConflict('This exercise changed. Refresh the session.');
       if (c.kind === 'lesson') {
-        if (a.type === 'answer') throw new JournalConflict('A lesson has nothing to answer.');
+        if (a.type !== 'next') throw new JournalConflict('A lesson has nothing to answer.');
         // Finishing a lesson teaches its word, under a graduation policy chosen now and kept with the event.
         outbox.events.push({
           id: a.id, at: now, kind: 'lesson', surface: 'practice', ref: c.id, text: '',
@@ -1283,6 +1298,12 @@ async function mutate(
         return;
       }
       if (p.result) throw new JournalConflict('This exercise already has an answer.');
+      if (a.type === 'reveal') {
+        if (c.kind === 'open') throw new JournalConflict('An open reply has no expected answer to reveal.');
+        const result: Result = { outcome: 'revealed', correct: false, feedback: c.answer, hook: { status: 'pending' } };
+        recordAttempt(s, { id: a.id, card: c, answer: '', result }, now, outbox);
+        return;
+      }
       if (c.kind === 'choice' && !c.choices.includes(a.answer))
         throw new JournalConflict('Choose one of the offered expressions.');
       const correct = c.kind === 'choice' ? a.answer === c.answer : c.kind === 'recall' ? recalled(c, a.answer) : null;
@@ -1324,11 +1345,7 @@ async function mutate(
           s.notice = 'Your answer was recorded. Tutor feedback is unavailable for this turn.';
         }
       }
-      p.result = result;
-      s.attempts.push({ id: a.id, card: c, answer: a.answer, result });
-      outbox.events.push(answerEvent(s.attempts[s.attempts.length - 1], now));
-      if (c.kind !== 'open' && c.targets?.length)
-        outbox.judgments.push(choiceJudgment(a.id, correct === true, c.targets, now, c.kind));
+      recordAttempt(s, { id: a.id, card: c, answer: a.answer, result }, now, outbox);
       return;
     }
   }
@@ -1875,6 +1892,49 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       });
     }
   }
+  // The attempt is already recorded. Only the hook waits on the tutor, and
+  // it belongs to this attempt even if the same card is replayed meanwhile.
+  async function prepareRevealHooks() {
+    while (!closed) {
+      const { s } = read();
+      const attempt = s.attempts.find(a => a.result.hook?.status === 'pending');
+      if (!attempt) return;
+      await background('Practice reveal hook', attempt.id, async () => {
+        const card = attempt.card;
+        const targets = card.targets ?? [];
+        const saved = s.saved.find(item => item.kind === 'Word' && (targets.includes(item.title) || item.title === card.answer));
+        const ctx = context(s, 'reveal', '', 'practice', card.source);
+        ctx.reveal = {
+          prompt: card.prompt, expected: card.answer, explanation: card.explanation,
+          targets, encounter: encounterOf(s, saved) ?? card.source,
+        };
+        let hook: RevealHook;
+        try {
+          const { reply } = await consult(backend, 'reveal', ctx);
+          hook = { status: 'ready', text: reply };
+        } catch {
+          hook = { status: 'failed' };
+        }
+        await enqueue(() => {
+          if (closed) {
+            activityOutcome('Discarded');
+            return;
+          }
+          const { s: latest, revision } = read();
+          const current = latest.attempts.find(a => a.id === attempt.id);
+          if (!current || current.result.hook?.status !== 'pending') {
+            activityOutcome('Discarded');
+            return;
+          }
+          current.result.hook = hook;
+          if (latest.practice.result && latest.attempts.at(-1)?.id === current.id)
+            latest.practice.result = current.result;
+          write(latest, revision);
+          activityOutcome(hook.status === 'ready' ? 'Applied' : 'Failed');
+        });
+      });
+    }
+  }
   // Model work runs outside the user action queue; see prepareWords.
   function worker(task: () => Promise<void>) {
     let running = false;
@@ -1905,6 +1965,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   const media = worker(prepareMedia);
   const notices = worker(prepareNotices);
   const practice = worker(preparePractice);
+  const reveals = worker(prepareRevealHooks);
   const wakeWords = words.wake;
   const wakeMedia = media.wake;
 
@@ -1956,6 +2017,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       }
       record(outbox);
       if (activity) {
+        if (a.type === 'reveal') activity.link('Practice reveal hook', a.id);
         const intake = s.wordIntakes.find(item => item.requestId === a.id);
         if (intake?.status === 'pending') activity.link('Word intake', intake.requestId);
         if (intake?.status === 'ready') activityOutcome('Reused');
@@ -1977,12 +2039,14 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (s.mediaJobs.some((job) => job.status === 'pending')) wakeMedia();
     if (outbox.events.length) notices.wake();
     if (needsCard(s.practice)) practice.wake();
+    if (a.type === 'reveal') reveals.wake();
     return result(imported?.documentId);
   }
   wakeWords();
   wakeMedia();
   notices.wake();
   practice.wake();
+  reveals.wake();
   return {
     get: () => publicState(read().s, backend.mode),
     importFromExtension(input: ExtensionImport) {
@@ -1993,11 +2057,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         return { documentId };
       });
     },
-    /** Whether background word, media, notice or practice work is pending or running. */
+    /** Whether journal background work is pending or running. */
     busy() {
       const { s } = read();
       return (
-        words.busy() || media.busy() || notices.busy() || practice.busy() || needsCard(s.practice) ||
+        words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || needsCard(s.practice) ||
         (!!nextUnjudged(db, noticeSource, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
         s.wordIntakes.some((item) => item.status === 'pending') ||
         (s.mediaJobs.some((job) => job.status === 'pending') && ranToday(s) < DAILY_LIMIT && s.settings.pictures !== 'off')

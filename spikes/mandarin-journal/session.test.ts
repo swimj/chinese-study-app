@@ -8,7 +8,7 @@ import test from 'node:test';
 import { importHosted, type HostedExport } from './hosted-import.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { events } from './record.ts';
+import { eventById, events, judgments } from './record.ts';
 import {
   AHEAD, cardSeconds, cardTime, CHUNK_SECONDS, currentCard, extend, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
   newSession, noteFailure, openRecalls, pendingRecalls, resume, NO_NEW_WITHIN, SESSION_SECONDS, stale,
@@ -624,6 +624,86 @@ test('a flagged exercise is marked on its attempt and recorded, and leaves Past 
     const past = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
     assert.equal(past.practice.card, null, 'a flagged miss is not replayed');
   } finally {
+    j.close();
+    box.done();
+  }
+});
+
+test('revealing a scheduled recall resets clean progress like a wrong answer, and flagging restores it', async (t) => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T12:00:00Z') });
+  const box = sandbox();
+  const j = openJournal(box.path, lessonTutor());
+  const record = new DatabaseSync(box.path, { readOnly: true });
+  const target = '透透气';
+  const priority = (at?: Date) => j.priority(at).find((r) => r.target.form === target);
+  try {
+    await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'UTC' });
+    const lesson = await startWithLesson(j);
+    await assert.rejects(j.act({ id: randomUUID(), type: 'reveal', cardId: lesson.id }));
+    await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
+    for (let i = 0; i < 2; i++) {
+      await settle(j);
+      await answerAndNext(j);
+    }
+    await settle(j);
+    assert.equal(j.get().practice.card?.purpose, 'settle');
+    assert.equal(priority()?.stage, 'first');
+    t.mock.timers.setTime(Date.parse('2026-11-26T12:00:00Z'));
+    body(box.path, (b) => (b.practice.session.spent = SESSION_SECONDS));
+    await answerAndNext(j, target);
+    await settle(j);
+
+    // Under any assigned policy, the learner now has one clean recall and a new due day.
+    const schedule = priority(new Date('2026-12-01T12:00:00Z'))?.life;
+    assert.equal(schedule?.clean, 1);
+    t.mock.timers.setTime(Date.parse(schedule!.due + 'T12:00:00Z'));
+    const before = priority();
+    assert.equal(before?.stage, 'scheduled');
+    const afterMissAt = new Date(Date.now() + 86_400_000);
+    await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    for (let i = 0; i < 3; i++) {
+      await settle(j);
+      if (j.get().practice.card?.purpose === 'settle') break;
+      await answerAndNext(j);
+    }
+    await settle(j);
+    const card = j.get().practice.card!;
+    assert.equal(card.purpose, 'settle');
+    body(box.path, (b) => (b.practice.session.spent = SESSION_SECONDS));
+    const id = randomUUID();
+    const revealed = await j.act({ id, type: 'reveal', cardId: card.id });
+    assert.deepEqual([revealed.practice.result?.correct, revealed.practice.result?.outcome], [false, 'revealed']);
+    assert.match(revealed.practice.result!.feedback, /透透气/);
+    assert.equal(revealed.attempts.at(-1)?.answer, '');
+    assert.equal(revealed.practice.canReviewMisses, true);
+    const event = eventById(record, id)!;
+    assert.deepEqual([event.kind, event.text, event.targets, event.context.outcome, event.context.stage],
+      ['answer', '', [target], 'revealed', 'scheduled']);
+    const evidence = judgments(record).filter((entry) => entry.eventId === id);
+    assert.deepEqual(evidence.map(({ source, body }) => [source, body]),
+      [['rule:recall-v1', { correct: false, targets: [target] }]]);
+    assert.equal(priority(), undefined, 'a miss puts its next recall on another day');
+    const reset = priority(afterMissAt);
+    assert.equal(reset?.stage, 'scheduled');
+    assert.equal(reset?.life?.clean, 0);
+    const finished = await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
+    assert.equal(finished.practice.session?.ended, true);
+    const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+    assert.equal(replay.practice.card?.id, card.id);
+    assert.equal(replay.practice.result, null);
+    assert.equal(replay.attempts.length, revealed.attempts.length);
+
+    const flagged = await j.act({ id: randomUUID(), type: 'flagExercise', attemptId: id });
+    assert.equal(flagged.practice.canReviewMisses, false);
+    assert.deepEqual(priority(), before, 'flagging restores the learner’s clean progress and due recall');
+
+    const wrong = await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: '散步' });
+    assert.equal(wrong.practice.result?.correct, false);
+    assert.equal(wrong.attempts.at(-1)?.answer, '散步');
+    assert.deepEqual(priority(afterMissAt), reset, 'a reveal and a typed miss have the same effect on priority');
+    await settle(j);
+  } finally {
+    record.close();
     j.close();
     box.done();
   }

@@ -127,6 +127,11 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      product discovery, and never as the check after teaching. A correct choice
      is never evidence of strength: it is not a clean day and not growth. A
      wrong choice is still a miss.
+   - **Asking for a reveal is a recorded attempt.** On typed recall or choice,
+     **Show me** reveals the expected answer immediately. The tutor offers one
+     short memory hook for the expression. The record distinguishes a reveal
+     from a wrong answer. Both raise priority, reset a taught word’s schedule,
+     and qualify the exercise for missed-exercise practice.
    - **Open production is conversation, not a test.** Someone says something, a
      conversation is under way, or a moment invites a reaction, and the learner
      replies as themselves. The lead-in may draw on targeted material but never
