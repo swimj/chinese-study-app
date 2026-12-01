@@ -295,8 +295,14 @@ def verify_lex(path, rows):
         db.close()
 
 
-def compile_bundle(target, reverse):
+def compile_bundle(target, reverse, source_revision=None):
     check(not target.exists(), f'Expected a new bundle directory: {target}')
+    if SOURCE_REVISION.exists():
+        pinned_revision = SOURCE_REVISION.read_text().strip()
+        check(source_revision in (None, pinned_revision), 'Source revision conflicts with the published pin')
+        source_revision = pinned_revision
+    check(isinstance(source_revision, str) and re.fullmatch('[a-f0-9]{40}', source_revision),
+          'Supply --source-revision with the full source commit when building from the source archive')
     lex_rows = verified_lex()
     lex = {r[0] for r in lex_rows}
     batches = accepted_batches(reverse)
@@ -311,8 +317,6 @@ def compile_bundle(target, reverse):
               ROOT/'sources/headwords.tsv',ROOT/'registry/seed-examples.tsv',BRIEF]
     pinned.extend([SEED_MANIFEST,SEED_PATH,ROOT/'lex/candidates/manifest.json',ROOT/'shards/lex/manifest.json'])
     pinned.extend(sorted((JOBS/'aliases').glob('*.jsonl')))
-    source_revision = SOURCE_REVISION.read_text().strip()
-    check(re.fullmatch('[a-f0-9]{40}',source_revision),'Expected a frozen source commit')
     seed_manifest = read_json(SEED_MANIFEST)
     check(seed_manifest['sha256']==digest(SEED_PATH) and
           seed_manifest['catalogDigest']==sha(stable_json(read_json(SEED_PATH)).encode()) and
@@ -378,7 +382,10 @@ def main():
     p.add_argument('command',choices=['lex','build','verify','verify-partial'])
     p.add_argument('output',type=Path,nargs='?')
     p.add_argument('--reverse',action='store_true')
+    p.add_argument('--source-revision',help='Full commit ID when building from a pre-publication source archive')
     args = p.parse_args()
+    if args.source_revision and args.command != 'build':
+        p.error('--source-revision applies only to build')
     if args.command=='verify-partial':
         from catalog_shards import freeze
         freeze(verify=True)
@@ -397,7 +404,7 @@ def main():
             save(args.output,path.read_bytes())
         print('Verified',len(rows),'forms;',digest(args.output),args.output)
     elif args.command == 'build':
-        compile_bundle(args.output,args.reverse)
+        compile_bundle(args.output,args.reverse,args.source_revision)
     else:
         from catalog_identity import compile_sources
         from catalog_shards import freeze

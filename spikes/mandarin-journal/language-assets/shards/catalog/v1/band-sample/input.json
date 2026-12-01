@@ -1,0 +1,120 @@
+{
+  "band": "A",
+  "sampleSeed": "journal-language-assets-v1/review-1",
+  "earlierSampleKeysSha256": "2c79e35ed3b8b99178064c6b0d8d0013592bf635c89cf2f14c6e8889a12409b6",
+  "candidateMenusSha256": "516e3e713d55405ef7d53875a964431dc63fe4b5d2b36f2c0384171d31690ce5",
+  "forms": [
+    {
+      "category": "shared",
+      "form": "僵硬",
+      "sourceKey": "A-0828.16",
+      "script": "shared",
+      "peer": "verify_registry (gpt-6.2-sol)"
+    },
+    {
+      "category": "shared",
+      "form": "工具",
+      "sourceKey": "A-0505.13",
+      "script": "shared",
+      "peer": "verify_menus (gpt-6.2-sol)"
+    },
+    {
+      "category": "shared",
+      "form": "片子",
+      "sourceKey": "A-0105.20",
+      "script": "shared",
+      "peer": "verify_lex (gpt-6.2-sol)"
+    },
+    {
+      "category": "shared",
+      "form": "可取",
+      "sourceKey": "A-0325.10",
+      "script": "shared",
+      "peer": "verify_registry (gpt-6.2-sol)"
+    },
+    {
+      "category": "simplified",
+      "form": "热度",
+      "sourceKey": "A-0581.10",
+      "script": "simplified",
+      "peer": "verify_registry (gpt-6.2-sol)"
+    },
+    {
+      "category": "simplified",
+      "form": "谈恋爱",
+      "sourceKey": "A-0655.12",
+      "script": "simplified",
+      "peer": "verify_menus (gpt-6.2-sol)"
+    },
+    {
+      "category": "simplified",
+      "form": "鳄鱼",
+      "sourceKey": "A-0085.06",
+      "script": "simplified",
+      "peer": "verify_lex (gpt-6.2-sol)"
+    },
+    {
+      "category": "simplified",
+      "form": "密语",
+      "sourceKey": "A-0559.07",
+      "script": "simplified",
+      "peer": "verify_menus (gpt-6.2-sol)"
+    },
+    {
+      "category": "traditional",
+      "form": "哄騙",
+      "sourceKey": "A-0859.01",
+      "script": "traditional",
+      "peer": "verify_lex (gpt-6.2-sol)"
+    },
+    {
+      "category": "traditional",
+      "form": "必將",
+      "sourceKey": "A-0171.19",
+      "script": "traditional",
+      "peer": "verify_registry (gpt-6.2-sol)"
+    },
+    {
+      "category": "traditional",
+      "form": "採種",
+      "sourceKey": "A-0522.13",
+      "script": "traditional",
+      "peer": "verify_lex (gpt-6.2-sol)"
+    },
+    {
+      "category": "traditional",
+      "form": "小夥子",
+      "sourceKey": "A-0533.23",
+      "script": "traditional",
+      "peer": "verify_lex (gpt-6.2-sol)"
+    },
+    {
+      "category": "empty-menu",
+      "form": "横躺",
+      "sourceKey": "A-0512.07",
+      "script": "simplified",
+      "peer": "verify_menus (gpt-6.2-sol)"
+    },
+    {
+      "category": "empty-menu",
+      "form": "态",
+      "sourceKey": "A-0589.08",
+      "script": "simplified",
+      "peer": "verify_lex (gpt-6.2-sol)"
+    },
+    {
+      "category": "large-menu",
+      "form": "来",
+      "sourceKey": "A-0539.25",
+      "script": "simplified",
+      "peer": "verify_registry (gpt-6.2-sol)"
+    },
+    {
+      "category": "large-menu",
+      "form": "氣",
+      "sourceKey": "A-0771.04",
+      "script": "traditional",
+      "peer": "verify_menus (gpt-6.2-sol)"
+    }
+  ]
+}
