@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0164",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d7a3f4c07a845e7d200c95f18c482dbd907336a2e62beeb81203c1793045fa87",
+  "compactSha256": "5c5e947b883b1738983685d5668c2547f9935ec68408fb2d89a4b4d84f2f2a5d",
+  "outputSha256": "98436a876767af2944b824e81dc60ede01fb3181c2b4cb0a3a4bd8c5e248985d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:58:06.832Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T18:59:18.907Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "嬲",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "门源回族自治县",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "土茴香",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "腺病",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "三道眉草鹀",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "内销",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "國際刑事警察組織",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "醉熏熏",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "The sampled common forms and conventional terms are retained. 歷史版本, 照镜子, and 神學研究所 have productive boundaries. 醉熏熏 is a doubtful spelling for 醉醺醺. Narrow gaming use of 狙 does not demand a general lookup match.",
+  "status": "accept"
+}

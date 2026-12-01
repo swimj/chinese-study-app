@@ -80,10 +80,18 @@ if(operation==='revoke'){
   assert(notes.length, 'Record an explicit editorial disposition');
   assert(!existsSync(target), 'Shard already accepted');
   const output=rows.map(r=>JSON.stringify(r)).join('\n')+'\n';
+  const peer = process.env.JOURNAL_LEX_PEER ? JSON.parse(process.env.JOURNAL_LEX_PEER) : null;
+  if (peer) {
+    assert.notEqual(peer.reviewer, agent);
+    assert.equal(peer.file, filename);
+    assert.equal(peer.compactSha256, sha(compact));
+    assert.equal(peer.op, operation);
+  }
   const receipt={schema:1,id,attempt:Number(revision),agent,model:'gpt-6.2-sol',reasoning:'low',snapshot:null,
     inputSha256:shard.sha256,compactSha256:sha(compact),outputSha256:sha(output),forms:rows.length,
     authoredAt:statSync(path).mtime.toISOString(),guidelines:manifest.guidelines,promptSha256:manifest.promptSha256,
-    reviewer:'Codex coordinator (GPT-6)',reviewedAt:new Date().toISOString(),sample,disposition:notes.join(' '),status:operation};
+    reviewer:peer?.reviewer ?? 'Codex coordinator (GPT-6)',reviewedAt:peer?.reviewedAt ?? new Date().toISOString(),
+    ...(peer ? {reviewerModel:peer.model,reviewerReasoning:peer.reasoning} : {}),sample,disposition:notes.join(' '),status:operation};
   if(operation==='reject'){
     mkdirSync(rejectedDir,{recursive:true});
     writeFileSync(join(rejectedDir,revision+'.json'),JSON.stringify(receipt,null,2)+'\n',{flag:'wx'});

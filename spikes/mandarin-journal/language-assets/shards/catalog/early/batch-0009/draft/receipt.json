@@ -1,0 +1,24 @@
+{
+  "id": "batch-0009",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T18:56:11.179Z",
+  "inputSha256": "0a9ec914f7bc72350b18cb30e8584f60c3aef44a2c04dd9caaec441e7a676277",
+  "outputSha256": "87e993492d8b8344e66a5622f2402824e0b8cc1061184c1261203607e95a7ec6",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 57,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:57:56.411Z",
+  "sampleKeys": [
+    "G44d52e4f082c55b349009773",
+    "G4baf1f127e1f9311e4897388"
+  ],
+  "disposition": "Verified the backup adjective and examples for 则 as connective, counter and literary forms.",
+  "status": "cache"
+}

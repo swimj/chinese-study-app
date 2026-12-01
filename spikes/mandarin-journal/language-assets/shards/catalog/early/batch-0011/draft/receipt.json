@@ -1,0 +1,24 @@
+{
+  "id": "batch-0011",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T18:57:42.420Z",
+  "inputSha256": "5704754309a6592957cff43a674862127b9ec04a0fc2fa9e9e01e99265fb24c6",
+  "outputSha256": "71a04faa5a69db873fb5f01d4b1ddf76869901c2853e692dcad85e7333669309",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 49,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:57:56.541Z",
+  "sampleKeys": [
+    "G62f992ef3f5153756ebbe7f8",
+    "G5df214495e80490000f1ee14"
+  ],
+  "disposition": "信息 readings and contexts are sound. 混賬 supports an insult and an attributive use.",
+  "status": "cache"
+}

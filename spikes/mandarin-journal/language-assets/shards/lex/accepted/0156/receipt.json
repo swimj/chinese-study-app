@@ -1,0 +1,70 @@
+{
+  "schema": 1,
+  "id": "0156",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d16cbcb3eb468b906215d6fe738e56a56960ec89eb3e1d75631619a8b3e12036",
+  "compactSha256": "387939130189a41d82555e003d2a12aa0cb2191c89238c60bf579f4d41a92908",
+  "outputSha256": "218e86bef0a0396e4f9aade14f640be3a5abe1071858e355a20524c28aa17159",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:56:45.009Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T18:57:57.909Z",
+  "sample": [
+    {
+      "form": "耕畜",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "有力",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "褴褛",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "天津外国语大学",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "北京晨报",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "打场",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "整體數位服務網路",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "頼",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Inspected lexical units, X exclusions and banding in both scripts. Revised samples restore 裏 and exclude the reported open phrases where applicable.",
+  "status": "accept"
+}

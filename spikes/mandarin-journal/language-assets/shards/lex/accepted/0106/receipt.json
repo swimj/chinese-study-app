@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0106",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "c480396c934918d5ccb890d48be9eb163ca6d83d569c70f08959a8e6b58f92a5",
+  "compactSha256": "6f70a743baa579c7a392a775636d284e9219f64652fd5524bb6322f4a8e7b23d",
+  "outputSha256": "fd9f052d24ae196ab475aeca69e4923bd99d0516a2e8f27376a68650051cde3f",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:58:11.462Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T18:58:58.220Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "白讀",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "駁運",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "刑求",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "树碑立传",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "審稿人",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "棧閣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "國內安全保衛局",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "宫本",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    }
+  ],
+  "disposition": "Reviewed all eight selected forms in each candidate. Included forms have defensible standalone lookup uses and exclusions are plausible in context of the exact spelling.",
+  "status": "accept"
+}

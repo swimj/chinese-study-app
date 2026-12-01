@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0103",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "97cf16d764c5b5690ac10940e1fdc0fc1eb3918a7fdab2408508991267355556",
+  "compactSha256": "79c9da3e0dc22e983dd7231359b4e1a5fbb909c9da39a89e0510f21cde4ebecf",
+  "outputSha256": "af54af0fb2b1e7b3d6b7c9477111e0e65b2f7218a952d36b269cd849cf133358",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:57:52.818Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T18:58:58.096Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "咨文",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "頚",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "國徽法",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "服事",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "波美拉尼亚",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "爱人",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "加利福尼亚州",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "了卻此生",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed all eight selected forms in each candidate. Included forms have defensible standalone lookup uses and exclusions are plausible in context of the exact spelling.",
+  "status": "accept"
+}
