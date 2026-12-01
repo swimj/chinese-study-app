@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0435",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "29fcc7d9c228adca4c9324c738c37cf1c782804dfeca63782e41c61b31ad2ce0",
+  "submission": "shards/catalog/v1/submissions/west/A-0435.1.tsv",
+  "submissionSha256": "5be3267e40a8807e59d56a179aeb417c1d8b5ed21570ab881584bc6a9fef4a22",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "72190dd2c04fefdb1e7370eb9cbb509c6da0e69f5e1d55d10bdc5b8e12fb3bfa",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:12:44+00:00",
+  "sampleKeys": [
+    "A-0435.03",
+    "A-0435.25"
+  ],
+  "disposition": "A-0435.03 shows the bottom of the sea. A-0435.25 distinguishes starting work and using physical force in valid examples and forms.",
+  "status": "accept"
+}

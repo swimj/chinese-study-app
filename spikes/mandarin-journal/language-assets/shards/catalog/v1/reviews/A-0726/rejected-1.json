@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0726",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "22163846f5f0d2c076f6b12645d1dd735a1036dbc3ba4ce8795add570cf19b07",
+  "submission": "shards/catalog/v1/submissions/identity/A-0726.1.tsv",
+  "submissionSha256": "86bd77a6df74c428d6af60dbed39a3de8605bafb701225f462f492af6d930ea2",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5127498764d83f0bdd1cb2472ef111faeac49f53735772cec8a6751690af712d",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:12:56+00:00",
+  "sampleKeys": [
+    "A-0726.24",
+    "A-0726.15"
+  ],
+  "disposition": "A-0726.15 example / lexical boundary: 藻【华】 places the claimed standalone splendor in an unclear 藻华 boundary, where its intended use is not independently established. A-0726.24 example / gloss: 两种异类 as a joint description of originals and replicas fails to show different kind relative to a comparison class. Give a genuine contrasting baseline or hold that sense.",
+  "status": "reject"
+}

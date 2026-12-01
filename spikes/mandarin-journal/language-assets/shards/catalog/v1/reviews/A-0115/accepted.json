@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0115",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "47289f9a1fe8f5ee94d5f5fa96021e4cd9ca1393b0bf39100e8d8b3e917c20a1",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0115.1.tsv",
+  "submissionSha256": "292fcffd17d0d8348c8cef548e95f30d89ebbf66f1d170b9b289f3963d7a7bc6",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "492e969861ea95430e235ea6afcfa1e5edd0998e2adc4a0140627f67d0b0b202",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:12:44+00:00",
+  "sampleKeys": [
+    "A-0115.14",
+    "A-0115.18"
+  ],
+  "disposition": "A-0115.14 gives the main structural trunk with an exact example. A-0115.18 distinguishes an access credential, a cipher and a figurative key to an explanation. The script pairs hold across these uses.",
+  "status": "accept"
+}

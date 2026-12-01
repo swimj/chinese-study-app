@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0433",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "937fc83d37206df6984ef24db85d060f638a9d97ce192018fc508cd8f6541ef5",
+  "submission": "shards/catalog/v1/submissions/west/A-0433.1.tsv",
+  "submissionSha256": "d6ce02e7e275fe73db2aa0f9d710015c1dc41cf904a9a404a2884d019420a71d",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "60c1f758d8bc9e6bd1ca959fdb84448aa943f0d884e3c7fdb0fcdccba5829fa7",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:11:03+00:00",
+  "sampleKeys": [
+    "A-0433.05",
+    "A-0433.02"
+  ],
+  "disposition": "A-0433.05 names the use of a real name in contrast to a pen name. A-0433.02 demonstrates the prohibition, otherness, parting, fastening and literary distinction uses of bié with corresponding forms.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0724",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e9117aeeb88b4a9fc5114ecf2c2e4e100e3558be4741f6c4ac7bf3efe3dceeb3",
+  "submission": "shards/catalog/v1/submissions/identity/A-0724.1.tsv",
+  "submissionSha256": "4fd5482bc4c7a335a956b3edb46e0a05f1c1b7afc8d87a252a99f7fd9b2ba07a",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "33df34c48d6865e888a3ff02c989888ca63559f9d6f9b461e2d5a0c82f5bf60c",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:11:31+00:00",
+  "sampleKeys": [
+    "A-0724.20",
+    "A-0724.03"
+  ],
+  "disposition": "A-0724.20 is an ordinary lemon juice ingredient and measure frame. A-0724.03 establishes the treatment-and-medicine and industry uses with a bill and a research company, in both eligible scripts.",
+  "status": "accept"
+}

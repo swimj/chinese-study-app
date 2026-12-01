@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0293",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bcefb2ffeb253db2f30fc02648e3ef8036549d90dba082de780eabd8931f1b86",
+  "submission": "shards/catalog/v1/submissions/two/A-0293.1.tsv",
+  "submissionSha256": "1e521be8630e7bcbca18d7afd655d46c573b10fe01f62a1f78d21c0c836dc3b7",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f8dc7fea94b28df2e8ac959a5274f93c5220d7a3afc988b306fba859b578c216",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:08:12+00:00",
+  "sampleKeys": [
+    "A-0293.32",
+    "A-0293.14"
+  ],
+  "disposition": "A-0293.14 sense-or-lexical-owner: previous game in 這隊上場贏了對手兩球 is compositional 上 + 場 (compare 上一場 and 上兩場). Keep shàngchǎng for taking the field or stage.",
+  "status": "reject"
+}
