@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0539",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "035f152653a3a5407523ca3c47a6a3ed546107829946ece1910e420e18840414",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0539.1.tsv",
+  "submissionSha256": "0933b0fba9d20a2e9e416097dc2087d944e00a2045baa819a08f8ffa0b250090",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "66a461d7325cf6a38dde8ee13cad99ceec78a4b450a1e29b206d149b8fbf4450",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:54:02+00:00",
+  "sampleKeys": [
+    "A-0539.15",
+    "A-0539.16"
+  ],
+  "disposition": "The duty predicate and the cover, construction, stamping, lid and surname senses are supported by the exact spans.",
+  "status": "accept"
+}

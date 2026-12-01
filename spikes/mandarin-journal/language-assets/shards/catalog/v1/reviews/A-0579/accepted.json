@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0579",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ad0e4a14c95a6645163b616b715af8f3faf44a53bdf4e3ed2bef6c449f1be894",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0579.1.tsv",
+  "submissionSha256": "2e1b9a9b4de64026e8b6178a1d3724d124faf208e06b4017ed87c1f6f7537c6f",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "250c576c9011fdceef1adfe12a7da3cbc404e72481b2a8c0fbaaf53362d1c05e",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:54:14+00:00",
+  "sampleKeys": [
+    "A-0579.30",
+    "A-0579.08"
+  ],
+  "disposition": "锈迹 names visible rust marks and the 震动 examples distinguish physical motion, emotional impact and a nominal vibration.",
+  "status": "accept"
+}

@@ -15,7 +15,10 @@
       "three": "author_three (gpt-6.2-sol)",
       "east": "peer_east (gpt-6.2-sol)",
       "west": "peer_west (gpt-6.2-sol)",
-      "identity": "identity (gpt-6.2-sol)"
+      "identity": "identity (gpt-6.2-sol)",
+      "native-zero": "native_zero (gpt-6.2-sol)",
+      "native-one": "native_one (gpt-6.2-sol)",
+      "native-two": "native_two (gpt-6.2-sol)"
     }
   },
   {
