@@ -10,7 +10,7 @@ The journal uses **`liquid/d1-ultra` at ≥0.90** with at most one decision per 
 
 | Catalog senses for the matched span | Decision |
 | --- | --- |
-| Zero | When CC-CEDICT supplies one clear reading and gloss, check it as a singleton. Otherwise go directly to the contextual explanation. |
+| Zero | When the legacy dictionary supplies one clear reading and gloss, check it as a singleton. Otherwise go directly to the contextual explanation. |
 | One | Ask whether the stored pronunciation and meaning fit those exact characters here. Show the card if P(yes) ≥0.90. |
 | Several | Ask which sense fits, offering each pronunciation and meaning plus **None fits**. Show the winning catalog card if its probability is ≥0.90. |
 
@@ -42,7 +42,7 @@ node lookup-experiment/export-senses.ts .local/senses lookup-experiment/replay/s
 
 ## November 23 experiment
 
-The 24 [frozen cases](cases.ts) comprise 12 single-character taps and 12 deliberate selections. Eight excerpts come from the two demo stories. Sixteen additional probes test ordinary words, overlapping compounds, exact idioms, polyphonic characters, incorrect selections and longer constructions. Each model saw the same gesture, occurrence and surrounding text. The cases declared acceptable tap spans and a teaching intention before generation. The router and providers received neither scoring key.
+The 24 [frozen cases](cases.ts) comprise 12 single-character taps and 12 deliberate selections. Eight excerpts come from the two demo stories. Sixteen additional probes test ordinary words, overlapping compounds, exact idioms, polyphonic characters, incorrect selections and longer constructions. Each model saw the same gesture, occurrence and surrounding text. The cases declared acceptable tap spans and a teaching intention before generation. The router and providers received neither scoring key. The local baseline used the legacy dictionary.
 
 | Method | Taps with an accepted span | Selections preserved | Median completed lookup | Slowest |
 | --- | ---: | ---: | ---: | ---: |
@@ -71,7 +71,7 @@ The first reader trial should compare instant local answers plus Sol on unresolv
 
 ## Reproduce the original reference runs
 
-From the journal spike directory, install dependencies as described in the [journal runbook](../RUNBOOK.md). Set LOOKUP_DICTIONARY to an extracted CC-CEDICT v1 text file. The snapshot used 125,413 entries, published November 14, 2026, SHA-256 `3532048c5c434b1be952b327082d71e1957099db8e6d6e531722643f75fd308b`. The recorded dictionary excerpts retain the source license. Tone marks were converted from numbered pinyin. [CC-CEDICT, published by MDBG](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
+From the journal spike directory, install dependencies as described in the [journal runbook](../RUNBOOK.md). The historical local run used `LOOKUP_DICTIONARY` to load a full extracted CC-CEDICT v1 file. The snapshot contained 125,413 entries, published November 14, 2026, SHA-256 `3532048c5c434b1be952b327082d71e1957099db8e6d6e531722643f75fd308b`. The recorded excerpts and the [bundled reader sample](reader-dictionary.sample.u8) retain the source license. Tone marks were converted from numbered pinyin. [CC-CEDICT, published by MDBG](https://www.mdbg.net/chinese/dictionary?page=cc-cedict) · [CC BY-SA 4.0](https://creativecommons.org/licenses/by-sa/4.0/)
 
 ```sh
 npm run lookup:eval -- local .local/comparison/local.jsonl

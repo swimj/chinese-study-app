@@ -21,8 +21,8 @@ export function loadDictionary(path: string): Dictionary {
   return { byForm, maxLength, hasForm: form => byForm.has(form) };
 }
 
-// Share the loaded CC-CEDICT entries across catalog revisions. Additional forms
-// participate in segmentation without acquiring invented dictionary glosses.
+// Reuse the legacy dictionary entries across catalog revisions. Catalog forms
+// participate in segmentation without adding glosses to the dictionary.
 export function withCatalogForms(dictionary: Dictionary, forms: Iterable<string>): Dictionary {
   const catalog = new Set(forms);
   let maxLength = dictionary.maxLength;
