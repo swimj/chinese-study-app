@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0748",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "910346c810c089cb7215da6dbc9e19d369b9423570652e1985ab1b6faa04f8ee",
+  "submission": "shards/catalog/v1/submissions/identity/A-0748.1.tsv",
+  "submissionSha256": "6fa5bf4159564392b05efb7c2177d2b5d9771fe9ff9ecf149b73ff343b9bdc7e",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e5c5fc61a39617b7ef0eedb865fb168dcfb742b5482afb497a327701f8a564e6",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:12+00:00",
+  "sampleKeys": [
+    "A-0748.15",
+    "A-0748.25"
+  ],
+  "disposition": "A-0748.15 illustrates the conventional regional opera performance. A-0748.25 distinguishes endorsing a plan, identifying with a group, and receiving acceptance as a noun.",
+  "status": "accept"
+}

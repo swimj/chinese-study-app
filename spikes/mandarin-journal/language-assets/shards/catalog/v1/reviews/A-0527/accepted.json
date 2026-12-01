@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0527",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "347b0fa2829f51605d8f08f2c13e0a75ea7fd6234827de9cab2605b3291978cd",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0527.1.tsv",
+  "submissionSha256": "d050eebe6f3125478ad57ca3f6141fb8ac0262abdaaf9a5110394dc5e0809ddf",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "132e442969735f0051fdfda096fd2ff64553e422e1d1139293ff86aa8fbe56b6",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:25:49+00:00",
+  "sampleKeys": [
+    "A-0527.26",
+    "A-0527.30"
+  ],
+  "disposition": "Reviewed A-0527.26 (推说/推說) and A-0527.30 (这里/這裡/這裏). 推说 tuīshuō \"give as a pretext\" has the right reading and gloss, and both forms are valid spellings. The example 他【推说】身体不舒服 shows the pretext sense, with the target bounded by the subject on the left and the reported excuse on the right. 这里 zhèlǐ \"here\" has the right reading, a correct gloss and valid traditional variants. The example 我就住在【这里】 uses it as a place-word with a clear boundary. No wrong reading, sense, gloss, spelling or example found. This is a first attempt, so there are no prior failed keys.",
+  "status": "accept"
+}

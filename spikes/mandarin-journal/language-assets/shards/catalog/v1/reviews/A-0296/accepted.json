@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0296",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "aad38575e1a84cea115c7ab930e8c8bf83bc6f6fd1c19bb14509bcd710bcba26",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0296.3.tsv",
+  "submissionSha256": "80c19d34c8a5b1ede24ec8ef0eb57d682c08dd1db2e05fc1adb8fb74a4065801",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "aa0a51c29ae0bfb25cd5041b78e0ffe41d1ed72daa516534d628a031e48058d8",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:26:07+00:00",
+  "sampleKeys": [
+    "A-0296.09",
+    "A-0296.22",
+    "A-0296.05",
+    "A-0296.16"
+  ],
+  "disposition": "A-0296.22 now independently demonstrates qiáo raising a beak and keeps qiào for an upward edge or raised leg. A-0296.05, A-0296.16 and new A-0296.09 retain correct examples of direction, sport, and admitting guilt.",
+  "status": "accept"
+}

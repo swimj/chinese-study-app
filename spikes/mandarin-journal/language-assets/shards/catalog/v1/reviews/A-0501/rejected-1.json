@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0501",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9194e530631c67247bf7f55cfcc3c0c33fe4bb79c038601519a8247e45b1d17c",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0501.1.tsv",
+  "submissionSha256": "3cc5c3fe13517fb9c7e65c600fe1607834507db0ea7217f4ee1f31f989c21405",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "69d57b3997bede306625af7cf159baebdabd3df5b2bea6ce25c99055d7b860e3",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:35+00:00",
+  "sampleKeys": [
+    "A-0501.27",
+    "A-0501.21"
+  ],
+  "disposition": "A-0501.21 sense-or-lexical-owner and example: common independent chǔ for dealing with a situation or getting along with a person is absent. The department example marks 財務處 as a unit; prefer a clear administrative context where 處 alone names the division, such as 這個處有十名職員. A-0501.27 is sound.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0546",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "75f2876f86c0ed57ffbc12dbf728bdca3b5e3caeb014da1f49796d75b3f64c4a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0546.1.tsv",
+  "submissionSha256": "23d39942f0c6140f58aaa6434caa05d456710ddb3b57daa04f506832ac5536f2",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "07e26aa99b681de1213f7c33853a46109a559a143018cc05ee0a198aa9ba77bd",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:27:05+00:00",
+  "sampleKeys": [
+    "A-0546.28",
+    "A-0546.10"
+  ],
+  "disposition": "Reviewed sample keys A-0546.28 and A-0546.10. A-0546.28 供應商 (forms 供應商/供应商) has the correct reading gōngyìngshāng and the correct gloss \"supplier\"; the example 公司更换了零件的【供應商】 uses the exact boundary and fits the sense. A-0546.10 帝国 (forms 帝国/帝國) has the correct reading dìguó. The literal sense \"empire as a state or political power\" is shown by 海上【帝国】的兴衰, and the figurative sense \"large network or enterprise under one control\" is shown by 出版【帝国】, so the two senses are distinct and each is a separate meaning that a reader can tell apart. Both keys pass, and the shard has no prior failed keys.",
+  "status": "accept"
+}

@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0297",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cd294528fddbe9767cb66a14bdeea458577d484c0b5c2e02890b16546b66c79f",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0297.2.tsv",
+  "submissionSha256": "3082a1b9e140579618a1f2af2c8b08938afa42758dfdc45dfc053e86541fa8e0",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1167eb88d2739713cdd9214f607d54a516ed8b20580ffcd0c8d00c5b57238198",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:31+00:00",
+  "sampleKeys": [
+    "A-0297.06",
+    "A-0297.15",
+    "A-0297.27",
+    "A-0297.14"
+  ],
+  "disposition": "A-0297.15 example and reading: 翹著腳尖 means pointing or curling the toes upward and does not naturally show standing taller to see the stage. For qiáo select a conventional example of raising the head or craning, with a clear object. The qiào warping example is sound. A-0297.14 now limits the lexical entry to the behind-the-back preposition, and A-0297.06 and A-0297.27 are sound.",
+  "status": "reject"
+}

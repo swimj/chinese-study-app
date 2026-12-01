@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0518",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a0ffb35def322f43fe4f4ccb331f9d270b877500a6bf11155de6e917ecde23a1",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0518.2.tsv",
+  "submissionSha256": "abaf0d248deb99dd03c6cdfd4cd41b6b90689ae3a29a4f13bc238c41d21e4076",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "42d9b44ed72b3ec2dcbf5232809fe24ddf3a9b62c7514635bb3dc2be607f1f8f",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:25:55+00:00",
+  "sampleKeys": [
+    "A-0518.03",
+    "A-0518.13",
+    "A-0518.09"
+  ],
+  "disposition": "Checked A-0518.03 纹, A-0518.09 报复 and A-0518.13 鸡胸. 纹 wén (grain, line, pattern) fits 木头上的纹. 报复 is now joined as bàofù, and the retaliation example fits. 鸡胸/雞胸 is now joined as jīxiōng, and both senses (chicken breast meat; pigeon-chest deformity) fit their examples. The prior wrong-reading findings are fixed.",
+  "status": "accept"
+}

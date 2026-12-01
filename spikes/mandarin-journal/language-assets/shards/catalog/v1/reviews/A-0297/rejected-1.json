@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0297",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cd294528fddbe9767cb66a14bdeea458577d484c0b5c2e02890b16546b66c79f",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0297.1.tsv",
+  "submissionSha256": "5f065da0d32791907009aff37aa67a07be4401ac794b3e645341b26f1b229900",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "19869b3ac247b49f609aec589196cadc05b56eaf20e7dfa5978adedaba7f44f2",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:35+00:00",
+  "sampleKeys": [
+    "A-0297.27",
+    "A-0297.14"
+  ],
+  "disposition": "A-0297.14 sense-or-lexical-owner: the backpack example uses productive bēi plus durative 着, and the teacher example uses productive bèi plus durative 着 in the posture. The behind-someone's-back preposition is an independent conventional unit. Keep this distinct connective use and hold the other aspect sequences unless there is evidence of a contribution specific to the whole. A-0297.27 is sound.",
+  "status": "reject"
+}
