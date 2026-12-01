@@ -113,6 +113,20 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.deepEqual(required(requests.at(-1)), ['landed', 'observation', 'reply']);
   assert.match(requests.at(-1).instructions, /On miss the learner is still practicing/);
   assert.equal(userPayload(requests.at(-1)).practiceStatus, undefined);
+  const reveal = { ...input, trigger: 'reveal', reveal: {
+    prompt: 'Restore damaged footage.', expected: '修复', explanation: 'Restore something damaged.',
+    targets: ['修复'], encounter: 'Reading about an old film that was restored.',
+  } };
+  const hook = { reply: 'Picture scratches disappearing frame by frame in an old film: 修复。' };
+  replies = [structured(hook)];
+  const beforeReveal = requests.length;
+  assert.deepEqual(validateTurn('reveal', await tutorTurn(reveal), reveal), hook);
+  const revealRequest = requests.at(-1);
+  assert.equal(requests.length, beforeReveal + 1);
+  assert.deepEqual(revealRequest.tools ?? [], []);
+  assert.deepEqual(required(revealRequest), ['reply']);
+  assert.ok(revealRequest.instructions.startsWith(voice));
+  assert.deepEqual(userPayload(revealRequest), { card: reveal.reveal, recentTutorTurns: input.tutorHistory });
   const reflectionTurns = Array.from({ length: 15 }, (_, i) => ({
     id: 'anchor-' + i,
     text: 'Learner message ' + i,

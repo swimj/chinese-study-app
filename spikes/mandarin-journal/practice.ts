@@ -3,6 +3,7 @@ import { demoIntake, demoStashGlosses, isDemoWord } from './word-intake-demo.ts'
 import { demoAdmission } from './situations/admit.ts';
 import { demoMedia } from './media/demo.ts';
 import { demoNotice } from './situations/notice.ts';
+import type { RevealCard } from './situations/reveal.ts';
 import type { Beat, BeatPart, TeachTarget } from './teaching.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
@@ -467,6 +468,39 @@ export function demoTeaching(target: TeachTarget): Beat[] {
   return parts.map((beat, i) => ({ id: 'b' + (i + 1), parts: beat }));
 }
 
+// The legacy catalogue also has choice cards whose answer is a gloss or caption.
+const demoHooks: { answers: string[]; reply: string }[] = [
+  { answers: ['偕'], reply: 'Picture two white-haired people walking hand in hand down the street. The clasped hands are the 偕 in 白头偕老.' },
+  { answers: ['修复'], reply: 'Picture a restorer working on an old film, frame by frame. The moment a scratch disappears and a smile becomes whole again is 修复.' },
+  { answers: ['透透气', 'Step out for some air.'], reply: 'Picture pushing open a stuffy concert hall’s side door. That first cool breath outside is 透透气.' },
+  { answers: ['散场', '观众往出口走，还有人哼着最后一首歌。'], reply: 'The house lights come up and a crowd pours through the exit, still humming the last song. That’s 散场.' },
+  { answers: ['就算'], reply: 'Imagine a friend drawing a rain cloud over tomorrow on your calendar. Draw a hiking boot underneath and say, “就算下雨，我也去。”' },
+  { answers: ['分心', '容易分心', '本来在看书，手机一响，我就去刷消息了。'], reply: 'A phone lights up beside an open book, pulling one eye to the screen. That split is the 分 in 分心.' },
+  { answers: ['鸟食'], reply: 'Hear the seeds rattle into a metal dish, then the tap of a sparrow’s beak. That little meal is 鸟食.' },
+  { answers: ['过来吃'], reply: 'Watch the sparrow hop over (过来) and dip its beak into the millet (吃).' },
+  { answers: ['喂', '喂鸟'], reply: 'Picture a robin dropping a worm into a wide-open beak. 喂 is what the robin carrying the worm does.' },
+  { answers: ['只是'], reply: 'Picture empty palms as someone explains, “我只是在等人。” Waiting is the whole story.' },
+  { answers: ['只'], reply: 'One lonely feeder hangs from the balcony. Hold up a single finger as you say “我只挂了一个。”' },
+  { answers: ['报备'], reply: 'Picture the guard penciling your visitor’s name into a logbook. That little pencil mark is what your heads-up, 报备, leaves behind.' },
+  { answers: ['内耗'], reply: 'Picture two teammates pulling opposite ends of a rope. All their effort goes into fighting each other (内耗) while the load stays put.' },
+  { answers: ['蜘蛛'], reply: 'Catch a glint of silk across the windowsill, then trace the thread back to its eight-legged spinner, the 蜘蛛.' },
+  { answers: ['值得'], reply: 'Picture a much-read book falling open at a dog-eared page. As you settle in for a second read, you think, “值得再读一遍。”' },
+  { answers: ['有所'], reply: 'Imagine a thermometer dropping just one notch. That small, welcome change is the 有所 in 情况有所好转.' },
+  { answers: ['图书馆'], reply: 'Hear the soft thud of a date stamp inside the book you’re borrowing. You’re at the 图书馆.' },
+];
+
+function demoReveal(card: RevealCard): string {
+  if (card.expected === '行') {
+    if (/行业|line of work|trade/i.test(card.explanation))
+      return 'Picture a baker rolling up floury sleeves and saying “我在这行干了十年。” 这行 (zhè háng) is the trade those hands know.';
+    if (/可以|acceptable|workable/i.test(card.explanation))
+      return 'Picture someone moving a lunch date to Friday and asking “周五行吗？” The nod says 行 (xíng).';
+  }
+  const hook = demoHooks.find(h => h.answers.includes(card.expected));
+  if (!hook) throw new Error('No offline memory hook for this exercise');
+  return hook.reply;
+}
+
 export function demoTutor(input: TurnContext): TutorResult {
   const result = demoTurn(input);
   // Offline, an open answer lands when it is written in Chinese.
@@ -527,6 +561,9 @@ function demoTurn(input: TurnContext): TutorResult {
         return response('One possible phrasing is “' + exercise.answer + '” ' + exercise.explanation);
       return response('Which part of your wording would you like to revisit?');
     }
+    case 'reveal':
+      if (!input.reveal) throw new Error('A reveal needs its practice card');
+      return { reply: demoReveal(input.reveal) };
     case 'miss':
       if (/修理|修复/.test(described))
         return response(
