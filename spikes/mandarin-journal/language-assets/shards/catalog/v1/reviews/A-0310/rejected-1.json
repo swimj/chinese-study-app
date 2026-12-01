@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0310",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9e4c5915fc588e70403fa73beb75a5afb30bd12905fe13fe129b546e3ea39eb7",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0310.1.tsv",
+  "submissionSha256": "74e7d35c2817b250b7fb85d2bc42348096eda6bf1aa8c14ba0c7327fb5c89ea2",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "61f6fa6c1a205aecd20d151486686a8765191f66f373f00ee645a9a2362eb1bb",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:24:02+00:00",
+  "sampleKeys": [
+    "A-0310.17",
+    "A-0310.04"
+  ],
+  "disposition": "A-0310.04 相機/相机: wrong reading. The \"as the opportunity arises\" entry is given as xiāngjī, but 相機而動/相機行事 is read xiàngjī (相 xiàng \"observe, assess\"), not xiāng. Correct the pinyin to xiàngjī. The camera sense is also xiàngjī, so the two senses share one reading and should not be separated by a spurious xiāngjī/xiàngjī split. Merge them into one entry with two senses, or keep two entries that both read xiàngjī. The camera sense and its example are fine. A-0310.17 投緣/投缘 tóuyuán passes: reading, gloss, forms and example are all correct. The shard is rejected only for the 相機 reading error.",
+  "status": "reject"
+}

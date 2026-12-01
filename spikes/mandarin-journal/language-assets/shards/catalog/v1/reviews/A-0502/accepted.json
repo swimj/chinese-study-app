@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0502",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c3d4fd504a22faebf12dd63aef7a451e820c497aad0595b827743c8133af6e69",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0502.1.tsv",
+  "submissionSha256": "4d57508dcf0dcf79dabb4bfcaf521ed6ee2cec9e941caf27dbe9c290a9d1d161",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b074021927f88931c1d0ba077d7ca1201f532a88f8ea76c6f27ffabea2b76bfe",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:24:49+00:00",
+  "sampleKeys": [
+    "A-0502.04",
+    "A-0502.02"
+  ],
+  "disposition": "Checked A-0502.04 and A-0502.02. A-0502.04 倒是 dàoshi has the right reading, and 东西倒是很齐全 shows the contrary-to-expectation sense. A-0502.02 发射/發射 fāshè has two valid senses. \"Launch or fire\" is shown by 火箭…发射升空, and \"emit or transmit signals\" by 基站…发射无线电信号. Readings, glosses, forms and exact-boundary examples are all correct.",
+  "status": "accept"
+}

@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0300",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "fb15501b2e6c6d77742dcb2633654bfb77c598bc59b3c77ef234456dd9a4527a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0300.2.tsv",
+  "submissionSha256": "8210f1c3a6447c0d1df8b285108e1fbab19371007b21292a0733161ab925c077",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b38753723ae1c0b1e6c3181b1dfcc798e022796b7b5434af1283aa876d288d15",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:15+00:00",
+  "sampleKeys": [
+    "A-0300.22",
+    "A-0300.32",
+    "A-0300.03",
+    "A-0300.06"
+  ],
+  "disposition": "A-0300.06 now assigns the correct direct traditional alias. A-0300.03 retains the listless description, and new A-0300.22 and A-0300.32 demonstrate succession and two labeled sensational registers.",
+  "status": "accept"
+}

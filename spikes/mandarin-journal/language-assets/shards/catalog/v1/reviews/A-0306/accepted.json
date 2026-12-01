@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0306",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8927a980bd14f2be4216e1c984ad73a08fe7536f55665c82054271f9c2fba423",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0306.1.tsv",
+  "submissionSha256": "2d1dd3aceb2017bd5e8158a7c7aa3243279cfa02e92c50c6be1f629a73082734",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2fbba978a7d498ce0b0e07e00a1692c472d49403149000eb41278ff1a0d012be",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:23:52+00:00",
+  "sampleKeys": [
+    "A-0306.03",
+    "A-0306.32"
+  ],
+  "disposition": "Reviewed A-0306.03 (炸裂) and A-0306.32 (分头/分頭); both pass. A-0306.03: zhàliè \"burst apart, explode\" is correct, and the pressure-cooker example shows the literal sense with clear boundaries. The slang \"stunningly impressive\" sense is a real, distinct modern use, and the concert example (現場效果簡直炸裂) is a predicate use that shows it. A-0306.32: fēntóu \"separately\" is correct, and 我们分头去找他吧 shows the adverbial use. The hairstyle sense is a separate lexical noun, correctly split from the adverb. Its neutral-tone fēntou is plausible for the noun and not clearly wrong, and the example 梳着整齐的分头 fits it. Both script forms are valid for each sense. No prior failed keys were listed for this shard.",
+  "status": "accept"
+}

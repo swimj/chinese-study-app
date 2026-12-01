@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0299",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1efa9d94cc780b5b32fd50f16e81a46c930d2486a3a4e1621ecaa7f650a625a0",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0299.2.tsv",
+  "submissionSha256": "831728785d94b85f8bed880ba520bd41001af2f26034bc17e068ed5af430ac73",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6f0ab1b3a3914219548629c275b52d37ca523005772e81091b577adba1061acd",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:24:36+00:00",
+  "sampleKeys": [
+    "A-0299.02",
+    "A-0299.05",
+    "A-0299.32",
+    "A-0299.17"
+  ],
+  "disposition": "Sample keys reviewed: A-0299.02, A-0299.05, A-0299.17, A-0299.32. 忙活 mánghuo (A-0299.02): the reading with neutral-tone 活 and the gloss are correct, and the example 她在廚房裡【忙活】了一整天 has a clean boundary. 手紧/手緊 shǒujǐn (A-0299.05): \"short of money\" and \"tight-fisted; stingy\" are distinct, attested senses, and each example shows its sense. The first example is slightly redundant with 手头 but still valid. 冒险/冒險 màoxiǎn (A-0299.32): the reading, gloss and example 他不愿意【冒险】投资 are all correct, and it still passes as before. 羅/罗 luó (A-0299.17): the prior failures are fixed. The bound-fragment sense from 星羅棋布 is gone, and the gauze sense now uses 輕【羅】, a literary context where 羅 reads as gauze. The sieving sense is a real verb use (羅麵), and the example 把麵粉用細篩子【羅】一遍 fits it and the reading luó. The forms 羅/罗 are correct for both senses. Omitting the surname and \"net\" uses is peripheral.",
+  "status": "accept"
+}
