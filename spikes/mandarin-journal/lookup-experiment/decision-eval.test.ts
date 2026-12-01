@@ -5,7 +5,7 @@ import { join } from 'node:path';
 import test from 'node:test';
 import { decisionCases } from './decision-cases.ts';
 import { decisionQuestion, questionTypes } from './decision-questions.ts';
-import { jointMetrics, questionMetrics } from './decision-metrics.ts';
+import { jointMetrics, questionMetrics, selectorRoutes } from './decision-metrics.ts';
 import { exportDecisions, type ReplayDecision } from './export-decisions.ts';
 
 test('replay maps binary and choice probabilities back to catalog IDs, keeps all repeats and omits provider traces', t => {
@@ -58,4 +58,19 @@ test('fast-path coverage needs positive decisions on the same lookup and repeat,
   assert.equal(jointMetrics(rows, null).hits, 2);
   const unit = questionMetrics(rows.filter(r => r.question === 'unit'), .95);
   assert.deepEqual(unit, {total: 5, correct: 3, accepted: 2, hits: 2, p50: 100, p90: 100, unpriced: 5, cost: null});
+});
+
+test('a one-call selector gets route credit for deferring on a missing sense or showing the correct card', () => {
+  const trial = (gold: string, prediction: string | null, confidence: number | null): ReplayDecision => ({
+    caseId: 'menu', model: 'example', repeat: 1, question: 'sense', prediction, gold,
+    confidence, probabilities: null, latencyMs: 10, costUsd: null,
+    ...(prediction === null ? { error: 'unavailable' } : {}),
+  });
+  const rows = [
+    trial('none', 'none', .8), trial('none', 'a', .89), trial('none', 'a', .90), trial('none', null, null),
+    trial('b', 'b', .90), trial('b', 'a', .95), trial('b', 'none', .99), trial('b', 'b', .89),
+  ];
+  assert.deepEqual(selectorRoutes(rows, .9), {
+    rawNoneOnMiss: 1, correctDeferrals: 2, wrongOnMiss: 1, rightCards: 1, wrongOnFit: 1, intended: 3, total: 8,
+  });
 });

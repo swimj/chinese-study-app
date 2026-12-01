@@ -2,7 +2,8 @@ import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { createLookupService } from '../reader-lookup-service.ts';
-import { decisionCases, type DecisionCase } from './decision-cases.ts';
+import { decisionCases, missingSenseCases, type DecisionCase } from './decision-cases.ts';
+import { decisionQuestion } from './decision-questions.ts';
 import { senseCases } from './sense-cases.ts';
 
 function decisionCase(id: string): DecisionCase {
@@ -16,8 +17,9 @@ function form({ occurrence }: DecisionCase) {
 }
 
 test('decision cases name exact occurrences and supply references the selector can return', () => {
-  assert.equal(new Set(decisionCases.map(item => item.id)).size, decisionCases.length);
-  for (const item of decisionCases) {
+  const fixtures = [...decisionCases, ...missingSenseCases];
+  assert.equal(new Set(fixtures.map(item => item.id)).size, fixtures.length);
+  for (const item of fixtures) {
     const { text, start, end } = item.occurrence;
     assert.ok(Number.isInteger(start) && Number.isInteger(end), item.id);
     assert.ok(start >= 0 && start < end && end <= text.length, item.id);
@@ -29,6 +31,26 @@ test('decision cases name exact occurrences and supply references the selector c
     assert.ok(item.expectedSenseId === null || ids.has(item.expectedSenseId), item.id);
     assert.ok(item.candidates.every(sense => sense.pinyin.trim() && sense.label.trim()), item.id);
     assert.ok(item.senseRationale.trim() && item.unitRationale.trim(), item.id);
+  }
+});
+
+test('missing-sense pairs restore only the needed option on the same unambiguous unit', () => {
+  const missing = missingSenseCases.filter(c => c.id.endsWith('-missing'));
+  assert.equal(missing.length, 4);
+  assert.equal(missingSenseCases.length, 2 * missing.length);
+  for (const cut of missing) {
+    const control = missingSenseCases.find(c => c.id === cut.id.replace(/-missing$/, '-restored'));
+    assert.ok(control?.expectedSenseId, cut.id);
+    assert.ok(cut.expectedUnit);
+    assert.deepEqual(decisionQuestion(cut, 'unit'), decisionQuestion(control, 'unit'));
+    assert.ok(cut.candidates.length >= 2);
+    assert.deepEqual(cut.candidates, control.candidates.filter(s => s.senseId !== control.expectedSenseId));
+    const a = decisionQuestion(cut, 'sense'), b = decisionQuestion(control, 'sense');
+    assert.equal(a.question, b.question);
+    assert.deepEqual(a.state, b.state);
+    assert.equal(a.gold, 'none');
+    assert.equal(b.gold, control.expectedSenseId);
+    assert.ok([a, b].every(q => q.options.at(-1)?.label === 'None fits'));
   }
 });
 

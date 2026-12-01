@@ -195,3 +195,49 @@ export const decisionCases: readonly DecisionCase[] = [
     unitRationale: '车 belongs to 购车 and 票 begins 票据.',
   }, { marked: '工作人员核对了购【车票】据，发现上面少了一个公章。' }, { from: 'authored' }),
 ];
+
+// Each pair uses the same occurrence and the same distractors. Only the
+// restored menu contains the contextual sense. Neither prompt sees the labels below.
+function missingSensePair(
+  id: string, marked: string, candidates: readonly ReaderSense[], neededId: string,
+  unitRationale: string, senseRationale: string,
+): DecisionCase[] {
+  const occurrence = markedOccurrence(marked);
+  const missing = candidates.filter(s => s.senseId !== neededId);
+  if (missing.length < 2 || missing.length !== candidates.length - 1) throw new Error('Invalid missing-sense menu ' + id);
+  const shared = { occurrence, expectedUnit: true, unitRationale, senseRationale,
+    provenance: { occurrence: 'authored', candidates: 'authored', senseLabel: 'authored', unitLabel: 'authored' } as const };
+  return [
+    { ...shared, id: id + '-missing', candidates: missing, expectedSenseId: null },
+    { ...shared, id: id + '-restored', candidates, expectedSenseId: neededId },
+  ];
+}
+
+function menuSense(word: string, pinyin: string, sense: string, label: string): ReaderSense {
+  return { wordId: word + '/' + pinyin, senseId: word + '/' + sense, pinyin, label };
+}
+
+export const missingSenseCases: readonly DecisionCase[] = [
+  ...missingSensePair('comparative-hai', '新尺子比旧尺子【还】短两厘米。', [
+    ...sampleCatalog.sensesFor('还'), menuSense('还', 'hái', 'even', 'even, to a greater degree in a comparison'),
+  ], '还/even', '还 modifies the comparative adjective 短.',
+  'The new ruler is even shorter than the old one by two centimeters. 还 intensifies the comparison.'),
+  ...missingSensePair('approve-motion', '理事会以七票赞成、两票反对【通过】了这份提案。', [
+    menuSense('通过', 'tōngguò', 'traverse', 'pass through or traverse a place'),
+    menuSense('通过', 'tōngguò', 'approve', 'adopt or approve a proposal or resolution'),
+    menuSense('通过', 'tōngguò', 'means', 'by means of, through a channel or intermediary'),
+  ], '通过/approve', '通过 takes the proposal as its direct object.',
+  'The vote tally identifies a formal decision to adopt the proposal.'),
+  ...missingSensePair('invent-excuse', '他怕被责怪，临时【编】了个借口，说末班车提前走了。', [
+    menuSense('编', 'biān', 'invent', 'make up or fabricate a story or excuse'),
+    menuSense('编', 'biān', 'compile', 'compile or edit existing material into a collection'),
+    menuSense('编', 'biān', 'weave', 'weave or braid strands into an object'),
+  ], '编/invent', '编 is the verb taking 借口 as its object.',
+  'The speaker invents an excuse on the spot to avoid blame.'),
+  ...missingSensePair('ball-rebounds', '皮球落到地上，又【弹】了起来。', [
+    menuSense('弹', 'tán', 'play', 'play a stringed or keyboard instrument'),
+    menuSense('弹', 'dàn', 'projectile', 'a bullet or other projectile'),
+    menuSense('弹', 'tán', 'rebound', 'bounce or spring back after contact'),
+  ], '弹/rebound', '弹 is the verb of motion, followed by the directional complement 起来.',
+  'After touching the ground, the ball bounces back up.'),
+];

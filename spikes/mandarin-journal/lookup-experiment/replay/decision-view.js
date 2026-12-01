@@ -1,22 +1,24 @@
 (() => {
-  if (!new URLSearchParams(location.search).has('decisions')) return;
+  const panel = new URLSearchParams(location.search).get('decisions');
+  if (panel === null) return;
+  const missingSenses = panel === 'missing-senses';
 
   const get = id => document.getElementById(id);
   get('answer-replay').hidden = true;
   get('decision-replay').hidden = false;
-  get('decision-mode').setAttribute('aria-current', 'page');
-  document.querySelector('h1').textContent = document.title = 'Reader lookup decision eval';
+  get(missingSenses ? 'missing-mode' : 'decision-mode').setAttribute('aria-current', 'page');
+  document.querySelector('h1').textContent = document.title = missingSenses ? 'Missing-sense menus' : 'Reader lookup decision eval';
 
   // Only the decision view needs the export. A classic script also works from file://.
   const dataScript = document.createElement('script');
-  dataScript.src = 'decisions.js';
+  dataScript.src = missingSenses ? 'missing-senses.js' : 'decisions.js';
   dataScript.onload = () => {
     const data = window.DECISION_EVAL;
     if (!data) showMessage('Decision results are unavailable. Check the replay export.');
     else if (!data.cases.length) showMessage('The replay export contains no decision cases.');
     else renderDecisionReplay(data);
   };
-  dataScript.onerror = () => showMessage('Decision results are unavailable. Generate replay/decisions.js to load them here.');
+  dataScript.onerror = () => showMessage('Decision results are unavailable. Check the replay export.');
   document.head.append(dataScript);
 
   function showMessage(message) {
@@ -70,6 +72,7 @@
     const threshold = get('decision-threshold');
     const passage = get('decision-case');
     const model = get('decision-model');
+    if (missingSenses) question.value = 'sense';
 
     threshold.add(new Option('No cutoff', ''));
     for (const cutoff of thresholds) threshold.add(new Option(formatProbability(cutoff), cutoff));
@@ -111,11 +114,13 @@
 
     function renderSummary() {
       const acceptLabel = question.value === 'unit' ? 'a Yes prediction' : 'a catalog sense prediction';
+      const senseOnly = missingSenses && question.value === 'sense';
       get('decision-metrics').textContent =
         'Coverage is the share of all trials with ' + acceptLabel + ' that meets the cutoff. ' +
         'Precision is the share of accepted trials that were correct. ' +
         'Numeric cutoffs require a confidence score. Accuracy and time include all trials. ' +
-        'The fast path requires a Yes and a catalog sense at the cutoff for the same passage and repeat.';
+        (senseOnly ? 'The intended route defers when the sense is missing and shows the correct card when it is restored.' :
+          'The fast path requires a Yes and a catalog sense at the cutoff for the same passage and repeat.');
       const cards = [];
       for (const name of models) {
         const modelTrials = rows.filter(row => row.model === name);
@@ -142,7 +147,12 @@
             ? cost + ' (' + priced.length + '/' + trials.length + ' priced)' : cost),
           fact('Errors', trials.filter(row => row.error).length),
         );
-        card.append(element('h3', name), outcomes, fastPathOutcomes(unitTrials, senseTrials));
+        card.append(element('h3', name), outcomes);
+        if (senseOnly) {
+          const correctCards = accepted.filter(isCorrect).length;
+          const deferrals = trials.filter(row => !row.error && row.gold === 'none' && !accepts(row)).length;
+          outcomes.append(fact('Intended route with selector alone', available ? formatRatio(correctCards + deferrals, trials.length) : 'Unavailable'));
+        } else card.append(fastPathOutcomes(unitTrials, senseTrials));
         cards.push(card);
       }
       if (!cards.length) cards.push(element('li', 'No trials for this question.'));

@@ -1,15 +1,16 @@
 import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
-import { decisionCases } from './decision-cases.ts';
+import { decisionPanelArgs } from './decision-panels.ts';
 import { decisionArms, type DecisionArm, runDecision } from './decision-provider.ts';
 import { decisionQuestion, questionTypes } from './decision-questions.ts';
 
-const [arm, destination, count = '5', ...extra] = process.argv.slice(2);
+const { fixtures, positionals } = decisionPanelArgs(process.argv.slice(2));
+const [arm, destination, count = '5', ...extra] = positionals;
 const repeats = Number(count);
 if (!arm || !Object.hasOwn(decisionArms, arm) || !destination || !Number.isSafeInteger(repeats) ||
     repeats < 5 || extra.length) {
-  throw new Error(`Usage: decision-run.ts ARM NEW_OUTPUT.jsonl [REPEATS>=5]\nArms: ${Object.keys(decisionArms).join(', ')}`);
+  throw new Error(`Usage: decision-run.ts [--panel original|missing-senses] ARM NEW_OUTPUT.jsonl [REPEATS>=5]\nArms: ${Object.keys(decisionArms).join(', ')}`);
 }
 if (!process.env.OPENROUTER_API_KEY) throw new Error('Missing OPENROUTER_API_KEY');
 const model = arm as DecisionArm;
@@ -24,7 +25,7 @@ try {
   // Cycle through the entire panel before repeating an occurrence. Always test
   // sense, including after unit=no, so each question has an independent denominator.
   for (let repeat = 1; repeat <= repeats; repeat++) {
-    for (const fixture of decisionCases) {
+    for (const fixture of fixtures) {
       for (const question of questionTypes) {
         const input = decisionQuestion(fixture, question);
         const waitMs = nextStart - performance.now();
@@ -44,7 +45,7 @@ try {
         }
       }
     }
-    console.log(`${arm}: completed pass ${repeat}/${repeats} (${decisionCases.length} paired lookups)`);
+    console.log(`${arm}: completed pass ${repeat}/${repeats} (${fixtures.length} paired lookups)`);
   }
 } finally {
   closeSync(out);

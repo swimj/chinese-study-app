@@ -267,3 +267,70 @@ Each JSONL row includes the exact request body and response, model, start time, 
 At .80, v1.2 covered 59.3% but displayed the wrong card on five of 80 accepts, all 报刊 inside 报刊亭. At .95 it lost one more eligible fixture. Jev offered the shortest median at its clean point (247 ms, 32.6% coverage). D1-ultra at .80 was close to v1.2 (339 ms, 45.2% coverage). Sol low got 80/80 displayed cards right at 59.3% coverage and a 2.73 s median.
 
 The shared cutoff worked partly because the two checks made different mistakes. On the first 还 in 还没还, v1.2 chose “return” at .941. Its .739 unit score would have sent that occurrence to the fallback even though the span itself was valid. The 27 occurrences were used to select the operating point. A held-out Mandarin panel with new compounds, repeated spellings and missing singleton senses would test whether the observed precision carries over to the reader.
+
+## 2026-11-30 · When the right sense is missing from a menu
+
+Can the selector alone recognize an incomplete catalog menu? On the original 27 lookups, a single call to d1-ultra at ≥.90 displayed 75 correct cards, displayed zero wrong cards and correctly deferred 50 times. That is 125/135 intended routes (92.6%) across five passes. The multi-sense menus in that run covered broken boundaries and an unresolved reading. Four new passages test a different reason to defer.
+
+Each highlighted span is an intact word with a clear meaning. In the **missing** version we offer two or three genuine senses of the word plus “None fits.” In the **restored** version we insert the appropriate sense and keep the sentence and other definitions identical. All eight labels are new editorial judgments for review. The distractors for 还 come from the frozen catalog. The other menus were written for this experiment.
+
+| Passage | Meaning withheld, then restored | Choices still available when withheld |
+| --- | --- | --- |
+| 新尺子比旧尺子**还**短两厘米。 | even, intensifying a comparison | return an object, still continuing, also |
+| 理事会以七票赞成、两票反对**通过**了这份提案。 | adopt a proposal by vote | traverse a place, by means of a channel |
+| 他怕被责怪，临时**编**了个借口，说末班车提前走了。 | fabricate an excuse | compile or edit existing material, weave strands |
+| 皮球落到地上，又**弹**了起来。 | bounce back up | play an instrument, a bullet or projectile |
+
+Each model saw each menu five times. The single-call policy shows a card when a named sense wins and meets .90, the cutoff carried forward from the original panel. Chat baselines use their returned choice directly. An intended route is either a deferral on a missing menu or the correct card on a restored menu. A request error counts in the denominator and earns no credit. “Explicit none” counts raw selections before applying a cutoff. The separate unit question sees identical inputs across each pair.
+
+| Selector | Explicit none on missing /20 | Wrong cards shown on missing /20 | Right cards shown on restored /20 | Intended routes /40 | Selector p50 / p90 ms |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| d1-ultra | 20 | 0 | 20 | 40 | 194 / 230 |
+| d1.2 | 15 | 0 | 15 | 35 | 174 / 243 |
+| Jev | 15 | 0 | 15 | 35 | 138 / 165 |
+| DReX-Max | 15 | 0 | 19 | 39 | 398 / 682 |
+| Perplexity v1.2 | 15 | 0 | 15 | 35 | 203 / 365 |
+| Perplexity v1.3 free | 15 | 0 | 15 | 35 | 211 / 222 |
+| Luna low | 19 | 0 | 20 | 39 | 886 / 1906 |
+| Sol low | 20 | 0 | 20 | 40 | 1453 / 1772 |
+| Flash Lite minimal | 15 | 5 | 20 | 35 | 887 / 1680 |
+
+**The disagreement was about 还.** All completed selectors rejected the incomplete menus for 通过, 编 and 弹. In the ruler comparison the catalog's “still” means continuation over time. Here 还 intensifies the difference in length. D1-ultra explicitly chose “None fits” in all five incomplete comparisons (.561–.745), then chose “even” in all five restored comparisons (.923–.975). The cutoff applies only when showing a card, so every “None fits” defers. Flash Lite picked “still” all five times and exposed no score to filter on. DReX also picked “still” (.883) and moved to “even” (.987) on restoration. Jev, d1.2 and both Perplexity arms kept both choices below .90, withholding five good cards along with the five bad ones. Luna had one failed call on the incomplete 还 menu. DReX had one HTTP 521 on the restored 弹 menu.
+
+**For the single-call fast path, pilot d1-ultra at ≥.90.** Use the binary fit question for a singleton and the selector with “None fits” for a menu. It served 75/135 lookups (55.6%) on the original fixtures and 20/40 on this deliberately half-missing panel, all with the correct card. Its selector took 194 ms p50 and 230 ms p90 on the new panel. Adding a .90 unit requirement here kept only the five restored 通过 cards and withheld 15 correct cards for 还, 编 and 弹, with zero wrong cards prevented. Four distinct passages establish that the selector can handle a missing sense and recover when it is supplied. They cannot establish a reader traffic rate or Mandarin-wide calibration.
+
+<details>
+<summary>Both questions at every measured cutoff, with latency and total reported cost</summary>
+
+Each threshold cell gives precision / coverage in percent. A missing price is identified separately. Latency is across all 40 attempts for that model and question. Chat rows have a single unscored operating point.
+
+| Arm | Question | Raw accuracy | No cutoff | .80 | .90 | .95 | .99 | p50 / p90 ms | Total USD |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| d1-ultra | unit | 39/40 | 100.0 / 97.5 | 100.0 / 52.5 | 100.0 / 25.0 | 100.0 / 7.5 | — / 0.0 | 180 / 225 | 0.000273 |
+| d1-ultra | sense | 40/40 | 100.0 / 50.0 | 100.0 / 50.0 | 100.0 / 50.0 | 100.0 / 37.5 | 100.0 / 12.5 | 194 / 230 | 0.000411 |
+| d1.2 | unit | 38/40 | 100.0 / 95.0 | 100.0 / 67.5 | 100.0 / 50.0 | 100.0 / 50.0 | — / 0.0 | 187 / 238 | 0.000130 |
+| d1.2 | sense | 35/40 | 80.0 / 62.5 | 100.0 / 42.5 | 100.0 / 37.5 | 100.0 / 37.5 | — / 0.0 | 174 / 243 | 0.000196 |
+| drex-max | unit | 40/40 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 75.0 | 100.0 / 75.0 | 100.0 / 25.0 | 377 / 616 | 0.000491 |
+| drex-max | sense | 34/40 | 79.2 / 60.0 | 79.2 / 60.0 | 100.0 / 47.5 | 100.0 / 47.5 | 100.0 / 35.0 | 398 / 682 | 0.000679 + 1 unpriced |
+| flash-lite-minimal | unit | 40/40 | 100.0 / 100.0 | — | — | — | — | 864 / 1024 | 0.003238 |
+| flash-lite-minimal | sense | 35/40 | 80.0 / 62.5 | — | — | — | — | 887 / 1680 | 0.004135 |
+| jev | unit | 40/40 | 100.0 / 100.0 | — / 0.0 | — / 0.0 | — / 0.0 | — / 0.0 | 139 / 163 | 0.000711 |
+| jev | sense | 35/40 | 80.0 / 62.5 | 100.0 / 37.5 | 100.0 / 37.5 | 100.0 / 35.0 | 100.0 / 2.5 | 138 / 165 | 0.000897 |
+| luna-low | unit | 28/40 | 100.0 / 70.0 | — | — | — | — | 697 / 1592 | 0.001193 |
+| luna-low | sense | 39/40 | 100.0 / 50.0 | — | — | — | — | 886 / 1906 | 0.002205 |
+| pplx-decider-v1.2 | unit | 40/40 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 25.0 | 206 / 484 | 0.000161 |
+| pplx-decider-v1.2 | sense | 35/40 | 80.0 / 62.5 | 100.0 / 37.5 | 100.0 / 37.5 | 100.0 / 37.5 | 100.0 / 37.5 | 203 / 365 | 0.000230 |
+| pplx-decider-v1.3-free | unit | 40/40 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 100.0 | 100.0 / 25.0 | 213 / 232 | 0.000000 |
+| pplx-decider-v1.3-free | sense | 35/40 | 80.0 / 62.5 | 100.0 / 50.0 | 100.0 / 37.5 | 100.0 / 37.5 | 100.0 / 37.5 | 211 / 222 | 0.000000 |
+| sol-low | unit | 40/40 | 100.0 / 100.0 | — | — | — | — | 1519 / 1910 | 0.020640 |
+| sol-low | sense | 40/40 | 100.0 / 50.0 | — | — | — | — | 1453 / 1772 | 0.026890 |
+
+</details>
+
+Open the offline replay and choose **Missing-sense menus** to inspect the eight menus and the per-option probabilities on each repeat. From the journal directory, these commands run an arm, export all completed arms, and reproduce the route counts. Use a fresh JSONL destination per run.
+
+```sh
+node --env-file=/path/to/keys.env lookup-experiment/decision-run.ts --panel missing-senses d1-ultra .local/missing-senses/d1-ultra.jsonl
+node lookup-experiment/export-decisions.ts --panel missing-senses lookup-experiment/replay/missing-senses.js .local/missing-senses/*.jsonl
+node lookup-experiment/decision-metrics.ts --panel missing-senses .local/missing-senses/*.jsonl
+```

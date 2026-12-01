@@ -1,3 +1,4 @@
+import { decisionPanelArgs } from './decision-panels.ts';
 import { exportDecisions, thresholds, type ReplayDecision } from './export-decisions.ts';
 
 function quantile(values: number[], p: number) {
@@ -25,6 +26,27 @@ export function questionMetrics(rows: ReplayDecision[], threshold: number | null
     cost: priced.length ? priced.reduce((sum, r) => sum + r.costUsd!, 0) : null };
 }
 
+// A catalog miss is a successful route when the selector defers. Count request
+// errors separately so a failed call earns no credit for a linguistic decision.
+export function selectorRoutes(senseRows: ReplayDecision[], cutoff: number | null) {
+  let rawNoneOnMiss = 0, correctDeferrals = 0, wrongOnMiss = 0, rightCards = 0, wrongOnFit = 0;
+  for (const row of senseRows) {
+    if (row.question !== 'sense') throw new Error('Expected only sense decisions');
+    if (row.error) continue;
+    const shown = positive(row, cutoff);
+    if (row.gold === 'none') {
+      if (row.prediction === 'none') rawNoneOnMiss++;
+      if (shown) wrongOnMiss++;
+      else correctDeferrals++;
+    } else if (shown) {
+      if (row.prediction === row.gold) rightCards++;
+      else wrongOnFit++;
+    }
+  }
+  return { rawNoneOnMiss, correctDeferrals, wrongOnMiss, rightCards, wrongOnFit,
+    intended: correctDeferrals + rightCards, total: senseRows.length };
+}
+
 export function jointMetrics(rows: ReplayDecision[], threshold: number | null) {
   const units = rows.filter(r => r.question === 'unit');
   const senseByKey = new Map(rows.filter(r => r.question === 'sense').map(r => [[r.caseId, r.repeat].join('/'), r]));
@@ -43,9 +65,9 @@ export function jointMetrics(rows: ReplayDecision[], threshold: number | null) {
 }
 
 if (import.meta.main) {
-  const paths = process.argv.slice(2);
-  if (!paths.length) throw new Error('Usage: decision-metrics.ts ARM.jsonl [ARM.jsonl ...]');
-  const { rows } = exportDecisions(paths);
+  const { fixtures, positionals: paths } = decisionPanelArgs(process.argv.slice(2));
+  if (!paths.length) throw new Error('Usage: decision-metrics.ts [--panel original|missing-senses] ARM.jsonl [ARM.jsonl ...]');
+  const { rows } = exportDecisions(paths, fixtures);
   const models = [...new Set(rows.map(r => r.model))];
   for (const model of models) {
     const panel = rows.filter(r => r.model === model);
@@ -60,6 +82,17 @@ if (import.meta.main) {
       const cost = (m.cost?.toFixed(6) ?? 'unknown') + (m.cost !== null && m.unpriced ? ` + ${m.unpriced} unpriced` : '');
       console.log('|', [model, question, m.correct + '/' + m.total, ...points,
         m.p50 + ' / ' + m.p90, cost].join(' | '), '|');
+    }
+  }
+  console.log('\nSelector alone (intended route = correct card or correct deferral)');
+  console.log('Arm | cutoff | explicit none on miss | correct deferrals | wrong on miss | correct cards | wrong on fit | intended / trials');
+  for (const model of models) {
+    const senses = rows.filter(r => r.model === model && r.question === 'sense');
+    const cutoffs = senses.some(r => r.confidence !== null) ? [null, ...thresholds] : [null];
+    for (const cutoff of cutoffs) {
+      const r = selectorRoutes(senses, cutoff);
+      console.log([model, cutoff ?? 'all', r.rawNoneOnMiss, r.correctDeferrals, r.wrongOnMiss,
+        r.rightCards, r.wrongOnFit, r.intended + '/' + r.total].join(' | '));
     }
   }
   console.log('\nJoint catalog acceptance (precision / coverage; accepted-lookups p50 / p90 ms)');
