@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0521",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0a2696b3482ea17afa33598690fc3322ea72700d75b10a8abdcb1bdd9863bfbe",
+  "compactSha256": "5c8ce93cb5672a3883dd317449df87da22fae73097e8e03f5177c70ac42349df",
+  "outputSha256": "b2749d132243ef90360646381fec081f67442ccfe500df8883b06f4a844f58dd",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:35:59.206Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:37:01.294Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "宪制",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "紅顏",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "譴",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "滿盤",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "灤南",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "胡說八道",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "兰郑长成品油管道",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "猬",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Reviewed the random and risk samples and prior failures. Both sleep/nap revisions preserve the open verb-object boundary. Other sampled distinctions meet the gate.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "id": "batch-0062",
+  "attempt": 2,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:43:53.317Z",
+  "inputSha256": "64f9e154c745ae83548a605ac4913a287aefed53739af48570a907577a3321f9",
+  "outputSha256": "bc813182216725dc087a214db453964bbdb58ab0a8865778839e379b3598b605",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 43,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:44:03.104Z",
+  "sampleKeys": [
+    "G08616bb3c920d26c35dd1940",
+    "G087264d95d54322328e4a4f0",
+    "G0883f5d0c8ce882fe5f7f329"
+  ],
+  "disposition": "Verified the corrected simplified 什么鬼 example, plus the hang-tag and relaxing/loosening senses in the retry sample.",
+  "status": "cache"
+}

@@ -10,14 +10,17 @@
       "name": "lex_east",
       "model": "gpt-6.2-sol",
       "reasoning": "low",
-      "ranges": [[1,24],[49,120],[193,304],[417,528],[641,704]]
+      "ranges": [[1,24],[49,120],[193,304],[417,528],[641,704],[747,769]]
     },
     {
       "name": "lex_west",
       "model": "gpt-6.2-sol",
       "reasoning": "low",
-      "ranges": [[25,48],[121,192],[305,416],[529,640],[705,769]]
+      "ranges": [[25,48],[121,192],[305,416],[529,640],[705,746]]
     }
+  ],
+  "dispatchChanges": [
+    {"at":"2026-12-01T19:39:00Z","untouchedRange":[747,769],"from":"lex_west","to":"lex_east","reason":"Balance the final two author queues after 0651 and 0612, before any affected submission."}
   ],
   "workerSessionChanges": [
     {"role":"lex_east","fromUTC":"2026-12-01T19:24:00.000Z","session":"lex_east_relief","firstUnwrittenShard":452,"reason":"The initial author ended its turn with assigned work outstanding."}

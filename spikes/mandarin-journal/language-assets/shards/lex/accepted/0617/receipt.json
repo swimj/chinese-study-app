@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0617",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "2b5937797eefd8f412384c540bb21830d0982afbcf94b9acfcdb00dc197df6a8",
+  "compactSha256": "c505a7cc60cffd8ad7c0af3580d9f246cc1a06e3f6af3a2df1f052443c08c9dc",
+  "outputSha256": "260fb226e6e0fc235123c74dc6757f50a18b193cb20a7f9e81f44134712b3de5",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:39:40.780Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:40:39.846Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "絞股藍",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "潛水",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "思乡",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "髍",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "偃旗息鼓",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "黄帝族",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "统一社会信用代码",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "符板",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Sampled units and exclusions preserve ordinary lookup boundaries. Disagreements about less common names, variants, and sayings do not warrant revisions.",
+  "status": "accept"
+}

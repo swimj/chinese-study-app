@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0616",
+  "attempt": 1,
+  "agent": "lex_west",
+  "authorSession": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "809db7562f89ce8dd19be0ca5bf71514edc91066ce8987a8bc12f365b9a8323b",
+  "compactSha256": "39e1ca95a6581f17ad8fa00c215bd7e0b0ae25c0fb5cfc78b6cc0844fc9f679f",
+  "outputSha256": "6ff2f9091169a53004be2dcd33a21ff3f748a0b385a1fd21b8861f8acfbbfac1",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:39:32.446Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:40:39.783Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_east_relief",
+  "sample": [
+    {
+      "form": "杜梨",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "僥倖心理",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "一切如舊",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "腰窝",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "海軍",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "隘谷",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "瞎猫碰上死耗子",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "这几天",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Sampled units and exclusions preserve ordinary lookup boundaries. Disagreements about less common names, variants, and sayings do not warrant revisions.",
+  "status": "accept"
+}

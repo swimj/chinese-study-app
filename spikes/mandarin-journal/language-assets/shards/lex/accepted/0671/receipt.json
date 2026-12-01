@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0671",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "fdd87744a258cbea55017b59dc0ed2e01873003de5755553453881de74cf23fd",
+  "compactSha256": "817756d89384187b01b10f883bb94628e6b03095d6de585139930c365597f4c3",
+  "outputSha256": "f788cf2fa26f812937a1bcd001de8c1dabd6ce26bdb30d25ff94a8e8749ebb14",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:41:51.796Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:42:45.107Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "元資料",
+      "band": "B",
+      "priority": "low",
+      "reasonCode": "general"
+    },
+    {
+      "form": "气咻咻",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "沙䳭",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "孙女婿",
+      "band": "A",
+      "priority": "low",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "柠",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    },
+    {
+      "form": "防禦性",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "大鱗大馬哈魚",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "奬",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "Checked every random and risk sample and the prior 坐電梯 failure. No material boundary or omission warrants another read.",
+  "status": "accept"
+}

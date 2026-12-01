@@ -1,0 +1,24 @@
+{
+  "id": "batch-0056",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:39:26.032Z",
+  "inputSha256": "3138067c9f738d515a456800ebb5052f22d65c2b62337a6b59bf52ee93de71dc",
+  "outputSha256": "93a5529dec0ec955c53812ea9fc6cf48a974f905a4ba79b986df43dcfa25348d",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 41,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:39:36.877Z",
+  "sampleKeys": [
+    "G059160e02a1128ca94e16d3d",
+    "G05a5bf686dffe51b49771e5f"
+  ],
+  "disposition": "Verified figurative 捧臭腳 and the distinct conventional and classical readings of 亡, including its use for 無.",
+  "status": "cache"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "batch-0059",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:41:28.410Z",
+  "inputSha256": "79c6343ac830e6ca5fd9c12981e73513ba96f7f6bbe8b9cb60189a313d49d5f5",
+  "outputSha256": "6a88bc0cbb3ade7ebfb6a8bf38e632d334d19e80599ea3ef162f5e4881bf1218",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 37,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:41:41.247Z",
+  "sampleKeys": [
+    "G0719c17aac83d980c686765d",
+    "G06e4ea6a80615443bdd856cd"
+  ],
+  "disposition": "Checked the two conventional figurative uses of 硬骨头 and independent readings of 鱼.",
+  "status": "cache"
+}

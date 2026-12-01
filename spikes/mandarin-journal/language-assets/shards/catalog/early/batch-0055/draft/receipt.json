@@ -1,0 +1,24 @@
+{
+  "id": "batch-0055",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:38:33.770Z",
+  "inputSha256": "21b2804ba3b50c1a5cce213044da78e90db40671aafd20d36aaa84e52b57a14e",
+  "outputSha256": "4a062ce91c6355ed24ca8d64c5bb3e465c7d7850111b5c34efe0abc81ada1505",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 46,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:38:57.828Z",
+  "sampleKeys": [
+    "G05651556fc3ff02d5234c21b",
+    "G052b7a6cc81f32425ebebfb9"
+  ],
+  "disposition": "Verified 兽医 and the common neutral-tone and literal tool readings of 规矩.",
+  "status": "cache"
+}

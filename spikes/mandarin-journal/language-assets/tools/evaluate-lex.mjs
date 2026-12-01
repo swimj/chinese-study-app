@@ -98,7 +98,7 @@ function testControls(dict) {
 }
 const baseAnswers = taps.map(tap => answer(baseline,tap));
 const base = summarize(baseAnswers);
-const hashes={raw:sha(textOf('raw.tsv')),gold:sha(textOf('segmented.txt')),sourceDescriptions:sha(textOf('batches.json')),
+const hashes={matcher:sha(read('../reader-dictionary.ts')),scorer:sha(read('tools/evaluate-lex.mjs')),raw:sha(textOf('raw.tsv')),gold:sha(textOf('segmented.txt')),sourceDescriptions:sha(textOf('batches.json')),
   dictionary:sha(read('../lookup-experiment/reader-dictionary.sample.u8')),seed:sha(read('../lookup-experiment/sense-catalog.sample.json'))};
 if (process.argv[2]==='--baseline') {
   console.log(JSON.stringify({input:hashes,counts:base.all,controls:testControls(baseline)},null,2));
@@ -108,7 +108,8 @@ if (process.argv[2]==='--baseline') {
   const manifest=JSON.parse(manifestText);
   const sample=read(candidateRoot+'band-sample.jsonl');
   assert.equal(sha(sample),manifest.sampleSha256);
-  const dispositions=JSON.parse(read(candidateRoot+'band-review.json'));
+  const reviewText=read(candidateRoot+'band-review.json');
+  const dispositions=JSON.parse(reviewText);
   assert.equal(dispositions.sampleSha256,manifest.sampleSha256);
   assert.equal(dispositions.candidateManifestSha256,sha(manifestText));
   const sampled=jsonl(sample);
@@ -152,7 +153,7 @@ if (process.argv[2]==='--baseline') {
   }
   const body=cases.map(r=>JSON.stringify(r)+'\n').join('');
   writeFileSync(join(dir,'new-wrong-taps.jsonl'),body);
-  const report={schema:1,ceiling,hashes,reviewedShards:manifest.reviewedShards,baseline:base,arms,
+  const report={schema:1,ceiling,hashes,candidateManifestSha256:sha(manifestText),bandReviewSha256:sha(reviewText),reviewedShards:manifest.reviewedShards,baseline:base,arms,
     newlyWrongTapsSha256:sha(body),selectedCut:selected?.cut ?? null};
   writeFileSync(join(dir,'boundaries.json'),JSON.stringify(report,null,2)+'\n');
   console.log('Baseline',base.all,'cuts',arms.map(r=>[r.cut,r.changedExact,r.changed,r.pass]),'selected',report.selectedCut);

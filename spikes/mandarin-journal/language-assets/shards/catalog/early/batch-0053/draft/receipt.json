@@ -1,0 +1,24 @@
+{
+  "id": "batch-0053",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:37:05.484Z",
+  "inputSha256": "0a631b29998ce365c387b83ca1f7b4081ff8ca6a3111f42a6949e4fb80348815",
+  "outputSha256": "9b32883e853f61c702ce7a55d74fa05d3f3a9275041ec8b51a735e47ade52e9f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 51,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:37:27.377Z",
+  "sampleKeys": [
+    "G049e5ae375e82da7fe5df6d6",
+    "G0477b1cdbfa24e9dc49468e4"
+  ],
+  "disposition": "Reviewed 恶狠狠 and the distinct āi and ái readings of 挨, including sequencing, adjacency and endurance.",
+  "status": "cache"
+}

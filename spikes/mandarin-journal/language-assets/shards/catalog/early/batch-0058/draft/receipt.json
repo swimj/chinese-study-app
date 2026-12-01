@@ -1,0 +1,24 @@
+{
+  "id": "batch-0058",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:40:50.406Z",
+  "inputSha256": "a5961616fbaefb8fdf62211b1761ad669732b1c4f639244188ec461b2e89fbb7",
+  "outputSha256": "34cbfb0ed52a820e5e63af784a0b057d5df9e590def075ec382dc2d4319099a9",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 44,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:41:41.180Z",
+  "sampleKeys": [
+    "G0690883c18b2dadd48df9ffb",
+    "G06847fb60bb8c379918d488d"
+  ],
+  "disposition": "Verified the math term 絕對值 and directional, cultural and surname readings of 東方.",
+  "status": "cache"
+}
