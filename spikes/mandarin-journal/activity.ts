@@ -1,6 +1,8 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
+import { lookupBreakdown, lookupLatencyReport, lookupSample, type LookupTimingEvidence } from './lookup-latency.ts';
+import { readProviderMetadata } from './provider-metadata.ts';
 import { meterUsage } from './activity-pricing.ts';
 
 type Kind = 'action' | 'job' | 'run' | 'model' | 'tool';
@@ -9,17 +11,16 @@ type Phase = 'foreground' | 'background';
 type Meta = { dependsOn?: string[]; provider?: string; model?: string; reference?: string };
 export interface ActivitySpan {
   readonly id?: string;
-  usage(raw: unknown, actualModel?: string, tier?: string): void;
+  usage(response: Record<string, unknown>): void;
   outcome(label: string): void;
   finish(status?: 'ok' | 'error'): void;
 }
 export function recordProviderUsage(span: Pick<ActivitySpan, 'usage'>, raw: unknown) {
   if (!raw || typeof raw !== 'object') return;
-  const value = raw as Record<string, unknown>;
-  span.usage(value.usage, typeof value.model === 'string' ? value.model : undefined,
-    typeof value.service_tier === 'string' ? value.service_tier : undefined);
+  span.usage(raw as Record<string, unknown>);
 }
-export interface ActivityRow {
+type ProviderMetadata = ReturnType<typeof readProviderMetadata>;
+export interface ActivityRow extends ProviderMetadata {
   id: string; actionId: string; parentId: string | null; dependsOn: string[]; kind: Kind; label: string;
   reference: string | null; phase: Phase; startedAt: string; finishedAt: string | null; outcome: string | null;
   provider: string | null; model: string | null; inputTokens: number | null; outputTokens: number | null;
@@ -27,7 +28,7 @@ export interface ActivityRow {
   costSource: 'reported' | 'estimated' | 'unknown'; pricingBasis: string | null;
   callCount: number; knownUsd: number; unpriced: number; actionLabel: string;
 }
-type Context = { db: DatabaseSync; id: string; actionId: string; phase: Phase; span: ActivitySpan };
+type Context = { db: DatabaseSync; id: string; actionId: string; phase: Phase; span: ActivitySpan; lookup?: ReturnType<typeof lookupSample> };
 const active = new AsyncLocalStorage<Context>();
 const noop: ActivitySpan = { usage() {}, outcome() {}, finish() {} };
 export const activityEnabled = () => !!active.getStore();
@@ -47,29 +48,39 @@ function observe<T>(operation: () => T): T | undefined {
 }
 
 function begin(db: DatabaseSync, kind: Kind, label: string, phase: Phase, meta: Meta,
-  parent?: Pick<Context, 'id' | 'actionId'>): Context | undefined {
+  parent?: Pick<Context, 'id' | 'actionId'>, requestStarted?: number): Context | undefined {
+  const now = performance.now();
+  const started = requestStarted ?? now;
+  // A lookup is named after reading its request body. Put that time on the same
+  // timeline as its foreground stages and its request-to-reply measurement.
+  const startedAt = new Date(Date.now() - Math.round(now - started)).toISOString();
   const id = randomUUID();
   const actionId = parent?.actionId ?? id;
   const inserted = observe(() => db.prepare(`INSERT INTO activity_spans (id,actionId,parentId,kind,label,phase,reference,provider,model,startedAt,ownerPid,dependencies)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, actionId, parent?.id ?? null, kind, label, phase, meta.reference ?? null,
-      meta.provider ?? null, meta.model ?? null, new Date().toISOString(), process.pid, JSON.stringify(meta.dependsOn ?? [])));
+      meta.provider ?? null, meta.model ?? null, startedAt, process.pid, JSON.stringify(meta.dependsOn ?? [])));
   if (!inserted) return;
   const span: ActivitySpan = {
     id,
-    usage(raw, actualModel, tier) {
-      const model = actualModel || meta.model || '';
-      const u = meterUsage(meta.provider ?? '', model, raw, tier);
+    usage(response) {
+      const model = typeof response.model === 'string' && response.model ? response.model : meta.model ?? '';
+      const tier = typeof response.service_tier === 'string' ? response.service_tier : undefined;
+      const u = meterUsage(meta.provider ?? '', model, response.usage, tier);
+      const routing = meta.provider === 'openrouter' ? JSON.stringify(readProviderMetadata(meta.provider, response)) : null;
       observe(() => db.prepare(`UPDATE activity_spans SET model=?,inputTokens=?,outputTokens=?,cachedTokens=?,writeTokens=?,
-        reasoningTokens=?,costUsd=?,costSource=?,pricingBasis=? WHERE id=?`)
-        .run(model, u.input, u.output, u.cached, u.write, u.reasoning, u.cost, u.source, u.basis, id));
+        reasoningTokens=?,costUsd=?,costSource=?,pricingBasis=?,providerMetadata=? WHERE id=?`)
+        .run(model, u.input, u.output, u.cached, u.write, u.reasoning, u.cost, u.source, u.basis, routing, id));
     },
     outcome(value) { observe(() => db.prepare('UPDATE activity_spans SET outcome=? WHERE id=?').run(value, id)); },
     finish(status = 'ok') {
-      observe(() => db.prepare(`UPDATE activity_spans SET finishedAt=?, outcome=coalesce(outcome,?), ownerPid=NULL
-        WHERE id=? AND finishedAt IS NULL`).run(new Date().toISOString(), status, id));
+      // Finish the existing action span after its handler has handed the reply to HTTP.
+      const timing = ctx.lookup ? JSON.stringify({ ...ctx.lookup, serverMs: performance.now() - started }) : null;
+      observe(() => db.prepare(`UPDATE activity_spans SET finishedAt=?, outcome=coalesce(outcome,?), ownerPid=NULL, lookupLatency=?
+        WHERE id=? AND finishedAt IS NULL`).run(new Date().toISOString(), status, timing, id));
     },
   };
-  return { db, id, actionId, phase, span };
+  const ctx: Context = { db, id, actionId, phase, span };
+  return ctx;
 }
 async function execute<T>(ctx: Context | undefined, work: (span: ActivitySpan) => Promise<T>) {
   if (!ctx) return active.exit(work, noop);
@@ -93,7 +104,7 @@ export async function activityStep<T>(kind: Step, label: string, work: (span: Ac
 
 const projections = `s.id,s.actionId,s.parentId,s.kind,s.label,s.reference,s.phase,s.startedAt,s.finishedAt,s.outcome,
   s.provider,s.model,s.inputTokens,s.outputTokens,s.cachedTokens,s.writeTokens,s.reasoningTokens,s.costUsd,s.costSource,s.pricingBasis,
-  s.dependencies,root.label AS actionLabel`;
+  s.dependencies,s.providerMetadata,root.label AS actionLabel`;
 const limit = 250;
 export function createActivity(db: DatabaseSync) {
   db.exec(`PRAGMA busy_timeout=5000;
@@ -101,11 +112,24 @@ export function createActivity(db: DatabaseSync) {
       id TEXT PRIMARY KEY,actionId TEXT NOT NULL,parentId TEXT,kind TEXT NOT NULL,label TEXT NOT NULL,phase TEXT NOT NULL,
       dependencies TEXT NOT NULL,reference TEXT,startedAt TEXT NOT NULL,finishedAt TEXT,outcome TEXT,ownerPid INTEGER,provider TEXT,model TEXT,
       inputTokens INTEGER,outputTokens INTEGER,cachedTokens INTEGER,writeTokens INTEGER,reasoningTokens INTEGER,
-      costUsd REAL,costSource TEXT NOT NULL DEFAULT 'unknown',pricingBasis TEXT);
+      costUsd REAL,costSource TEXT NOT NULL DEFAULT 'unknown',pricingBasis TEXT,lookupLatency TEXT,providerMetadata TEXT);
     CREATE INDEX IF NOT EXISTS activity_by_action ON activity_spans(actionId,kind,startedAt);
     CREATE INDEX IF NOT EXISTS activity_by_kind_time ON activity_spans(kind,startedAt);
     CREATE TABLE IF NOT EXISTS activity_links (kind TEXT,reference TEXT,spanId TEXT NOT NULL,PRIMARY KEY(kind,reference));
   `);
+  // Upgrade journals created before lookup measurements. Serialize the column check with other openers.
+  db.exec('BEGIN IMMEDIATE');
+  try {
+    const columns = db.prepare('PRAGMA table_info(activity_spans)').all().map(column => column.name);
+    for (const name of ['lookupLatency', 'providerMetadata']) {
+      if (!columns.includes(name)) db.exec('ALTER TABLE activity_spans ADD COLUMN ' + name + ' TEXT');
+    }
+    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS activity_lookup_decision ON activity_spans(json_extract(lookupLatency,'$.decisionId'))
+      WHERE lookupLatency IS NOT NULL; COMMIT`);
+  } catch (error) {
+    db.exec('ROLLBACK');
+    throw error;
+  }
   // Another local server may share this journal. Only mark work owned by a dead process.
   for (const row of db.prepare('SELECT DISTINCT ownerPid FROM activity_spans WHERE ownerPid IS NOT NULL').all()) {
     try { process.kill(Number(row.ownerPid), 0); } catch (err) {
@@ -127,13 +151,28 @@ export function createActivity(db: DatabaseSync) {
       (SELECT count(*) FROM activity_spans c WHERE c.actionId=s.id AND c.kind='model' AND c.costUsd IS NULL) AS unpriced`
       : "iif(s.kind='model',1,0) AS callCount,coalesce(s.costUsd,0) AS knownUsd,iif(s.kind='model' AND s.costUsd IS NULL,1,0) AS unpriced";
     const result = db.prepare(`SELECT ${projections},${rollup} FROM activity_spans s
-      JOIN activity_spans root ON root.id=s.actionId WHERE ${where} ORDER BY ${order}`).all(value) as unknown as (Omit<ActivityRow, 'dependsOn'> & { dependencies: string })[];
-    return result.map(({ dependencies, ...row }) => ({ ...row, dependsOn: JSON.parse(dependencies) as string[] }));
+      JOIN activity_spans root ON root.id=s.actionId WHERE ${where} ORDER BY ${order}`).all(value) as unknown as (Omit<ActivityRow, 'dependsOn' | keyof ProviderMetadata>
+        & { dependencies: string; providerMetadata: string | null })[];
+    return result.map(({ dependencies, providerMetadata, ...row }) => ({
+      ...row, dependsOn: JSON.parse(dependencies) as string[],
+      ...(providerMetadata ? JSON.parse(providerMetadata) as ProviderMetadata : { upstreamProvider: null, providerTiming: {} }),
+    }));
   }
   return {
     db, link,
-    action<T>(label: string, reference: string, work: () => Promise<T>) {
-      return execute(begin(db, 'action', label, 'foreground', { reference }), work);
+    lookupDecision(decisionId: string, evidence: LookupTimingEvidence) {
+      const ctx = active.getStore();
+      if (!ctx) return;
+      if (ctx.db !== db || ctx.id !== ctx.actionId) throw new Error('Lookup decision requires its journal action');
+      ctx.lookup = lookupSample(decisionId, evidence);
+    },
+    lookupShown(id: string, clientMs: number) {
+      observe(() => db.prepare(`UPDATE activity_spans SET lookupLatency=json_set(lookupLatency,'$.clientMs',?)
+        WHERE lookupLatency IS NOT NULL AND json_extract(lookupLatency,'$.decisionId')=?
+        AND json_extract(lookupLatency,'$.clientMs') IS NULL`).run(clientMs, id));
+    },
+    action<T>(label: string, reference: string, work: () => Promise<T>, requestStarted?: number) {
+      return execute(begin(db, 'action', label, 'foreground', { reference }, undefined, requestStarted), work);
     },
     background<T>(kind: string, reference: string, work: () => Promise<T>): Promise<T> {
       const origin = db.prepare(`SELECT s.id,s.actionId FROM activity_links l JOIN activity_spans s ON s.id=l.spanId
@@ -159,12 +198,23 @@ export function createActivity(db: DatabaseSync) {
         coalesce(sum(c.costUsd),0) AS knownUsd,count(c.id) FILTER (WHERE c.costUsd IS NULL) AS unpriced
         FROM activity_spans a LEFT JOIN activity_spans c ON c.actionId=a.id AND c.kind='model'
         WHERE a.kind='action' AND a.startedAt>=? GROUP BY a.label ORDER BY knownUsd DESC,calls DESC,a.label`).all(since);
-      return { since, summary, behaviors, actions: actionRows.slice(0,limit), calls: callRows.slice(0,limit),
+      const lookupLatency = lookupLatencyReport(db, since, id => rows(
+        "s.actionId=? AND s.phase='foreground' AND s.kind='model' AND s.reference IN ('reader_sense','reading_lookup')",
+        id, 's.startedAt,s.rowid', false
+      ).map(call => ({
+        stage: call.reference === 'reader_sense' ? 'selector' : 'context', model: call.model, provider: call.provider,
+        upstreamProvider: call.upstreamProvider, providerTiming: call.providerTiming,
+        inputTokens: call.inputTokens, outputTokens: call.outputTokens,
+      })));
+      return { since, summary, behaviors, lookupLatency, actions: actionRows.slice(0,limit), calls: callRows.slice(0,limit),
         truncatedActions: actionRows.length > limit, truncatedCalls: callRows.length > limit };
     },
     trace(id: string) {
       const [action] = rows("s.kind='action' AND s.id=?", id, 's.rowid', true);
-      return action ? { action, spans: rows("s.kind<>'action' AND s.actionId=?", id, 's.startedAt,s.rowid', false) } : null;
+      if (!action) return null;
+      const timing = db.prepare('SELECT lookupLatency FROM activity_spans WHERE id=?').get(id)?.lookupLatency;
+      return { action, spans: rows("s.kind<>'action' AND s.actionId=?", id, 's.startedAt,s.rowid', false),
+        lookup: typeof timing === 'string' ? lookupBreakdown(timing) : null };
     },
   };
 }

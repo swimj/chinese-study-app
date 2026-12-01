@@ -111,6 +111,14 @@ const annotations = createAnnotations({
   getPending, retryPending, onViewChange: displayPendingError,
   lookupPassage: body => readerRequest('/api/reader-lookup', body),
   flagLookup: id => readerRequest('/api/reader-lookup/feedback', { id }),
+  async reportLookupShown(id, clientMs) {
+    try {
+      await fetch('/api/reader-lookup/shown', {
+        method: 'POST', mode: 'same-origin', keepalive: true,
+        headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, clientMs }),
+      });
+    } catch { /* Timing is best effort and does not affect the answer. */ }
+  },
   submit,
   getState: () => state,
   canSubmit: () => Boolean(state && !busy && !ui.pending),

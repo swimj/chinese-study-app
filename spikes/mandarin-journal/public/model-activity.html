@@ -38,6 +38,34 @@
           <summary>Usage by app behavior</summary>
           <ul id="behavior-list"></ul>
         </details>
+        <section class="lookup-latency" aria-labelledby="lookup-latency-title">
+          <h2 id="lookup-latency-title">Lookup latency</h2>
+          <p id="lookup-latency-empty" class="context" hidden>No lookup latency recorded in this period.</p>
+          <div id="lookup-latency-data" hidden>
+            <table id="lookup-routes" aria-label="Lookup latency by route" aria-describedby="lookup-missing">
+              <thead><tr>
+                <th scope="col">Route</th><th scope="col">Lookups</th>
+                <th scope="col">Server reply</th><th scope="col">Gesture to answer</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+            <div class="lookup-heading">
+              <h3 id="lookup-stages-title">Stage timings</h3>
+              <label>Route <select id="lookup-route"></select></label>
+            </div>
+            <table id="lookup-stages" aria-labelledby="lookup-stages-title" aria-describedby="lookup-missing">
+              <thead><tr>
+                <th scope="col">Stage</th><th scope="col">Samples</th><th scope="col">Median</th><th scope="col">p90</th>
+              </tr></thead>
+              <tbody></tbody>
+            </table>
+            <p id="lookup-missing" class="context">Gesture to answer runs from the reader’s lookup gesture until the browser can paint the answer. A dash means the stage was skipped or no timing was received.</p>
+            <details id="lookup-slowest">
+              <summary>Slowest lookups by server time</summary>
+              <ol id="lookup-slowest-list"></ol>
+            </details>
+          </div>
+        </section>
         <section aria-label="Activity ledger">
           <div class="ledger-head">
             <div class="switch" role="group" aria-label="Ledger view">

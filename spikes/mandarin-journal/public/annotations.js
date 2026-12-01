@@ -88,7 +88,19 @@ function clamp(value, lo, hi) {
   return Math.max(lo, Math.min(value, hi));
 }
 
-export function createAnnotations({ submit, getState, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup }) {
+export function afterLookupPaint(started, isVisible, report) {
+  // Animation callbacks run before paint. Leave a rendering opportunity between
+  // callbacks and confirm the same answer is still visible before reporting.
+  if (!isVisible()) return;
+  requestAnimationFrame(() => {
+    if (!isVisible()) return;
+    requestAnimationFrame(() => {
+      if (isVisible()) report(Math.round(performance.now() - started));
+    });
+  });
+}
+
+export function createAnnotations({ submit, getState, canSubmit, getPending, retryPending, onViewChange, lookupPassage, flagLookup, reportLookupShown }) {
   const toolbar = element('div', 'an-quote-action');
   toolbar.hidden = true;
   toolbar.setAttribute('role', 'group');
@@ -186,6 +198,10 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     catch { /* In-memory drafts remain available. */ }
   }
   let current, candidate, lookup, lookupTrigger, inFlight, hoverTimer, frame, confirmationTimer;
+  let lookupPresentation = 0;
+  let visibilityVersion = 0;
+  // Background time would include frame throttling instead of reader latency.
+  document.addEventListener('visibilitychange', () => { visibilityVersion++; });
   const controls = new Map();
   const keyFor = view => (view.mode === 'capture' ? 'capture:' : '') + (view.id || anchorKey(view.anchor));
   const groupFor = (anchor) => sources().filter(t =>
@@ -456,6 +472,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   };
 
   function offer(anchor, entry, trigger) {
+    lookupPresentation++;
     const previousFocus = toolbar.contains(document.activeElement) ? document.activeElement : null;
     candidate = anchor;
     lookup = entry;
@@ -479,7 +496,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
           if (/\p{Script=Han}/u.test(glyph)) {
             const narrow = button('an-character', glyph);
             narrow.setAttribute('aria-label', 'Look up ' + glyph);
-            narrow.onclick = () => startLookup(piece, 'selection', trigger, entry.checkingFrom || entry);
+            narrow.onclick = event => startLookup(event, piece, 'selection', trigger, entry.checkingFrom || entry);
             spelling.append(narrow);
           } else spelling.append(glyph);
           start = piece.endOffset;
@@ -512,24 +529,28 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   }
 
   // The displayed quote can expand after a tap. Keep its original gesture for retries.
-  function startLookup(original, kind, trigger, whole) {
-    requestLookup({ anchor: original, original, kind, whole, pending: true }, trigger, {
+  function startLookup(event, original, kind, trigger, whole) {
+    requestLookup(event, { anchor: original, original, kind, whole, pending: true }, trigger, {
       documentId: original.ownerId, blockId: original.startId,
       ...(original.startId !== original.endId ? { endBlockId: original.endId } : {}),
       kind, start: original.startOffset, end: original.endOffset,
     });
   }
 
-  check.onclick = () => {
+  check.onclick = event => {
     if (check.hidden || check.disabled || lookup.checkingFrom) return;
-    requestLookup({ ...lookup, checkingFrom: lookup, feedbackError: '' }, lookupTrigger,
+    requestLookup(event, { ...lookup, checkingFrom: lookup, feedbackError: '' }, lookupTrigger,
       { previousDecisionId: lookup.id });
   };
 
-  async function requestLookup(entry, trigger, request) {
+  async function requestLookup(event, entry, trigger, request) {
+    const now = performance.now();
+    const started = event.timeStamp >= 0 && event.timeStamp <= now ? event.timeStamp : now;
+    const initialVisibility = document.visibilityState === 'visible' ? visibilityVersion : -1;
     const block = startBlock(entry.original);
     if (!block) return;
     offer(entry.anchor, entry, trigger);
+    let answeredId;
     try {
       const result = await lookupPassage(request);
       if (lookup !== entry || !block.isConnected) return;
@@ -541,6 +562,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       entry.route = result.route;
       entry.canCheckContext = result.canCheckContext;
       entry.answer = result.answer;
+      if (result.answer?.gloss) answeredId = result.id;
     } catch {
       if (lookup !== entry || !block.isConnected) return;
       if (entry.checkingFrom) entry.feedbackError = 'Couldn’t check this passage. Try again.';
@@ -549,11 +571,22 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     entry.pending = false;
     entry.checkingFrom = undefined;
     offer(entry.anchor, entry, trigger);
+    if (!answeredId) return;
+    const presentation = lookupPresentation;
+    afterLookupPaint(started, () => {
+      if (lookup !== entry || lookupPresentation !== presentation || !block.isConnected || toolbar.hidden ||
+          visibilityVersion !== initialVisibility || document.visibilityState !== 'visible' ||
+          gloss.checkVisibility?.({ visibilityProperty: true, opacityProperty: true }) === false) return false;
+      const box = toolbar.getBoundingClientRect();
+      const answer = gloss.getBoundingClientRect();
+      return Math.max(box.top, answer.top) < Math.min(box.bottom, answer.bottom) &&
+        Math.max(box.left, answer.left) < Math.min(box.right, answer.right);
+    }, clientMs => reportLookupShown(answeredId, clientMs));
   }
 
-  inspect.onclick = () => {
+  inspect.onclick = event => {
     if (!candidate) return;
-    startLookup(lookup?.original || candidate, lookup?.kind || 'selection',
+    startLookup(event, lookup?.original || candidate, lookup?.kind || 'selection',
       lookupTrigger || startBlock(candidate)?.parentElement, lookup?.whole);
     if (document.activeElement === inspect || document.activeElement === document.body) {
       (capture.disabled ? compose : capture).focus({ preventScroll: true });
@@ -588,7 +621,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       const { annotationOwner: ownerId, annotationBlock: blockId } = block.dataset;
       const anchor = { surface: 'read', ownerId, startId: blockId, endId: blockId,
         startOffset, endOffset: startOffset + quote.length, quote };
-      startLookup(anchor, 'tap', block.parentElement);
+      startLookup(event, anchor, 'tap', block.parentElement);
       return;
     }
   }
@@ -651,10 +684,10 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
             }
           };
           key.onblur = () => window.CSS?.highlights?.delete('journal-lookup-cursor');
-          key.onclick = () => {
+          key.onclick = event => {
             close();
             const { index: startOffset, 0: quote } = glyphs[index];
-            startLookup({ surface, ownerId: owner, startId: id, endId: id, startOffset,
+            startLookup(event, { surface, ownerId: owner, startId: id, endId: id, startOffset,
               endOffset: startOffset + quote.length, quote }, 'tap', key);
             (capture.disabled ? compose : capture).focus({ preventScroll: true });
           };

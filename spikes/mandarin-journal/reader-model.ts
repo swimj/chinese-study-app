@@ -78,8 +78,10 @@ export async function runReaderModel<T>(arm: Arm | OpenRouterArm, options: {
       reading_lookup: 'Contextual lookup', reader_sense: 'Sense selection', reader_catalog_growth: 'Catalog growth',
     };
     const answer = await activityStep('model', purpose[format.name] ?? 'Reader model', async span => {
+      const headers = new Headers({ Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' });
+      if (router) headers.set('X-OpenRouter-Metadata', 'enabled');
       const response = await fetch(url, {
-        method: 'POST', headers: { Authorization: `Bearer ${key}`, 'Content-Type': 'application/json' },
+        method: 'POST', headers,
         body: JSON.stringify(request), signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(30_000)]) : AbortSignal.timeout(30_000),
       });
       const body = (await response.text()).replaceAll(key, '[redacted]');
@@ -96,7 +98,7 @@ export async function runReaderModel<T>(arm: Arm | OpenRouterArm, options: {
         span.outcome('Invalid response');
         throw error;
       }
-    }, { provider, model });
+    }, { provider, model, reference: format.name });
     return { ...trace(), answer };
   } catch (error) {
     throw new LookupModelError(error instanceof Error ? error.message : 'Lookup failed', trace());
