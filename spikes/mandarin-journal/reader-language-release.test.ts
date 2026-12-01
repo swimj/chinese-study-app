@@ -34,7 +34,7 @@ test('reads the exact compiled menu and keeps a lex-only form available for segm
   assert.deepEqual(base.search('学会', 3)[0]?.senses.map(s => s.senseId), ['fixture-master']);
 });
 
-test('latest follows pinned ancestry; pinned v1 still answers retired and split IDs in their original form', t => {
+test('latest opens the published bundle and verifies its ancestry; a pinned ID still opens the old payload', t => {
   const root = fixture(t);
   writeReleaseFixture(root, { releaseId: 'v2' });
   const original = openLanguageRelease('v1', root);
@@ -75,5 +75,7 @@ test('missing or damaged releases fail during open; the seed release opens indep
   }
   rmSync(join(root, 'releases/v1/catalog.sqlite'));
   assert.throws(() => openLanguageRelease('latest', root), /catalog\.sqlite/);
+  writeFileSync(join(root, 'releases/index.json'), JSON.stringify({ default: 'v1', latest: 'v404' }));
+  assert.throws(() => openLanguageRelease('latest', root), /v404/);
   assert.equal(openLanguageRelease('seed', root).identity.id, 'seed');
 });

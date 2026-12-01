@@ -123,4 +123,5 @@ export function writeReleaseFixture(root: string, { releaseId = 'v1', extraWords
     lexCut: { maximumLength: 8 }, counts, sources: { 'lex/forms.tsv': lexSource }, catalogSourceSha256: source,
     transitionMap: { path: mapPath, sha256: mapDigest }, idMap: { path: statePath, sha256: fileHash(join(root, statePath)) }, binaries,
   }, null, 2) + '\n');
+  writeFileSync(join(root, 'releases/index.json'), JSON.stringify({ default: 'v1', latest: releaseId }));
 }

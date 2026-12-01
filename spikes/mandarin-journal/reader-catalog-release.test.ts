@@ -3,10 +3,40 @@ import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
-import { openReaderCatalog, type GrowthReceipt } from './reader-catalog.ts';
+import { openReaderCatalog, type GrowthReceipt, type WordEntry } from './reader-catalog.ts';
 import { processReaderDecision, type GrowthDecision } from './reader-growth.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
+
+test('the installed partial retains every seed ID and its new receipts remain attributable under a sibling release', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-installed-partial-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const partial = openLanguageRelease('v1-partial-5b90803');
+  t.after(() => partial.close());
+  const base = partial.generated!;
+  const seed: WordEntry[] = JSON.parse(readFileSync(new URL('./language-assets/releases/seed/catalog.json', import.meta.url), 'utf8'));
+  for (const reading of seed) {
+    for (const sense of reading.senses) assert.equal(base.senseById(sense.senseId)?.wordId, reading.wordId);
+  }
+  const db = join(dir, 'example.sqlite');
+  const store = openReaderCatalog(db, partial);
+  const [answer] = store.snapshot().sensesFor('回答');
+  assert.ok(answer?.senseId.startsWith(partial.identity.id + '/'));
+  const receipt = store.commit({ id: 'original', form: '回答', choice: { kind: 'link', senseId: answer.senseId, reason: 'Recorded answer.' },
+    instantMatch: false, expectedHash: store.snapshot().hash, flagged: () => false, model: null, promptHash: null });
+  assert.notEqual(receipt, 'retry');
+
+  // The completed release also descends from seed and allocates independent IDs.
+  // Sharing a spelling and label is insufficient evidence to move a receipt.
+  writeReleaseFixture(join(dir, 'assets'));
+  const sibling = openLanguageRelease('v1', join(dir, 'assets'));
+  t.after(() => sibling.close());
+  const later = openReaderCatalog(db, sibling);
+  assert.deepEqual(later.snapshot().sensesFor('回答').map(s => s.senseId), ['fixture-answer']);
+  assert.deepEqual(later.receipt('original'), receipt);
+  assert.equal(later.resolveSense(answer.senseId, partial.identity).state, 'unavailable');
+  assert.equal(openReaderCatalog(db, partial).resolveSense(answer.senseId).label, answer.label);
+});
 
 test('legacy receipts, local extensions and queued selections survive release changes and seed rollback', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-release-overlay-'));

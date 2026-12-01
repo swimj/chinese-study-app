@@ -1,5 +1,5 @@
 // Run from the journal with node lookup-experiment/measure-language-release.ts
-// [language-assets directory]. Uses the checked-in passages and an empty journal.
+// [language-assets directory] [release id, default latest]. Uses an empty journal.
 import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -10,7 +10,8 @@ import { openLanguageRelease } from '../reader-language-release.ts';
 import { createLookupService } from '../reader-lookup-service.ts';
 
 const assets = process.argv[2];
-const releaseId = process.argv[3] ?? 'v1';
+const releaseId = process.argv[3] ?? 'latest';
+if (releaseId === 'seed') throw new Error('Choose a generated release for comparison with seed');
 const sample = fileURLToPath(new URL('./reader-dictionary.sample.u8', import.meta.url));
 const passages = readFileSync(new URL('../design/segmentation-pilot/raw.tsv', import.meta.url), 'utf8');
 const taps: LookupInput[] = [];

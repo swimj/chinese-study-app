@@ -7,17 +7,15 @@ import { openReaderCatalog } from './reader-catalog.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { decisionResponse, stubDecision } from './test/decision-client.ts';
-import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 
 test('generated lookup segments both compounds, checks catalog cards and sends a lex-only tap directly to context', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'reader-generated-lookup-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const assets = join(dir, 'assets');
-  writeReleaseFixture(assets);
-  const release = openLanguageRelease('v1', assets);
+  const release = openLanguageRelease('v1-partial-5b90803');
   t.after(() => release.close());
   const catalog = openReaderCatalog(join(dir, 'journal.sqlite'), release);
-  const decision = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 1 }));
+  const decision = stubDecision(t, () => decisionResponse({ type: 'choice', choice: 'A',
+    probabilities: { A: 1, B: 0, C: 0 } }));
   const reader = createLookupService({
     release, catalogSnapshot: catalog.snapshot, dictionaryPath: join(dir, 'nonexistent-cedict'),
     decisionEnabled: true, contextEnabled: true, async context(arm, input, suggestion) {
@@ -28,14 +26,15 @@ test('generated lookup segments both compounds, checks catalog cards and sends a
         answer: { span: '图书馆', pinyin: 'túshūguǎn', gloss: 'library', chunks: [] } };
     },
   });
-  for (const [text, form, senseId] of [
-    ['狗回答说', '回答', 'fixture-answer'], ['我学会写数字', '学会', 'fixture-master'],
+  for (const [text, form, gloss] of [
+    ['狗回答说', '回答', 'answer; respond'], ['我学会写数字', '学会', 'learn how to; master'],
   ]) {
     for (const start of [text.indexOf(form), text.indexOf(form) + 1]) {
       const result = await reader.lookup({ kind: 'tap', text, start, end: start + 1 });
       assert.equal(result.route, 'catalog');
       assert.equal(result.answer?.span, form);
-      assert.equal(result.evidence.selectedSenseId, senseId);
+      assert.equal(result.answer?.gloss, gloss);
+      assert.equal(result.evidence.selectedSenseId, catalog.snapshot().sensesFor(form)[0]?.senseId);
       assert.equal(result.evidence.candidates[0]?.senseRev, 1);
       assert.deepEqual(result.evidence.release, release.identity);
       assert.equal(result.evidence.dictionarySha256, release.generated!.lexDigest);

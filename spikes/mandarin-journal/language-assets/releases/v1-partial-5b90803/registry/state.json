@@ -1,0 +1,11 @@
+{
+  "releaseId": "v1-partial-5b90803",
+  "parent": "seed",
+  "parentPayloadSha256": "ae4fc2bd75af0b55549088f13c34e250fa4ef955e5682a2b391b4d0b43f2900f",
+  "highWater": {
+    "word": 7266,
+    "sense": 9925
+  },
+  "allocationsSha256": "0d93fba662d99b1da89929ac0e1fe5a10d00b1e9f68eff0c56253a0a7b72995f",
+  "transitionSha256": "2084f248f3374a0296ca6a122fa8f442b567b990e52fe8c9f2f61cf9c25a90d1"
+}

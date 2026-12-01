@@ -1,5 +1,5 @@
 import { createHash } from 'node:crypto';
-import { readFileSync, readdirSync } from 'node:fs';
+import { readFileSync } from 'node:fs';
 import { join, resolve, sep } from 'node:path';
 import { DatabaseSync, type SQLOutputValue } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
@@ -64,28 +64,13 @@ function manifestPath(id: string) {
   return 'releases/' + releaseId.parse(id) + '/manifest.json';
 }
 
-function latest(root: string) {
-  const folders = readdirSync(join(root, 'releases'), { withFileTypes: true })
-    .filter(entry => entry.isDirectory() && entry.name !== 'seed');
-  const tips = new Set(folders.map(folder => folder.name));
-  const parents = new Map<string, string>();
-  for (const folder of folders) {
-    const data = JSON.parse(readFileSync(join(root, manifestPath(folder.name)), 'utf8'));
-    const parentId = parent.parse(data.parent).releaseId;
-    parents.set(folder.name, parentId);
-    tips.delete(parentId);
-  }
-  if (tips.size !== 1) throw new Error('Expected one latest generated release, found: ' + [...tips].join(', '));
-  const [tip] = tips;
-  let id = tip;
-  while (id !== 'seed') {
-    const next = parents.get(id);
-    if (!next) throw new Error('Missing or cyclic release ancestry at ' + id);
-    parents.delete(id);
-    id = next;
-  }
-  if (parents.size) throw new Error('Disconnected language releases: ' + [...parents.keys()].join(', '));
-  return tip;
+// A build in progress can already have a lex.sqlite. Only a published bundle
+// can be pinned here, and the operator may retain sibling releases for replay.
+function installedRelease(root: string, setting?: string) {
+  if (setting !== undefined && setting !== 'latest') return releaseId.parse(setting);
+  const index = z.object({ default: releaseId, latest: releaseId }).parse(
+    JSON.parse(readFileSync(join(root, 'releases/index.json'), 'utf8')));
+  return setting === 'latest' ? index.latest : index.default;
 }
 
 function readSeed(root: string, pinnedManifest?: string) {
@@ -237,10 +222,10 @@ function generatedBase(lex: DatabaseSync, catalog: DatabaseSync, manifest: Manif
   };
 }
 
-export function openLanguageRelease(setting = process.env.JOURNAL_LANGUAGE_RELEASE ?? 'v1', assetsRoot = defaultRoot): LanguageRelease {
+export function openLanguageRelease(setting = process.env.JOURNAL_LANGUAGE_RELEASE, assetsRoot = defaultRoot): LanguageRelease {
   try {
     if (setting === 'seed') return { identity: readSeed(assetsRoot), close() {} };
-    const id = setting === 'latest' ? latest(assetsRoot) : releaseId.parse(setting);
+    const id = installedRelease(assetsRoot, setting);
     const { manifest, digest: releaseDigest } = readManifest(assetsRoot, id);
     const history = historicalResolver(assetsRoot, readLineage(assetsRoot, manifest));
     const lex = openDatabase(assetsRoot, manifest, 'lex.sqlite', manifest.sources['lex/forms.tsv']);
@@ -252,6 +237,6 @@ export function openLanguageRelease(setting = process.env.JOURNAL_LANGUAGE_RELEA
       } catch (error) { catalog.close(); throw error; }
     } catch (error) { lex.close(); throw error; }
   } catch (error) {
-    throw new Error(`Could not open journal language release "${setting}": ${error instanceof Error ? error.message : error}`, { cause: error });
+    throw new Error(`Could not open journal language release "${setting ?? 'default'}": ${error instanceof Error ? error.message : error}`, { cause: error });
   }
 }

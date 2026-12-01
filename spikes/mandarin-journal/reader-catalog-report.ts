@@ -78,7 +78,8 @@ function changesReport(databasePath: string, catalog: ReaderCatalogStore, query:
       '  Lookup release  ' + (row.release ? row.release.id + ' · ' + row.release.digest : 'seed (historical lookup)'),
       ...row.candidates.map(candidate => '  Offered  ' + (candidate.recordedLabel ? candidate.recordedLabel + ' · ' : '') + referenceText(candidate)),
       row.selected && '  Selected  ' + referenceText(row.selected),
-      row.linked && '  Receipt  ' + referenceText(row.linked) + (row.catalogLabel ? ' · ' + row.catalogLabel : ''),
+      row.linked && '  Receipt  ' + referenceText(row.linked) + (row.catalogLabel ? ' · ' + row.catalogLabel : '') +
+        (row.receipt?.release && row.receipt.release.digest !== row.release?.digest ? ' · recorded in ' + row.receipt.release.id : ''),
       details && '  ' + details,
       '  ' + row.id,
     ].filter(Boolean).join('\n');
