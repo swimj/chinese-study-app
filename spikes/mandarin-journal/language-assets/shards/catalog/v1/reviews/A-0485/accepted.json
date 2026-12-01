@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0485",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d56de0673abc64fcd13982bff38c85c13b8d8d87cd7e6c1a572bb3b9cd0dd32c",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0485.2.tsv",
+  "submissionSha256": "ad259d24a9579e678f9795e5d92fb85037a866ef86cda73940048aa29038db9f",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "87afde34c7cbfdfc9d6b0aeef74650ec8f726ee2a5fd1775167e2f90f57e039d",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:41+00:00",
+  "sampleKeys": [
+    "A-0485.32",
+    "A-0485.17",
+    "A-0485.07"
+  ],
+  "disposition": "Rechecked both original keys. The scanner is clear, and the revised examples isolate running a business, seeking private gain, a camp and building a bridge. 没辙 expresses an exhausted set of options.",
+  "status": "accept"
+}

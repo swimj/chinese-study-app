@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0764",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8f8221fdb61e5d81ec6637c6f95d98afb64a3b3fdf6fb4b66b7e49b474a75cd6",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0764.1.tsv",
+  "submissionSha256": "d31d6840ee2e2088eea7c4f8ac7fc31eed56300d1b07ae33f62dd43acb19be10",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "64d4c808ad33dfd81752114851ddddb1547fdb7acb6b8195e85414d2161d20e3",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:41+00:00",
+  "sampleKeys": [
+    "A-0764.14",
+    "A-0764.05"
+  ],
+  "disposition": "归根到底 sums up the underlying cause. The 平地 noun and transitive verb are marked with distinct word boundaries and contexts.",
+  "status": "accept"
+}

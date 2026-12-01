@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0765",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "043575cbe609064ea277ff1aac775f951903b590b50212f4c63870ffafebe2a3",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0765.1.tsv",
+  "submissionSha256": "f782048099b05cab1fa0679972b4265172ff99e595fe1d2d4cc544b385b464ea",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8cd0a82c8eae5ca68ac24292c26ec1d3c50d66a786871e37ed7863726c32cb00",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:53+00:00",
+  "sampleKeys": [
+    "A-0765.30",
+    "A-0765.10"
+  ],
+  "disposition": "愈來愈 marks growing degree with spaced citation, and 道路 contrasts a physical road with a figurative life course.",
+  "status": "accept"
+}

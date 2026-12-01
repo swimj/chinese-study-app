@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0620",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "00945048a0495bfa6827fa1305bdcbb3e6844b7594311285e91b88425a2b53af",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0620.1.tsv",
+  "submissionSha256": "0e63ecd3499393321bb5c677b7d8967c35ca0c842894e13d37fa9f75a325446b",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "16438581c5ba1a0d25789ab126131da4a85dff28b73e45843f6162ca155110ea",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:41+00:00",
+  "sampleKeys": [
+    "A-0620.31",
+    "A-0620.09"
+  ],
+  "disposition": "The farewell handshake and both 籠 readings are supported, with distinct tool and container-measure examples.",
+  "status": "accept"
+}
