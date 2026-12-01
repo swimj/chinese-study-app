@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0817",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d28f465b7928a01c32a40d5d6532aabd6e6d623408c923a3c7e38bc14bae1bcc",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0817.1.tsv",
+  "submissionSha256": "e55ba1d6611b5bda21f4dbcf4a861e214ee6990f3bdfde4045bc41818dc263f0",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b5a611a7acee0804b622fd637ce379d6083b19a91054f285cc55bbb18e38dc3f",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:14:37+00:00",
+  "sampleKeys": [
+    "A-0817.01",
+    "A-0817.21"
+  ],
+  "disposition": "A-0817.21 distinguishes physical fullness, a filled-out bean and extensive reading. A-0817.01 separates entity sameness and equivalent degree.",
+  "status": "accept"
+}

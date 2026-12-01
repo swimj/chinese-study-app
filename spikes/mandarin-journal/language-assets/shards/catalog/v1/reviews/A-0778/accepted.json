@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0778",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "710fcbb19e31f213e4c81433a3830915f0861b8dcb6df66d8124eff39d33dced",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0778.2.tsv",
+  "submissionSha256": "cdb0f504503c6eccf6c7ef2be1a2036d57463879d6531bd7f90b2e9d061f54a6",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "de1e5a93ee2100d52158dbed9110bc26123ae6f491e21d8983f0e68d006b122a",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:14:37+00:00",
+  "sampleKeys": [
+    "A-0778.23",
+    "A-0778.32",
+    "A-0778.28"
+  ],
+  "disposition": "A-0778.32 now gives an independent deposit object for collecting a charge and an emotional expression for holding back. 医务 and the unnoticed-entry use of 混進 pass.",
+  "status": "accept"
+}

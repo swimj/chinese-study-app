@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0820",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f5c4ee177034f01216f84186edab8663cfb817e90b9289f52f7798391964ad65",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0820.1.tsv",
+  "submissionSha256": "9a1032100982d850f1cf34ac589fff526ee0490bdfbdc7e2292a28aa12d3e6f8",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "94e58a7de8fa8fbb56d467ede3995a79d4c73cfbd98236121ceb46cbcec98e2a",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:14:37+00:00",
+  "sampleKeys": [
+    "A-0820.28",
+    "A-0820.26"
+  ],
+  "disposition": "A-0820.26 demonstrates draping, erecting, taking transport, matching, connecting, adding a little extra and starting a conversation. A-0820.28 separates a physical blockade from suppressing information.",
+  "status": "accept"
+}

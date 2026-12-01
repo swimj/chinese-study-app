@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0833",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "35bd40dd486198f925015a91112f64fe69b1f9a8a54e1d7098dfa4a3c84952ab",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0833.1.tsv",
+  "submissionSha256": "86f9d34d6dd9c352a256855e9931ea074ffa8e37a2f094008aefeebe009429ea",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "df65529d76b322dfb116570a7e12654afb7c65c8bb44faf897119a0181b6e6d6",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:15:33+00:00",
+  "sampleKeys": [
+    "A-0833.07",
+    "A-0833.28"
+  ],
+  "disposition": "奶 has a drink, a teat, and a nursing action. 法 distinguishes law, method, Buddhist teaching, ritual, the country and measurement.",
+  "status": "accept"
+}
