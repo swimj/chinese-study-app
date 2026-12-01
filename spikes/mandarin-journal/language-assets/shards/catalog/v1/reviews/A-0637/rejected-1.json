@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0637",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "78698ed0520b6c2cdb13f7af05d8563af997959afe87d2110170fc2807a928e8",
+  "submission": "shards/catalog/v1/submissions/three/A-0637.1.tsv",
+  "submissionSha256": "33053d06019cc595c0041c4ebd6baea0ac297ccb1c2da6e5dc5851aba642d2ff",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7147b894054ad48c032bbec79d206083186f787b93bca29e7113429c4289061a",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:49:59+00:00",
+  "sampleKeys": [
+    "A-0637.32",
+    "A-0637.31"
+  ],
+  "disposition": "Wrong example A-0637.31. 執政 supplies the governing sense in this example. Use a clearly separable exercise-of-duty construction or omit.",
+  "status": "reject"
+}

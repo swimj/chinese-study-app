@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0634",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cffe67a497a117579f7f65cf5f898316ca16be5b62b5d2b553952344aec9be03",
+  "submission": "shards/catalog/v1/submissions/three/A-0634.1.tsv",
+  "submissionSha256": "6bcb2513f67d8a6f58ba7761591448d6bbbdb239236e212269833e88fcfef997",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6a694d62ab099776b7a88eaf54227ee272ac64a4949ff14f546293696a2d2990",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0634.22",
+    "A-0634.01"
+  ],
+  "disposition": "Wrong owner A-0634.01. 夫子 is the complete title here. Use 子曰 in a context referring to the master. Keep a genuine productive suffix clearly labeled as such.",
+  "status": "reject"
+}

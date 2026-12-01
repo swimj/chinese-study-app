@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0010",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bf589fd47270097907991c904e22f27957081f79dad2c60ce08fd69507cc0c98",
+  "submission": "shards/catalog/v1/submissions/one/A-0010.1.tsv",
+  "submissionSha256": "00a51e714896e28ec39dcc379bbb6b176aa59419859859c96ab9613f346925ca",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b26c38bb4d5ac257900bf5ecc2feb86dd5870e03f702354fab3ebc6ae922779c",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0010.05",
+    "A-0010.25"
+  ],
+  "disposition": "Wrong lexical owner A-0010.25. The order example splits 勒令. Hold or illustrate an independent causative use. The engraving sense and the tight lēi reading fit.",
+  "status": "reject"
+}

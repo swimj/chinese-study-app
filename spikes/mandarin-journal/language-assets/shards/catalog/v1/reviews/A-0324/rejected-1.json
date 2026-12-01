@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0324",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9d75ec5faa9ce7aaad2b47dd9f741d30e484a7dfdc3e84c64f6d70ad14cdc25a",
+  "submission": "shards/catalog/v1/submissions/two/A-0324.1.tsv",
+  "submissionSha256": "a6dc43e5df116b521022879aaa64a933c5cf42dfc832289918a20a11e96ad5fb",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e6a90759ddb830f6ba0cbf202876da8eeb85f4d1c5b9c9e046e8ba1157525be3",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0324.06",
+    "A-0324.23"
+  ],
+  "disposition": "Wrong sense A-0324.23. The bridge example forces the transparent description long and large. Give a convincing established chángdà use with an idiomatic example or hold that reading.",
+  "status": "reject"
+}

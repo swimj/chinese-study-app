@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0322",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "99b5fdc05afc1e290f2666339e81f1007f4951638f18f6f40efcba997a32ed9c",
+  "submission": "shards/catalog/v1/submissions/two/A-0322.1.tsv",
+  "submissionSha256": "691609a0a858b15dd546faadbd4ce73cc0e34f01478455038dae1ed3d0c4b8f6",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "85df90f940f4aa9fe2d376fa70a1aceaa9cfaf40a42bc8a5916f5763f5220179",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0322.18",
+    "A-0322.21"
+  ],
+  "disposition": "裤带 is the physical belt. 便宜 contrasts cost, advantage and formal expedience with the appropriate readings.",
+  "status": "accept"
+}

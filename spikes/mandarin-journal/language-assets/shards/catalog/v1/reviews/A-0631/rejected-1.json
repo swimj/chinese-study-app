@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0631",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "25ae6724bb4392ef23a20d3673e27358880d48a84f5ef746a9bdd67e8a229523",
+  "submission": "shards/catalog/v1/submissions/three/A-0631.1.tsv",
+  "submissionSha256": "7e3bfeb42930fdad237501730a6ea52ed9075335155589b3d97512ec8716469e",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "29cc4646c84b809cd8e25bd11d310c4ddeb47b4cab0ce5631b14a7927cf25a94",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0631.27",
+    "A-0631.23"
+  ],
+  "disposition": "Wrong owner A-0631.23. 開 by itself does not mean come to terms with a setback in 想開 or reveal a lottery result in 開獎. Review all singleton cards for borrowing a whole resultative or compound.",
+  "status": "reject"
+}

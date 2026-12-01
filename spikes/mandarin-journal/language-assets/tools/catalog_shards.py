@@ -2,7 +2,6 @@
 import argparse
 import csv
 import hashlib
-import io
 import json
 import os
 import re
@@ -298,13 +297,35 @@ def review(shard, attempt, command, reason):
     save(path, pretty(receipt))
 
 
+def pending(limit):
+    count = 0
+    for path in sorted((JOBS/'submissions').glob('*/*.tsv'), key=lambda p: (p.name, p.parent.name)):
+        shard, attempt, _ = path.name.split('.')
+        folder = JOBS/'reviews'/shard
+        if (folder/'accepted.json').exists() or (folder/f'rejected-{attempt}.json').exists():
+            continue
+        review(shard, int(attempt), 'sample', '')
+        count += 1
+        if count == limit:
+            break
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('command', choices=['freeze','audit-view','audit-record','sample','accept','reject'])
+    parser.add_argument('command', choices=['freeze','audit-view','audit-record','sample','accept','reject','pending','record'])
     parser.add_argument('ids', nargs='*')
     parser.add_argument('--attempt', type=int, default=1)
     parser.add_argument('--reason')
     args = parser.parse_args()
+    if args.command == 'pending':
+        return pending(int(args.ids[0]) if args.ids else 12)
+    if args.command == 'record':
+        for filename in args.ids:
+            for raw in Path(filename).read_text().splitlines():
+                shard, attempt, status, reason = raw.split('\t')
+                check(status in ('accept', 'reject'), raw)
+                review(shard, int(attempt), status, reason)
+        return
     if args.command == 'freeze':
         freeze()
     for item in args.ids:

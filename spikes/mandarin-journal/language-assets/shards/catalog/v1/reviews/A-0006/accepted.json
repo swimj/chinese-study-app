@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0006",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c380fa313349cb1cbdb56a8d879ba3b56701b4b12f58e1fedf214fa3b2db83ec",
+  "submission": "shards/catalog/v1/submissions/one/A-0006.2.tsv",
+  "submissionSha256": "78c3857b207079a5e25d1514c7ae74399845402227c7104cd4e117905dac8655",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0bf760bf6c4702d16adf17c8a65c812840d78331a64cf2dcaa3631a4179c7521",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:49:49+00:00",
+  "sampleKeys": [
+    "A-0006.09",
+    "A-0006.11",
+    "A-0006.18"
+  ],
+  "disposition": "Reread the original failure and the new sample. Accepted the marked spans, readings, English labels, spelling restrictions and explicit holds.",
+  "status": "accept"
+}

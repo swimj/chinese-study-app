@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0321",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5abdffbb3b74b330159af6530dc0fe18b8b706cdbc4cf1b575a48dc67e3c9572",
+  "submission": "shards/catalog/v1/submissions/two/A-0321.1.tsv",
+  "submissionSha256": "a6f8f9412bebfb1f7904fa99ff71c733aa5de670bbb2ef7b8181b324ff7f24e7",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a4b284ee122287c797b38b5354fd1ae67b1819fb824cbdd51afec0a85fb8432f",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0321.28",
+    "A-0321.23"
+  ],
+  "disposition": "看不懂 refers to understanding a diagram. 那个 covers reference and hesitation, with a colloquial spoken variant.",
+  "status": "accept"
+}

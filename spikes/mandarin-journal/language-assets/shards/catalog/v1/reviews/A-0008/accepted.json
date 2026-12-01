@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0008",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "56313661196afbb4791318099d52206ba7febf5a3aa0a91460188f3f53171a9b",
+  "submission": "shards/catalog/v1/submissions/one/A-0008.1.tsv",
+  "submissionSha256": "7dd3e93cb02bde3c4b4a26434d83e6db4f3970244f093dffb3985d073da87c9e",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e6e6270a8e4e78bb88ae5db68dd187d3450036559a3046bbb96266517b67e711",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0008.08",
+    "A-0008.02"
+  ],
+  "disposition": "進行 marks an interview being conducted or a wedding underway. 虎 has animal, fierce, stern-faced and rash uses.",
+  "status": "accept"
+}

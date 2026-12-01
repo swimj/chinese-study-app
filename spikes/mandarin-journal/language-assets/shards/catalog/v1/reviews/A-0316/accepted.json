@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0316",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "23540e2bc1f055cbd0f475cde6f6d53478b2b7d34cd4e00b858c17d14f2ca329",
+  "submission": "shards/catalog/v1/submissions/two/A-0316.1.tsv",
+  "submissionSha256": "738150a5ce774ef8e09f30df070c39c5d100277da535b0c8d209a75d1946ef57",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8796adb44d2652bd0e68e729ddf4408fc93fe103dada894eba06c0fdff874457",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0316.10",
+    "A-0316.11"
+  ],
+  "disposition": "餐厅 distinguishes a public restaurant from a dining room. 老头儿 covers both the elderly man and the colloquial husband.",
+  "status": "accept"
+}

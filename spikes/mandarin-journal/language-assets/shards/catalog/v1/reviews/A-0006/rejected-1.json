@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0006",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c380fa313349cb1cbdb56a8d879ba3b56701b4b12f58e1fedf214fa3b2db83ec",
+  "submission": "shards/catalog/v1/submissions/one/A-0006.1.tsv",
+  "submissionSha256": "d0903da98549b2ad2f0cca07454b7052d988721ff4bd2287ce5f8be4925a74a8",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "00787f5153082085befa98a2b6e448a167b02a04c48da2cad3077e1ff3ea46df",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0006.11",
+    "A-0006.18"
+  ],
+  "disposition": "Wrong example A-0006.18. 趕上不了末班車 is ill-formed. Use 總算趕上了末班車 or another affirmative example that preserves the exact target.",
+  "status": "reject"
+}

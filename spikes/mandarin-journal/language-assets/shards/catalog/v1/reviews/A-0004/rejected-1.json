@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0004",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5886708b90f2f0541e5c91c4d0319681d9225e0409693ed0d4fbf1b01d82d024",
+  "submission": "shards/catalog/v1/submissions/one/A-0004.1.tsv",
+  "submissionSha256": "c844a6180a2fe15068a4f2ca5a536547ac8ff17acb353683a7a765e4e923a504",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "38dade8b1ed8d7285b5e7330e9cc4526b06f4694f4c2717341d67ba84d02bdf7",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0004.20",
+    "A-0004.15"
+  ],
+  "disposition": "Wrong reading A-0004.20. Use láibude for the lexicalized 来不得 in 来不得半点马虎. Both 见长 readings fit.",
+  "status": "reject"
+}
