@@ -1,0 +1,70 @@
+{
+  "guidelines": "journal-seg-v1",
+  "segmentedBy": "Codex (GPT-6), manual boundary decisions in the implementing agent session",
+  "segmentedOnUTC": "2026-12-01",
+  "batches": [
+    {
+      "id": "reading",
+      "kind": "built-in narrative and short essay",
+      "source": "Mandarin Journal — 河边的报刊亭 and 散场以后",
+      "path": "spikes/mandarin-journal/reading.ts",
+      "revision": "8982708afca73b7ebf70cc8cf24755c498a787c0",
+      "selection": "All readingDocuments paragraphs in source order, identified by document ID / paragraph ID.",
+      "license": "Existing project material, retained within this repository. No public license specified."
+    },
+    {
+      "id": "fixture",
+      "kind": "scripted learner messages",
+      "source": "Mandarin Journal — bird feeder and library conversations",
+      "path": "spikes/mandarin-journal/fixture.ts",
+      "revision": "8982708afca73b7ebf70cc8cf24755c498a787c0",
+      "selection": "The two literal chat-message arrays in buildFixture. Record ID is thread / 1-based position.",
+      "license": "Existing project material, retained within this repository. No public license specified."
+    },
+    {
+      "id": "tatoeba",
+      "kind": "contributed Mandarin example sentences",
+      "source": "Tatoeba cmn detailed weekly export",
+      "url": "https://downloads.tatoeba.org/exports/per_language/cmn/cmn_sentences_detailed.tsv.bz2",
+      "snapshotUTC": "2026-11-28T06:37:09Z",
+      "archiveSha256": "a947161d29540c1fc4e0aa06f8444fbdbf28b4899a09217159fadec3a9c2f264",
+      "retrievedOnUTC": "2026-12-01",
+      "selection": "41 hand-reviewed sentence IDs from across the export. Third field copied verbatim, including spaces, punctuation and spellings.",
+      "attribution": "tatoeba-credits.tsv gives the Tatoeba contributor and sentence link for every record. Segmented copies add boundaries.",
+      "license": "CC BY 2.0 FR",
+      "licenseUrl": "https://creativecommons.org/licenses/by/2.0/fr/",
+      "terms": "https://tatoeba.org/en/downloads"
+    },
+    {
+      "id": "news",
+      "kind": "original cultural reporting",
+      "source": "前卫艺术殿堂纽约表演空间举办年度庆典 致敬三位文化先锋",
+      "credit": "中文維基新聞 / Wikinews contributors, including Sheminghui.WU",
+      "url": "https://zh.wikinews.org/w/index.php?oldid=274778",
+      "history": "https://zh.wikinews.org/w/index.php?curid=59795&action=history",
+      "fetch": "https://zh.wikinews.org/w/api.php?action=parse&format=json&formatversion=2&oldid=274778&prop=text&variant=zh&disableeditsection=1",
+      "retrievedOnUTC": "2026-12-01",
+      "selection": "Numbered event paragraphs 1–5 are HTML paragraphs 2–6 (zero-based). Visible text trimmed, source script preserved, media omitted. Segmented copy adds boundaries.",
+      "excerptSha256": "632dfd0319c5a7132c85e88ca0851df1d3beae0cd3c7ae9f06ea2df9cb58462d",
+      "excerptHashFormat": "UTF-8, blank line between paragraphs, no final LF",
+      "license": "CC BY 4.0",
+      "licenseUrl": "https://creativecommons.org/licenses/by/4.0/"
+    },
+    {
+      "id": "guide",
+      "kind": "practical instructions, traditional script",
+      "source": "Original guide to scanning family photographs",
+      "author": "Codex (GPT-6), 2026-12-01",
+      "selection": "Six original paragraphs. Record IDs are 1-based paragraph numbers.",
+      "license": "Commissioned for use in this repository. No separate public license specified."
+    },
+    {
+      "id": "chat",
+      "kind": "neighbourhood message thread, simplified script",
+      "source": "Original conversation about a market repair stall",
+      "author": "Codex (GPT-6), 2026-12-01",
+      "selection": "Seven original messages. Record IDs are 1-based message numbers.",
+      "license": "Commissioned for use in this repository. No separate public license specified."
+    }
+  ]
+}
