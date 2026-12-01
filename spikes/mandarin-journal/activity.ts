@@ -199,10 +199,10 @@ export function createActivity(db: DatabaseSync) {
         FROM activity_spans a LEFT JOIN activity_spans c ON c.actionId=a.id AND c.kind='model'
         WHERE a.kind='action' AND a.startedAt>=? GROUP BY a.label ORDER BY knownUsd DESC,calls DESC,a.label`).all(since);
       const lookupLatency = lookupLatencyReport(db, since, id => rows(
-        "s.actionId=? AND s.phase='foreground' AND s.kind='model' AND s.reference IN ('reader_sense','reading_lookup')",
+        "s.actionId=? AND s.phase='foreground' AND s.kind='model' AND s.reference IN ('reader_decision','reader_sense','reading_lookup')",
         id, 's.startedAt,s.rowid', false
       ).map(call => ({
-        stage: call.reference === 'reader_sense' ? 'selector' : 'context', model: call.model, provider: call.provider,
+        stage: call.reference === 'reader_decision' ? 'decision' : call.reference === 'reader_sense' ? 'selector' : 'context', model: call.model, provider: call.provider,
         upstreamProvider: call.upstreamProvider, providerTiming: call.providerTiming,
         inputTokens: call.inputTokens, outputTokens: call.outputTokens,
       })));

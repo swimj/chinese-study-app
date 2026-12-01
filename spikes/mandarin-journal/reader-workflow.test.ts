@@ -5,6 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { decisionResponse, stubDecision } from './test/decision-client.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { LookupModelError } from './reader-model.ts';
@@ -18,9 +19,10 @@ test('second look replays the recorded occurrence, preserves failed attempts and
   const queue: string[] = [];
   const trace = { provider: 'openai' as const, model: 'mock', elapsedMs: 7, request: { instructions: 'test' }, raw: {} };
   let fail = true;
+  const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.95 }));
   const service = createLookupService({
     dictionaryPath: fileURLToPath(new URL('./lookup-experiment/reader-dictionary.sample.u8', import.meta.url)),
-    selectorEnabled: false, contextEnabled: true,
+    contextEnabled: true,
     async context(_arm, input) {
       assert.deepEqual(input, { kind: 'tap', text: passage.text, start: 3, end: 4 });
       if (fail) throw new LookupModelError('mock failure', trace);
@@ -30,6 +32,7 @@ test('second look replays the recorded occurrence, preserves failed attempts and
   const flow = readerWorkflow(ledger, service, () => [passage], id => queue.push(id));
   const quick = await flow.lookup({ documentId: 'doc', blockId: 'first', kind: 'tap', start: 3, end: 4 });
   assert.equal(quick.route, 'dictionary');
+  assert.equal(http.mock.callCount(), 1);
   assert.equal(quick.canCheckContext, true);
   assert.throws(() => flow.flag(quick.id), /Only a contextual/);
   await assert.rejects(flow.lookup({ previousDecisionId: randomUUID() }), /not found/);
@@ -38,6 +41,7 @@ test('second look replays the recorded occurrence, preserves failed attempts and
   fail = false;
   const result = await flow.lookup({ previousDecisionId: quick.id });
   assert.equal(result.route, 'context');
+  assert.equal(http.mock.callCount(), 1);
   assert.equal(result.canCheckContext, false);
   const row = ledger.get(result.id)!;
   assert.deepEqual(queue.length, 3);

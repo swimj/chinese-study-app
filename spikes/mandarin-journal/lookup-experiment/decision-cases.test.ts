@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { decisionResponse, stubDecision } from '../test/decision-client.ts';
 import { createLookupService } from '../reader-lookup-service.ts';
 import { decisionCases, missingSenseCases, type DecisionCase } from './decision-cases.ts';
 import { decisionQuestion } from './decision-questions.ts';
@@ -103,18 +104,42 @@ test('matched singleton cases preserve the form and candidate while the passage 
   }
 });
 
-test('taps on two targeted misses and their controls reach the singleton catalog route with the frozen dictionary', async () => {
+test('the live singleton decision accepts the tool and ticket and defers their matched traps to Sol', async t => {
   const dictionaryPath = fileURLToPath(new URL('./reader-dictionary.sample.u8', import.meta.url));
   for (const id of ['only-screwdriver-tool', 'only-screwdriver-drink', 'only-ticket-fit', 'only-ticket-cross-boundary']) {
-    const item = decisionCase(id);
-    const service = createLookupService({ dictionaryPath, selectorEnabled: false, contextEnabled: false,
-      catalogSnapshot: () => ({ hash: id, forms: decisionCases.map(form),
-        sensesFor: spelling => spelling === form(item) ? item.candidates : [] }),
+    await t.test(id, async t => {
+      const item = decisionCase(id);
+      const score = item.expectedSenseId ? 0.90 : 0.08;
+      const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: score }));
+      const service = createLookupService({ dictionaryPath, contextEnabled: true,
+        catalogSnapshot: () => ({ hash: id, forms: decisionCases.map(form),
+          sensesFor: spelling => spelling === form(item) ? item.candidates : [] }),
+        async context(_arm, input) {
+          assert.equal(input.text, item.occurrence.text);
+          return { provider: 'openai', model: 'gpt-6.2-sol', elapsedMs: 6, request: { instructions: 'test' }, raw: {},
+            answer: { span: form(item), pinyin: 'test', gloss: 'contextual explanation', chunks: [] } };
+        },
+      });
+      const { text, start } = item.occurrence;
+      const result = await service.lookup({ kind: 'tap', text, start, end: start + 1 });
+      assert.equal(http.mock.callCount(), 1);
+      const request = JSON.parse(String(http.mock.calls[0].arguments[1]?.body));
+      const evaluated = decisionQuestion(item, 'sense');
+      assert.deepEqual(request.state, evaluated.state);
+      assert.equal(request.questions.selection.instructions, evaluated.question);
+      assert.deepEqual(Object.keys(request.questions), ['selection']);
+      assert.equal(result.evidence.selectedSenseId, item.expectedSenseId);
+      assert.equal(result.route, item.expectedSenseId ? 'catalog' : 'context');
+      const [call] = result.evidence.calls;
+      assert.equal(call.stage, 'decision');
+      assert.equal(call.probabilities?.yes, score);
+      assert.equal(call.options[0].senseId, item.candidates[0].senseId);
+      if (item.expectedSenseId) {
+        assert.deepEqual(result.answer, { span: form(item), pinyin: item.candidates[0].pinyin, gloss: item.candidates[0].label });
+      } else {
+        assert.equal(call.outcome, 'no');
+        assert.equal(result.answer?.gloss, 'contextual explanation');
+      }
     });
-    const { text, start } = item.occurrence;
-    const local = await service.lookup({ kind: 'tap', text, start, end: start + 1 });
-    assert.equal(local.route, 'catalog', id);
-    assert.equal(local.answer?.span, form(item), id);
-    assert.equal(local.evidence.selectedSenseId, item.candidates[0].senseId, id);
   }
 });

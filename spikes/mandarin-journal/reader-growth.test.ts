@@ -50,11 +50,17 @@ test('a learned entry survives reopening, replay, and linking independent eviden
   assert.equal(reopened.needsDecision(first), true);
   await processReaderDecision(store, first, { judge: null });
   assert.equal(reopened.snapshot().sensesFor('乍一看').length, 1);
+  const checked = decision('乍一看', '我【乍一看】还以为是蓝色。', 'catalog');
+  checked.result.evidence = { selectedSenseId: receipt.senseId, calls: [{ stage: 'decision', outcome: 'accepted' }] };
+  assert.equal((await processReaderDecision(store, checked, { judge: null }))?.outcome, 'linked');
   other.feedback = { type: 'marked_wrong' };
   await processReaderDecision(store, other, { judge: null });
+  assert.equal(reopened.snapshot().sensesFor('乍一看').length, 1);
+  checked.feedback = { type: 'marked_wrong' };
+  await processReaderDecision(store, checked, { judge: null });
   assert.equal(reopened.snapshot().forms.has('乍一看'), false);
   assert.equal(reopened.entries().find(w => w.forms.includes('乍一看'))?.senses.length, 1);
-  assert.equal(reopened.receipts().length, 3);
+  assert.equal(reopened.receipts().length, 4);
 });
 
 test('a background writer rechecks the inventory on conflicting concurrent additions', async t => {

@@ -6,102 +6,142 @@ import { createActivity } from './activity.ts';
 import { createReaderCatalog } from './reader-catalog.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
+import { decisionResponse, stubDecision } from './test/decision-client.ts';
 import type { LookupInput } from './reader-dictionary.ts';
 
 const dictionaryPath = fileURLToPath(new URL('./lookup-experiment/reader-dictionary.sample.u8', import.meta.url));
-const offline = { dictionaryPath, selectorEnabled: false, contextEnabled: false };
+const offline = { dictionaryPath, decisionEnabled: false, contextEnabled: false };
 function target(kind: LookupInput['kind'], marked: string): LookupInput {
   const [before, focus, after] = marked.split(/[【】]/);
   return { kind, text: before + focus + after, start: before.length, end: before.length + focus.length };
 }
-const selectorTrace: Trace = { provider: 'openrouter', model: 'selector-test', request: {
-  messages: [{ role: 'system', content: 'selector instructions' }],
-}, raw: { provider: 'Google', openrouter_metadata: { generation_time: 17.5 },
-  usage: { prompt_tokens: 30, completion_tokens: 4, cost: 0.0001 } }, elapsedMs: 21 };
 const contextTrace: Trace = { provider: 'openai', model: 'gpt-6.2-sol', request: { instructions: 'context instructions' },
   raw: { usage: { input_tokens: 60, output_tokens: 15 } }, elapsedMs: 127 };
 
-test('a single agreed sense uses a curated label, while a clear uncatalogued tool has its dictionary reminder', async () => {
-  const reader = createLookupService(offline);
-  const kiosk = await reader.lookup(target('tap', '河边有座报【刊】亭。'));
-  assert.equal(kiosk.route, 'catalog');
-  assert.equal(kiosk.evidence.latency.route, 'Local');
-  assert.deepEqual(kiosk.answer, { span: '报刊亭', pinyin: 'bàokāntíng', gloss: 'newsstand' });
-  assert.equal(kiosk.evidence.selectedSenseId, 'stand');
-  assert.deepEqual(kiosk.evidence.calls, []);
-  const tool = await reader.lookup(target('tap', '箱里有螺【丝】刀。'));
-  assert.equal(tool.route, 'dictionary');
-  assert.equal(tool.evidence.latency.route, 'Local');
-  assert.equal(tool.answer?.gloss, 'screwdriver');
-  assert.equal(tool.evidence.dictionarySha256.length, 64);
+test('one clear dictionary card gets the singleton check; both acceptance and deferral retain its probability', async t => {
+  let yes = 0.90;
+  const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: yes }));
+  const reader = createLookupService({ dictionaryPath, contextEnabled: true, async context(_arm, input) {
+    assert.equal(input.text, '酒保调了一杯螺丝刀。');
+    return { ...contextTrace, answer: { span: '螺丝刀', pinyin: 'luósīdāo', gloss: 'a screwdriver cocktail', chunks: [] } };
+  } });
+  for (const [marked, score, outcome] of [
+    ['箱里有螺【丝】刀。', 0.90, 'accepted'],
+    ['酒保调了一杯螺【丝】刀。', 0.06, 'no'],
+    ['酒保调了一杯螺【丝】刀。', 0.8999, 'below-threshold'],
+  ] as const) {
+    yes = score;
+    const lookup = await reader.lookup(target('tap', marked));
+    const [call] = lookup.evidence.calls;
+    assert.equal(call.stage, 'decision');
+    assert.equal(call.questionType, 'singleton');
+    assert.equal(call.source, 'dictionary');
+    assert.match(call.candidate!, /screwdriver/);
+    assert.equal(call.threshold, 0.90);
+    assert.equal(call.probabilities?.yes, score);
+    assert.equal(call.outcome, outcome);
+    assert.equal(call.acceptedSenseId, null);
+    assert.deepEqual(lookup.evidence.candidates, []);
+    assert.equal(lookup.evidence.selectedSenseId, null);
+    assert.equal(lookup.route, outcome === 'accepted' ? 'dictionary' : 'context');
+    assert.equal(lookup.answer?.gloss, outcome === 'accepted' ? 'screwdriver' : 'a screwdriver cocktail');
+    assert.equal(lookup.evidence.dictionarySha256.length, 64);
+  }
+  assert.equal(http.mock.callCount(), 3);
 });
 
-test('polyphony uses the pointed occurrence, stores the actual candidates and traces the decision', async () => {
+test('a menu uses the exact pointed occurrence and displays the stored card at the cutoff', async t => {
+  const probabilities = { A: 0.90, B: 0.05, C: 0.03, D: 0.02 };
+  const http = stubDecision(t, () => decisionResponse({ type: 'choice', choice: 'A', probabilities, confidence: 0.45 }));
   const input = target('selection', '借的伞还没【还】。');
-  const reader = createLookupService({ ...offline, selectorEnabled: true,
-    async select(occ, choices, handlers) {
-      assert.equal(occ.start, input.start);
-      handlers?.onTrace?.(selectorTrace);
-      return choices.find(c => c.senseId === 'return') ?? null;
-    },
-  });
-  const lookup = await reader.lookup(input);
-  assert.equal(lookup.route, 'selector');
-  assert.equal(lookup.evidence.latency.route, 'Selector hit');
+  const lookup = await createLookupService({ dictionaryPath, contextEnabled: false }).lookup(input);
+  assert.equal(http.mock.callCount(), 1);
+  const [url, init] = http.mock.calls[0].arguments;
+  assert.equal(url, 'https://openrouter.ai/api/alpha/decisions');
+  const request = JSON.parse(String(init?.body));
+  assert.equal(request.model, 'liquid/d1-ultra');
+  assert.deepEqual(Object.keys(request.questions), ['selection']);
+  assert.equal(request.questions.selection.criteria.D, 'None fits');
+  assert.deepEqual(request.state, { before: '借的伞还没', focus: '还', after: '。' });
+  assert.equal(lookup.route, 'catalog');
+  assert.equal(lookup.evidence.latency.route, 'Decision → Catalog');
   assert.deepEqual(lookup.answer, { span: '还', pinyin: 'huán', gloss: 'give something back' });
   assert.equal(lookup.start, input.start);
   assert.equal(lookup.evidence.candidates.length, 3);
   assert.equal(lookup.evidence.selectedSenseId, 'return');
   const [call] = lookup.evidence.calls;
+  assert.equal(call.stage, 'decision');
+  assert.equal(call.questionType, 'menu');
+  assert.deepEqual(call.probabilities, probabilities);
+  assert.deepEqual(call.options.map(o => o.senseId), ['return', 'still', 'also', null]);
+  assert.equal(call.selectedOption, 'A');
+  assert.equal(call.acceptedSenseId, 'return');
+  assert.equal(call.outcome, 'accepted');
+  assert.equal(call.threshold, 0.90);
   assert.equal(call.promptSha256.length, 64);
-  assert.equal(call.elapsedMs, 21);
-  assert.equal(call.upstreamProvider, 'Google');
+  assert.equal(call.upstreamProvider, 'Test upstream');
   assert.deepEqual(call.providerTiming, { 'Upstream generation': 17.5 });
-  assert.equal(call.outcome, 'selected');
   assert.equal(call.costUsd, 0.0001);
   assert.ok(!('request' in call) && !('raw' in call));
+  assert.ok(!JSON.stringify(call).includes(request.questions.selection.instructions));
 });
 
-test('abstention and provider failure each keep original context and lead to one strong call', async t => {
+test('a deferred menu leads to one Sol call depending on the recorded decision attempt', async t => {
   const input = target('tap', '先还有两把，后来【还】剩一把。');
-  for (const fails of [false, true]) {
-    const reader = createLookupService({ ...offline, selectorEnabled: true, contextEnabled: true,
-      async select(_occ, _choices, handlers) {
-        if (fails) throw new LookupModelError('openrouter lookup returned HTTP 503', selectorTrace);
-        handlers?.onTrace?.(selectorTrace);
-        return null;
-      },
-      async context(arm, received, suggestion) {
-        assert.equal(arm, 'strong');
-        assert.deepEqual(received, input);
-        assert.equal(suggestion, '还');
-        return { ...contextTrace, answer: { span: '还', pinyin: 'hái', gloss: 'still (remaining)', chunks: [] } };
-      },
+  const cases = [
+    { outcome: 'none-fits', scores: { A: 0.01, B: 0.02, C: 0.01, D: 0.96 }, winner: 'D' },
+    { outcome: 'below-threshold', scores: { A: 0.04, B: 0.8999, C: 0.01, D: 0.0501 }, winner: 'B' },
+    { outcome: 'error', error: 'HTTP 404', status: 404 },
+    { outcome: 'error', error: 'HTTP 429', status: 429 },
+    { outcome: 'error', error: 'Decision timed out' },
+  ] as const;
+  for (const item of cases) await t.test('error' in item ? item.error : item.outcome, async t => {
+    const timeout = t.mock.method(AbortSignal, 'timeout');
+    const http = stubDecision(t, () => {
+      if ('scores' in item) return decisionResponse({ type: 'choice', choice: item.winner, probabilities: item.scores });
+      if ('status' in item) return Response.json({ error: 'private provider trace' }, { status: item.status });
+      throw new DOMException('private transport error', 'TimeoutError');
     });
+    const reader = createLookupService({ dictionaryPath, contextEnabled: true, async context(arm, received, suggestion) {
+      assert.equal(arm, 'strong');
+      assert.deepEqual(received, input);
+      assert.equal(suggestion, '还');
+      return { ...contextTrace, answer: { span: '还', pinyin: 'hái', gloss: 'still (remaining)', chunks: [] } };
+    } });
     const activity = createActivity(new DatabaseSync(':memory:'));
     t.after(() => activity.db.close());
     const answer = await activity.action('Reader lookup', 'tap', () => reader.lookup(input));
-    const [selector, fallback] = activity.trace(activity.report(1).actions[0].id)!.spans;
-    assert.equal(selector.outcome, fails ? 'error' : 'Abstained');
-    assert.deepEqual(fallback.dependsOn, [selector.id]);
+    assert.equal(http.mock.callCount(), 1);
+    assert.equal(timeout.mock.calls[0].arguments[0], 1_200);
+    assert.equal(http.mock.calls[0].arguments[1]?.signal, timeout.mock.calls[0].result);
+    const [decision, fallback] = activity.trace(activity.report(1).actions[0].id)!.spans;
+    assert.equal(decision.kind, 'model');
+    assert.equal(decision.reference, 'reader_decision');
+    assert.equal(decision.outcome, 'error' in item ? item.error : item.outcome);
+    assert.deepEqual(fallback.dependsOn, [decision.id]);
     assert.equal(answer.route, 'context');
-    assert.equal(answer.evidence.latency.route, fails ? 'Selector error → Sol' : 'Selector abstain → Sol');
+    assert.equal(answer.evidence.latency.route, 'Decision ' + item.outcome.replaceAll('-', ' ') + ' → Sol');
     assert.equal(answer.start, input.start);
     assert.equal(answer.end, input.end);
-    const [selectorCall, contextCall] = answer.evidence.calls;
-    assert.equal(selectorCall.outcome, fails ? 'error' : 'abstained');
-    assert.equal(selectorCall.upstreamProvider, 'Google');
+    assert.deepEqual(answer.evidence.calls.map(call => call.stage), ['decision', 'context']);
+    const [decisionCall, contextCall] = answer.evidence.calls;
+    assert.equal(decisionCall.stage, 'decision');
+    assert.equal(decisionCall.outcome, item.outcome);
+    assert.deepEqual(decisionCall.probabilities, 'scores' in item ? item.scores : null);
+    assert.equal(decisionCall.error, 'error' in item ? item.error : null);
+    assert.ok(!JSON.stringify(answer.evidence).includes('private'));
     assert.equal(contextCall.outcome, 'answered');
     assert.equal(contextCall.elapsedMs, 127);
     assert.equal(contextCall.upstreamProvider, null);
     assert.deepEqual(contextCall.providerTiming, {});
     assert.equal(answer.evidence.selectedSenseId, null);
-  }
+  });
 });
 
-test('unknown exact snippets preserve the deliberate selection in the strong path', async () => {
+test('unknown exact snippets preserve the deliberate selection in the strong path', async t => {
+  const http = stubDecision(t, () => { throw new Error('Unexpected call'); });
   const input = target('selection', '我们研【究生】命的起源。');
-  const answer = await createLookupService({ ...offline, contextEnabled: true,
+  const answer = await createLookupService({ dictionaryPath, contextEnabled: true,
     async context(_arm, received) {
       assert.equal(received.kind, 'selection');
       return { ...contextTrace, answer: {
@@ -111,6 +151,7 @@ test('unknown exact snippets preserve the deliberate selection in the strong pat
   }).lookup(input);
   assert.equal(answer.route, 'context');
   assert.equal(answer.evidence.latency.route, 'No senses → Sol');
+  assert.equal(http.mock.callCount(), 0);
   assert.deepEqual([answer.start, answer.end], [input.start, input.end]);
 });
 
@@ -134,22 +175,23 @@ test('offline and failed lookups distinguish curated occurrence fallback from un
   assert.equal(failed.evidence.calls[0].error, 'openai lookup returned HTTP 429');
 });
 
-test('a second look bypasses quick answers and reanchors a different span to the same tap', async () => {
-  const input = target('tap', '报刊亭里有一份【报】刊。');
+test('a second look bypasses quick answers and reanchors a different span to the same tap', async t => {
+  const http = stubDecision(t, () => { throw new Error('Unexpected call'); });
+  const input = target('tap', '报刊亭里有一张【车】票。');
   let receivedSuggestion: string | undefined;
-  const reader = createLookupService({ ...offline, selectorEnabled: true, contextEnabled: true,
-    async select() { assert.fail('A second look cannot use the fast selector'); },
+  const reader = createLookupService({ ...offline, decisionEnabled: true, contextEnabled: true,
     async context(_arm, received, suggestion) {
       assert.deepEqual(received, input);
       receivedSuggestion = suggestion;
-      return { ...contextTrace, answer: { span: '报刊', pinyin: 'bàokān', gloss: 'publication', chunks: [] } };
+      return { ...contextTrace, answer: { span: '车票', pinyin: 'chēpiào', gloss: 'a ticket for the ride', chunks: [] } };
     },
   });
   // The quick decision's span can differ from the current lexer's proposal.
   const result = await reader.lookup(input, undefined, { checkInContext: true, suggestedSpan: { start: input.start, end: input.end } });
-  assert.equal(receivedSuggestion, '报');
-  assert.equal(result.evidence.localSpan?.form, '报刊');
-  assert.equal(result.evidence.contextSuggestion?.form, '报');
+  assert.equal(http.mock.callCount(), 0);
+  assert.equal(receivedSuggestion, '车');
+  assert.equal(result.evidence.localSpan?.form, '车票');
+  assert.equal(result.evidence.contextSuggestion?.form, '车');
   assert.equal(result.route, 'context');
   assert.equal(result.start, input.start);
   assert.equal(result.end, input.end + 1);
@@ -157,13 +199,10 @@ test('a second look bypasses quick answers and reanchors a different span to the
   assert.equal(result.evidence.latency.route, 'Check in context → Sol');
 });
 
-test('a strong model can revise an agreed tap boundary after the selector abstains', async () => {
+test('a strong model can revise an agreed tap boundary after the menu defers', async t => {
+  stubDecision(t, () => decisionResponse({ type: 'choice', choice: 'C', probabilities: { A: 0, B: 0, C: 1 } }));
   const input = target('tap', '这是一种泡【沫】材料。');
-  const reader = createLookupService({ ...offline, selectorEnabled: true, contextEnabled: true,
-    async select(_occ, _choices, handlers) {
-      handlers?.onTrace?.(selectorTrace);
-      return null;
-    },
+  const reader = createLookupService({ ...offline, decisionEnabled: true, contextEnabled: true,
     async context(_arm, received, suggestion) {
       assert.deepEqual(received, input);
       assert.equal(suggestion, '泡沫');
@@ -197,22 +236,20 @@ test('rechecks preserve deliberate selections and never substitute an authored e
   assert.equal(offlineResult.evidence.latency.route, 'Check in context → Context offline → Unavailable');
 });
 
-test('fresh catalog-only forms join tap segmentation and exact selection without inventing a dictionary gloss', async () => {
+test('fresh catalog-only forms join tap segmentation and exact selection without inventing a dictionary gloss', async t => {
+  const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 1 }));
   let catalog = createReaderCatalog([]);
-  const reader = createLookupService({ ...offline, catalogSnapshot: () => catalog, selectorEnabled: true,
-    async select(_occ, choices, handlers) {
-      handlers?.onTrace?.(selectorTrace);
-      return choices[0];
-    },
+  const reader = createLookupService({ ...offline, catalogSnapshot: () => catalog, decisionEnabled: true,
   });
   const tap = target('tap', '深蓝，【乍】一看像黑的。');
   const before = await reader.lookup(tap);
   assert.equal(before.route, 'unavailable');
+  assert.equal(http.mock.callCount(), 0);
   catalog = createReaderCatalog([{ wordId: 'expression', forms: ['乍一看'], pinyin: 'zhà yī kàn',
     senses: [{ senseId: 'glance', label: 'at first glance' }] }]);
   for (const gesture of [tap, target('selection', '深蓝，【乍一看】像黑的。')]) {
     const result = await reader.lookup(gesture);
-    assert.equal(result.route, 'selector');
+    assert.equal(result.route, 'catalog');
     assert.equal(result.answer?.span, '乍一看');
     assert.equal(result.evidence.selectedSenseId, 'glance');
     assert.equal(result.evidence.localReason, 'catalog-form');
@@ -242,18 +279,55 @@ test('catalog stage includes snapshot, reindex and sense reads while the diction
   const input = target('tap', '箱里有螺【丝】刀。');
   for (const catalogMs of [92, 62]) {
     const result = await reader.lookup(input);
-    assert.deepEqual(result.evidence.latency, { route: 'Local', dictionaryMs: 1, catalogMs });
+    assert.deepEqual(result.evidence.latency, { route: 'Decision offline → Context offline → Unavailable', dictionaryMs: 1, catalogMs });
   }
 });
 
-test('missing selector and alternate context model are visible in the lookup route', async () => {
-  const reader = createLookupService({ ...offline, contextEnabled: true,
+test('missing decision key and alternate context model are visible in the lookup route', async t => {
+  const previous = process.env.OPENROUTER_API_KEY;
+  delete process.env.OPENROUTER_API_KEY;
+  t.after(() => { if (previous !== undefined) process.env.OPENROUTER_API_KEY = previous; });
+  const http = t.mock.method(globalThis, 'fetch', () => { throw new Error('Unexpected call'); });
+  const reader = createLookupService({ dictionaryPath, contextEnabled: true,
     async context() {
       return { ...contextTrace, model: 'alternate-context-model',
         answer: { span: '还', pinyin: 'huán', gloss: 'return', chunks: [] } };
     },
   });
   const result = await reader.lookup(target('selection', '借的伞还没【还】。'));
-  assert.equal(result.evidence.latency.route, 'Selector offline → alternate-context-model');
+  assert.equal(http.mock.callCount(), 0);
+  assert.equal(result.evidence.latency.route, 'Decision offline → alternate-context-model');
   assert.deepEqual(result.evidence.calls.map(c => c.stage), ['context']);
+});
+
+test('an exact catalog selection inside a compound reaches one decision even when tap segmentation finds the compound', async t => {
+  const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.15 }));
+  const input = target('selection', '他已病【垂】危。');
+  const lookup = await createLookupService({ dictionaryPath, contextEnabled: true, async context(_arm, received) {
+    assert.deepEqual(received, input);
+    return { ...contextTrace, answer: { span: '垂', pinyin: 'chuí', gloss: 'on the verge, in 垂危', chunks: [] } };
+  } }).lookup(input);
+  assert.equal(http.mock.callCount(), 1);
+  assert.equal(lookup.route, 'context');
+  assert.equal(JSON.parse(String(http.mock.calls[0].arguments[1]?.body)).state.focus, '垂');
+  assert.equal(lookup.evidence.calls[0].outcome, 'no');
+});
+
+test('an ambiguous dictionary-only entry skips the decision', async t => {
+  const http = stubDecision(t, () => { throw new Error('Unexpected call'); });
+  const lookup = await createLookupService({ dictionaryPath, contextEnabled: false })
+    .lookup(target('selection', '还在【研究】呢。'));
+  assert.equal(http.mock.callCount(), 0);
+  assert.deepEqual(lookup.evidence.candidates, []);
+  assert.equal(lookup.evidence.localReason, 'multiple-or-missing-glosses');
+  assert.equal(lookup.route, 'unavailable');
+});
+
+test('a deferred catalog card with Sol off is unavailable even in a passage with an authored example', async t => {
+  stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.80 }));
+  const result = await createLookupService({ dictionaryPath, contextEnabled: false }).lookup(
+    target('tap', '河边的报【刊】亭。'), { documentId: 'riverside-kiosk', blockId: 'opening' });
+  assert.equal(result.route, 'unavailable');
+  assert.equal(result.answer, null);
+  assert.deepEqual(result.evidence.steps, ['decision-below-threshold', 'context-offline']);
 });

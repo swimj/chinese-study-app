@@ -20,26 +20,35 @@ Which single candidate gives the reading and sense of this occurrence? Choose "N
 
 const binaryOptions = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];
 
-export function candidateText(sense: ReaderSense) {
+export type CardLabel = Pick<ReaderSense, 'pinyin' | 'label' | 'notes'>;
+
+export function candidateText(sense: CardLabel) {
   return [sense.pinyin + ' — ' + sense.label, ...(sense.notes ?? [])].join(' ');
 }
 
+type Occurrence = { text: string; start: number; end: number };
+
+function decisionState({ text, start, end }: Occurrence) {
+  return { before: text.slice(0, start), focus: text.slice(start, end), after: text.slice(end) };
+}
+
+export function senseQuestion(occurrence: Occurrence, candidates: readonly CardLabel[]) {
+  const state = decisionState(occurrence);
+  if (!candidates.length) throw new Error('Expected a candidate for the reader decision');
+  if (candidates.length === 1) {
+    return { question: singleQuestion, state: { ...state, candidate: candidateText(candidates[0]) }, options: binaryOptions };
+  }
+  const labels = [...candidates.map(candidateText), 'None fits'];
+  // Retain the evaluated A–Z references. A growing catalog can have a larger menu.
+  const options = labels.map((label, i) => ({ id: i < 26 ? String.fromCharCode(65 + i) : 'option' + (i + 1), label }));
+  return { question: multiQuestion, state, options };
+}
+
 export function decisionQuestion(fixture: DecisionCase, kind: QuestionType) {
-  const { text, start, end } = fixture.occurrence;
-  const state = { before: text.slice(0, start), focus: text.slice(start, end), after: text.slice(end) };
   if (kind === 'unit') {
-    return { question: unitQuestion, state, options: binaryOptions,
+    return { question: unitQuestion, state: decisionState(fixture.occurrence), options: binaryOptions,
       outcomes: ['yes', 'no'], gold: fixture.expectedUnit ? 'yes' : 'no' };
   }
-
-  const gold = fixture.expectedSenseId ?? 'none';
-  const candidates = fixture.candidates;
-  if (candidates.length === 1) {
-    return { question: singleQuestion, state: { ...state, candidate: candidateText(candidates[0]) },
-      options: binaryOptions, outcomes: [candidates[0].senseId, 'none'], gold };
-  }
-  if (candidates.length < 2 || candidates.length > 25) throw new Error('Expected 2–25 catalog senses for a choice');
-  const labels = [...candidates.map(candidateText), 'None fits'];
-  const options = labels.map((label, i) => ({ id: String.fromCharCode(65 + i), label }));
-  return { question: multiQuestion, state, options, outcomes: [...candidates.map(s => s.senseId), 'none'], gold };
+  return { ...senseQuestion(fixture.occurrence, fixture.candidates),
+    outcomes: [...fixture.candidates.map(s => s.senseId), 'none'], gold: fixture.expectedSenseId ?? 'none' };
 }

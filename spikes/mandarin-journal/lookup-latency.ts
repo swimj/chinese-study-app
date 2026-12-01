@@ -10,19 +10,22 @@ export type LookupTimingEvidence = {
 export function lookupSample(decisionId: string, evidence: LookupTimingEvidence) {
   const { route, dictionaryMs, catalogMs } = evidence.latency;
   return { decisionId, route, dictionaryMs, catalogMs,
-    selectorMs: evidence.calls.find(call => call.stage === 'selector')?.elapsedMs ?? null,
+    decisionMs: evidence.calls.find(call => call.stage === 'decision')?.elapsedMs ?? null,
     contextMs: evidence.calls.find(call => call.stage === 'context')?.elapsedMs ?? null };
 }
 
-type StoredLookup = ReturnType<typeof lookupSample> & { serverMs: number; clientMs?: number };
-const stages = ['dictionaryMs', 'catalogMs', 'selectorMs', 'contextMs', 'modelMs', 'serverMs', 'clientMs'] as const;
-type Timings = Omit<StoredLookup, 'decisionId' | 'route' | 'clientMs'> & { modelMs: number | null; clientMs: number | null };
+type StoredLookup = Omit<ReturnType<typeof lookupSample>, 'decisionMs'> & {
+  decisionMs?: number | null; selectorMs?: number | null; serverMs: number; clientMs?: number;
+};
+const stages = ['dictionaryMs', 'catalogMs', 'decisionMs', 'selectorMs', 'contextMs', 'modelMs', 'serverMs', 'clientMs'] as const;
+type Timings = ReturnType<typeof lookupBreakdown>['timings'];
 type Measurement = { actionId: string; startedAt: string; route: string; timings: Timings };
 
 export function lookupBreakdown(record: string) {
-  const { route, dictionaryMs, catalogMs, selectorMs, contextMs, serverMs, clientMs } = JSON.parse(record) as StoredLookup;
-  const modelMs = selectorMs === null && contextMs === null ? null : (selectorMs ?? 0) + (contextMs ?? 0);
-  return { route, timings: { dictionaryMs, catalogMs, selectorMs, contextMs, modelMs, serverMs, clientMs: clientMs ?? null } };
+  const { route, dictionaryMs, catalogMs, decisionMs = null, selectorMs = null, contextMs, serverMs, clientMs } = JSON.parse(record) as StoredLookup;
+  const modelTimes = [decisionMs, selectorMs, contextMs].filter(ms => ms !== null);
+  const modelMs = modelTimes.length ? modelTimes.reduce((sum, ms) => sum + ms, 0) : null;
+  return { route, timings: { dictionaryMs, catalogMs, decisionMs, selectorMs, contextMs, modelMs, serverMs, clientMs: clientMs ?? null } };
 }
 
 function stageSummary(rows: Measurement[]) {

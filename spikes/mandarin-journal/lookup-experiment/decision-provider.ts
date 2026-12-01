@@ -105,36 +105,45 @@ async function runChat(arm: OpenRouterArm, question: string, criteria: Record<st
   }
 }
 
-export async function runDecision(
-  arm: DecisionArm, question: string, options: readonly DecisionOption[], state: DecisionState,
-): Promise<DecisionResult> {
-  const ids = options.map(option => option.id);
-  if (!question.trim() || !state.focus.trim() || ids.length < 2 || new Set(ids).size !== ids.length ||
-      options.some(option => !option.id.trim() || !option.label.trim())) throw new Error('Invalid decision question or options');
-  const target = decisionArms[arm];
+function decisionCriteria(question: string, options: readonly DecisionOption[], state: DecisionState) {
   const criteria = Object.fromEntries(options.map(({ id, label }) => [id, label]));
-  if ('effort' in target) return runChat(target, question, criteria, state);
+  if (!question.trim() || !state.focus.trim() || options.length < 2 || Object.keys(criteria).length !== options.length ||
+      options.some(option => !option.id.trim() || !option.label.trim())) throw new Error('Invalid decision question or options');
+  return criteria;
+}
 
+export function runDecision(arm: DecisionArm, question: string, options: readonly DecisionOption[], state: DecisionState) {
+  const target = decisionArms[arm];
+  if ('effort' in target) return runChat(target, question, decisionCriteria(question, options, state), state);
+  return runNativeDecision(target.model, question, options, state, 30_000);
+}
+
+export async function runNativeDecision(
+  model: string, question: string, options: readonly DecisionOption[], state: DecisionState, timeoutMs: number,
+): Promise<DecisionResult> {
+  const criteria = decisionCriteria(question, options, state);
+  const ids = Object.keys(criteria);
   const binary = ids.length === 2 && ids.includes('yes') && ids.includes('no');
   const selection = binary ? { type: 'noul', instructions: question, criteria: { true: criteria.yes, false: criteria.no } }
     : { type: 'choice', instructions: question, criteria };
-  const request = { model: target.model, state, questions: { selection } };
+  const request = { model, state, questions: { selection } };
   const started = performance.now();
   let raw: unknown = null;
-  const trace = (): Trace => ({ model: target.model, provider: 'openrouter', request, raw,
+  const trace = (): Trace => ({ model, provider: 'openrouter', request, raw,
     elapsedMs: Math.round(performance.now() - started) });
   const key = process.env.OPENROUTER_API_KEY;
-  if (!key) throw new Error('Missing OPENROUTER_API_KEY');
+  if (!key) return result(trace(), noAnswer, 'Missing OPENROUTER_API_KEY');
   try {
     const response = await fetch('https://openrouter.ai/api/alpha/decisions', {
       method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify(request), signal: AbortSignal.timeout(30_000),
+      body: JSON.stringify(request), signal: AbortSignal.timeout(timeoutMs),
     });
     const body = (await response.text()).replaceAll(key, '[redacted]');
     try { raw = JSON.parse(body); } catch { raw = body; }
     if (!response.ok) return result(trace(), noAnswer, `HTTP ${response.status}`);
-  } catch {
-    return result(trace(), noAnswer, 'Decision transport failed');
+  } catch (error) {
+    return result(trace(), noAnswer, error instanceof Error && error.name === 'TimeoutError'
+      ? 'Decision timed out' : 'Decision transport failed');
   }
   try {
     const answer = readNativeAnswer(raw, ids, binary);
