@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0533",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b4eafb5d831c742a9598ffe270d672fcbbcace5d26345a5bc85b95eef9c0860b",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0533.2.tsv",
+  "submissionSha256": "81f31e0665c16c624d5c9a7a6ca39677bdb94dc40af8e4ffab7d0de4703e6bac",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "90d0ac02fda9ea27e0c447232b433b20ef853d9c58bf0a0c2634d6323746b336",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:29:02+00:00",
+  "sampleKeys": [
+    "A-0533.06",
+    "A-0533.13",
+    "A-0533.21"
+  ],
+  "disposition": "A-0533.13 no longer treats huīfù as a script variant and now separates the reply spellings from the recovery spelling. A-0533.06 and A-0533.21 support going for clinical care and gnawing.",
+  "status": "accept"
+}

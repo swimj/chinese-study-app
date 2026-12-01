@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0574",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9924915b0ef5a3d707d922ee0113a52048b116d1f007df08eea6e9072789779e",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0574.1.tsv",
+  "submissionSha256": "560877df906b954db018f87928b1adb7c225570097a66177381e4582227dfa34",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "dbfa45a520d4d4088f38a2136d4a8681e5d9b35d6c22926c07cf0829774450eb",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:28:18+00:00",
+  "sampleKeys": [
+    "A-0574.15",
+    "A-0574.23"
+  ],
+  "disposition": "A-0574.23 待, sense \"be about to; intend to (literary)\", wrong example: 【待】我回来，一切都已结束 means \"by the time I return\" or \"once I return\", not \"be about to\" or \"intend to\". Correct the gloss to \"wait until; once (literary)\", or replace the example with a true \"intend to\" use. The same example also duplicates the \"wait for\" sense (待我回来，再商量), so merge or distinguish these two. A-0574.15 退下 is acceptable.",
+  "status": "reject"
+}

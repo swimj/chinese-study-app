@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0552",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bd14aa10e46b1e8d2ac649070a8e8b10082bcc38d996a9d37d7856a59ef87fd7",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0552.1.tsv",
+  "submissionSha256": "1d90467153f178a09093e0ba7e8ec3018adfb7421c855f05cefc76496b4e2a57",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "196fc265627fe937dafea3a3ee018473f110c85574eb15320b804c793354231a",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:42+00:00",
+  "sampleKeys": [
+    "A-0552.10",
+    "A-0552.14"
+  ],
+  "disposition": "A-0552.10 distinguishes the language pair and two countries cleanly. A-0552.14 contrasts a windy physical position with an advantageous trend in both scripts.",
+  "status": "accept"
+}

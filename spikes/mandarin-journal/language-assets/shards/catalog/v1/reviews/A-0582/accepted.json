@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0582",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2a45e903014d29f98fcf0d4b031d08ce68e38cd346f02415e8a312075895bd65",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0582.1.tsv",
+  "submissionSha256": "f2c7984e715ab2a023ff8479de6bc015f6ee831e1fa15d5ae9c57673e625c9e3",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b65d47b651b3c5cb262ae349851b27d702fba4611459ecff4b0f56ab9e49dfce",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:28:34+00:00",
+  "sampleKeys": [
+    "A-0582.18",
+    "A-0582.04"
+  ],
+  "disposition": "Reviewed A-0582.18 虧心 and A-0582.04 反反复复; there were no prior failed keys. 虧心 kuīxīn is the correct reading, and \"against one's conscience\" is the right gloss. The example 做了【虧心】事 shows it with clean boundaries and the input script. Leaving out the simplified form 亏心 is a peripheral omission. 反反复复 fǎnfǎnfùfù is correct for both senses, and the listed forms share the reading. Sense 1, \"over and over\", is shown by 【反反复复】看过好几次 as an adverbial. Sense 2, \"keep changing back and forth\", is shown by 态度【反反复复】 as a predicate describing vacillation. The two senses are distinguishable by construction, and each example fits its claimed sense with exact boundaries.",
+  "status": "accept"
+}

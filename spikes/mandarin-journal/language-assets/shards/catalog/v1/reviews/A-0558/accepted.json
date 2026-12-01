@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0558",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8b6bb6869f629890037cfa6239fe70c00b39944aa3a9c4d63a2c29793e459b71",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0558.1.tsv",
+  "submissionSha256": "b9c5bafd951b50529123e755c8a91b41589a9d1606b86403192ec79e5ac927d6",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "969eff3fce7eaee2d41ddffdae14501a897b1727a5c1b950162d73e5aff151f5",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:28:18+00:00",
+  "sampleKeys": [
+    "A-0558.24",
+    "A-0558.09"
+  ],
+  "disposition": "Sample keys A-0558.24 and A-0558.09 both pass. All six dài senses of 带 (carry, lead, look after a child, carry a trace of, belt, zone) have correct examples. The four dú senses of 毒 (poison, drugs, to poison, vicious) are distinct and well exemplified.",
+  "status": "accept"
+}

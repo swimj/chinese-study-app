@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0590",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ec99654e62f620e77277100312bdf6d8ba6fbc2e077da3c26594db22abc0c1ff",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0590.1.tsv",
+  "submissionSha256": "b2e0f3bef18c1d11c5e6cccaa8c4841b8d149fdb643da8ab9e52ba448912cf09",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f6461cb05636e329f5db21ea532cbbc8842eaf1d87af56101fda2698a2135ec5",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:29:36+00:00",
+  "sampleKeys": [
+    "A-0590.20",
+    "A-0590.08"
+  ],
+  "disposition": "Reviewed A-0590.20 外汇 and A-0590.08 賽車. 外汇 wàihuì: reading, gloss and forms are correct, and the 储备 example shows the exact sense. 賽車 sàichē: the split between \"racing car\" (the vehicle, with 时速 in the example) and \"car racing\" (the sport, with 热爱…梦想成为车手) is justified, because each gloss would mislead in the other context. Both examples keep the exact 【賽車】 boundary, and forms 賽車/赛车 are correct for both senses.",
+  "status": "accept"
+}
