@@ -1,0 +1,24 @@
+{
+  "id": "batch-0045",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:31:05.696Z",
+  "inputSha256": "83278cf6de32599fb33189c0c2469dc9344c153440c6c09f34b00f94f55dd433",
+  "outputSha256": "7fc566be726c569961072127385850b31bfe6b752551cd7862d1cfa68d29832d",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 48,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:32:20.013Z",
+  "sampleKeys": [
+    "G0116cc4e00992c0db39569be",
+    "G011df09941bf5bfe6a43b5e7"
+  ],
+  "disposition": "Checked the concrete and figurative uses of 霹靂, the common verbal senses of 洗 and the separate surname reading.",
+  "status": "cache"
+}

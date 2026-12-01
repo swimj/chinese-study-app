@@ -1,0 +1,24 @@
+{
+  "id": "batch-0048",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:33:18.881Z",
+  "inputSha256": "e8790338843448185365eb6f630a6b0a27d03cc5bb2a3e840274c3d3bb62162e",
+  "outputSha256": "a78c26a4eae782613a3ae9172c28c824aef283e26410ce47968f458d17163556",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 45,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:34:46.658Z",
+  "sampleKeys": [
+    "G023ec486e1b7ce746014ce60",
+    "G025a4d556995c7080b8b47f9"
+  ],
+  "disposition": "睡午觉 is a productive verb + lexical object 午觉. The source segmentation owner has reopened both scripts. Hold the whole phrase in this draft rather than attributing the nap sense to its combined span; reread the remaining rows.",
+  "status": "reject"
+}

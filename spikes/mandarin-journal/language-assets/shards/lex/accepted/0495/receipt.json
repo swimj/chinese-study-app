@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0495",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "6fe873c7564c4cbf6b71cecddf26a6e194ee8a897375c410e2c7c8c27626eb7e",
+  "compactSha256": "23206d3f299f9f6a3c66687a5e6cc24bab1ea99b3c478e8e3986be9fa32a1ea3",
+  "outputSha256": "4c08d86d9dc383ee47ee4440872b7ac5521765f5bfa7ae57eb1d7fcab4b32dd3",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:31:46.370Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:33:09.758Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "则已",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    },
+    {
+      "form": "海相",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "征剿",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "山溝溝",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "白堊紀",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "最佳",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "塔那那利佛",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "圆面饼",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Checked the fresh random and risk samples and past failures. Earlier revisions address their flagged forms, and no reader-impacting boundary or priority issue warrants a reread.",
+  "status": "accept"
+}

@@ -1,0 +1,24 @@
+{
+  "id": "batch-0050",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:34:35.864Z",
+  "inputSha256": "de4545805fddf2b588c8df85db3a798ae12644c300fc79647e74abd2c41b3ed3",
+  "outputSha256": "6c41247cc49e6e715b03b161c6dcbd7610ec435195d166704c4bec5ef32cf08d",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 32,
+  "senses": 41,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:35:07.144Z",
+  "sampleKeys": [
+    "G035f6bfd0ff4453d771665f8",
+    "G03321399c89970f0f0ac8785"
+  ],
+  "disposition": "Verified 表露 and visual, coverage and figurative blind-spot senses of 盲區.",
+  "status": "cache"
+}

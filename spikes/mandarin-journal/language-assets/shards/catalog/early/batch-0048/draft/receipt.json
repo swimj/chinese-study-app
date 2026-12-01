@@ -1,0 +1,25 @@
+{
+  "id": "batch-0048",
+  "attempt": 2,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:35:34.019Z",
+  "inputSha256": "e8790338843448185365eb6f630a6b0a27d03cc5bb2a3e840274c3d3bb62162e",
+  "outputSha256": "5e03aef7d32538ab767113881877e475d3d6993bf1b9b7bbb89c7e65ebef5a31",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 44,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:35:55.647Z",
+  "sampleKeys": [
+    "G0299725b59f65b894209d067",
+    "G025a4d556995c7080b8b47f9",
+    "G023ec486e1b7ce746014ce60"
+  ],
+  "disposition": "Verified the open verb-object hold for 睡午觉, focal-length change for 變焦, and sense-specific spellings of 劉海.",
+  "status": "cache"
+}

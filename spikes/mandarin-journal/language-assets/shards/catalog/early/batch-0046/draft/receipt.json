@@ -1,0 +1,24 @@
+{
+  "id": "batch-0046",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:31:52.172Z",
+  "inputSha256": "d4428cc00c927f9090849d061d208041fc8d1b5b1b725f5b9b3f0523e04c7091",
+  "outputSha256": "80e79cb32e87793bffa5da9152602afff0aebbcad1ac0e7c03e5c2a44e47f642",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 50,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:32:20.077Z",
+  "sampleKeys": [
+    "G01d1f3b6fc0be638c8b34ce9",
+    "G0196b874effa7536a3df53d4"
+  ],
+  "disposition": "Verified the maternal kin relation in 舅妈 and the physical, temporal, resource and emotional senses of 紧.",
+  "status": "cache"
+}
