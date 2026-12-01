@@ -275,7 +275,7 @@ def sample(shard, attempt, rows):
     return [by_key[k] for k in keys]
 
 
-def review(shard, attempt, command, reason):
+def review(shard, attempt, command, reason, reviewer=REVIEWER):
     submission, job, rows = assemble(shard, attempt)
     samples = sample(shard, attempt, rows)
     if command == 'sample':
@@ -283,6 +283,8 @@ def review(shard, attempt, command, reason):
             print(r['key'], r['form'], display(r))
         return
     check(reason, 'Review requires a disposition')
+    coordinator_authored = submission.parent.name == 'coordinator'
+    check(not coordinator_authored or reviewer != REVIEWER, 'Coordinator-authored drafts require a peer')
     folder = JOBS/'reviews'/shard
     path = folder/('accepted.json' if command == 'accept' else f'rejected-{attempt}.json')
     check(not (folder/'accepted.json').exists() and not (folder/f'rejected-{attempt}.json').exists(), shard)
@@ -290,8 +292,9 @@ def review(shard, attempt, command, reason):
     receipt = dict(phase='catalog', band='A', shard=shard, attempt=attempt, schema='journal-catalog-draft-v1',
                    promptSha256=SHA_BRIEF, guidelineSha256=SHA_BRIEF, inputSha256=job['inputSha256'],
                    submission=str(submission.relative_to(ROOT)), submissionSha256=digest(submission),
-                   agent=submission.parent.name, model='gpt-6.2-sol', reasoning='medium', snapshot=None,
-                   outputSha256=sha(raw), reviewer=REVIEWER, reviewedAt=now(),
+                   agent=submission.parent.name, model='GPT-6' if coordinator_authored else 'gpt-6.2-sol',
+                   reasoning=None if coordinator_authored else 'medium', snapshot=None,
+                   outputSha256=sha(raw), reviewer=reviewer, reviewedAt=now(),
                    sampleKeys=[r['key'] for r in samples], disposition=reason, status=command)
     if command == 'accept':
         save(ROOT/'catalog/A/drafts'/(shard+'.jsonl'), raw)
@@ -317,6 +320,7 @@ def main():
     parser.add_argument('ids', nargs='*')
     parser.add_argument('--attempt', type=int, default=1)
     parser.add_argument('--reason')
+    parser.add_argument('--reviewer',default=REVIEWER)
     args = parser.parse_intermixed_args()
     if args.command == 'pending':
         return pending(int(args.ids[0]) if args.ids else 12)
@@ -334,7 +338,7 @@ def main():
             print(item)
             audit(item, args.command == 'audit-record')
         else:
-            review(item, args.attempt, args.command, args.reason)
+            review(item, args.attempt, args.command, args.reason,args.reviewer)
 
 
 if __name__ == '__main__':

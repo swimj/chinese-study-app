@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0344",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "3a8847efb2836244aa616f22ce6e699d0223a1ab4f99d70064912ce0c6448cb0",
+  "submission": "shards/catalog/v1/submissions/two/A-0344.1.tsv",
+  "submissionSha256": "ad703f83e25f889ad6c08606d077653aa508ddf18bd2cba131abab985296732d",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3f057616eed39204f483b40151a539314fa25a310e17129169e04b5b09bb0cae",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:55:35+00:00",
+  "sampleKeys": [
+    "A-0344.15",
+    "A-0344.09"
+  ],
+  "disposition": "Wrong lexical owner A-0344.15. In 爸爸不管 the negation and verb retain their ordinary separate meanings. Keep the conjunction, hold open 不 plus 管.",
+  "status": "reject"
+}

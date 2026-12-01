@@ -3,11 +3,11 @@ import argparse
 import json
 import sqlite3
 import tempfile
-from collections import Counter, defaultdict
+from collections import defaultdict
 from pathlib import Path
 
-from catalog_shards import (BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, check, digest, freeze,
-                            jsonl, line, pretty, read_json, save, sha, tsv)
+from catalog_shards import (BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, check, digest,
+                            jsonl, pretty, read_json, save, sha, tsv)
 
 RELEASE = 'v1'
 PARENT = 'seed'
@@ -220,11 +220,16 @@ def compile_bundle(target, reverse):
     lex_rows = verified_lex()
     lex = {r[0] for r in lex_rows}
     batches = accepted_batches(reverse)
+    from catalog_band_review import RECEIPT, reviewed_view
+    reviewed_view(ROOT)
     words, menus = jsonl(WORDS), jsonl(MENUS)
     payload = payloads(words,menus,lex)
     word_rows, sense_rows, form_rows, expected = payload
     identity(words,expected,lex)
-    sources = {str(p.relative_to(ROOT)):digest(p) for p in [LEX, WORDS, MENUS, MANIFEST, ALLOCATIONS, STATE, TRANSITIONS]}
+    pinned = [LEX, WORDS, MENUS, MANIFEST, ALLOCATIONS, STATE, TRANSITIONS, RECEIPT,
+              ROOT/'sources/headwords.tsv',ROOT/'registry/seed-examples.tsv',BRIEF]
+    pinned.extend(sorted((JOBS/'aliases').glob('*.jsonl')))
+    sources = {str(p.relative_to(ROOT)):digest(p) for p in pinned}
     catalog_digest = sha(stable_json(dict(batches=batches, sources=sources)).encode())
     target.parent.mkdir(parents=True,exist_ok=True)
     with tempfile.TemporaryDirectory(dir=target.parent) as tmp:
@@ -256,7 +261,7 @@ def compile_bundle(target, reverse):
             db.close()
         binaries = {p.name:dict(bytes=p.stat().st_size,sha256=digest(p)) for p in sorted(folder.glob('*.sqlite'))}
         manifest = dict(releaseId=RELEASE, parent=dict(releaseId=PARENT, source='../lookup-experiment/sense-catalog.sample.json',
-                        sha256=digest(SEED_PATH)), schemaVersion=1, builder=dict(version=1,sqlite=SQLITE,pageSize=4096),
+                        sha256=digest(SEED_PATH),catalogDigest=sha(stable_json(read_json(SEED_PATH)).encode())), schemaVersion=1, builder=dict(version=1,sqlite=SQLITE,pageSize=4096),
                         lexCut=dict(path='lex/candidates/30000.tsv',sha256=SHA_CUT,forms=len(lex),maximumLength=8),
                         acceptedBatches=batches, sources=sources, catalogSourceSha256=catalog_digest,
                         idMap=dict(path=str(STATE.relative_to(ROOT)),sha256=digest(STATE)),
@@ -285,9 +290,16 @@ def main():
     elif args.command == 'build':
         compile_bundle(args.output,args.reverse)
     else:
+        from catalog_identity import compile_sources
+        from catalog_shards import freeze
+        freeze()
         with tempfile.TemporaryDirectory() as tmp:
             for reverse in (False,True):
-                folder = Path(tmp)/str(reverse)
+                work = Path(tmp)/str(reverse)
+                compile_sources(work, reverse)
+                for source in [WORDS, MENUS, ALLOCATIONS, STATE, TRANSITIONS]:
+                    check(digest(work/source.relative_to(ROOT)) == digest(source), 'Source merge mismatch: '+str(source))
+                folder = work/'bundle'
                 compile_bundle(folder,reverse)
                 for name in ['lex.sqlite','catalog.sqlite','manifest.json']:
                     check(digest(folder/name) == digest(args.output/name),'Published bytes differ: '+name)

@@ -107,10 +107,23 @@ def proposal(group,rows):
 
 
 def decision_files():
-    decisions = {}
+    ledger = {}
+    superseded = set()
     for path in sorted(ALIAS.glob('*.jsonl')):
         for r in jsonl(path):
-            check(r['group'][0] not in decisions,'Duplicate reconciliation '+r['group'][0])
+            key = sha(line(r).encode())
+            check(key not in ledger, 'Duplicate reconciliation record')
+            ledger[key] = r
+            for ref in r.get('supersedes', []):
+                check(ref not in superseded, 'Conflicting alias revisions')
+                superseded.add(ref)
+    check(superseded <= ledger.keys(), 'Missing previous reconciliation')
+    decisions = {}
+    claimed = set()
+    for k, r in ledger.items():
+        if k not in superseded:
+            check(not claimed.intersection(r['group']), 'Overlapping active reconciliation')
+            claimed.update(r['group'])
             decisions[r['group'][0]] = r
     return decisions
 
@@ -187,12 +200,18 @@ def review_groups(args):
         first, spec, reason = raw.split('\t')
         group = ready[first]
         rows = claims(group,forms,seed)
-        check(first not in existing and needs_review(group,rows) and reason,first)
+        old = [r for r in existing.values() if set(group).intersection(r['group'])]
+        check(all(r['claimsSha256'] != fingerprint(group, rows) and set(r['group']) <= set(group) for r in old)
+              and needs_review(group,rows) and reason,first)
         if spec == '=':
             spec = proposal(group,rows)
         interpret(spec,group,rows)
         disposition = dict(group=group,claimsSha256=fingerprint(group,rows),clusters=spec,reason=reason,
                            reviewer=args.reviewer,reviewedAt=now())
+        if old:
+            disposition['supersedes'] = [sha(line(r).encode()) for r in old]
+            for r in old:
+                del existing[r['group'][0]]
         existing[first] = disposition
         output.append(line(disposition))
     check(output,'Empty reconciliation')
@@ -293,6 +312,7 @@ def assign(approved,seed,selected):
         words.append(dict(wordId=wid,rev=wrev,primaryForm=eligible_word[0],forms=eligible_word,pinyin=py,
                           senses=senses,provenance=sorted({r['parent'] for m,_ in clusters for r in m})))
     words.sort(key=lambda w:(w['primaryForm'].encode(),w['wordId']))
+    allocations.sort(key=lambda r:(r['firstRelease'] != PARENT,r['entity'],r['id']))
     return words,allocations,transition,seq
 
 

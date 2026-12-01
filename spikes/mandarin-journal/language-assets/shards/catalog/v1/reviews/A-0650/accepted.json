@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0650",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a83f0d3b6519e9390b2d28cea6324151dd6d7fad5c7a68246fcaf25643e77f24",
+  "submission": "shards/catalog/v1/submissions/three/A-0650.2.tsv",
+  "submissionSha256": "1950bb21d7123b8ae6112bc88f345d8b2614619f1bf272ab4133e7281ce8c65f",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "25b283b270ce171a717c07b5e147a2b30e524af833ff31c74a7d05aed25d9819",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:58:36+00:00",
+  "sampleKeys": [
+    "A-0650.20",
+    "A-0650.18",
+    "A-0650.28"
+  ],
+  "disposition": "Original failures and all fresh samples pass. Spellings and grammatical contributions fit the marked examples.",
+  "status": "accept"
+}
