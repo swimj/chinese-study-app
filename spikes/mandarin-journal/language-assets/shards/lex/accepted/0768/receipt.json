@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0768",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ae264f3135b9e3494945724a4148faff09f032d4368594cb94db12c46815f7a0",
+  "compactSha256": "b69c7bda6a128bc367d371ae87094600f847eb1db891af4f7db3c46fa8cdebde",
+  "outputSha256": "080e38a5ca0fb9bced8475e7e407558ceb328f330e92477422860ecf708b647c",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:51:28.602Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:51:46.207Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "大廠縣",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "二師兄",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "巴厘",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "龋齿",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "独具匠心",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "大壩",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "臥龍大熊貓保護區",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "定點茶",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Reviewed every random and risk sample and earlier flagged forms. No material issue remains in the accepted samples.",
+  "status": "accept"
+}

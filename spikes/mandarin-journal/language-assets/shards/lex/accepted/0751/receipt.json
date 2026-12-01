@@ -1,0 +1,112 @@
+{
+  "schema": 1,
+  "id": "0751",
+  "attempt": 2,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "42d8e5564827ff2fb6854d6f25394f5c233c1dc6dc68f512473b35307fb00c70",
+  "compactSha256": "dd5bc68a263995ba6ee0e807bc550c79e98f463510813767567ad59b8d8bbe93",
+  "outputSha256": "40a2e8b0a8d745c5adbd1bc3585eae68ab3c799ddaff19a3767536d573618e9a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:51:19.985Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:51:46.028Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "奧康納",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "養女",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "戀物",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "牵一发而动全身",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "吸烟区",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "擔憂",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "過氧化苯甲酰",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "科浦",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    },
+    {
+      "form": "哈比人",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "异事",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "鸦片",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "手抓饼",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "贿",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "天生的一对",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed every random and risk sample and earlier flagged forms. No material issue remains in the accepted samples.",
+  "status": "accept"
+}

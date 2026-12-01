@@ -54,7 +54,7 @@ for (let i=1;i<Number(revision);i++) {
   prior.push(...record.sample.map(row=>row.form));
 }
 const seed = 'journal-lex-review-v1/'+id+'/'+revision+'/';
-const shuffled = [...rows].map(row=>({row,key:sha(seed+row.form)})).sort((a,b)=>a.key.localeCompare(b.key)).map(e=>e.row);
+const shuffled = [...rows].map(row=>({row,key:sha(seed+row.form)})).sort((a,b)=>Buffer.compare(Buffer.from(a.key),Buffer.from(b.key))).map(e=>e.row);
 const sample=shuffled.slice(0,6);
 const longest = shuffled.filter(r=>!sample.includes(r)).sort((a,b)=>[...b.form].length-[...a.form].length)[0];
 if(longest) sample.push(longest);

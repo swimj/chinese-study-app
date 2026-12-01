@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0695",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "f545a0b41f1c60d09555bd53c98440423c3c288694ec1033c91e35e0764e7315",
+  "compactSha256": "d5062039010281999c6f2ae4e557abd5bea95e494bff2dd4a226ee15f6977d38",
+  "outputSha256": "a790c47bc13d54bd8f351dee942cf0f012c6c264b18d47b243b4e4541c5c4a63",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:46:22.658Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:46:30.213Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "金融時報指數",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "桌面兒上",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "水牢",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "亏待",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "負面",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "叵測",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "不到火候不揭锅",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "鶼",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Inspected every random and risk sample. No reader-impacting boundary issue, everyday omission or systematic grading problem warrants a reread.",
+  "status": "accept"
+}

@@ -54,7 +54,8 @@ for (const [index, row] of rows.entries()) {
     }
   }
 }
-const rank = [...rows.keys()].sort((a,b)=>sha(id+'/'+version+'/'+rows[a].key).localeCompare(sha(id+'/'+version+'/'+rows[b].key)));
+const rank = rows.map((row,index)=>({index,digest:Buffer.from(sha(id+'/'+version+'/'+row.key),'hex')}))
+  .sort((a,b)=>Buffer.compare(a.digest,b.digest)).map(item=>item.index);
 const risk = i => rows[i].entries.length * 2 + rows[i].entries.reduce((n,w)=>n+w.senses.length+(w.forms.length-1),0);
 const riskIndex = rank.slice(1).sort((a,b)=>risk(b)-risk(a))[0];
 const indices = [rank[0],...(riskIndex === undefined ? [] : [riskIndex])];

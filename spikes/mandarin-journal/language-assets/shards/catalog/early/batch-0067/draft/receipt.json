@@ -1,0 +1,24 @@
+{
+  "id": "batch-0067",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:47:14.608Z",
+  "inputSha256": "96776222f2580cd43689884e019abe2a14143583c07cc388a6e01b9e768cd586",
+  "outputSha256": "276e60b6a99a10c041fce9e92376f4b6fbe5b17e519bc282f678a25b5220f1ca",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 31,
+  "senses": 47,
+  "holds": 1,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:47:39.809Z",
+  "sampleKeys": [
+    "G0a57d43fceaf34ac3303e77a",
+    "G0a7d9e89ef7ad2911a705011"
+  ],
+  "disposition": "Verified naval 水兵 and the lump, grouping, classifier, unit and institutional uses of 团.",
+  "status": "cache"
+}

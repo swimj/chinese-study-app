@@ -108,7 +108,8 @@ if(command==='prepare') {
     });
   });
   assert.equal(rows.length,metadata.forms);
-  const byHash=[...rows].sort((a,b)=>sha(group+'/'+version+'/'+a.form).localeCompare(sha(group+'/'+version+'/'+b.form)));
+  const byHash=rows.map(row=>({row,digest:Buffer.from(sha(group+'/'+version+'/'+row.form),'hex')}))
+    .sort((a,b)=>Buffer.compare(a.digest,b.digest)).map(item=>item.row);
   const sample=byHash.slice(0,6);
   for(const p of ['high','low']) {
     const r=byHash.find(r=>r.priority===p && !sample.includes(r));if(r) sample.push(r);

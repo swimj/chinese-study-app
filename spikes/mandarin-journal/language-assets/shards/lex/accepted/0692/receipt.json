@@ -1,0 +1,76 @@
+{
+  "schema": 1,
+  "id": "0692",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "f27cbe866cf6a29d6d9d1a905ef111d848d9b546e1d4efc452d1d9e8b5fca99b",
+  "compactSha256": "21a2fb6d18d36c9f572ec1f39771b1b5958f9d0d4717df29fa218592a15ec4a4",
+  "outputSha256": "4e10dbace8262f1c48162ff14793f18032e63c33e0ccd2aeaed5cd257cb7135a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:45:49.682Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:46:30.024Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "臨澧縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "葉江川",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "醜劇",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "环戊烯",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "莊稼人",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "冀朝鑄",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "車到山前必有路",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "賽車場賽",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "uncertain"
+    }
+  ],
+  "disposition": "Inspected every random and risk sample. No reader-impacting boundary issue, everyday omission or systematic grading problem warrants a reread.",
+  "status": "accept"
+}

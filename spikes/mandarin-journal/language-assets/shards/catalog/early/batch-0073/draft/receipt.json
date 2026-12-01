@@ -1,0 +1,24 @@
+{
+  "id": "batch-0073",
+  "attempt": 1,
+  "worker": "catalog_early",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "createdAt": "2026-12-01T19:51:44.376Z",
+  "inputSha256": "f1a225c306919475f289f8202e01a20cb2fdbcd428ac6696e8af039e74674054",
+  "outputSha256": "6495c04727a7456aa45a508e04489d08703a7e226c7826c3fcafecce53bae848",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "forms": 32,
+  "readings": 33,
+  "senses": 51,
+  "holds": 0,
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T19:52:03.218Z",
+  "sampleKeys": [
+    "G0c61cee86d8ca48906ee366b",
+    "G0c6e3e90ea74bdda3ea52c84"
+  ],
+  "disposition": "Verified 揀起 in context and the compilation and assembly-language meanings of 汇编.",
+  "status": "cache"
+}

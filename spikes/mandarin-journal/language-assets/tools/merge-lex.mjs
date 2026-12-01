@@ -21,7 +21,8 @@ const expected = new Set(manifest.shards.map(s => s.id));
 const acceptedDir = 'shards/lex/accepted';
 const accepted = readdirSync(join(root, acceptedDir)).filter(id => /^\d+$/.test(id));
 assert(accepted.every(id => expected.has(id)), 'Unexpected accepted shard');
-const missing = manifest.shards.filter(s => !accepted.includes(s.id));
+const present = new Set(accepted);
+const missing = manifest.shards.filter(s => !present.has(s.id));
 const verify = process.argv[2] === '--verify-partial';
 assert(verify || !missing.length, missing.length + ' unaccepted shards prevent cut selection');
 const reverse = process.argv.includes('--reverse');
@@ -33,7 +34,8 @@ const script = form => traditional.has(form) && simplified.has(form) ? 'shared' 
 
 for (const shard of (reverse ? [...manifest.shards].reverse() : manifest.shards)) {
   const path = acceptedDir + '/' + shard.id;
-  if (!existsSync(join(root, path))) continue;
+  if (!present.has(shard.id)) continue;
+  assert(existsSync(join(root,path)), 'Accepted ledger changed during verification. Retry the snapshot.');
   const receipt = JSON.parse(read(path + '/receipt.json'));
   const input = read('shards/lex/inputs/' + shard.id + '.tsv');
   const compact = read(path + '/compact.txt');
@@ -71,7 +73,7 @@ for (let start=1;start<=224;start+=4) {
     continue;
   }
   const meta=JSON.parse(read(dir+'/manifest.json'));
-  if (verify && meta.inputs.some(id=>!accepted.includes(id))) continue;
+  if (verify && meta.inputs.some(id=>!present.has(id))) continue;
   const receipt=JSON.parse(read(dir+'/accepted/receipt.json'));
   const input=read(dir+'/inputs.tsv');
   const raw=read(dir+'/accepted/rows.jsonl');

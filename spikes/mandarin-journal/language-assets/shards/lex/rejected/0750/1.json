@@ -1,0 +1,84 @@
+{
+  "schema": 1,
+  "id": "0750",
+  "attempt": 1,
+  "agent": "lex_east",
+  "authorSession": "lex_east_relief",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "f20484afbad65289c44a75caf643f89329faa1548af81f151a366b714f4951ac",
+  "compactSha256": "ac5e594c8983b92441d617b3d05ee38b2fb48838dd481f72428e6057e6d8968c",
+  "outputSha256": "7b7c7d54b92b9263c0c91d824b7838184267bab6d7081448a241adab12c34ba2",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:48:32.349Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "priorityBrief": "a-priority-v1",
+  "priorityPromptSha256": "e6abf6d6a238e9c3e5139e8437e0042113ac83751acdbd0e9b1e0685c276c84a",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:50:43.961Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "reviewerSession": "lex_west",
+  "sample": [
+    {
+      "form": "补泻",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "發稿",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "氣生根",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "氯丁橡膠",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "锐角",
+      "band": "A",
+      "priority": "normal",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "武定縣",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "大树底下好乘凉",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "法兰斯",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "opaque-name"
+    },
+    {
+      "form": "摸不著邊",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    }
+  ],
+  "disposition": "The same potential-complement-plus-object issue was confirmed for 摸不着边 in 0420.",
+  "status": "revoked",
+  "previousDisposition": "Inspected every random and risk sample. No reader-impacting boundary error, everyday omission or systematic material error warrants a reread.",
+  "revokedBy": "Codex coordinator (GPT-6)"
+}
