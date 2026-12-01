@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0105",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "85f1bb0a0302d48f4fa551785696e9b3a2facf8709a616bfb588b9fae4c1be00",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0105.2.tsv",
+  "submissionSha256": "e8f310f2b7881f2befaa9f40ecbeace4d7fe4197d91a6777ca1a70a1619c9fe3",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f0b392085436c7a4e15d94975457b02517eca55b3a4d412330452b52f70ec482",
+  "reviewer": "verify_menus (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:31:49+00:00",
+  "sampleKeys": [
+    "A-0105.27",
+    "A-0105.11",
+    "A-0105.23",
+    "A-0105.20"
+  ],
+  "disposition": "A-0105.27 昨天那场雨【来得】太急 is the productive 来 + 得 + degree-complement construction. The first card promotes that parse to a lexical meaning. Hold that construction and retain the conventional comparative 比…来得… with a valid separate example. The revised 片子 cards now use piānzi for both independently evidenced mainland meanings and the two other samples are valid.",
+  "status": "reject"
+}

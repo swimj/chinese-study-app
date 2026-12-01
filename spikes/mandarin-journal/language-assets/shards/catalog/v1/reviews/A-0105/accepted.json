@@ -1,0 +1,28 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0105",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "85f1bb0a0302d48f4fa551785696e9b3a2facf8709a616bfb588b9fae4c1be00",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0105.3.tsv",
+  "submissionSha256": "d675329f9d56febb3c1baad1d5e3e2e819ef6ba80b1357789ea67c7c7355760a",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7d82087114ab837f044e0cfec70611e319e2a38aa2249e4e6cdfb988e5457053",
+  "reviewer": "verify_menus (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:32:44+00:00",
+  "sampleKeys": [
+    "A-0105.18",
+    "A-0105.11",
+    "A-0105.23",
+    "A-0105.20",
+    "A-0105.27"
+  ],
+  "disposition": "A-0105.18 uses dànshēng idiomatically for founding a reading group. A-0105.11 uses kāi with clear cues across its ten uses, including water boiling and mathematical root extraction. A-0105.23 contrasts physical stirring and colloquial disruption. A-0105.20 keeps both mainland piānzi cards with distinct film and X-ray examples. A-0105.27 now demonstrates the lexicalized comparative in 比开车来得快 and explicitly holds the separate arrival plus degree-marker construction.",
+  "status": "accept"
+}

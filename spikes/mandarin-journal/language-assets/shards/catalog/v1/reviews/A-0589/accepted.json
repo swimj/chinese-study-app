@@ -1,0 +1,28 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0589",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "173eeacce70cbad11ff95c7168975e9ca6fde182c0e1f2e0483746b00a2b091d",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0589.3.tsv",
+  "submissionSha256": "3c38ef4858d36b7d70cf79631c0acb2571be749042d6913afae9728f380d6c11",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c58168d0ca41fa79b8e6ef229b7e62ed1330793ec4f8d2a24081120b46c76d11",
+  "reviewer": "verify_menus (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:32:44+00:00",
+  "sampleKeys": [
+    "A-0589.06",
+    "A-0589.24",
+    "A-0589.18",
+    "A-0589.08",
+    "A-0589.14"
+  ],
+  "disposition": "A-0589.06 uses gānjú as a fruit category in a growing-region example. A-0589.24 distinguishes motion and elapsed time at guòqu from former times at guòqù. A-0589.18 demonstrates both the insect bite and the short elevator chime at dīng. A-0589.08 independently counts atomic states and gives tài with traditional 態. A-0589.14 distinguishes nominal mǎimai from the buying-and-selling action at mǎimài.",
+  "status": "accept"
+}
