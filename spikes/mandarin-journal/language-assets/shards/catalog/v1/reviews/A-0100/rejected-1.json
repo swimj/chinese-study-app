@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0100",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e200f3ba1b7d8068a7c2d99c8345479f95e635747482a928a99850cfe0b12be6",
+  "submission": "shards/catalog/v1/submissions/one/A-0100.1.tsv",
+  "submissionSha256": "c31e8407d44f4b776306dd4269a8ed2846becc89675f0c7b5c2931dc53c30dd3",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "585f7ab73f4f47891e4fb149fb6fec1c22fe7202b24c2108bd0278f0df8042ad",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:34:40+00:00",
+  "sampleKeys": [
+    "A-0100.21",
+    "A-0100.19"
+  ],
+  "disposition": "A-0100.19 labels dawn as a noun, but 東方既【白】 is a predicate meaning the sky has become light. Label that predicative contribution, or supply an independently bounded noun example if claiming a noun.",
+  "status": "reject"
+}

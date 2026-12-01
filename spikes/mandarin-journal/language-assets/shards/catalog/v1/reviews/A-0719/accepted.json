@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0719",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f38937e2d464891869d3b40b3d3389c716612f15895cfbd5d25a9e58e2297bf6",
+  "submission": "shards/catalog/v1/submissions/three/A-0719.1.tsv",
+  "submissionSha256": "ca9ca066f744d1c8fa6322d878c47b4d099b12a75bd23ebf89a9fab6b0b1ec28",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5cc53a81aeeb2b6bd6efb132c7533059a1694cb47dafb6f3e08c7f5a6e390d46",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:35:50+00:00",
+  "sampleKeys": [
+    "A-0719.10",
+    "A-0719.11"
+  ],
+  "disposition": "A-0719.10 distinguishes institutional restructuring from physically recombining parts and A-0719.11 separates rubbing, physical friction and conflict.",
+  "status": "accept"
+}

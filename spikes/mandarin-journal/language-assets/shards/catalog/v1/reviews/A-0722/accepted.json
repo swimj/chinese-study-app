@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0722",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0397b9bc660a5f079f20c4a31c4b6554f8c80c2cfcb914b45c0742bae03b1904",
+  "submission": "shards/catalog/v1/submissions/three/A-0722.1.tsv",
+  "submissionSha256": "0108ca8d3293bd9f5d224ad8e38880d82001349b456fbdbf0f8360cc97a4b8d7",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "611948d1d59a1c780fc3e7c75b9f2d608fa95bf9b4c367827b5960c76a68cad8",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:36:59+00:00",
+  "sampleKeys": [
+    "A-0722.12",
+    "A-0722.21"
+  ],
+  "disposition": "A-0722.12 denotes rushing work to meet a deadline. A-0722.21 independently supports coming out plus the directional, recognition and production complements.",
+  "status": "accept"
+}

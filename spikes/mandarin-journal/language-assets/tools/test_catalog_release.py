@@ -1,9 +1,15 @@
 """Offline release regression checks. Run with python3 tools/test_catalog_release.py."""
 import hashlib
+import json
+import shutil
 import sqlite3
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
+
+import catalog_band_review as band
+import catalog_shards as shards
 
 from build_release import (CATALOG_SCHEMA, LOOKUP, connect_new, map_coverage,
                            payloads, readonly, seed_ids, stable_json, verified_lex)
@@ -106,6 +112,89 @@ class ReleaseChecks(unittest.TestCase):
         menus[1]['senseIds'].append('queen')
         with self.assertRaises(ValueError):
             payloads(words,menus,{'后','後','每個'})
+
+    def test_withdraw_a_shard_preserves_evidence_and_can_resume(self):
+        shard = 'A-0001'
+        receipt = JOBS/'reviews'/shard/'accepted.json'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jobs = root/'shards/catalog/v1'
+            folder = jobs/'reviews'/shard
+            folder.mkdir(parents=True)
+            shutil.copy(receipt,folder/'accepted.json')
+            draft = root/'catalog/A/drafts'/(shard+'.jsonl')
+            draft.parent.mkdir(parents=True)
+            shutil.copy(shards.ROOT/'catalog/A/drafts'/draft.name,draft)
+            before = draft.read_bytes()
+            original = read_json(receipt)
+            with patch.multiple(shards,ROOT=root,JOBS=jobs):
+                for _ in range(2):
+                    shards.withdraw(shard,original['attempt'],shard+'.04 fixture finding','fixture reviewer')
+            self.assertFalse(draft.exists())
+            self.assertFalse((folder/'accepted.json').exists())
+            saved = folder/'withdrawn'/str(original['attempt'])
+            self.assertEqual(read_json(saved/'accepted.json'),original)
+            self.assertEqual((saved/'generation.jsonl').read_bytes(),before)
+            self.assertEqual(read_json(folder/f"rejected-{original['attempt']}.json")['status'],'reject')
+
+    def test_additional_band_sample_retains_failed_peer_finding(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jobs = root/'jobs'
+            catalog = root/'catalog/A'
+            catalog.mkdir(parents=True)
+            words,menus,cut = [],[],['form\tscript']
+            for index,author in enumerate(('one','two','three')):
+                shard=f'A-{index+1:04d}'
+                folder=jobs/'reviews'/shard
+                folder.mkdir(parents=True)
+                (folder/'accepted.json').write_text(json.dumps(dict(agent=author,sampleKeys=[shard+'.01'])))
+                for n in range(16):
+                    key=f'{shard}.{n+1:02d}'
+                    form='fixture-'+key
+                    cut.append(form+'\t'+('shared','simplified','traditional')[index])
+                    sid=key+'-sense'
+                    sense=dict(senseId=sid,rev=1,forms=[form],label='fixture sense',notes=[],
+                               example='【'+form+'】',editorialOrder=0,provenance=[key])
+                    words.append(dict(wordId=key+'-reading',pinyin='cè',senses=[sense]))
+                    menu=dict(form=form,sourceKey=key,senseIds=[sid])
+                    if n in (2,7,14):
+                        menu.update(senseIds=[],reason=['fixture held'])
+                    menus.append(menu)
+            cut_file=root/'cut.tsv'
+            cut_file.write_text('\n'.join(cut)+'\n')
+            words_file=catalog/'words.jsonl'
+            words_file.write_text(''.join(map(line,words)))
+            (catalog/'menus.jsonl').write_text(''.join(map(line,menus)))
+            with patch.multiple(band,JOBS=jobs,BAND=jobs/'band',INPUT=jobs/'band/input.json',
+                                RECEIPT=jobs/'band-review.json',CUT=cut_file):
+                band.freeze(menus)
+                sample=band.select(root)
+                self.assertEqual(len({r['form'] for r in sample}),16)
+                self.assertTrue(all(not r['sourceKey'].endswith('.01') for r in sample))
+                self.assertEqual({r['script'] for r in sample},{'shared','simplified','traditional'})
+                failure=next(r for r in sample if r['cards'])
+                verdicts=root/'findings.tsv'
+                def review(peer, failed):
+                    lines=['form\treason\twrongSense\twrongReading\twrongGloss']
+                    for row in sample:
+                        if row['peer']==peer:
+                            wrong=int(failed and row['form']==failure['form'])
+                            lines.append(f"{row['form']}\tfixture inspection\t0\t0\t{wrong}")
+                    verdicts.write_text('\n'.join(lines)+'\n')
+                    band.peer_claims(root,peer,verdicts)
+                for peer in ('one','two','three'):
+                    review(peer,True)
+                with self.assertRaises(ValueError):
+                    band.accepted_view(root)
+                target=next(w for w in words if w['wordId']==failure['cards'][0]['wordId'])
+                target['senses'][0]['label']='corrected fixture sense'
+                words_file.write_text(''.join(map(line,words)))
+                review(failure['peer'],False)
+                band.save(band.RECEIPT,band.pretty(band.accepted_view(root)))
+                band.reviewed_view(root)
+                retained=(band.BAND/'findings'/failure['sourceKey']).glob('*.json')
+                self.assertEqual({read_json(p)['status'] for p in retained},{'accept','reject'})
 
     def test_consecutive_map_and_frozen_options(self):
         def version(ident,rev=1):

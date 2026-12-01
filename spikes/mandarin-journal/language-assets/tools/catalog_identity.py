@@ -221,13 +221,21 @@ def needs_review(group,rows):
 def review_groups(args):
     forms,seed,_,ready = context()
     existing = decision_files()
-    if args.command in ('list','conflicts'):
+    if args.command in ('list','conflicts','show'):
         n = 0
+        shown = {}
         for first,group in sorted(ready.items()):
             rows = claims(group,forms,seed)
             fp = fingerprint(group,rows)
             current = existing.get(first)
-            if args.command == 'conflicts':
+            if args.only and first not in args.only:
+                continue
+            if args.bucket and int(sha(first.encode()), 16) % args.bucket[1] != args.bucket[0]:
+                continue
+            if args.command == 'show':
+                if current:
+                    print('RECORDED',first,sha(line(current).encode()),current['clusters'])
+            elif args.command == 'conflicts':
                 if not current or current['claimsSha256'] != fp or '/' in current['clusters']:
                     continue
                 clusters, _ = interpret(current['clusters'],group,rows)
@@ -236,10 +244,7 @@ def review_groups(args):
                 print('REVISE',first,sha(line(current).encode()),current['clusters'])
             elif not needs_review(group,rows) or (current and current['claimsSha256']==fp):
                 continue
-            if args.only and first not in args.only:
-                continue
-            if args.bucket and int(sha(first.encode()), 16) % args.bucket[1] != args.bucket[0]:
-                continue
+            shown[first] = fp
             if args.compact:
                 print('/'.join(group), ' | '.join(
                     f"{i} {r['source']} {r['pinyin']} {r['label']}" for i,r in enumerate(rows,1)) or 'all held')
@@ -256,7 +261,10 @@ def review_groups(args):
             n+=1
             if n==args.limit:
                 break
+        if args.snapshot:
+            save(args.snapshot,pretty(shown))
         return
+    shown = read_json(args.snapshot) if args.snapshot else None
     output = []
     for raw in args.input.read_text().splitlines():
         first, spec, reason, *previous = raw.split('\t')
@@ -265,6 +273,8 @@ def review_groups(args):
         rows = claims(group,forms,seed)
         old = [r for r in existing.values() if set(group).intersection(r['group'])]
         fp = fingerprint(group,rows)
+        if shown is not None:
+            check(shown.get(first) == fp, 'Reinspect changed group: '+first)
         if previous:
             check(len(old)==1 and sha(line(old[0]).encode())==previous[0], 'Stale editorial revision: '+first)
         else:
@@ -426,7 +436,9 @@ def compile_sources(out,reverse):
             local = [r for r in s['provenance'] if r.startswith(row['key']+'.')]
             if local:
                 return (1, tuple(int(n) for n in re.findall(r'\d+',local[0])),sid)
-            return (2, s['provenance'][0],s['editorialOrder'],sid)
+            primary = s['provenance'][0]
+            sequence = tuple(int(n) for n in re.findall(r'\d+',primary))
+            return (2,sequence,s['editorialOrder'],sid)
         ids = [s['senseId'] for s in sorted(candidates[f],key=menu_order)]
         menu=dict(form=f,senseIds=ids,sourceKey=row['key'])
         if not ids:
@@ -445,8 +457,9 @@ def compile_sources(out,reverse):
 
 def main():
     p = argparse.ArgumentParser(description=__doc__)
-    p.add_argument('command',choices=['list','conflicts','record','merge'])
+    p.add_argument('command',choices=['list','conflicts','show','record','merge'])
     p.add_argument('--input',type=Path)
+    p.add_argument('--snapshot',type=Path,help='Write displayed claim hashes on list or verify them on record')
     p.add_argument('--limit',type=int,default=20)
     p.add_argument('--compact',action='store_true',help='Show numbered readings and labels on a single line per group')
     p.add_argument('--only',nargs='+',help='Inspect these groups in detail by their first form')

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0099",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a2c1b7b1df7fcf8a21397aa2f64025fe15ec7976bd7b66d407ef48c26180f4c0",
+  "submission": "shards/catalog/v1/submissions/one/A-0099.1.tsv",
+  "submissionSha256": "d805c40f6ee4c64bd26999e755c56d5357f4dab7e7a1e9b82753b4cfc5b2b5ed",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ea7507b4752ef7bf60a41a364a64f67096d0c3cc9dcf00994358d6da0ea31b6f",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:34:40+00:00",
+  "sampleKeys": [
+    "A-0099.08",
+    "A-0099.06"
+  ],
+  "disposition": "挑选 covers selecting after comparison. 傳 distinguishes passing on, handing down, spreading and summoning from the zhuàn biography and commentary nouns.",
+  "status": "accept"
+}

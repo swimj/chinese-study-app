@@ -50,6 +50,15 @@ def stable_json(value):
     return json.dumps(value, ensure_ascii=False, separators=(',', ':'))
 
 
+def audit_tree(path):
+    """Pin audit evidence separately from the ordered payload used by SQLite."""
+    files = sorted((p for p in path.rglob('*') if p.is_file()),
+                   key=lambda p:p.relative_to(path).as_posix().encode())
+    records = ''.join(f'{digest(p)}\t{p.relative_to(path).as_posix()}\n' for p in files)
+    return dict(path=str(path.relative_to(ROOT)),files=len(files),sha256=sha(records.encode()),
+                encoding='SHA-256<TAB>relative UTF-8 path<LF>, sorted by path bytes')
+
+
 def metadata(db, source, extra):
     values = dict(schemaVersion='1', releaseId=RELEASE, sourceSha256=source, **extra)
     db.execute('CREATE TABLE metadata(key TEXT PRIMARY KEY,value TEXT NOT NULL) WITHOUT ROWID')
@@ -233,6 +242,8 @@ def verify_lex(path, rows):
     db = readonly(path)
     try:
         check(db.execute('SELECT * FROM forms ORDER BY form').fetchall() == rows, 'Compiled lex membership')
+        plan = db.execute('EXPLAIN QUERY PLAN SELECT rank FROM forms WHERE form=? COLLATE BINARY',('回答',)).fetchall()
+        check(any('SEARCH forms USING PRIMARY KEY (form=?)' in r[3] for r in plan), 'Missing indexed lex membership')
         check(dict(db.execute('SELECT * FROM metadata')) ==
               dict(schemaVersion='1',releaseId=RELEASE,sourceSha256=digest(LEX),
                    maximumLength=str(max(len(r[0]) for r in rows))), 'Lex metadata')
@@ -253,7 +264,7 @@ def compile_bundle(target, reverse):
     identity(words,expected,lex)
     pinned = [LEX, WORDS, MENUS, MANIFEST, ALLOCATIONS, STATE, TRANSITIONS, BAND_INPUT, RECEIPT,
               ROOT/'sources/headwords.tsv',ROOT/'registry/seed-examples.tsv',BRIEF]
-    pinned.extend([SEED_MANIFEST,SEED_PATH,ROOT/'lex/candidates/manifest.json'])
+    pinned.extend([SEED_MANIFEST,SEED_PATH,ROOT/'lex/candidates/manifest.json',ROOT/'shards/lex/manifest.json'])
     pinned.extend(sorted((JOBS/'aliases').glob('*.jsonl')))
     source_revision = SOURCE_REVISION.read_text().strip()
     check(re.fullmatch('[a-f0-9]{40}',source_revision),'Expected a frozen source commit')
@@ -280,8 +291,9 @@ def compile_bundle(target, reverse):
             db.close()
         db = readonly(catalog)
         try:
-            for table, source in [('words',word_rows),('senses',sense_rows),('form_senses',form_rows)]:
-                check(db.execute('SELECT COUNT(*) FROM '+table).fetchone()[0] == len(source),table)
+            for table,order,source in [('words','wordId',word_rows),('senses','senseId',sense_rows),
+                                       ('form_senses','form,menuOrder',form_rows)]:
+                check(db.execute('SELECT * FROM '+table+' ORDER BY '+order).fetchall()==source, 'Compiled row mismatch: '+table)
             for form, source in expected.items():
                 check(db.execute(LOOKUP,(form,)).fetchall() == source, 'Compiled menu mismatch: '+form)
             for form in ('回答','学会'):
@@ -304,6 +316,7 @@ def compile_bundle(target, reverse):
                                                                  ROOT/'tools/catalog_shards.py',ROOT/'tools/catalog_band_review.py']}),
                         lexCut=dict(path='lex/candidates/30000.tsv',sha256=SHA_CUT,forms=len(lex),maximumLength=8),
                         acceptedBatches=batches, sources=sources, catalogSourceSha256=catalog_digest,
+                        audit=[audit_tree(JOBS),audit_tree(ROOT/'shards/catalog/early')],
                         idMap=dict(path=str(STATE.relative_to(ROOT)),sha256=digest(STATE)),
                         transitionMap=dict(path=str(TRANSITIONS.relative_to(ROOT)),sha256=digest(TRANSITIONS)),
                         credits=dict(path='sources/NOTICE.md',sha256=digest(ROOT/'sources/NOTICE.md'),terms='CC BY-SA 4.0'),

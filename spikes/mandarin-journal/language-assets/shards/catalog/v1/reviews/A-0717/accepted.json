@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0717",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e4b2becd83d272075e24769619edf448475e3896c00fab172006bf36f3abe360",
+  "submission": "shards/catalog/v1/submissions/three/A-0717.2.tsv",
+  "submissionSha256": "f387cfc0393396293a46bd82c2e63d043ebbbd7ceb5045a1d36348d760a95671",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "76f75a851dab01fbbcf30d1e98938f7140fa19bd7f05d8ac1db2796c308c2d02",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:35:50+00:00",
+  "sampleKeys": [
+    "A-0717.20",
+    "A-0717.17",
+    "A-0717.04",
+    "A-0717.12"
+  ],
+  "disposition": "A-0717.12 now holds transparent growing fur and retains the long-haired type, historical designation and mold reading. A-0717.17 clearly marks its physical, functional, procedural and euphemistic senses; A-0717.04 and A-0717.20 pass.",
+  "status": "accept"
+}

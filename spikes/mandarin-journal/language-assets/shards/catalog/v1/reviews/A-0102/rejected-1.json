@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0102",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cd1b79ca329d0cdd040be789bb7d9597137348211af319ce5fac15301ae97397",
+  "submission": "shards/catalog/v1/submissions/one/A-0102.1.tsv",
+  "submissionSha256": "29a93c9a9e95ad96746c3d711712669aa937b6c7ade296bcec6262614ea4ae0a",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "66a44b073ffb5fc9394f896a8bee0d6f4e8d6a83637079a6aa046ed8c383dedd",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:34:40+00:00",
+  "sampleKeys": [
+    "A-0102.06",
+    "A-0102.04"
+  ],
+  "disposition": "A-0102.04: 這段往事曾【激動】一代讀者 is difficult to support as idiomatic formal transitive Mandarin. Show an independently bounded transitive use in a convincing register, or hold beyond the well-supported intransitive example.",
+  "status": "reject"
+}

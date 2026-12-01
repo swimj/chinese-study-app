@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0289",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2c190b6b74ecb1e3708d4fc18193365708f02163cc1aece41e8b064298a78f57",
+  "submission": "shards/catalog/v1/submissions/two/A-0289.1.tsv",
+  "submissionSha256": "4f59ae3b3d522e97169c30fb7a87d0a0c16fb04eed488e9be260938ed7555e51",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8afe3716b801aebce752546449f9d8e9307c588f731f527572324feeea204b4d",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:36:08+00:00",
+  "sampleKeys": [
+    "A-0289.17",
+    "A-0289.18"
+  ],
+  "disposition": "A-0289.17 大氣 demonstrates a planet's atmosphere, grand appearance, magnanimity and audible breath. A-0289.18 雲 gives independent physical cloud, remote storage, Yunnan abbreviation and surname contexts.",
+  "status": "accept"
+}

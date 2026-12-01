@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0100",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e200f3ba1b7d8068a7c2d99c8345479f95e635747482a928a99850cfe0b12be6",
+  "submission": "shards/catalog/v1/submissions/one/A-0100.2.tsv",
+  "submissionSha256": "6a6e21232f05c69140751fdf019d31bfae8c1d5da82aab4dc7eea392c089dd6b",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "dc27e7ada38cd1a9793a774c6a332c4b751ddd3cc171d1388c1d0896400325b9",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:36:59+00:00",
+  "sampleKeys": [
+    "A-0100.15",
+    "A-0100.19",
+    "A-0100.21"
+  ],
+  "disposition": "The dawn label now matches 白 as a becoming-light predicate. The other 白 uses and both 钞 and 爛透 are illustrated in their own contexts.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0291",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4b6810f477f8025f5fb6e41a675e7133ca7f746ecf1edbb0169f7e64d16d6258",
+  "submission": "shards/catalog/v1/submissions/two/A-0291.1.tsv",
+  "submissionSha256": "9bfbd58845dd3daee323a707a19cd59c6ba6086f8e1aa42c56ac2dd9581134bf",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0ef7aa71dedcc82920927ade17cd82b3bbb87d5ed07826108792d6a4e0641c05",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:36:08+00:00",
+  "sampleKeys": [
+    "A-0291.06",
+    "A-0291.29"
+  ],
+  "disposition": "A-0291.06 附加 shows both adding and the supplementary modifier. A-0291.29 老子 distinguishes the ancient thinker from colloquial self-reference and colloquial father.",
+  "status": "accept"
+}
