@@ -117,7 +117,7 @@ export function createLookupService(options: ServiceOptions = {}) {
       route, start, end, answer, evidence: { ...evidence, elapsedMs: Math.round(performance.now() - started),
         latency: { route: latencyRoute, dictionaryMs, catalogMs } },
     });
-    // A single unambiguous dictionary gloss is eligible only when the catalog has no senses.
+    // Use a clear gloss from the legacy dictionary only when this form has no catalog senses.
     const cards = !candidates.length && local.answer
       ? [{ pinyin: local.answer.pinyin, label: local.answer.gloss }]
       : candidates;
