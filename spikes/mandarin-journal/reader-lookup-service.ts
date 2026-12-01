@@ -9,7 +9,7 @@ import { characterLookup, passageLookups } from './public/reader-lookup.js';
 import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
-import { selectReaderSense } from './reader-sense.ts';
+import { decideReaderCard, type ReaderCardCall } from './reader-decision.ts';
 
 const dictionarySample = fileURLToPath(new URL('./lookup-experiment/reader-dictionary.sample.u8', import.meta.url));
 const catalogFile = new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url);
@@ -21,13 +21,13 @@ const usage = z.object({ usage: z.object({
   input_tokens: z.number().optional(), output_tokens: z.number().optional(),
 }) });
 
-function modelEvidence(stage: 'selector' | 'context', trace: Trace, outcome: 'selected' | 'abstained' | 'answered' | 'error') {
+function modelEvidence(trace: Trace, outcome: 'answered' | 'error') {
   const prompt = trace.provider === 'openai' ? trace.request.instructions :
     routerPrompt.parse(trace.request).messages.find(message => message.role === 'system')?.content;
   if (typeof prompt !== 'string') throw new Error('Missing reader prompt in invocation trace');
   const parsed = usage.safeParse(trace.raw);
   const counts = parsed.success ? parsed.data.usage : undefined;
-  return { stage, outcome, provider: trace.provider, model: trace.model, elapsedMs: trace.elapsedMs,
+  return { stage: 'context' as const, outcome, provider: trace.provider, model: trace.model, elapsedMs: trace.elapsedMs,
     ...readProviderMetadata(trace.provider, trace.raw),
     promptSha256: sha256(prompt), inputTokens: counts?.input_tokens ?? counts?.prompt_tokens ?? null,
     outputTokens: counts?.output_tokens ?? counts?.completion_tokens ?? null, costUsd: counts?.cost ?? null,
@@ -35,7 +35,7 @@ function modelEvidence(stage: 'selector' | 'context', trace: Trace, outcome: 'se
 }
 
 export type LookupSource = { documentId: string; blockId: string };
-type Route = 'catalog' | 'dictionary' | 'selector' | 'context' | 'authored' | 'unavailable';
+type Route = 'catalog' | 'dictionary' | 'context' | 'authored' | 'unavailable';
 const contextModelLabel = (model: string) => model === 'gpt-6.2-sol' ? 'Sol' : model;
 
 function authoredFallback(input: LookupInput, source?: LookupSource) {
@@ -62,8 +62,8 @@ type LookupOptions = {
 
 type ServiceOptions = {
   catalogSnapshot?: () => CatalogSnapshot;
-  dictionaryPath?: string; selectorEnabled?: boolean; contextEnabled?: boolean;
-  select?: typeof selectReaderSense; context?: typeof runModel;
+  dictionaryPath?: string; decisionEnabled?: boolean; contextEnabled?: boolean;
+  context?: typeof runModel;
 };
 
 function seedCatalogSnapshot() {
@@ -80,10 +80,8 @@ export function createLookupService(options: ServiceOptions = {}) {
   let indexedCatalogHash: string | undefined;
   let lexicon = dictionary;
   const demo = process.env.JOURNAL_DEMO === '1';
-  const selectorKey = process.env.LOOKUP_FAST_PROVIDER === 'openai' ? process.env.OPENAI_API_KEY : process.env.OPENROUTER_API_KEY;
-  const selectorEnabled = !demo && (options.selectorEnabled ?? Boolean(selectorKey));
+  const decisionEnabled = !demo && (options.decisionEnabled ?? Boolean(process.env.OPENROUTER_API_KEY));
   const contextEnabled = !demo && (options.contextEnabled ?? Boolean(process.env.OPENAI_API_KEY));
-  const select = options.select ?? selectReaderSense;
   const context = options.context ?? runModel;
 
   async function lookup(input: LookupInput, source?: LookupSource, request: LookupOptions = {}) {
@@ -94,16 +92,16 @@ export function createLookupService(options: ServiceOptions = {}) {
       indexedCatalogHash = catalog.hash;
     }
     const dictionaryStarted = performance.now();
-    const local = lookupLocal(lexicon, input);
+    const local = lookupLocal(lexicon, input, { checkSelectionBoundary: false });
     const dictionaryFinished = performance.now();
     const occurrence = local.occurrence;
     const form = occurrence ? input.text.slice(occurrence.start, occurrence.end) : null;
     const candidates = form ? catalog.sensesFor(form) : [];
     const dictionaryMs = dictionaryFinished - dictionaryStarted;
     const catalogMs = (dictionaryStarted - started) + (performance.now() - dictionaryFinished);
-    let selectionStep: string | undefined;
+    let decisionStep: string | undefined;
     const steps: string[] = [];
-    const calls: ReturnType<typeof modelEvidence>[] = [];
+    const calls: (ReaderCardCall | ReturnType<typeof modelEvidence>)[] = [];
     const suggestion = input.kind === 'tap' ? request.suggestedSpan ?? occurrence : undefined;
     if (suggestion && (!Number.isInteger(suggestion.start) || !Number.isInteger(suggestion.end) ||
         suggestion.start < 0 || suggestion.start > input.start || suggestion.end < input.end || suggestion.end > input.text.length)) {
@@ -111,7 +109,7 @@ export function createLookupService(options: ServiceOptions = {}) {
     }
     const contextSuggestion = suggestion ? { start: suggestion.start, end: suggestion.end,
       form: input.text.slice(suggestion.start, suggestion.end) } : null;
-    const evidence = { policyVersion: 2, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
+    const evidence = { policyVersion: 3, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
       contextSuggestion,
       localSpan: occurrence ? { start: occurrence.start, end: occurrence.end, form } : null,
       candidates, selectedSenseId: null as string | null, steps, calls };
@@ -119,50 +117,34 @@ export function createLookupService(options: ServiceOptions = {}) {
       route, start, end, answer, evidence: { ...evidence, elapsedMs: Math.round(performance.now() - started),
         latency: { route: latencyRoute, dictionaryMs, catalogMs } },
     });
+    // A single unambiguous dictionary gloss is eligible only when the catalog has no senses.
+    const cards = !candidates.length && local.answer
+      ? [{ pinyin: local.answer.pinyin, label: local.answer.gloss }]
+      : candidates;
     let routeToContext: string;
     if (request.checkInContext) {
       steps.push('check-in-context');
       routeToContext = 'Check in context';
-    } else if (occurrence && form) {
-      const fromSense = (route: 'catalog' | 'selector', sense: ReaderSense) => {
-        evidence.selectedSenseId = sense.senseId;
-        return finish(route, route === 'catalog' ? 'Local' : 'Selector hit', occurrence.start, occurrence.end,
-          { span: form, pinyin: sense.pinyin, gloss: sense.label });
-      };
-      if (local.answer && candidates.length === 1) {
-        steps.push('one-dictionary-reading-and-gloss-with-one-catalog-sense');
-        return fromSense('catalog', candidates[0]);
-      }
-      if (local.answer && !candidates.length) {
-        steps.push('one-dictionary-reading-and-gloss');
-        return finish('dictionary', 'Local', occurrence.start, occurrence.end, local.answer);
-      }
-      if (candidates.length && selectorEnabled) {
-        let invocation: Trace | undefined;
-        try {
-          const sense = await activityStep('run', 'Check candidate senses', async step => {
-            selectionStep = step.id;
-            const result = await select(occurrence, candidates, { onTrace: trace => { invocation = trace; } });
-            step.outcome(result ? 'Selected' : 'Abstained');
-            return result;
-          });
-          if (!invocation) throw new Error('Missing selector invocation');
-          calls.push(modelEvidence('selector', invocation, sense ? 'selected' : 'abstained'));
-          steps.push(sense ? 'matched-catalog-sense' : 'selector-abstained');
-          if (sense) return fromSense('selector', sense);
-          routeToContext = 'Selector abstain';
-        } catch (error) {
-          if (!(error instanceof LookupModelError)) throw error;
-          calls.push(modelEvidence('selector', error, 'error'));
-          steps.push('selector-error');
-          routeToContext = 'Selector error';
+    } else if (occurrence && form && cards.length) {
+      if (decisionEnabled) {
+        const decision = await decideReaderCard(occurrence, cards);
+        decisionStep = decision.stepId;
+        calls.push(decision.call);
+        steps.push('decision-' + decision.call.outcome);
+        if (decision.accepted) {
+          const { senseId, pinyin, label } = decision.accepted;
+          evidence.selectedSenseId = senseId ?? null;
+          const route = senseId ? 'catalog' : 'dictionary';
+          return finish(route, 'Decision → ' + (senseId ? 'Catalog' : 'Dictionary'), occurrence.start, occurrence.end,
+            { span: form, pinyin, gloss: label });
         }
+        routeToContext = 'Decision ' + decision.call.outcome.replaceAll('-', ' ');
       } else {
-        steps.push(candidates.length ? 'selector-offline' : 'no-catalog-senses');
-        routeToContext = candidates.length ? 'Selector offline' : 'No senses';
+        steps.push('decision-offline');
+        routeToContext = 'Decision offline';
       }
     } else {
-      steps.push('no-agreed-dictionary-entry');
+      steps.push(occurrence ? 'no-catalog-senses' : 'no-agreed-dictionary-entry');
       routeToContext = 'No senses';
     }
 
@@ -170,18 +152,18 @@ export function createLookupService(options: ServiceOptions = {}) {
     if (contextEnabled) {
       try {
         const trace = await activityStep('run', 'Explain in context', () => context('strong', input, contextSuggestion?.form),
-          { dependsOn: selectionStep ? [selectionStep] : [] });
+          { dependsOn: decisionStep ? [decisionStep] : [] });
         const start = input.text.lastIndexOf(trace.answer.span, input.start);
         const end = start + trace.answer.span.length;
         if (start < 0 || end < input.end || (input.kind === 'selection' && (start !== input.start || end !== input.end))) {
           throw new Error('Context response does not cover the original lookup');
         }
-        calls.push(modelEvidence('context', trace, 'answered'));
+        calls.push(modelEvidence(trace, 'answered'));
         steps.push('contextual-gloss');
         return finish('context', `${routeToContext} → ${contextModelLabel(trace.model)}`, start, end, trace.answer);
       } catch (error) {
         if (!(error instanceof LookupModelError)) throw error;
-        calls.push(modelEvidence('context', error, 'error'));
+        calls.push(modelEvidence(error, 'error'));
         steps.push('context-error');
         contextFailure = `${contextModelLabel(error.model)} error`;
       }
@@ -192,7 +174,9 @@ export function createLookupService(options: ServiceOptions = {}) {
 
     const fallbackRoute = `${routeToContext} → ${contextFailure}`;
     if (request.checkInContext) return finish('unavailable', `${fallbackRoute} → Unavailable`, input.start, input.end, null);
-    const authored = authoredFallback(input, source);
+    // The offline demo has passage-authored examples. A failed card decision in the pilot
+    // must never substitute a quick answer after the contextual path fails.
+    const authored = (demo || !cards.length) && authoredFallback(input, source);
     if (authored) {
       steps.push('authored-occurrence');
       return finish('authored', `${fallbackRoute} → Authored fallback`, authored.anchor.startOffset, authored.anchor.endOffset, {

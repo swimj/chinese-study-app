@@ -72,7 +72,8 @@ function resolveEntry(entries: CedictEntry[], span: string): LocalResult {
   return { answer: { span, pinyin: entries[0].toneMarkedPinyin, gloss }, reason: 'single-reading-and-gloss' };
 }
 
-export function lookupLocal(dictionary: Dictionary, input: LookupInput): LocalResult {
+export function lookupLocal(dictionary: Dictionary, input: LookupInput,
+  { checkSelectionBoundary = true } = {}): LocalResult {
   const { kind, text, start, end } = input;
   if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > text.length || start >= end ||
       cutsSurrogate(text, start) || cutsSurrogate(text, end)) throw new RangeError('Invalid UTF-16 target range');
@@ -83,7 +84,7 @@ export function lookupLocal(dictionary: Dictionary, input: LookupInput): LocalRe
 
   let span = selected;
   let spanStart = start;
-  if (hanRun.test(selected)) {
+  if ((kind === 'tap' || checkSelectionBoundary) && hanRun.test(selected)) {
     const chars = Array.from(text);
     const target = Array.from(text.slice(0, start)).length;
     const forward = tokenAt(dictionary, chars, target, 1);

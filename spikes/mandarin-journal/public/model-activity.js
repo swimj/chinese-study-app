@@ -81,7 +81,8 @@ function noteProvider(cell, call) {
 const lookupStages = [
   ['dictionaryMs', 'Dictionary'],
   ['catalogMs', 'Catalog load'],
-  ['selectorMs', 'Selector'],
+  ['decisionMs', 'Decision'],
+  ['selectorMs', 'Selector (historical)'],
   ['contextMs', 'Context'],
   ['modelMs', 'Model call sum'],
   ['serverMs', 'Server reply'],
@@ -95,6 +96,7 @@ function rowHeading(row, label) {
 function lookupTimings(values) {
   const timings = node('dl', undefined, 'lookup-timings');
   for (const [key, label] of lookupStages) {
+    if (key === 'selectorMs' && values[key] == null) continue;
     const pair = node('div');
     pair.append(node('dt', label), node('dd', duration(values[key])));
     timings.append(pair);
@@ -119,7 +121,7 @@ function slowLookup(lookup) {
     const calls = node('ul', undefined, 'lookup-calls');
     for (const call of lookup.calls) {
       const model = node('li');
-      const stage = call.stage === 'selector' ? 'Selector' : 'Context';
+      const stage = { decision: 'Decision', selector: 'Selector', context: 'Context' }[call.stage];
       const details = [stage, identity(call)];
       if (call.inputTokens != null) details.push(count(call.inputTokens) + ' input tokens');
       if (call.outputTokens != null) details.push(count(call.outputTokens) + ' output tokens');
@@ -186,8 +188,9 @@ function startPage() {
     const body = byId('lookup-stages').tBodies[0];
     body.replaceChildren();
     for (const [key, label] of lookupStages) {
-      const row = body.insertRow();
       const stats = stages[key];
+      if (key === 'selectorMs' && !stats?.count) continue;
+      const row = body.insertRow();
       rowHeading(row, label);
       row.insertCell().textContent = count(stats?.count ?? 0);
       row.insertCell().textContent = duration(stats?.median);

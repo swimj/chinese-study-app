@@ -6,15 +6,15 @@ For the earlier blind comparisons, choose **Lookup answers** or **Sense selectio
 
 ## Recommended reader fast path
 
-Pilot **`liquid/d1-ultra` at ≥0.90**, with at most one decision per lookup. Give it the exact matched characters and the surrounding sentence.
+The journal uses **`liquid/d1-ultra` at ≥0.90** with at most one decision per lookup. It supplies the exact matched characters and their surrounding passage.
 
 | Catalog senses for the matched span | Decision |
 | --- | --- |
-| Zero | Skip d1-ultra. There is no catalog card to show. |
+| Zero | When CC-CEDICT supplies one clear reading and gloss, check it as a singleton. Otherwise go directly to the contextual explanation. |
 | One | Ask whether the stored pronunciation and meaning fit those exact characters here. Show the card if P(yes) ≥0.90. |
 | Several | Ask which sense fits, offering each pronunciation and meaning plus **None fits**. Show the winning catalog card if its probability is ≥0.90. |
 
-On acceptance, return the stored pronunciation and definition. For a catalog miss, **No**, **None fits**, a below-threshold choice or a failed decision, use the contextual Sol explanation. A broken word boundary is a reason to answer **No** or **None fits** in the same call. This also covers a valid word whose meaning is absent from the catalog.
+On acceptance, return the stored pronunciation and definition. For a lookup without a candidate, **No**, **None fits**, a below-threshold choice or a failed decision, use the contextual Sol explanation. A broken word boundary is a reason to answer **No** or **None fits** in the same call. This also covers a valid word whose meaning is absent from the catalog.
 
 Keep the standalone unit question for evaluation. On the four new passages, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
 
@@ -24,7 +24,7 @@ The three reference cards in the [sense comparison](replay/index.html?senses) ke
 
 The [sample catalog](sense-catalog.sample.json) has 8 headwords, 9 entries by pronunciation and 14 senses. Five headwords take their labels and usage notes from the app's [retained sense-authoring comparison](../../../scripts/fixtures/sense-inventory-review.json). The others are authored fixture entries. IDs are local to the sample. A spelling can find several entries across readings, and simplified and traditional spellings can resolve to the same entry. Each sense belongs to one entry and has its own ID, label and optional notes. The journal uses this file as its seed and keeps learned senses in a journal-specific JSON catalog. The [runbook](../RUNBOOK.md#inspect-the-growing-dictionary) explains growth and inspection.
 
-The journal can use the same server-side functions as the experiment. The dictionary returns the exact UTF-16 occurrence when segmentation agrees, even if the raw dictionary gloss is ambiguous. Pass its spelling to the catalog and supply the resulting candidates and the original occurrence to the selector. A deliberate selection can supply its own occurrence. The selector returns an original candidate or null. Empty inventories defer locally. Transport failures propagate separately. The reader uses the selector on live gestures and retains authored examples for offline fallback. [Dictionary](../reader-dictionary.ts) · [Catalog](../reader-catalog.ts) · [Selector](../reader-sense.ts)
+The journal can use the same server-side functions as the experiment. The dictionary returns the exact UTF-16 occurrence when segmentation agrees, even if the raw dictionary gloss is ambiguous. Pass its spelling to the catalog and supply the resulting candidates and the original occurrence to the selector. A deliberate selection can supply its own occurrence. The selector returns an original candidate or null. Empty inventories defer locally. Transport failures propagate separately. This selector powers the historical comparison. The live reader uses the decision policy described above. [Dictionary](../reader-dictionary.ts) · [Catalog](../reader-catalog.ts) · [Selector](../reader-sense.ts)
 
 On 14 fixture passages the selector made 12 expected decisions, comprising nine correct selections and three correct abstentions. It got the literal and financial uses of 泡沫 and both uses of 不堪. When the financial sense was removed it abstained. It chose huán for both occurrences in 还没还 and treated 与 inside 授与 as the standalone grant sense. Sol distinguished those occurrences and explained the compound boundary. For 报刊亭 the instant reminder and selected label both read “newsstand.”
 

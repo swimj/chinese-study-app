@@ -76,7 +76,9 @@ export async function processReaderDecision(store: ReaderCatalogStore, row: Grow
         candidates.find(sense => sense.senseId === selected);
       if (known) {
         choice = { kind: 'link', senseId: known.senseId, reason: 'Lookup selected the stored sense.' };
-        instantMatch = row.result.route === 'catalog';
+        // Historical unchecked catalog cards supplied no independent occurrence evidence.
+        instantMatch = row.result.route === 'catalog' && !('calls' in evidence && Array.isArray(evidence.calls)
+          && evidence.calls.some(call => call?.stage === 'decision'));
       } else {
         if (!judge) return null;
         choice = await judge(row, candidates);

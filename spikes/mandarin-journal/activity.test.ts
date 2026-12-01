@@ -88,20 +88,20 @@ test('lookup timing uses complete window samples, keeps sequential calls and acc
   let now = 0;
   t.mock.method(performance, 'now', () => now);
   t.mock.method(Date, 'now', () => wallOrigin + now);
-  const measure = async (id: string, serverMs: number, selectorMs: number | null, contextMs: number | null) => {
-    const route = selectorMs === null ? 'Local' : contextMs === null ? 'Selector hit' : 'Selector abstain → Sol';
+  const measure = async (id: string, serverMs: number, decisionMs: number | null, contextMs: number | null) => {
+    const route = decisionMs === null ? 'Local' : contextMs === null ? 'Decision → Catalog' : 'Decision none fits → Sol';
     const received = now;
     now += 1; // Time spent reading the HTTP body before starting the action.
     await store.action('Reader lookup', id, async () => {
       // Model details come from foreground spans; the sample uses only stage elapsed times.
-      if (selectorMs !== null) await activityStep('model', 'Sense selection', async span =>
+      if (decisionMs !== null) await activityStep('model', 'Reader decision', async span =>
         recordProviderUsage(span, { provider: 'Google', openrouter_metadata: { generation_time: 22 },
           usage: { prompt_tokens: 678, completion_tokens: 5 }, choices: ['private result'] }),
-      { provider: 'openrouter', model: 'fast', reference: 'reader_sense' });
+      { provider: 'openrouter', model: 'fast', reference: 'reader_decision' });
       if (contextMs !== null) await activityStep('model', 'Contextual lookup', async () => {},
         { provider: 'openai', model: 'strong', reference: 'reading_lookup' });
       store.lookupDecision(id, { latency: { route, dictionaryMs: 0, catalogMs: 0.25 }, calls: [
-        ...(selectorMs === null ? [] : [{ stage: 'selector' as const, elapsedMs: selectorMs }]),
+        ...(decisionMs === null ? [] : [{ stage: 'decision' as const, elapsedMs: decisionMs }]),
         ...(contextMs === null ? [] : [{ stage: 'context' as const, elapsedMs: contextMs }]),
       ] });
       now += serverMs - 1;
@@ -128,23 +128,44 @@ test('lookup timing uses complete window samples, keeps sequential calls and acc
   assert.deepEqual(stages.serverMs, { count: 3, median: 40, p90: 240 });
   assert.deepEqual(stages.clientMs, { count: 2, median: 165, p90: 270 });
   assert.deepEqual(stages.catalogMs, { count: 3, median: 0.25, p90: 0.25 });
-  assert.deepEqual(stages.selectorMs, { count: 2, median: 32.5, p90: 35 });
+  assert.deepEqual(stages.decisionMs, { count: 2, median: 32.5, p90: 35 });
   const local = routes.find(r => r.route === 'Local')!;
   assert.deepEqual(local.stages.dictionaryMs, { count: 1, median: 0, p90: 0 });
-  assert.deepEqual(local.stages.selectorMs, { count: 0, median: null, p90: null });
+  assert.deepEqual(local.stages.decisionMs, { count: 0, median: null, p90: null });
   const [fallback] = slowest;
-  assert.equal(fallback.route, 'Selector abstain → Sol');
+  assert.equal(fallback.route, 'Decision none fits → Sol');
   assert.deepEqual(fallback.timings, {
-    dictionaryMs: 0, catalogMs: 0.25, selectorMs: 30, contextMs: 200, modelMs: 230, serverMs: 240, clientMs: 270,
+    dictionaryMs: 0, catalogMs: 0.25, decisionMs: 30, selectorMs: null, contextMs: 200, modelMs: 230, serverMs: 240, clientMs: 270,
   });
-  assert.deepEqual(fallback.calls.map(call => call.stage), ['selector', 'context']);
-  assert.deepEqual(fallback.calls[0], { stage: 'selector', model: 'fast', provider: 'openrouter',
+  assert.deepEqual(fallback.calls.map(call => call.stage), ['decision', 'context']);
+  assert.deepEqual(fallback.calls[0], { stage: 'decision', model: 'fast', provider: 'openrouter',
     upstreamProvider: 'Google', providerTiming: { 'Upstream generation': 22 }, inputTokens: 678, outputTokens: 5 });
   const trace = store.trace(fallback.actionId)!;
   assert.equal(trace.action.reference, 'fallback');
   assert.deepEqual(trace.lookup, { route: fallback.route, timings: fallback.timings });
   assert.equal(store.report(24).lookupLatency.count, 4);
   assert.ok(!JSON.stringify(report).includes('private result'));
+});
+
+test('historical selector timings keep their own stage and model sum in a mixed report', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = createActivity(db);
+  await store.action('Reader lookup', 'old', async () => {
+    await activityStep('model', 'Sense selection', async () => {}, { reference: 'reader_sense', model: 'legacy' });
+  });
+  db.prepare('UPDATE activity_spans SET lookupLatency=? WHERE reference=?').run(JSON.stringify({
+    decisionId: 'old', route: 'Selector abstain → Sol', dictionaryMs: 1, catalogMs: 2,
+    selectorMs: 300, contextMs: 200, serverMs: 510,
+  }), 'old');
+  await store.action('Reader lookup', 'new', async () => store.lookupDecision('new', {
+    latency: { route: 'Decision → Catalog', dictionaryMs: 1, catalogMs: 1 }, calls: [{ stage: 'decision', elapsedMs: 180 }],
+  }));
+  const { stages, slowest } = store.report(1).lookupLatency;
+  assert.deepEqual(stages.selectorMs, { count: 1, median: 300, p90: 300 });
+  assert.deepEqual(stages.decisionMs, { count: 1, median: 180, p90: 180 });
+  assert.equal(slowest[0].timings.modelMs, 500);
+  assert.equal(slowest[0].calls[0].stage, 'selector');
 });
 
 test('activity journals created before lookup timing retain their history without acquiring samples', async t => {

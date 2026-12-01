@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { decisionResponse, stubDecision } from './test/decision-client.ts';
 import { activityStep, createActivity } from './activity.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
@@ -72,7 +73,7 @@ test('word intake after restart and its media work belong to the original action
   }
 });
 
-test('a local lookup and its separately scheduled growth retain the decision reference with zero provider calls', async t => {
+test('a checked catalog lookup and its separately scheduled growth retain the decision reference', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'activity-reader-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, 'reader.sqlite');
@@ -81,7 +82,8 @@ test('a local lookup and its separately scheduled growth retain the decision ref
   const ledger = readerLedger(path);
   const catalog = openReaderCatalog(path);
   // Leave the work pending so a new worker must restore it from disk.
-  const flow = readerWorkflow(ledger, createLookupService({ selectorEnabled: false, contextEnabled: false }),
+  const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.9 }));
+  const flow = readerWorkflow(ledger, createLookupService({ contextEnabled: false }),
     () => [{ id: 'p', text: '小小的报刊亭。' }], () => {}, activity);
   const ref = randomUUID();
   const decision = await activity.action('Reader lookup', ref, () =>
@@ -90,15 +92,19 @@ test('a local lookup and its separately scheduled growth retain the decision ref
   activity.lookupShown(decision.id, 28);
   const { lookupLatency } = activity.report(24);
   assert.equal(lookupLatency.count, 1);
-  assert.equal(lookupLatency.slowest[0].route, 'Local');
+  assert.equal(lookupLatency.slowest[0].route, 'Decision → Catalog');
+  assert.equal(http.mock.callCount(), 1);
+  assert.equal(lookupLatency.stages.decisionMs.count, 1);
   assert.equal(lookupLatency.slowest[0].timings.clientMs, 28);
   assert.equal(lookupLatency.stages.selectorMs.count, 0);
   startReaderGrowth(readerLedger(path), catalog, activity);
   await settled(() => Boolean(catalog.receipt(decision.id)));
   const action = activity.report(24).actions.find(row => row.reference === ref)!;
   assert.equal(action.outcome, 'catalog');
-  assert.equal(action.callCount, 0);
-  const [growth] = activity.trace(action.id)!.spans;
+  assert.equal(action.callCount, 1);
+  assert.equal(catalog.receipt(decision.id)!.instantMatch, undefined);
+  const [call, growth] = activity.trace(action.id)!.spans;
+  assert.deepEqual([call.kind, call.reference, call.model, call.outcome], ['model', 'reader_decision', 'liquid/d1-ultra', 'accepted']);
   assert.deepEqual([growth.parentId, growth.phase, growth.reference, growth.outcome],
     [action.id, 'background', decision.id, 'linked']);
 });
