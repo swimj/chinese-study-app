@@ -90,6 +90,7 @@ if(operation==='revoke'){
   const receipt={schema:1,id,attempt:Number(revision),agent,model:'gpt-6.2-sol',reasoning:'low',snapshot:null,
     inputSha256:shard.sha256,compactSha256:sha(compact),outputSha256:sha(output),forms:rows.length,
     authoredAt:statSync(path).mtime.toISOString(),guidelines:manifest.guidelines,promptSha256:manifest.promptSha256,
+    ...(Number(id)>=225 ? {priorityBrief:'a-priority-v1',priorityPromptSha256:sha(readFileSync(join(root,'briefs/a-priority-v1.md')))} : {}),
     reviewer:peer?.reviewer ?? 'Codex coordinator (GPT-6)',reviewedAt:peer?.reviewedAt ?? new Date().toISOString(),
     ...(peer ? {reviewerModel:peer.model,reviewerReasoning:peer.reasoning} : {}),sample,disposition:notes.join(' '),status:operation};
   if(operation==='reject'){

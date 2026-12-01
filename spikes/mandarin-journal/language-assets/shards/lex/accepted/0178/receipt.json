@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0178",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "d2f4d2cd5ad4c42c9f50e6e503f82520232c767038ec70e0afde41c2715d3235",
+  "compactSha256": "bd325dfc40b37a7574e0ec170f56764d3246f4c072b4e356ba21549f2109b455",
+  "outputSha256": "8ce04eddecae8e1da4c0f73b0ec97f698413d77b322b362586896584f8c59d9a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:00:29.870Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:01:56.706Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "行雲流水",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "將息",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "出兵",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "紅線",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "南北極",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "稳定塘",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "门兴格拉德巴赫",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "有雄心",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Common forms remain available, specialized terms have identifiable uses, and sampled ordinary phrases and full-sentence proverbs receive X labels. 驴唇不对马嘴 is a lexicalized figurative idiom.",
+  "status": "accept"
+}

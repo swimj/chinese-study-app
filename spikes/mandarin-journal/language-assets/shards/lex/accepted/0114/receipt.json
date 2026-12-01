@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0114",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "0b47d5084fc36d52ab0f57eb308ceeb51a5df2b5d6144fef614af15d618edd3b",
+  "compactSha256": "ca070ad53bdd4c70950aaec0f78dadb75cc4015218528a7ce4958e1de24a5892",
+  "outputSha256": "4f27e6fa4439646fb47f3cca22adb3846f2a6d0dbee1684334e3c7a0e3c4b859",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:59:19.236Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:01:08.030Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "做局",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "透闢",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "谍战",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "求援",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "兵器術",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "濱州市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "德国汉莎航空公司",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "一發而不可收",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "fragment"
+    }
+  ],
+  "disposition": "Reviewed every displayed form and prior failed form where applicable. Retained forms in the sample have plausible independent uses and previously flagged sentences are excluded.",
+  "status": "accept"
+}

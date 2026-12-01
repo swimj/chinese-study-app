@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0120",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "dc83156891b2ae237adbf34c9508585d3f88b866d884e920c3250d57510620b9",
+  "compactSha256": "5bf75e176f288915891875613ad09d417386037192a0cc075a4b9e8cf96348c4",
+  "outputSha256": "1a804c351040c57cd3b816ffcbaa5eb3083af6611fec62e0597a45aedb35cfbe",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:00:05.846Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:01:08.280Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "赤藓糖醇",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "民盟",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "調查表",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "动力反应堆",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "生物鏈",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "正無窮",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "北京国家游泳中心",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "历史时期",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Reviewed every displayed form and prior failed form where applicable. Retained forms in the sample have plausible independent uses and previously flagged sentences are excluded.",
+  "status": "accept"
+}

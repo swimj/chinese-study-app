@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0176",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "a8a0d2ae8fbc0a8b78137e9bfde3356bf6edfa7825e67072f27c10def5d46950",
+  "compactSha256": "bfb3e373936e12fa57ed03360db24f48f346da6f0f8982deff966470fe91d1ec",
+  "outputSha256": "b45593df3e8351a9e2457bbad88058ea8126771c88e66b375ad846d69f8968e5",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:00:12.872Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:01:56.580Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "超音波",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "一颦一笑",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "阿爾法",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "上都",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "华亭市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "驴唇不对马嘴",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "小不忍则乱大谋",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "误判案",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Common forms remain available, specialized terms have identifiable uses, and sampled ordinary phrases and full-sentence proverbs receive X labels. 驴唇不对马嘴 is a lexicalized figurative idiom.",
+  "status": "accept"
+}

@@ -18,8 +18,7 @@ const gold = tsv(textOf('segmented.txt'));
 const projection = tsv(read('sources/headwords.tsv'));
 const traditional = new Set(projection.map(r=>r[1]));
 const simplified = new Set(projection.map(r=>r[2]));
-const distinctive = (left,right) => new Set([...left].flatMap(word => [...word]).filter(char =>
-  [...char].length && !right.has(char)));
+const distinctive = (left,right) => new Set([...left].filter(char => !right.has(char)));
 const tradChars = new Set([...traditional].flatMap(form=>[...form]));
 const simpChars = new Set([...simplified].flatMap(form=>[...form]));
 const tradOnly = distinctive(tradChars,simpChars), simpOnly = distinctive(simpChars,tradChars);

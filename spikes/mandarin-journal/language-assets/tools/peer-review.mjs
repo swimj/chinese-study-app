@@ -40,6 +40,17 @@ if (command === 'list') {
     console.log(file,sample);
     found++;
   }
+} else if (command === 'revisions') {
+  for (const id of readdirSync(join(ledger,'rejected')).filter(n=>/^\d{4}$/.test(n)).sort()) {
+    if(existsSync(join(ledger,'accepted',id))) continue;
+    const records=readdirSync(join(ledger,'rejected',id)).filter(n=>/^\d+\.json$/.test(n))
+      .map(n=>Number(n.split('.')[0])).sort((a,b)=>a-b);
+    if(!records.length) continue;
+    const attempt=records.at(-1);
+    const decision=JSON.parse(readFileSync(join(ledger,'rejected',id,attempt+'.json')));
+    const target=id+'.'+worker+'.r'+(attempt+1)+'.txt';
+    if(decision.agent===worker && !existsSync(join(queue,target))) console.log(target,decision.disposition);
+  }
 } else if (command === 'record') {
   const [op, names, ...rationale] = args;
   assert(['accept','reject'].includes(op) && rationale.length && names);
@@ -66,4 +77,4 @@ if (command === 'list') {
     delete process.env.JOURNAL_LEX_PEER;
     console.log(op,file,disposition);
   }
-} else throw new Error('Expected list, record, or merge');
+} else throw new Error('Expected list, revisions, record, or merge');

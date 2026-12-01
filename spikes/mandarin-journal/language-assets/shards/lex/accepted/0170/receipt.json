@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0170",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "ee66cf888b32af8cc904ebbde522e2f5944320d6d08c6e0785f289ae9a0baaf9",
+  "compactSha256": "2e28597bed3c4d7b8840dc59dbf912ce8e845a647625a8c687d58703b9f37b54",
+  "outputSha256": "2c1948c3da826e5237d3356d68e732f00fd49a68dd674de6472baf57a7deca7d",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:59:20.374Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:01:56.264Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "鎄",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "当日",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "报错",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "薦舉",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "人妻",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "行政救济",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "第二次鸦片战争",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "皇冠上的明珠",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Common forms remain available, specialized terms have identifiable uses, and sampled ordinary phrases and full-sentence proverbs receive X labels. 驴唇不对马嘴 is a lexicalized figurative idiom.",
+  "status": "accept"
+}

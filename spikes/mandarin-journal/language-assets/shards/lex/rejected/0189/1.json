@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0189",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "f15e6004f3590bb7a43af54f151f91b4359342258d5cbd9b5f796786662e7a8c",
+  "compactSha256": "692a3a441812a06b98747e4d1490c97997cf2844a4a126474d8d29fcc8e63d4d",
+  "outputSha256": "397296c8cd89989b4bac60978df58e12e2fb021e820d174e8342f3ef2569e43f",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:02:21.284Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:03:43.803Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "戊五醇",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "閬中市",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "玉樹",
+      "band": "C",
+      "priority": "high",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "绝世佳人",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "鎮妖",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "政治献金",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "不見兔子不撒鷹",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "鸟禽",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "不見兔子不撒鷹 forms a full two-part proverb, a productive pattern with a subject implicit in the printed wording. Apply the full-sentence test and reread similar entries.",
+  "status": "reject"
+}

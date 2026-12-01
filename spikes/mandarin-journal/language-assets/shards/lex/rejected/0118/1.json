@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0118",
+  "attempt": 1,
+  "agent": "lex_east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "040932b5036d8f7cd5cf31e04061674d4849d8597925c5c911681c4f4c080c4b",
+  "compactSha256": "a3f174847595778bbba6b3889809b4db62b404c94e80b40572308a8ff786ba01",
+  "outputSha256": "365aa68dbfd14ff849ea8eeb4a35c1c30cf29d8d8429788e857941ec7454997a",
+  "forms": 256,
+  "authoredAt": "2026-12-01T18:59:49.097Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_west",
+  "reviewedAt": "2026-12-01T19:01:08.898Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "拓拔",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "吃奶的气力",
+      "band": "B",
+      "priority": "normal",
+      "reasonCode": "general"
+    },
+    {
+      "form": "烽煙",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "猩红色",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "多普达",
+      "band": "C",
+      "priority": "normal",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "彲",
+      "band": "D",
+      "priority": "low",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "伊通自然保护区",
+      "band": "C",
+      "priority": "low",
+      "reasonCode": "domain-or-region"
+    },
+    {
+      "form": "逺",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    }
+  ],
+  "disposition": "吃奶的气力 is an open attributive phrase, where the fixed idiom requires the larger frame that includes exertion. Read all other productive matches again.",
+  "status": "reject"
+}

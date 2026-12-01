@@ -13,6 +13,7 @@ const projection = read('sources/headwords.tsv');
 assert.equal(sha(projection), manifest.source.headwordsSha256);
 assert.equal(sha(read('sources/exclusions.tsv')), manifest.source.exclusionsSha256);
 assert.equal(sha(read('briefs/lex-band-v1.md')), manifest.promptSha256);
+const priorityPrompt = sha(read('briefs/a-priority-v1.md'));
 const cutSizes = [20000, 30000, 40000];
 const priorities = ['high', 'normal', 'low'];
 const decisions = new Map();
@@ -44,6 +45,7 @@ for (const shard of (reverse ? [...manifest.shards].reverse() : manifest.shards)
   assert.equal(receipt.outputSha256, sha(data));
   assert.equal(receipt.id, shard.id);
   assert.equal(receipt.status, 'accept');
+  if (Number(shard.id) >= 225) assert.equal(receipt.priorityPromptSha256, priorityPrompt);
   assert.notEqual(receipt.reviewer, receipt.agent);
   const rows = data.trimEnd().split('\n').map(line => JSON.parse(line));
   const keys = input.trimEnd().split('\n').flatMap(line => line.split('\t').slice(1));
@@ -60,8 +62,37 @@ for (const shard of (reverse ? [...manifest.shards].reverse() : manifest.shards)
       script:script(row.form), tie:sha(row.form)});
   }
 }
+let priorityGroups = 0;
+for (let start=1;start<=224;start+=4) {
+  const group='p'+String(start).padStart(4,'0');
+  const dir='shards/lex/priority/'+group;
+  if (!existsSync(join(root,dir,'accepted/receipt.json'))) {
+    assert(verify, 'Missing within-A priority review '+group);
+    continue;
+  }
+  const meta=JSON.parse(read(dir+'/manifest.json'));
+  const receipt=JSON.parse(read(dir+'/accepted/receipt.json'));
+  const input=read(dir+'/inputs.tsv');
+  const raw=read(dir+'/accepted/rows.jsonl');
+  assert.equal(sha(raw),receipt.outputSha256);
+  assert.equal(sha(read(dir+'/accepted/compact.txt')),receipt.compactSha256);
+  assert.equal(sha(input),receipt.inputSha256); assert.equal(sha(input),meta.inputSha256);
+  assert.equal(receipt.promptSha256,priorityPrompt);
+  assert.equal(receipt.status,'accept');
+  const overrides=raw.trimEnd().split('\n').map(line=>JSON.parse(line));
+  const expected=[...decisions.values()].filter(r=>r.band==='A' && meta.inputs.includes(r.sourceKey.slice(0,4)));
+  assert.deepEqual(overrides.map(r=>r.form).sort(compare),expected.map(r=>r.form).sort(compare));
+  for(const change of overrides) {
+    const row=decisions.get(change.form);
+    assert.equal(row.sourceKey.slice(0,4),change.shard);
+    assert(priorities.includes(change.priority));
+    row.priority=change.priority;
+    row.sourceKey+='+'+group+'/'+receipt.attempt;
+  }
+  priorityGroups++;
+}
 if (verify) {
-  console.log(accepted.length, 'accepted shards verified;', decisions.size, 'forms;', missing.length, 'remaining');
+  console.log(accepted.length, 'accepted shards verified;', decisions.size, 'forms;', missing.length, 'remaining;', priorityGroups, 'of 56 retrospective priority groups');
 } else {
   assert.equal(decisions.size, manifest.source.eligibleForms);
   const ordered = [...decisions.values()].filter(r => r.band !== 'X').sort((a,b) =>
@@ -104,7 +135,7 @@ if (verify) {
       sourceKey:r.sourceKey,script:r.script,nearCut:positions.get(r.form) ?? null});
   }
   writeFileSync(join(dir,'band-sample.jsonl'),bandSample.map(r=>JSON.stringify(r)).join('\n')+'\n');
-  const meta={schema:1,source:manifest.source.sha256,policy:manifest.promptSha256,
+  const meta={schema:1,source:manifest.source.sha256,policy:manifest.promptSha256,priorityPolicy:priorityPrompt,retrospectivePriorityGroups:priorityGroups,
     reviewedShards:accepted.length,classifications:decisions.size,eligible:ordered.length,
     cuts:cutReports,sampleSha256:sha(read('lex/candidates/band-sample.jsonl'))};
   writeFileSync(join(dir,'manifest.json'),JSON.stringify(meta,null,2)+'\n');

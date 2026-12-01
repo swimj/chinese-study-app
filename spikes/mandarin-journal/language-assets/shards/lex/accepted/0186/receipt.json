@@ -1,0 +1,72 @@
+{
+  "schema": 1,
+  "id": "0186",
+  "attempt": 1,
+  "agent": "lex_west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "low",
+  "snapshot": null,
+  "inputSha256": "bae688ed894a7b06f2cbc4424084ef984179644f12dc50040105a7d24a4f672b",
+  "compactSha256": "c54244b712943286d5e59b8d180863d63856d4dc7c4604568741a3fd7551b61e",
+  "outputSha256": "38058faae708284f7770bc04c182b22542f4aa8fd8a98ca288fc2e1f27af2ffe",
+  "forms": 256,
+  "authoredAt": "2026-12-01T19:01:55.300Z",
+  "guidelines": "lex-band-v1",
+  "promptSha256": "48806e851f651bb846cbc285b49f1870dc376a5abddfca6548f7ad070e0829b9",
+  "reviewer": "lex_east",
+  "reviewedAt": "2026-12-01T19:03:42.992Z",
+  "reviewerModel": "gpt-6.2-sol",
+  "reviewerReasoning": "low",
+  "sample": [
+    {
+      "form": "扁形動物",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "揠苗助长",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "矿物燃料",
+      "band": "B",
+      "priority": "high",
+      "reasonCode": "general"
+    },
+    {
+      "form": "珽",
+      "band": "D",
+      "priority": "normal",
+      "reasonCode": "specialist"
+    },
+    {
+      "form": "肉馅",
+      "band": "A",
+      "priority": "high",
+      "reasonCode": "everyday"
+    },
+    {
+      "form": "照像機",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "doubtful-variant"
+    },
+    {
+      "form": "乱搞男女关系",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    },
+    {
+      "form": "空心萝卜",
+      "band": "X",
+      "priority": null,
+      "reasonCode": "open-phrase"
+    }
+  ],
+  "disposition": "Sampled lexical terms and exact variants look defensible. Open clauses and raw phrases are excluded. For the later shards, the distinction between 於 Ah, 衣领 and 变焦 An, and 孫兒 Al fits the scripted spelling and expected utility.",
+  "status": "accept"
+}
