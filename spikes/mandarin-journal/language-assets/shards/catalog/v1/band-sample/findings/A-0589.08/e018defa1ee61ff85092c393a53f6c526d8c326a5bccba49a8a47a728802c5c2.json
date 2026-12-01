@@ -1,0 +1,12 @@
+{
+  "form": "态",
+  "sourceKey": "A-0589.08",
+  "contentSha256": "e018defa1ee61ff85092c393a53f6c526d8c326a5bccba49a8a47a728802c5c2",
+  "reviewer": "verify_lex (gpt-6.2-sol)",
+  "status": "reject",
+  "reason": "The bound-word examples support common compound uses but miss the independent technical noun tài, state, as in 这个量子系统有两个可能的【态】。 The counterexample makes the current empty-menu reason too broad.",
+  "wrongSense": 1,
+  "wrongReading": 0,
+  "wrongGloss": 0,
+  "reviewedAt": "2026-12-01T23:30:24+00:00"
+}

@@ -1,0 +1,12 @@
+{
+  "form": "鳄鱼",
+  "sourceKey": "A-0085.06",
+  "contentSha256": "73adb2f2afc3a0f524899ddae4a28339d486eaa7561037d4bd508c44597f81d7",
+  "reviewer": "verify_lex (gpt-6.2-sol)",
+  "status": "accept",
+  "reason": "Èyú denotes a crocodile or alligator in general usage. The animal example has a clean full-noun boundary. Traditional 鱷魚 is a selected equivalent, and both menus point to the same sense.",
+  "wrongSense": 0,
+  "wrongReading": 0,
+  "wrongGloss": 0,
+  "reviewedAt": "2026-12-01T23:30:24+00:00"
+}

@@ -1,0 +1,12 @@
+{
+  "form": "密语",
+  "sourceKey": "A-0559.07",
+  "contentSha256": "f3f06b55f702dd1be52902654ee3c05d1d9093892be0ae6f5f19ce5cb42c2d0e",
+  "reviewer": "verify_menus (gpt-6.2-sol)",
+  "status": "accept",
+  "reason": "mìyǔ is used here as confidential or coded speech. The listeners' inability to understand and the 用密語交談 frame make the nominal meaning clear.",
+  "wrongSense": 0,
+  "wrongReading": 0,
+  "wrongGloss": 0,
+  "reviewedAt": "2026-12-01T23:30:12+00:00"
+}

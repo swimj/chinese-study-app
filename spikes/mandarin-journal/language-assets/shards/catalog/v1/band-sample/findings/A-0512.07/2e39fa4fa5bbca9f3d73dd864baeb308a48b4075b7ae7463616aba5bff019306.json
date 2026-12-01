@@ -1,0 +1,12 @@
+{
+  "form": "横躺",
+  "sourceKey": "A-0512.07",
+  "contentSha256": "2e39fa4fa5bbca9f3d73dd864baeb308a48b4075b7ae7463616aba5bff019306",
+  "reviewer": "verify_menus (gpt-6.2-sol)",
+  "status": "accept",
+  "reason": "The hold identifies a plausible compositional reading, 横 describing the orientation of 躺. No unsupported card is offered.",
+  "wrongSense": 0,
+  "wrongReading": 0,
+  "wrongGloss": 0,
+  "reviewedAt": "2026-12-01T23:30:12+00:00"
+}
