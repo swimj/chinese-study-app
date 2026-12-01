@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0767",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f5adf6c082b121024cdc1b3603e70b06451b5ef29009d7d1a819020971a3dd75",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0767.1.tsv",
+  "submissionSha256": "6512c3df862af716775e3db36b9f547e8683d9ac16ef2f106fa7feef8f2789a4",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "381e8f138e412face1e9de3781fadd63eccd84bb28698f58f32626376749c211",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:05:08+00:00",
+  "sampleKeys": [
+    "A-0767.18",
+    "A-0767.12"
+  ],
+  "disposition": "飯卡 gives a meal-card top-up frame. The 胖 examples distinguish physique and weight gain from the literary ease reading pán.",
+  "status": "accept"
+}

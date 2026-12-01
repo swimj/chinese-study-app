@@ -1,0 +1,28 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0495",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0aa18341bd1cc932e55ce6d294aec52f44c20368bc76afedddf4107bc1382dee",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0495.3.tsv",
+  "submissionSha256": "d7f35823530587502ecc8fdd8a97e6efade3b42de23e033c75d61654c1a1baf2",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ba5fdf26a5d8e93a343c3e753f2276a92a1313c57769e0ee69d09b0e659649ad",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:04:16+00:00",
+  "sampleKeys": [
+    "A-0495.04",
+    "A-0495.23",
+    "A-0495.03",
+    "A-0495.09",
+    "A-0495.05"
+  ],
+  "disposition": "装 now has an independent pretending example and marks the productive packaging suffix clearly. The earlier independent 仔 corrections and the other sampled items remain sound.",
+  "status": "accept"
+}

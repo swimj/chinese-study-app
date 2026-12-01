@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0493",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ac78e22062c7bf4032abd469ca2591d6b2f764e235b58a1fce66078efe0b2276",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0493.2.tsv",
+  "submissionSha256": "b2ee3638634666c9def05436dea7b7ca4e3e206f5261884e405027c07866f965",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "64812d1d067743f95f9406a6719353ff69bee855aede263786c25f6c224361cf",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:04:53+00:00",
+  "sampleKeys": [
+    "A-0493.23",
+    "A-0493.07",
+    "A-0493.10"
+  ],
+  "disposition": "A-0493.07 has removed the borrowed break result and demonstrates employment with two years separating 打 from 工. The other dǎ uses and the dá dozen measure have distinct frames; 边框 and 夸大 pass.",
+  "status": "accept"
+}
