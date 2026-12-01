@@ -1,0 +1,96 @@
+{
+  "batch": "batch-0073",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:06+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "6495c04727a7456aa45a508e04489d08703a7e226c7826c3fcafecce53bae848",
+  "correctionsSha256": "825e0f99c2c92f09cf0a75742cbd96eb5a98db6829e81669cd4dde978c7107b4",
+  "decisions": [
+    {
+      "form": "揀起",
+      "key": "G0c61cee86d8ca48906ee366b",
+      "disposition": "kept"
+    },
+    {
+      "form": "揭晓",
+      "key": "G0c63a71f41314090293c8aea",
+      "disposition": "kept"
+    },
+    {
+      "form": "導線",
+      "key": "G0c6ab6fc6b50517ce180afe4",
+      "disposition": "kept"
+    },
+    {
+      "form": "吃紧",
+      "key": "G0c6db33770716e731374a124",
+      "disposition": "kept"
+    },
+    {
+      "form": "汇编",
+      "key": "G0c6e3e90ea74bdda3ea52c84",
+      "disposition": "kept"
+    },
+    {
+      "form": "懸殊",
+      "key": "G0c71a619ba52c4a02748c217",
+      "disposition": "kept"
+    },
+    {
+      "form": "辛辣",
+      "key": "G0c71f1f22fd5e77165225e11",
+      "disposition": "kept"
+    },
+    {
+      "form": "客觀",
+      "key": "G0c7d179219218e6b7e720829",
+      "disposition": "kept"
+    },
+    {
+      "form": "闯进",
+      "key": "G0c7d3fea03b8476b81dc568a",
+      "disposition": "kept"
+    },
+    {
+      "form": "跳跃",
+      "key": "G0c809ad1d4062ae47fdbb2a9",
+      "disposition": "regenerated"
+    },
+    {
+      "form": "脾氣",
+      "key": "G0c88167db40720c444f1178c",
+      "disposition": "kept"
+    },
+    {
+      "form": "脱离",
+      "key": "G0c89f01b6038e11b578930d5",
+      "disposition": "kept"
+    },
+    {
+      "form": "时而",
+      "key": "G0c91e825bc30299ffd6bf600",
+      "disposition": "kept"
+    },
+    {
+      "form": "縱容",
+      "key": "G0ca16b6dd2b54c4b2e49078c",
+      "disposition": "kept"
+    },
+    {
+      "form": "触控屏幕",
+      "key": "G0caa620825d88c841508e5cb",
+      "disposition": "kept"
+    },
+    {
+      "form": "喘氣",
+      "key": "G0cafbf7117f7cc2d7d0b2c75",
+      "disposition": "kept"
+    },
+    {
+      "form": "路線",
+      "key": "G0cb3bde70242aa3bf840eb36",
+      "disposition": "kept"
+    }
+  ]
+}

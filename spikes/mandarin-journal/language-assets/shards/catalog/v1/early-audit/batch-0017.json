@@ -1,0 +1,81 @@
+{
+  "batch": "batch-0017",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:20+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "467cc9e654a34e1ed67c7acb86a09b7cf02d264d75ce1a2708f72cf269a592b7",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "下個月",
+      "key": "G1e77c381a8ab3b0f3d6c61bf",
+      "disposition": "kept"
+    },
+    {
+      "form": "旅遊團",
+      "key": "G1eabb55c6c834c8bd73c3d98",
+      "disposition": "kept"
+    },
+    {
+      "form": "说谎",
+      "key": "G1f43b2eacda2f202b0606967",
+      "disposition": "kept"
+    },
+    {
+      "form": "口子",
+      "key": "G217a353c1a7fbf598b3cd620",
+      "disposition": "kept"
+    },
+    {
+      "form": "當上",
+      "key": "G21a51baa2c4589a246b7bba2",
+      "disposition": "kept"
+    },
+    {
+      "form": "轨道",
+      "key": "G22fd3accf21aef2dd304f7b8",
+      "disposition": "kept"
+    },
+    {
+      "form": "跟随",
+      "key": "G243719512a78074f6dc103e0",
+      "disposition": "kept"
+    },
+    {
+      "form": "胃液",
+      "key": "G2474a3b6707acf43ab08215d",
+      "disposition": "kept"
+    },
+    {
+      "form": "广播",
+      "key": "G257bcfaca37e7fe45a43bec8",
+      "disposition": "kept"
+    },
+    {
+      "form": "转乘",
+      "key": "G2605e78248a9fd194cb53a54",
+      "disposition": "kept"
+    },
+    {
+      "form": "就近",
+      "key": "G263ecd99bf4f6798893179dd",
+      "disposition": "kept"
+    },
+    {
+      "form": "黑暗",
+      "key": "G27d21a104c58d875ff0b1b90",
+      "disposition": "kept"
+    },
+    {
+      "form": "高腳椅",
+      "key": "G28c8d8c1cb859358f159f8ba",
+      "disposition": "kept"
+    },
+    {
+      "form": "翻滚",
+      "key": "G28e8efb6d05d5372178784cf",
+      "disposition": "kept"
+    }
+  ]
+}

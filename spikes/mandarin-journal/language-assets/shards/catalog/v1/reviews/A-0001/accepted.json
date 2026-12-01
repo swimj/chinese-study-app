@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0001",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a32739903a4f00d8272b11db80c97b7d5ea750452e28867ad82a50051843eeef",
+  "submission": "shards/catalog/v1/submissions/one/A-0001.1.tsv",
+  "submissionSha256": "27319ac8c196578e27704d95b5783d440ebcefd340a8ed66113a5ec76fcf3f80",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bd0e3a7b4516cb0d2923919bd9f9bd94fbd75325ab9ec8e6bb20e6841d0a8ed6",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:07+00:00",
+  "sampleKeys": [
+    "A-0001.17",
+    "A-0001.07"
+  ],
+  "disposition": "牡蛎 names the shellfish on the reef. 杀 has distinct supported readings of its contexts, including a stinging wound and salting cucumber to draw out water.",
+  "status": "accept"
+}

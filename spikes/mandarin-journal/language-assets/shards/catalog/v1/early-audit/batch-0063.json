@@ -1,0 +1,66 @@
+{
+  "batch": "batch-0063",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:57+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "f7d61062e50400427e61b258daa44c4d0b8cd5f54bbfad315ca6dc6b890a7a59",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "谋",
+      "key": "G08a6a2d6c68939ef41a0fef8",
+      "disposition": "kept"
+    },
+    {
+      "form": "会众",
+      "key": "G08a787a9449822b731ec3f62",
+      "disposition": "kept"
+    },
+    {
+      "form": "亲",
+      "key": "G08b6aac24fffeca2d0383f29",
+      "disposition": "kept"
+    },
+    {
+      "form": "唇裂",
+      "key": "G08ba56c1a3db49182e17042d",
+      "disposition": "kept"
+    },
+    {
+      "form": "整",
+      "key": "G08bb932b7756bb2d5ce0b498",
+      "disposition": "kept"
+    },
+    {
+      "form": "民眾",
+      "key": "G08bc2873075a086663529fc6",
+      "disposition": "kept"
+    },
+    {
+      "form": "护短",
+      "key": "G08c0cb6715f46b9b24e7b761",
+      "disposition": "kept"
+    },
+    {
+      "form": "闊別",
+      "key": "G08deef47b88eac87c8eef55b",
+      "disposition": "kept"
+    },
+    {
+      "form": "自来",
+      "key": "G08e0a9e857398591a7c2edf7",
+      "disposition": "kept"
+    },
+    {
+      "form": "关掉",
+      "key": "G08ea6124c80ee0a13f92c2eb",
+      "disposition": "kept"
+    },
+    {
+      "form": "边疆",
+      "key": "G08eda531030c1b63c633d14a",
+      "disposition": "kept"
+    }
+  ]
+}

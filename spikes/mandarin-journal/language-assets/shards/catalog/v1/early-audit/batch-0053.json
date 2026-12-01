@@ -1,0 +1,101 @@
+{
+  "batch": "batch-0053",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:38+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "9b32883e853f61c702ce7a55d74fa05d3f3a9275041ec8b51a735e47ade52e9f",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "牛",
+      "key": "G044cbcef20fe282b4d3a0e42",
+      "disposition": "kept"
+    },
+    {
+      "form": "安眠",
+      "key": "G0451bcbe146f03b55285c469",
+      "disposition": "kept"
+    },
+    {
+      "form": "对着干",
+      "key": "G046978fb6e4ce42390332775",
+      "disposition": "kept"
+    },
+    {
+      "form": "村莊",
+      "key": "G0475a091230286873dd400c4",
+      "disposition": "kept"
+    },
+    {
+      "form": "挨",
+      "key": "G0477b1cdbfa24e9dc49468e4",
+      "disposition": "kept"
+    },
+    {
+      "form": "乏",
+      "key": "G047d073f763f5596bea0b94a",
+      "disposition": "kept"
+    },
+    {
+      "form": "供應",
+      "key": "G047e586c85cd4662e9a29b85",
+      "disposition": "kept"
+    },
+    {
+      "form": "突起",
+      "key": "G047ff74f7248e88ff727c104",
+      "disposition": "kept"
+    },
+    {
+      "form": "微單",
+      "key": "G04808e6943849df64c78bcd7",
+      "disposition": "kept"
+    },
+    {
+      "form": "駕馭",
+      "key": "G0486c689d9e2e650617f0008",
+      "disposition": "kept"
+    },
+    {
+      "form": "唯独",
+      "key": "G0490b2fc997f83b80d61ce54",
+      "disposition": "kept"
+    },
+    {
+      "form": "弟弟",
+      "key": "G0493d1511276a63b9603a6fa",
+      "disposition": "kept"
+    },
+    {
+      "form": "行李箱",
+      "key": "G0497d24cfe9208cf079ca281",
+      "disposition": "kept"
+    },
+    {
+      "form": "華人",
+      "key": "G049d1d42fa26fafb95c89129",
+      "disposition": "kept"
+    },
+    {
+      "form": "恶狠狠",
+      "key": "G049e5ae375e82da7fe5df6d6",
+      "disposition": "kept"
+    },
+    {
+      "form": "安慰",
+      "key": "G04a183c071003d7313fd6103",
+      "disposition": "kept"
+    },
+    {
+      "form": "大篷車",
+      "key": "G04a51f1794fb17c7da56be04",
+      "disposition": "kept"
+    },
+    {
+      "form": "土司",
+      "key": "G04ae035564b544335256722c",
+      "disposition": "kept"
+    }
+  ]
+}

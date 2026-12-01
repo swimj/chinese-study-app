@@ -1,0 +1,111 @@
+{
+  "batch": "batch-0018",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:20+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "74d911f14688b87ef9ff1c6ecfa818202397d7f3de5b3337ad036e91abf8ef70",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "编织",
+      "key": "G294b18f97675c11368ddcbab",
+      "disposition": "kept"
+    },
+    {
+      "form": "變成",
+      "key": "G29a5a9a3bad66f50e9ff4282",
+      "disposition": "kept"
+    },
+    {
+      "form": "不像話",
+      "key": "G29d3a999aea0d6115847058e",
+      "disposition": "kept"
+    },
+    {
+      "form": "抽時間",
+      "key": "G2a39326a5b2c96607be14d8e",
+      "disposition": "kept"
+    },
+    {
+      "form": "转眼",
+      "key": "G2a58d1eaa40f3513f8f8ec59",
+      "disposition": "kept"
+    },
+    {
+      "form": "婚後",
+      "key": "G2a7e0d5dce72f33904941eea",
+      "disposition": "kept"
+    },
+    {
+      "form": "天气",
+      "key": "G2a83bf8ff9787b55fce02e2c",
+      "disposition": "kept"
+    },
+    {
+      "form": "搶先",
+      "key": "G2aa676022c8f9df3c56efc5d",
+      "disposition": "kept"
+    },
+    {
+      "form": "成了",
+      "key": "G2ad7caa9a0ccbeb1188900a4",
+      "disposition": "kept"
+    },
+    {
+      "form": "匯款",
+      "key": "G2b2743e01500ae2a774efa5f",
+      "disposition": "kept"
+    },
+    {
+      "form": "害处",
+      "key": "G2bae9a8d3bc531ad422bb7cf",
+      "disposition": "kept"
+    },
+    {
+      "form": "联合国",
+      "key": "G2c1dd55e07528c6f06ea66ca",
+      "disposition": "kept"
+    },
+    {
+      "form": "抵擋",
+      "key": "G2c23fa6d32b5fb50497cbdea",
+      "disposition": "kept"
+    },
+    {
+      "form": "胜过",
+      "key": "G2e0a681f52a177cf84d7103e",
+      "disposition": "kept"
+    },
+    {
+      "form": "跳舞",
+      "key": "G2ec1d4c7bd6e154d2cc0d855",
+      "disposition": "kept"
+    },
+    {
+      "form": "顧客",
+      "key": "G2f094702fea31cdb4ef49371",
+      "disposition": "kept"
+    },
+    {
+      "form": "校規",
+      "key": "G2f611a77bef88ab0720607e2",
+      "disposition": "kept"
+    },
+    {
+      "form": "犯难",
+      "key": "G2f9edd1888cce9ecd93fae8c",
+      "disposition": "kept"
+    },
+    {
+      "form": "平臺",
+      "key": "G3005b06e996ddcded3d4c148",
+      "disposition": "kept"
+    },
+    {
+      "form": "鱼类",
+      "key": "G302282af6e4a88ba91f97f6e",
+      "disposition": "kept"
+    }
+  ]
+}

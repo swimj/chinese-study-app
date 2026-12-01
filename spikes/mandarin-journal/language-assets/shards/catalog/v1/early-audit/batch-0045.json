@@ -1,0 +1,61 @@
+{
+  "batch": "batch-0045",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:21+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "7fc566be726c569961072127385850b31bfe6b752551cd7862d1cfa68d29832d",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "管子",
+      "key": "G01167cf63e1a8302d1bd98a8",
+      "disposition": "kept"
+    },
+    {
+      "form": "瘦",
+      "key": "G0119c49017730aea479ec4d2",
+      "disposition": "kept"
+    },
+    {
+      "form": "筹划",
+      "key": "G011ad9571d5f1405d5d35fca",
+      "disposition": "kept"
+    },
+    {
+      "form": "洗",
+      "key": "G011df09941bf5bfe6a43b5e7",
+      "disposition": "kept"
+    },
+    {
+      "form": "管理",
+      "key": "G012c78be38b8b8e7f573ab16",
+      "disposition": "kept"
+    },
+    {
+      "form": "点开",
+      "key": "G012d70a3c8151cd875b19890",
+      "disposition": "kept"
+    },
+    {
+      "form": "出境",
+      "key": "G013e0f3a49e93fcaad6766a2",
+      "disposition": "kept"
+    },
+    {
+      "form": "管束",
+      "key": "G014133531951db72bf6d924a",
+      "disposition": "kept"
+    },
+    {
+      "form": "天藍",
+      "key": "G014becab946678a2db05229a",
+      "disposition": "kept"
+    },
+    {
+      "form": "吟",
+      "key": "G01606a77ee19a560ed62a3b0",
+      "disposition": "kept"
+    }
+  ]
+}

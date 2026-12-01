@@ -1,0 +1,66 @@
+{
+  "batch": "batch-0071",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:06+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "5df13da8d5e88a8aefdffef8bb27ba34d16a3f56564fed00b7628ecb9313244d",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "资本市场",
+      "key": "G0b8b4fc637405f609677d67f",
+      "disposition": "kept"
+    },
+    {
+      "form": "学位",
+      "key": "G0b98f4cae1f63e088775c826",
+      "disposition": "kept"
+    },
+    {
+      "form": "授與",
+      "key": "G0ba8f467344ea72a0ac54191",
+      "disposition": "kept"
+    },
+    {
+      "form": "水利工程",
+      "key": "G0bc5e28d5cec0edddc556b1f",
+      "disposition": "kept"
+    },
+    {
+      "form": "晚",
+      "key": "G0bd6f8d3ba7f88b458232935",
+      "disposition": "kept"
+    },
+    {
+      "form": "领",
+      "key": "G0be24180778d7a649036499c",
+      "disposition": "kept"
+    },
+    {
+      "form": "推动力",
+      "key": "G0be76cc4dcfa88a15196a7d7",
+      "disposition": "kept"
+    },
+    {
+      "form": "教书",
+      "key": "G0beb1ef48d7f1e1d5e08629b",
+      "disposition": "kept"
+    },
+    {
+      "form": "排解",
+      "key": "G0bec6bd7ce26e0e26568835c",
+      "disposition": "kept"
+    },
+    {
+      "form": "糞",
+      "key": "G0bf45d2042d7874696ae3923",
+      "disposition": "kept"
+    },
+    {
+      "form": "附加",
+      "key": "G0bf4be584bdb315f93413106",
+      "disposition": "kept"
+    }
+  ]
+}

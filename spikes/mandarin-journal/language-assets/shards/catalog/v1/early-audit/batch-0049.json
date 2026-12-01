@@ -1,0 +1,106 @@
+{
+  "batch": "batch-0049",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:31+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "6ab5e56787fc6da9c08745ecb3b620357764c2e956997d29509d45bdf47462c9",
+  "correctionsSha256": "0f436ff26b0a3c66adcd371c38f3434f9f0afcfe2cce1badeb5c2e2526400085",
+  "decisions": [
+    {
+      "form": "跌至",
+      "key": "G02a48f8fa95f5ee5e974d8eb",
+      "disposition": "kept"
+    },
+    {
+      "form": "旖旎風光",
+      "key": "G02b1c29efdbc0140c32cb8b6",
+      "disposition": "dropped"
+    },
+    {
+      "form": "封頂",
+      "key": "G02b259e40b4d78a6ea0986c4",
+      "disposition": "kept"
+    },
+    {
+      "form": "眼中",
+      "key": "G02b4ab37bc3b9a6085e2dfb8",
+      "disposition": "kept"
+    },
+    {
+      "form": "驚魂",
+      "key": "G02b650b860bbb2fa17ee6120",
+      "disposition": "kept"
+    },
+    {
+      "form": "揭露",
+      "key": "G02bb70aa30519539d6607101",
+      "disposition": "kept"
+    },
+    {
+      "form": "遞減",
+      "key": "G02bcf9abb2bd678a77e1908c",
+      "disposition": "kept"
+    },
+    {
+      "form": "從前",
+      "key": "G02ccaa164a2f913c32d42c2d",
+      "disposition": "kept"
+    },
+    {
+      "form": "不僅僅",
+      "key": "G02ccb8ce4d9d95150f76f1f8",
+      "disposition": "kept"
+    },
+    {
+      "form": "访",
+      "key": "G02ced459183fe3636ca418f1",
+      "disposition": "kept"
+    },
+    {
+      "form": "比試",
+      "key": "G02cfca20584842179fd9b522",
+      "disposition": "kept"
+    },
+    {
+      "form": "零距离",
+      "key": "G02d90f1c85be0310ad109419",
+      "disposition": "kept"
+    },
+    {
+      "form": "總編輯",
+      "key": "G02eaf8035b2f92038e20225a",
+      "disposition": "kept"
+    },
+    {
+      "form": "孵化",
+      "key": "G02eb9e5d4593570d97e293a4",
+      "disposition": "kept"
+    },
+    {
+      "form": "較大",
+      "key": "G02edf5934063002b281e47a2",
+      "disposition": "kept"
+    },
+    {
+      "form": "狹窄",
+      "key": "G02f8dfe982f83a93e37b46c4",
+      "disposition": "kept"
+    },
+    {
+      "form": "腐臭",
+      "key": "G02fd7ee93d5818c2387af074",
+      "disposition": "kept"
+    },
+    {
+      "form": "燈籠",
+      "key": "G02fe182fc677d3d20eea4af9",
+      "disposition": "kept"
+    },
+    {
+      "form": "女权主义",
+      "key": "G030aa001cd1f7d2ae7b2df04",
+      "disposition": "kept"
+    }
+  ]
+}

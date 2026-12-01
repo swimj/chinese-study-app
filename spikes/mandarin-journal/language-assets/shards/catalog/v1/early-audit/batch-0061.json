@@ -1,0 +1,106 @@
+{
+  "batch": "batch-0061",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:52+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "59333475f2b58d863cc7a7bfb512d711563c5fdd809f555f24a5408c4bd3011e",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "破例",
+      "key": "G07ebd4e8231e3fef9f83c018",
+      "disposition": "kept"
+    },
+    {
+      "form": "竞争性",
+      "key": "G07ec3d2e1c6fe2516f71bbaa",
+      "disposition": "kept"
+    },
+    {
+      "form": "激发",
+      "key": "G07f65f0c3d1b3274087d9b31",
+      "disposition": "kept"
+    },
+    {
+      "form": "改革者",
+      "key": "G07f91b113f9114d40696e3a1",
+      "disposition": "kept"
+    },
+    {
+      "form": "重試",
+      "key": "G07facaeafd0216dc921f135d",
+      "disposition": "kept"
+    },
+    {
+      "form": "款",
+      "key": "G07fca868f079b7ae1959011c",
+      "disposition": "kept"
+    },
+    {
+      "form": "擴及",
+      "key": "G07fdd35c3bf4606b5225fe0f",
+      "disposition": "kept"
+    },
+    {
+      "form": "剩钱",
+      "key": "G080b834fa8e7c3788e3b89f4",
+      "disposition": "kept"
+    },
+    {
+      "form": "医护",
+      "key": "G080ee0007920fae9649a91cd",
+      "disposition": "kept"
+    },
+    {
+      "form": "对换",
+      "key": "G081e8ec22334343f1467e44d",
+      "disposition": "kept"
+    },
+    {
+      "form": "星體",
+      "key": "G0827b1c842c29665192b9193",
+      "disposition": "kept"
+    },
+    {
+      "form": "各界",
+      "key": "G0828324fd13cf07ab5b87cc9",
+      "disposition": "kept"
+    },
+    {
+      "form": "藉著",
+      "key": "G082c0fce0cd5d70aa554f4d0",
+      "disposition": "kept"
+    },
+    {
+      "form": "齿轮箱",
+      "key": "G083a193055e4cea086574d79",
+      "disposition": "kept"
+    },
+    {
+      "form": "聪明",
+      "key": "G083af5e186ef602040b79855",
+      "disposition": "kept"
+    },
+    {
+      "form": "發自",
+      "key": "G083d6baec7818d5560860128",
+      "disposition": "kept"
+    },
+    {
+      "form": "心目",
+      "key": "G083dea29b4cefe4f88cebe89",
+      "disposition": "kept"
+    },
+    {
+      "form": "景区",
+      "key": "G08426dc2fd82b5d0d7b94b41",
+      "disposition": "kept"
+    },
+    {
+      "form": "跨境",
+      "key": "G0843c68420751387c71dfacd",
+      "disposition": "kept"
+    }
+  ]
+}

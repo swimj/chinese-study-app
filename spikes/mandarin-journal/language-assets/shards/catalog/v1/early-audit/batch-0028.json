@@ -1,0 +1,116 @@
+{
+  "batch": "batch-0028",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:36+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "88d0f529cb19903a923a9ce04003d12d30b48dfad207aca141b355f29b6aa1a6",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "嬰兒車",
+      "key": "G0001e9ae5c11fefdbe14e50b",
+      "disposition": "kept"
+    },
+    {
+      "form": "柔情",
+      "key": "G000c2a658da3363017841f56",
+      "disposition": "kept"
+    },
+    {
+      "form": "作怪",
+      "key": "G0014dd6e1921f05f456729d9",
+      "disposition": "kept"
+    },
+    {
+      "form": "你我",
+      "key": "G00205ed48d8f0381a2692f22",
+      "disposition": "kept"
+    },
+    {
+      "form": "後門",
+      "key": "G00694f17c7cc188890fffe6f",
+      "disposition": "kept"
+    },
+    {
+      "form": "贺词",
+      "key": "G007430a32660066826cd15c8",
+      "disposition": "kept"
+    },
+    {
+      "form": "绵羊",
+      "key": "G00765eac6fddb6a03907d6c6",
+      "disposition": "kept"
+    },
+    {
+      "form": "特此",
+      "key": "G007a114525c80a2c8c56287e",
+      "disposition": "kept"
+    },
+    {
+      "form": "连忙",
+      "key": "G007cafbca8ceb8866c7b7068",
+      "disposition": "kept"
+    },
+    {
+      "form": "自习",
+      "key": "G00957bf76eff73eb16b452f7",
+      "disposition": "kept"
+    },
+    {
+      "form": "大会",
+      "key": "G009c1c05fb74a3e2a7f71b84",
+      "disposition": "kept"
+    },
+    {
+      "form": "气人",
+      "key": "G00a5a759337627b55057e244",
+      "disposition": "kept"
+    },
+    {
+      "form": "离子",
+      "key": "G00ae4c2768b6bdcca07ec582",
+      "disposition": "kept"
+    },
+    {
+      "form": "三觀",
+      "key": "G00c3ed0f56b32e431150b7ad",
+      "disposition": "kept"
+    },
+    {
+      "form": "子夜",
+      "key": "G00c42b7ce22f2691aaab5060",
+      "disposition": "kept"
+    },
+    {
+      "form": "收成",
+      "key": "G00e8c2b9e9f74599d6954028",
+      "disposition": "kept"
+    },
+    {
+      "form": "余热",
+      "key": "G00f2958a4d40471e818a50d5",
+      "disposition": "kept"
+    },
+    {
+      "form": "烘乾",
+      "key": "G01053858564cccee0c7c4d71",
+      "disposition": "kept"
+    },
+    {
+      "form": "口紅",
+      "key": "G0117ecd184aa1c9b195b1987",
+      "disposition": "kept"
+    },
+    {
+      "form": "纪念日",
+      "key": "G011d6156bb5b9bfbea162004",
+      "disposition": "kept"
+    },
+    {
+      "form": "改建",
+      "key": "G0128e6fd51fe8c6fca1b41cc",
+      "disposition": "kept"
+    }
+  ]
+}

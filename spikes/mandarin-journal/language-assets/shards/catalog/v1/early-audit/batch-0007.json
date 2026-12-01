@@ -1,0 +1,126 @@
+{
+  "batch": "batch-0007",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:44:24+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "14598c87719274dbc1c38ed7eab138f350c101953f58b0a442c8171b53940acc",
+  "correctionsSha256": "2bd04c07c2c9eeedb820a42dea3390895c7da1ece9e0ace8b5f9c02e19e5bd12",
+  "decisions": [
+    {
+      "form": "費力",
+      "key": "G2f8b4fa0b88d3c8dbd5b9cb0",
+      "disposition": "kept"
+    },
+    {
+      "form": "雙腿",
+      "key": "G2fcffdffa0c66bf0cfc01036",
+      "disposition": "kept"
+    },
+    {
+      "form": "纪念",
+      "key": "G307a85c337043f7e4b9bd4ed",
+      "disposition": "kept"
+    },
+    {
+      "form": "表面",
+      "key": "G327ace76f00b4639eb407a80",
+      "disposition": "kept"
+    },
+    {
+      "form": "發誓",
+      "key": "G3321ae52db96420ab7c26976",
+      "disposition": "kept"
+    },
+    {
+      "form": "過路",
+      "key": "G3345f69020a6171071ee9397",
+      "disposition": "kept"
+    },
+    {
+      "form": "撞见",
+      "key": "G33497881b400cdd196870d81",
+      "disposition": "kept"
+    },
+    {
+      "form": "道別",
+      "key": "G33c5cb3b48d44b405ab09f30",
+      "disposition": "kept"
+    },
+    {
+      "form": "裝置",
+      "key": "G341abf813ea520b864e8c18a",
+      "disposition": "kept"
+    },
+    {
+      "form": "個別",
+      "key": "G34a04e7ff2689b090919712b",
+      "disposition": "kept"
+    },
+    {
+      "form": "月中",
+      "key": "G35a162ab30df8d281cf02438",
+      "disposition": "regenerated"
+    },
+    {
+      "form": "細緻",
+      "key": "G3688a4b4fad4a4c7dc01f33f",
+      "disposition": "kept"
+    },
+    {
+      "form": "早出晚归",
+      "key": "G369128858867e86aafff6efc",
+      "disposition": "kept"
+    },
+    {
+      "form": "達",
+      "key": "G36f4caef9cf1da2a7f490a92",
+      "disposition": "kept"
+    },
+    {
+      "form": "聯繫方式",
+      "key": "G3708ea7eae74b4ad92474cf3",
+      "disposition": "regenerated"
+    },
+    {
+      "form": "看戏",
+      "key": "G3731c9c137be091b1a793b61",
+      "disposition": "kept"
+    },
+    {
+      "form": "中號",
+      "key": "G3777f9aa00a93cf2295693dc",
+      "disposition": "kept"
+    },
+    {
+      "form": "版本",
+      "key": "G3794ef57310bd0b3c6b7d86c",
+      "disposition": "kept"
+    },
+    {
+      "form": "有着",
+      "key": "G381d9217bb115aa1f2ecf5d5",
+      "disposition": "kept"
+    },
+    {
+      "form": "回复",
+      "key": "G3863e2b91abf8f24eb74322c",
+      "disposition": "kept"
+    },
+    {
+      "form": "書籍",
+      "key": "G3873a4e392057187377bdab7",
+      "disposition": "kept"
+    },
+    {
+      "form": "赌",
+      "key": "G38ea5ca8e633d9a871a23a20",
+      "disposition": "kept"
+    },
+    {
+      "form": "降落",
+      "key": "G393be4f80f641caba2a6e16d",
+      "disposition": "kept"
+    }
+  ]
+}

@@ -1,0 +1,81 @@
+{
+  "batch": "batch-0070",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:06+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "11ae82657d259e63bd44822954c59b5b28a57fedde02677d7d9d2b6704b6e333",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "层状",
+      "key": "G0b32b1d9dfe3e53ef13fff61",
+      "disposition": "kept"
+    },
+    {
+      "form": "模塊",
+      "key": "G0b41bc75ce6293b2f7fac1df",
+      "disposition": "kept"
+    },
+    {
+      "form": "出击",
+      "key": "G0b422e4b0db41037eb6537bd",
+      "disposition": "kept"
+    },
+    {
+      "form": "內外",
+      "key": "G0b616ea05693d8c454db701c",
+      "disposition": "kept"
+    },
+    {
+      "form": "嘩啦啦",
+      "key": "G0b647f6b7158db158972d19f",
+      "disposition": "kept"
+    },
+    {
+      "form": "無論",
+      "key": "G0b6c544d222dd9047c9e4a60",
+      "disposition": "kept"
+    },
+    {
+      "form": "吓倒",
+      "key": "G0b6cbf23268b8e51403cbede",
+      "disposition": "kept"
+    },
+    {
+      "form": "英俊",
+      "key": "G0b74794cfce24d419dd845ef",
+      "disposition": "kept"
+    },
+    {
+      "form": "北美洲",
+      "key": "G0b7672fd7d623439f2255f53",
+      "disposition": "kept"
+    },
+    {
+      "form": "失落",
+      "key": "G0b7963bc0d646ec7593a814a",
+      "disposition": "kept"
+    },
+    {
+      "form": "敏锐",
+      "key": "G0b7d289f99d00415a4b1ad65",
+      "disposition": "kept"
+    },
+    {
+      "form": "量产",
+      "key": "G0b828d6841d569aabb9de5f3",
+      "disposition": "kept"
+    },
+    {
+      "form": "插队",
+      "key": "G0b8420e330e31a20cae4ea20",
+      "disposition": "kept"
+    },
+    {
+      "form": "醇厚",
+      "key": "G0b8822cbfd777e6cc75bde91",
+      "disposition": "kept"
+    }
+  ]
+}

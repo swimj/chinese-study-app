@@ -1,0 +1,76 @@
+{
+  "batch": "batch-0065",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:57+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "46dc2d87e47673bedfb1a5b3c0e151726c621b31547594e9697f52800862f8a8",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "出逃",
+      "key": "G094f4992b76015d985f078b9",
+      "disposition": "kept"
+    },
+    {
+      "form": "螢光",
+      "key": "G0956993994b5a77e9286df2f",
+      "disposition": "kept"
+    },
+    {
+      "form": "還原劑",
+      "key": "G095bc2e344c651b34fea20ab",
+      "disposition": "kept"
+    },
+    {
+      "form": "连同",
+      "key": "G0965eb7882080a98455d7bdb",
+      "disposition": "kept"
+    },
+    {
+      "form": "图形",
+      "key": "G096613c874f26b3f4cb29a91",
+      "disposition": "kept"
+    },
+    {
+      "form": "新聞記者",
+      "key": "G096a9f55205bcc1e8674ca40",
+      "disposition": "kept"
+    },
+    {
+      "form": "隱患",
+      "key": "G097111fa692fac505e151d38",
+      "disposition": "kept"
+    },
+    {
+      "form": "軟骨",
+      "key": "G0972cda534d9c9058c3a5a7d",
+      "disposition": "kept"
+    },
+    {
+      "form": "剑阁",
+      "key": "G0977643c168fc4534d8b5c59",
+      "disposition": "kept"
+    },
+    {
+      "form": "襖",
+      "key": "G097c4788000450775bca3b67",
+      "disposition": "kept"
+    },
+    {
+      "form": "尾声",
+      "key": "G098e645271c1a2a310c63de8",
+      "disposition": "kept"
+    },
+    {
+      "form": "妇女",
+      "key": "G099d506a3173e33c26105f2a",
+      "disposition": "kept"
+    },
+    {
+      "form": "襖子",
+      "key": "G09b1df19df7ced68dc0ad39c",
+      "disposition": "kept"
+    }
+  ]
+}

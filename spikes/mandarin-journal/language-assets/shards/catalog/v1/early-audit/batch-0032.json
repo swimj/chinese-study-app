@@ -1,0 +1,116 @@
+{
+  "batch": "batch-0032",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:47+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "68e29dbf9659ff586464d8830c7723876fba9bfefb6a38767f0791f99c170db3",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "啥",
+      "key": "G0540533ec985d85a2dfce665",
+      "disposition": "kept"
+    },
+    {
+      "form": "朗读",
+      "key": "G054efd304f7da047e2e322c8",
+      "disposition": "kept"
+    },
+    {
+      "form": "昨夜",
+      "key": "G055939541dd1ef9f19b896e3",
+      "disposition": "kept"
+    },
+    {
+      "form": "追杀",
+      "key": "G056e1567ead94207ce7feecd",
+      "disposition": "kept"
+    },
+    {
+      "form": "心里话",
+      "key": "G0578d208ae495dca6c1758bb",
+      "disposition": "kept"
+    },
+    {
+      "form": "來",
+      "key": "G058f3c993862f75760c800af",
+      "disposition": "kept"
+    },
+    {
+      "form": "面頰",
+      "key": "G0598c05f7f9640079bd0fbd2",
+      "disposition": "kept"
+    },
+    {
+      "form": "擱",
+      "key": "G05a41c2bc34558a3140c0716",
+      "disposition": "kept"
+    },
+    {
+      "form": "連環殺手",
+      "key": "G05addb68ae63f181591d042c",
+      "disposition": "kept"
+    },
+    {
+      "form": "坦言",
+      "key": "G05ae4d7844b55a4f5dd9a03e",
+      "disposition": "kept"
+    },
+    {
+      "form": "正规",
+      "key": "G05b57ebb1ac31e713e9a7232",
+      "disposition": "kept"
+    },
+    {
+      "form": "傾斜",
+      "key": "G05c6af3558296d94e33fdf27",
+      "disposition": "kept"
+    },
+    {
+      "form": "建筑物",
+      "key": "G05cffb9f27e89884f9d091ba",
+      "disposition": "kept"
+    },
+    {
+      "form": "罷手",
+      "key": "G05d872a20647ae48172fbc92",
+      "disposition": "kept"
+    },
+    {
+      "form": "封口",
+      "key": "G05e6f7c87ef18814dcab890c",
+      "disposition": "kept"
+    },
+    {
+      "form": "陳年",
+      "key": "G061782679bac8b0996a77681",
+      "disposition": "kept"
+    },
+    {
+      "form": "抢答",
+      "key": "G0621fd8557256a681c5accc4",
+      "disposition": "kept"
+    },
+    {
+      "form": "訪客",
+      "key": "G06257444bda90dfb416aa420",
+      "disposition": "kept"
+    },
+    {
+      "form": "儿歌",
+      "key": "G062ef063a2eeade86a6e59fa",
+      "disposition": "kept"
+    },
+    {
+      "form": "歌声",
+      "key": "G066e1ee87266e0b420e4f158",
+      "disposition": "kept"
+    },
+    {
+      "form": "细分",
+      "key": "G0687af3db5f9562036cb45b0",
+      "disposition": "kept"
+    }
+  ]
+}

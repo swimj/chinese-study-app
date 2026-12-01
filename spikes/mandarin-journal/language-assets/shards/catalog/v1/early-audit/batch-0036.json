@@ -1,0 +1,111 @@
+{
+  "batch": "batch-0036",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:47+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "e64b371277b0d91ac35a75b4ebfaa06bab3bdca250fef82e79eef6602956f03d",
+  "correctionsSha256": "3328d449e168922abafb52366386cf4421ecd2f0f439a4b5d5f8b7b9848319b2",
+  "decisions": [
+    {
+      "form": "一場空",
+      "key": "G0aa79444ee529a8a7a73f5c9",
+      "disposition": "kept"
+    },
+    {
+      "form": "少男",
+      "key": "G0adb3740b0f58686adb570d2",
+      "disposition": "kept"
+    },
+    {
+      "form": "考验",
+      "key": "G0add53cf32f13c80fb355323",
+      "disposition": "kept"
+    },
+    {
+      "form": "电饭锅",
+      "key": "G0aeeae0b202e9acc8d1c204f",
+      "disposition": "kept"
+    },
+    {
+      "form": "錯覺",
+      "key": "G0af787b563975d838d5aa347",
+      "disposition": "kept"
+    },
+    {
+      "form": "勸架",
+      "key": "G0afa61c15e73321f6336951b",
+      "disposition": "kept"
+    },
+    {
+      "form": "有力",
+      "key": "G0b0121a879421f304b0818e4",
+      "disposition": "kept"
+    },
+    {
+      "form": "早晚",
+      "key": "G0b09969948f414222f7ac129",
+      "disposition": "kept"
+    },
+    {
+      "form": "打壓",
+      "key": "G0b1de8eeec337116e035a3fc",
+      "disposition": "kept"
+    },
+    {
+      "form": "多多少少",
+      "key": "G0b2a39d184c7e3fe02d08ea7",
+      "disposition": "kept"
+    },
+    {
+      "form": "百分",
+      "key": "G0b3642b064d876b0acd51ea1",
+      "disposition": "dropped"
+    },
+    {
+      "form": "硬体",
+      "key": "G0b5168503395153373903de6",
+      "disposition": "kept"
+    },
+    {
+      "form": "底线",
+      "key": "G0b5b5206218cd5a1c9634e52",
+      "disposition": "kept"
+    },
+    {
+      "form": "醬油",
+      "key": "G0b7de6732b8d39187c29364e",
+      "disposition": "kept"
+    },
+    {
+      "form": "現代人",
+      "key": "G0b7e4896d480381526d92046",
+      "disposition": "kept"
+    },
+    {
+      "form": "且不说",
+      "key": "G0ba8ae8651ab7b0d58c61191",
+      "disposition": "kept"
+    },
+    {
+      "form": "滴水",
+      "key": "G0bab7017264530f2ee7a3f0a",
+      "disposition": "kept"
+    },
+    {
+      "form": "嚎",
+      "key": "G0c00ee5a1b80721ca78fe220",
+      "disposition": "kept"
+    },
+    {
+      "form": "百度",
+      "key": "G0c0916ab23ef51ab6e74aa89",
+      "disposition": "kept"
+    },
+    {
+      "form": "滴下",
+      "key": "G0c177cf0fc12f6eca56c46af",
+      "disposition": "kept"
+    }
+  ]
+}

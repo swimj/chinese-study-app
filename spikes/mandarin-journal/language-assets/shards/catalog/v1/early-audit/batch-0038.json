@@ -1,0 +1,121 @@
+{
+  "batch": "batch-0038",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:04+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "28ad59c0b7ac6a958dead9b8335e59a1ccbe9fdf9fa59c6594ac5c153878b5da",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "助",
+      "key": "G0d506d69e1596a8154afddb2",
+      "disposition": "kept"
+    },
+    {
+      "form": "譬如说",
+      "key": "G0d51e7d6d30cf74902722ff4",
+      "disposition": "kept"
+    },
+    {
+      "form": "体形",
+      "key": "G0d8d4ebbaf20a8bd9d76f4a3",
+      "disposition": "kept"
+    },
+    {
+      "form": "现存",
+      "key": "G0daad28cb2bf077cc95a4e9a",
+      "disposition": "kept"
+    },
+    {
+      "form": "够得上",
+      "key": "G0db72f164a46dbcaeab61551",
+      "disposition": "kept"
+    },
+    {
+      "form": "酷暑",
+      "key": "G0db916a463f0ed6d6f06e081",
+      "disposition": "kept"
+    },
+    {
+      "form": "病毒",
+      "key": "G0db9fe7c896d20f93c288bf2",
+      "disposition": "kept"
+    },
+    {
+      "form": "主導",
+      "key": "G0df0dda2abfa39549e7a3778",
+      "disposition": "kept"
+    },
+    {
+      "form": "讲求",
+      "key": "G0dffaa2f39033d7d8f92deae",
+      "disposition": "kept"
+    },
+    {
+      "form": "怪人",
+      "key": "G0e07018bda5d1b785a6d8aa7",
+      "disposition": "kept"
+    },
+    {
+      "form": "關閉",
+      "key": "G0e1bc64ad605fe206bee2a87",
+      "disposition": "kept"
+    },
+    {
+      "form": "车速",
+      "key": "G0e1f0451f1645ee46919d645",
+      "disposition": "kept"
+    },
+    {
+      "form": "雪山",
+      "key": "G0e2d8f3b6f3029d23ee5e91a",
+      "disposition": "kept"
+    },
+    {
+      "form": "疑案",
+      "key": "G0e52b4a3ace3d3bcd26f285c",
+      "disposition": "kept"
+    },
+    {
+      "form": "試衣間",
+      "key": "G0e73dba3b4f4f92a9005a7d3",
+      "disposition": "kept"
+    },
+    {
+      "form": "辦事處",
+      "key": "G0e7a92cb38430bf65abe1014",
+      "disposition": "kept"
+    },
+    {
+      "form": "眨",
+      "key": "G0e9e69136b86f8c51e361546",
+      "disposition": "kept"
+    },
+    {
+      "form": "巨大",
+      "key": "G0ea32c4f2540efd3d90e5e91",
+      "disposition": "kept"
+    },
+    {
+      "form": "逆流",
+      "key": "G0ea61acfe384b822d7820440",
+      "disposition": "kept"
+    },
+    {
+      "form": "好轉",
+      "key": "G0eaf346bf6592c969998eee6",
+      "disposition": "kept"
+    },
+    {
+      "form": "商谈",
+      "key": "G0eb155b6124a26ca4fbc5176",
+      "disposition": "kept"
+    },
+    {
+      "form": "有錢人",
+      "key": "G0edf4d5733c0d1552d7a91c5",
+      "disposition": "kept"
+    }
+  ]
+}
