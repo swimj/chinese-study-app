@@ -18,8 +18,9 @@ caption can stay in the journal. Meeting an expression again elsewhere, or
 reaching for it while speaking or writing, strengthens its case for practice.
 A skill that transfers readily to situations this learner cares about may
 deserve practice after one encounter. The tutor can make that judgment across
-reading, chat and intake. The weights and the intended meaning of a deliberate
-**Save** remain open.
+reading, chat and intake. A deliberate **Save** shows interest under the current
+[admission policy](../README.md#intake-and-admission). The relative importance
+of these signals remains open.
 
 For the prototype, the existing intermediate-to-advanced learner assumption
 and a priority computed from recorded encounters are sufficient to try this.

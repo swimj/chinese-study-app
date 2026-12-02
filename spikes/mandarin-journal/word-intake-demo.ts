@@ -34,6 +34,7 @@ const demoWords: Record<string, { title: string } & WordContent> = Object.fromEn
       '周末有访客，需要提前向物业报备。',
       'If you have visitors this weekend, you need to notify the property manager in advance.',
     ],
+    ['屠龙之技', 'túlóngzhījì', 'A literary allusion to an impressive skill with no practical use.', '他笑称自己的本事是屠龙之技。', 'He joked that his skill had no practical use.'],
     ['蜘蛛', 'zhīzhū', 'A spider.', '窗台上有一只蜘蛛。', 'There is a spider on the windowsill.'],
     ['鸟食', 'niǎoshí', 'Bird food, such as seed put out for birds.', '我在阳台上放了一些鸟食。', 'I put some bird food out on the balcony.'],
     [

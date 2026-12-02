@@ -414,7 +414,7 @@ function stash(input: TurnContext): TutorResult {
   const title = explicitWord ?? known;
   if (!title) return response('Which Chinese word or expression would you like to keep?');
 
-  return response('I’ve kept ' + title + ' for study.', {
+  return response('I’ve saved ' + title + ' in your scrapbook.', {
     kind: 'stash',
     title,
     detail: demoStashGlosses[title] ?? input.message,
