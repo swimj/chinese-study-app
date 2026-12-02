@@ -130,6 +130,13 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      product discovery, and never as the check after teaching. A correct choice
      is never evidence of strength: it is not a clean day and not growth. A
      wrong choice is still a miss.
+   - **A reminder ends with recognition.** When stronger work runs short,
+     practice can show a saved or asked-about expression with its meaning in
+     the context where the learner met it. **Good reminder** leaves the piece
+     eligible for another reminder sooner. **I've got this** spaces it further
+     out. The response records how the learner wants to revisit that piece.
+     Recall admission, weakness, clean days and graduation depend on their
+     own evidence. The reminder opens no further work in the session.
    - **Asking for a reveal is a recorded attempt.** On typed recall or choice,
      **Show me** reveals the expected answer immediately. The tutor offers one
      short memory hook for the expression. The record distinguishes a reveal
@@ -196,7 +203,7 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
     intermediate-to-advanced learner in situations they are likely to meet or
     want to discuss. One encounter can establish a reusable pattern. Meeting
     the expression elsewhere or reaching for it in conversation strengthens
-    its case. A curiosity can stay quietly in the scrapbook.
+    its case. A curiosity can stay in the scrapbook and return as a reminder.
 
 ## What the hosted app contributes
 
@@ -245,7 +252,5 @@ publication pipeline.
   enter the record and priority is open.
 - **Blessed exercises**: whether a reviewed shared set eventually beats
   generation on risk.
-- **Saved items**: whether things the learner chose to keep should resurface
-  now and then, distinct from scheduled maintenance.
 - **A view of what the app knows**: whether imported or other targets ever
   appear on the board as a summarized piece.

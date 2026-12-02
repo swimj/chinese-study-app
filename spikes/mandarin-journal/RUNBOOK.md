@@ -93,8 +93,8 @@ loopback only.
 - **Default:** [Fetch v1](#fetch-the-language-assets) in the branch’s checkout, then run `npm start`. On first start it builds
   the fixture by replaying a short week through the offline tutor, so the
   fixture always matches the branch's code. That week is two conversations with
-  reflections, a queued practice request, four words, reading progress with
-  margin notes, practice in progress, and two offline pictures (报刊亭 placed,
+  reflections, a queued practice request, five words (including 屠龙之技 for a
+  reminder), reading progress with margin notes, practice in progress, and two offline pictures (报刊亭 placed,
   鸟食 latent). `npm run journal:fixture` rebuilds it
   after it has been changed or after the journal shape changes.
 - **Against real data:** `npm run journal:copy-live` makes a consistent copy
