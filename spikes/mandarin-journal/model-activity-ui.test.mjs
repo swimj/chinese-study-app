@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actionSpend, money, sortRows, traceLayout } from './public/model-activity.js';
+import { actionSpend, createTraceDisclosure, money, sortRows, traceLayout } from './public/model-activity.js';
 
 test('model spend preserves zero, small amounts, partial coverage and missing prices', () => {
   const action = { callCount: 3, unpriced: 1, knownUsd: 0.00002 };
@@ -38,4 +38,50 @@ test('timeline places the reply beside overlapping spans and preserves hierarchy
 test('background roots and interrupted requests have no server reply event', () => {
   assert.deepEqual(traceLayout(row('legacy', null, 'action', 0, 600, { phase: 'background' }), []), { entries: [], throughMs: 600 });
   assert.deepEqual(traceLayout(row('incomplete', null, 'action', 0, null), []), { entries: [], throughMs: 0 });
+});
+
+test('a trace toggles beneath its opener and switching openers aborts the old request', () => {
+  let focused;
+  function button() {
+    return {
+      setAttribute(name, value) { assert.equal(name, 'aria-expanded'); this.expanded = value; },
+      focus() { focused = this; },
+    };
+  }
+  function content() {
+    return { replaceChildren() { this.text = ''; } };
+  }
+  const calls = [];
+  const disclosure = createTraceDisclosure((opener, host, signal) => {
+    host.text = 'Loading';
+    calls.push({ opener, host, signal });
+  });
+  const action = button();
+  const detailCell = content();
+  const row = { hidden: true, cells: [detailCell] };
+  const lookup = button();
+  const entry = content();
+
+  disclosure.toggle(action, row);
+  assert.equal(action.expanded, 'true');
+  assert.equal(row.hidden, false);
+  assert.equal(calls[0].host, detailCell);
+  assert.equal(focused, action);
+
+  disclosure.toggle(lookup, entry);
+  assert.equal(calls[0].signal.aborted, true);
+  assert.equal(detailCell.text, '');
+  assert.equal(row.hidden, true);
+  assert.equal(action.expanded, 'false');
+  assert.equal(lookup.expanded, 'true');
+  assert.equal(entry.hidden, false);
+  assert.equal(calls[1].host, entry);
+  assert.equal(focused, lookup);
+
+  disclosure.toggle(lookup, entry);
+  assert.equal(calls[1].signal.aborted, true);
+  assert.equal(calls.length, 2);
+  assert.equal(lookup.expanded, 'false');
+  assert.equal(entry.hidden, true);
+  assert.equal(focused, lookup);
 });
