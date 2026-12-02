@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0388",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "471535a20fa5fe1ad1709da43a0931d6e7acf9a8cc1a4c3ddf444cfdfca468cb",
+  "submission": "shards/catalog/v1/submissions/two/A-0388.1.tsv",
+  "submissionSha256": "2f4292dc9d2a0a93d7f8b64d81904ac1f2b79550346cd1458da58335e65fa73a",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "698843ac125fbeba3df95e9b16f05d33241d1ce52e685c8e23f72626393d7e3f",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:13:37+00:00",
+  "sampleKeys": [
+    "A-0388.31",
+    "A-0388.30"
+  ],
+  "disposition": "Wrong example A-0388.30. 芦苇荡 and 荡平 can each be a whole compound. Give a bounded marsh noun such as 一片长满芦苇的荡 and an independently licensed literary verb or hold the uncertain readings.",
+  "status": "reject"
+}

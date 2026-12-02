@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0091",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c0c855c992a41a31b60a3fb1f63a0a6f0a9b2f9ecb2cb3329f9696416432a51c",
+  "submission": "shards/catalog/v1/submissions/one/A-0091.2.tsv",
+  "submissionSha256": "b8077301daf5475484b91ec604781852d190487cf3a5f0ad224aec1c63280e90",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9e5c08e91ce11c70429cdaadf8934fdc6f633fa9d773ea3728912a49815d66f7",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:32:44+00:00",
+  "sampleKeys": [
+    "A-0091.14",
+    "A-0091.32",
+    "A-0091.17"
+  ],
+  "disposition": "The son's shift makes daughter-in-law clear, and the narrator's marriage establishes the spouse. The other place and bicycle examples fit.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0308",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ce65a90d1e3408124d29a726e85e7a845d2821960ee8fbfd914297a8f169f6b4",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0308.1.tsv",
+  "submissionSha256": "4cf1960774a85d25938afea2ce6479322230b12cf5f93561180963f19c216c1a",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "261c8bb65e2382f6128a4256a5d8e74399d3f2da921601f065b6178bc8fdce52",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:59+00:00",
+  "sampleKeys": [
+    "A-0308.05",
+    "A-0308.22"
+  ],
+  "disposition": "A-0308.22 reading / sense: the lexical verb shuōfǎ to expound Buddhist teachings has a fully toned fǎ, distinct from the three neutral-fa everyday uses. Add an original independent example of a practitioner giving a teaching, as in 法師逢望日便在殿中【说法】.",
+  "status": "reject"
+}

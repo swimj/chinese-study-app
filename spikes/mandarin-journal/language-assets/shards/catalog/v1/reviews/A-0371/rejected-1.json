@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0371",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "3105d14e78b57709df3fdc34c9d3c7ad23902fd4167367e61448dc3e11711bb0",
+  "submission": "shards/catalog/v1/submissions/two/A-0371.1.tsv",
+  "submissionSha256": "ce105aecd389cec6cb4137b5c920bdb23d90da1976fc7cefdc14c82f7b90bda7",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3fc69b13be8b75bbfd2deee9089dd8d4cd965e5c7f329dc287f878ec8ea28693",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:05:57+00:00",
+  "sampleKeys": [
+    "A-0371.08",
+    "A-0371.17"
+  ],
+  "disposition": "Wrong gloss A-0371.17. In 一派长者风范, 派 counts an overall scene or impression. Supply a classifier label or an independent noun example.",
+  "status": "reject"
+}

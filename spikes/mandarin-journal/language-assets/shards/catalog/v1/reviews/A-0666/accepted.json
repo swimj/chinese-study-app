@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0666",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "74140b95bb9633b461aac2533922f1cae23761e1f24fe6906e0cbfe73a0490c2",
+  "submission": "shards/catalog/v1/submissions/three/A-0666.1.tsv",
+  "submissionSha256": "11b6440437e6abdf3d8883d336ad2bfb981ba46b634ebdfed28e445f06bebecf",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d79f9d4170cc28d7d1c5ae08d52d99dcad9e5ee86bbb17fbb1e2a37672764aff",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:06:08+00:00",
+  "sampleKeys": [
+    "A-0666.28",
+    "A-0666.24"
+  ],
+  "disposition": "远赴 takes a distant destination; 裁 has independently illustrated cutting, reduction, adjudication and classical numerical readings.",
+  "status": "accept"
+}

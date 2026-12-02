@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0723",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "44e8dd0938ec6f65e9f60aa4cd717b652f49900fcc08fc53b877a4e0bd93a27e",
+  "submission": "shards/catalog/v1/submissions/identity/A-0723.1.tsv",
+  "submissionSha256": "ff135506f628869b82ff2d4a96da48ce2e72ee0b7ba21d00a631f08b735cb222",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "069d95990bee73054bda351cd774f630b1e75f90c815156e2c8b1d0bd2170acc",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:12:44+00:00",
+  "sampleKeys": [
+    "A-0723.15",
+    "A-0723.09"
+  ],
+  "disposition": "A-0723.11 reading: the labeled cut is tuna belly flesh as in the sashimi example, so the abdominal cut takes dù. The dǔ reading refers to stomach or tripe, which the label and example do not support. Prior sampled rows A-0723.15 and A-0723.09 passed.",
+  "status": "reject",
+  "previousAcceptanceSha256": "d3f553ab369c33dbf70722ee3d638b513036504ef239e7225bfbc28e06c066ce"
+}

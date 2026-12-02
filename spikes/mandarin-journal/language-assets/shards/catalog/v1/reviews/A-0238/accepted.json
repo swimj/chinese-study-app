@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0238",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ee8519f16215bfbdf960761f29649bc740c992318cf65e69c7eb225b0d94e41b",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0238.1.tsv",
+  "submissionSha256": "53e523965b1cca7702ae252ac02231150ffacc6c8a0044c062e858e3769743d4",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "68e7a8a5902160400d4408983ca97b978f644a842bb1c69453b5827c98736119",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:17+00:00",
+  "sampleKeys": [
+    "A-0238.10",
+    "A-0238.27"
+  ],
+  "disposition": "A-0238.10 朴素 and A-0238.27 上下 both pass. 朴素 is pǔsù with a correct gloss and example. 上下 has three distinct senses, each with a clear example: up and down, approximately after a number, and all levels.",
+  "status": "accept"
+}

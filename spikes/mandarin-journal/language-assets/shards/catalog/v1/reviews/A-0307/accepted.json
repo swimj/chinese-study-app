@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0307",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5d736fb6a2cf6bc239516d9c45bda4342f9bf4d00d33fb9c6c8b2ebb3532d963",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0307.1.tsv",
+  "submissionSha256": "a1b3b87ac8a92ca58868a1e8d012ee5badadf4f427b53577203e2d0849d00312",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a2006674ac92acee9953aa942fc438d24f6a06669e4f2c72c38571de01e28819",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:24:00+00:00",
+  "sampleKeys": [
+    "A-0307.29",
+    "A-0307.23"
+  ],
+  "disposition": "Reviewed A-0307.29 (调换) and A-0307.23 (开动); both pass and no prior failed keys were listed. A-0307.29 调换 diàohuàn 'swap, exchange places or items' is the correct reading and gloss, and 我们俩【调换】了座位 shows the exact word as a verb with a defensible boundary. A-0307.23 开动/開動 kāidòng has three distinct senses with the correct reading and glosses. The machine or vehicle start is shown by 机器还不能【开动】. The abstract use of setting the mind to work is shown by 【开动】脑筋, a standard collocation where 开动 is the verb. The meal invitation 大家【开动】吧 is correctly marked colloquial. The 开动/開動 forms are valid for all three senses, and each example illustrates its claimed sense with the exact boundary.",
+  "status": "accept"
+}

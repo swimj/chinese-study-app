@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0463",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "06a6c3fb6163e1b2eaa3d484f1828f637abbd6fc8eaa7ce0f9d9d45921358b06",
+  "submission": "shards/catalog/v1/submissions/west/A-0463.1.tsv",
+  "submissionSha256": "caa86ba247883fe796044ff48d30272f2ec318a497c76d918efef4ec025512fd",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2cce693862e0aab6d7ecb0d275cb20970414afdd38c2ba4435b2c9ad66c5adb1",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:24:46+00:00",
+  "sampleKeys": [
+    "A-0463.15",
+    "A-0463.06"
+  ],
+  "disposition": "A-0463.06 泄/洩, sense \"leak or disclose confidential information\": wrong example. Modern prose does not use bare 泄 with a recipient as in 泄给外人; it needs 泄露, 透露 or 泄密. The example does not show the exact-boundary headword 泄 in this sense. Drop the sense or give a convincing example with a licensed context (e.g. 泄密 or a literary 机事不密则泄). A-0463.06 泄, sense \"have diarrhea (literary)\": wrong example. The target 泄 sits inside the bound compound 暴泄 and borrows the meaning of the whole, and 飲 is traditional script in an otherwise simplified sentence. Either use a framing where 泄 stands as the word (e.g. 泄泻 or an unmistakable classical clause with consistent script) or hold it. A-0463.06 sense \"vent an emotion\" is marginal (无处可泄 is stilted; 发泄/宣泄 are the usual words) and needs a firmer literary example. A-0463.15 出版 passes: reading chūbǎn, gloss and example are correct.",
+  "status": "reject"
+}

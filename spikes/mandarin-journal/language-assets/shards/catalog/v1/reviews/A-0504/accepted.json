@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0504",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8565d6533a2a9f8e39e4fb042d0cd165bc98182e934365ff9cf6a3969e56245e",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0504.1.tsv",
+  "submissionSha256": "144930e2c498b418a7b6c74d348683b59905c0f995d59e6ff66cbb4a0c9d08b5",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "78111426369cdd13b5b8e107260bf48f8649800280bef835c243ebceb4b414f3",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:15+00:00",
+  "sampleKeys": [
+    "A-0504.08",
+    "A-0504.27"
+  ],
+  "disposition": "A-0504.08 gives scolding a clear passive disciplinary frame. A-0504.27 identifies a theme park with equivalent script forms.",
+  "status": "accept"
+}

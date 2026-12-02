@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0384",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8fd8233b9278bf4b885528a99fac6978a4adc50c5aa1bed03fcb60193b08ddd2",
+  "submission": "shards/catalog/v1/submissions/two/A-0384.1.tsv",
+  "submissionSha256": "66b59bd473e2c179c98ccf794a271dbf3f5a573d0d463b90b21156040ca61b87",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "50fafbbb6ec0f83e76334444faeb2a738703dcda8dc2ae12b5c82721728b70ea",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:10:37+00:00",
+  "sampleKeys": [
+    "A-0384.04",
+    "A-0384.29"
+  ],
+  "disposition": "Wrong lexical owner A-0384.29. 一贯钱 is an ordinary numeral plus unit for strung cash. Hold the compositional historical reading on the bare spelling 一贯.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0859",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "668319c5914827588f1b3ffec8ec9946abee8f94485705376790ab14f434330b",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0859.1.tsv",
+  "submissionSha256": "fc81f64f17961ee215d73e469a260f63d1a2fb4b4667e1db7f0ea809c344c223",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "66a2f9056105c0b2c78bf7d844a5954adec4878a1c1e0ba1ed9e4d152d5546d0",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:21:24+00:00",
+  "sampleKeys": [
+    "A-0859.14",
+    "A-0859.24"
+  ],
+  "disposition": "A-0859.24 gloss/examples: 【就】著窗邊的光 is making use of a circumstance, not approaching it. Show actual approach separately, as in 旅人畏寒，紛紛【就】火而坐, or relabel. 【就】位 does not establish assuming an office specifically; a classical transitive frame such as 他奉詔【就】新職 would. A-0859.14 passes.",
+  "status": "reject"
+}

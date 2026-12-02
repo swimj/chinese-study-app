@@ -1,0 +1,101 @@
+{
+  "batch": "batch-0029",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:36+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "cf4f90836f13df3cdc6112d32648679e3bfaadc7c48b9a85299175df45182d65",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "安全性",
+      "key": "G014bb7093bd8151ce77110d8",
+      "disposition": "kept"
+    },
+    {
+      "form": "遵守",
+      "key": "G016dd0511f9575ab23d4cd58",
+      "disposition": "kept"
+    },
+    {
+      "form": "震蕩",
+      "key": "G016f03ae5b50a0e142215736",
+      "disposition": "kept"
+    },
+    {
+      "form": "名称标签",
+      "key": "G017e1715b637aa84788f6ff7",
+      "disposition": "kept"
+    },
+    {
+      "form": "構架",
+      "key": "G0182bbc97bf97af650acba23",
+      "disposition": "kept"
+    },
+    {
+      "form": "已經",
+      "key": "G01a20bf0a17f9b2485507380",
+      "disposition": "kept"
+    },
+    {
+      "form": "酒吧",
+      "key": "G01aca752eb546c8ffc4c2260",
+      "disposition": "kept"
+    },
+    {
+      "form": "簽收",
+      "key": "G01e5f065601882fd6f97a815",
+      "disposition": "kept"
+    },
+    {
+      "form": "訴求",
+      "key": "G01e89fca9d035c2707bc77e8",
+      "disposition": "kept"
+    },
+    {
+      "form": "有劲",
+      "key": "G01f2d35e0bd97cf301a1cb7a",
+      "disposition": "kept"
+    },
+    {
+      "form": "急诊",
+      "key": "G0211d779e8fc4b24c37c4e1a",
+      "disposition": "kept"
+    },
+    {
+      "form": "吓破胆",
+      "key": "G0214fd5e5f5cfa9f4142c8fc",
+      "disposition": "kept"
+    },
+    {
+      "form": "百万富翁",
+      "key": "G021ad3f4f155c7ffa7304ad0",
+      "disposition": "kept"
+    },
+    {
+      "form": "东南西北",
+      "key": "G0222ea64826256826220ca62",
+      "disposition": "kept"
+    },
+    {
+      "form": "私人",
+      "key": "G0231a0a3ff0712107a088420",
+      "disposition": "kept"
+    },
+    {
+      "form": "录入",
+      "key": "G0241308c160b9c22507577a4",
+      "disposition": "kept"
+    },
+    {
+      "form": "頑皮",
+      "key": "G024e77cb9c0dad06ba19de15",
+      "disposition": "kept"
+    },
+    {
+      "form": "超",
+      "key": "G0256be780294cdaff6ae35af",
+      "disposition": "kept"
+    }
+  ]
+}

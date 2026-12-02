@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0638",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bb8dee743fe608d8d5fd895cb335dc01082774c47b87abdc8923a51295824a00",
+  "submission": "shards/catalog/v1/submissions/three/A-0638.1.tsv",
+  "submissionSha256": "0b76d1904423cc911c0a28462fe2a521a2aeb6ef2ec0efabb14fdb8217f38783",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b75269f8289f5dcfa1036e7dac6ed1d5f9cd5e55a0f1b61ce8211b8af469e96c",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:49:59+00:00",
+  "sampleKeys": [
+    "A-0638.22",
+    "A-0638.32"
+  ],
+  "disposition": "Wrong lexical owner A-0638.32. Replace the example that splits 盘问, or omit. Use an independent occurrence for the stock-market sense.",
+  "status": "reject"
+}

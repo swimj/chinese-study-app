@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0242",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f303e52fcad9f1eef36f9a0d6c3e64ff3f32ea4d1fbc45d0e07446e17299f984",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0242.1.tsv",
+  "submissionSha256": "e6e3497781f3399b7ba5d722b9febb909976e540bde014a20627fe81cb97c318",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "57816a8f1690d5c2bd20e0f31966b94bda954906139b394ed1bbc7e729b59940",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:26+00:00",
+  "sampleKeys": [
+    "A-0242.02",
+    "A-0242.14"
+  ],
+  "disposition": "A-0242.02 script / alias: 藉 and 借 are distinct characters in both scripts. Keep the direct 著 to 着 conversion under 藉 and leave the semantically close 借 pair to its own source for reconciliation.",
+  "status": "reject"
+}

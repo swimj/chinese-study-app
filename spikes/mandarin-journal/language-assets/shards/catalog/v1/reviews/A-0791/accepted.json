@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0791",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "fb3ee1fcf0f2b70dd100dd09171e6248d490b61bf34f4702e2c61871a7b041ab",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0791.1.tsv",
+  "submissionSha256": "b426ee915b85ccfb5aa1af21c40d69afb16cbff9252e813e5e51b2646aab83a6",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "dfdcd4c9199f8eb33232a84590c80782d9fbc0e1c750e591ab7bdfcee4e1f332",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:07:32+00:00",
+  "sampleKeys": [
+    "A-0791.03",
+    "A-0791.28"
+  ],
+  "disposition": "The risk card is grounded in an investment context. 驾 distinguishes driving, harnessing, literary riding, polite reference and an animal command.",
+  "status": "accept"
+}

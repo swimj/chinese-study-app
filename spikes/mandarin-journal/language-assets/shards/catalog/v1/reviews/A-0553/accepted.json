@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0553",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "dfd0d555e2122d8f16063c79bb68a5e87fe312d4dad53425a9a02f0aa28b6ec6",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0553.2.tsv",
+  "submissionSha256": "aa807568c5d4369d6ed95888525aa2b6bd6644d3423e5245b0e2e7d028256c89",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b817eb72862822581ba275d9c2023349e49d084d8609a6030df94d87fb962f66",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:31+00:00",
+  "sampleKeys": [
+    "A-0553.04",
+    "A-0553.27",
+    "A-0553.05"
+  ],
+  "disposition": "A-0553.27 uses a recognizable shorter form with the verb and retains an unambiguous noun example. A-0553.04 and A-0553.05 demonstrate a seller and fresh blood.",
+  "status": "accept"
+}

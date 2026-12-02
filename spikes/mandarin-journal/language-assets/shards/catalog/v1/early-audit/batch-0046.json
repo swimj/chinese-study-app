@@ -1,0 +1,76 @@
+{
+  "batch": "batch-0046",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:31+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "80e79cb32e87793bffa5da9152602afff0aebbcad1ac0e7c03e5c2a44e47f642",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "引擎盖",
+      "key": "G0185fdf03cc739d1e0a77ee6",
+      "disposition": "kept"
+    },
+    {
+      "form": "沒關係",
+      "key": "G018b3c3134ee76ec50ce376e",
+      "disposition": "kept"
+    },
+    {
+      "form": "紧",
+      "key": "G0196b874effa7536a3df53d4",
+      "disposition": "kept"
+    },
+    {
+      "form": "數落",
+      "key": "G01af6c3be40ae95795363777",
+      "disposition": "kept"
+    },
+    {
+      "form": "宝石",
+      "key": "G01b1ae8258fda91f556bad67",
+      "disposition": "kept"
+    },
+    {
+      "form": "忠誠",
+      "key": "G01b31fbc860565d5b8834ca3",
+      "disposition": "kept"
+    },
+    {
+      "form": "影",
+      "key": "G01b9f5291d6c255fd78a8fd7",
+      "disposition": "kept"
+    },
+    {
+      "form": "衝撞",
+      "key": "G01c7549ee5613a66af1f50eb",
+      "disposition": "kept"
+    },
+    {
+      "form": "医生",
+      "key": "G01ce1a085b768ace4334e3a7",
+      "disposition": "kept"
+    },
+    {
+      "form": "身陷",
+      "key": "G01cef18d327ed44341f268d5",
+      "disposition": "kept"
+    },
+    {
+      "form": "最后",
+      "key": "G01d0cfc3905d2867e9cd9011",
+      "disposition": "kept"
+    },
+    {
+      "form": "荷",
+      "key": "G01d1b3e2fbd348002ea8c0a6",
+      "disposition": "kept"
+    },
+    {
+      "form": "舅妈",
+      "key": "G01d1f3b6fc0be638c8b34ce9",
+      "disposition": "kept"
+    }
+  ]
+}

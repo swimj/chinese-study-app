@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0528",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "31886a9eb550dbdd43af235dcc4132cd3ff0d5a13264b146f5bc878128fa8bd0",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0528.2.tsv",
+  "submissionSha256": "e8fecbd2ccbad45e5d043e46de118dd68de86d29acd6421b1f89d3628cd4d38e",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c9d1d83116c9c1f87e87c6ede664545778bf4f88b6b990d65c8cb5e45cc7c2ee",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:42+00:00",
+  "sampleKeys": [
+    "A-0528.01",
+    "A-0528.14",
+    "A-0528.28",
+    "A-0528.04"
+  ],
+  "disposition": "A-0528.14 example / reading: the sì example is a direct Analects quote, not an original example, and the shí label conflates eating with food although it only shows the noun. Write separate new original examples for food and eating, and include the well-established literary sì verb to feed, e.g. 村人取粥以【食】饑者. Prior A-0528.04 now has joined pinyin and an independent message noun.",
+  "status": "reject"
+}

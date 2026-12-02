@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0920",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "237b050527cf65a88e6196392222370fbbff9ee337f2c76e635d4c005fb798cf",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0920.1.tsv",
+  "submissionSha256": "b091de80614d1758d87e2ae338501f75a0bee673446162e7518a452a9e5910af",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "3a4db86e3258c33ef1cfb6d4f5dc92cc3bd202d85f4a13de91528682c0210020",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:16:49+00:00",
+  "sampleKeys": [
+    "A-0920.19",
+    "A-0920.05"
+  ],
+  "disposition": "Peer verified all sampled senses of 难处, 黄 and 輕巧 and checked the random forms.",
+  "status": "accept"
+}

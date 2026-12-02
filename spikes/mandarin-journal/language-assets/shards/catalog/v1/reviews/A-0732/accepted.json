@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0732",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e09f6a0be8cad1223b7465fdebb2d9e61e50577c3998c4ff07adb825c41c8380",
+  "submission": "shards/catalog/v1/submissions/identity/A-0732.1.tsv",
+  "submissionSha256": "6cbb63d0e9a38a5c67c0e5f76894095fc518cceec8b00a7cdaa005d08c7cec1a",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "310b125ff20264aa732113f0ddf9080e8a438a92f4dbdb229bac0491f0f2121b",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:17:20+00:00",
+  "sampleKeys": [
+    "A-0732.16",
+    "A-0732.20"
+  ],
+  "disposition": "A-0732.16 gives contrasting conjunction, restrictive adverb and the fixed maximal-degree construction. A-0732.20 supports single, odd, document, unlined and restrictive uses under dān and the independent surname reading shàn.",
+  "status": "accept"
+}

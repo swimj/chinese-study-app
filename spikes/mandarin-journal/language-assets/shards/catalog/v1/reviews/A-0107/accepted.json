@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0107",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "68beab63c10e1d8e6def52e331d8c394e8033b507ea8a3c59cce8f3347aa6689",
+  "submission": "shards/catalog/v1/submissions/one/A-0107.1.tsv",
+  "submissionSha256": "a9d5eb94edad8f441fce4babe64439ce35dacb6acc837f9d945c78920fd01a5f",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bf19e2734ebc04a37b5a7434e069c6d531d7fc435e071ab0868baa5daa9e3532",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:36:59+00:00",
+  "sampleKeys": [
+    "A-0107.01",
+    "A-0107.30"
+  ],
+  "disposition": "The training verb and noun are supported. 模 distinguishes a model, an act of imitation and a physical casting mold, with an independent example for each.",
+  "status": "accept"
+}

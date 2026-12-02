@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0814",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c08ee74e1869f6008419899bda37b633810498b73a4b2c96fe0dec4d7bdf75dc",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0814.1.tsv",
+  "submissionSha256": "826d9bcbe16efd72bff091044642bf4a13af4f06b204e24c86a0a397249e33f8",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7edd788a0d5c90eb943f670fad98d18b960ff77702a9f1da7b3b353d8deff465",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:14:37+00:00",
+  "sampleKeys": [
+    "A-0814.16",
+    "A-0814.24"
+  ],
+  "disposition": "A-0814.16 distinguishes publishing, a periodical and historical recutting of an edition. A-0814.24 distinguishes xiàn appearing from jiàn seeing, meeting, opinion, cross-reference and the classical passive.",
+  "status": "accept"
+}

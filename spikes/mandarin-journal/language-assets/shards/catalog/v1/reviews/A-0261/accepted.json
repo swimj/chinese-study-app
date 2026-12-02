@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0261",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d6533b9c3ee1dc5d7b52d6078d0e874f29021afca5688e8147101096f448c862",
+  "submission": "shards/catalog/v1/submissions/one/A-0261.1.tsv",
+  "submissionSha256": "64596c2966991b6d9a198761ce72df419977ab491c83cb1f91c4b4b3678817a1",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2c9e64405adebae2ce2c5a1b6a111622ec07efe0dc25717d563c25b947e7b31e",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:49:49+00:00",
+  "sampleKeys": [
+    "A-0261.12",
+    "A-0261.09"
+  ],
+  "disposition": "Reviewed each sampled reading, gloss and marked example. The labels distinguish the supported uses.",
+  "status": "accept"
+}

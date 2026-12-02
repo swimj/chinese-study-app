@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0714",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b1b17e0495c84ff4554be7c2a57dc986b0d8f06d61f04d2406cd6c44377b9a0d",
+  "submission": "shards/catalog/v1/submissions/three/A-0714.1.tsv",
+  "submissionSha256": "f7221fb8ca3a2cf05835c8b38aa1f07cbf68f209996f3c419647d9abbfd77cf5",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b54ff498ca634cb0aaf4b108eeea4d3a6dd3dba557b58f2d0c37ed1c0215dc6a",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:21+00:00",
+  "sampleKeys": [
+    "A-0714.14",
+    "A-0714.19"
+  ],
+  "disposition": "A-0714.14 introduces a feared consequence; A-0714.19 independently supports carrying, liability, letting down, debt, loss and the negative number marker.",
+  "status": "accept"
+}

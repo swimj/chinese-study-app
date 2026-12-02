@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0183",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f30c8f85655a8694a86e1b7635c1073c657b5f2a7a1faa9d3567f80a87754b11",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0183.2.tsv",
+  "submissionSha256": "bf8c292c916a8ce8095ed1296f60b0aa51040aa60465d9b18778d9d5878a95d3",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bd473cbd9b0c0e61c80a452e978b50633579fc0b6ea451f6fc36af70b677d101",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0183.32",
+    "A-0183.14",
+    "A-0183.08"
+  ],
+  "disposition": "A-0183.14 now uses an independent pretending example. A-0183.08 holds the transparent verbal negation and A-0183.32 names literature and the arts as a domain.",
+  "status": "accept"
+}

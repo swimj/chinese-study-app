@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0935",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a370ea0da40d480922968f9cdba7493cec47457640624d2eb935ef105c5f2b74",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0935.1.tsv",
+  "submissionSha256": "e6eb0433b18259a2942c2ae495bf60dd1f65eeed35b4c0e812d34c4138675724",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "ba7fc8da7fe76d7d8223b5701f010aa3668df281fb5bd00e149718a0c0c638ec",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:28:59+00:00",
+  "sampleKeys": [
+    "A-0935.12",
+    "A-0935.08"
+  ],
+  "disposition": "Lexical boundary A-0935.08: the purpose example places 以 immediately in the conventional connector 以備. Give a clearer purpose example independent of 以備, such as 她把燈掛高，【以】照見遠處的水面. The other examples for 以 and A-0935.12 优化 pass.",
+  "status": "reject"
+}

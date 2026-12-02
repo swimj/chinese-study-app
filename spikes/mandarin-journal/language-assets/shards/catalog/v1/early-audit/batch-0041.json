@@ -1,0 +1,116 @@
+{
+  "batch": "batch-0041",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:04+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "68fdd0c2d37914a2e31e8b69a21a94a9441630c8f9ae801d646310655685517a",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "开骂",
+      "key": "G112c3e22b9bfaa6f0ed716ea",
+      "disposition": "kept"
+    },
+    {
+      "form": "摘取",
+      "key": "G113827334e6ee55d9ee8c9b3",
+      "disposition": "kept"
+    },
+    {
+      "form": "辞",
+      "key": "G114f8e3f54ca4b7a1f2460cb",
+      "disposition": "kept"
+    },
+    {
+      "form": "防毒軟件",
+      "key": "G11544811d11560e73a5c7974",
+      "disposition": "kept"
+    },
+    {
+      "form": "鮮紅",
+      "key": "G11657fab356e1087843741fd",
+      "disposition": "kept"
+    },
+    {
+      "form": "腸胃",
+      "key": "G116da9b0103810a1e1dbd042",
+      "disposition": "kept"
+    },
+    {
+      "form": "失利",
+      "key": "G11759fb5844c12df6310b971",
+      "disposition": "kept"
+    },
+    {
+      "form": "暑假",
+      "key": "G117b6091efa139038fff7a33",
+      "disposition": "kept"
+    },
+    {
+      "form": "飛機餐",
+      "key": "G118849bb0ee478c9761de6f3",
+      "disposition": "kept"
+    },
+    {
+      "form": "早操",
+      "key": "G11c6d6b05f0dc58a6311ce01",
+      "disposition": "kept"
+    },
+    {
+      "form": "头条",
+      "key": "G11ca66b2a88eac8ee7a2e3fc",
+      "disposition": "kept"
+    },
+    {
+      "form": "調配",
+      "key": "G11cecd8cb689c11533a1a1f7",
+      "disposition": "kept"
+    },
+    {
+      "form": "時差",
+      "key": "G11e95b3fd5a64bc3e7c27a30",
+      "disposition": "kept"
+    },
+    {
+      "form": "以後",
+      "key": "G11ebc03bd896a1612c8ef58d",
+      "disposition": "kept"
+    },
+    {
+      "form": "糾纏",
+      "key": "G120c4e266c6f452089fd333f",
+      "disposition": "kept"
+    },
+    {
+      "form": "直覺",
+      "key": "G121794670b5866c483aa82ae",
+      "disposition": "kept"
+    },
+    {
+      "form": "創作",
+      "key": "G1218c3aef2c00d304e8ef2c7",
+      "disposition": "kept"
+    },
+    {
+      "form": "殿下",
+      "key": "G12303d4d91c506575407c860",
+      "disposition": "kept"
+    },
+    {
+      "form": "童装",
+      "key": "G123359415e2b55fde5090991",
+      "disposition": "kept"
+    },
+    {
+      "form": "关口",
+      "key": "G123ad1ca398e8887057e9222",
+      "disposition": "kept"
+    },
+    {
+      "form": "基調",
+      "key": "G1248c5caf7893d0c7bfd4e96",
+      "disposition": "kept"
+    }
+  ]
+}

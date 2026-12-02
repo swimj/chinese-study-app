@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0646",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "09903185b351da5dfc2a8b25f8d3afe92552498207c981e5f13600ecce4ba078",
+  "submission": "shards/catalog/v1/submissions/three/A-0646.2.tsv",
+  "submissionSha256": "ecabf9a982991aeed8a34fab73ee8153f06ba1a07bd039603fbd9bdfae7286ae",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "18a1dd2c751bdf11f1e09bea6ea2b79c2cf135a7eb8e5843efdecb4a5dd5f276",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:58:36+00:00",
+  "sampleKeys": [
+    "A-0646.28",
+    "A-0646.04",
+    "A-0646.21"
+  ],
+  "disposition": "Wrong lexical owner A-0646.28 in the new peer sample. 一口 does not mean one well, pot or other counted object: that is the freely replaceable numeral and classifier. Also separate literal one mouthful from the lexicalized 一口答应/一口方言 constructions. Corrected 卷 examples pass.",
+  "status": "reject"
+}

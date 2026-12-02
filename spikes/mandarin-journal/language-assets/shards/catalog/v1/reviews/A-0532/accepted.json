@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0532",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2632390dcc0cf92eac2a568a9c9595f9688c8376ede5ddd55a071f3e50e94a88",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0532.1.tsv",
+  "submissionSha256": "55c843ab8caeacd1d85e9392fd1d65dffdb0e573bd7396fad1f10c9470589975",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "06306e9247b3a794aa41ec439ccd8d944c23da518417c1da0483e84a2c2e2e82",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:26:07+00:00",
+  "sampleKeys": [
+    "A-0532.17",
+    "A-0532.19"
+  ],
+  "disposition": "A-0532.17 is an idiomatic judgment of irritating noise. A-0532.19 distinguishes literal train derailment from infidelity and gives the equivalent script forms for both.",
+  "status": "accept"
+}

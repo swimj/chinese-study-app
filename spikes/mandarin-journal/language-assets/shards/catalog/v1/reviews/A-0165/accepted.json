@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0165",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2df67d5e40a1fe74600b5268ec34c05ef1133b0787cf4cbc7485562cde28b0ac",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0165.1.tsv",
+  "submissionSha256": "9f83e5c66fa3ef62e6c3a5e6807d29c7162d2be6153801d98b24898d59026b97",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0e53852981f603f596f261a6b0acd2a1622d72519b361aed804b394583538b51",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:47+00:00",
+  "sampleKeys": [
+    "A-0165.03",
+    "A-0165.23"
+  ],
+  "disposition": "A-0165.03 names the aquarium attraction. A-0165.23 demonstrates arrangement and the neutral-final derogatory reading.",
+  "status": "accept"
+}

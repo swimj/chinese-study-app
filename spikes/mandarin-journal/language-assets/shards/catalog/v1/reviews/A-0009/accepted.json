@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0009",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ed561622ffa907def3257fe371626e4f0957fe36287d68ad0fe7f3247513269f",
+  "submission": "shards/catalog/v1/submissions/one/A-0009.1.tsv",
+  "submissionSha256": "ab6eaa40d8937f6e33694fddf2477ca52854122b11762038fb3da1a3c1c77968",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d4e3b01997ddf2a26d20faae237b9f00a47890ef3966fa1a49d68487e7dd0017",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0009.11",
+    "A-0009.02"
+  ],
+  "disposition": "修辭 describes stylistic choices. Independent and unstressed complement readings of 过来 have distinct contextual examples.",
+  "status": "accept"
+}

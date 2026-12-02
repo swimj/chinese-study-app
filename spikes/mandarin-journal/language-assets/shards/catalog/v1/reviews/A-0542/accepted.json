@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0542",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5963570ab183ee87eaa0c3c15c13ba88573f7f57a0d913f864c4ad057bb758d8",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0542.2.tsv",
+  "submissionSha256": "b201b5460c52d1eee9fc3fddb7d62674187503e4144affd61e6286d7e29881c4",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "16eecebca61d291b2184725a154679f882178bff558db28ffe587e6b39b77fa0",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:27:51+00:00",
+  "sampleKeys": [
+    "A-0542.01",
+    "A-0542.10",
+    "A-0542.28"
+  ],
+  "disposition": "Sampled keys: A-0542.01 眉头/眉頭, A-0542.10 撒, A-0542.28 安穩/安稳. 眉头/眉頭 méitóu \"brow, area between the eyebrows\" is a correct reading and gloss, and 皱起【眉头】 shows it with a clean boundary. 安穩/安稳 ānwěn \"stable, peaceful\" is correct, and 過著【安穩】的日子 fits it. The prior failure on 撒 is fixed. sā \"to cast (a net)\" now has its own sense, and 朝水面【撒】開一張網 shows only the casting use. sā \"to let go, release one's grip\" is a separate sense, and 他一【撒】手 shows it (撒手 is read sā). sǎ \"scatter, sprinkle, spill\" with forms 撒/洒 is correct, and 【撒】進土裡 shows it.",
+  "status": "accept"
+}

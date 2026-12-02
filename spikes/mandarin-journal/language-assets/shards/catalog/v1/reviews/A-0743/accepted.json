@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0743",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d15e3c460c431fbe09e882ff83b214c18ab61a15c484d7e51c5c2b174690c0a0",
+  "submission": "shards/catalog/v1/submissions/identity/A-0743.1.tsv",
+  "submissionSha256": "f6c9d883175eec7b77f2a75161ab2fcff97c06713b28fc513d2d38b3d87e8fed",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "82c2d892138aded5a9a475105df48eca167a994be42f5a6cb85c67fbbf589daf",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:23:36+00:00",
+  "sampleKeys": [
+    "A-0743.09",
+    "A-0743.29"
+  ],
+  "disposition": "Reviewed A-0743.09 谋/謀 (móu): 'plan, devise' (谋一条退路), 'seek or procure' (谋个差事), and the classical noun 'plan, strategy' (众人之谋) are distinct, each example fits its sense, and the 谋/謀 forms are correct. Reviewed A-0743.29 比: bǐ 'compare', 'than', 'ratio/score' (二比二), 'liken' (比作), and 'gesture' (比了个圆) are correct, and bì 'by the time' (比渡船至) is the right literary reading of 比 meaning 及. Every example shows its claimed sense with a defensible boundary.",
+  "status": "accept"
+}

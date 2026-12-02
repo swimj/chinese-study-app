@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0749",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f39db588e4b17b6e80c9619c329ab1979519420cce8db9d18768f9de03298b8e",
+  "submission": "shards/catalog/v1/submissions/identity/A-0749.1.tsv",
+  "submissionSha256": "524856966f5baf76cfabe62ad349a2fa6d5dcd39d3ea6ade80ac09d33dc655cb",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f8554c2f929c7f392885232602eb09bfecfea84b378c10b2e7bb226cd414782e",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:31+00:00",
+  "sampleKeys": [
+    "A-0749.28",
+    "A-0749.16"
+  ],
+  "disposition": "A-0749.28 shows attempting to catch up. A-0749.16 separates building, the historical instrument and the abbreviation for Guiyang.",
+  "status": "accept"
+}

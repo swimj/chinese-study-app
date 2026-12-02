@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0477",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1ddd043e21d31aa380dcdb0dbb73f8a71e3f5e2bf1e0310742282adce74ce6c3",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0477.1.tsv",
+  "submissionSha256": "1b8feac6b33373a028a8829fe187500451f508bcaa7a80cf5009b7bd451bb626",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "fd47ca58fd042245140070c0b9204132b3fe34d7b13516f613faf99652c25be3",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:56:07+00:00",
+  "sampleKeys": [
+    "A-0477.23",
+    "A-0477.18"
+  ],
+  "disposition": "西游记 is the novel title; 回复 distinguishes responding, a response, and a return to a former state with narrower script eligibility.",
+  "status": "accept"
+}

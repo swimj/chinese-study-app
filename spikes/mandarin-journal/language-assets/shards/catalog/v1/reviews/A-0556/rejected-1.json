@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0556",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a192d1a187aeab62212eb36c4e7d0dc47448bcaff57f3b5c2e5c4973f9c4c9df",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0556.1.tsv",
+  "submissionSha256": "57127fc2f0ea890a1b2f08f97e566d51c2b8e732994288352c18bb76d7596336",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "801dcc2e6ad2656faac1eaaf7a6061bc7ecf6bc1ef9a2021047634f1ce6947e9",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:42+00:00",
+  "sampleKeys": [
+    "A-0556.18",
+    "A-0556.08"
+  ],
+  "disposition": "A-0556.08 duplicate / sense: all three cards are repeated verbatim. Remove duplicates and add independent cause or reason in such a frame as 問其【故】, and the common adverb deliberately. Show old or unchanged without borrowing only from the noun 故鄉, such as 景物如【故】.",
+  "status": "reject"
+}

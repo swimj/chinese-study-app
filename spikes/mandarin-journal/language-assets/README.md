@@ -1,8 +1,8 @@
 # Mandarin Journal language assets
 
-The [build plan](../design/lex-and-catalog-build-plan.md) defines the release gates. This directory holds the forms-only lex source, accepted local-agent classifications, and reusable catalog drafts. A cached draft has temporary IDs. Only a passing cut can become a base release.
+Release `v1` contains the frozen 30,000-form lexicon and its word catalog. Use [lex.sqlite](lex.sqlite) for exact membership and [catalog.sqlite](catalog.sqlite) for ordered sense lookups. The [release manifest](releases/v1/manifest.json) pins the source revision, stable registry, transitions and database digests.
 
-The [first build report](reports/first-build.md) records the frozen cut comparison and the retained draft cache.
+Run `python3 tools/build_release.py verify releases/v1` here with SQLite 3.54.0 to rebuild both databases and verify all 30,000 menus. The [release report](reports/release-v1.md) gives the coverage, spot-check results and reproduction commands. The [first build report](reports/first-build.md) preserves the comparative boundary scores and initial draft-cache evidence.
 
 ## Reproduce and resume the lex build
 
@@ -14,7 +14,7 @@ Run these commands here with the Node version used by the journal. The coordinat
 4. For parallel peer review, each lex worker can run `node tools/peer-review.mjs list WORKER MIN_ID MAX_ID COUNT`. Read all displayed samples and record verdicts with `node tools/peer-review.mjs record WORKER accept FILE1,FILE2 "reason"` or `reject FILE "specific failure"`. The coordinator runs `node tools/peer-review.mjs merge WORKER` to verify each reviewed digest and promote peer decisions. Authors use `node tools/peer-review.mjs revisions WORKER` to find their required rereads.
 5. Run `node tools/merge-lex.mjs --verify-partial` to verify accepted attempts against the frozen inputs and parent receipts. `node tools/status.mjs` counts progress. Accepted directories are authoritative across checkouts. An unaccepted private submission missing after an interruption can be regenerated from its immutable input. The accepted compact codes, expanded rows and review receipts are all checked in.
 6. After all 769 shards pass, run `node tools/merge-lex.mjs`. It writes the ranked 20k/30k/40k membership lists, hashes, script and band counts, and 24 samples per band in `lex/candidates/`. Rebuild with `--reverse` and compare file digests. Review those samples, retaining the failed forms and rerunning their owning shards before scoring. Store the sample and candidate-manifest SHA-256 digests, the 24 reviewed forms per band, reviewer, time and all five dispositions in `band-review.json`.
-7. Run `node tools/evaluate-lex.mjs 30000` after freezing the lists. This runs the actual reader matcher on 3,121 taps and the positive and negative controls. `--baseline` can verify the pilot and bundled arm independently. The full comparison writes the score, available cuts, selected cut and newly wrong tap records in `lex/evaluation/`. Run `node tools/explain-boundaries.mjs` to group newly wrong taps by distinct occurrence, including cut membership and the source of each gold form. Inspect each occurrence against the gold annotations. A null selected cut stops release assembly.
+7. Run `node tools/evaluate-lex.mjs 30000` after freezing the lists. This runs the actual reader matcher on 3,121 taps and the positive and negative controls. `--baseline` can verify the pilot and bundled arm independently. The full comparison writes the score, available cuts, selected cut and newly wrong tap records in `lex/evaluation/`. Run `node tools/explain-boundaries.mjs` to group newly wrong taps by distinct occurrence, including cut membership and the source of each gold form. Inspect each occurrence against the gold annotations. The first run recorded a null selected cut. The product owner subsequently selected the 30k list for v1.
 
 ## Pipeline early catalog work
 

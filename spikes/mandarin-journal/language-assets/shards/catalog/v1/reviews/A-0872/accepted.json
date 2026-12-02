@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0872",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "464dae624d08d2bb3a9b0fccab53af3656935053e04ebd3fe05ac3e291530ca7",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0872.1.tsv",
+  "submissionSha256": "9351e9862b086bb85f4c73537816b4007d8623fe12b1fc3f7967b4a52f629faf",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "98fa24ea1342602428d8c5d53e9fc053adea09bd518550c24a85e67736cd4852",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:20:40+00:00",
+  "sampleKeys": [
+    "A-0872.02",
+    "A-0872.18"
+  ],
+  "disposition": "The time expression gives a named time of day. 串 covers stringing, counting a series, unintentional mixing, visits, collusion and the theater use in distinct frames.",
+  "status": "accept"
+}

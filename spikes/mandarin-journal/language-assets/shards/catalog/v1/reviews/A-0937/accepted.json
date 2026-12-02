@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0937",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b49199871f6dfa891d3cfa5bc8093d8fc9f8afbbdfd2beb53182424ed8a0d4b1",
+  "submission": "shards/catalog/v1/submissions/one/A-0937.1.tsv",
+  "submissionSha256": "aaffa551988616f34d2e458cc1efaac58898d255de3bcd8a11036be1e8b56d52",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "729180735085ff13e7538a540bf708a95dab73fa3f42ff3b680df327bdf0ff22",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:41+00:00",
+  "sampleKeys": [
+    "A-0937.06",
+    "A-0937.14"
+  ],
+  "disposition": "The group action illustrates 纷纷, and 避 differentiates keeping away, dodging, sheltering and avoiding a name out of taboo.",
+  "status": "accept"
+}

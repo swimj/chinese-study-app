@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0136",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "29c06cee51b00b2386fe9f840243219effd7530716663cfa7a7e2ff24e4ce72e",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0136.1.tsv",
+  "submissionSha256": "d9db883b3c38db374a90380d80ec3151d5cff2a34791c275a8c5fc43ef830755",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a5d44cc819657d9a67e87b9b2ead41369cabca4ea3aa2b4773ef4e96d2754e51",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:15:36+00:00",
+  "sampleKeys": [
+    "A-0136.30",
+    "A-0136.22"
+  ],
+  "disposition": "A-0136.30 shows endurance in a potential construction without taking the meaning from the complement. A-0136.22 distinguishes editing material from an editor's job in both scripts.",
+  "status": "accept"
+}

@@ -4,6 +4,8 @@
 
 The raw 128-spelling pilot found two invalid cards in 237 natural catalog acceptances (0.84%, including one borderline) and zero wrong readings. 回 in 狗【回】答说 and 会 in 我学【会】写数字 each had a defensible standalone card. Missing compounds caused both errors. Sol routing fell from 99.95% to 87.79%, with 1,208 of 1,712 fallbacks due to no candidate. Use headword banding for the lex set and raw generation with spot checks for the catalog. The million-character annotation plan and full catalog cross-check are superseded. [128-spelling pilot](word-catalog-pilot/README.md) · [48-spelling calibration](word-catalog-generation.md) · [Boundary pilot](segmentation-lexicon.md#what-the-pilot-produced)
 
+**First-release cut decision.** The product owner selected the frozen 30k cut for v1, overriding the original 97% boundary gate described in phase 1. Phases 2 and 3 use that list as scored. Phase 4 and boundary repair are deferred. [Release report](../language-assets/reports/release-v1.md)
+
 The [first build report](../language-assets/reports/first-build.md) records the actual cut scores, stop decision, throughput and reusable assets.
 
 ## Run order and ownership

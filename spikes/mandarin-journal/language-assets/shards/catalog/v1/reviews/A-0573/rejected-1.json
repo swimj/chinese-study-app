@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0573",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "468b9bd5c853814233bc46eb17bae829421cd9a84d44229bc73b7d2068095588",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0573.1.tsv",
+  "submissionSha256": "b16003ad499f96f2a54373cb5b88bc9eb56db7ae898e7e80c196ed5ce3e7483c",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4dd59c48015d1450e360ccbb988bcfa9c334ff87cd1f4d264847055c1f98d2a1",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:29:02+00:00",
+  "sampleKeys": [
+    "A-0573.25",
+    "A-0573.11"
+  ],
+  "disposition": "A-0573.11 example: 號碼 is a compound and does not establish that 码 means a code on its own. Use a clear bare code example such as 她掃了桌上的碼，才打開菜單. The yard and stack uses and A-0573.25 are sound.",
+  "status": "reject"
+}

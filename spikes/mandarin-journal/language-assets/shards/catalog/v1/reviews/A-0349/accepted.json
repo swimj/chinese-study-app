@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0349",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a4ebf8f19abd75cc74b0ecfef02f24c3ad9be2c05608914a81c3b12dd820de90",
+  "submission": "shards/catalog/v1/submissions/two/A-0349.1.tsv",
+  "submissionSha256": "9ee756f79fdf5e3046796ee4963e8e929ed81b094e76e65e054871eb8d8061f1",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "faaa13bcc25a8b2b4f3eec85c2ff9cebb4c791f40ada4f995a2df2285e125a67",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:58:27+00:00",
+  "sampleKeys": [
+    "A-0349.29",
+    "A-0349.04"
+  ],
+  "disposition": "Checked the sampled spellings, readings, meanings, glosses and example spans against the brief.",
+  "status": "accept"
+}

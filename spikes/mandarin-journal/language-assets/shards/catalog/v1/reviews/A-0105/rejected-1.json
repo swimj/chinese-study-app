@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0105",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "85f1bb0a0302d48f4fa551785696e9b3a2facf8709a616bfb588b9fae4c1be00",
+  "submission": "shards/catalog/v1/submissions/one/A-0105.1.tsv",
+  "submissionSha256": "1e874691ae086eec30260ac5bb74d0e9acbbc29750ad4fd0a78fccd2ad3c5b2c",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "978df6f79ce3489439f1c0b3819966f800465ab2be598994c00b83393e5aad2f",
+  "reviewer": "verify_lex (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:30:46+00:00",
+  "sampleKeys": [
+    "A-0105.23",
+    "A-0105.11"
+  ],
+  "disposition": "A-0105.20 The movie/video and medical examples have clean noun boundaries, but both lack the common mainland colloquial reading piānzi (e.g. 拍了部片子 and 医生看了我的片子). Keep an explicitly regional piànzi variant if intended. The medical card also conflates X-ray film/scan with a general thin sheet or plate, which needs its own context if retained.",
+  "status": "reject",
+  "previousAcceptanceSha256": "7fdc3d0878f850a2c8157940795918257c3a46e5f51a54c6ebe601a60e3740da"
+}

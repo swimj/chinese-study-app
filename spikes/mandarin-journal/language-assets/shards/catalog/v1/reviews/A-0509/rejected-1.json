@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0509",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "530027d85144d5d0cf5659563f2e4650593b63b9d6b767502f430af0c62b7a6c",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0509.1.tsv",
+  "submissionSha256": "79e04795b5bec379f7c6cad2bb95c31229bf21410726dbe1d9b40b00a8315b2f",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "35e5a5a5f8b81cec364792c4c513306466f5be380d41143fa66e91ea2489b5f9",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:35+00:00",
+  "sampleKeys": [
+    "A-0509.11",
+    "A-0509.31"
+  ],
+  "disposition": "A-0509.31 sense-or-lexical-owner: strong independent uses for carrying a physical load and failing or betraying someone are missing. They cannot be learned from the bear-a-responsibility, lose a contest, or negative-number cards. Use clear exact-boundary contexts such as 她負著一袋米走過石橋 and 我不會負你的信任. A-0509.11 is sound.",
+  "status": "reject"
+}

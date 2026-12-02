@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0170",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "670b8933a28f2cdfef2bad9ec97a5250ae789e2b9c235e5237a304d44bdf1789",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0170.1.tsv",
+  "submissionSha256": "32599998e4f083bb8a66460e8ed1245dde2e88d39f0e6a985f49bff46c078503",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "13e22f954a3f6c50dd3d764b0694e01e76c4f5c444484103ac3aa017291ea47e",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:17:20+00:00",
+  "sampleKeys": [
+    "A-0170.20",
+    "A-0170.23"
+  ],
+  "disposition": "A-0170.23 example / lexical boundary: 【主】持 marks inside 主持, where the whole compound supplies the meeting sense. Give an independent lead or take charge frame, such as 這樁公事由他【主】之 in a suitable formal passage.",
+  "status": "reject"
+}

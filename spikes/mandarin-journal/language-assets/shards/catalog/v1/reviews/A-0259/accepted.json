@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0259",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d8eaddae086c1586b086d0d8f434a0fa7e7b1a8b833dd61e326e8b2629412293",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0259.1.tsv",
+  "submissionSha256": "3c6fb028f274d0b797d2c6c4489c885ab3808d8ac4925569973111d6c3ab2e4e",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0aa4b96c282ae5004328b99f625f322a70278c31d54920a3140b136954a28957",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:45+00:00",
+  "sampleKeys": [
+    "A-0259.26",
+    "A-0259.08"
+  ],
+  "disposition": "Reviewed A-0259.26 and A-0259.08. A-0259.26 毫不 háobù 'not in the least' is a conventional negative adverb, and the example 毫不在意 shows it with a defensible boundary. A-0259.08 房前屋後/房前屋后 fángqián wūhòu is a set expression with correct spaced pinyin, an apt gloss 'around the house' and both script forms. Its example 【房前屋後】种满了果树和花草 shows the sense, though it mixes traditional 後 with simplified text.",
+  "status": "accept"
+}

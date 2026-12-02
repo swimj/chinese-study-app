@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0630",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d8910e8001b2f5cc02405236abbb1c63772f0ed57486dbf547cfa749e96857e7",
+  "submission": "shards/catalog/v1/submissions/three/A-0630.1.tsv",
+  "submissionSha256": "93d4afea6bab872562b1b365291e6f82590c70ecb007ceb9b0050e8a030cbb8f",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e3b6b0e5fa11410123f1703ce4afb2c70625830f4ee6562e982101b0f057851b",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0630.28",
+    "A-0630.29"
+  ],
+  "disposition": "品質 distinguishes grade from a person's character. 上去 contrasts independent movement, directional complement and impression after a perception verb.",
+  "status": "accept"
+}

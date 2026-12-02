@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0475",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bd038c31c257bbb05148a94e3ac3a783f9477ef79978deaecbd3c8f5954336a5",
+  "submission": "shards/catalog/v1/submissions/west/A-0475.1.tsv",
+  "submissionSha256": "e34a1c5d9acb82c117d30f083125dd5fc2c7faf4e614f5e09399e074ad5dd9cd",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "77dd47b54625e7bbb1ab9110c3c79499513aa34e618b9fedf07e7ab655da67d4",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0475.29",
+    "A-0475.10"
+  ],
+  "disposition": "A-0475.29 supports both family background and vocational origin. A-0475.10 distinguishes shěng province/save/omit from the literary xǐng self-examination and filial visit.",
+  "status": "accept"
+}

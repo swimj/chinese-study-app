@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0709",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ecfd17ebab8c2ca2a1e046da2c9b56bf16593680e5b261d89203ca890d4cb6e2",
+  "submission": "shards/catalog/v1/submissions/three/A-0709.1.tsv",
+  "submissionSha256": "5aaff20531a6c2251db2c07a79f4410a6471a98ec1d888b7a74f89481b346778",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "579fc038886a37776a024376484897ac78b7e68a7b071dbc152c63a93cf6137c",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:48+00:00",
+  "sampleKeys": [
+    "A-0709.04",
+    "A-0709.27"
+  ],
+  "disposition": "Example ownership A-0709.27: 泥盆【纪】 is a fixed geological name rather than an independent use of the unit. Use a full classification frame such as 地质年代的【纪】大于世而小于代. The other 纪 examples and A-0709.04 pass.",
+  "status": "reject"
+}

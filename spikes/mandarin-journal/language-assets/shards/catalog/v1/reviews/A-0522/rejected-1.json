@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0522",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "415d90b8efdad7718e18042aa07bcea35414212ee8c6f3a3a22717d03d318661",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0522.1.tsv",
+  "submissionSha256": "680878c0d97eff3c82e971dc96e96ad7884b2ff5d0d75c5dc3263ceb774aceba",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f3d1ceaa497af322182176204488924481813064ee79032c41dda452c428736f",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:25:46+00:00",
+  "sampleKeys": [
+    "A-0522.23",
+    "A-0522.16"
+  ],
+  "disposition": "A-0522.16 不用說 (forms 不用說/不用说), 2nd sense 'let alone; not to mention', category wrong gloss/wrong example: the 'let alone' meaning belongs to the whole construction 更不用說, not to the exact target 不用說. The example brackets only 不用說 and leaves 更 outside, so the sense is a subspan borrowing a whole-phrase meaning. It is also a predictable contextual extension of sense 1 'needless to say'. Correction: merge it into sense 1, or make the target 更不用說 as its own construction. A-0522.23 旨意 passes: zhǐyì 'decree, will of a superior' matches the example.",
+  "status": "reject"
+}

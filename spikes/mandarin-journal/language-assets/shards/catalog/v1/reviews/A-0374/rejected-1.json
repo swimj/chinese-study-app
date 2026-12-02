@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0374",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "78eb42a22ec24794bb211c38df6731a67538e8c3ea52900e237d5127d82c8eb8",
+  "submission": "shards/catalog/v1/submissions/two/A-0374.1.tsv",
+  "submissionSha256": "190343239a0d27fc88f8abf0c1c54140e80c09350ca51785fe0c7f148578f864",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "94c06808f591d96f90cb245914f8c1ae793d8770a12dc9ac7de9b591c82e2313",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:07:31+00:00",
+  "sampleKeys": [
+    "A-0374.03",
+    "A-0374.24"
+  ],
+  "disposition": "Wrong example A-0374.24. 没入 has its own confiscate sense. Use a clearly bounded classical legal verb, such as 沒其家產入官, and review example and reading for the submerged use.",
+  "status": "reject"
+}

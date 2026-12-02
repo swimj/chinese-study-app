@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0454",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4ce051dc9b52744424c5ac576f1396385dd3ed628a89261e5cd07463864e4d3f",
+  "submission": "shards/catalog/v1/submissions/east/A-0454.1.tsv",
+  "submissionSha256": "603edb413f83cbe8c80fc635ca21efcd328bccb360fba09c39b1eabeea2162e4",
+  "agent": "east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "77e8e674f73df3e064b969f0386c6e6cda39c1ac524c932a240b2c01bff69697",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:29+00:00",
+  "sampleKeys": [
+    "A-0454.21",
+    "A-0454.25"
+  ],
+  "disposition": "Sampled keys A-0454.21 and A-0454.25. 调度 diàodù passes as a verb, an abstract noun for dispatching and a person noun for dispatcher, each with a fitting example. 偷 tōu passes as 'steal', 'do secretly' (偷溜) and 'snatch a brief break' (偷了个空), with readings, glosses and examples all correct.",
+  "status": "accept"
+}

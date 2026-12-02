@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0420",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "988188759f9cf51edcbe3ca8e1829e1ad5d7bc47459203c7f6fa691df138d3b8",
+  "submission": "shards/catalog/v1/submissions/two/A-0420.1.tsv",
+  "submissionSha256": "32314758f8f2c44b2c217cfbb4fd299a7895279d55c45d96f42b9e4cc3442445",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "326a9882ed66290d29ee5979270cafdbc4d3f22bb93e99d1b4b00c8b1383242b",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:22+00:00",
+  "sampleKeys": [
+    "A-0420.27",
+    "A-0420.31"
+  ],
+  "disposition": "A-0420.27 蜡笔 is the drawing tool. A-0420.31 坏事 contrasts a bad thing as a noun and spoiling an undertaking as a phrase.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0754",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "581de95a4cc6d4fb33222ca3d25f5f60d4ab3414a220108e6a052892e31ed24d",
+  "submission": "shards/catalog/v1/submissions/identity/A-0754.1.tsv",
+  "submissionSha256": "d422f5c2192ae5f1e4ddb68c164b35bd92b67b75ccea8b5fd3bd77582fddc5c8",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "754df66d4d0a17c74a5f42389a7efedc662203b46c8229ae2fbe34a052cef4de",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0754.21",
+    "A-0754.13"
+  ],
+  "disposition": "A-0754.21 gives a direct flowing-lava example. A-0754.13 separates propping, opening out, enduring, poling a boat and being uncomfortably full.",
+  "status": "accept"
+}

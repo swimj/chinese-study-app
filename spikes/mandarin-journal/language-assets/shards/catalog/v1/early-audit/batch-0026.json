@@ -1,0 +1,126 @@
+{
+  "batch": "batch-0026",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:36+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "c45b86896d30a37107f9d57858ade9944697ce8d60aca34378543135dbbfb813",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "节奏",
+      "key": "G17f2fd2d1208a4a1dcc15652",
+      "disposition": "kept"
+    },
+    {
+      "form": "誇張",
+      "key": "G17fbe4aa87853f559112da00",
+      "disposition": "kept"
+    },
+    {
+      "form": "集",
+      "key": "G192487f2cdda331fd4c9d925",
+      "disposition": "kept"
+    },
+    {
+      "form": "家常菜",
+      "key": "G19abeee8671974a6e4f0e5a4",
+      "disposition": "kept"
+    },
+    {
+      "form": "串門",
+      "key": "G19ecfddb2c957c1e7ed62b00",
+      "disposition": "kept"
+    },
+    {
+      "form": "高貴",
+      "key": "G1a5deb9039eb761ff8cc2d2d",
+      "disposition": "kept"
+    },
+    {
+      "form": "皮裤",
+      "key": "G1a767997b0d6d67cd05ce6e1",
+      "disposition": "kept"
+    },
+    {
+      "form": "读物",
+      "key": "G1aca90175a09353d074e5f28",
+      "disposition": "kept"
+    },
+    {
+      "form": "下個",
+      "key": "G1b7bac2064660cc96ab16294",
+      "disposition": "kept"
+    },
+    {
+      "form": "發表",
+      "key": "G1b80f6bc4a80112b17c1d720",
+      "disposition": "kept"
+    },
+    {
+      "form": "食堂",
+      "key": "G1ba1643ccd84ba376487a8a5",
+      "disposition": "kept"
+    },
+    {
+      "form": "常用",
+      "key": "G1ba928b33c2b6846970a602b",
+      "disposition": "kept"
+    },
+    {
+      "form": "乱动",
+      "key": "G1bede800a32b70e2036e1b38",
+      "disposition": "kept"
+    },
+    {
+      "form": "晃動",
+      "key": "G1c8393d758f0d883cdb7f5db",
+      "disposition": "kept"
+    },
+    {
+      "form": "文静",
+      "key": "G1cabaabb4a530b281d7a7900",
+      "disposition": "kept"
+    },
+    {
+      "form": "異議",
+      "key": "G1cad18ab72dcf11f089bc4fc",
+      "disposition": "kept"
+    },
+    {
+      "form": "静音",
+      "key": "G1d1ff098609d8bfeb2e39fb5",
+      "disposition": "kept"
+    },
+    {
+      "form": "不知所措",
+      "key": "G1d88bb54c319ac398167807a",
+      "disposition": "kept"
+    },
+    {
+      "form": "眨眼睛",
+      "key": "G1dabdb4f9c1ece55edaa95f1",
+      "disposition": "kept"
+    },
+    {
+      "form": "学生证",
+      "key": "G1dad962789d6946a3b68cf1f",
+      "disposition": "kept"
+    },
+    {
+      "form": "沙漠",
+      "key": "G1df7d44ca978e43b1b8759d9",
+      "disposition": "kept"
+    },
+    {
+      "form": "太平",
+      "key": "G1e790b85d1d58f0d406cf1f7",
+      "disposition": "kept"
+    },
+    {
+      "form": "各處",
+      "key": "G1ed4e6f984c0aa095d416e90",
+      "disposition": "kept"
+    }
+  ]
+}

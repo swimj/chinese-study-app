@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0643",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d10607aea5beae9e58308d2e8ebc12ad6564f9a8354d763074fca772d0c117f4",
+  "submission": "shards/catalog/v1/submissions/three/A-0643.1.tsv",
+  "submissionSha256": "329de69689175f169c74805401a0f01423fd44ad1127831e8a49895a434c1b00",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "942f3b73bfaba4b650000756c5f59fb1dcac26c47c4ad5f8b801f1b8f8c8e57f",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:53:03+00:00",
+  "sampleKeys": [
+    "A-0643.29",
+    "A-0643.07"
+  ],
+  "disposition": "Reviewed the hash sample and high-risk sample against the complete readings, examples, glosses and holds.",
+  "status": "accept"
+}

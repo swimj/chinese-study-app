@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0174",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "fe58db391d2da82c3a7fa0725b1c63ba079a5ebd5b439ba96b46fd3008f53a33",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0174.1.tsv",
+  "submissionSha256": "700832db007454343db3e4eb0f72c5007fc7ceba1fc375aa3070e17ea00004e1",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "392f0ce6a3b349964f8ef980553c903ff8afeb20b6c9ab27b2548b781b175e12",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:17:20+00:00",
+  "sampleKeys": [
+    "A-0174.01",
+    "A-0174.22"
+  ],
+  "disposition": "A-0174.01 example: 被這場面看呆 wrongly makes the scene the watcher in the passive construction. Use an agent-appropriate active or causative frame. A-0174.22 sense: add the common transitive use make level with an independently bounded example, as in using a tool to level a base, separate from being flat already.",
+  "status": "reject"
+}

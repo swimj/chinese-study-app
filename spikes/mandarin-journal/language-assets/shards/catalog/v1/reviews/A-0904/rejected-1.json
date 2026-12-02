@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0904",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "35362f7d918f94472b3d7f47412451468c3a844e015b7efaca1033192dde94a5",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0904.1.tsv",
+  "submissionSha256": "c033003b82b32619aa2239eadc4f600eb376dc89ec99f69d13fac9f34f4946f0",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "2333803549bbb7920920433926574886a11b5299ef7fb65a39ad5cce2dc1db5d",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:01:06+00:00",
+  "sampleKeys": [
+    "A-0904.01",
+    "A-0904.12"
+  ],
+  "disposition": "Wrong example A-0904.12. The resultative 摊上 is split in the last example. Demonstrate 摊 with an intervening complement or free construction. 殺害 passes.",
+  "status": "reject"
+}

@@ -1,0 +1,91 @@
+{
+  "batch": "batch-0059",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:52+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "6a88bc0cbb3ade7ebfb6a8bf38e632d334d19e80599ea3ef162f5e4881bf1218",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "份兒飯",
+      "key": "G06e26f1600bdcdfa3a0f4951",
+      "disposition": "kept"
+    },
+    {
+      "form": "剂量",
+      "key": "G06e356455a90549e044cca9d",
+      "disposition": "kept"
+    },
+    {
+      "form": "鱼",
+      "key": "G06e4ea6a80615443bdd856cd",
+      "disposition": "kept"
+    },
+    {
+      "form": "跨国",
+      "key": "G06e660d8ab90e0976a81b5aa",
+      "disposition": "kept"
+    },
+    {
+      "form": "到点",
+      "key": "G06e7a85957946a36ea676df7",
+      "disposition": "kept"
+    },
+    {
+      "form": "岸邊",
+      "key": "G06ea5973ec7bd0ce91fbc7d5",
+      "disposition": "kept"
+    },
+    {
+      "form": "洗手间",
+      "key": "G06fea7fde58b57358819eb51",
+      "disposition": "kept"
+    },
+    {
+      "form": "欲望",
+      "key": "G070822b00bc6aa9495f0f62d",
+      "disposition": "kept"
+    },
+    {
+      "form": "一道",
+      "key": "G0710c3535b1b90e570d4ff6c",
+      "disposition": "kept"
+    },
+    {
+      "form": "中學生",
+      "key": "G0730b8047a7506d10cece41f",
+      "disposition": "kept"
+    },
+    {
+      "form": "知識青年",
+      "key": "G074026e6eafccd3a4bca071d",
+      "disposition": "kept"
+    },
+    {
+      "form": "缘故",
+      "key": "G074a2d79b43882a315e08c4a",
+      "disposition": "kept"
+    },
+    {
+      "form": "四強賽",
+      "key": "G07532774395f0606ee5620c1",
+      "disposition": "kept"
+    },
+    {
+      "form": "纯正",
+      "key": "G07534f195c279315a3b3fb3b",
+      "disposition": "kept"
+    },
+    {
+      "form": "五花肉",
+      "key": "G075c452f292384b1b204d2c9",
+      "disposition": "kept"
+    },
+    {
+      "form": "跑遍",
+      "key": "G075e0347980247c47b06211d",
+      "disposition": "kept"
+    }
+  ]
+}

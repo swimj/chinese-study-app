@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0102",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cd1b79ca329d0cdd040be789bb7d9597137348211af319ce5fac15301ae97397",
+  "submission": "shards/catalog/v1/submissions/one/A-0102.2.tsv",
+  "submissionSha256": "af70f527d6ef9f07c1523ad18c5cbb86e4878a357938ee570a9efa07c30e4f68",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6f3f59dc05b1c0a4dbe1cee0da557631bcb7587e06c9fc1a40ccdc89312a1667",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:36:59+00:00",
+  "sampleKeys": [
+    "A-0102.20",
+    "A-0102.27",
+    "A-0102.06",
+    "A-0102.04"
+  ],
+  "disposition": "The supported intransitive 激动 retains both spellings, with the transitive claim explicitly held. The updated 体 example establishes script as a noun and the other samples fit.",
+  "status": "accept"
+}

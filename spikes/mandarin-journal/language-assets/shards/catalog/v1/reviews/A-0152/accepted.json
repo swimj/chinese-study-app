@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0152",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1963445377d741a54d891dfaf115eeb07260ce26c78dcebab6fe9aba85c951e1",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0152.1.tsv",
+  "submissionSha256": "2d48b0d2197608cbb79556b50202b445c637b098d00903a01d90fa537e2623f7",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "133f776d7e2402a07e8629fd094e11a1646df9f25c0df24254d1e0e804348c43",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:15+00:00",
+  "sampleKeys": [
+    "A-0152.14",
+    "A-0152.05"
+  ],
+  "disposition": "A-0152.14 distinguishes a sporting weight class from a lightweight technical product. A-0152.05 distinguishes artistic creation as an activity from a creative work as a result, in both scripts.",
+  "status": "accept"
+}

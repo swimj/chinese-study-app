@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0234",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5035f9bde06c43f81434da27bb447463da5b7555295bc4f656b325cd1a80da92",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0234.1.tsv",
+  "submissionSha256": "28cfbbc3c97c7bb2e6870d95c31ee2dc56634b7e040aa3eda031a6e9cc0adc0c",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bd6ff1fd8edfb3561f95df064d907a3f9269abf1928c94513e0516a8729bc832",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:20:55+00:00",
+  "sampleKeys": [
+    "A-0234.12",
+    "A-0234.07"
+  ],
+  "disposition": "Reviewed A-0234.12 默许 and A-0234.07 個別/个别. 默许 mòxǔ, 'tacitly allow', is correct, and the example shows tacit permission. 個別 gèbié has two valid, distinct senses. 'Individual / one at a time' is shown by 個別面談. 'A few exceptional instances' is shown by 個別委員反對. Both examples bound the target correctly, and the forms cover both scripts. No prior failures.",
+  "status": "accept"
+}

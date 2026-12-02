@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0890",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b1b9f7e771e594de2bb006aa6c648ac04ad802f5018ea1df646fca90a91a2aaa",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0890.2.tsv",
+  "submissionSha256": "164b7bb6b706a2b60b5305ab0d17ca738c88e3f5f2f20f5725d01fc697afcaff",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f73477e8af1adb050b59557a36641a3f94740e9206ab4b747483a02886f998dc",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:25:28+00:00",
+  "sampleKeys": [
+    "A-0890.14",
+    "A-0890.27",
+    "A-0890.26"
+  ],
+  "disposition": "The rousing verb now has an independent literary context. The five background uses and the whaling label and boundary pass.",
+  "status": "accept"
+}

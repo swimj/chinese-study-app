@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0683",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "6b03519e95fed3b391d096d550ff1d78ede2d90ccccb5110b4d2be9bdab14627",
+  "submission": "shards/catalog/v1/submissions/three/A-0683.2.tsv",
+  "submissionSha256": "47e69ac8aac4ff68ae942794f30d40ae26025d0b2dc17b250ee9502f8af9f7c7",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7a5e32594209c8f15ae222c69b919811f2d5bd49f9f0011f3d44e057a3c93907",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:22:11+00:00",
+  "sampleKeys": [
+    "A-0683.28",
+    "A-0683.21",
+    "A-0683.29"
+  ],
+  "disposition": "The colloquial read niǎo for ignoring someone and the dismissive diǎo compound modifier now have distinct examples. Checked fresh and previously failed keys.",
+  "status": "accept"
+}

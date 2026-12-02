@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0821",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2a077ee423dd14864cf5c89f8cecd425d679ea8ccea62a303f869d267c9f606a",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0821.2.tsv",
+  "submissionSha256": "433bf7f978d8cde80968460ea6eaf5395cacee52beb95280de70f4740eace45c",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b02ee5cdcc4abb9aed88fc17ad08ff60e41310b37cbd9bdf20e5ce60b4af6b6d",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:15:33+00:00",
+  "sampleKeys": [
+    "A-0821.16",
+    "A-0821.02",
+    "A-0821.20"
+  ],
+  "disposition": "The temporal conjunction and the reach or extend verb now have separate literary examples. The catch, arrest, opportunity and disconnection examples also pass.",
+  "status": "accept"
+}

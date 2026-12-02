@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0622",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8ce44e610a9ffe2060683e594db980b573c96c6494fb6043d6508fd4f7719068",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0622.1.tsv",
+  "submissionSha256": "41a0c37ece2e0c730886d4fe4361e5673c4f0f49588d8c5a31d4328da0e368ec",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0bd46877a179b3db42a9dbdb2b7ec64ba9a723392bd591a5742abc08b820b707",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:03:16+00:00",
+  "sampleKeys": [
+    "A-0622.12",
+    "A-0622.01"
+  ],
+  "disposition": "A-0622.01 separates the colloquial sentence particle bei from literary Buddhist chant bài. A-0622.12 demonstrates a standalone cloth in a literary context.",
+  "status": "accept"
+}

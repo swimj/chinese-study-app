@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0900",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1a532e0eb166d304ed48b2574bc628a4c4571b957896b21750a30fee06808390",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0900.1.tsv",
+  "submissionSha256": "8af89f919051da4b8cd40cd3f5c1e6c3422db35d6ed785341c31cff52f965a78",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "58d8d1d27ccf30b49dcef931ad903d4833e2a4f2d4a0326d85c8cae05a50e475",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:19+00:00",
+  "sampleKeys": [
+    "A-0900.32",
+    "A-0900.03"
+  ],
+  "disposition": "記掛 indicates lingering concern. 遠 has spatial distance, an intensifier of comparative degree, and the literary yùan-type avoidance frame with citation yuàn.",
+  "status": "accept"
+}

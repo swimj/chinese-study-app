@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0233",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2676ec45a25c08d9193802d23ea00b2f7b499436241f0de8f022f52077d02d12",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0233.2.tsv",
+  "submissionSha256": "d690b6c6c73e76dccdf54e1246f236c9b1c5b4d4a67703331a453e125e27cf37",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "55df5f9586a23888d519bb5ac85461b0929fb05667cec1f54be5c5a26c9fd570",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:24+00:00",
+  "sampleKeys": [
+    "A-0233.17",
+    "A-0233.22",
+    "A-0233.06"
+  ],
+  "disposition": "A-0233.17 reading: the new hold says sè occurs only in bound compounds, but the literary predicate can stand independently in a sentence such as 一夕暴雨，渠塞而水溢. Demonstrate this formal reading or narrow the hold to a documented uncertainty. The sài frontier example is now adequate.",
+  "status": "reject"
+}

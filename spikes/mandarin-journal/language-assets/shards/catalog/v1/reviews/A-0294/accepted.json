@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0294",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "49ea305014716f4f5f61e8b1466bc62386ea6e792c84fdbfde43c157ebe3eaf2",
+  "submission": "shards/catalog/v1/submissions/two/A-0294.1.tsv",
+  "submissionSha256": "fc046fbbb0899797a7d5d3f1f6d75ae99a3dd98d0724206f664c1c27248b1e19",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ee469b2780671a073bc41de5292a43178ae80c8a018d4629887521e5897693be",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:08:13+00:00",
+  "sampleKeys": [
+    "A-0294.18",
+    "A-0294.14"
+  ],
+  "disposition": "A-0294.18 has citation quèlì and an apt goal-setting frame. A-0294.14 losing an object, throwing, leaving a group, and losing points are clearly illustrated; 下 is a directional complement in the leaving use.",
+  "status": "accept"
+}

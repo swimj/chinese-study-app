@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0271",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b6358fb2a7d1ebacd1873c4c6b5caf0ba58cc85f319dd636c5645fa17e8d60ee",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0271.1.tsv",
+  "submissionSha256": "5564a9a960ce4a324ae326a54b806a53cb1a5b6b21bfa10fda34f2fccc66338c",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e0b820e4c69035bcea8679ed46cf12caac9ef51e8cba7581147ba5e7f16812da",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:48+00:00",
+  "sampleKeys": [
+    "A-0271.04",
+    "A-0271.26"
+  ],
+  "disposition": "Checked 岁数 (A-0271.04) and 來/来 (A-0271.26), and both pass. 岁数 suìshu \"age\" is correct and its example is natural. Every 來 sense is a distinct reading with a matching example: motion, arrival or event, provide, take one's turn, the \"come now\" prompt, purposive 來, directional 拿來, 這三年來, 十來個, 一來…二來, 想來想去 and literary 來歲. The whole-expression holds (來著, 來世) are properly kept out of the entries.",
+  "status": "accept"
+}

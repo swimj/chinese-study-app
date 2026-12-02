@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0799",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "921c92a9d02f7321d7e00ab5f077ca8d9275f2d328f89806980ac8828bb484ba",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0799.1.tsv",
+  "submissionSha256": "4c015c4755c80ae40d9491d7452c174290bc727ff93ea3fc9eaf9825e8ca4b25",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "459570921412e3c3cf303350a010bf3c9c0781a43a84edabd7ed3fcee4654d06",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:10:40+00:00",
+  "sampleKeys": [
+    "A-0799.29",
+    "A-0799.10"
+  ],
+  "disposition": "A-0799.10 separates yīng obligation and surname from yìng answering, making a promise, acting at a request and formal correspondence. A-0799.29 clearly denotes the thigh.",
+  "status": "accept"
+}

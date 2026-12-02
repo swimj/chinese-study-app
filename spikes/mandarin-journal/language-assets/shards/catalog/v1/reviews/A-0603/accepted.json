@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0603",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e66d39d4c6a51d92fc2a20721ddeca8ecc7463ec940abf59d5a91ffb46d03d2b",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0603.2.tsv",
+  "submissionSha256": "76f3cc97aec681e033e9cca9ead48ea4b2e40c5c7f0b34accdccee85945030f7",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bb65c1735d8f3fd313186ac6b61300158cec396316d74f97c6ec27795001d152",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:00:18+00:00",
+  "sampleKeys": [
+    "A-0603.32",
+    "A-0603.06",
+    "A-0603.27"
+  ],
+  "disposition": "号 now independently names both a mark and a bugle. Number, date, class, title, pulse taking and the distinct háo reading have usable contexts; 闯过 and 土鱉 also pass.",
+  "status": "accept"
+}

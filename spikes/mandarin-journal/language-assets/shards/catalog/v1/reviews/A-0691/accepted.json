@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0691",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0dbabac26f1a4090c6bc74b8f76383f12cd979890b20a6659fa526b3070ebc0a",
+  "submission": "shards/catalog/v1/submissions/three/A-0691.2.tsv",
+  "submissionSha256": "8b59d6c5cdb57d91c04eba71f073e615625439da15565dd81ac8eb47414e280f",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4330765913ede41bbb894eb59224c0ace8a7c6fea339c6cb31f501830ce5d4ae",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:48+00:00",
+  "sampleKeys": [
+    "A-0691.06",
+    "A-0691.12",
+    "A-0691.08"
+  ],
+  "disposition": "A-0691.06 establishes independently bounded shavings, with 不屑 held; A-0691.12 supports liquid washing, photo printing, shuffling, erasure, laundering, and baptism with separately bounded examples; A-0691.08 distinguishes exercise, topic, title, inscription, and titling.",
+  "status": "accept"
+}

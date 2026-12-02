@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0489",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b81c4381b07003aae4c871f8bb9f32367df8c7baff48615c5303683cd7106bff",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0489.2.tsv",
+  "submissionSha256": "e028763225d3058106a8243b752ccb35a6f0945d2e7fe0984eb2a31f6ff881bb",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "69ebe9a0fd253fc75a9ebfe735e8bb0e91ce9711067580ccc77212b261883ba3",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:00:18+00:00",
+  "sampleKeys": [
+    "A-0489.06",
+    "A-0489.17",
+    "A-0489.16"
+  ],
+  "disposition": "解體 distinguishes physical disintegration from organizational dissolution; 叉 now delimits crossing and spreading and holds the unsupported pronunciations. The 怎么得了 example still works.",
+  "status": "accept"
+}

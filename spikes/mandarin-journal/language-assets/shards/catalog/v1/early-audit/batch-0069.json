@@ -1,0 +1,81 @@
+{
+  "batch": "batch-0069",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:06+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "8471932375274e4b6ed7ef91f484cdd440fe9676a6c0137cfcbb86ad59eb11cc",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "热爱",
+      "key": "G0ad4207b7b0e7d42c17f2331",
+      "disposition": "kept"
+    },
+    {
+      "form": "小米",
+      "key": "G0ad608e9bc91e6608aa276a5",
+      "disposition": "kept"
+    },
+    {
+      "form": "銳評",
+      "key": "G0ae44a6000ebec054ad799d9",
+      "disposition": "kept"
+    },
+    {
+      "form": "多多",
+      "key": "G0ae891007cabc4d31ba683ef",
+      "disposition": "kept"
+    },
+    {
+      "form": "大姐",
+      "key": "G0af5f84bc50f5e48c8400ee4",
+      "disposition": "kept"
+    },
+    {
+      "form": "麻",
+      "key": "G0af9e238880eee085e46874b",
+      "disposition": "kept"
+    },
+    {
+      "form": "讨教",
+      "key": "G0b09594bb3ad9ef564b4a9f1",
+      "disposition": "kept"
+    },
+    {
+      "form": "經不起",
+      "key": "G0b0d48b6442dff024f8f67bf",
+      "disposition": "kept"
+    },
+    {
+      "form": "勝利",
+      "key": "G0b0e7b73b39de0570200b333",
+      "disposition": "kept"
+    },
+    {
+      "form": "露面",
+      "key": "G0b1036c00a12aa410a3e61d3",
+      "disposition": "kept"
+    },
+    {
+      "form": "混淆",
+      "key": "G0b126bcf2e01bfe26b9655e6",
+      "disposition": "kept"
+    },
+    {
+      "form": "后妈",
+      "key": "G0b26413ee97f658f6973dea0",
+      "disposition": "kept"
+    },
+    {
+      "form": "旅程",
+      "key": "G0b276669b5ede337c67af9a8",
+      "disposition": "kept"
+    },
+    {
+      "form": "得勝",
+      "key": "G0b29ad646e0e466cac515036",
+      "disposition": "kept"
+    }
+  ]
+}

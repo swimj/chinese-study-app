@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0627",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "311110319dbdeebea07e880616c2561b818cabd711ecbeecd198739ad6c468f6",
+  "submission": "shards/catalog/v1/submissions/three/A-0627.2.tsv",
+  "submissionSha256": "7bbb9938d3508d95c1791f777fa14c89125ce3f10bf38357a5b9de8bc9c92fa8",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "04b7178fca36af26dabf4b8942e6c6907ba8b59f0ce0160d25539ebaa8ab63a8",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0627.21",
+    "A-0627.25",
+    "A-0627.06"
+  ],
+  "disposition": "無能 now has both a predicate and an unambiguous nominal example. 媒體 and the contrasting grammatical uses of 而 fit.",
+  "status": "accept"
+}

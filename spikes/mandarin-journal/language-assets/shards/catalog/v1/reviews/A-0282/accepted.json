@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0282",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c7d5142d94c2f444e5cdbf4a150bfb9ac8df515595bee3e62b87908660739a26",
+  "submission": "shards/catalog/v1/submissions/two/A-0282.1.tsv",
+  "submissionSha256": "13e72c0a11f136756ac58a71d4cba25810bd40f35f4a25fa00b020e098e565a7",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "448c1fe3f0da1a5196b465e8d9ab2489bdda5c7f7c92c1f9b5bbe4c447cee702",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:13+00:00",
+  "sampleKeys": [
+    "A-0282.20",
+    "A-0282.12"
+  ],
+  "disposition": "A-0282.20 腦筋 shows mental effort and a customary way of thinking. A-0282.12 扒 shows distinct bā gripping or stripping uses and pá raking, theft and braising, with adequate contexts.",
+  "status": "accept"
+}

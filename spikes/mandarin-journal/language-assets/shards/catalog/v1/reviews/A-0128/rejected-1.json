@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0128",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "14180d023e0638db9a793969a8025beba202df2f80ed4d837c38f66499461c18",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0128.1.tsv",
+  "submissionSha256": "45e1fa9499d8e3c653ef752f19188d3183d2464ac8df7b5cef4971672bc7f157",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5c608c9f1897bdff8640f876ba0ded30432c8ba5dbbd3805e1e255a3364cafa4",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:13:35+00:00",
+  "sampleKeys": [
+    "A-0128.23",
+    "A-0128.27"
+  ],
+  "disposition": "A-0128.27 sense / lexical owner: keep the indefinite amount. The clock reading is the productive numeral + 點 construction, as in two or three o’clock, with no distinct contribution owned by this whole spelling. Hold that transparent use.",
+  "status": "reject"
+}

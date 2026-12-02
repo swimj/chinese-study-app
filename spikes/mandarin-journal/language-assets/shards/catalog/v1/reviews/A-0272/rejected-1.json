@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0272",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9550360d2de9198b1e42d5bc8e7909e70ace9f815d8f4f706df4d873e57b446a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0272.1.tsv",
+  "submissionSha256": "ba0720058f7a887f5c16c9cca14d0be6d4941e8e1cdc0dc61a3974198a699d62",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b3d6a8a06f6bfa90d6cea7e99f381fe6f0547b4772c6efde141814a92ef12f86",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:22:57+00:00",
+  "sampleKeys": [
+    "A-0272.18",
+    "A-0272.29"
+  ],
+  "disposition": "A-0272.29 sense / lexical boundary: add the ordinary shade use, e.g. 兩人躲在樹陰下 in a productive shadow construction or noon light moving from 陽 to 陰 at the eaves. To demonstrate the cosmological noun independently, use 此卦上三爻皆為【阴】 rather than mark inside 阴阳.",
+  "status": "reject"
+}

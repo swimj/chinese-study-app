@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0110",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c4084ac571d50531c37fb95831ca1d7c47b3bc55c54c8429c202631fe22470ca",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0110.2.tsv",
+  "submissionSha256": "6d3afa21910304622010d67269264d089a8343520684faa7449861cd665aeda3",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6a0472a18bbffef2fd75b44d7e7cfb8576c126fb10f8eba97a83535b91d17fbe",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:15+00:00",
+  "sampleKeys": [
+    "A-0110.27",
+    "A-0110.18",
+    "A-0110.13",
+    "A-0110.21"
+  ],
+  "disposition": "A-0110.18 sense / lexical owner: liǎo can be the verb finish or be settled independently in 此事未【了】，我不能走 or 這樁官司恐怕幾年也【了】不了. Keep it distinct from the possibility complement. The prior 為人 hold adequately resolves the open preposition phrase.",
+  "status": "reject"
+}

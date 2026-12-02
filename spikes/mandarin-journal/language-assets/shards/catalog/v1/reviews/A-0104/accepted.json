@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0104",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9ce5cf6776a9d83546727ebbf9e96115ac4a3db731e9c67a820350cd5065779a",
+  "submission": "shards/catalog/v1/submissions/one/A-0104.1.tsv",
+  "submissionSha256": "2c8edbb9f8f94bf4b4fc818ecef25e181b084369a5c7f309b04877bef8892d99",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d7769d6d4029f349c56fe7fff49afc49ece3e5f32a2fb9b3d5ad338c720e0f09",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:34:40+00:00",
+  "sampleKeys": [
+    "A-0104.07",
+    "A-0104.12"
+  ],
+  "disposition": "The cooled cake supports 冷卻. The uses of 溜 show motion, fluency, cooking, a row and walking an animal with appropriate readings and cues.",
+  "status": "accept"
+}

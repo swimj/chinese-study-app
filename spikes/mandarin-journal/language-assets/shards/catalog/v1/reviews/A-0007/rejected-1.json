@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0007",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "133d97ce44fa3a90afea842ade1ea3a9a8443c52006bf1442c4983ab894b8ac6",
+  "submission": "shards/catalog/v1/submissions/one/A-0007.1.tsv",
+  "submissionSha256": "73e9e6df18d398eaae1d01b782cf685bc153a3318cbf65e13beead45ec2cb7e5",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8510239ac0a6ce6f63dc7201f6b16c02d271633710e11eb1dd8fa30a102fce30",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0007.05",
+    "A-0007.06"
+  ],
+  "disposition": "Wrong lexical owner A-0007.06. 發飾/发饰 is a whole word. Supply an independent nominal use of 饰 or omit that card.",
+  "status": "reject"
+}

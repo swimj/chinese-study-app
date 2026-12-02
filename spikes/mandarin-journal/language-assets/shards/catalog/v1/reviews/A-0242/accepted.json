@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0242",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f303e52fcad9f1eef36f9a0d6c3e64ff3f32ea4d1fbc45d0e07446e17299f984",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0242.2.tsv",
+  "submissionSha256": "f576a7c9ac5ee4ae4d9086b63b5c384e943c533918782f1fb8eb76230fc8e200",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c681f02130a58f94a028cb7a677794fdca915d07d76fceac9ef1050ff4e85528",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:29+00:00",
+  "sampleKeys": [
+    "A-0242.12",
+    "A-0242.22",
+    "A-0242.02",
+    "A-0242.14"
+  ],
+  "disposition": "Sampled keys A-0242.12, A-0242.22, A-0242.02 and A-0242.14. 指挥 zhǐhuī verb and noun (conductor/commander) are both illustrated correctly. 还好 háihǎo 'not bad' and 'fortunately' are distinct and well exemplified. 藉著 jièzhe keeps only the 藉著/藉着 forms and does not include 借, so the prior 藉/借 failure is resolved. 練習 liànxí verb and noun (做完這幾道練習) pass with forms 練習/练习.",
+  "status": "accept"
+}

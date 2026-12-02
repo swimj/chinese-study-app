@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0199",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d03ada855c0750b1f60f852c902b8f502e00210530b9ed77a747eec822856a70",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0199.1.tsv",
+  "submissionSha256": "9d8a58842333283abda8b130aaa0a1e37a733806900ce70012342c2610beaa2c",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e15a573efb240e3b9588e86cc08a71bc7b09acfda1fdddb2410292a521cc6d91",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0199.18",
+    "A-0199.02"
+  ],
+  "disposition": "A-0199.18 script-or-alias and reading: 上传 is shàngchuán and cannot share shàngzài with 上载. Remove it as a pronunciation-preserving alias. A-0199.02 example: the wàn claim needs a vine outside a lexical compound such as 瓜蔓, and the literary màn claim needs an appropriate spreading plant example. The article example recites 不蔓不枝 in a figurative context.",
+  "status": "reject"
+}

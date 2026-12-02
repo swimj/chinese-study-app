@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0441",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c1bad2381e05192180992bc80baa116495864412bab9b1f818504f92adcaa555",
+  "submission": "shards/catalog/v1/submissions/west/A-0441.1.tsv",
+  "submissionSha256": "eac97f121814219efdcc75fd143a6657661d0472b9b50ec37ac2f9cc631cdded",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1a5b04f020b86062c0bfe57149408795a6988b2ffc67736783100a767d0f86d2",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0441.27",
+    "A-0441.16"
+  ],
+  "disposition": "A-0441.27 distinguishes a young woman and the familiar daughter reference. A-0441.16 distinguishes getting up, upward complement, onset, drafting or naming, building, removal, a starting point and the incident classifier.",
+  "status": "accept"
+}

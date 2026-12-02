@@ -1,0 +1,28 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0576",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c7a8088892b44da65a2f0989cc68d927ee5dfe704a8a9748ce2ad985702ac20a",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0576.3.tsv",
+  "submissionSha256": "e6f34b7b821b9cf94df43bbdce7c99ca5f85273798f8ea9870403a9ab90f32d5",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "75ed28c01adfa323ff5a45ccd0bba36c5429becd62d64824645c472ef46554c4",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:53+00:00",
+  "sampleKeys": [
+    "A-0576.03",
+    "A-0576.28",
+    "A-0576.27",
+    "A-0576.26",
+    "A-0576.10"
+  ],
+  "disposition": "機 now independently denotes a machine, alongside an aircraft, favorable opportunity and literary hidden clue or strategy. The original failure keys are addressed, and 心底, 博士生, 老東西 and both registers of 斯文 remain usable.",
+  "status": "accept"
+}

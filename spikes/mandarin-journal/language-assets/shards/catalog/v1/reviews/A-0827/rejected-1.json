@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0827",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9022236b25fd7af5dd281c93c9bc880893807947bf01295cdc0a49d3315621ea",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0827.1.tsv",
+  "submissionSha256": "8dc51d32ef94783c916c38a7593ec68304d1e13737d2cd922872d8a2b9b6f3e5",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a88417cb3b67a005c92c966da703afd9989157e97eb02f5b9ab583d78a8b2dfc",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:15:33+00:00",
+  "sampleKeys": [
+    "A-0827.05",
+    "A-0827.01"
+  ],
+  "disposition": "A-0827.01 gloss or scope error: 磨得太粗 describes texture or grind size again and gives no example of a separate unrefined food sense. Merge it into the texture card or demonstrate a separately lexical level of refinement.",
+  "status": "reject"
+}

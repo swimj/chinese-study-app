@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0295",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9ff7d7eeeb7c4467768dd84034d61be83a7699e25ef080c3c84e863848eec5f6",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0295.1.tsv",
+  "submissionSha256": "864419c927b53e29cddeef74fb17bf877a8e6faba7f0fa1425d42ba62b2f0b77",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f478987c4753af0df87aa512e2d8d16206208bda9e8dc002f9ca309173c10711",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:25:22+00:00",
+  "sampleKeys": [
+    "A-0295.01",
+    "A-0295.32"
+  ],
+  "disposition": "Reviewed A-0295.01 (置身) and A-0295.32 (散發/散发). 置身 zhìshēn: the reading is correct, the gloss \"place oneself in; be situated in\" fits, and 置身于花海之中 is a standard use with a clear boundary. 散發 sànfā: both senses are correct and distinct. The first, emit a smell or heat, takes the reading sànfā and is shown by 散發著茉莉香. The second, distribute or hand out, is shown by 散發宣傳單. Both readings are sànfā, so the split is a legitimate semantic one. The forms 散發/散发 are correct for both senses. No prior failed keys to check.",
+  "status": "accept"
+}

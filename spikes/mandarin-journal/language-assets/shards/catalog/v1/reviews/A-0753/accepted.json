@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0753",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "19e1ff2abf80a9936dab0a27b52b9318c36830c35a1f5f57f14126b500bb6c22",
+  "submission": "shards/catalog/v1/submissions/identity/A-0753.1.tsv",
+  "submissionSha256": "392e80e2a6cce27b632a148c53041e7a0047b5ef032bd856d5e94cb79ee71612",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "55bb126ad9837f97027cd97db05f2f9dbdd481c606f374dd4e931d969e205155",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:31+00:00",
+  "sampleKeys": [
+    "A-0753.02",
+    "A-0753.08"
+  ],
+  "disposition": "A-0753.02 gives direct involvement in a matter. A-0753.08 demonstrates repeated tumbling, billowing and figurative emotional churning.",
+  "status": "accept"
+}

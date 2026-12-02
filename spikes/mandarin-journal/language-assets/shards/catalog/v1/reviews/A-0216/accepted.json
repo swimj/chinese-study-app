@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0216",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f12a636011ea8e9783f3b601384dd5858fb10856bc93c5554be5221255f5a677",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0216.1.tsv",
+  "submissionSha256": "5e130824e820486f676dee410205ec00336123943289a04bcc4a3dd562cff37b",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3a137358ed8ac7567c15f21838481c2eac8b5823f26341025daa38f4821b7ece",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:10+00:00",
+  "sampleKeys": [
+    "A-0216.31",
+    "A-0216.10"
+  ],
+  "disposition": "A-0216.31 demonstrates an inside story that a reporter uncovers. A-0216.10 uses the ordinary noun for flat feet.",
+  "status": "accept"
+}

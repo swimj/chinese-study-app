@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0211",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c427696c719b5ed91015b67029a6fec26282ab7c716b7fdc89fd500ee047bdeb",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0211.1.tsv",
+  "submissionSha256": "6f2a5a02bd945ae1670c04f97f2c4767c83942061721e0983588c2cbafa69e64",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b01305cd863082535c20037d325c61e5833c2594de28589cf14f1a3a68a73ce7",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0211.03",
+    "A-0211.23"
+  ],
+  "disposition": "A-0211.03 refers to the designed outward form. A-0211.23 distinguishes physically engulfing something from embezzlement.",
+  "status": "accept"
+}

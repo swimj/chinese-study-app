@@ -1,0 +1,111 @@
+{
+  "batch": "batch-0022",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:35+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "9cec89d8ebfa04b0adedfd8711bcf05ed41025a975b24e3343e92a548b59db03",
+  "correctionsSha256": "18192a091330e07dd08567345b000742abaea3da4e428c32efd5c459a6ebe1cf",
+  "decisions": [
+    {
+      "form": "打死",
+      "key": "G00d93ec1175eea76ce585ae7",
+      "disposition": "kept"
+    },
+    {
+      "form": "刀削面",
+      "key": "G00dbe3ebaeaad1faa106ceb3",
+      "disposition": "kept"
+    },
+    {
+      "form": "开火",
+      "key": "G017ce39d5beacab27c7835f0",
+      "disposition": "kept"
+    },
+    {
+      "form": "反反复复",
+      "key": "G0202cbad696ea181355bd136",
+      "disposition": "kept"
+    },
+    {
+      "form": "百搭",
+      "key": "G02259d8d6ada3e8c2188f46a",
+      "disposition": "kept"
+    },
+    {
+      "form": "美景",
+      "key": "G023c646acc12cc8eff8172f1",
+      "disposition": "kept"
+    },
+    {
+      "form": "从来",
+      "key": "G0245a093480e5564f5dad443",
+      "disposition": "regenerated"
+    },
+    {
+      "form": "建造",
+      "key": "G02f3c1bf1865c406d4b1149b",
+      "disposition": "kept"
+    },
+    {
+      "form": "下属",
+      "key": "G0314e357c7c87fca5423f5b9",
+      "disposition": "kept"
+    },
+    {
+      "form": "售价",
+      "key": "G04628ef9afaad1d922e03704",
+      "disposition": "kept"
+    },
+    {
+      "form": "说明",
+      "key": "G0487a86e8d539c3b7ee5d2ff",
+      "disposition": "kept"
+    },
+    {
+      "form": "出行",
+      "key": "G048d3569aea66a720ced5e14",
+      "disposition": "kept"
+    },
+    {
+      "form": "趕早",
+      "key": "G04a381793656b002554fb974",
+      "disposition": "kept"
+    },
+    {
+      "form": "验证",
+      "key": "G04b66acc041c5b25ba809149",
+      "disposition": "kept"
+    },
+    {
+      "form": "加錢",
+      "key": "G04c4b6bde3765bb9404bf710",
+      "disposition": "kept"
+    },
+    {
+      "form": "感动",
+      "key": "G04e1fdb2cd1fecf9419bdf44",
+      "disposition": "kept"
+    },
+    {
+      "form": "农业",
+      "key": "G0574c474ddbe2bcbc245d526",
+      "disposition": "kept"
+    },
+    {
+      "form": "感想",
+      "key": "G06225889a096a3a3d980342f",
+      "disposition": "kept"
+    },
+    {
+      "form": "不比",
+      "key": "G0631658b7532e0565332fb07",
+      "disposition": "kept"
+    },
+    {
+      "form": "国务院",
+      "key": "G064d3e35c98bc36f1e7f70dd",
+      "disposition": "kept"
+    }
+  ]
+}

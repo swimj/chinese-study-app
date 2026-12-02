@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0927",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e5404bb8c41956ef557f432a7bcd763ac46613159d891247a35e4ed09a17dea5",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0927.1.tsv",
+  "submissionSha256": "2ad7df6fd332c3463a4e166021ca09d59c09631f8aa946c4f2ce9c4aafd4b712",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "78d23b614fa1b594e75a4675389712a6f347d4c731d140022977d9505be09b4a",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:21:59+00:00",
+  "sampleKeys": [
+    "A-0927.30",
+    "A-0927.01"
+  ],
+  "disposition": "Peer verified 整點, 純, their readings and marked examples.",
+  "status": "accept"
+}

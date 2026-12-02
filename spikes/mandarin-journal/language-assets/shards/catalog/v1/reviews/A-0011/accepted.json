@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0011",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "7591a8920a25e00b55090eb4dd0681fae4b06324ff061e2ca3ce74f580092174",
+  "submission": "shards/catalog/v1/submissions/one/A-0011.1.tsv",
+  "submissionSha256": "c6f7e3cc5c40a4711d37ee741eae8f7e91bebe7690c38c8b47402185108c136a",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c27bffa75e659b72060dc34120758a445283332a23f8aa53af64706f14a93d70",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0011.12",
+    "A-0011.19"
+  ],
+  "disposition": "水池 denotes a pool in the courtyard. 撥 includes dialing a number, allocating funds and counting successive groups of visitors.",
+  "status": "accept"
+}

@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0894",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2e7af7724b8e8ff96a30499538debebf787225fc5c79468af892f4375c35d47c",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0894.2.tsv",
+  "submissionSha256": "3af185e413a48642eb770ffefda59e5d234b9f432348805a72cfff0565dc7eb2",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "75e519c9ea6b80160aac3ad2d1f48f152960d115b0cc19031fce4f03a95f1460",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:19+00:00",
+  "sampleKeys": [
+    "A-0894.24",
+    "A-0894.31",
+    "A-0894.04",
+    "A-0894.03"
+  ],
+  "disposition": "A-0894.31 script: 橡膠園 is traditional but the standalone target 胶 is simplified. Use 橡胶园的工人每天清早去割胶 for the rubber example. Previous 废 corrections and other examples pass.",
+  "status": "reject"
+}

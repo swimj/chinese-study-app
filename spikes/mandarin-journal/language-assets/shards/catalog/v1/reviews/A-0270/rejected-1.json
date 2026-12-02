@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0270",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "569cf51a05e24ff67d266215fd24265923ba7e44708da45fd963ab76c1058043",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0270.1.tsv",
+  "submissionSha256": "c214a495d0b96e72f36afd980971517030077ab0c799fe0cb060ccebc37a817d",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "99fa22aafe1993b6f12b1ace31061016ff3892b53ed9c5627ac54ff3d64a570a",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:43+00:00",
+  "sampleKeys": [
+    "A-0270.20",
+    "A-0270.02"
+  ],
+  "disposition": "A-0270.20 間隙 passes: jiànxì \"gap, interval\" is correct and the example fits. A-0270.02 打折, form 打折, sense 2 \"be reduced in effect\": wrong example. The sentence 這項政策執行起來大打【打折】 is ungrammatical, with a garbled duplicated 打 (\"大打打折\"). The figurative idiom is 大打折扣, so the example does not show the claimed sense. Correction: replace it with a well-formed sentence in which bare 打折 is the predicate, such as 這項政策一落實,效果就【打折】了, or drop the sense. Sense 1 \"sell at a discount\" (商場週末全場【打折】) is fine.",
+  "status": "reject"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0881",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8920aab349ef4c5fc405bc34ce7898a1638bd83053d5e93f0678d686940d05a8",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0881.2.tsv",
+  "submissionSha256": "54be6389d3e27aa4135777dfe8b035cc47fe983a0ec6f4b7b6c33bcb060d3592",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c3dd39d4fa6a0b6a2627e9d7bfe6e9dd500e058beebb2bd9e3153ec832009ca7",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:43+00:00",
+  "sampleKeys": [
+    "A-0881.19",
+    "A-0881.15",
+    "A-0881.24"
+  ],
+  "disposition": "The noted shǎng example now correctly labels the traditional rising category. Rechecked the main lexical uses, the honor of reaching the top of a list, and broadcasting.",
+  "status": "accept"
+}

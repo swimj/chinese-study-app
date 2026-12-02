@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0850",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f93f4e2bc3b674fbd30a3abe03dd85ccb16c64d3d916a826a472ec74040bcb2d",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0850.1.tsv",
+  "submissionSha256": "4b648c3e6744296ce3614f2f4aaed5c7e7a1ce9c77367ede506490517b19ea72",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8564775e1480355f6114324e6a552b80557321d89ed31e26b1b9d8d75bc39639",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:19:56+00:00",
+  "sampleKeys": [
+    "A-0850.19",
+    "A-0850.14"
+  ],
+  "disposition": "A-0850.14 distinguishes ké coughing from hāi the dismissive or regretful interjection. A-0850.19 is an explicit privacy-right noun.",
+  "status": "accept"
+}

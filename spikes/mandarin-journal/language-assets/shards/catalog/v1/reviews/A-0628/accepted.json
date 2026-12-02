@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0628",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a021e17a68b8ea7f7c4d0baf064055b30f6dbdf94cc0615be66ef89aa95c6f8a",
+  "submission": "shards/catalog/v1/submissions/three/A-0628.1.tsv",
+  "submissionSha256": "941cfc6812a254edd96f82e17585ff7848927a02eae4029a3bd6c9de7adf24e4",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ba4c440bf88a43766baf8764f5a61f523b302fb33705b556be52ac17f8861140",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0628.31",
+    "A-0628.06"
+  ],
+  "disposition": "文言 identifies the variety in a letter. 鬥 has supported competitive, physical, causative and historical political uses.",
+  "status": "accept"
+}

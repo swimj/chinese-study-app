@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0796",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b13ac9de272e0df5109a7eed15a11b1509ae64e7bd1907eab15507adb6636232",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0796.2.tsv",
+  "submissionSha256": "16360827560bf0ad844587957c1eca937ad8e08e419c3b74109759bdcbc0a41c",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "48c4c797f9a51efe759baf2307558168a2f7192ddd918cfa0f749adf56f5c0f7",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:14:37+00:00",
+  "sampleKeys": [
+    "A-0796.03",
+    "A-0796.08",
+    "A-0796.11"
+  ],
+  "disposition": "A-0796.08 now gives one distinct classifier for a related set, while retaining the established figurative trick or routine use. 好說 and 統共 pass.",
+  "status": "accept"
+}

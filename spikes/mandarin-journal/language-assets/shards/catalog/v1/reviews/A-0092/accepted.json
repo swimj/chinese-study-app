@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0092",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0755d300070bbc7e1cb1b7183e00e32b46548f927667bc0a1af15a820488da4a",
+  "submission": "shards/catalog/v1/submissions/one/A-0092.1.tsv",
+  "submissionSha256": "7c472b7ba87811cc1833fedca1c12eed8be80da6a397faf0272a41e73801362e",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6be84144dc7e65d0fa8890e396ca997cc7cb88fd97f4a0e254aa83804eba13dd",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:41+00:00",
+  "sampleKeys": [
+    "A-0092.01",
+    "A-0092.05"
+  ],
+  "disposition": "The motorcycle context supports the muffler, and 首 separates the head, first-item modifier, chief and poem/song classifier in clear syntactic frames.",
+  "status": "accept"
+}

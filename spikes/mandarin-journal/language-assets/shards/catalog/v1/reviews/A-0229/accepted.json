@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0229",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "013620b6e6055cfff7e03039afb36a0625151b2cd987793553cd48e6ac04af86",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0229.2.tsv",
+  "submissionSha256": "0a133012b6d39c8112413d64a35cb448fc44be0902629b53b57959e947024be5",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b4f1ae149d57f747b3b412bdcf4828041f40dc08cca6affd96dbcefef7cd7098",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:24+00:00",
+  "sampleKeys": [
+    "A-0229.25",
+    "A-0229.31",
+    "A-0229.29"
+  ],
+  "disposition": "A-0229.31 now demonstrates grading without relying on a prize compound. A-0229.25 and A-0229.29 correctly identify the bird and successful selection.",
+  "status": "accept"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0313",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0264159dc2f00d9a73dcc4ab693969a2c8388c8c4388761825391312e50d2f11",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0313.2.tsv",
+  "submissionSha256": "d2db7c091db9998360c06fb1498562ddefccf8c972e57b240a6cf805342c5dcf",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3862043d02a6aeb5247259ffca94f7ea656381ba460b2cc72dffa7e5cd0aee73",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:26:00+00:00",
+  "sampleKeys": [
+    "A-0313.30",
+    "A-0313.29",
+    "A-0313.26"
+  ],
+  "disposition": "A-0313.29 script-or-alias: 暴 and 爆 are distinct characters, and 爆发/爆發 are distinct lexical spellings with different standard collocations. 山洪暴發 is the supported reading here. Remove 爆发 and 爆發 from the 暴發 card. The new sudden-wealth example is sound. A-0313.26 and A-0313.30 are sound.",
+  "status": "reject"
+}

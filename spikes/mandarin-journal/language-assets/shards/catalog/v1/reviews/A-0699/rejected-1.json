@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0699",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "63608124bb003ab139ea51216e32aec62429c41023a074aea7a2a0c0b7166c3f",
+  "submission": "shards/catalog/v1/submissions/three/A-0699.1.tsv",
+  "submissionSha256": "cbbffdb2b9e083f402bb92e988e51a09ab21c253333da5ca85182f7a54a65953",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2c785989a64fb57f7f59f6c0666e57018e1f4e2f7c3984ca76a4e2442e34c464",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:24:32+00:00",
+  "sampleKeys": [
+    "A-0699.08",
+    "A-0699.03"
+  ],
+  "disposition": "Wrong reading A-0699.08. 馬馬虎虎 ordinarily has full citation tones mǎmǎhūhū; reconsider the neutral second ma and the word break.",
+  "status": "reject"
+}

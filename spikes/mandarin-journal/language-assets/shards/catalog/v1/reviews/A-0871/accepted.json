@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0871",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4ded6fc53dd2c19fa242bbd7cb6519aa17904c169e63dec532c24976c29f8709",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0871.1.tsv",
+  "submissionSha256": "9435c9cadb1ffc9f35fb1bd31c9beeba8e176d2e8cbb5d7732889594289b8e4e",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e2ac185cf9f6e038445fc83ef9afcc60b0e839a6928d6750c877816d350b0edd",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:23:08+00:00",
+  "sampleKeys": [
+    "A-0871.19",
+    "A-0871.09"
+  ],
+  "disposition": "A-0871.19 illustrates reading comprehension as an exam skill. A-0871.09 separates physically pushing an object from driving progress on a program.",
+  "status": "accept"
+}

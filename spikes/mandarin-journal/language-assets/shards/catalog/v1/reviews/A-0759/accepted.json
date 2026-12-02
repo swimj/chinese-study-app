@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0759",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "63c64ccafd2acb7c56fc249d6c5715b781e6a97cf0cf10ad43e099d1f7931d41",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0759.2.tsv",
+  "submissionSha256": "065f8a296c800217e974cf99276b3a426b285ca9b4b0b88751e0b36d34a6a4b0",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "281bf088f88db9d28729896b5980f25df64c854756bcc5891707568fbe4357cf",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:08:41+00:00",
+  "sampleKeys": [
+    "A-0759.29",
+    "A-0759.23",
+    "A-0759.31"
+  ],
+  "disposition": "The hiring example now uses 女 independently as a person-count category. The kinship and classical pronoun uses, 盖章 and 下半身 read correctly.",
+  "status": "accept"
+}

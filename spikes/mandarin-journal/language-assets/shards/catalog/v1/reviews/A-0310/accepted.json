@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0310",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9e4c5915fc588e70403fa73beb75a5afb30bd12905fe13fe129b546e3ea39eb7",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0310.2.tsv",
+  "submissionSha256": "05a7983ac5aa7856ec8305aab6c7e7df15330c80750b2c8fa0c0834657b2c057",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7e8caffd738fd6eff83b1b7decc15a141a69e44e9daa21f80b47645b6eabc49f",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:25:16+00:00",
+  "sampleKeys": [
+    "A-0310.32",
+    "A-0310.29",
+    "A-0310.17",
+    "A-0310.04"
+  ],
+  "disposition": "Reviewed A-0310.32 剛好/刚好, A-0310.29 鲜/鮮, A-0310.17 投緣/投缘 and A-0310.04 相機/相机. The prior 相機 failure is fixed: both the camera and the \"as the opportunity arises\" senses now read xiàngjī, and each example shows its sense with a clean 【】 boundary. 剛好 gānghǎo is correct for both the \"exactly fitting\" and \"happen to\" senses. 鲜 has three correctly split readings: xiān delicious, xiān fresh, and literary xiǎn rare (鲜有). 投緣 tóuyuán is correct, as before.",
+  "status": "accept"
+}

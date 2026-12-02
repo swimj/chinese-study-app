@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0280",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "17c5f944d33e5dd91026158524133e16c5c27e48874dde919e4c87d9103c60db",
+  "submission": "shards/catalog/v1/submissions/two/A-0280.2.tsv",
+  "submissionSha256": "1248c8357867dd0451226ac7909bc4e0aac23d0a856f4b4d1cb22e9c00f9d9d8",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c97ab317880f2e5238938c93524c94e40195a06d3f86d56ba7e0999db30905e6",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:32:49+00:00",
+  "sampleKeys": [
+    "A-0280.23",
+    "A-0280.18",
+    "A-0280.01"
+  ],
+  "disposition": "A-0280.18 充 uses a separate quantity and object in 充点空气. The substitute, pretended role and literary sufficiency examples also pass. A-0280.23 教育界 and .01 宅 pass.",
+  "status": "accept"
+}

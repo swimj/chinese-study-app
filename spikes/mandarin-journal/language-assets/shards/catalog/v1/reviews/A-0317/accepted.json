@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0317",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0b0e9fad44b87343c3fa8292636b23881c3605bbe0d1425da348f6e710df3778",
+  "submission": "shards/catalog/v1/submissions/two/A-0317.1.tsv",
+  "submissionSha256": "fbc4b9b41de5cf31b1088ef4d64f510586d694710f8ce0dc6c1aade9c2a16bf3",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1c0828c9efa22a880840703aac70de09c4918ef7d698aa1de170950416c55fb9",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0317.05",
+    "A-0317.03"
+  ],
+  "disposition": "散尽 covers clearing fog and dispersing a fortune. 統計 distinguishes counting, the figures and the discipline.",
+  "status": "accept"
+}

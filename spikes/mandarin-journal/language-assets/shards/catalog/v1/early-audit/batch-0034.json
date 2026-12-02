@@ -1,0 +1,111 @@
+{
+  "batch": "batch-0034",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:47+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "859f5fb2e7991fafea4d6a1bdfebeb60254b74af603700b48f0a0c60d01b67c9",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "慌里慌张",
+      "key": "G07f5255d34e818208f54c743",
+      "disposition": "kept"
+    },
+    {
+      "form": "破灭",
+      "key": "G0801be61e4eebc526902f35d",
+      "disposition": "kept"
+    },
+    {
+      "form": "揪住",
+      "key": "G0804d32843b57f962eb1034b",
+      "disposition": "kept"
+    },
+    {
+      "form": "为止",
+      "key": "G080898d439b6cba342fcbe75",
+      "disposition": "kept"
+    },
+    {
+      "form": "可恥",
+      "key": "G081308a88a1c99dc1c8263e4",
+      "disposition": "kept"
+    },
+    {
+      "form": "發慌",
+      "key": "G082a866ddc60a0314b68ad2b",
+      "disposition": "kept"
+    },
+    {
+      "form": "钻空子",
+      "key": "G082dde3ce106418accaf9f88",
+      "disposition": "kept"
+    },
+    {
+      "form": "開業",
+      "key": "G0839844555829ea8b33edbfb",
+      "disposition": "kept"
+    },
+    {
+      "form": "牌照",
+      "key": "G083f999a692caf26a0be69de",
+      "disposition": "kept"
+    },
+    {
+      "form": "心肺",
+      "key": "G085fc62b9c5e05d19a290ac2",
+      "disposition": "kept"
+    },
+    {
+      "form": "委員會",
+      "key": "G086c38a49f33938251cbf2ae",
+      "disposition": "kept"
+    },
+    {
+      "form": "廢物箱",
+      "key": "G087714f724faf004dda09872",
+      "disposition": "kept"
+    },
+    {
+      "form": "助长",
+      "key": "G089a3fe5a55386873ea279eb",
+      "disposition": "kept"
+    },
+    {
+      "form": "例外",
+      "key": "G08dd763a22eb15bc2806f21e",
+      "disposition": "kept"
+    },
+    {
+      "form": "记住",
+      "key": "G08eab4c835c4957998b12501",
+      "disposition": "kept"
+    },
+    {
+      "form": "不至于",
+      "key": "G08ed0dd36a5c9b6a82d085b3",
+      "disposition": "kept"
+    },
+    {
+      "form": "部隊",
+      "key": "G08fa36c3eed0647a3a71614e",
+      "disposition": "kept"
+    },
+    {
+      "form": "顶尖",
+      "key": "G09013651ba8760a331664538",
+      "disposition": "kept"
+    },
+    {
+      "form": "顶替",
+      "key": "G09066a5f30b74f5252ad6531",
+      "disposition": "kept"
+    },
+    {
+      "form": "更替",
+      "key": "G09120dc5156c18f4d15d10f5",
+      "disposition": "kept"
+    }
+  ]
+}

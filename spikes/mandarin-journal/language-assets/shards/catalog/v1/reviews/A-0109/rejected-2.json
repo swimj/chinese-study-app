@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0109",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "de074e8c47501e27813b504d03dbf398777912b87d8a38bd4d590df236829cdd",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0109.2.tsv",
+  "submissionSha256": "0834c3d1a0352e740ed5d08d004887bae62f3d406eb71a4efb871199d8dc69de",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1aaeb1e4fdc5d07a1ff1644e6b784c3fc56d112abf7786f7be5d6d1bc3bed079",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0109.05",
+    "A-0109.31",
+    "A-0109.26"
+  ],
+  "disposition": "A-0109.31 example and sense-or-lexical-owner: 通行 in 各地都通行 is a complete compound whose usual meaning is circulate or prevail. It does not demonstrate a freestanding adjectival sense general, common, or universal for 通. Supply a clear exact-boundary example or hold this material. The previously omitted proficiency and telephone classifier readings are now present.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0611",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "729cbe1286e638406454d4258e1d9f70aee860dba7884c7944b011d2ae5d1f94",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0611.1.tsv",
+  "submissionSha256": "0cd2143f66b5a4a564d261c21b83509f90fb66d08bd90238c30df099ef8f2bb2",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c326aceddff68cb734d6b4e3bde65dce21bce95b7fe7c8bf5c2d4a7ac6fd9a4e",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:59:18+00:00",
+  "sampleKeys": [
+    "A-0611.19",
+    "A-0611.28"
+  ],
+  "disposition": "含金量 contrasts measurable gold content and the value of a qualification; the 人头 examples support physical head, headcount and game elimination credit.",
+  "status": "accept"
+}

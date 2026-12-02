@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0275",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "581cc17ceae346a39f092dbc21ffcf528b2785c3372531410f8a693ffc880da1",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0275.2.tsv",
+  "submissionSha256": "0163883ba28417162276d37fe962e5c7cea77be034f836ec095c3b4cd61176c2",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "68ba53fd30e777ed4a95874ea487e26354ec5a7cc6d2dd6184a2e6332ee57021",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:23:36+00:00",
+  "sampleKeys": [
+    "A-0275.09",
+    "A-0275.08",
+    "A-0275.21"
+  ],
+  "disposition": "Reviewed A-0275.09 媽 (mā 'mom, mother', form 媽 matches the traditional-script example 我【媽】每天…) and A-0275.08 言语 (yányǔ 'spoken words, speech' and neutral-tone yányu 'to speak, say (colloquial)', split correctly by reading and word class, and both examples fit their senses). The prior failure on A-0275.21 过高 is fixed: it is now held as a transparent productive 过 + adjective string with no entry, so no card claims lexical ownership.",
+  "status": "accept"
+}

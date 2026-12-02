@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0713",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8785013f93c3fd44150c6397a51f89f723b46fd7a250ea71aab369d0e648ea5a",
+  "submission": "shards/catalog/v1/submissions/three/A-0713.1.tsv",
+  "submissionSha256": "8c40010e2c2f2f68a135c4942207211b1a4183e0152e7f5873d91d95513d4baf",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ed33a3f701201782d0eff2e5b2f21fa45464f44f82d82928bde7994f92ca89d3",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:21+00:00",
+  "sampleKeys": [
+    "A-0713.22",
+    "A-0713.31"
+  ],
+  "disposition": "A-0713.22 denotes sushi; A-0713.31 distinguishes escort, custody, pledge, betting, affixing a mark and standalone rhyme.",
+  "status": "accept"
+}

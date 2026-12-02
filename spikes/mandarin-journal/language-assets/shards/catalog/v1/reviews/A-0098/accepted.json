@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0098",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "de83c0230858c46bbdcb6ff2e0929d296ba69bf03cbda86c963e255835f3ce45",
+  "submission": "shards/catalog/v1/submissions/one/A-0098.1.tsv",
+  "submissionSha256": "084abfcc42b00c9cf5a2437ab5de4256afcacb1fa008c8f1db4d6a88753fa7c1",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5833a288b8b8e3f9f10b6e76f602b6898eb06f3d94fa0fdf78140db6016bca66",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:14+00:00",
+  "sampleKeys": [
+    "A-0098.23",
+    "A-0098.06"
+  ],
+  "disposition": "The museum example fits. The questions and numeral phrase show jǐ, while the classical almost, stand and incipient sign senses are identifiable in their clauses.",
+  "status": "accept"
+}

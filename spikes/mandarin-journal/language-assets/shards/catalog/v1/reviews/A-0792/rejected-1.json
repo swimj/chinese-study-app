@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0792",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9e0b06d2398bb547f3ee0159321602fa9c1f35ceb1dda5b5df8442d3c9e5260a",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0792.1.tsv",
+  "submissionSha256": "a6d9b34a4d7cb99ee4897c0afe1ab32d60af750023f07bb54501f634a5894055",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "794d8a365610949616c1ad9d0afa3fc73d353b91306390175ff1a4d533634a2b",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:08:41+00:00",
+  "sampleKeys": [
+    "A-0792.15",
+    "A-0792.28"
+  ],
+  "disposition": "A-0792.28 boundary: 想起 is the expression that supplies successful recall in the final sample. Give 想 an example that independently shows trying to retrieve a name or memory, and label that use accordingly, or hold the redundant recall entry. Other 想 senses and 合攏 pass.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0341",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bc06e52111d6eb55faa4f6d43c55743d4cbca0461a264ef1771a5155c0ade1f9",
+  "submission": "shards/catalog/v1/submissions/two/A-0341.1.tsv",
+  "submissionSha256": "96c55162afd8970da27cf0e27080eb5673b3c31bcf3332d788fb5c38ae96bd20",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "05b7176a305dac7586b551648f5492986d3bbb9ba097863cf95d69f6968fd7fa",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:54:26+00:00",
+  "sampleKeys": [
+    "A-0341.30",
+    "A-0341.26"
+  ],
+  "disposition": "Both sampled inventories have suitable readings, labels and examples for the marked form.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0926",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "87238ca31743fc5393d6056531ec29b322a3cf4038742f0fc561aaf29631ddbb",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0926.1.tsv",
+  "submissionSha256": "2b504b28ebe3d7529b23764ccef89ff4b22311bedc9ecb2019ae7085fb52151a",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "670cb489329ec0833d712b93b8c1c84eff9704cfb4015136e99a3de7548d9925",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:20:27+00:00",
+  "sampleKeys": [
+    "A-0926.24",
+    "A-0926.05"
+  ],
+  "disposition": "Peer confirmed distinct readings of 重头, the marked productive -家 suffix and all four sampled menus.",
+  "status": "accept"
+}

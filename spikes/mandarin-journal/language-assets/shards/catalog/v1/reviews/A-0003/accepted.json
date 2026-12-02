@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0003",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4670492bfdf9ebfd2eb188af0a2806cf1c116bfc0cd993caa3469ee649ed41bc",
+  "submission": "shards/catalog/v1/submissions/one/A-0003.1.tsv",
+  "submissionSha256": "549e77065db1796ed55cc437b8fefec51c737a4f171631ebfe67ea2d0ac4a034",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3b805efce11ad550fcb065e875b0687d0d0100231a6c0c095a9c65c5bc080546",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:47:32+00:00",
+  "sampleKeys": [
+    "A-0003.25",
+    "A-0003.16"
+  ],
+  "disposition": "含量 measures protein content. The three 一會兒 constructions cover duration, an upcoming time and alternation.",
+  "status": "accept"
+}

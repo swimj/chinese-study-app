@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0804",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d73ed90028b823bb8132a43fc319a0c622e2c6f79965037467816fd6fd22bbe4",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0804.2.tsv",
+  "submissionSha256": "fd47c21a4d2b63516f8c1468006cf4d7fa334e0a307f131df37b2cfef0f900c2",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3a238d04ffcc4da5ae35878efa456dc801e1f3dfcddc4538db5b844048815e0f",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:12:21+00:00",
+  "sampleKeys": [
+    "A-0804.05",
+    "A-0804.01",
+    "A-0804.02",
+    "A-0804.31"
+  ],
+  "disposition": "防護 now has separate noun and verb frames. 矯情, 中國人 and 兩樣 remain usable in the sampled senses.",
+  "status": "accept"
+}

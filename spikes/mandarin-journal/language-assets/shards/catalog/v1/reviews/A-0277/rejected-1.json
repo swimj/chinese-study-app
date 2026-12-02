@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0277",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e3c4dec34ac88ed911e711274021192abb9eab2069158311f8ae3ebc0efbaa59",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0277.1.tsv",
+  "submissionSha256": "0217c115542ec7dd71e358446067105753637f56240d836a5bc0e70ac1e25473",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3dbe0cea8175c9113581ff5730e0ac90d94446ff84ec434bf3440e0c60e885f3",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:24:06+00:00",
+  "sampleKeys": [
+    "A-0277.29",
+    "A-0277.31"
+  ],
+  "disposition": "A-0277.31 sense-or-lexical-owner: the draft gives acquaintance with a person and the understanding noun but leaves out the established transitive verb get to know or understand a subject, as in 我們希望藉此展覽讓學生認識地方歷史. Use an exact-boundary example and suitable citation. A-0277.29 is sound.",
+  "status": "reject"
+}

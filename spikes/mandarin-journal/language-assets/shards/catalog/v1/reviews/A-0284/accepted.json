@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0284",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a103e37096ae688562604772ea61d1e01a91b5987530d7751a0ba6b1518151f6",
+  "submission": "shards/catalog/v1/submissions/two/A-0284.1.tsv",
+  "submissionSha256": "3331887d2b8724cf8db621481494707d03d4c63c840e9552b9e01a514a0ff357",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0e010abca1fc0321a325683c8edde1a3f90a5c5bf59fac38716123ed66d7b039",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:32:49+00:00",
+  "sampleKeys": [
+    "A-0284.17",
+    "A-0284.05"
+  ],
+  "disposition": "A-0284.17 多项式 is used algebraically. A-0284.05 举 shows lifting, citing examples, nomination, a deed and the entire group in a literary determiner construction.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0520",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "59378d29324411edc08168adcb3d6904b92b9e3ba70a10b90b678f4c3d33d980",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0520.1.tsv",
+  "submissionSha256": "8e567a9e11063df8d502c442ebbdda30b416e53b66285453f3d84dcfc7f30eaa",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "269a1fb4ff829c037932d6c7468ca337d2d104a3fe73f9435aefe7f257c482c7",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:26:07+00:00",
+  "sampleKeys": [
+    "A-0520.24",
+    "A-0520.11"
+  ],
+  "disposition": "A-0520.11 sense: add the common literary adverb dùn meaning suddenly, e.g. 聽罷此言，他【顿】覺心裡輕快了許多, and consider the independent stamping action if it can be illustrated. The numeral count and spoken pause are sound.",
+  "status": "reject"
+}

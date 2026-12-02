@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0333",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e865e4d48c69fdbb89901a46b7c532c6e524abc7f036d268fe24f2c5dff258ea",
+  "submission": "shards/catalog/v1/submissions/two/A-0333.1.tsv",
+  "submissionSha256": "2c2eadaa49d96dfa003bf0f4ec2df6610c4010854506b67bda587b1e51d7d5c5",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "54add30e7110422d1d100462c441fa57307c01c58318c4c5b089a53c97e475c0",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:51:20+00:00",
+  "sampleKeys": [
+    "A-0333.07",
+    "A-0333.20"
+  ],
+  "disposition": "Wrong reading A-0333.20. The colloquial proper, serious and degree uses take zhèngjing. Fully toned zhèngjīng denotes a serious or orthodox classic.",
+  "status": "reject"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0621",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "dec943f45d272e720f5a0b6cfc43b7d9609befea5fcb0870a5c42200ea8e5de0",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0621.2.tsv",
+  "submissionSha256": "71c1a8ac2f6fb130eece53b2642c5e67df95745929c9f8744d299fabbeb2b25c",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bd3b6b7b09da9a6a10e646f2bdeb74850c7e474b762795e789812b5894476e12",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:53+00:00",
+  "sampleKeys": [
+    "A-0621.01",
+    "A-0621.27",
+    "A-0621.16"
+  ],
+  "disposition": "為數 now shows the productive quantified predicate with an exact boundary. 全身镜 and 羊角麵包 also show their concrete referents.",
+  "status": "accept"
+}

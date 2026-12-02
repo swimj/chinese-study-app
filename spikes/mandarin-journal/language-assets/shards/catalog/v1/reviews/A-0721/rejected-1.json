@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0721",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "3f26c1ae86f2f0bb075e2928f13568d794986c33f931dceb20090b79f134114d",
+  "submission": "shards/catalog/v1/submissions/three/A-0721.1.tsv",
+  "submissionSha256": "c1a89295837379adc003b65b80012637f4d188ba8377c0a40beb25d4d4eff0a7",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b1746576e12f982ba7a5a347ab9f8217114d375567191d73b6044a14ac128b3e",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:36:59+00:00",
+  "sampleKeys": [
+    "A-0721.20",
+    "A-0721.02"
+  ],
+  "disposition": "Lexical status A-0721.20: 多種 is the transparent modifier 多 plus category classifier 种 in this example, freely alternating with 几种 and 两种. Hold it unless an independently distinguishable use emerges. A-0721.02 passes with physical movement separate from narrative opening.",
+  "status": "reject"
+}

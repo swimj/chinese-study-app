@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0323",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cb1b13840468b9719f9721a15737b1210f844ca1e2ceeacb3c35390379de46d8",
+  "submission": "shards/catalog/v1/submissions/two/A-0323.1.tsv",
+  "submissionSha256": "810250df2633e3401b16e9d6086a515326deedc9f0d94f66cf9c70fc6eacbf1d",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "76f800f77a7748d5bfeae95e84c08c014193525bfcf2a91b9e2b1ff426c38f54",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:48:07+00:00",
+  "sampleKeys": [
+    "A-0323.04",
+    "A-0323.24"
+  ],
+  "disposition": "操场 is the school ground. 科 covers subjects, departments, rank and classification, counting courses, a fine and a theatrical direction.",
+  "status": "accept"
+}

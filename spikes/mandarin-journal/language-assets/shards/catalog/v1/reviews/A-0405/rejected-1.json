@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0405",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a20395d48a356b478f7417387b140be616d51bdfd3db5b2c6622eda07e7ffb65",
+  "submission": "shards/catalog/v1/submissions/two/A-0405.1.tsv",
+  "submissionSha256": "f1068c581b40289e4f76bfb07133fc443f5816b60be24e8962d7bfde7cf5b573",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "81e9cc96a79c95d25eb800816497246b59a236c4ef7bd922092bc5cfbe8672e1",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:21:46+00:00",
+  "sampleKeys": [
+    "A-0405.20",
+    "A-0405.10"
+  ],
+  "disposition": "Wrong reading A-0405.10. The usual strike-a-match verb is huá (划火柴), not division huà. Check traditional spelling eligibility before retaining.",
+  "status": "reject"
+}

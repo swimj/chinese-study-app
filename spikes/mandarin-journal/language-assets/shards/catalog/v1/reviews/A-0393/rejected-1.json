@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0393",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5f041672f5bc1ca775b95a0a9c648a023a8b495d59d745fcb91436cb58794f39",
+  "submission": "shards/catalog/v1/submissions/two/A-0393.1.tsv",
+  "submissionSha256": "eb6738cf1f9b97b22e660f23733986d1e47ab15c2ec7a702cf0eabf41ed0099c",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ad02771b2968bd25b2c379b8a5cbd154f69c4b7a2467f85d1e0e4d7ae602c7fd",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:16:49+00:00",
+  "sampleKeys": [
+    "A-0393.24",
+    "A-0393.11"
+  ],
+  "disposition": "Wrong example A-0393.11. 異象 itself means an unusual phenomenon. Use an independently bounded 象, e.g. 此乃大旱之象, for the formal sign/appearance use.",
+  "status": "reject"
+}

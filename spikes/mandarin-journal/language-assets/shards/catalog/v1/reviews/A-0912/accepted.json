@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0912",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "89da4d9ab7de174be91477e2547a6548d06764ce9a45b4665031bd17d97f5fbc",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0912.1.tsv",
+  "submissionSha256": "c91f91433ceb456902bed42dfdb0c76e9bd36211aa821be5df64336b492118a9",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "8780ca07693f1f9f1f028100e2ec135ffe42cb9b2776c3dd4fffe72b041ebbd7",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:10:26+00:00",
+  "sampleKeys": [
+    "A-0912.14",
+    "A-0912.07"
+  ],
+  "disposition": "Peer verified the unsplit sampled forms, including the classifier and shoe senses of 帮, and the contrasting pronunciations of 托兒.",
+  "status": "accept"
+}

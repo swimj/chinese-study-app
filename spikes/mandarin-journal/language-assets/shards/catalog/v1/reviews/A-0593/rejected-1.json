@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0593",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "65f39f717de5d9d11aff6a609c8c6db52ab891857099eced46949d31cced344d",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0593.1.tsv",
+  "submissionSha256": "1d9e1c661105f94584961e67e9b78e24fc039e47749e0ee39d33623a1017bfeb",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bb7856cf45b8c1b2ec7b43424338cfbd1a05fd05003f5dd7f12ad95a40962f78",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:31+00:00",
+  "sampleKeys": [
+    "A-0593.20",
+    "A-0593.25"
+  ],
+  "disposition": "A-0593.25 example and sense-or-lexical-owner: 熱情 is a compound and the sample does not prove a separate bare 熱 meaning enthusiasm. Give an independent context or a clear hold. The noun craze example and adjective popular are also mixed; split them if both remain, and use a separate independent adjective example. A-0593.20 is sound.",
+  "status": "reject"
+}

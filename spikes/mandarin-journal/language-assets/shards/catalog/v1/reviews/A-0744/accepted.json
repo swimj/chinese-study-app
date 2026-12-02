@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0744",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9ebe8b414bb645ea30821cf1881357b86dfa711c3a930ed36c60fbd3abdc01db",
+  "submission": "shards/catalog/v1/submissions/identity/A-0744.1.tsv",
+  "submissionSha256": "6dae64fbae04e0d67973e2e7645f602678036a39d1984ed041670998be4080c1",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1d6a55028a4195fcfe8ae3309783ceb289b62141cf443d837fa9247f30024208",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:59+00:00",
+  "sampleKeys": [
+    "A-0744.27",
+    "A-0744.08"
+  ],
+  "disposition": "A-0744.27 shows the conventional predicate for a machine going wrong. A-0744.08 clearly distinguishes tactile examination, moving by touch, gaining practical understanding, and drawing a game tile.",
+  "status": "accept"
+}

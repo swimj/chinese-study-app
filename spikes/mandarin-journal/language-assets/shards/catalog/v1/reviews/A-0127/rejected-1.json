@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0127",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ed767ae81e998ae8ea6999f8ff4c88ffeac0dc7e31eecebbaf343c938dfd2d93",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0127.1.tsv",
+  "submissionSha256": "39a1753a006f0cc875a5641c347c332151011ba69ac841be561c09d520f89f8b",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3e6bca7a98d01ea644c8d12d230846a46ce575294e510a505bb105bf68423905",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:13:00+00:00",
+  "sampleKeys": [
+    "A-0127.16",
+    "A-0127.21"
+  ],
+  "disposition": "A-0127.21 sense-or-lexical-owner: chuānzhuó is the lexical noun attire, but chuānzhe in 他穿著一件舊外套 is the productive verb 穿 with durative 著, as shown by freely inserting a negation before 穿 and alternating with 穿了. Existing evidence gives that string no separate lexical contribution. Keep the noun and record a hold for the transparent aspect use. A-0127.16 is sound.",
+  "status": "reject"
+}

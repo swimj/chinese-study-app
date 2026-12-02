@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0770",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b4334e732e5d06e2c76b2ba427535f6d73e13f7e9cf239a7848897e01659704c",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0770.1.tsv",
+  "submissionSha256": "a11f8fb78e96a3575b73a087d4c3cd704a94e286f803544c7b866587cb0c74b3",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "afcec56b4b1ea636eccd72f86f3d06cb02339ef99cb16666ced127b580d52ff5",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:05:08+00:00",
+  "sampleKeys": [
+    "A-0770.32",
+    "A-0770.21"
+  ],
+  "disposition": "The budget, staffing strength and military formation support the 編制 distinctions. 在一起 has a clear spatial use and a separately conventional dating use.",
+  "status": "accept"
+}

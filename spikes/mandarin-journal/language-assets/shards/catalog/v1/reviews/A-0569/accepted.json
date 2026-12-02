@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0569",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4a45b935ad099c9c4c0d26707cf236f8b7c52603402699474e9d51508f3e52f3",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0569.1.tsv",
+  "submissionSha256": "a063e87f136e77c83d6ddb8555464f47477f377ad78cd64652806288fa06790d",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "384003f0b838ce0ab9e6518908beec690902f4dab8b6b6025e5801ac3e96d91b",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:29:02+00:00",
+  "sampleKeys": [
+    "A-0569.15",
+    "A-0569.27"
+  ],
+  "disposition": "A-0569.15 demonstrates urging with a reminder. A-0569.27 shows the thin person, lean meat, narrow fit and nutrient-poor soil meanings.",
+  "status": "accept"
+}

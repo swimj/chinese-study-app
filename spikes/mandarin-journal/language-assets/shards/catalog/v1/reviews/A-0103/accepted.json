@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0103",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "af77794f9187a6930d893928855df8b605e3eb38a9a479e0e821f0ba36caa948",
+  "submission": "shards/catalog/v1/submissions/one/A-0103.1.tsv",
+  "submissionSha256": "ad19a28a4bba8490b4268491b33582e8b72253978457bfd4efb34234e2b829a6",
+  "agent": "one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "fd9fa1f9d7d37c44628df38bc94d4d6b55e2df1446558d2a2d4edd47dc71b900",
+  "reviewer": "author_three (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:34:40+00:00",
+  "sampleKeys": [
+    "A-0103.13",
+    "A-0103.27"
+  ],
+  "disposition": "The page-navigation hold names the compositional boundary. The other sample illustrates physical depth, color, thoroughness and limited experience in separate frames.",
+  "status": "accept"
+}

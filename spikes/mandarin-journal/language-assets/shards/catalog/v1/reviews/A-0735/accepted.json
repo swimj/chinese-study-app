@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0735",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4a417de70a315014ea475c708bdb9abe1f0fa69261a01a754f6b67211ac4e8d9",
+  "submission": "shards/catalog/v1/submissions/identity/A-0735.1.tsv",
+  "submissionSha256": "f08dd16941af0c3fd4fee1f42947dc8efb51b378e5454c469003958a4045efdc",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "cb3cfa10057bdbc8b81b36adbff4c157e7701be7cdfd94556f52954d6a09ef42",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0735.08",
+    "A-0735.06"
+  ],
+  "disposition": "A-0735.08 clearly demonstrates making pictures. A-0735.06 shows pungency, irritation and ruthless play.",
+  "status": "accept"
+}

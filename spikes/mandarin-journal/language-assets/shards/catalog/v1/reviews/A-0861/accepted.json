@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0861",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bfb5de4d8655c97f74515a5a3c528e6322f535c97cc2b587e6c64ce6eb74df8e",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0861.2.tsv",
+  "submissionSha256": "726794161afbf6b384e5410370aba8521d8b8fedaaf56a824790c11fc5732797",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8dbabe83b3743e50a1d72b2ef15e6bc85e8a994e479e205174bfb4eb0e8a77be",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:19+00:00",
+  "sampleKeys": [
+    "A-0861.01",
+    "A-0861.11",
+    "A-0861.07"
+  ],
+  "disposition": "何尝 now teaches the force of an emphatic rhetorical question. 惡心 distinguishes nausea, a revolting quality, and literary malice. 機場 is sound.",
+  "status": "accept"
+}

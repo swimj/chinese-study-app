@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0709",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ecfd17ebab8c2ca2a1e046da2c9b56bf16593680e5b261d89203ca890d4cb6e2",
+  "submission": "shards/catalog/v1/submissions/three/A-0709.2.tsv",
+  "submissionSha256": "8b5165305ae84b7f30ed88cb0563b21c36647d09f876cf2e017219230161624b",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e2c67c5d2386b0af42564158dd011ca419d886c9718cc949a318e679a01d2b17",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:21+00:00",
+  "sampleKeys": [
+    "A-0709.09",
+    "A-0709.27",
+    "A-0709.04"
+  ],
+  "disposition": "A-0709.27 now uses geological 纪 as a countable unit, with historical senses and surname separately supported; A-0709.09 and A-0709.04 demonstrate food shortage and sexual attractiveness.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0422",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2f7e7e0cb86cac8c12778e7bd47b5f832369c473df720a998c8c503b49c52eae",
+  "submission": "shards/catalog/v1/submissions/two/A-0422.1.tsv",
+  "submissionSha256": "3d3b4a56c7bd4fb317def8e520ec812f8192146349a46440b6ee848bced72e9f",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ec1b287809a2e3f7b5f6cefc501c388ad34b050d9ff1e5e6a0b7f59d8fc07af9",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:22+00:00",
+  "sampleKeys": [
+    "A-0422.11",
+    "A-0422.07"
+  ],
+  "disposition": "Lexical boundary A-0422.07: 交通【網】 and 上【網】 leave network and internet inside lexicalized larger strings. Demonstrate these independently, e.g. 全城道路織成一張【網】 and 她把消息發到【網】上. Other 網 uses and A-0422.11 壞掉 pass.",
+  "status": "reject"
+}

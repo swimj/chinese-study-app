@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0312",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c6737355cd893b8ea9cf411257cd97bf96a522cd5c34f95af2fdd3b87c3448c0",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0312.1.tsv",
+  "submissionSha256": "142468029fe977fde135727a1d01f611bc226e7eb1cf303a6dcd63912e9e051e",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7f313f61b490ef115b15e3a1ccba6af92d2b1422f3bdd306d1658a0afc778dd3",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:59+00:00",
+  "sampleKeys": [
+    "A-0312.19",
+    "A-0312.29"
+  ],
+  "disposition": "A-0312.19 uses the technical noun for trace elements in a nutritional statement. A-0312.29 separates a symbol from the action of symbolizing, with both scripts eligible.",
+  "status": "accept"
+}

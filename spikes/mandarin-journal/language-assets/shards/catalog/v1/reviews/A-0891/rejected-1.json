@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0891",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "48d2c207f1a183b9acef66b5b6e4b789d3820f86157369328226aa0e303dcd08",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0891.1.tsv",
+  "submissionSha256": "30bafcc19550d1bb5a0f4cfb91a74160c363ad6bb5ff4af16586ef93feed9b03",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f7413629136fa402022cd859174b0ecb92d8ac9119247a1f79524370d3125da3",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:20:26+00:00",
+  "sampleKeys": [
+    "A-0891.10",
+    "A-0891.24"
+  ],
+  "disposition": "A-0891.24 example: 她今天买了一【一手】 repeats the numeral, yielding 买了一一手. Correct the example and reassess whether the lot example belongs to the productive unit 手 rather than a whole-form reading. The firsthand, sole agency and tactic examples work. 气势 passes.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0240",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "211fdb208df3627625423573e0e51a6d0f0bf5d1d1d838a3586fd3ce653ecaf0",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0240.1.tsv",
+  "submissionSha256": "d6761f3566b1a4ca92f9635b5613dff445895261028e948ce6e7c47b1dd4b835",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b4d067ec12509354901908b0749f1dc45d343a8377ddbca59177a40135d9516a",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:03+00:00",
+  "sampleKeys": [
+    "A-0240.29",
+    "A-0240.08"
+  ],
+  "disposition": "A-0240.29 marks a clear historical time frame. A-0240.08 distinguishes reducing tension from describing an unhurried musical tempo with both scripts.",
+  "status": "accept"
+}

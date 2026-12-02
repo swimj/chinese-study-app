@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0566",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2a1102804fbcfcd6c708fad034dad9f6afa046146b273d00f55863cfc2efd02e",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0566.1.tsv",
+  "submissionSha256": "35b6caccf115b12b5c949134e01b9ac6a4919e4beb1804a552c92639f991d443",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "58a1ec22a6b131c7bb55f10bef7c990725cf09a9891a2e0112fb2b0960c3c436",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:28:18+00:00",
+  "sampleKeys": [
+    "A-0566.03",
+    "A-0566.13"
+  ],
+  "disposition": "Sample keys A-0566.03 and A-0566.13 both pass. 形状 xíngzhuàng \"shape\" is correct. 大号 dàhào \"large size\" and \"tuba\" are both valid, and each example shows its sense.",
+  "status": "accept"
+}

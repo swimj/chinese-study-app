@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0202",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e42f7d7a1a11737f8d123e1931f6f8a8bd729361e262ebcb0204efd1c49ec734",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0202.2.tsv",
+  "submissionSha256": "1491616f481ef717c57f1e1d5266a233aad50ab4d140bd84d8c646ebe608f5fb",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4f3a8a37e077e13c06d890e6c4bc35bf65c960263eb7c776102a66576b6f7c7f",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:17+00:00",
+  "sampleKeys": [
+    "A-0202.18",
+    "A-0202.03"
+  ],
+  "disposition": "A-0202.18 货币 and A-0202.03 觀 both pass. 觀 guān (literary \"watch\") is shown correctly by 登高觀海, and the guàn Taoist temple sense now has an independent 一【觀】 example that fixes the prior failure. The forms 觀/观 are valid for both readings.",
+  "status": "accept"
+}

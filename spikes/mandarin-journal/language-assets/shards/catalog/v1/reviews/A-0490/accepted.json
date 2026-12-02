@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0490",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "087b8c3be0b12aa02b041cd357c62fefb46b00b0204e9202e591d76ab86eb837",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0490.2.tsv",
+  "submissionSha256": "22476331d54932a88f0f8d000db12e504140f20140d702915861afc4f573a3d3",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "08747f333be8be1ad88e8cf67f816add08c13b617d94ff6e98ecbc4ac94c29da",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:04:53+00:00",
+  "sampleKeys": [
+    "A-0490.04",
+    "A-0490.06",
+    "A-0490.21",
+    "A-0490.28"
+  ],
+  "disposition": "A-0490.28 now gives joined citation pinyin in both the main verb and directional complement frames. A-0490.04 and A-0490.06 give clear physical and figurative senses, and A-0490.21 passes.",
+  "status": "accept"
+}

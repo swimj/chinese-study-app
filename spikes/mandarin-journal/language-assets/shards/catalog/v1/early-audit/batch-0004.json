@@ -1,0 +1,81 @@
+{
+  "batch": "batch-0004",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:44:24+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "ae13cecaf1af25e59b9a5f3739a6729c6f4e77e102bd9f8538749129811f2c18",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "聽",
+      "key": "G136406dd741e3f900845b3ff",
+      "disposition": "kept"
+    },
+    {
+      "form": "什麼事",
+      "key": "G13a749cda564a656779e1002",
+      "disposition": "kept"
+    },
+    {
+      "form": "撤出",
+      "key": "G13ff336a98023eb7e7730581",
+      "disposition": "kept"
+    },
+    {
+      "form": "甩开",
+      "key": "G1457157634908a445449502a",
+      "disposition": "kept"
+    },
+    {
+      "form": "恶性",
+      "key": "G1549655a6ee3e8d9a82bbbb4",
+      "disposition": "kept"
+    },
+    {
+      "form": "谢谢",
+      "key": "G161e373b7ab4f6eb5928b46a",
+      "disposition": "kept"
+    },
+    {
+      "form": "煎熬",
+      "key": "G165a6f8cc387c708c3ef906f",
+      "disposition": "kept"
+    },
+    {
+      "form": "心靈",
+      "key": "G17e30e4bfaa764436f26fade",
+      "disposition": "kept"
+    },
+    {
+      "form": "筆名",
+      "key": "G17e59d3005446a71b7f68d7c",
+      "disposition": "kept"
+    },
+    {
+      "form": "老乡",
+      "key": "G180b33b70ce7ff58006ae752",
+      "disposition": "kept"
+    },
+    {
+      "form": "清醒",
+      "key": "G190d0cee83e6626b89ec6c46",
+      "disposition": "kept"
+    },
+    {
+      "form": "加盟",
+      "key": "G19a3c17b06253917886d8e98",
+      "disposition": "kept"
+    },
+    {
+      "form": "杜鹃花",
+      "key": "G19fff1349514eda272b02ca8",
+      "disposition": "kept"
+    },
+    {
+      "form": "西方",
+      "key": "G1a1cf9078e4046269c3cda82",
+      "disposition": "kept"
+    }
+  ]
+}

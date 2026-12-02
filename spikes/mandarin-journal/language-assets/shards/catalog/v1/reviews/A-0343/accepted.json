@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0343",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1a527158b26bf4c8c8afb15451c21a8cfa2e3bed7e78041d5eff830d9c722d62",
+  "submission": "shards/catalog/v1/submissions/two/A-0343.1.tsv",
+  "submissionSha256": "c2de5ed06aed93697eaac29d517a9c9041b6cecf0ac23557db97d97da11f0f12",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3b34c9e9b6c6580827f70fb9bdf182e1efd249c78c719fde7821511679f50c43",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:55:35+00:00",
+  "sampleKeys": [
+    "A-0343.28",
+    "A-0343.12"
+  ],
+  "disposition": "Reviewed both samples in full. The readings, target spans and examples support these labels.",
+  "status": "accept"
+}

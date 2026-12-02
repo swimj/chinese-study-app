@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0520",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "59378d29324411edc08168adcb3d6904b92b9e3ba70a10b90b678f4c3d33d980",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0520.2.tsv",
+  "submissionSha256": "18dd0001bfe640e059ad8ea5b4daed39124ae3bfbd198dd492537eeeeabc7d83",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5ca2eec398ae19a1849b9be8b5f7cfdf9d4ff1ffd0c91cf104b6bf2570f76a3f",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:12+00:00",
+  "sampleKeys": [
+    "A-0520.22",
+    "A-0520.11",
+    "A-0520.24"
+  ],
+  "disposition": "A-0520.11 now includes the suddenness and stamping senses while retaining the pause and count. A-0520.24 remains an ordinary dormitory example and new A-0520.22 clearly expresses willingness.",
+  "status": "accept"
+}

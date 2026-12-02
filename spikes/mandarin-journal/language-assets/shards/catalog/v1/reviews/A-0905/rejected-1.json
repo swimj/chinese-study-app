@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0905",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cfdd2a7578a002f69890065cb599610fab9f92ebbe2b042c0237bcbf7e707313",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0905.1.tsv",
+  "submissionSha256": "008063b02174ec67127c12640f401693bc69bcc3c1fb07869c59d3e52cbe755a",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "bb072db8b28f579e6d6e78f97e5df11ebef589823a3aa8ade8f7f79329168a2c",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:01:06+00:00",
+  "sampleKeys": [
+    "A-0905.16",
+    "A-0905.28"
+  ],
+  "disposition": "Wrong example A-0905.28. Show the tide noun independently instead of splitting 退潮. Also independently bound the figurative wave. 夹生饭 passes.",
+  "status": "reject"
+}

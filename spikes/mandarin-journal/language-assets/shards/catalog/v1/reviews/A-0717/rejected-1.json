@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0717",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e4b2becd83d272075e24769619edf448475e3896c00fab172006bf36f3abe360",
+  "submission": "shards/catalog/v1/submissions/three/A-0717.1.tsv",
+  "submissionSha256": "d9e664000665ccb6279d8c1c33b745db5dd5fea63e2e348a7cd73d74324dffc6",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a1df61c1da61b699a650c3a05f2575578db770f3cff0d59efbdd5e834db84d68",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:34:04+00:00",
+  "sampleKeys": [
+    "A-0717.04",
+    "A-0717.12"
+  ],
+  "disposition": "Lexical status A-0717.12: the rabbit example is the ordinary separable verb-object construction 長+毛 for growing fur. Keep the independent long-haired category, historical designation and grow-mold reading, and hold the open grow-fur construction unless another contrast establishes lexical status. A-0717.04 passes.",
+  "status": "reject"
+}

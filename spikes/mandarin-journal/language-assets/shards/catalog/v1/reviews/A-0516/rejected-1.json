@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0516",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9eb40ce0cfe56ba5fb4d036485734fc47fc8291f46849386b2c6a4f25a795222",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0516.1.tsv",
+  "submissionSha256": "091522a40918c9a6cbaa03789f57003736a78b42860366a974109a2c0f94708a",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b1a31c01e4b5ae4830316e72735efcd1c804fe0edc8fc2e3eff9fd6e3a122943",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:23+00:00",
+  "sampleKeys": [
+    "A-0516.32",
+    "A-0516.17"
+  ],
+  "disposition": "A-0516.17 example / sense: 地【帶】 still marks inside 地帶. Show the region sense independently, as in 河岸這一【帶】晚上常有霧. Separate leading a group from looking after children if both are retained, since the present example demonstrates only the latter in context.",
+  "status": "reject"
+}

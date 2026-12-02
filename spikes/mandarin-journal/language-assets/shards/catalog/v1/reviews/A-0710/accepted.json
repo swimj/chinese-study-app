@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0710",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f23bb0b60ba158f6f369cebec509ebb938c840b056f97f1630e2f357c8901a92",
+  "submission": "shards/catalog/v1/submissions/three/A-0710.1.tsv",
+  "submissionSha256": "c27278ceeb6bd66e19d387b58f98ca5484c631f1b106db623f6aa73dcd4a91b7",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "602d03c14122a7cb218d9e483cb57a55f1dfeafdf8e93c9d462bcbd2dfe00ee3",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:48+00:00",
+  "sampleKeys": [
+    "A-0710.05",
+    "A-0710.31"
+  ],
+  "disposition": "A-0710.05 distinguishes the exclamation, crying sound, and sentence-final particle; A-0710.31 distinguishes residence, temporary stay, a command to stop, and the result complement.",
+  "status": "accept"
+}

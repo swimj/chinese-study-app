@@ -1,0 +1,12 @@
+{
+  "form": "来",
+  "sourceKey": "A-0539.25",
+  "contentSha256": "d68f57c8031eca76f9a3fb99a9a11e014359361a4d3b7aaf5db8baf7bc8849eb",
+  "reviewer": "verify_registry (gpt-6.2-sol)",
+  "status": "accept",
+  "reason": "All twelve examples fit lái and both spellings. The examples distinguish motion, a request to serve, approximate quantity, verb direction, onset, taking a turn, an attention prompt, purpose, elapsed time, enumerated reasons, V來V去, and literary next. The target boundaries and learner glosses are defensible throughout.",
+  "wrongSense": 0,
+  "wrongReading": 0,
+  "wrongGloss": 0,
+  "reviewedAt": "2026-12-01T23:30:18+00:00"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0711",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "38412aade90cc2a65b663510aea1ca411230afdc68b6187300b6d293a70120cf",
+  "submission": "shards/catalog/v1/submissions/three/A-0711.1.tsv",
+  "submissionSha256": "82ec1d30ea7c17c32bfd74c39c70964bc2f1e1d0483089f4724314003c97f1ee",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e08bec14ff339a6bab28505be448516792e89db3b74ab032484a75935a83ac25",
+  "reviewer": "author_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:29:48+00:00",
+  "sampleKeys": [
+    "A-0711.10",
+    "A-0711.32"
+  ],
+  "disposition": "Example ownership A-0711.32: 【存】檔 is a conventional whole. Use a bounded save or keep example such as 這份圖我已【存】在硬碟裡, distinct from the bank deposit example. A-0711.10 separates the director and strength with different tones.",
+  "status": "reject"
+}

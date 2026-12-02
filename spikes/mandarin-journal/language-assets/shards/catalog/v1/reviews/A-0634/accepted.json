@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0634",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cffe67a497a117579f7f65cf5f898316ca16be5b62b5d2b553952344aec9be03",
+  "submission": "shards/catalog/v1/submissions/three/A-0634.2.tsv",
+  "submissionSha256": "020b2cf059a4050271657e0ebb1ca61a3ddb3b85b878913428be4ea8111c694d",
+  "agent": "three",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ae64a0b9d26cec747f2e80b93266338a52bacd3b86eebfd9988f4fcd90e34f8c",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:49:59+00:00",
+  "sampleKeys": [
+    "A-0634.06",
+    "A-0634.01",
+    "A-0634.22"
+  ],
+  "disposition": "Verified the corrected original examples and fresh random and risk samples, including the independent singleton uses.",
+  "status": "accept"
+}

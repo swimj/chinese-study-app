@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0313",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0264159dc2f00d9a73dcc4ab693969a2c8388c8c4388761825391312e50d2f11",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0313.3.tsv",
+  "submissionSha256": "15a67bb594682cb300c77dbfdb3cb06ca9bf3c34d8466f59574057b010ec0a7f",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5abbc582979054c05bb0a57fa5349d3fbdfee29d687618c93c5c8a79a2d05991",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:31+00:00",
+  "sampleKeys": [
+    "A-0313.26",
+    "A-0313.25",
+    "A-0313.29",
+    "A-0313.30"
+  ],
+  "disposition": "A-0313.29 now keeps the actual script pair and shows the separate sudden-wealth sense. A-0313.25, A-0313.26 and A-0313.30 demonstrate employment, memory and tenacity.",
+  "status": "accept"
+}

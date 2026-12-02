@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0601",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "802bd7109890e8ccbcaddcb85413a99c83e5a4451d8fcd59531a63ea8876ae99",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0601.2.tsv",
+  "submissionSha256": "1aafcc734845772dcd2f7b81c3b58da0baddd7d5090dcac0d2f67fe8993d8d87",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1a3197e607ff5c6af456b1dffc208e38d0c457383edc784eefea57b61e2bfb96",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0601.05",
+    "A-0601.16",
+    "A-0601.17",
+    "A-0601.20"
+  ],
+  "disposition": "A-0601.20 now keeps attested standard-script spellings for New Taiwan dollar. The windowsill, analysis and rugby/football/ball examples support their intended readings.",
+  "status": "accept"
+}

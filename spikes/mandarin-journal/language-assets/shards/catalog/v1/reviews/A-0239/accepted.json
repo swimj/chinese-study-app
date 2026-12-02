@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0239",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "fe857f32a70208963e11828b9d6b5ec28891c33632aec2bc2527a133a4542a8b",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0239.1.tsv",
+  "submissionSha256": "9b9a7cbb8951778b33915fe9e39821ade6ee145ac1971d67f27d25b19f80a745",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "23a85138bd710b47db046833d524c7fbc9eb7645c8bbad81189aa00a5313f631",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:20+00:00",
+  "sampleKeys": [
+    "A-0239.22",
+    "A-0239.31"
+  ],
+  "disposition": "Reviewed A-0239.22 (错别字) and A-0239.31 (風向). Both pass: the gloss and example fit 错别字, and 風向 splits correctly into literal wind direction and figurative trend. No prior failures.",
+  "status": "accept"
+}

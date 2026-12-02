@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0932",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e1ac4a06bfc65d633d3f4cee73372bd0cb314064bfc978d64cd87f60b1411b4d",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0932.1.tsv",
+  "submissionSha256": "1670aa9281eae6f314d190d5ad251d6093ffb187b0042f8bbbe1fb1a04b6590a",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "ab553a3c0fd730d8d225baf3a64a9e00a802ce59e959bd9611274a84dd5488e8",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:25:06+00:00",
+  "sampleKeys": [
+    "A-0932.17",
+    "A-0932.13"
+  ],
+  "disposition": "Peer confirmed the contrasting readings and examples of 顶上 and 鑽 plus the random controls.",
+  "status": "accept"
+}

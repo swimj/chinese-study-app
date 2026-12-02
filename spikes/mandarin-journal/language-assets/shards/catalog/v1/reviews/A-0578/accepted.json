@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0578",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b443bb599fdd6cc7e4e104b4e883650a3bb93c69d30e0c469b19453a6bf531ce",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0578.2.tsv",
+  "submissionSha256": "9cfa3e74fca4be6a920833fa675118799e2806da1378eff6bf2ebe32d8f09f3c",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "cec8773c770c280ec0574ae315b505908b959b45b8ce5018159b6b6df8a0df62",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:30:23+00:00",
+  "sampleKeys": [
+    "A-0578.27",
+    "A-0578.09",
+    "A-0578.12"
+  ],
+  "disposition": "Checked A-0578.27 未經/未经, A-0578.09 蓋/盖 and A-0578.12 虾子. 未經 wèijīng 'without having gone through' is a correct formal prepositional use, and 未經許可 shows it. 蓋/盖 gài: the verb 'cover', the verb 'build a house' and the noun 'lid' are correct. The earlier failed sense is fixed: it is now a single function, 'introducing an explanation: for; it is because', and 城之不守,蓋無糧也 is the standard 蓋…也 reason-giving use, so the prior lumping and 蓋聞 problems are resolved. 虾子 xiāzǐ 'shrimp roe' uses the correct third-tone reading for 子 as roe (cf. 鱼子 yúzǐ), and the seasoning example fits.",
+  "status": "accept"
+}

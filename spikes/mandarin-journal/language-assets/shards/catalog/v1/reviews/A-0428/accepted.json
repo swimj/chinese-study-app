@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0428",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "3426aeffb9200e29776f8ebb74c396aa242e8ceb236b146ac2983ee5bceb6b50",
+  "submission": "shards/catalog/v1/submissions/two/A-0428.1.tsv",
+  "submissionSha256": "780b9d93bca900608bd037a4ad88f68f5e48f7e5da2c56672a9bd62b4339547f",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "842043a5a568af1e9b1bee6edcb776fb66f45c9cd5a9c7a473209d01fdb3066a",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:31:13+00:00",
+  "sampleKeys": [
+    "A-0428.32",
+    "A-0428.20"
+  ],
+  "disposition": "A-0428.32 靶子 illustrates a practice target. A-0428.20 鈕 distinguishes a control, a fastening, a seal knob and a surname with independently bounded examples.",
+  "status": "accept"
+}

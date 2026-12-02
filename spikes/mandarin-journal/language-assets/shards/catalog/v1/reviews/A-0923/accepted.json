@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0923",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "39d94c71c2b68cb186c98f5140cf0998cc3d433438d98c2b408d0739b6b6b6a2",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0923.1.tsv",
+  "submissionSha256": "4769e9bc3978f7533102e5bc4d3877b7e6547dd4e4acd887bfc8c5fac1f88fc0",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "e97aef3614f5f2e5f4766b755c5138a6c2369614e52994033a392f3b6a585dd7",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:18:50+00:00",
+  "sampleKeys": [
+    "A-0923.15",
+    "A-0923.01"
+  ],
+  "disposition": "Peer reviewed both samples and their distinctions, including particle 罢, loose hair 散发, mechanical 机械 and lined clothing 夹.",
+  "status": "accept"
+}

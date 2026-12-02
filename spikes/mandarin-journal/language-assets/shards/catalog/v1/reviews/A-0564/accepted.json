@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0564",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "134d357a206c9768a913b13fae5b3ff04a31bd686edd34246a3880e532c21e66",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0564.1.tsv",
+  "submissionSha256": "c463751c1e8893d76c5e2ec0973886aeb1b17d39b98d8214e43565ab3c252f23",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2922943c4b01e6d68195dd9d1c42a8adda3aaace630c23b7f82c2186623cd42e",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:28:32+00:00",
+  "sampleKeys": [
+    "A-0564.16",
+    "A-0564.23"
+  ],
+  "disposition": "A-0564.16 demonstrates people converging on one location. A-0564.23 establishes an accomplishment whose acquisition was difficult, with direct script forms.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0554",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "589bec96f015f543dee4ebbcf0af52b22a91708f2e5084deb6b55d07d75877e2",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0554.1.tsv",
+  "submissionSha256": "42e380b1432987e8ab170b76080bf319361a816d880d63a845bb17f8f9ccf3a4",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f798236eba8773bd8bb5f184bf5671a3565a36234093ac8dc0fa00f745fe035c",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:28:18+00:00",
+  "sampleKeys": [
+    "A-0554.27",
+    "A-0554.26"
+  ],
+  "disposition": "Sample keys A-0554.27 and A-0554.26 both pass. 未尝 wèicháng \"never\" and the litotes 未尝不 are distinct, and each example fits its sense. 從 cóng \"from\", \"follow/comply with\" and \"engage in\" (從醫) are correct readings with matching examples. No prior failures to address.",
+  "status": "accept"
+}

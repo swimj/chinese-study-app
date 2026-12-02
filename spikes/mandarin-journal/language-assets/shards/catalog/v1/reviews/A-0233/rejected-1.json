@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0233",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2676ec45a25c08d9193802d23ea00b2f7b499436241f0de8f022f52077d02d12",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0233.1.tsv",
+  "submissionSha256": "ee99ee627440e7e0bb557ad9cd902f03299e237d47f429e9a0768d862288b124",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "065ecc923574b9a2e4d33971e6fa2b8aefbdc04dd9c64dd310b184c3b1c0172c",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:30+00:00",
+  "sampleKeys": [
+    "A-0233.06",
+    "A-0233.17"
+  ],
+  "disposition": "A-0233.17 reading and example: add the literary sè for be blocked or obstructed, which differs from the sāi transitive stuffing example. Use sài as a frontier or fortified pass in a direct example instead of marking half of the compound 邊塞. A-0233.06 is sound.",
+  "status": "reject"
+}

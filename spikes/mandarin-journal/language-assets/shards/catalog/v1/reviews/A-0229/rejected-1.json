@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0229",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "013620b6e6055cfff7e03039afb36a0625151b2cd987793553cd48e6ac04af86",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0229.1.tsv",
+  "submissionSha256": "a6bfc9599d6fba411b32facbbccffdc255e12490404e59471a8b784d70c751e8",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6bf4b0dbe4aadb312902d2b44872621f8883e2ff3b8702ad2370137f24de4931",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:30+00:00",
+  "sampleKeys": [
+    "A-0229.29",
+    "A-0229.31"
+  ],
+  "disposition": "A-0229.31 example: use a separable rating or grade context such as 這批茶分為三等 rather than marking 等 in the lexical prize label 一等獎. The other uses and A-0229.29 are sound.",
+  "status": "reject"
+}

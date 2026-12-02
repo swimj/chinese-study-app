@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0286",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "df2a1de4b4a977b6ec8d87cc09c36c8d1a77e164a171f87f66d0fc62ee9aa9e7",
+  "submission": "shards/catalog/v1/submissions/two/A-0286.1.tsv",
+  "submissionSha256": "e05b2a10c427c43ee4d7faf1ac429295f155a1faf9b4acfd5ee26a411744b1de",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "969c0be25b0bba76a84016b619764d73e5cd794106b3d37db5382cdacfb61e3f",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:34:21+00:00",
+  "sampleKeys": [
+    "A-0286.16",
+    "A-0286.26"
+  ],
+  "disposition": "A-0286.16 人气 contrasts popularity and the physical presence or bustle of people. A-0286.26 撇 distinguishes piē abandonment or skimming from piě stroke or puckering one's mouth.",
+  "status": "accept"
+}

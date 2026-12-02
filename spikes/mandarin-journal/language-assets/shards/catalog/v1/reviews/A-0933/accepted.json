@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0933",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "72aa1d212a9c0d18c14cb175d724c682ab76bd69fc32631ee59d35960a2f85e9",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0933.1.tsv",
+  "submissionSha256": "8c9f94ec365d8a528a9a37a2f77f371f79117ed02fe67e86b9eac97047356ffb",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "086d7c79746dc0fb752be743a3e2f292dfc467ae3fab08d57db489df95b23cea",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:25:44+00:00",
+  "sampleKeys": [
+    "A-0933.11",
+    "A-0933.28"
+  ],
+  "disposition": "Peer checked all sampled menus including the repeated-process and quadratic readings of 二次.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0467",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8e4f78c4ba1bdcf73bf72e1db3fd68d48d4815d32256d131f66f764bc3ccfb80",
+  "submission": "shards/catalog/v1/submissions/west/A-0467.1.tsv",
+  "submissionSha256": "422440b63d8986b38568a62b3ee9f0528f9f29f89f9c2875e9961a35fe1965c2",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7ae905d465ebe17e7de3e4fb72ee3fb417510e26a36959772ca8483950f9ca48",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:54:02+00:00",
+  "sampleKeys": [
+    "A-0467.21",
+    "A-0467.30"
+  ],
+  "disposition": "Sampled 單身 distinguishes marital status from going alone; 管 is bounded in the tube, classifier, management, provision and naming examples.",
+  "status": "accept"
+}

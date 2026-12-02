@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0589",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "173eeacce70cbad11ff95c7168975e9ca6fde182c0e1f2e0483746b00a2b091d",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0589.1.tsv",
+  "submissionSha256": "c345729c2b79c28f87f13825938e44ae9587b8c0d35dc4dd512e2395f01445de",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "40010ebbd74b15a3c0f4a76058a541f6d5c2637cb1493db3db54d59e81314ab4",
+  "reviewer": "verify_lex (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:30:46+00:00",
+  "sampleKeys": [
+    "A-0589.18",
+    "A-0589.24"
+  ],
+  "disposition": "A-0589.08 The bound-word examples support common compound uses but miss the independent technical noun tài, state, as in 这个量子系统有两个可能的【态】。 The counterexample makes the current empty-menu reason too broad.",
+  "status": "reject",
+  "previousAcceptanceSha256": "6660e1788269e32a0fef1530474931c39fbf83be5780d18dfc1a4e2db74b8a9a"
+}

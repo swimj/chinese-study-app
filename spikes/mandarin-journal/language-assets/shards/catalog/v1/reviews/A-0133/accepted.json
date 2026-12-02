@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0133",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e5ba4f9193c21ea1dc5f4d457c454b8254a7ef13cb7ceea48f52185b74d9f588",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0133.2.tsv",
+  "submissionSha256": "aef55c6ab73fce62bffade7e9cded114e46980225ac7d74c35182b3d791da76b",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1638f7b2f2ea02c19edac2819418c8816ce94fd7cd9d86d9c8eeccf5ee10aa10",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0133.08",
+    "A-0133.04",
+    "A-0133.31"
+  ],
+  "disposition": "A-0133.08 demonstrates the revised free lighting, distinct nod and tap, and application in drops, alongside its other entries. A-0133.04 presents two readings for steel and sharpening and A-0133.31 gives discipline.",
+  "status": "accept"
+}

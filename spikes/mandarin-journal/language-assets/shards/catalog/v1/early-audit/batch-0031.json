@@ -1,0 +1,126 @@
+{
+  "batch": "batch-0031",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:47+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "37fed75988257a992959e8b0de9d0da2f1848927a9c2190de22778aec944c04d",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "谈何容易",
+      "key": "G03da935d335b33d36272918b",
+      "disposition": "kept"
+    },
+    {
+      "form": "黄金",
+      "key": "G03e48277f105be8d641eff99",
+      "disposition": "kept"
+    },
+    {
+      "form": "潦草",
+      "key": "G041382b0dc27e1d6fb3a94a1",
+      "disposition": "kept"
+    },
+    {
+      "form": "漣漪",
+      "key": "G04175cf8e2e9aac6a59fbe4e",
+      "disposition": "kept"
+    },
+    {
+      "form": "著作權",
+      "key": "G041d91abc93adc67d58c32c3",
+      "disposition": "kept"
+    },
+    {
+      "form": "簡化",
+      "key": "G042208d5f6104c626ca28920",
+      "disposition": "kept"
+    },
+    {
+      "form": "厚",
+      "key": "G0429c41a35ba2f4366751729",
+      "disposition": "kept"
+    },
+    {
+      "form": "王府",
+      "key": "G04376c275322e7b835b9f1c3",
+      "disposition": "kept"
+    },
+    {
+      "form": "挑选",
+      "key": "G0442b811da7cff268163df17",
+      "disposition": "kept"
+    },
+    {
+      "form": "主張",
+      "key": "G0459b5edfa0fad132da319e9",
+      "disposition": "kept"
+    },
+    {
+      "form": "會員",
+      "key": "G04689d9b7120f4a4216fe563",
+      "disposition": "kept"
+    },
+    {
+      "form": "互换",
+      "key": "G046fb2af0d2f089b55667e41",
+      "disposition": "kept"
+    },
+    {
+      "form": "等級",
+      "key": "G047555b3bf89b85246619db6",
+      "disposition": "kept"
+    },
+    {
+      "form": "震动",
+      "key": "G0481b2b2b89e631497c3a864",
+      "disposition": "kept"
+    },
+    {
+      "form": "管不着",
+      "key": "G04a26830295c7777474f4fdb",
+      "disposition": "kept"
+    },
+    {
+      "form": "收款",
+      "key": "G04c8cfcf6a2310693f09418e",
+      "disposition": "kept"
+    },
+    {
+      "form": "展覽會",
+      "key": "G04ec93bcbce814abbb10ad50",
+      "disposition": "kept"
+    },
+    {
+      "form": "基於",
+      "key": "G04fe073f1af3aef600b0efd2",
+      "disposition": "kept"
+    },
+    {
+      "form": "穿衣镜",
+      "key": "G0509b0418a489e1d69f0ddc9",
+      "disposition": "kept"
+    },
+    {
+      "form": "掐",
+      "key": "G0513acf4fe1089924284c221",
+      "disposition": "kept"
+    },
+    {
+      "form": "穿越",
+      "key": "G0519b671cd95f332214f630a",
+      "disposition": "kept"
+    },
+    {
+      "form": "韩语",
+      "key": "G0521384262d9acb1df38c27a",
+      "disposition": "kept"
+    },
+    {
+      "form": "个性化",
+      "key": "G052d17a223eb05156d77eb5b",
+      "disposition": "kept"
+    }
+  ]
+}

@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0618",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "08cb80c440cb3f84c9b1dbe4bae093ff4324966d639abea48c62330fe781ca5b",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0618.2.tsv",
+  "submissionSha256": "f9573ae4a970a4e783e65288274c3452a8c5a39b7d3a601bac4c18cc78c348c7",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f9068264290496af0ab7094e34c9b76c9941592dd1d16ff2148a7e461d86ac70",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:04:16+00:00",
+  "sampleKeys": [
+    "A-0618.18",
+    "A-0618.16",
+    "A-0618.21",
+    "A-0618.13"
+  ],
+  "disposition": "三角 now concentrates on the shape and three-party configurations. 世博會, 雙邊 and the clicking sound and playful suffix readings of 噠 have clear examples.",
+  "status": "accept"
+}

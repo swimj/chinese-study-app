@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0380",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9727597cd72515e982183a2ea0a384afcf699356714b94b58e8c49ee32b39503",
+  "submission": "shards/catalog/v1/submissions/two/A-0380.1.tsv",
+  "submissionSha256": "fab23154515d0920e74b4aaf4bf78d53bc881ea7a1136344304bac2fbdd8221f",
+  "agent": "two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5fed04125b8d2e507774c39873217b3edb31b5073470e2917a392ce5d2a8596e",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T21:08:58+00:00",
+  "sampleKeys": [
+    "A-0380.08",
+    "A-0380.11"
+  ],
+  "disposition": "Wrong lexical owner A-0380.08. 撬 can take 窗, 锁 or 门 and insert 开了那扇. This example gives the open verb-object phrase a whole card. Hold unless a separate lexical use is defensible.",
+  "status": "reject"
+}

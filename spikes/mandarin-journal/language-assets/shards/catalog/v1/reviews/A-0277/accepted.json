@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0277",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e3c4dec34ac88ed911e711274021192abb9eab2069158311f8ae3ebc0efbaa59",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0277.2.tsv",
+  "submissionSha256": "acba9a73afa4568e2938b7d0eece60ce44968b77c98c62912114f84eb61a1df9",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "13852133ac09b0821c80bbe34679835d2beae705e7187f1ce6b9b2f33dba2cd7",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:35+00:00",
+  "sampleKeys": [
+    "A-0277.13",
+    "A-0277.26",
+    "A-0277.29",
+    "A-0277.31"
+  ],
+  "disposition": "A-0277.31 now shows becoming acquainted with a subject and the understanding noun separately. A-0277.13, A-0277.26 and A-0277.29 demonstrate a request, user roles and an honored guest.",
+  "status": "accept"
+}

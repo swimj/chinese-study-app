@@ -1,0 +1,91 @@
+{
+  "batch": "batch-0054",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:46:48+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "affe60c87a5c2beb929a376558e931f486e689f115cb3b85e714e104eeff40ac",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "心肌梗塞",
+      "key": "G04b73fddc2d5c91f63625b65",
+      "disposition": "kept"
+    },
+    {
+      "form": "庭院",
+      "key": "G04b897705f4f202977b0a27c",
+      "disposition": "kept"
+    },
+    {
+      "form": "整併",
+      "key": "G04d50de0bbff6e25edea7cec",
+      "disposition": "kept"
+    },
+    {
+      "form": "放屁",
+      "key": "G04d72e422a438dd2cae2a97e",
+      "disposition": "kept"
+    },
+    {
+      "form": "时效",
+      "key": "G04dccac36e02a1436566ba7a",
+      "disposition": "kept"
+    },
+    {
+      "form": "輕",
+      "key": "G04de5de60027b509d6026757",
+      "disposition": "kept"
+    },
+    {
+      "form": "來歷不明",
+      "key": "G04e30ad31e61dd09ea89ec6d",
+      "disposition": "kept"
+    },
+    {
+      "form": "計算機",
+      "key": "G04e7fbbffbc5a70e0befaed0",
+      "disposition": "kept"
+    },
+    {
+      "form": "醫改",
+      "key": "G04f3198e5a0fe887d961b271",
+      "disposition": "kept"
+    },
+    {
+      "form": "背景",
+      "key": "G04f40947bc35db5dfab72efc",
+      "disposition": "kept"
+    },
+    {
+      "form": "電工",
+      "key": "G04fba5d1ff2138ac29ec3134",
+      "disposition": "kept"
+    },
+    {
+      "form": "偏移",
+      "key": "G0503dded4af2dc50d934af68",
+      "disposition": "kept"
+    },
+    {
+      "form": "气节",
+      "key": "G0506b8299e08d2c772542b8f",
+      "disposition": "kept"
+    },
+    {
+      "form": "巴尔干半岛",
+      "key": "G051036bb06a3a41f705d9cf5",
+      "disposition": "kept"
+    },
+    {
+      "form": "國慶節",
+      "key": "G0515bec59424271bc200ade3",
+      "disposition": "kept"
+    },
+    {
+      "form": "时效性",
+      "key": "G051b0bae8ed2e08e2f57ba64",
+      "disposition": "kept"
+    }
+  ]
+}

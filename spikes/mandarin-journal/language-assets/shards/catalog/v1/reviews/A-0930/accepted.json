@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0930",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "21fc8a716859ea12cf96813103e80b132ede0226aae9394e912ede49de623413",
+  "submission": "shards/catalog/v1/submissions/coordinator/A-0930.1.tsv",
+  "submissionSha256": "31370232b78ce391045bb1372b82f64777809bc40fdc5f3876661bb89362e12e",
+  "agent": "coordinator",
+  "model": "GPT-6",
+  "reasoning": null,
+  "snapshot": null,
+  "outputSha256": "5be4a01c14cce2ec7c8f9400e58cfceee33d34578036cbd40cbd69602543c4bb",
+  "reviewer": "author_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T21:22:17+00:00",
+  "sampleKeys": [
+    "A-0930.28",
+    "A-0930.06"
+  ],
+  "disposition": "Peer checked separate readings of 朝, auction and other senses of 拍, and the random forms.",
+  "status": "accept"
+}

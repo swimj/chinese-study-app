@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0809",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "28f1257540bfa4fa82c49ca4983c176be2e3b2d37fda14a1c5ad79aca8eb802b",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0809.1.tsv",
+  "submissionSha256": "fd866987e7a16e5b734711c058d16200a4c60e620f2ef4b54cfd2491ea7c0691",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "098346dbf62ca9e53782154fd7c817374132448cf634bf59fbd2371257bcb3af",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:11:34+00:00",
+  "sampleKeys": [
+    "A-0809.18",
+    "A-0809.29"
+  ],
+  "disposition": "The mountain-area example and all three spellings of the pronunciation are grounded: ordinary lè, music yuè, and classical yào with a celebrated object.",
+  "status": "accept"
+}

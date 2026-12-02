@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0149",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d1597df757de167d18593e51d6b5ecb1d6dfc65827022ee7a635a4af433e0622",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0149.2.tsv",
+  "submissionSha256": "97ccabfd083c0012e4498816164fa0b6583cbd5e8f8cd4242735d64cca91cf9f",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2090f9992baaa6894cf5aca842858fbae9374ba652247c86d81d119a5157dae8",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0149.13",
+    "A-0149.19",
+    "A-0149.22"
+  ],
+  "disposition": "A-0149.22 now retains only the conventional workplace-slang contribution. A-0149.19 and A-0149.13 support the marked senses and opportunity construction.",
+  "status": "accept"
+}

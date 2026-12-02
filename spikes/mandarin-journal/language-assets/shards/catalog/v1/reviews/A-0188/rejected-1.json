@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0188",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "97f732ef4a811fedd76af46b7ef931af3635f5a4c24b2aaa630b9692278f059a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0188.1.tsv",
+  "submissionSha256": "fe1e46713ca1f56d9e631a691e3b23b8da60147b1eda587e709fa09ea50b2bd1",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "292d2cdc98cbc439993d67b939fc81a8359d5e586f52c235711a4b8da2c84382",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:02+00:00",
+  "sampleKeys": [
+    "A-0188.09",
+    "A-0188.26"
+  ],
+  "disposition": "A-0188.26 example / lexical boundary: 【大熱】天裡 marks inside the fixed hot-weather expression 大熱天. Place the intense-heat sense at an independent boundary, e.g. 是日【大熱】，眾人皆散入林中避暑 in a historical context, or hold it if the sense cannot be established.",
+  "status": "reject"
+}

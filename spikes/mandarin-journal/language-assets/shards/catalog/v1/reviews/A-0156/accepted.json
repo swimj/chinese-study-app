@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0156",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9bcc75da674cc1bfa73bdcbd452a32c4a36e93760f5f127e7188f6b9a22f9477",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0156.2.tsv",
+  "submissionSha256": "83237bdf8c2f95b8e60c7addd40108e52af04894317c9a8e389004d10741eb35",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "15265e03ed3cca76381475f3ca4d2afc4cb9971a7ae3e0bd154c60b11e7b1666",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:17:20+00:00",
+  "sampleKeys": [
+    "A-0156.20",
+    "A-0156.31",
+    "A-0156.24"
+  ],
+  "disposition": "A-0156.31 now gives the two pronouns neutral jia and keeps the household noun fully toned. Prior A-0156.24 and new A-0156.20 supply independent nouns for counterfeits and the country interior.",
+  "status": "accept"
+}

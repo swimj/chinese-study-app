@@ -1,0 +1,101 @@
+{
+  "batch": "batch-0027",
+  "reviewer": "Codex coordinator (GPT-6)",
+  "reviewedAt": "2026-12-01T20:45:36+00:00",
+  "cutSha256": "9ee51839923c65622df178dfaf6533e7a80cf2a6f06edf645e501b8b7be7413f",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "draftSha256": "711c4a015afe21d229c16d61b56f74f58a405950afaf5c23ffa2ebe0d0b22067",
+  "correctionsSha256": null,
+  "decisions": [
+    {
+      "form": "流入",
+      "key": "G1f2e0a407671cb7ec493facb",
+      "disposition": "kept"
+    },
+    {
+      "form": "釐米",
+      "key": "G1f6a70f268fe2afc2f29c583",
+      "disposition": "kept"
+    },
+    {
+      "form": "二氧化碳",
+      "key": "G1fe9c61c3e6577a22ef3ae9c",
+      "disposition": "kept"
+    },
+    {
+      "form": "意料",
+      "key": "G20cfcabb6fe8547149dee0b6",
+      "disposition": "kept"
+    },
+    {
+      "form": "靜悄悄",
+      "key": "G20e83ac6a51f4b6e22d71618",
+      "disposition": "kept"
+    },
+    {
+      "form": "動作",
+      "key": "G21355210a8d889fdb204c2bc",
+      "disposition": "kept"
+    },
+    {
+      "form": "葉子",
+      "key": "G213e71c4811a5989ed41e9f6",
+      "disposition": "kept"
+    },
+    {
+      "form": "山顶",
+      "key": "G215d22ec4e7c2749dac7504d",
+      "disposition": "kept"
+    },
+    {
+      "form": "步行",
+      "key": "G228abab1a2650e53e22ff789",
+      "disposition": "kept"
+    },
+    {
+      "form": "嘴唇",
+      "key": "G22a231f9ba33041e3d0257e5",
+      "disposition": "kept"
+    },
+    {
+      "form": "不过",
+      "key": "G23173866f1031e6af12a197e",
+      "disposition": "kept"
+    },
+    {
+      "form": "上年紀",
+      "key": "G231c013c3348b592c99de0e7",
+      "disposition": "kept"
+    },
+    {
+      "form": "獲批",
+      "key": "G233b3e82dad1acef728a5389",
+      "disposition": "kept"
+    },
+    {
+      "form": "花季",
+      "key": "G2345bf214be75afe36c31375",
+      "disposition": "kept"
+    },
+    {
+      "form": "有人",
+      "key": "G2440827e6accf7a50c0a0813",
+      "disposition": "kept"
+    },
+    {
+      "form": "样子",
+      "key": "G245acd9de3e2153d135351de",
+      "disposition": "kept"
+    },
+    {
+      "form": "租用",
+      "key": "G248639bc28c3a69df26d8a0d",
+      "disposition": "kept"
+    },
+    {
+      "form": "看中",
+      "key": "G25282c03699acaaa8bfc09de",
+      "disposition": "kept"
+    }
+  ]
+}

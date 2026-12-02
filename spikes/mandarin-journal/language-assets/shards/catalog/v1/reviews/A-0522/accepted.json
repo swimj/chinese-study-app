@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0522",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "415d90b8efdad7718e18042aa07bcea35414212ee8c6f3a3a22717d03d318661",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0522.2.tsv",
+  "submissionSha256": "7e37797d4ed2ba0bd0f59645efe613fc6a25ff5999dc04c611da518b6396e26e",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0020c802536bc0a48481f4fcf25764566f0f13ccaf793dadb95ff256b6ad4082",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:26:25+00:00",
+  "sampleKeys": [
+    "A-0522.02",
+    "A-0522.30",
+    "A-0522.23",
+    "A-0522.16"
+  ],
+  "disposition": "Checked A-0522.02 西门 (xīmén, west gate), A-0522.30 衝擊/冲击 (chōngjī, impact/shock and pound against, a defensible split with both examples fitting), A-0522.23 旨意 (zhǐyì) and A-0522.16 不用說/不用说 (bùyòng shuō). The prior A-0522.16 failure is fixed: the borrowed 'let alone' sense is gone, leaving only 'needless to say; of course', which fits the bracketed sentence-initial 不用說. A-0522.23 still passes.",
+  "status": "accept"
+}

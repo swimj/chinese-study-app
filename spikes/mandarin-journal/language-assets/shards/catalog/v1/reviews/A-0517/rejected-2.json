@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0517",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5a245df81648c01b94ca2b58da41d5acd978ba99ea5ed0ebf85974e8d4524bc7",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0517.2.tsv",
+  "submissionSha256": "049a0ff06243fa9ed0a84a4b2995603739969001aaed8bbe5d0ea35e223e5906",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ea2266818eaaaf33cd993a10e7502adc34d1b1e9f9f724d319847a581dbcaa45",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:29:02+00:00",
+  "sampleKeys": [
+    "A-0517.18",
+    "A-0517.05",
+    "A-0517.04"
+  ],
+  "disposition": "A-0517.18 sense-or-lexical-owner: in 一起交通事故, 起 is the incident classifier and 一 is the independent numeral, which alternates with 兩 or 幾. Keep the lexical together sense and hold the transparent counting frame under 一起. The prior A-0517.04 and A-0517.05 issues are fixed.",
+  "status": "reject"
+}

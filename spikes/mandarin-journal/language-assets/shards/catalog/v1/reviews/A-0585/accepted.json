@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0585",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c5239c06ad1da68eb51bfff3ecb265f0d0ece64993f8dc782ca9edebfe157bde",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0585.3.tsv",
+  "submissionSha256": "e52232d14ec5025cbe87fdde27523712d3173e513a3557ddc7d7dded4b2a451e",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "aa4fbd7a58fc945909d8938c628bf54ddbf5c416b8c175a5131739cda0c88dd1",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:08:41+00:00",
+  "sampleKeys": [
+    "A-0585.31",
+    "A-0585.28",
+    "A-0585.19",
+    "A-0585.14"
+  ],
+  "disposition": "落地 now separates birth, landing, implementation and floor placement. 迎合, 总数 and 池子 are supported by their examples.",
+  "status": "accept"
+}
