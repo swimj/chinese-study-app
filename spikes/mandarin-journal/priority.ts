@@ -59,7 +59,7 @@ const clean = (s: Signal) => s.role === 'correct' || (s.role === 'used' && !s.pr
  * carries the graduation policy assigned then and the sentences it was taught with.
  */
 export type Signal = {
-  form: string; role: Role; at: string | null; eventId: string; evidence?: string; practice?: boolean;
+  form: string; role: Role; at: string | null; eventId: string; evidence?: string; gloss?: string; practice?: boolean;
   exercise?: 'recall' | 'choice'; graduation?: Assignment; sentences?: string[];
 };
 
@@ -86,7 +86,8 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
     if (!event || flagged.has(event.id)) continue;
     const at = event.at;
     const practice = event.kind === 'answer';
-    const push = (form: string, role: Role, evidence?: string) => out.push({ form, role, at, eventId: event.id, evidence, practice });
+    const push = (form: string, role: Role, evidence?: string, gloss?: string) =>
+      out.push({ form, role, at, eventId: event.id, evidence, practice, ...(gloss ? { gloss } : {}) });
     if (j.source.startsWith('rule:')) {
       const body = j.body as ChoiceJudgment;
       const exercise = j.source.startsWith('rule:choice') ? 'choice' : 'recall';
@@ -96,7 +97,7 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
     }
     const n = j.body as Notice;
     for (const use of n.uses) push(use.form, use.quality === 'natural' ? 'used' : 'flawed', event.text);
-    for (const need of n.needs) push(need.form, 'needed', need.evidence);
+    for (const need of n.needs) push(need.form, 'needed', need.evidence, need.gloss);
     for (const x of n.intended) push(x.form, x.outcome === 'natural' ? 'used' : x.outcome === 'flawed' ? 'flawed' : 'avoided', event.text);
   }
   for (const event of eventsById.values()) {
@@ -123,11 +124,13 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
  * contrast: the learner has demonstrably confused this target with another form: a
  * miss on it twice, or a slip in their own Chinese followed by a bounded exercise on
  * it. Only then may a card be a choice.
+ * refresh: the encounter that can ground a sentence-first opening before recall.
  */
 export type Ranked = {
   target: Target; score: number; reasons: string[]; signals: number; pressing?: boolean; fresh?: boolean;
   purpose: 'teach' | 'review' | 'weakness' | 'settle'; contrast?: boolean;
   stage?: 'first' | 'scheduled' | 'checkup'; life?: Lifecycle; taughtWith?: string[];
+  refresh?: { eventId: string; evidence?: string; gloss?: string };
 };
 const production = new Set<Role>(['needed', 'flawed']);
 /** Signals from a rule-judged (bounded) exercise. */
@@ -184,6 +187,7 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
     let contrast = false;
     let stage: Ranked['stage'];
     let settleScore = 0;
+    let refreshSource: Signal | undefined;
 
     // A word taught on a lesson card follows its assigned policy; its misses and
     // teaching belong to that lifecycle, and only a slip in its use stays a weakness.
@@ -203,6 +207,7 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
         purpose = 'settle';
         stage = life.state === 'first' ? 'first' : life.state === 'graduated' ? 'checkup' : 'scheduled';
         settleScore = stage === 'first' ? FIRST_RECALL : DUE_RECALL;
+        if (stage === 'scheduled' && life.clean === 0) refreshSource = lesson;
       }
       reasons.push(
         `policy ${life.policy} · ` +
@@ -227,6 +232,15 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
         contrast =
           weak.filter((s) => s.role === 'missed').length >= 2 ||
           (slips.length > 0 && own.some((s) => bounded.has(s.role) && ageDays(s.at, now) < lastSlip));
+        if (!life && !contrast) {
+          // Legacy teaching and undated history can raise priority. A refresh needs
+          // a recent difficulty the learner has yet to recall or use independently.
+          const recentWeakness = weak.findLast(
+            (s) => s.role !== 'taught' && s.at !== null && ageDays(s.at, now) <= HALF_LIFE_DAYS,
+          );
+          if (recentWeakness && !own.some((s) => clean(s) && ageDays(s.at, now) < ageDays(recentWeakness.at, now)))
+            refreshSource = recentWeakness;
+        }
         const latest = weak[weak.length - 1];
         reasons.push(
           `${latest.role}${latest.evidence ? ` in “${latest.evidence.slice(0, 40)}”` : ''}` +
@@ -258,12 +272,20 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
     // today's teaching, and a scheduled one is due at most once a day.
     score += settleScore;
     if (pressing) open++;
+    const refresh = refreshSource && t.kind !== 'construction'
+      ? {
+          eventId: refreshSource.eventId,
+          ...(refreshSource.evidence ? { evidence: refreshSource.evidence } : {}),
+          ...(refreshSource.gloss ? { gloss: refreshSource.gloss } : {}),
+        }
+      : undefined;
     if (score > 0)
       ranked.push({
         target: t, score, reasons, signals: own.length, pressing, fresh, purpose,
         ...(contrast && purpose !== 'settle' ? { contrast } : {}),
         ...(stage ? { stage } : {}),
         ...(life ? { life, taughtWith: lesson!.sentences ?? [] } : {}),
+        ...(refresh ? { refresh } : {}),
       });
   }
   ranked.sort((a, b) => b.score - a.score);

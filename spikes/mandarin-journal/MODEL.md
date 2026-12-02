@@ -19,7 +19,7 @@ going, the principles that rule ideas in or out, and what remains open. The
 covers how the learner sees all of this.
 
 The [December practice note](design/practice-from-encounters.md) records how
-to weigh encounters and the sentence-first refresh chosen for trial.
+to weigh encounters and the rationale for a sentence-first refresh.
 
 ## Where this is going
 
@@ -120,10 +120,17 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    predicting the next word; nothing on the page offers the answer.
    - **Bounded exercises test targets.** Typed recall, judged by rule, is the
      default for any target: a new word, a word being reviewed or settling, and
-     a weakness from the learner's own language. A weakness comes back first as
-     recall: the slip 有意思的避开下乡 returns as a recall of 有意. Other
-     deterministically judged forms, such as comprehension checks, are to be
-     tried later.
+     a weakness from the learner's own language. The slip 有意思的避开下乡
+     can lead to a recall of 有意. Other deterministically judged forms,
+     such as comprehension checks, are to be tried later.
+   - **A refresh asks how much help the learner wants.** A useful word that
+     is still unfamiliar can appear first in a fresh sentence using the sense
+     the learner encountered. **I remember this** moves on. **Refresh my
+     memory** shows the word, a brief explanation and a callback to the
+     reading, chat or word intake. Either response leaves one follow-up open.
+     After two other cards, a fresh situation calls for the same word in typed
+     recall. The opening records a preference for help. The graded follow-up
+     supplies the evidence for priority and graduation.
    - **Choice is recognition, not recall.** Reading options pages the answer
      into mind. A choice is used only for a contrast the learner has
      demonstrably confused (their own slip, or a repeated miss), partly for
@@ -171,10 +178,12 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    cap on open work keep new words from crowding out practice. A new word is
    checked lightly, but not immediately after teaching: it returns as typed
    recall later in the same session, after a few other cards. The session's
-   time box is rough rather than a cap. The session tries to finish open work
-   such as that recall unless the learner leaves, and does not start teaching
-   near its end. A word whose recall was missed by leaving is first in line next
-   session. The word then settles on a bounded recall schedule and graduates,
+   time box allows the session to finish open work. A lesson or refresh
+   carries its follow-up within the session, and when time runs out that work
+   comes next. Only one refresh pair is in play at a time. New lessons start
+   while there is still time for their recalls. A newly taught word whose first
+   recall was missed by leaving is first in line next session. The word then
+   settles on a bounded recall schedule and graduates,
    as the hosted app's Solidify did. Graduation is an experiment: each newly
    taught word is randomly assigned one policy, recorded with its version, and
    all policies are also scored in shadow. Only bounded evidence counts: no

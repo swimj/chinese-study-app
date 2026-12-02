@@ -261,3 +261,61 @@ test('offline teaching opens with a scene for the fixture words and falls back t
   };
   assert.deepEqual(validateTurn('teach', demoTutor(ctx), ctx).beats.map((b) => b.parts[0].kind), ['text', 'chinese', 'translation', 'note']);
 });
+
+test('refresh generates a self-contained pair, passes only its target material and owns no other effects', () => {
+  const target = {
+    form: '分心', pinyin: 'fēn xīn', gloss: 'Get distracted.', encounter: '今天我去图书馆学习，可是我老是 get distracted。',
+    savedExample: { text: '我在家容易分心。', translation: 'I get distracted easily at home.' },
+    taughtWith: ['手机一响，我就容易分心。'], previousPrompts: ['Get distracted in class.'],
+  };
+  const ctx: TurnContext = { ...base, trigger: 'refresh', refresh: target };
+  assert.equal(situationFor(ctx.trigger), 'refresh');
+  assert.deepEqual(situations.refresh.buildInput(ctx), { target });
+  const pair = validateTurn('refresh', demoTutor(ctx), ctx).refresh;
+  assert.match(pair.sentence, /分心/);
+  assert.match(pair.note, /^分心 \(fēnxīn\)/);
+  assert.throws(() => validateTurn('refresh', { refresh: pair, reply: 'Hi' }, ctx), /only through/);
+  assert.throws(() => validateTurn('refresh', { refresh: pair, action: practice }, ctx), /cannot change the journal/);
+  assert.throws(() => validateTurn('ask', { reply: 'Yes.', refresh: pair }, base), /Only a refresh/);
+  const validate = (changes: Partial<typeof pair>) => validateTurn('refresh', { refresh: { ...pair, ...changes } }, ctx);
+  for (const sentence of ['分心。', '我在开车。', pair.sentence + ' 他忘了台词。', 'This performance made me 分心.'])
+    assert.throws(() => validate({ sentence }), /one Mandarin sentence/);
+  for (const sentence of [target.taughtWith[0], target.savedExample.text])
+    assert.throws(() => validate({ sentence }), /fresh situations/);
+  for (const note of ['Just an explanation.', '分心 (fēnxīn)', '分心 means to lose focus.', '分心 (fēnxīn) means to lose focus.\nMore teaching.'])
+    assert.throws(() => validate({ note }), /brief note/);
+  assert.throws(() => validate({ note: '分心 (fēnxīng) means to lose focus.' }), /saved reading/);
+  for (const prompt of ['开车时____，容易出事。 The verb is 分心.', 'Lose focus (fēn xīn).', 'Get distracted (fenxin).'])
+    assert.throws(() => validate({ recall: { ...pair.recall, prompt } }), /gives away/);
+  for (const prompt of ['开车时会__。 Get distracted.', '____ … ____: lose focus.'])
+    assert.throws(() => validate({ recall: { ...pair.recall, prompt } }), /one blank/);
+  for (const prompt of [target.previousPrompts[0], pair.sentence.replace('分心', '____') + ' The actor lost focus.',
+    target.savedExample.text.replace('分心', '____') + ' At home I get distracted.'])
+    assert.throws(() => validate({ recall: { ...pair.recall, prompt } }), /fresh situations/);
+});
+
+test('an opening can show the saved expression in a naturally separated use', () => {
+  const ctx: TurnContext = { ...base, trigger: 'refresh', refresh: {
+    form: '见面', pinyin: 'jiàn miàn', gloss: 'Meet in person.', taughtWith: [], previousPrompts: [],
+  } };
+  const pair = { sentence: '我们昨天终于见了面。', note: '见面 (jiànmiàn) means to meet in person.',
+    recall: { prompt: '我们改天____聊吧。 “Let’s meet up to talk another day.”', accepted: ['見面'], explanation: '见面聊 means to meet up and talk.' } };
+  assert.deepEqual(validateTurn('refresh', { refresh: pair }, ctx).refresh, pair);
+  const prompt = pair.recall.prompt + ' Also written 見面.';
+  assert.throws(() => validateTurn('refresh', { refresh: { ...pair, recall: { ...pair.recall, prompt } } }, ctx), /gives away/);
+});
+
+test('offline refresh pairs cover the fixture senses and leave repeated or unsupported content unavailable', () => {
+  for (const [form, gloss] of [
+    ['分心', 'Be distracted.'], ['鸟食', 'Bird food.'], ['透透气', 'Get some air.'],
+    ['报备', 'Notify someone for the record.'], ['挪', 'Move something to another spot.'],
+  ]) {
+    const target = { form, gloss, pinyin: null, taughtWith: [], previousPrompts: [] };
+    const ctx: TurnContext = { ...base, trigger: 'refresh', refresh: target };
+    const pair = validateTurn('refresh', demoTutor(ctx), ctx).refresh;
+    for (const prior of [{ taughtWith: [pair.sentence] }, { previousPrompts: [pair.recall.prompt] }, { encounter: 'They wrote: ' + pair.sentence }])
+      assert.throws(() => demoTutor({ ...ctx, refresh: { ...target, ...prior } }), /No fresh offline pair/);
+  }
+  for (const [form, gloss] of [['行', 'A line of work.'], ['挪', 'Misappropriate funds.']])
+    assert.throws(() => demoTutor({ ...base, trigger: 'refresh', refresh: { form, gloss, pinyin: null, taughtWith: [], previousPrompts: [] } }), /No fresh offline pair/);
+});
