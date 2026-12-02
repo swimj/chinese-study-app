@@ -137,6 +137,25 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   padding: .75rem 1rem;
   white-space: pre-wrap;
 }
+.practice-reading {
+  margin-inline-start: .3rem;
+  font: .86rem/1.5 var(--sans);
+  color: var(--quiet);
+}
+.pinyin-toggle {
+  min-height: 2rem;
+  padding: .2rem .25rem;
+  text-decoration: underline dotted;
+  text-underline-offset: .24em;
+}
+.practice-pinyin {
+  margin-inline: .15rem .25rem;
+  font: 1rem/1.5 var(--serif);
+  color: var(--ink);
+}
+@media (pointer: coarse) {
+  .pinyin-toggle { min-height: 2.75rem; min-width: 2.75rem; }
+}
 .refresher-note {
   margin: 0;
   font: 1.2rem/1.6 var(--han);

@@ -550,10 +550,52 @@ function renderRevealHook(el, hook) {
   // A longer hook can push a visible, focused control behind the floating tutor.
   if (bounds && bounds.top >= 0 && bounds.top < innerHeight) focused.scrollIntoView({ block: 'nearest' });
 }
+let readingId = 0;
+function pinyinDisclosure({ form, pinyin }) {
+  const disclosure = node('span', undefined, 'practice-reading');
+  const reading = node('span', pinyin, 'practice-pinyin');
+  reading.id = 'practice-reading-' + ++readingId;
+  reading.lang = 'zh-Latn-pinyin';
+  const toggle = button('pinyin', () => show(reading.hidden), 'pinyin-toggle');
+  toggle.lang = 'en';
+  toggle.setAttribute('aria-label', 'Pinyin for ' + form);
+  toggle.setAttribute('aria-controls', reading.id);
+  function show(open) {
+    reading.hidden = !open;
+    toggle.setAttribute('aria-expanded', String(open));
+    if (open) toggle.setAttribute('aria-describedby', reading.id);
+    else toggle.removeAttribute('aria-describedby');
+  }
+  show(false);
+  disclosure.onpointerenter = event => { if (event.pointerType === 'mouse') show(true); };
+  disclosure.onpointerleave = event => { if (event.pointerType === 'mouse') show(false); };
+  toggle.onblur = () => show(false);
+  toggle.onkeydown = event => { if (event.key === 'Escape') show(false); };
+  disclosure.append(toggle, reading);
+  return disclosure;
+}
+
+function practiceAnswer(tag, text, cls, reading) {
+  const el = node(tag, text, cls);
+  if (!reading) return el;
+  const { form, pinyin } = reading;
+  const index = text.indexOf(form);
+  const before = index < 0 ? '' : text.slice(0, index);
+  let after = index < 0 ? ' · ' + text : text.slice(index + form.length);
+  // Older explanations can already annotate the expected form. Preserve glosses in parentheses.
+  const annotation = after.match(/^\s*[（(]([^）)]+)[）)]/u);
+  const compact = value => value.normalize('NFC').toLowerCase().replace(/\s/gu, '');
+  if (annotation && compact(annotation[1]) === compact(pinyin)) after = after.slice(annotation[0].length);
+  const hanzi = node('span', form);
+  hanzi.lang = 'zh';
+  el.replaceChildren(before, hanzi, pinyinDisclosure(reading), after);
+  return el;
+}
+
 function reminderContent(card, headingTag) {
   const body = node('div', undefined, 'reminder-content');
   const { form, meaning, context } = card.reminder;
-  const heading = node(headingTag, form, 'prompt');
+  const heading = practiceAnswer(headingTag, form, 'prompt', card.answerReading);
   heading.lang = 'zh';
   body.append(heading);
   if (context) body.append(node('p', context, 'sub'));
@@ -567,19 +609,20 @@ function attemptContent(attempt, card, result, next) {
   if (reminder) {
     if (attempt) box.append(node('p', attempt.answer, 'reminder-response'));
   } else if (revealed) {
-    const answer = node('p', result.feedback, 'answer-text');
+    const answer = practiceAnswer('p', result.feedback, 'answer-text', card.answerReading);
     const hook = node('p', undefined, 'reveal-hook');
     hook.setAttribute('role', 'status');
     renderRevealHook(hook, result.hook);
     box.append(node('strong', 'Revealed'), answer, hook);
     if (next) {
-      answer.id = 'revealed-answer';
-      next.setAttribute('aria-describedby', answer.id);
+      const hanzi = answer.querySelector('[lang="zh"]') ?? answer;
+      hanzi.id = 'revealed-answer';
+      next.setAttribute('aria-describedby', hanzi.id);
     }
   } else {
     if (attempt) box.append(node('p', 'Your answer', 'small'), node('p', attempt.answer, 'answer-text'));
     box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
-      node('p', result.feedback, 'result'));
+      practiceAnswer('p', result.feedback, 'result', card.answerReading));
   }
   if (!attempt) {
     if (next) box.append(next);
@@ -826,7 +869,7 @@ function renderRefresh(card, continueLabel) {
     return body;
   }
   const details = node('div', undefined, 'practice-refresher');
-  const note = node('p', card.refresher.note, 'refresher-note');
+  const note = practiceAnswer('p', card.refresher.note, 'refresher-note', card.answerReading);
   const callback = node('p', card.refresher.callback, 'refresher-callback');
   note.id = 'refresher-note';
   callback.id = 'refresher-callback';
