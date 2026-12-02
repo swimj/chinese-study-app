@@ -553,12 +553,16 @@ study commit. See [error logging and diagnostics](./ops/error-diagnostics.md#cli
 
 ## Contrast clusters and intake (retired HTTP)
 
-Contrast-cluster management routes (`/api/contrast-clusters*`,
-`/api/contrast-prompts*`) and projected contrast-intake triage routes
-(`/api/contrast-intake/*`) are retired. Cluster/prompt creation for study now
-goes through reflection `create_contrast_cluster` application and persistence
-primitives. The vestigial `contrast_candidate_intake` table and reader are
-retired; pre-SWI-47 databases are no longer supported by current builds.
+The former contrast-cluster management routes (`/api/contrast-clusters*`,
+`/api/contrast-prompts*`) and contrast-intake triage routes
+(`/api/contrast-intake/*`) are retired. New vocabulary sessions exclude contrast
+selection. Sessions that already selected contrast can still serve those
+exercises from their frozen pool. See
+[Learner state and composition](vocabulary-learning.md#learner-state-and-composition)
+for the current behavior and its distinction from stored contrast schedules.
+
+The former `contrast_candidate_intake` table and reader are retired; pre-SWI-47
+databases are not supported by current builds.
 
 Domain column matches [server-db.md](./server-db.md) modules.
 
