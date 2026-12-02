@@ -37,10 +37,10 @@ const storage = resolved.path;
 mkdirSync(dirname(storage), { recursive: true });
 if (resolved.profile === 'fixture' && resolved.fresh) await buildFixture(storage);
 const activity = createActivity(new DatabaseSync(storage));
-const journal = openJournal(storage, undefined, activity);
 const catalog = openReaderCatalog(storage, release);
 catalog.snapshot();
 const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot });
+const journal = openJournal(storage, undefined, activity, lookups.recallLexicon);
 const ledger = readerLedger(storage);
 const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity), activity);
 const defaultPorts = { live: 4317, copy: 4319, fixture: 4320, custom: 4320 } as const;
@@ -89,9 +89,9 @@ for (const [folder, extensions] of [
   }
 }
 
-const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'readingPosition' | 'saveReading'>, string> = {
+const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer' | 'readingPosition' | 'saveReading'>, string> = {
   capture: 'Home capture', tutor: 'Ask the tutor', chat: 'Send chat message', reflect: 'Reflect on chat',
-  practice: 'Prepare practice', next: 'Next practice card', answer: 'Answer practice card',
+  practice: 'Prepare practice', next: 'Next practice card',
   reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help',
   newThread: 'Start conversation', selectThread: 'Open conversation', importReading: 'Import reading',
   importPdf: 'Import PDF', captureReading: 'Save passage',
@@ -214,7 +214,8 @@ const server = createServer(async (req, res) => {
         return;
       }
       const action = actionSchema.parse(payload);
-      if (action.type === 'readingPosition' || action.type === 'saveReading') {
+      // The journal opens an answer activity only once the submission goes to grading.
+      if (action.type === 'answer' || action.type === 'readingPosition' || action.type === 'saveReading') {
         json(200, await journal.act(action));
         return;
       }

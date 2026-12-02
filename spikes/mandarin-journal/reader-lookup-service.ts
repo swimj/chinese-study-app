@@ -8,6 +8,7 @@ import { readProviderMetadata } from './provider-metadata.ts';
 import { characterLookup, passageLookups } from './public/reader-lookup.js';
 import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
 import { openLanguageRelease, type LanguageRelease } from './reader-language-release.ts';
+import type { RecallLexicon } from './recall-typo.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
 import { decideReaderCard, type ReaderCardCall } from './reader-decision.ts';
@@ -92,15 +93,34 @@ export function createLookupService(options: ServiceOptions = {}) {
   const contextEnabled = !demo && (options.contextEnabled ?? Boolean(process.env.OPENAI_API_KEY));
   const context = options.context ?? runModel;
 
-  async function lookup(input: LookupInput, source?: LookupSource, request: LookupOptions = {}) {
-    const started = performance.now();
-    const catalog = catalogSnapshot();
+  function dictionaryFor(catalog: CatalogSnapshot) {
     if (indexedCatalogHash !== catalog.hash) {
       lexicon = withCatalogForms(dictionary, catalog.forms);
       indexedCatalogHash = catalog.hash;
     }
+    return lexicon;
+  }
+
+  function recallLexicon(): RecallLexicon {
+    const catalog = catalogSnapshot();
+    const { hasForm, maxLength } = dictionaryFor(catalog);
+    return {
+      hasForm, maxLength,
+      // Absence from the seed excerpt says little about whether a word exists.
+      checkNonWord: !!release.generated,
+      readingsFor(form) {
+        return [...catalog.sensesFor(form).map(s => s.pinyin),
+          ...(dictionary.byForm.get(form) ?? []).map(entry => entry.toneMarkedPinyin)];
+      },
+    };
+  }
+
+  async function lookup(input: LookupInput, source?: LookupSource, request: LookupOptions = {}) {
+    const started = performance.now();
+    const catalog = catalogSnapshot();
+    const currentDictionary = dictionaryFor(catalog);
     const dictionaryStarted = performance.now();
-    const local = lookupLocal(lexicon, input, { checkSelectionBoundary: false });
+    const local = lookupLocal(currentDictionary, input, { checkSelectionBoundary: false });
     const dictionaryFinished = performance.now();
     const occurrence = local.occurrence;
     const form = occurrence ? input.text.slice(occurrence.start, occurrence.end) : null;
@@ -193,7 +213,7 @@ export function createLookupService(options: ServiceOptions = {}) {
     }
     return finish('unavailable', `${fallbackRoute} → Unavailable`, occurrence?.start ?? input.start, occurrence?.end ?? input.end, null);
   }
-  return { lookup, contextEnabled };
+  return { lookup, contextEnabled, recallLexicon };
 }
 
 export type ReaderLookupDecision = Awaited<ReturnType<ReturnType<typeof createLookupService>['lookup']>>;

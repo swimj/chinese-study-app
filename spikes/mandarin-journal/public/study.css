@@ -149,6 +149,11 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   border-top: 1px solid var(--line);
   padding-top: 1rem;
 }
+.recall-typo-note {
+  justify-self: start;
+  margin: 0;
+  color: var(--quiet);
+}
 .recall-actions {
   display: flex;
   width: 100%;

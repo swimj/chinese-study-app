@@ -2,15 +2,20 @@ import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
-import { join } from 'node:path';
+import { dirname, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import { createActivity } from './activity.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { rank, signalsFrom, type Signal } from './priority.ts';
+import { openReaderCatalog } from './reader-catalog.ts';
+import { openLanguageRelease } from './reader-language-release.ts';
+import { createLookupService } from './reader-lookup-service.ts';
 import { events, judgments, targets, type RecordedEvent, type Target } from './record.ts';
 import { notice } from './situations/notice.ts';
+import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 import type { TurnContext } from './tutor.ts';
 
 const demo = {
@@ -368,6 +373,80 @@ test('a typed recall records the submitted text, reference answer and all accept
     j.close();
     box.done();
   }
+});
+
+async function startTypoCheck(t: TestContext) {
+  const box = sandbox();
+  const assets = join(dirname(box.path), 'assets');
+  writeReleaseFixture(assets);
+  const release = openLanguageRelease('v1', assets);
+  const db = new DatabaseSync(box.path);
+  const activity = createActivity(db);
+  // 垂 has a catalog reading. For 锤 only the saved target supplies the reading.
+  importHosted(db, { learner: 'fixture', exportedAt: '2026-11-01T00:00:00Z',
+    words: [hosted({ hanzi: '锤', meaning: 'hammer', pinyin: 'chuí', dueAt: '2026-11-02T00:00:00Z', attempts: 4 })] });
+  const calls: string[] = [];
+  const reader = createLookupService({ release, catalogSnapshot: openReaderCatalog(box.path, release).snapshot,
+    contextEnabled: true, async context() { calls.push('reader'); throw new Error('Unexpected reader lookup'); } });
+  const j = openJournal(box.path, { ...demo, async tutor(ctx) {
+    calls.push(ctx.trigger);
+    return demoTutor(ctx);
+  } }, activity, reader.recallLexicon);
+  t.after(() => { j.close(); db.close(); release.close(); box.done(); });
+
+  const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  assert.equal(practice.card?.kind, 'recall');
+  await settle(j);
+  return { j, practice, db, calls };
+}
+
+for (const scenario of [
+  { first: '垂', pause: true, final: '垂', correct: false },
+  { first: '垂与', pause: true, final: '锤。', correct: true },
+  { first: '𰻞', pause: true, final: '垂', correct: false },
+  { first: '图书馆', pause: false, final: '图书馆', correct: false },
+]) {
+  test(`typed recall grades ${scenario.final} after the learner first submits ${scenario.first}`, async t => {
+    const { j, practice, db, calls } = await startTypoCheck(t);
+    const action = { type: 'answer' as const, cardId: practice.card!.id, shownAt: practice.card!.shownAt!,
+      id: randomUUID(), answer: scenario.first };
+    const changes = () => db.prepare('SELECT total_changes() AS n').get()!.n;
+    const before = changes();
+    calls.length = 0;
+    let state = await j.act(action);
+    if (scenario.pause) {
+      assert.equal(state.recallPaused, true);
+      assert.deepEqual(state.practice.card, practice.card);
+      assert.equal(state.practice.result, null);
+      assert.equal(state.attempts.length, 0);
+      assert.equal((await j.act(action)).recallPaused, true, 'retrying a lost response preserves the pause');
+      assert.equal(changes(), before, 'no journal, receipt, activity or learning-record write');
+      assert.deepEqual(calls, [], 'the check never consulted a model');
+      state = await j.act({ ...action, id: randomUUID(), answer: scenario.final });
+    }
+    assert.equal(state.recallPaused, undefined);
+    assert.equal(state.practice.result?.correct, scenario.correct);
+    assert.equal(state.attempts.length, 1);
+    assert.deepEqual(events(db).filter(e => e.kind === 'answer').map(e => e.text), [scenario.final]);
+    assert.deepEqual(calls, scenario.correct ? [] : ['miss'], 'ordinary miss feedback still runs');
+  });
+}
+
+test('a missed card returning in Keep going gets its own typing pause', async t => {
+  const { j, practice } = await startTypoCheck(t);
+  const cardId = practice.card!.id;
+  await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '图书馆' });
+  const review = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
+  const first = { type: 'answer' as const, id: randomUUID(), cardId, shownAt: review.practice.card!.shownAt!, answer: '垂' };
+  assert.equal((await j.act(first)).recallPaused, true);
+  const confirmed = { ...first, id: randomUUID(), afterTypoPause: true as const };
+  assert.equal((await j.act(confirmed)).practice.result?.correct, false);
+  await j.act({ type: 'next', id: randomUUID(), cardId });
+  const again = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes', continue: true });
+  assert.equal(again.practice.card?.id, cardId);
+  await assert.rejects(j.act(first), /exercise changed/);
+  assert.equal((await j.act(confirmed)).practice.result, null, 'a committed retry still replays its receipt');
+  assert.equal((await j.act({ ...first, id: randomUUID(), shownAt: again.practice.card!.shownAt! })).recallPaused, true);
 });
 
 test('an old-app review is typed from memory and graded by its forms, ignoring spacing and punctuation', async () => {

@@ -675,6 +675,11 @@ function schedulePracticePoll(waiting) {
   }, 900);
   practicePoll = timer;
 }
+// A missed exercise can return with the same card ID in a later review.
+function currentPracticeDraft(card) {
+  const draft = ui.practiceDraft;
+  return card && draft?.id === card.id && (!draft.shownAt || draft.shownAt === card.shownAt) ? draft : {};
+}
 function renderPractice() {
   const { mode, card, result, done } = state.practice;
   const target = route();
@@ -694,7 +699,8 @@ function renderPractice() {
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
   const content = historical ? [target.id, attempt]
-    : [mode, card, result, done, attempt, session && { ...session, ready: undefined }];
+    : [mode, card, result, done, attempt, currentPracticeDraft(card).pausedAnswer,
+      session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
     if (hook) renderRevealHook((historical ? record : get('practice-body')).querySelector('.reveal-hook'), hook);
@@ -844,8 +850,10 @@ function renderExercise(card, result, attempt, continueLabel) {
     body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel)));
     return body;
   }
+  const draft = currentPracticeDraft(card);
   function answer(value) {
-    if (value.trim()) return submit({ type: 'answer', cardId: card.id, answer: value.trim() });
+    if (value.trim()) return submit({ type: 'answer', cardId: card.id, answer: value.trim(),
+      ...(card.shownAt && { shownAt: card.shownAt }), ...(draft.pausedAnswer && { afterTypoPause: true }) });
   }
   const reveal = () => button('Show me', () => submit({ type: 'reveal', cardId: card.id }), 'text-button show-me', true);
   if (card.kind === 'choice' || reminder) {
@@ -866,9 +874,21 @@ function renderExercise(card, result, attempt, continueLabel) {
       field.autocomplete = 'off';
       field.spellcheck = false;
     }
-    field.value = ui.practiceDraft?.id === card.id ? ui.practiceDraft.text : '';
-    field.oninput = () => { ui.practiceDraft = { id: card.id, text: field.value }; persist(); };
+    field.value = draft.text ?? '';
     const send = node('button', recall ? 'Check answer' : 'Send reply', 'primary');
+    const note = recall && draft.pausedAnswer ? node('p', 'Did you mean to type that?', 'recall-typo-note') : null;
+    function updatePause() {
+      if (!note) return;
+      note.hidden = field.value.trim() !== draft.pausedAnswer;
+      send.textContent = note.hidden ? 'Check answer' : 'Submit anyway';
+      if (note.hidden) field.removeAttribute('aria-describedby');
+      else field.setAttribute('aria-describedby', note.id);
+    }
+    field.oninput = () => {
+      ui.practiceDraft = { ...draft, id: card.id, shownAt: card.shownAt, text: field.value };
+      updatePause();
+      persist();
+    };
     if (!recall) {
       send.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
       send.title = 'Send with Ctrl+Enter or ⌘+Enter';
@@ -882,6 +902,11 @@ function renderExercise(card, result, attempt, continueLabel) {
     label.append(field);
     form.append(label);
     if (recall) {
+      if (note) {
+        note.id = 'recall-typo-note';
+        form.append(note);
+        updatePause();
+      }
       const actions = node('div', undefined, 'recall-actions');
       actions.append(reveal(), send);
       form.append(actions);
@@ -1215,7 +1240,7 @@ async function runAction(action) {
   try {
     // Keep the originating reading link with the pending bookmark for a retry, and off the wire.
     const { bookmarkOrigin, ...request } = action;
-    const { documentId, ...updated } = await sendAction(request);
+    const { documentId, recallPaused, ...updated } = await sendAction(request);
     const follow = (action.type === 'chat' || action.type === 'tutor') && followsConversation(action.type);
     if (isImport && !documentId) throw new Error('The journal did not return a reading link.');
     state = updated;
@@ -1223,7 +1248,9 @@ async function runAction(action) {
       throw new Error('The journal did not return a result for this input.');
     }
     if (action.type === 'tutor' && action.wordReplyTo && ui.wordReplies) delete ui.wordReplies[action.wordReplyTo.intakeId];
-    if (action.type === 'answer' || action.type === 'reveal') delete ui.practiceDraft;
+    if (action.type === 'answer' && recallPaused) {
+      ui.practiceDraft = { id: action.cardId, shownAt: state.practice.card.shownAt, text: action.answer, pausedAnswer: action.answer };
+    } else if (action.type === 'answer' || action.type === 'reveal') delete ui.practiceDraft;
     delete ui.pending;
     persist();
     renderState();
