@@ -1,14 +1,13 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, renameSync, writeFileSync } from 'node:fs';
+import { assetRoot, cacheRoot } from './paths.mjs';
 
-const root=fileURLToPath(new URL('../',import.meta.url));
-const lex=join(root,'shards/lex/accepted');
-const jobs=join(root,'shards/catalog/early');
+const lex=join(cacheRoot,'shards/lex/accepted');
+const jobs=join(cacheRoot,'shards/catalog/early');
 const sha=s=>createHash('sha256').update(s).digest('hex');
-const promptSha256=sha(readFileSync(join(root,'briefs/catalog-v1.md')));
+const promptSha256=sha(readFileSync(join(assetRoot,'briefs/catalog-v1.md')));
 const policy={schema:1,model:'gpt-6.2-sol',reasoning:'medium',promptSha256};
 const [count='1']=process.argv.slice(2);
 assert(Number.isSafeInteger(+count) && +count>0);

@@ -3,9 +3,9 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { cacheRoot } from './paths.mjs';
 
-const dir=fileURLToPath(new URL('../lex/evaluation/',import.meta.url));
+const dir=join(cacheRoot, 'lex/evaluation');
 const body=readFileSync(join(dir,'new-wrong-occurrences.jsonl'),'utf8');
 const entries=body.trimEnd() ? body.trimEnd().split('\n') : [];
 const sha=value=>createHash('sha256').update(value).digest('hex');

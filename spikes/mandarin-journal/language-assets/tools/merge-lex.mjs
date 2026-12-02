@@ -2,24 +2,23 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { assetRoot, cacheRoot } from './paths.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const read = path => readFileSync(join(root, path), 'utf8');
+const read = path => readFileSync(join(cacheRoot, path), 'utf8');
 const sha = data => createHash('sha256').update(data).digest('hex');
 const compare = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
 const manifest = JSON.parse(read('shards/lex/manifest.json'));
 const projection = read('sources/headwords.tsv');
 assert.equal(sha(projection), manifest.source.headwordsSha256);
 assert.equal(sha(read('sources/exclusions.tsv')), manifest.source.exclusionsSha256);
-assert.equal(sha(read('briefs/lex-band-v1.md')), manifest.promptSha256);
-const priorityPrompt = sha(read('briefs/a-priority-v1.md'));
+assert.equal(sha(readFileSync(join(assetRoot, 'briefs/lex-band-v1.md'))), manifest.promptSha256);
+const priorityPrompt = sha(readFileSync(join(assetRoot, 'briefs/a-priority-v1.md')));
 const cutSizes = [20000, 30000, 40000];
 const priorities = ['high', 'normal', 'low'];
 const decisions = new Map();
 const expected = new Set(manifest.shards.map(s => s.id));
 const acceptedDir = 'shards/lex/accepted';
-const accepted = readdirSync(join(root, acceptedDir)).filter(id => /^\d+$/.test(id));
+const accepted = readdirSync(join(cacheRoot, acceptedDir)).filter(id => /^\d+$/.test(id));
 assert(accepted.every(id => expected.has(id)), 'Unexpected accepted shard');
 const present = new Set(accepted);
 const missing = manifest.shards.filter(s => !present.has(s.id));
@@ -35,7 +34,7 @@ const script = form => traditional.has(form) && simplified.has(form) ? 'shared' 
 for (const shard of (reverse ? [...manifest.shards].reverse() : manifest.shards)) {
   const path = acceptedDir + '/' + shard.id;
   if (!present.has(shard.id)) continue;
-  assert(existsSync(join(root,path)), 'Accepted ledger changed during verification. Retry the snapshot.');
+  assert(existsSync(join(cacheRoot,path)), 'Accepted ledger changed during verification. Retry the snapshot.');
   const receipt = JSON.parse(read(path + '/receipt.json'));
   const input = read('shards/lex/inputs/' + shard.id + '.tsv');
   const compact = read(path + '/compact.txt');
@@ -68,7 +67,7 @@ let priorityGroups = 0;
 for (let start=1;start<=224;start+=4) {
   const group='p'+String(start).padStart(4,'0');
   const dir='shards/lex/priority/'+group;
-  if (!existsSync(join(root,dir,'accepted/receipt.json'))) {
+  if (!existsSync(join(cacheRoot,dir,'accepted/receipt.json'))) {
     assert(verify, 'Missing within-A priority review '+group);
     continue;
   }
@@ -101,7 +100,7 @@ if (verify) {
   const ordered = [...decisions.values()].filter(r => r.band !== 'X').sort((a,b) =>
     compare(a.band,b.band) || priorities.indexOf(a.priority)-priorities.indexOf(b.priority) ||
     compare(a.tie,b.tie) || compare(a.form,b.form));
-  const dir = join(root, 'lex/candidates');
+  const dir = join(cacheRoot, 'lex/candidates');
   mkdirSync(dir, {recursive:true});
   const cutReports = [];
   const add = (counts, key) => counts[key] = (counts[key] ?? 0) + 1;
