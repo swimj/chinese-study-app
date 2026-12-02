@@ -550,10 +550,23 @@ function renderRevealHook(el, hook) {
   // A longer hook can push a visible, focused control behind the floating tutor.
   if (bounds && bounds.top >= 0 && bounds.top < innerHeight) focused.scrollIntoView({ block: 'nearest' });
 }
+function reminderContent(card, headingTag) {
+  const body = node('div', undefined, 'reminder-content');
+  const { form, meaning, context } = card.reminder;
+  const heading = node(headingTag, form, 'prompt');
+  heading.lang = 'zh';
+  body.append(heading);
+  if (context) body.append(node('p', context, 'sub'));
+  body.append(node('p', meaning, 'reminder-meaning'));
+  return body;
+}
 function attemptContent(attempt, card, result, next) {
   const box = node('div', undefined, 'feedback');
+  const reminder = card.kind === 'reminder';
   const revealed = result.outcome === 'revealed';
-  if (revealed) {
+  if (reminder) {
+    if (attempt) box.append(node('p', attempt.answer, 'reminder-response'));
+  } else if (revealed) {
     const answer = node('p', result.feedback, 'answer-text');
     const hook = node('p', undefined, 'reveal-hook');
     hook.setAttribute('role', 'status');
@@ -573,10 +586,12 @@ function attemptContent(attempt, card, result, next) {
     return box;
   }
   const actions = node('div', undefined, 'feedback-actions');
-  actions.append(withIcon(labelled(button('Ask', () => primeTutor({
-    surface: 'practice', referenceId: attempt.id, label: revealed ? 'the revealed answer' : 'your practice answer',
-    source: [card.prompt, attempt.answer, result.feedback].filter(Boolean).join('\n'),
-  }), 'text-button'), 'Ask the tutor about this answer'), 'ask'));
+  if (!reminder) {
+    actions.append(withIcon(labelled(button('Ask', () => primeTutor({
+      surface: 'practice', referenceId: attempt.id, label: revealed ? 'the revealed answer' : 'your practice answer',
+      source: [card.prompt, attempt.answer, result.feedback].filter(Boolean).join('\n'),
+    }), 'text-button'), 'Ask the tutor about this answer'), 'ask'));
+  }
   // A bad exercise counts neither for nor against the learner.
   if (attempt.flagged) actions.append(withIcon(node('p', 'Flagged · won’t count', 'small flagged'), 'flag'));
   else actions.append(withIcon(labelled(button('Flag', () => submit({ type: 'flagExercise', attemptId: attempt.id }), 'text-button quiet'), 'Flag as a bad exercise'), 'flag'));
@@ -690,7 +705,8 @@ function renderPractice() {
   if (historical) {
     record.replaceChildren();
     if (attempt) {
-      record.append(node('p', 'Earlier attempt', 'small'), node('h2', attempt.card.prompt, 'prompt'),
+      record.append(node('p', 'Earlier attempt', 'small'),
+        attempt.card.kind === 'reminder' ? reminderContent(attempt.card, 'h2') : node('h2', attempt.card.prompt, 'prompt'),
         attemptContent(attempt, attempt.card, attempt.result));
     } else record.append(node('p', 'This practice answer could not be found.'));
     record.append(link('Return to current practice →', '#practice', 'text-button'));
@@ -780,8 +796,12 @@ function renderLesson(body, card, hadFocus) {
 }
 function renderExercise(card, result, attempt, continueLabel = 'Continue →') {
   const body = node('div', undefined, 'exercise');
-  const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation' };
-  body.append(node('p', formName[card.kind], 'small card-type'), node('p', card.prompt, 'prompt'));
+  const reminder = card.kind === 'reminder';
+  if (reminder) body.append(reminderContent(card, 'p'));
+  else {
+    const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation' };
+    body.append(node('p', formName[card.kind], 'small card-type'), node('p', card.prompt, 'prompt'));
+  }
   if (result) {
     const next = button(continueLabel, () => submit({ type: 'next', cardId: card.id }), 'primary practice-next', true);
     next.setAttribute('aria-keyshortcuts', 'Space');
@@ -792,10 +812,11 @@ function renderExercise(card, result, attempt, continueLabel = 'Continue →') {
     if (value.trim()) return submit({ type: 'answer', cardId: card.id, answer: value.trim() });
   }
   const reveal = () => button('Show me', () => submit({ type: 'reveal', cardId: card.id }), 'text-button show-me', true);
-  if (card.kind === 'choice') {
+  if (card.kind === 'choice' || reminder) {
     const choices = node('div', undefined, 'options');
     for (const choice of card.choices) choices.append(button(choice, () => answer(choice), '', true));
-    body.append(choices, reveal());
+    body.append(choices);
+    if (!reminder) body.append(reveal());
   } else {
     const recall = card.kind === 'recall';
     const form = node('form', undefined, 'practice-response');

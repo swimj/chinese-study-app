@@ -11,7 +11,7 @@ import { learningDay } from './day.ts';
  * taught and the graduation policy assigned then. flag: the learner marked the
  * exercise answered in event `ref` as bad, so it counts for nothing.
  */
-export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'flag';
+export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'reminder' | 'flag';
 /**
  * Events the judgment reads: language the tutor has already responded to. Chat
  * lines are read through their reflection, which carries the learner's lines

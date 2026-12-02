@@ -2,8 +2,8 @@
 
 Design note, December 1, 2026. The November practice review identified four
 choices for the journal tutor. The sentence-first refresh below is ready to
-try. Progressive exercises and standalone reminders are ideas for later. The
-[learning model](../MODEL.md) describes the product principles, and the
+try. Progressive exercises remain an idea for later. The
+[learning model](../MODEL.md#principles) describes standalone reminders, and the
 [journal walkthrough](../README.md#try-a-learner-journey) describes the current session.
 
 ## What earns practice time?
@@ -61,11 +61,6 @@ supports it.
   the learner reached for, first give them an occasion to retrieve it. When
   that comes readily, a later conversation about a costly quote could invite
   超出预算了. The tutor can adjust the size of the next step from the answer.
-- **Let a reminder end with recognition.** Sometimes bringing back a line and
-  its meaning is worthwhile on its own. “Good reminder” or “I’ve got this”
-  could guide future choices. Those reactions record usefulness or confidence.
-  Only deliberately opening an item for active practice carries the same-session
-  follow-up described above.
 
 ## When a correction is worth returning to
 

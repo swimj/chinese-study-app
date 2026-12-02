@@ -7,7 +7,7 @@ import { randomUUID } from 'node:crypto';
  * new word and asks nothing. settle: a typed recall of a word taught on a lesson card,
  * at the stage its lifecycle is in.
  */
-export type Purpose = 'teach' | 'settle' | 'review' | 'weakness' | 'material';
+export type Purpose = 'teach' | 'settle' | 'review' | 'weakness' | 'material' | 'remind';
 /** first: the recall after a word's lesson; scheduled: a settling recall; checkup: the one after graduation. */
 export type Stage = 'first' | 'scheduled' | 'checkup';
 
@@ -20,7 +20,7 @@ export type CardKind = 'choice' | 'open' | 'recall';
  * recall counts. Open production is conversation drawn from material, not the test
  * of one expression.
  */
-export function formsFor(purpose: Purpose, contrast = false): CardKind[] {
+export function formsFor(purpose: Exclude<Purpose, 'remind'>, contrast = false): CardKind[] {
   if (purpose === 'material') return ['recall', 'open'];
   return contrast && purpose !== 'teach' && purpose !== 'settle' ? ['recall', 'choice'] : ['recall'];
 }
@@ -70,9 +70,8 @@ export type Session = {
   uses: Record<string, number>;
 };
 
-/** A lesson card teaches in beats and asks nothing; every other kind is an exercise. */
 type CardLike = {
-  kind: 'choice' | 'open' | 'recall' | 'lesson'; teaching?: unknown[]; purpose?: Purpose; stage?: Stage; targets?: string[];
+  kind: CardKind | 'lesson' | 'reminder'; teaching?: unknown[]; purpose?: Purpose; stage?: Stage; targets?: string[];
 };
 type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
 
@@ -83,6 +82,7 @@ export function newSession(now: Date, budget = SESSION_SECONDS): Session {
 
 /** Expected seconds for a card: a choice is quick, open production slower, a lesson is a read. */
 export function cardSeconds(c: CardLike): number {
+  if (c.kind === 'reminder') return 15;
   if (c.kind === 'lesson') return 60;
   return c.kind === 'choice' ? 20 : c.kind === 'recall' ? 25 : 90;
 }

@@ -63,7 +63,7 @@ test('a word asked about is explained first and goes through the admission judgm
   }
 });
 
-test('a word the judgment does not admit stays a quiet piece and is never taught', async () => {
+test('a word the judgment does not admit stays a piece and is never taught for recall', async () => {
   const box = sandbox();
   const asked: TurnContext[] = [];
   const j = openJournal(box.path, {
@@ -84,7 +84,11 @@ test('a word the judgment does not admit stays a quiet piece and is never taught
     assert.deepEqual(teachable(j), ['报备']);
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle(j);
-    assert.ok(asked.length > 1, 'practice was prepared from the journal');
+    const lesson = j.get().practice.card;
+    assert.equal(lesson?.kind, 'lesson');
+    await j.act({ id: randomUUID(), type: 'next', cardId: lesson!.id });
+    assert.equal(j.get().practice.card?.reminder?.form, '图书馆', 'the declined ask can fill the next slot');
+    assert.ok(asked.some(ctx => ctx.trigger === 'teach'), 'the admitted word was taught');
     assert.ok(asked.every((ctx) => !JSON.stringify([ctx.source, ctx.teach ?? null]).includes('图书馆')), 'not material for exercises either');
   } finally {
     j.close();
@@ -246,7 +250,8 @@ test('a quiet save cannot become a recall through another meaning question or an
   await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   await settle(j);
   assert.ok(proposedRecalls > 0);
-  assert.equal(j.get().practice.card, null, 'a generator cannot drill the quiet form from the discussion');
+  assert.equal(j.get().practice.card?.kind, 'reminder', 'the quiet form can resurface after the proposed recall is rejected');
+  assert.equal(j.get().practice.card?.reminder?.form, form);
 });
 
 test('a new judgment can read a selection and a separately noticed reach in the learner’s conversation', async t => {
