@@ -133,7 +133,10 @@ test('the fixture is a realistic week that opens like any journal', async () => 
       }
     } finally { db.close(); }
     const ledger = readerLedger(path);
-    const lookups = [...ledger.rows()];
+    const lookups = [...ledger.rows()].map(row => {
+      assert.ok('documentId' in row, 'the fixture seeds reading decisions');
+      return row;
+    });
     assert.deepEqual(lookups.map(row => row.result.answer?.span).sort(),
       ['散场', '散场', '氍毹', '氍毹', '樟木箱'].sort());
     assert.equal(new Set(lookups.filter(row => row.result.answer?.span === '散场').map(row => row.documentId)).size, 2);

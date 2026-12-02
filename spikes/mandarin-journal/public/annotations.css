@@ -317,3 +317,10 @@
 .an-chunks { margin: .3rem 0; font: 1rem/1.5 var(--han); color: var(--quiet); }
 .an-lookup-action { padding: 3px 0 6px; font: .8rem/1.4 var(--sans); color: var(--quiet); }
 .an-feedback-error { display: block; font-size: .8rem; }
+
+[data-annotation-surface="practice"] { position: relative; }
+[data-annotation-surface="practice"] > .an-rail { inset: 0 auto auto 0; }
+[data-annotation-surface="practice"] .an-shortcut:focus-visible {
+  inset: 0 auto auto 0;
+  max-width: min(18rem, 80vw);
+}

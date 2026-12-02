@@ -39,7 +39,7 @@ if (resolved.profile === 'fixture' && resolved.fresh) await buildFixture(storage
 const activity = createActivity(new DatabaseSync(storage));
 const catalog = openReaderCatalog(storage, release);
 catalog.snapshot();
-const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot });
+const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot, fixturePracticeExamples: resolved.profile === 'fixture' });
 const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings);
 const ledger = readerLedger(storage);
 const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity), activity);
@@ -204,13 +204,13 @@ const server = createServer(async (req, res) => {
       }
       if (req.url === '/api/reader-lookup/feedback') {
         const { id } = feedbackRequest.parse(payload);
-        await activity.action('Flag reader lookup', id, async () => json(200, reader.flag(id)));
+        const flag = reader.prepareFlag(id);
+        await activity.action(flag.label, id, async () => json(200, flag.run()));
         return;
       }
       if (req.url === '/api/reader-lookup') {
-        const recheck = payload && typeof payload === 'object' && 'previousDecisionId' in payload;
-        await activity.action(recheck ? 'Check lookup in context' : 'Reader lookup', randomUUID(),
-          async () => json(200, await reader.lookup(payload)), requestStarted);
+        const lookup = reader.prepareLookup(payload);
+        await activity.action(lookup.label, randomUUID(), async () => json(200, await lookup.run()), requestStarted);
         return;
       }
       const action = actionSchema.parse(payload);

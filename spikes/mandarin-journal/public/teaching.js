@@ -8,12 +8,13 @@ function node(tag, text, cls) {
 }
 
 /** One beat as a list item. */
-export function renderBeat(beat) {
+export function renderBeat(beat, beatIndex, markPart) {
   const item = node('li', undefined, 'beat');
-  for (const part of beat.parts) {
+  for (const [partIndex, part] of beat.parts.entries()) {
+    const text = node('p', part.text, 'beat-' + part.kind);
+    markPart?.(text, `teaching-${beatIndex}-${partIndex}`);
     if (part.kind === 'chinese') {
       const sentence = node('div', undefined, 'beat-sentence');
-      const text = node('p', part.text, 'beat-chinese');
       text.lang = 'zh-Hans';
       sentence.append(text);
       if (part.pinyin) {
@@ -22,7 +23,7 @@ export function renderBeat(beat) {
         sentence.append(pinyin);
       }
       item.append(sentence);
-    } else item.append(node('p', part.text, 'beat-' + part.kind));
+    } else item.append(text);
   }
   return item;
 }
@@ -32,13 +33,13 @@ export function renderBeat(beat) {
  * first; Continue reveals the next and, after the last, calls onDone and
  * removes itself. With `done`, every beat is shown and there is no control.
  */
-export function createTeaching(beats, { shown = 1, done = false, onAdvance = () => {}, onDone = () => {} } = {}) {
+export function createTeaching(beats, { shown = 1, done = false, markPart, onAdvance = () => {}, onDone = () => {} } = {}) {
   const element = node('section', undefined, 'teaching');
   element.setAttribute('aria-label', 'Introduction');
   const list = node('ol', undefined, 'beats');
   list.setAttribute('aria-live', 'polite');
   let count = done ? beats.length : Math.min(Math.max(shown, 1), beats.length);
-  for (const beat of beats.slice(0, count)) list.append(renderBeat(beat));
+  for (let i = 0; i < count; i++) list.append(renderBeat(beats[i], i, markPart));
   list.lastElementChild?.classList.add('current');
   const progress = node('p', undefined, 'small card-type');
   const updateProgress = () => { progress.textContent = 'Introduction · ' + count + ' of ' + beats.length; };
@@ -51,7 +52,8 @@ export function createTeaching(beats, { shown = 1, done = false, onAdvance = () 
   control.onclick = () => {
     if (count < beats.length) {
       list.lastElementChild?.classList.remove('current');
-      const item = renderBeat(beats[count++]);
+      const item = renderBeat(beats[count], count, markPart);
+      count++;
       item.classList.add('current');
       list.append(item);
       updateProgress();

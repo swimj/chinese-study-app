@@ -17,12 +17,29 @@ function button(className, label) {
 
 function blocksOf(surface, ownerId) {
   return [...document.querySelectorAll(sourceSelector)].filter(el =>
-    el.dataset.annotationSurface === surface && el.dataset.annotationOwner === ownerId);
+    el.dataset.annotationSurface === surface && el.dataset.annotationOwner === ownerId &&
+    (surface !== 'practice' || el.getClientRects().length));
 }
 
 function sourceAt(node) {
   const el = node?.nodeType === Node.ELEMENT_NODE ? node : node?.parentElement;
   return el?.closest(sourceSelector);
+}
+
+// A practice explanation can have a pinyin control inside the sentence. Keep
+// its label, disclosure and keyboard shortcuts out of context and UTF-16 offsets.
+function sourceNodes(block) {
+  if (block.childNodes.length === 1 && block.firstChild.nodeType === Node.TEXT_NODE) return [block.firstChild];
+  const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
+  const nodes = [];
+  while (walker.nextNode()) {
+    if (!walker.currentNode.parentElement.closest('[data-lookup-ignore]')) nodes.push(walker.currentNode);
+  }
+  return nodes;
+}
+
+function sourceText(block) {
+  return sourceNodes(block).map(node => node.data).join('');
 }
 
 function selectedAnchor() {
@@ -36,23 +53,28 @@ function selectedAnchor() {
   const { annotationSurface: surface, annotationOwner: ownerId } = first.dataset;
   if (touched.some(el => el.dataset.annotationSurface !== surface || el.dataset.annotationOwner !== ownerId)) return;
 
+  if (surface === 'practice' && first !== last) return;
+
   // Browsers may place a line selection's endpoint on the paragraph itself.
   function offset(block, node, point) {
     if (node === block.parentElement) {
       const index = [...node.childNodes].indexOf(block);
-      return point <= index ? 0 : block.textContent.length;
+      return point <= index ? 0 : sourceText(block).length;
     }
-    if (sourceAt(node) !== block) return;
+    if (sourceAt(node) !== block || node.parentElement?.closest('[data-lookup-ignore]')) return;
     const part = document.createRange();
     part.selectNodeContents(block);
     part.setEnd(node, point);
-    return part.toString().length;
+    if (surface !== 'practice') return part.toString().length;
+    const included = part.cloneContents();
+    included.querySelectorAll('[data-lookup-ignore]').forEach(control => control.remove());
+    return included.textContent.length;
   }
   const startOffset = offset(first, range.startContainer, range.startOffset);
   const endOffset = offset(last, range.endContainer, range.endOffset);
   if (startOffset === undefined || endOffset === undefined) return;
-  const quote = touched.map(el => el.textContent.slice(el === first ? startOffset : 0, el === last ? endOffset : undefined)).join('\n');
-  if (!quote.trim()) return;
+  const quote = touched.map(el => sourceText(el).slice(el === first ? startOffset : 0, el === last ? endOffset : undefined)).join('\n');
+  if (!quote.trim() || (surface === 'practice' && !/\p{Script=Han}/u.test(quote))) return;
   return { surface, ownerId, startId: first.dataset.annotationBlock, endId: last.dataset.annotationBlock, startOffset, endOffset, quote };
 }
 
@@ -63,15 +85,21 @@ function sourceRanges(anchor) {
   if (first < 0 || last < first) return [];
   const ranges = [];
   for (let i = first; i <= last; i++) {
-    const node = blocks[i].firstChild;
-    if (node?.nodeType !== Node.TEXT_NODE) return [];
+    const nodes = sourceNodes(blocks[i]);
     const start = i === first ? anchor.startOffset : 0;
-    const end = i === last ? anchor.endOffset : node.length;
-    if (start < 0 || end < start || end > node.length) return [];
-    const range = document.createRange();
-    range.setStart(node, start);
-    range.setEnd(node, end);
-    ranges.push(range);
+    const length = nodes.reduce((sum, node) => sum + node.length, 0);
+    const end = i === last ? anchor.endOffset : length;
+    if (start < 0 || end < start || end > length) return [];
+    let offset = 0;
+    for (const node of nodes) {
+      if (offset < end && offset + node.length > start) {
+        const range = document.createRange();
+        range.setStart(node, Math.max(0, start - offset));
+        range.setEnd(node, Math.min(node.length, end - offset));
+        ranges.push(range);
+      }
+      offset += node.length;
+    }
   }
   return ranges;
 }
@@ -471,6 +499,11 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     }
   };
 
+  function focusLookupAction() {
+    const action = [capture, compose, inspect, closeLookup].find(el => !el.hidden && !el.disabled);
+    action?.focus({ preventScroll: true });
+  }
+
   function offer(anchor, entry, trigger) {
     lookupPresentation++;
     const previousFocus = toolbar.contains(document.activeElement) ? document.activeElement : null;
@@ -478,11 +511,14 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     lookup = entry;
     lookupTrigger = trigger;
     const reading = anchor.surface === 'read';
+    const practice = anchor.surface === 'practice';
     toolbar.removeAttribute('aria-describedby');
     dictionary.hidden = !entry;
     capture.hidden = withNote.hidden = !reading;
     const retry = entry?.error || entry?.route === 'unavailable';
-    inspect.hidden = !reading || Boolean(entry && !retry);
+    inspect.hidden = !(reading || practice) || Boolean(entry && !retry);
+    compose.hidden = practice;
+    quickActions.hidden = practice && inspect.hidden;
     inspect.textContent = retry ? 'Retry lookup' : 'Look up';
     compose.textContent = reading ? 'Ask' : 'Quote';
     toolbar.classList.toggle('has-gloss', Boolean(entry));
@@ -524,16 +560,24 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     paintLookup();
     position();
     if (previousFocus && (!previousFocus.isConnected || previousFocus.hidden)) {
-      (spelling.querySelector('.an-whole') || (capture.disabled ? compose : capture)).focus({ preventScroll: true });
+      const whole = spelling.querySelector('.an-whole');
+      if (whole) whole.focus({ preventScroll: true });
+      else focusLookupAction();
     }
   }
 
   // The displayed quote can expand after a tap. Keep its original gesture for retries.
   function startLookup(event, original, kind, trigger, whole) {
-    requestLookup(event, { anchor: original, original, kind, whole, pending: true }, trigger, {
+    const block = startBlock(original);
+    if (!block) return;
+    const source = original.surface === 'practice' ? {
+      source: { kind: 'practice', cardId: original.ownerId, part: original.startId }, text: sourceText(block),
+    } : {
       documentId: original.ownerId, blockId: original.startId,
       ...(original.startId !== original.endId ? { endBlockId: original.endId } : {}),
-      kind, start: original.startOffset, end: original.endOffset,
+    };
+    requestLookup(event, { anchor: original, original, kind, whole, pending: true }, trigger, {
+      ...source, kind, start: original.startOffset, end: original.endOffset,
     });
   }
 
@@ -555,7 +599,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       const result = await lookupPassage(request);
       if (lookup !== entry || !block.isConnected) return;
       if (entry.kind === 'tap') {
-        const quote = block.textContent.slice(result.start, result.end);
+        const quote = sourceText(block).slice(result.start, result.end);
         entry.anchor = { ...entry.original, startOffset: result.start, endOffset: result.end, quote };
       }
       entry.id = result.id;
@@ -589,7 +633,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     startLookup(event, lookup?.original || candidate, lookup?.kind || 'selection',
       lookupTrigger || startBlock(candidate)?.parentElement, lookup?.whole);
     if (document.activeElement === inspect || document.activeElement === document.body) {
-      (capture.disabled ? compose : capture).focus({ preventScroll: true });
+      focusLookupAction();
     }
   };
 
@@ -604,7 +648,11 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     const caret = document.caretPositionFromPoint?.(event.clientX, event.clientY);
     const range = !caret && document.caretRangeFromPoint?.(event.clientX, event.clientY);
     const node = caret?.offsetNode || range?.startContainer;
-    if (!node || node !== block.firstChild || node.nodeType !== Node.TEXT_NODE) return;
+    if (!node || node.nodeType !== Node.TEXT_NODE) return;
+    const nodes = sourceNodes(block);
+    const index = nodes.indexOf(node);
+    if (index < 0) return;
+    const before = nodes.slice(0, index).reduce((sum, text) => sum + text.length, 0);
     const offset = caret?.offset ?? range.startOffset;
     for (let startOffset of [offset, offset - 1]) {
       if (startOffset < 0 || startOffset >= node.length) continue;
@@ -618,9 +666,9 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
         event.clientY >= r.top && event.clientY <= r.bottom);
       if (!within) continue;
       if (previous?.startContainer === node && startOffset >= previous.startOffset && startOffset < previous.endOffset) return;
-      const { annotationOwner: ownerId, annotationBlock: blockId } = block.dataset;
-      const anchor = { surface: 'read', ownerId, startId: blockId, endId: blockId,
-        startOffset, endOffset: startOffset + quote.length, quote };
+      const { annotationSurface: surface, annotationOwner: ownerId, annotationBlock: blockId } = block.dataset;
+      const anchor = { surface, ownerId, startId: blockId, endId: blockId,
+        startOffset: before + startOffset, endOffset: before + startOffset + quote.length, quote };
       startLookup(event, anchor, 'tap', block.parentElement);
       return;
     }
@@ -629,6 +677,58 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   function releasePreview() {
     clearTimeout(hoverTimer);
     if (current?.preview) hoverTimer = setTimeout(() => { if (current?.preview) close(); }, 260);
+  }
+
+  function attachLookup(block, rail) {
+    const { annotationSurface: surface, annotationOwner: owner, annotationBlock: id } = block.dataset;
+    block.onclick = event => {
+      if (!event.target.closest('[data-lookup-ignore]')) pointAt(block, event);
+    };
+    const text = sourceText(block);
+    const entries = surface === 'read' ? passageLookups(owner, id, text) : [];
+    const glyphs = [...text.matchAll(/\p{Script=Han}/gu)];
+    const first = glyphs[0];
+    if (!first) return;
+    // One keyboard control can reach every Han character in the visible text.
+    const targets = entries.length ? entries.map(e => e.anchor) : [{ startOffset: first.index, quote: first[0] }];
+    for (const target of targets) {
+      const key = button('an-shortcut', 'Look up ' + target.quote);
+      key.setAttribute('aria-description', 'Use the left and right arrows to choose a character.');
+      key.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight');
+      let index = glyphs.findIndex(hit => hit.index === target.startOffset);
+      key.onkeydown = event => {
+        if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+        event.preventDefault();
+        event.stopPropagation();
+        index = clamp(index + (event.key === 'ArrowRight' ? 1 : -1), 0, glyphs.length - 1);
+        key.textContent = 'Look up ' + glyphs[index][0];
+        if (window.CSS?.highlights && window.Highlight) {
+          const { index: startOffset, 0: quote } = glyphs[index];
+          const ranges = sourceRanges({ surface, ownerId: owner, startId: id, endId: id, startOffset, endOffset: startOffset + quote.length });
+          CSS.highlights.set('journal-lookup-cursor', new Highlight(...ranges));
+        }
+      };
+      key.onblur = () => window.CSS?.highlights?.delete('journal-lookup-cursor');
+      key.onclick = event => {
+        close();
+        const { index: startOffset, 0: quote } = glyphs[index];
+        startLookup(event, { surface, ownerId: owner, startId: id, endId: id, startOffset,
+          endOffset: startOffset + quote.length, quote }, 'tap', key);
+        focusLookupAction();
+      };
+      rail.append(key);
+    }
+  }
+
+  function practicePart(block, card, part) {
+    if (card.lookupParts && !card.lookupParts.includes(part)) return block;
+    if (!/\p{Script=Han}/u.test(sourceText(block))) return block;
+    Object.assign(block.dataset, { annotationSurface: 'practice', annotationOwner: card.id, annotationBlock: part });
+    const rail = element('span', 'an-rail');
+    rail.dataset.lookupIgnore = '';
+    attachLookup(block, rail);
+    block.append(rail);
+    return block;
   }
 
   function attach(block) {
@@ -656,45 +756,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       if (current?.trigger === marker && !current.preview) { close(true); return; }
       showGroup('inspect');
     };
-    if (surface === 'read') {
-      const entries = passageLookups(owner, id, block.textContent);
-      block.onclick = event => pointAt(block, event);
-      const text = block.textContent;
-      const glyphs = [...text.matchAll(/\p{Script=Han}/gu)];
-      const first = glyphs[0];
-      if (first) {
-        // On imported passages the same keyboard control can reach every Han character.
-        const targets = entries.length ? entries.map(e => e.anchor) : [{ startOffset: first.index, quote: first[0] }];
-        for (const target of targets) {
-          const key = button('an-shortcut', 'Look up ' + target.quote);
-          key.setAttribute('aria-description', 'Use the left and right arrows to choose a character.');
-          key.setAttribute('aria-keyshortcuts', 'ArrowLeft ArrowRight');
-          let index = glyphs.findIndex(hit => hit.index === target.startOffset);
-          key.onkeydown = event => {
-            if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
-            event.preventDefault();
-            event.stopPropagation();
-            index = clamp(index + (event.key === 'ArrowRight' ? 1 : -1), 0, glyphs.length - 1);
-            key.textContent = 'Look up ' + glyphs[index][0];
-            if (window.CSS?.highlights && window.Highlight) {
-              const range = new Range();
-              range.setStart(block.firstChild, glyphs[index].index);
-              range.setEnd(block.firstChild, glyphs[index].index + glyphs[index][0].length);
-              CSS.highlights.set('journal-lookup-cursor', new Highlight(range));
-            }
-          };
-          key.onblur = () => window.CSS?.highlights?.delete('journal-lookup-cursor');
-          key.onclick = event => {
-            close();
-            const { index: startOffset, 0: quote } = glyphs[index];
-            startLookup(event, { surface, ownerId: owner, startId: id, endId: id, startOffset,
-              endOffset: startOffset + quote.length, quote }, 'tap', key);
-            (capture.disabled ? compose : capture).focus({ preventScroll: true });
-          };
-          rail.append(key);
-        }
-      }
-    }
+    if (surface === 'read') attachLookup(block, rail);
     marker.onpointerenter = e => {
       clearTimeout(hoverTimer);
       if (surface !== 'read' && e.pointerType === 'mouse' && (!current || current.preview))
@@ -711,6 +773,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       if (!block.isConnected || rail.previousElementSibling !== block) { rail.remove(); controls.delete(block); }
     }
     for (const block of document.querySelectorAll(sourceSelector)) {
+      if (block.dataset.annotationSurface === 'practice') continue;
       if (!controls.has(block)) controls.set(block, attach(block));
       const { marker, count } = controls.get(block);
       const group = groupFor({ surface: block.dataset.annotationSurface, ownerId: block.dataset.annotationOwner, startId: block.dataset.annotationBlock });
@@ -840,7 +903,9 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       dismissPopover();
     } else if (candidate && !toolbar.hidden && e.key === 'Tab' && !e.shiftKey && !toolbar.contains(document.activeElement)) {
       e.preventDefault();
-      ((lookup && spelling.querySelector('button')) || (capture.hidden || capture.disabled ? compose : capture)).focus({ preventScroll: true });
+      const character = lookup && spelling.querySelector('button');
+      if (character) character.focus({ preventScroll: true });
+      else focusLookupAction();
     }
   });
   document.addEventListener('pointerdown', e => {
@@ -848,7 +913,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     if (panel.contains(e.target) || e.target.closest('.an-rail') || toolbar.contains(e.target)) return;
     const block = sourceAt(e.target);
     if (lookup && block && e.isPrimary && e.button === 0) {
-      dismissedRange = sourceRanges(lookup.anchor).find(range => range.startContainer.parentElement === block);
+      dismissedRange = sourceRanges(lookup.anchor).find(range => sourceAt(range.startContainer) === block);
     }
     close();
   });
@@ -873,5 +938,5 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       input.value = draft;
     }
   }
-  return { render, close, open, restore };
+  return { render, close, open, restore, practicePart };
 }

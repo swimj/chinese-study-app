@@ -377,6 +377,7 @@ function publicState(s: State, mode: Backend['mode'], readingFor?: (form: string
             teaching: current.teaching,
             ...(current.kind === 'recall' && { shownAt: session?.shownAt }),
             answerReading: answerReading(current, !!p.result),
+            lookupParts: practiceLookupParts(current, !!p.result),
             ...(current.kind === 'reminder' ? { reminder: current.reminder } : {}),
             ...(current.refreshChoice === 'refreshed' && current.refresher ? { refresher: {
               ...current.refresher, note: refreshNote(current.answer, current.refresher.note)?.note ?? current.refresher.note,
@@ -712,7 +713,7 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
     case 'lesson': {
       const readingSense = event.context.readingSense as ReadingSense | undefined;
       if (readingSense) {
-        source = { label: 'Your reading', quote: readingSense.sentence };
+        source = { label: readingSense.source?.kind === 'practice' ? 'Your earlier practice' : 'Your reading', quote: readingSense.sentence };
         break;
       }
       const sentences = Array.isArray(event.context.sentences)
@@ -1391,6 +1392,25 @@ function matchedRecallForm(card: QueuedCard, answer: string) {
   return recallForms(card).find(form => normalized(form) === typed);
 }
 
+/** Only expose part identifiers before an answer. The browser never needs the
+ * expected or accepted forms to decide which card text can be looked up. */
+function practiceLookupParts(card: QueuedCard, answered: boolean): string[] | undefined {
+  if (answered || card.kind === 'lesson' || card.kind === 'reminder' || card.refreshChoice === 'refreshed') return;
+  // A meaning-choice card can give away its English answer through a gloss
+  // even when the answer itself never appears in the Chinese cue.
+  if (card.kind === 'choice' && !/\p{Script=Han}/u.test(card.answer)) return [];
+  const answers = recallForms(card).map(normalized).filter(Boolean);
+  const safe = (text: string) => {
+    const visible = normalized(text);
+    return !answers.some(form => visible.includes(form));
+  };
+  const parts = safe(card.prompt) ? ['prompt'] : [];
+  card.teaching?.forEach((beat, i) => beat.parts.forEach((part, j) => {
+    if (safe(part.text)) parts.push(`teaching-${i}-${j}`);
+  }));
+  return parts;
+}
+
 function matchesPaste(doc: ReadingState['imports'][number], pasted: ReturnType<typeof extractArticle>) {
   return doc.title === pasted.title && doc.paragraphs.length === pasted.paragraphs.length &&
     doc.paragraphs.every((p, i) => p.text === pasted.paragraphs[i].text && p.kind === pasted.paragraphs[i].kind) &&
@@ -1919,7 +1939,8 @@ export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db)
       const grant = outcomes.find(({ decision }) => decision.admit && decision.form === row.target.form);
       if (grant) {
         const { acceptedSenseId, sentence, pinyin, gloss } = grant.encounter;
-        row.readingSense = { acceptedSenseId, sentence, pinyin, gloss };
+        row.readingSense = { acceptedSenseId, sentence, pinyin, gloss,
+          ...('source' in grant.encounter && { source: grant.encounter.source }) };
       }
     }
     if (row.readingSense) row.target = { ...row.target, pinyin: row.readingSense.pinyin, gloss: row.readingSense.gloss };

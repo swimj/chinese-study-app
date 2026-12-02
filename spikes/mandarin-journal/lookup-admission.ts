@@ -2,7 +2,7 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
 import { withEncounterEvidence, type AdmissionBody, type AdmissionDecision } from './admission.ts';
-import type { LookupEncounter } from './lookup-encounters.ts';
+import { distinctLookupSources, type LookupEncounter } from './lookup-encounters.ts';
 import { upsertTarget, type JudgmentRecord, type RecordedEvent } from './record.ts';
 
 export const MIN_LOOKUPS = 2;
@@ -41,7 +41,7 @@ export function lookupCandidates(encounters: LookupEncounter[], reviews: LookupR
     queue.push({ encounter, order: changed ? 0 : prior.body.failed ? 1 : 2, reviewedAt: prior?.at ?? '' });
   }
   return queue.sort((a, b) => a.order - b.order || a.reviewedAt.localeCompare(b.reviewedAt) ||
-    b.encounter.readingCount - a.encounter.readingCount || b.encounter.count - a.encounter.count ||
+    distinctLookupSources(b.encounter) - distinctLookupSources(a.encounter) || b.encounter.count - a.encounter.count ||
     b.encounter.lastAt.localeCompare(a.encounter.lastAt) || lookupKey(a.encounter).localeCompare(lookupKey(b.encounter)))
     .slice(0, LOOKUP_REVIEWS_PER_PASS).map(item => item.encounter);
 }

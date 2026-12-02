@@ -1,4 +1,5 @@
 import { catalogReading } from './practice-reading.ts';
+import { demoPracticeLookup } from './demo-practice-lookup.ts';
 import { activityStep } from './activity.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -11,6 +12,7 @@ import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
 import { openLanguageRelease, type LanguageRelease } from './reader-language-release.ts';
 import type { RecallLexicon } from './recall-typo.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
+import type { PracticeLookupSource } from './reader-lookup-input.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
 import { decideReaderCard, type ReaderCardCall } from './reader-decision.ts';
 
@@ -37,12 +39,13 @@ function modelEvidence(trace: Trace, outcome: 'answered' | 'error') {
     error: trace instanceof LookupModelError ? trace.message.slice(0, 500) : null };
 }
 
-export type LookupSource = { documentId: string; blockId: string };
+export type { PracticeLookupSource } from './reader-lookup-input.ts';
+export type LookupSource = { documentId: string; blockId: string } | PracticeLookupSource;
 type Route = 'catalog' | 'dictionary' | 'context' | 'authored' | 'unavailable';
 const contextModelLabel = (model: string) => model === 'gpt-6.2-sol' ? 'Sol' : model;
 
 function authoredFallback(input: LookupInput, source?: LookupSource) {
-  if (!source) return;
+  if (!source || !('documentId' in source)) return;
   for (const entry of passageLookups(source.documentId, source.blockId, input.text)) {
     const { startOffset, endOffset } = entry.anchor;
     if (input.start < startOffset || input.end > endOffset) continue;
@@ -64,6 +67,7 @@ type LookupOptions = {
 };
 
 type ServiceOptions = {
+  fixturePracticeExamples?: boolean;
   dictionaryPath?: string; decisionEnabled?: boolean; contextEnabled?: boolean;
   context?: typeof runModel;
 } & ({ release: LanguageRelease; catalogSnapshot: () => CatalogSnapshot } |
@@ -144,8 +148,9 @@ export function createLookupService(options: ServiceOptions = {}) {
       contextSuggestion,
       localSpan,
       candidates, selectedSenseId: null as string | null, steps, calls };
-    const finish = (route: Route, latencyRoute: string, start: number, end: number, answer: LookupAnswer | null) => ({
-      route, start, end, answer, evidence: { ...evidence, elapsedMs: Math.round(performance.now() - started),
+    const finish = (route: Route, latencyRoute: string, start: number, end: number, answer: LookupAnswer | null,
+      canCheckContext = Boolean(answer && route !== 'context' && contextEnabled)) => ({
+      route, start, end, answer, canCheckContext, evidence: { ...evidence, elapsedMs: Math.round(performance.now() - started),
         latency: { route: latencyRoute, dictionaryMs, catalogMs } },
     });
     // Use a clear gloss from the legacy dictionary only when this form has no catalog senses.
@@ -204,6 +209,14 @@ export function createLookupService(options: ServiceOptions = {}) {
     }
 
     const fallbackRoute = `${routeToContext} → ${contextFailure}`;
+    if (options.fixturePracticeExamples && !contextEnabled && !decisionEnabled && source && 'cardId' in source) {
+      const recheck = Boolean(request.checkInContext);
+      const example = demoPracticeLookup(input, recheck);
+      if (example) {
+        steps.push(recheck ? 'fixture-context-example' : 'fixture-quick-example');
+        return finish(recheck ? 'context' : 'authored', 'Offline practice example', example.start, example.end, example.answer, !recheck);
+      }
+    }
     if (request.checkInContext) return finish('unavailable', `${fallbackRoute} → Unavailable`, input.start, input.end, null);
     // The offline demo has passage-authored examples. A failed card decision in the pilot
     // must never substitute a quick answer after the contextual path fails.

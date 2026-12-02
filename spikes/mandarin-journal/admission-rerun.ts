@@ -13,7 +13,7 @@ import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
 import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
 } from './lookup-admission.ts';
-import { lookupEncounters } from './lookup-encounters.ts';
+import { describeLookupSources, lookupEncounters } from './lookup-encounters.ts';
 import { demoTutor } from './practice.ts';
 import {
   addJudgment, appendEvent, events, hasRecord, judgments, meta, targets,
@@ -264,6 +264,7 @@ export async function rejudgeAdmissions(path: string, {
   const gained = [...after].filter(([form]) => !before.has(form)).map(([form, reason]) => ({ form, reason }));
   const lookupDecisions = lookupPlan.flatMap(({ encounter, body }) => body.decisions.map(decision => ({
     ...decision, acceptedSenseId: encounter.acceptedSenseId, lookupCount: encounter.count, readingCount: encounter.readingCount,
+    ...(encounter.practiceCardCount && { practiceCardCount: encounter.practiceCardCount }),
   })));
   if (apply && results.length) appendPlan(database, fingerprint, plan, lookupPlan);
   return { reviewed: results.length, written: apply ? results.length : 0, gained, removed, failures, lookupDecisions };
@@ -310,13 +311,13 @@ async function main() {
   for (const { form, reasons } of result.removed) console.log(`  ${form} — ${reasons.join(' / ')}`);
   console.log(`Gaining admission · ${result.gained.length}`);
   for (const { form, reason } of result.gained) console.log(`  ${form} — ${reason}`);
-  if (result.lookupDecisions.length) console.log(`Reading lookup decisions · ${result.lookupDecisions.length}`);
-  for (const { form, acceptedSenseId, lookupCount, readingCount, admit, reason } of result.lookupDecisions) {
+  if (result.lookupDecisions.length) console.log(`Lookup decisions · ${result.lookupDecisions.length}`);
+  for (const { form, acceptedSenseId, lookupCount, readingCount, practiceCardCount, admit, reason } of result.lookupDecisions) {
     const label = acceptedSenseId ? `${form} (${acceptedSenseId})` : form;
-    console.log(`  ${label} · ${lookupCount} lookups in ${readingCount} ${readingCount === 1 ? 'reading' : 'readings'} · ${admit ? 'teach' : 'recognition'} — ${reason}`);
+    console.log(`  ${label} · ${lookupCount} lookups in ${describeLookupSources({ readingCount, practiceCardCount })} · ${admit ? 'teach' : 'recognition'} — ${reason}`);
   }
   for (const { eventId, forms, reason } of result.failures)
-    console.error(`Review failed for ${forms.join('、')} (${eventId ?? 'reading lookup'}) — ${reason}`);
+    console.error(`Review failed for ${forms.join('、')} (${eventId ?? 'lookup'}) — ${reason}`);
   if (result.failures.length) process.exitCode = 1;
 }
 

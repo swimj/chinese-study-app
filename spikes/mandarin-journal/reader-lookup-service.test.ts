@@ -18,6 +18,22 @@ function target(kind: LookupInput['kind'], marked: string): LookupInput {
 const contextTrace: Trace = { provider: 'openai', model: 'gpt-6.2-sol', request: { instructions: 'context instructions' },
   raw: { usage: { input_tokens: 60, output_tokens: 15 } }, elapsedMs: 127 };
 
+test('the offline fixture provides an occurrence-specific practice recheck without model calls', async () => {
+  const input = target('tap', '“我＿＿在【这】儿等人。”');
+  const source = { kind: 'practice' as const, cardId: 'card', part: 'prompt' };
+  const fixture = createLookupService({ ...offline, fixturePracticeExamples: true });
+  const initial = await fixture.lookup(input, source);
+  assert.equal(initial.answer?.span, '这儿');
+  assert.equal(initial.canCheckContext, true);
+  const checked = await fixture.lookup(input, source, { checkInContext: true });
+  assert.equal(checked.route, 'context');
+  assert.match(checked.answer!.gloss, /speaker is waiting/);
+  assert.deepEqual(checked.evidence.calls, []);
+  assert.equal((await fixture.lookup(target('selection', '【这儿】有鸟。'), source)).route, 'unavailable');
+  assert.equal((await fixture.lookup(input, { documentId: 'doc', blockId: 'p1' })).route, 'unavailable');
+  assert.equal((await createLookupService(offline).lookup(input, source)).route, 'unavailable');
+});
+
 test('one clear dictionary card gets the singleton check; both acceptance and deferral retain its probability', async t => {
   let yes = 0.90;
   const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: yes }));
