@@ -103,6 +103,55 @@ function lookupTimings(values) {
   }
   return timings;
 }
+function lookupGesture({ target, lexMatch, localReason }) {
+  const list = node('dl', undefined, 'lookup-gesture');
+  function field(label, text, detail) {
+    const pair = node('div');
+    const value = node('dd');
+    value.append(node('span', text, 'lookup-text'));
+    note(value, detail);
+    pair.append(node('dt', label), value);
+    list.append(pair);
+  }
+  function offsets(start, end) {
+    return target.blockId === target.endBlockId
+      ? 'Block ' + target.blockId + ' · UTF-16 [' + start + ', ' + end + ')'
+      : 'UTF-16 from ' + target.blockId + ' at ' + start + ' to ' + target.endBlockId + ' at ' + end + ' (exclusive)';
+  }
+  const selection = target.kind === 'selection';
+  field(selection ? 'Selected text' : 'Tapped character', target.text, offsets(target.start, target.end));
+  if (lexMatch) {
+    field('Lex match', lexMatch.form, offsets(lexMatch.start, lexMatch.end) + ' · ' +
+      (selection ? 'Exact selection' : 'Forward and backward matches agreed'));
+  } else {
+    const reason = localReason === 'competing-boundaries' ? 'Forward and backward matches disagreed'
+      : selection ? 'Exact selection had no lex entry' : localReason === 'non-han-tap' ? 'Non-Han tap' : 'No lex entry';
+    field('Lex match', 'No match', reason);
+  }
+  return list;
+}
+function lookupCallInputs({ options, context }) {
+  const inputs = node('div', undefined, 'lookup-call-inputs');
+  if (options?.length) {
+    inputs.append(node('strong', 'Sense options'));
+    const list = node('ul');
+    for (const option of options) {
+      const item = node('li');
+      item.append(node('strong', option.id), ' · ' + option.label);
+      if (option.candidate) item.append(' · ' + option.candidate);
+      if (option.senseId) note(item, 'Sense ID · ' + option.senseId);
+      list.append(item);
+    }
+    inputs.append(list);
+  }
+  const detail = node('details');
+  const passage = node('p', undefined, 'lookup-text');
+  passage.append(context.before, node('mark', context.focus), context.after);
+  detail.append(node('summary', context.truncated ? 'Context sent (excerpt)' : 'Context sent'), passage);
+  if (context.suggestedSpan) note(detail, 'Suggested span · ' + context.suggestedSpan);
+  inputs.append(detail);
+  return inputs;
+}
 function traceButton(label, actionId, target, targetId) {
   target.id = targetId;
   target.hidden = true;
@@ -346,7 +395,9 @@ function startPage() {
     annotations.push(duration(throughMs) + ' through latest recorded event', count(action.callCount) + ' model calls', actionSpend(action) + ' model spend');
     content.append(node('div', annotations.join(' · ')));
     if (lookup) {
-      content.append(node('h3', lookup.route), lookupTimings(lookup.timings));
+      content.append(node('h3', lookup.route));
+      if (lookup.gesture) content.append(lookupGesture(lookup.gesture));
+      content.append(lookupTimings(lookup.timings));
       if (lookupDecisionId) {
         const link = node('a', 'View senses and growth receipt');
         link.href = '/operator/dictionary?' + new URLSearchParams({ view: 'changes', q: lookupDecisionId });
@@ -409,7 +460,9 @@ function startPage() {
           result.append(detail);
         }
       }
-      li.append(name, timing, result); list.append(li);
+      li.append(name, timing, result);
+      if (kind === 'model' && row.lookupCall) li.append(lookupCallInputs(row.lookupCall));
+      list.append(li);
     }
     if (entries.length) content.append(list);
     else content.append(node('p', 'No child steps recorded.', 'byline'));

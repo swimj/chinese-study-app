@@ -1,4 +1,5 @@
 import { activityStep, recordProviderUsage } from './activity.ts';
+import { traceContext, type LookupPassage } from './lookup-trace.ts';
 import { z } from 'zod';
 export type Arm = 'fast' | 'strong';
 export const reasoningEfforts = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
@@ -53,6 +54,7 @@ export class LookupModelError extends Error implements Trace {
 export async function runReaderModel<T>(arm: Arm | OpenRouterArm, options: {
   prompt: string; message: string; format: { name: string; strict: boolean; schema: Record<string, unknown> };
   parse: (output: string) => T; maxTokens: number; signal?: AbortSignal;
+  lookupPassage?: LookupPassage;
 }): Promise<Trace & { answer: T }> {
   const { prompt, message, format, parse, maxTokens, signal } = options;
   const { provider, model, effort } = typeof arm === 'string' ? defaultTargets[arm] : { ...arm, provider: 'openrouter' as const };
@@ -98,7 +100,8 @@ export async function runReaderModel<T>(arm: Arm | OpenRouterArm, options: {
         span.outcome('Invalid response');
         throw error;
       }
-    }, { provider, model, reference: format.name });
+    }, { provider, model, reference: format.name,
+      lookupCall: options.lookupPassage && { context: traceContext(options.lookupPassage) } });
     return { ...trace(), answer };
   } catch (error) {
     throw new LookupModelError(error instanceof Error ? error.message : 'Lookup failed', trace());

@@ -3,6 +3,7 @@ import { activityStep, recordProviderUsage } from './activity.ts';
 import { runNativeDecision, type DecisionResult } from './lookup-experiment/decision-provider.ts';
 import { senseQuestion, type CardLabel } from './lookup-experiment/decision-questions.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
+import { traceContext } from './lookup-trace.ts';
 
 export const readerDecisionPolicy = { model: 'liquid/d1-ultra', threshold: 0.90, timeoutMs: 1_200 } as const;
 type Candidate = CardLabel & { senseId?: string };
@@ -44,7 +45,11 @@ export async function decideReaderCard(occurrence: { text: string; start: number
       inputTokens: result.inputTokens, outputTokens: result.outputTokens, costUsd: result.costUsd,
     };
     return { accepted, call, stepId: span.id };
-  }, { model, provider: 'openrouter', reference: 'reader_decision' });
+  }, { model, provider: 'openrouter', reference: 'reader_decision', lookupCall: {
+    context: traceContext(state),
+    options: options.map(({ id, label }, i) => ({ id, label, senseId: candidates[i]?.senseId ?? null,
+      ...(i === 0 && 'candidate' in state && { candidate: state.candidate }) })),
+  } });
 }
 
 export type ReaderCardCall = Awaited<ReturnType<typeof decideReaderCard>>['call'];

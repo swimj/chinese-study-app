@@ -45,8 +45,8 @@ function validateAnswer(output: string, input: LookupInput, focus: string): Look
 
 export async function runModel(arm: Arm | OpenRouterArm, input: LookupInput, suggestedSpan?: string): Promise<Trace & { answer: LookupAnswer }> {
   const focus = focusOf(input);
-  const message = JSON.stringify({ kind: input.kind, before: input.text.slice(0, input.start), focus,
-    after: input.text.slice(input.end), suggestedSpan });
-  return runReaderModel(arm, { prompt: lookupPrompt, message, format, maxTokens: 1536,
+  const passage = { kind: input.kind, before: input.text.slice(0, input.start), focus,
+    after: input.text.slice(input.end), suggestedSpan };
+  return runReaderModel(arm, { prompt: lookupPrompt, message: JSON.stringify(passage), lookupPassage: passage, format, maxTokens: 1536,
     parse: output => validateAnswer(output, input, focus) });
 }
