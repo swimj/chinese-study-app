@@ -30,6 +30,7 @@ import {
 export { JournalConflict } from './annotations.ts';
 import { catalogue, demoFriend, demoTutor, type Card } from './practice.ts';
 import { likelyRecallTypo, type RecallLexicon } from './recall-typo.ts';
+import { refreshNote } from './situations/refresh.ts';
 import { demoRefresh } from './demo-refresh.ts';
 import type { Beat, TeachTarget } from './teaching.ts';
 import { assignPolicy } from './lifecycle.ts';
@@ -206,6 +207,7 @@ type QueuedCard = Omit<Card, 'kind'> & {
   refreshChoice?: 'remembered' | 'refreshed';
   followUp?: QueuedCard;
   followUpTo?: string;
+  refreshPinyin?: string;
   sourceAnswerId?: string;
   refreshSource?: Ranked['refresh'];
   savedWordId?: string;
@@ -300,7 +302,27 @@ export const engine: Backend = live
       mode: 'demo',
     };
 
-function publicState(s: State, mode: Backend['mode'], now = new Date()) {
+type ReadingFor = (form: string) => string | undefined;
+
+function publicState(s: State, mode: Backend['mode'], readingFor?: (form: string, targeted: boolean) => string | undefined) {
+  const now = new Date();
+  function answerReading(card: QueuedCard, answered: boolean) {
+    if (card.kind === 'lesson' || card.kind === 'open') return;
+    if (card.kind === 'refresh' && card.refreshChoice !== 'refreshed') return;
+    if ((card.kind === 'recall' || card.kind === 'choice') && !answered) return;
+    const form = card.reminder?.form ?? card.answer;
+    if (!/\p{Script=Han}/u.test(form)) return;
+    // Use the encounter's sense for refresh pairs and for reminders of a particular save.
+    const savedId = card.reminder?.pieceId ?? card.savedWordId;
+    const saved = savedId ? s.saved.find(item => item.id === savedId && item.title === form) : undefined;
+    const opener = card.followUpTo && !card.refreshPinyin
+      ? s.practice.cards.find(c => c.id === card.followUpTo && c.answer === form) : undefined;
+    const note = (card.refresher ?? opener?.refresher)?.note;
+    const encounterReading = card.refreshPinyin || (note && refreshNote(form, note)?.pinyin);
+    const targeted = !card.followUpTo && (!!card.reminder || !!card.targets?.includes(form));
+    const pinyin = encounterReading || saved?.word?.pinyin?.trim() || readingFor?.(form, targeted);
+    if (pinyin) return { form, pinyin };
+  }
   const p = s.practice,
     session = p.session && !stale(p.session, now) ? p.session : undefined,
     // An ended session left for a while is put away; the next visit starts a fresh one.
@@ -322,7 +344,9 @@ function publicState(s: State, mode: Backend['mode'], now = new Date()) {
     threads: s.threads.map(({ turns, ...thread }) => ({ ...thread, hasTurns: turns.length > 0 })),
     chat: activeThread(s).turns,
     reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
-    attempts: s.attempts,
+    attempts: s.attempts.map(attempt => ({
+      ...attempt, card: { ...attempt.card, answerReading: answerReading(attempt.card, true) },
+    })),
     activity: s.activity,
     reading: {
       bookmarkedAt: s.reading.bookmarkedAt,
@@ -352,8 +376,11 @@ function publicState(s: State, mode: Backend['mode'], now = new Date()) {
             purpose: current.purpose,
             teaching: current.teaching,
             ...(current.kind === 'recall' && { shownAt: session?.shownAt }),
+            answerReading: answerReading(current, !!p.result),
             ...(current.kind === 'reminder' ? { reminder: current.reminder } : {}),
-            ...(current.refreshChoice === 'refreshed' ? { refresher: current.refresher } : {}),
+            ...(current.refreshChoice === 'refreshed' && current.refresher ? { refresher: {
+              ...current.refresher, note: refreshNote(current.answer, current.refresher.note)?.note ?? current.refresher.note,
+            } } : {}),
           }
         : null,
       result: p.result,
@@ -873,7 +900,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
         return {
           ...common, id, kind: 'refresh', prompt: refresh.sentence, explanation: '',
           refresher: { note: refresh.note, callback: origin.callback },
-          followUp: { ...common, id: randomUUID(), followUpTo: id, kind: 'recall', ...refresh.recall },
+          followUp: { ...common, id: randomUUID(), followUpTo: id, kind: 'recall', ...refresh.recall,
+            refreshPinyin: refreshNote(target.form, refresh.note)?.pinyin },
         };
       }
     }
@@ -1906,7 +1934,8 @@ type ActionResult = ReturnType<typeof publicState> & {
   captureResult?: CaptureResult; documentId?: string; recallPaused?: true;
 };
 
-export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon) {
+export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
+  practiceReadings?: () => ReadingFor) {
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
   const db = activity?.db ?? new DatabaseSync(path);
   const readEvidence = readingEvidence(path);
@@ -1949,6 +1978,19 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     for (const j of outbox.judgments) addJudgment(db, j);
   }
   createRecordTables(db);
+  const targetReading = db.prepare('SELECT pinyin FROM targets WHERE form=?');
+  function view(s: State) {
+    const catalog = practiceReadings?.();
+    const readings = new Map<string, string | undefined>();
+    return publicState(s, backend.mode, (form, targeted) => {
+      if (targeted) {
+        const target = targetReading.get(form)?.pinyin;
+        if (typeof target === 'string' && target.trim()) return target.trim();
+      }
+      if (!readings.has(form)) readings.set(form, catalog?.(form));
+      return readings.get(form);
+    });
+  }
   // The first open with a record converts earlier activity. Only events from
   // then on are read by the model.
   if (!meta(db, 'judge_from')) {
@@ -2408,7 +2450,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const hash = createHash('sha256').update(JSON.stringify(a)).digest('hex');
     const old = db.prepare('SELECT fingerprint FROM receipts WHERE id=?').get(a.id);
     const result = (documentId?: string): ActionResult => {
-      const state = publicState(s, backend.mode);
+      const state = view(s);
       if (documentId) return { ...state, documentId };
       if (a.type !== 'capture') return state;
       // Immutable intake IDs also identify the capture result on a receipt replay.
@@ -2512,7 +2554,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
 
   function answer(a: Answer): ActionResult | Promise<ActionResult> {
     const snapshot = read();
-    if (needsTypoPause(a, snapshot.s.practice)) return { ...publicState(snapshot.s, backend.mode), recallPaused: true };
+    if (needsTypoPause(a, snapshot.s.practice)) return { ...view(snapshot.s), recallPaused: true };
     const grade = () => perform(a, undefined, snapshot);
     return activity ? activity.action('Answer practice card', a.id, grade) : grade();
   }
@@ -2522,7 +2564,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   practice.wake();
   reveals.wake();
   return {
-    get: () => publicState(read().s, backend.mode),
+    get: () => view(read().s),
     importFromExtension(input: ExtensionImport) {
       return enqueue(() => {
         const { s, revision } = read();

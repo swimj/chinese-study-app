@@ -40,7 +40,7 @@ const activity = createActivity(new DatabaseSync(storage));
 const catalog = openReaderCatalog(storage, release);
 catalog.snapshot();
 const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot });
-const journal = openJournal(storage, undefined, activity, lookups.recallLexicon);
+const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings);
 const ledger = readerLedger(storage);
 const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity), activity);
 const defaultPorts = { live: 4317, copy: 4319, fixture: 4320, custom: 4320 } as const;

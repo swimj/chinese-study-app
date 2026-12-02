@@ -84,7 +84,8 @@ test('a reflected need supplies its own sense even when the same spelling is alr
     assert.equal(box.requests[0].savedExample, undefined);
     assert.match(box.requests[0].encounter!, /Making plans[\s\S]*星期五 works 吗/);
     const helped = await box.act({ type: 'refreshChoice', cardId: state.practice.card!.id, choice: 'refreshed' });
-    assert.match(helped.practice.card!.refresher!.note, /xíng/);
+    assert.deepEqual(helped.practice.card!.answerReading, { form, pinyin: 'xíng' });
+    assert.doesNotMatch(helped.practice.card!.refresher!.note, /xíng|háng/);
     assert.match(helped.practice.card!.refresher!.callback, /Making plans.*星期五 works 吗/);
   } finally {
     box.close();
@@ -176,6 +177,7 @@ for (const origin of ['imported', 'reading', 'intake'] as const) {
       const id = randomUUID();
       const answer = await box.j.act({ id, type: 'answer', cardId: recall.id, answer: form });
       assert.equal(answer.practice.result?.correct, true);
+      assert.deepEqual(answer.practice.card?.answerReading, { form, pinyin: 'xíng' });
       assert.equal(eventById(box.db, id)?.context.stage, 'scheduled');
       assert.equal(box.j.priority().find(r => r.target.form === form), undefined, 'clean recall moves the next scheduled recall to tomorrow');
       const tomorrow = box.j.priority(new Date(Date.now() + 86_400_000)).find(r => r.target.form === form);

@@ -82,6 +82,7 @@ for (const [response, eligibleAt] of [
     assert.ok(card?.kind === 'reminder');
     assert.equal(card.prompt, quietForm);
     assert.deepEqual(card.reminder, reminder);
+    assert.deepEqual(card.answerReading, { form: quietForm, pinyin: 'túlóngzhījì' });
     assert.deepEqual(card.choices, [good, known]);
     assert.equal(cardSeconds(card), 15);
     await assert.rejects(j.act({ id: randomUUID(), type: 'reveal', cardId: card.id }), /reminder response/);

@@ -157,6 +157,11 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      short memory hook for the expression. The record distinguishes a reveal
      from a wrong answer. Both raise priority, reset a taught word’s schedule,
      and qualify the exercise for missed-exercise practice.
+   - **Pronunciation help follows the answer.** Once practice shows the expected
+     expression, the learner can hover or tap to check its pinyin when the
+     reading is known. Reminders offer the same help. On a refresh, the
+     sentence stands alone until the learner chooses **Refresh my memory**.
+     Opening pinyin adds no practice evidence.
    - **Open production is conversation, not a test.** Someone says something, a
      conversation is under way, or a moment invites a reaction, and the learner
      replies as themselves. The lead-in may draw on targeted material but never

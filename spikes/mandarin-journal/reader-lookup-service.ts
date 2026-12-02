@@ -1,3 +1,4 @@
+import { catalogReading } from './practice-reading.ts';
 import { activityStep } from './activity.ts';
 import { createHash } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -215,7 +216,12 @@ export function createLookupService(options: ServiceOptions = {}) {
     }
     return finish('unavailable', `${fallbackRoute} → Unavailable`, occurrence?.start ?? input.start, occurrence?.end ?? input.end, null);
   }
-  return { lookup, contextEnabled, recallLexicon };
+  function practiceReadings() {
+    const catalog = catalogSnapshot();
+    const dictionary = dictionaryFor(catalog);
+    return (form: string) => catalogReading(form, catalog.sensesFor, dictionary);
+  }
+  return { lookup, contextEnabled, recallLexicon, practiceReadings };
 }
 
 export type ReaderLookupDecision = Awaited<ReturnType<ReturnType<typeof createLookupService>['lookup']>>;
