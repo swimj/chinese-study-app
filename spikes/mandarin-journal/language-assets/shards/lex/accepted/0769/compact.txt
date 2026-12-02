@@ -1,8 +1,0 @@
-1	An Ah An Bn Bh Bn An Bn Ah Ch Cn An Ah Bn Bn Bn
-17	Cn Cn An Ah An Bn Bh Bn Cn Ah Bn Bn Bn An An Cn
-33	Cn An Dl Bn Dn Bn Bn Al An An Ah Bn Bh Cn An Bh
-49	Cn An Bh An An Dl Ch Bn Bn Bn Bn An Bn Bn Bn Bn
-65	An Ah Dn Bn Ch Ah An Bn Bn Ah Bn Dl Ah An An Ch
-81	Ch An Bn Bn Cn Bn An Ah An Bn Ah An An Bn Bn Cn
-97	Bn Ah Bn Bn An Ah An Ch Ah An Bh Ah An Cn An Bn
-113	An An Bn Xu Bn

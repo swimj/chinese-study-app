@@ -3,15 +3,14 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { assetRoot, cacheRoot } from './paths.mjs';
 
-const root=fileURLToPath(new URL('../',import.meta.url));
-const jobs=join(root,'shards/catalog/early');
-const lex=join(root,'shards/lex');
+const jobs=join(cacheRoot,'shards/catalog/early');
+const lex=join(cacheRoot,'shards/lex');
 const read=path=>readFileSync(path,'utf8');
 const sha=data=>createHash('sha256').update(data).digest('hex');
 const rows=data=>data.trimEnd().split('\n').map(line=>JSON.parse(line));
-const prompts=sha(read(join(root,'briefs/catalog-v1.md')));
+const prompts=sha(read(join(assetRoot,'briefs/catalog-v1.md')));
 const claims=new Set(), attempts=new Map();
 let batches=0, drafts=0, cachedForms=0;
 function originalAttempt({shard,attempt,sha256}) {
@@ -47,7 +46,7 @@ for (const id of readdirSync(jobs).filter(n=>/^batch-\d{4}$/.test(n)).sort()) {
   }
   batches++;
   if(existsSync(join(dir,'draft'))) {
-    execFileSync(process.execPath,[join(root,'tools/check-catalog.mjs'),'verify',id],{stdio:'inherit'});
+    execFileSync(process.execPath,[join(assetRoot,'tools/check-catalog.mjs'),'verify',id],{stdio:'inherit'});
     drafts++;
     cachedForms+=requests.length;
   }

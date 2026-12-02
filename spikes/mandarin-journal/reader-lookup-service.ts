@@ -7,6 +7,7 @@ import { runModel } from './lookup-experiment/models.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
 import { characterLookup, passageLookups } from './public/reader-lookup.js';
 import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
+import { openLanguageRelease, type LanguageRelease } from './reader-language-release.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
 import { decideReaderCard, type ReaderCardCall } from './reader-decision.ts';
@@ -61,22 +62,29 @@ type LookupOptions = {
 };
 
 type ServiceOptions = {
-  catalogSnapshot?: () => CatalogSnapshot;
   dictionaryPath?: string; decisionEnabled?: boolean; contextEnabled?: boolean;
   context?: typeof runModel;
-};
+} & ({ release: LanguageRelease; catalogSnapshot: () => CatalogSnapshot } |
+     { release?: undefined; catalogSnapshot?: () => CatalogSnapshot });
 
 function seedCatalogSnapshot() {
   const catalog = createReaderCatalog(JSON.parse(readFileSync(catalogFile, 'utf8')));
   return () => catalog;
 }
 
+function seedDictionary(path: string) {
+  return { dictionary: loadDictionary(path), sources: { dictionarySource: path === dictionarySample ? 'sample' : 'configured',
+    dictionarySha256: sha256(readFileSync(path)) } };
+}
+
 export function createLookupService(options: ServiceOptions = {}) {
-  const dictionaryPath = options.dictionaryPath ?? process.env.LOOKUP_DICTIONARY ?? dictionarySample;
-  const dictionary = loadDictionary(dictionaryPath);
+  // Standalone experiments supply their own seed/pilot snapshot. The server
+  // passes the same startup release to the journal catalog and the matcher.
+  const release = options.release ?? openLanguageRelease('seed');
+  const { dictionary, sources } = release.generated
+    ? { dictionary: release.generated.dictionary, sources: { dictionarySource: 'lex', dictionarySha256: release.generated.lexDigest } }
+    : seedDictionary(options.dictionaryPath ?? process.env.LOOKUP_DICTIONARY ?? dictionarySample);
   const catalogSnapshot = options.catalogSnapshot ?? seedCatalogSnapshot();
-  const sources = { dictionarySource: dictionaryPath === dictionarySample ? 'sample' : 'configured',
-    dictionarySha256: sha256(readFileSync(dictionaryPath)) };
   let indexedCatalogHash: string | undefined;
   let lexicon = dictionary;
   const demo = process.env.JOURNAL_DEMO === '1';
@@ -109,7 +117,7 @@ export function createLookupService(options: ServiceOptions = {}) {
     }
     const contextSuggestion = suggestion ? { start: suggestion.start, end: suggestion.end,
       form: input.text.slice(suggestion.start, suggestion.end) } : null;
-    const evidence = { policyVersion: 3, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
+    const evidence = { policyVersion: 3, release: release.identity, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
       contextSuggestion,
       localSpan: occurrence ? { start: occurrence.start, end: occurrence.end, form } : null,
       candidates, selectedSenseId: null as string | null, steps, calls };
