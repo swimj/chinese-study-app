@@ -7,15 +7,17 @@ import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { RawBeat } from './situations/teach.ts';
+import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { TeachRequest } from './teaching.ts';
 import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
 import { instructionsFor, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
-  trigger: 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'admit';
+  trigger: 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'refresh' | 'admit';
   captureFollowUp?: { text: string; question: string; previousReply?: string };
   wordIntake?: WordRequest;
   teach?: TeachRequest;
+  refresh?: RefreshRequest;
   reveal?: RevealCard;
   notice?: NoticeRequest;
   /** Admission: whether something the learner asked about should also be taught. */
@@ -57,6 +59,7 @@ export type TutorResult = {
   media?: MediaConsideration | null;
   notice?: Notice | null;
   beats?: RawBeat[] | null;
+  refresh?: RefreshPair | null;
   admission?: { decisions: AdmissionDecision[] } | null;
 };
 

@@ -60,7 +60,7 @@ export type Situation<Schema extends z.ZodObject, Output> = {
   validate(result: TutorResult, input: TurnContext): Output;
 };
 
-type StructuredField = 'action' | 'wordDecision' | 'capture' | 'reflection' | 'observation' | 'landed' | 'media' | 'notice' | 'beats' | 'admission';
+type StructuredField = 'action' | 'wordDecision' | 'capture' | 'reflection' | 'observation' | 'landed' | 'media' | 'notice' | 'beats' | 'refresh' | 'admission';
 const unexpected: Record<StructuredField, string> = {
   capture: 'Only Home capture can choose a route',
   action: 'This tutor turn cannot change the journal',
@@ -71,6 +71,7 @@ const unexpected: Record<StructuredField, string> = {
   media: 'Only media consideration can judge a picture',
   notice: 'Only a notice can record what the learner\'s language shows',
   beats: 'Only teaching can return beats',
+  refresh: 'Only a refresh can return a sentence and its paired recall',
   admission: 'Only the admission judgment can admit a target',
 };
 

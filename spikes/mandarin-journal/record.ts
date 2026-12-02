@@ -11,7 +11,7 @@ import { learningDay } from './day.ts';
  * taught and the graduation policy assigned then. flag: the learner marked the
  * exercise answered in event `ref` as bad, so it counts for nothing.
  */
-export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'reminder' | 'flag';
+export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'flag';
 /**
  * Events the judgment reads: language the tutor has already responded to. Chat
  * lines are read through their reflection, which carries the learner's lines
@@ -134,6 +134,12 @@ function eventFrom(row: Record<string, unknown>): RecordedEvent {
 export function eventById(db: DatabaseSync, id: string): RecordedEvent | undefined {
   const row = db.prepare('SELECT * FROM events WHERE id=?').get(id);
   return row ? eventFrom(row) : undefined;
+}
+
+export function recentRefreshSentences(db: DatabaseSync, form: string): string[] {
+  return db.prepare(`SELECT json_extract(context_json, '$.sentence') AS sentence FROM events
+    WHERE kind = 'refresh' AND json_extract(targets_json, '$[0]') = ? ORDER BY seq DESC LIMIT 24`)
+    .all(form).map(row => String(row.sentence));
 }
 
 export function events(db: DatabaseSync): RecordedEvent[] {
