@@ -219,7 +219,8 @@ test('practice prepared ahead follows the action that opened each card position 
       }));
     },
   }, activity);
-  const act = (a: Parameters<typeof journal.act>[0]) => activity.action(a.type, a.id, () => journal.act(a));
+  const act = (a: Parameters<typeof journal.act>[0]) => a.type === 'answer' ? journal.act(a)
+    : activity.action(a.type, a.id, () => journal.act(a));
   const trace = (ref: string) => {
     const row = activity.report(24).actions.find(root => root.reference === ref)!;
     return activity.trace(row.id)!;

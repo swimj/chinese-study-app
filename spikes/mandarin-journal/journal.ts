@@ -29,6 +29,7 @@ import {
 } from './annotations.ts';
 export { JournalConflict } from './annotations.ts';
 import { catalogue, demoFriend, demoTutor, type Card } from './practice.ts';
+import { likelyRecallTypo, type RecallLexicon } from './recall-typo.ts';
 import { demoRefresh } from './demo-refresh.ts';
 import type { Beat, TeachTarget } from './teaching.ts';
 import { assignPolicy } from './lifecycle.ts';
@@ -145,7 +146,8 @@ export const actionSchema = z.discriminatedUnion('type', [
       (a) => Boolean(a.anchor) !== Boolean(a.annotationId),
       'Choose a selection or an existing annotation.',
     ),
-  z.object({ id, type: z.literal('answer'), answer: text, cardId: text }),
+  z.object({ id, type: z.literal('answer'), answer: text, cardId: text,
+    shownAt: z.iso.datetime().optional(), afterTypoPause: z.literal(true).optional() }),
   z.object({ id, type: z.literal('refreshChoice'), cardId: text, choice: z.enum(['remembered', 'refreshed']) }),
   z.object({ id, type: z.literal('reveal'), cardId: text }),
   z.object({ id, type: z.literal('next'), cardId: text }),
@@ -349,6 +351,7 @@ function publicState(s: State, mode: Backend['mode'], now = new Date()) {
             choices: current.choices,
             purpose: current.purpose,
             teaching: current.teaching,
+            ...(current.kind === 'recall' && { shownAt: session?.shownAt }),
             ...(current.kind === 'reminder' ? { reminder: current.reminder } : {}),
             ...(current.refreshChoice === 'refreshed' ? { refresher: current.refresher } : {}),
           }
@@ -1349,9 +1352,8 @@ function reserveCorrection(p: Practice, opener: QueuedCard, answerId: string, ca
 
 /** Spacing and sentence punctuation are not part of a typed recall. */
 const normalized = (text: string) => text.normalize('NFKC').replace(/[\s。．.，,！!？?、“”"'「」]/g, '');
-function recalled(card: QueuedCard, answer: string) {
-  const typed = normalized(answer);
-  return [card.answer, ...(card.accepted ?? [])].some((form) => normalized(form) === typed);
+function recallForms(card: QueuedCard) {
+  return [card.answer, ...(card.accepted ?? [])].map(normalized);
 }
 
 function matchesPaste(doc: ReadingState['imports'][number], pasted: ReturnType<typeof extractArticle>) {
@@ -1620,7 +1622,7 @@ async function mutate(
       }
       if (c.kind === 'choice' && !c.choices.includes(a.answer))
         throw new JournalConflict('Choose one of the offered expressions.');
-      const correct = c.kind === 'choice' ? a.answer === c.answer : c.kind === 'recall' ? recalled(c, a.answer) : null;
+      const correct = c.kind === 'choice' ? a.answer === c.answer : c.kind === 'recall' ? recallForms(c).includes(normalized(a.answer)) : null;
       // A typed recall shows the expected form with its explanation, right or wrong.
       const result: Result = {
         correct,
@@ -1900,7 +1902,11 @@ export function readJournal(path: string) {
   }
 }
 
-export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore) {
+type ActionResult = ReturnType<typeof publicState> & {
+  captureResult?: CaptureResult; documentId?: string; recallPaused?: true;
+};
+
+export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon) {
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
   const db = activity?.db ?? new DatabaseSync(path);
   const readEvidence = readingEvidence(path);
@@ -2398,11 +2404,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   const wakeWords = words.wake;
   const wakeMedia = media.wake;
 
-  async function perform(a: Action, onChatText?: (text: string) => void) {
+  async function perform(a: Action, onChatText?: (text: string) => void, { s, revision } = read()) {
     const hash = createHash('sha256').update(JSON.stringify(a)).digest('hex');
     const old = db.prepare('SELECT fingerprint FROM receipts WHERE id=?').get(a.id);
-    const { s, revision } = read();
-    const result = (documentId?: string): ReturnType<typeof publicState> & { captureResult?: CaptureResult; documentId?: string } => {
+    const result = (documentId?: string): ActionResult => {
       const state = publicState(s, backend.mode);
       if (documentId) return { ...state, documentId };
       if (a.type !== 'capture') return state;
@@ -2477,6 +2482,40 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (a.type === 'reveal') reveals.wake();
     return result(imported?.documentId);
   }
+
+  // A transport retry of the same submission still gets the pause. A new
+  // submission on that card, including one from another tab, goes to grading.
+  type Answer = Extract<Action, { type: 'answer' }>;
+  let pausedRecall: { cardId: string; shownAt?: string | null; requestId: string; answer: string } | undefined;
+  function needsTypoPause(a: Answer, p: Practice) {
+    const card = p.session ? currentCard(p) : p.cards[p.index];
+    if (!recallLexicon || card?.kind !== 'recall' || card.id !== a.cardId || p.result ||
+        db.prepare('SELECT 1 FROM receipts WHERE id=?').get(a.id)) return false;
+    const shownAt = p.session?.shownAt;
+    if (a.shownAt && a.shownAt !== shownAt) throw new JournalConflict('This exercise changed. Refresh the session.');
+    if (pausedRecall?.cardId === card.id && pausedRecall.shownAt === shownAt) {
+      if (a.id !== pausedRecall.requestId) return false;
+      if (a.answer !== pausedRecall.answer || a.afterTypoPause) throw new JournalConflict('This action ID already identifies a different request.');
+      return true;
+    }
+    if (a.afterTypoPause) return false;
+    const forms = recallForms(card);
+    const typed = normalized(a.answer);
+    if (forms.includes(typed)) return false;
+    const target = card.targets?.find(form => forms.includes(normalized(form))) ?? card.answer;
+    const pinyin = db.prepare('SELECT pinyin FROM targets WHERE form=?').get(target)?.pinyin;
+    const reading = typeof pinyin === 'string' ? { form: normalized(target), pinyin } : undefined;
+    if (!likelyRecallTypo(typed, forms, recallLexicon(), reading)) return false;
+    pausedRecall = { cardId: card.id, shownAt, requestId: a.id, answer: a.answer };
+    return true;
+  }
+
+  function answer(a: Answer): ActionResult | Promise<ActionResult> {
+    const snapshot = read();
+    if (needsTypoPause(a, snapshot.s.practice)) return { ...publicState(snapshot.s, backend.mode), recallPaused: true };
+    const grade = () => perform(a, undefined, snapshot);
+    return activity ? activity.action('Answer practice card', a.id, grade) : grade();
+  }
   wakeWords();
   wakeMedia();
   notices.wake();
@@ -2506,7 +2545,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       return documentsFor(read().s.reading).find(doc => doc.id === documentId)?.paragraphs;
     },
     act(a: Action, onChatText?: (text: string) => void) {
-      return enqueue(() => perform(a, onChatText));
+      return enqueue(() => a.type === 'answer' ? answer(a) : perform(a, onChatText));
     },
     /** What is worth practicing next, with reasons. */
     priority: (now?: Date) => priorityOf(db, now),

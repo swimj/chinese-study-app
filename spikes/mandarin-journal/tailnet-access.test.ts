@@ -29,6 +29,7 @@ before(() => {
   writeReleaseFixture(join(spike, 'language-assets'));
   symlinkSync(join(checkout, 'node_modules'), join(spike, 'node_modules'));
   symlinkSync(join(checkout, '../../scripts'), join(root, 'scripts'));
+  symlinkSync(join(checkout, '../../src'), join(root, 'src'));
   execFileSync('git', ['init', '-q', '--template=', root]);
   tailscale = join(root, 'tailscale');
   writeFileSync(tailscale, `#!/bin/sh
