@@ -1,6 +1,7 @@
 """Transport and cache regressions, using a local archive in place of GitHub."""
 import hashlib
 from pathlib import Path
+import shutil
 import tempfile
 import unittest
 from unittest.mock import patch
@@ -27,12 +28,21 @@ class ReleaseCacheTest(unittest.TestCase):
             'files': {self.name: hashlib.sha256(b'frozen\n').hexdigest()},
         }
         self.member = self.cache / 'v1' / self.name
+        self.registry = base / 'registry.zip'
+        with zipfile.ZipFile(self.registry, 'w') as archive:
+            archive.writestr('allocations.jsonl', b'issued\n')
+        self.snapshot = {
+            'url': self.registry.as_uri(), 'bytes': self.registry.stat().st_size,
+            'sha256': fetch.sha256(self.registry),
+            'files': {'allocations.jsonl': hashlib.sha256(b'issued\n').hexdigest()},
+        }
+        self.allocations = self.cache / 'v1/registry/allocations.jsonl'
         for mock in (patch.object(fetch, 'CACHE', self.cache), patch.object(fetch, 'verify_build_pins')):
             mock.start()
             self.addCleanup(mock.stop)
 
     def install(self, repair=False):
-        fetch.install('v1', {'bundle': self.bundle}, repair)
+        fetch.install('v1', {'bundle': self.bundle, 'registrySnapshot': self.snapshot}, repair)
 
     def test_verify_offline_and_repair(self):
         self.install()
@@ -55,6 +65,33 @@ class ReleaseCacheTest(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'Bundle size mismatch'):
             self.install(repair=True)
         self.install()
+
+    def test_existing_v1_downloads_only_the_snapshot(self):
+        self.install()
+        shutil.rmtree(self.allocations.parent)
+        self.asset.unlink()
+        self.install()
+        self.assertEqual(self.allocations.read_bytes(), b'issued\n')
+
+    def test_snapshot_verified_offline_and_repaired(self):
+        self.install()
+        self.allocations.write_bytes(b'wrong\n')
+        with patch.object(fetch, 'urlopen', side_effect=AssertionError('unexpected network access')):
+            with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch: .*allocations.jsonl'):
+                self.install()
+        self.install(repair=True)
+        self.assertEqual(self.allocations.read_bytes(), b'issued\n')
+
+    def test_invalid_snapshot_preserves_both_installed_assets(self):
+        self.install()
+        self.registry.write_bytes(b'interrupted')
+        with self.assertRaisesRegex(ValueError, 'size mismatch'):
+            self.install(repair=True)
+        self.install()
+        shutil.rmtree(self.cache / 'v1')
+        with self.assertRaisesRegex(ValueError, 'size mismatch'):
+            self.install()
+        self.assertFalse((self.cache / 'v1').exists())
 
     def test_bad_member_or_archive_is_never_installed(self):
         self.bundle['sha256'] = '0' * 64

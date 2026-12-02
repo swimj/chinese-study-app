@@ -1,4 +1,4 @@
-"""Package a prepared language-asset cache and add its distribution pins to the manifest."""
+"""Package a prepared language bundle and registry snapshot and pin both in the manifest."""
 import argparse
 import hashlib
 import json
@@ -12,41 +12,50 @@ from fetch_release import (CACHE, NOTICES, cache_lock, check_members, payload_fi
 REPOSITORY = 'https://github.com/swimj/chinese-study-app'
 
 
-def package(release, manifest_path, manifest):
-    filename = f'mandarin-journal-language-assets-{release}.zip'
-    url = f'{REPOSITORY}/releases/download/journal-language-assets-{release}/{filename}'
-    paths = dict(payload_files(CACHE / release))
-    for name in NOTICES:
-        paths[name] = manifest_path.parent / name
-    existing = manifest.get('bundle')
+def pack_archive(archive, paths, release, existing):
     if existing:
         check_members(paths, existing['files'])
+    # Fix member order, timestamps and file modes so a checkout can reproduce the asset.
+    hashes = {}
+    with zipfile.ZipFile(archive, 'w') as packed:
+        for name, path in sorted(paths.items()):
+            entry = zipfile.ZipInfo(name)
+            entry.create_system = 3
+            entry.external_attr = 0o100644 << 16
+            entry.compress_type = zipfile.ZIP_DEFLATED
+            data = path.read_bytes()
+            packed.writestr(entry, data)
+            hashes[name] = hashlib.sha256(data).hexdigest()
+    url = f'{REPOSITORY}/releases/download/journal-language-assets-{release}/{archive.name}'
+    pin = dict(url=url, bytes=archive.stat().st_size, sha256=sha256(archive), files=hashes)
+    require(existing is None or existing == pin,
+            f'{archive.name} differs from the published manifest. Use a new release ID for changed data.')
+    return pin
+
+
+def package(release, manifest_path, manifest):
+    payload = CACHE / release
+    bundle = dict(payload_files(payload, exclude_registry=True))
+    registry = dict(payload_files(payload / 'registry'))
+    for name in NOTICES:
+        for files in (bundle, registry):
+            files[name] = manifest_path.parent / name
     out = CACHE / 'packages'
     out.mkdir(exist_ok=True)
-    # Fixed member order, timestamp and file mode keep packaging independent of the checkout.
     with tempfile.TemporaryDirectory(dir=out) as tmp:
-        archive = Path(tmp) / filename
-        hashes = {}
-        with zipfile.ZipFile(archive, 'w') as packed:
-            for name, path in sorted(paths.items()):
-                entry = zipfile.ZipInfo(name)
-                entry.create_system = 3
-                entry.external_attr = 0o100644 << 16
-                entry.compress_type = zipfile.ZIP_DEFLATED
-                data = path.read_bytes()
-                packed.writestr(entry, data)
-                hashes[name] = hashlib.sha256(data).hexdigest()
-        verify_build_pins(manifest, hashes, CACHE / release)
-        bundle = dict(url=url, bytes=archive.stat().st_size, sha256=sha256(archive), files=hashes)
-        require(existing is None or existing == bundle,
-                'Bundle differs from the published manifest. Use a new release ID for changed data.')
-        if not existing:
-            manifest['bundle'] = bundle
-            updated = Path(tmp) / 'manifest.json'
-            updated.write_text(json.dumps(manifest, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
-            updated.replace(manifest_path)
-        archive.replace(out / filename)
-    print(f"{out / filename}\n{bundle['bytes']} bytes, SHA-256 {bundle['sha256']}")
+        pins = {}
+        for field, label, paths in [('bundle', 'assets', bundle), ('registrySnapshot', 'registry', registry)]:
+            archive = Path(tmp) / f'mandarin-journal-language-{label}-{release}.zip'
+            pins[field] = pack_archive(archive, paths, release, manifest.get(field))
+        updated = dict(manifest, **pins)
+        verify_build_pins(updated, payload)
+        for archive in sorted(Path(tmp).glob('*.zip')):
+            print(f'{out / archive.name}\n{archive.stat().st_size} bytes, SHA-256 {sha256(archive)}')
+            archive.replace(out / archive.name)
+        if manifest != updated:
+            path = Path(tmp) / 'manifest.json'
+            path.write_text(json.dumps(updated, ensure_ascii=False, indent=2) + '\n', encoding='utf-8')
+            path.replace(manifest_path)
 
 
 def main():

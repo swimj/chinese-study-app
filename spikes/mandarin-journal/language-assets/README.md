@@ -1,6 +1,6 @@
 # Mandarin Journal language assets
 
-Release `v1` contains 30,000 Mandarin spellings for exact membership lookup and an indexed catalog of their senses. The public release includes the two SQLite databases and the sources and review records used to compile them. The Git manifest pins the archive and each extracted file by SHA-256. [GitHub Release](https://github.com/swimj/chinese-study-app/releases/tag/journal-language-assets-v1) · [v1 manifest](releases/v1/manifest.json) · [CC-CEDICT attribution](releases/v1/NOTICE.md) · [CC BY-SA 4.0](releases/v1/LICENSE.txt)
+Release `v1` contains 30,000 Mandarin spellings for exact membership lookup and an indexed catalog of their senses. The public release distributes two archives. The language bundle contains both SQLite databases and their sources and review records. The registry snapshot contains the allocation history for reading and sense IDs. The Git manifest pins both archives and each extracted file by SHA-256. [GitHub Release](https://github.com/swimj/chinese-study-app/releases/tag/journal-language-assets-v1) · [v1 manifest](releases/v1/manifest.json) · [CC-CEDICT attribution](releases/v1/NOTICE.md) · [CC BY-SA 4.0](releases/v1/LICENSE.txt)
 
 ## Fetch and verify a release
 
@@ -10,13 +10,19 @@ From `spikes/mandarin-journal/language-assets/` on macOS or Linux, run the comma
 python3 tools/fetch_release.py v1
 ```
 
-The tool verifies the ZIP's byte length and SHA-256, checks every member against the manifest, then installs the release under the ignored `.cache/v1/`. Open `.cache/v1/releases/v1/lex.sqlite` for membership and `.cache/v1/releases/v1/catalog.sqlite` for sense menus. The cache also contains the headword projection, candidate lists, evaluations, shards, review receipts, seed catalog, and historical build reports in their original paths. Start with `.cache/v1/reports/release-v1.md` for coverage and `.cache/v1/reports/first-build.md` for the cut comparison.
+The tool checks each archive’s byte length, SHA-256 and members, then installs both under the ignored `.cache/v1/`. An existing v1 cache can fetch just the registry snapshot. Open `.cache/v1/releases/v1/lex.sqlite` for membership and `.cache/v1/releases/v1/catalog.sqlite` for sense menus. The cache also contains the headword projection, candidate lists, evaluations, shards, review receipts, seed catalog, and historical build reports in their original paths. Start with `.cache/v1/reports/release-v1.md` for coverage and `.cache/v1/reports/first-build.md` for the cut comparison.
 
-Run the same command again to verify the cached ZIP and extracted files offline. A changed or missing file produces an error with its path. The following command downloads a fresh copy and replaces this release's cache.
+Run the same command again to verify both cached archives and their files offline. A changed or missing file produces an error with its path. The following command downloads a fresh copy and replaces this release's cache.
 
 ```sh
 python3 tools/fetch_release.py v1 --repair
 ```
+
+## Identity across releases
+
+Git holds a state file for each generated release and a JSONL transition map for each parent-to-child step. The state records the release and parent IDs, the map digest and the highest allocated reading and sense numbers. A shared ID keeps its identity across revisions. A fresh ID is an implicit addition. Write a row only when an old ID is replaced, split, merged or retired. All nine seed readings and 14 seed senses survive in v1, so its tracked transition map is empty.
+
+The fetched `.cache/v1/registry/allocations.jsonl` records the first release and payload reference for every issued reading and sense ID. Future allocations start above the parent’s high-water marks and retain the full issuance history, including retired IDs. The v1 snapshot also archives the exact identity inputs named by the original compiler’s source hashes. The manifest’s `idMap` and `transitionMap` pins select the compact files used by the reader.
 
 ## Rebuild and check v1
 
@@ -28,22 +34,23 @@ python3 tools/check_release.py
 python3 tools/test_catalog_release.py
 ```
 
-Verification replays the accepted and rejected attempts, merges the source and identity files in two shard orders, and checks all 30,000 menus. Both orders must reproduce the archived databases and the compilation fields of the manifest. The v1 entry points run the original, byte-pinned builder in a temporary directory assembled from cached data and the tracked briefs, registry and transition map. For a fresh pair of databases and the compiler's original manifest, `python3 tools/build_release.py build` writes to `.cache/build/v1/release/`.
+Verification replays the accepted and rejected attempts, merges the source and identity files in two shard orders, and checks all 30,000 menus. Both orders must reproduce the archived databases and the compilation fields of the manifest. The v1 entry points run the byte-pinned compiler in a temporary directory with the fetched bundle, the original registry inputs from the snapshot, and the briefs from Git. For a fresh pair of databases and the compiler's original manifest, `python3 tools/build_release.py build` writes to `.cache/build/v1/release/`.
 
 ## Package and publish a release
 
-Use a new release ID for changed data. Start with the compiler's manifest in `releases/<id>/manifest.json`, its matching `NOTICE.md` and `LICENSE.txt` beside it, and the reviewed data staged under `.cache/<id>/`. Preserve the relative paths recorded by the compiler, including `releases/<id>/{lex,catalog}.sqlite`. Stage only files intended for public distribution. The packager takes every payload file and adds the two attribution files from Git at the archive root.
+Use a new release ID for changed data. Start with the compiler's manifest in `releases/<id>/manifest.json`, its matching `NOTICE.md` and `LICENSE.txt` beside it, and the reviewed data staged under `.cache/<id>/`. Preserve the relative paths recorded by the compiler, including `releases/<id>/{lex,catalog}.sqlite`. Stage the cumulative allocation ledger under `.cache/<id>/registry/allocations.jsonl`. The packager puts that directory’s contents in the registry snapshot and the other payload files in the language bundle. Both archives include the release’s attribution and license from Git.
 
-1. Run `python3 tools/package_release.py <id>`. It writes `.cache/packages/mandarin-journal-language-assets-<id>.zip` and adds the asset URL, size, archive SHA-256, and file digests to the release manifest. For an existing release it requires a byte-identical repack. The v1 archive was packaged with Python 3.9.6 and zlib 1.2.12.
+1. Run `python3 tools/package_release.py <id>`. It writes `mandarin-journal-language-assets-<id>.zip` and `mandarin-journal-language-registry-<id>.zip` in `.cache/packages/`. The manifest pins each asset’s URL, size, archive SHA-256 and member digests. Each previously pinned asset must repack byte for byte. The v1 archives were packaged with Python 3.9.6 and zlib 1.2.12.
 2. Review and commit the manifest, license, attribution, and the associated tools and identity records. Push the commit so GitHub can tag it.
-3. From an account with release-write access to this repository, use the release ID and the pushed commit to create the tag and upload its asset.
+3. From an account with release-write access to this repository, use the release ID and the pushed commit to create the tag and upload both archives.
 
    ```sh
-   id=v1
+   id=v2  # Use the new release ID.
    gh release create "journal-language-assets-$id" ".cache/packages/mandarin-journal-language-assets-$id.zip" \
+     ".cache/packages/mandarin-journal-language-registry-$id.zip" \
      --repo swimj/chinese-study-app --target "$(git rev-parse HEAD)" --latest=false \
      --title "Mandarin Journal language assets $id" \
-     --notes "The bundle includes CC-CEDICT attribution and the CC BY-SA 4.0 license."
+     --notes "Both archives include CC-CEDICT attribution and the CC BY-SA 4.0 license."
    ```
 
 4. From a clean checkout of that commit, run the fetch command for the new ID and the corresponding build checks.

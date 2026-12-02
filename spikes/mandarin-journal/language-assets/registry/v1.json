@@ -1,11 +1,9 @@
 {
   "releaseId": "v1",
   "parent": "seed",
-  "parentPayloadSha256": "ae4fc2bd75af0b55549088f13c34e250fa4ef955e5682a2b391b4d0b43f2900f",
   "highWater": {
     "word": 23432,
     "sense": 32067
   },
-  "allocationsSha256": "f197b8d70e6c102422bf6a92b5c499d866acdf72d9180abba6d7c778a18180ae",
-  "transitionSha256": "731175f768f530f92850cd4179c9148a4e92db9902e7f57762c1f8306b4bd81d"
+  "transitionSha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
 }
