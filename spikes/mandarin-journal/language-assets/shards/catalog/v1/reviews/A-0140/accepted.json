@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0140",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "984bf67697ca545bd0efccaabdc1be51aacbfd22c3822cc733afbac383613398",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0140.1.tsv",
+  "submissionSha256": "5deb5db755247d022d06c1839c54103e83fe4d31c0b2b6d40d7ac617e6ca9471",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bb51f6dbd0c9aeafaa5750f9e7d7f6cb5e086f532a43412a3a252cfc49d8847b",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:15:36+00:00",
+  "sampleKeys": [
+    "A-0140.09",
+    "A-0140.02"
+  ],
+  "disposition": "A-0140.09 marks valuables through a clear attributive use. A-0140.02 separates reaching a place, reaching a quantity, conveying meaning and literary prominence. The abstract character sense in the hold is appropriately left to its compounds.",
+  "status": "accept"
+}

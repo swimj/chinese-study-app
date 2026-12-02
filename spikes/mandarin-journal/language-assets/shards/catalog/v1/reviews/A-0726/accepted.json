@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0726",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "22163846f5f0d2c076f6b12645d1dd735a1036dbc3ba4ce8795add570cf19b07",
+  "submission": "shards/catalog/v1/submissions/identity/A-0726.2.tsv",
+  "submissionSha256": "e772fd43940c59b66b0b27013809812e929c2c7ac856963affa9e40b9170aac1",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ba2f6c0f33adf74de39c7d06044fdc12f4dfc2fa615c6bef4731cb3da3d50ea9",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:50+00:00",
+  "sampleKeys": [
+    "A-0726.02",
+    "A-0726.15",
+    "A-0726.24"
+  ],
+  "disposition": "A-0726.15 now uses 华 predicatively for ornate grandeur. A-0726.24 places the literal unlike being against humans explicitly. New A-0726.02 is a complete conventional farewell.",
+  "status": "accept"
+}

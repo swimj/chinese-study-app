@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0619",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9e2d91024b5d72a80d3722ddea1b36d07cb6213cb896f2f32cc7151c33a28bee",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0619.1.tsv",
+  "submissionSha256": "53d743c96adec982383d8ae0db3d13d9287cf809a278539ccdb6795a2cfa7dee",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "53a4e0c67fe791e9b8834b20904b98ce168e56764e24c7e5a75d116bd9be61a9",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:03:16+00:00",
+  "sampleKeys": [
+    "A-0619.05",
+    "A-0619.16"
+  ],
+  "disposition": "A-0619.16 example: 此行所見，使我對那城市大為【改觀】 makes 我 the apparent subject of 改觀 without supplying the view that changed. Use 這趟旅行使我對那座城市的看法大有【改觀】, with 看法 as the thing changing. A-0619.05 supports both stifling contexts.",
+  "status": "reject"
+}

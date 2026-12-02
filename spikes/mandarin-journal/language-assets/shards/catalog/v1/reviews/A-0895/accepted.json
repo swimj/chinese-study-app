@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0895",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8e7edc8114b8ff2a669a519099b81bde98e78207ea32ded8edec57ad1b38d040",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0895.2.tsv",
+  "submissionSha256": "059262932b30e0a1e3fef37d2098366e27fdc7575f4de77db4e2507d4fc1fc8c",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4f75e13ddef048093a817587aa5abe50ab18d4124ebe4e590914d0ef9d9ab97b",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:27:21+00:00",
+  "sampleKeys": [
+    "A-0895.17",
+    "A-0895.01",
+    "A-0895.05"
+  ],
+  "disposition": "A-0895.01 now holds the unsupported pigment reading while preserving aspect, result, ignition, dressing, and game and tactics uses. A-0895.17 and A-0895.05 pass.",
+  "status": "accept"
+}

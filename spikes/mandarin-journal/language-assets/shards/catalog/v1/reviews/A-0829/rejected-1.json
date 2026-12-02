@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0829",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "203601e1c206132ae3f7c7c3e3d293e9dabbb0a309ea2b19cc300d910b87f32b",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0829.1.tsv",
+  "submissionSha256": "ed630278aa1b6f72ba0bd4c598184eca5c7846d4d2fcfe156a4971589ca0ac3f",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d06fb5fbf96584b5463000bc60b37155b372d5e56f0f1b2fcd44f22c60ac126f",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:16:09+00:00",
+  "sampleKeys": [
+    "A-0829.09",
+    "A-0829.21"
+  ],
+  "disposition": "A-0829.21 lexical owner: 遺屬 supplies the specific surviving-relative meaning. The 【屬】 example never isolates relative or dependent. A standalone literary context would need to establish family dependents, or you can use 屬 for the separate meaning followers or subordinates, as in 其【屬】十餘人，皆從之北行. A-0829.09 passes.",
+  "status": "reject"
+}

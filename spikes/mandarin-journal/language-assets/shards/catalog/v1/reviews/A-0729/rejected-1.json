@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0729",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e977df8d248bdddc6211af584e73a4ee6a33b45135fd6af3906c8565aa0e700b",
+  "submission": "shards/catalog/v1/submissions/identity/A-0729.1.tsv",
+  "submissionSha256": "2bfaf086553c9532f26f4d2761ac1cce796d8e4d506c8475f82e93be3b31564d",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "da5beb527d091e0a3f233902cb3a449b96795096247f7c382779c697cf476b6f",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:26+00:00",
+  "sampleKeys": [
+    "A-0729.24",
+    "A-0729.20"
+  ],
+  "disposition": "A-0729.20 example: 染坊 is a lexical compound. Show fáng workshop outside this compound, such as 城西有一坊製紙，父少時曾佣其間. The fāng quarter use is clear. An archway example without the routine 石坊 compound would also strengthen the separate claim. A-0729.24 is sound.",
+  "status": "reject"
+}

@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0729",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e977df8d248bdddc6211af584e73a4ee6a33b45135fd6af3906c8565aa0e700b",
+  "submission": "shards/catalog/v1/submissions/identity/A-0729.2.tsv",
+  "submissionSha256": "c939cecb6145c74a4bd0e4fc1ed10de7b666c78c43b5ac4332844524823763a3",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1bf70c33bf1394692b7f69555c3a77d43e0ded35ccc2b404f8ce310c1e971fae",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0729.17",
+    "A-0729.01",
+    "A-0729.24",
+    "A-0729.20"
+  ],
+  "disposition": "A-0729.20 now uses freestanding examples for the gate and workshop. A-0729.17, A-0729.01 and A-0729.24 distinguish the recorded critical, value or duty, and introduction uses.",
+  "status": "accept"
+}

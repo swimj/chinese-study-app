@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0790",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "95f4752bc880bc2c856b78aa48287b341148b31171b2d24b1395be9e0c82ed23",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0790.2.tsv",
+  "submissionSha256": "9d9ae9a6cdea24b748a2816712ee69f1007cdc1d482bc4c17b973ede1bbc3792",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "db15cc4d98ac22e149e67fc433676730c3c18cae0e94c12749a3349337c3a54d",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:14:37+00:00",
+  "sampleKeys": [
+    "A-0790.11",
+    "A-0790.13",
+    "A-0790.09",
+    "A-0790.31"
+  ],
+  "disposition": "A-0790.31 now restricts the yìnliáng reading to the two 蔭 spellings. 何必, 小说, and the physical and computer paths pass.",
+  "status": "accept"
+}

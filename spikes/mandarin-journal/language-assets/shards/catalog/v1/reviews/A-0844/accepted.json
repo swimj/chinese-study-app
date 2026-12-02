@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0844",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f5ef5371b2e71e51341d9c3bd72e9d336e6df6f0ab558930ad2e538665f52992",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0844.1.tsv",
+  "submissionSha256": "9f5080e7d3685303df2515fff3aeda7504203a1dccd5af225906d2d46a5ce9b1",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a3597bdf0d20c8e7b98c351d563a5d239b88194cf3dff693e148ffee53ea17fb",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:17:48+00:00",
+  "sampleKeys": [
+    "A-0844.11",
+    "A-0844.24"
+  ],
+  "disposition": "A-0844.24 shows crossing, elapsed time, living through time, observing a holiday, exceeding, going over, straining through a process and the fault noun; the neutral guo is experiential. A-0844.11 shows changing physical posture.",
+  "status": "accept"
+}

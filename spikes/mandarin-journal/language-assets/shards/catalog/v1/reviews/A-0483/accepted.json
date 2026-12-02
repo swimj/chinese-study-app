@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0483",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5a755784090517966eedf6ff5a29797bddbd6d5e5c055106aaa387f2224738b8",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0483.1.tsv",
+  "submissionSha256": "fed672f0cc97a05e0afc368a33b4bc3458fc1eb233dd1c30e8e10231795fa879",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "1e36567f28305180a9f270fd41571eea106f655f1c71742715023edeeacb27d8",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:56:07+00:00",
+  "sampleKeys": [
+    "A-0483.02",
+    "A-0483.07"
+  ],
+  "disposition": "军人 clearly denotes a member of the armed forces. 進步 distinguishes change as a verb, improvement as a noun and an ideologically progressive stance.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0116",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2eaa6de3e8d0fa30ee3ff7bd21b4eef89ba5cbf43bce53f7511b31485b18fcd3",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0116.1.tsv",
+  "submissionSha256": "3d870fb2e4ab8ad33d53f3774f1f68427bb33d80a2baf9fa7b65779f6ae83c78",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "98f87c373ffb9f8fa61721ee5e8d212cea51b9e980ef2e50f0533a6d1b1234ee",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:12:56+00:00",
+  "sampleKeys": [
+    "A-0116.07",
+    "A-0116.15"
+  ],
+  "disposition": "A-0116.07 shows pouring water onto plants with exact verbal boundaries. A-0116.15 distinguishes a recurrent illness flaring from a person's temper breaking out across both paired scripts.",
+  "status": "accept"
+}

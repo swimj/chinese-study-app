@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0243",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "207ab6459768c47df58829facf3aec07d978cd6fa381d5f13c3717c5111b53d5",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0243.1.tsv",
+  "submissionSha256": "9dedcc8d7c57381d6ca8ddbc63f067a398b384c8965e7fadf45a2e5df333b9fa",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "346c34f2533396435541a2a568c2e058e79e6ae5d7d7aab1d3bb61ea28023144",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:08+00:00",
+  "sampleKeys": [
+    "A-0243.21",
+    "A-0243.24"
+  ],
+  "disposition": "A-0243.24 不当, wrong sense and wrong example: the second entry \"bù dàng\" (not treat as) is a transparent 不+当 string with no lexical status, and its example 从不把…【不当】一回事 is a confusing double negative that does not show a clear exact-boundary sense. Drop that entry or hold it, and keep only bùdàng 'improper'. A-0243.21 棄權/弃权 is sound.",
+  "status": "reject"
+}

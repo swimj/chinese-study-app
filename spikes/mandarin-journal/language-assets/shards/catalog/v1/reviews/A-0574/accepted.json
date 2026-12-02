@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0574",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9924915b0ef5a3d707d922ee0113a52048b116d1f007df08eea6e9072789779e",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0574.2.tsv",
+  "submissionSha256": "a30ef0e11176f1fd076625fbd960081aa8e222a4e837c6b47291544bc58e7d8d",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6f451b0e1aa292bf9aeaaecee4d50aadbca572074806694dc344a4a2e766d8f5",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:29:36+00:00",
+  "sampleKeys": [
+    "A-0574.24",
+    "A-0574.16",
+    "A-0574.15",
+    "A-0574.23"
+  ],
+  "disposition": "Reviewed A-0574.24 许愿, A-0574.16 罷, A-0574.15 退下 and A-0574.23 待. 许愿 xǔ yuàn: reading, gloss and forms are right, and the 流星 example shows the exact 【许愿】 boundary. 罷 bà: \"stop/give up\" is shown by 只好作【罷】, and the particle entry correctly limits 吧 to the particle use, with 走【罷】 as a valid old-vernacular example. 退下 tuìxià: acceptable, as the prior finding says. 待: the prior failure is fixed. The wait sense is now \"wait for; wait until\" with 【待】我回来，再商量, and the separate \"be about to\" sense uses 正【待】出门, a valid old-vernacular 正待+V construction that does not duplicate the wait sense. 待 dài \"treat\" and 待 dāi \"stay\" (待着) are correct in reading, gloss and example.",
+  "status": "accept"
+}

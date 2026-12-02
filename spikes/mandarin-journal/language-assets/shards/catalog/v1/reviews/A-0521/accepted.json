@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0521",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cfd7cc46889184021d89bb522ff190c463dcc91786087303cc841cf5bb37fadd",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0521.2.tsv",
+  "submissionSha256": "5eae379a6076de8aa4be6f65b69ad17ad869bcc5c429d5800f0f17324a2f7ddc",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ff92573027a6f41eb78dd246b83f1f223086f2acb83361f1427d760395dd6ebb",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:31+00:00",
+  "sampleKeys": [
+    "A-0521.01",
+    "A-0521.29",
+    "A-0521.17"
+  ],
+  "disposition": "A-0521.29 now uses a valid numeral–classifier–noun context and includes emission alongside the other common uses. A-0521.01 and A-0521.17 support attending school and the not-only conjunction.",
+  "status": "accept"
+}

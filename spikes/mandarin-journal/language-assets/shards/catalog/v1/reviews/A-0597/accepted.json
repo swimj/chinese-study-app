@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0597",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "402a429e6a552a837c1bd9f4a157dca8c4d11a146d7730743078cf7c75de10e8",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0597.1.tsv",
+  "submissionSha256": "73d09ba4d9be16d5a59c00bd17d3c0997569789a556c797375fd85ac8438dc55",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "09631fab91d212624ed9cb1d8006afefb100bf7d7fb0b3475fe0faf77b8b7b63",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:31+00:00",
+  "sampleKeys": [
+    "A-0597.05",
+    "A-0597.14"
+  ],
+  "disposition": "A-0597.05 identifies the mold. A-0597.14 distinguishes colloquial reference, classical address and a junior speaker's humble self-reference.",
+  "status": "accept"
+}

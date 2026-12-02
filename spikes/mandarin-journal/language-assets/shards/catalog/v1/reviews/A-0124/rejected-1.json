@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0124",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "50ca2801b44960918443f1099ab235547d772c3cebbf41f3fc6ae4e01b9b3399",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0124.1.tsv",
+  "submissionSha256": "cc5cfb1201b625f1b7e9858e94cb271b8e5aaaa88395ff772de52e500185791c",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "561250387b5a865969afacb1ea06143f50eedbc41d57863f7e3d51e11b6e2497",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:50+00:00",
+  "sampleKeys": [
+    "A-0124.26",
+    "A-0124.29"
+  ],
+  "disposition": "A-0124.29 example / gloss: 【合】办 contributes the adverb jointly to an undertaking, while the label says to join or combine. Give an example physically or organizationally combining two things. The first closure example also needs a coherent setup because exhaustion makes the stated inability to close the eyes implausible in context.",
+  "status": "reject"
+}

@@ -1,0 +1,28 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0179",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "3873ea65b643dff1c4242b781a622e8c31b09b35c3a74a8b0fe65c28a61792fe",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0179.3.tsv",
+  "submissionSha256": "4f325049936078242a35a4a3b07b08deefb07a78cbabf38735510ca77f550462",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "411697c1efeb3fa2758c6e66984ed6c7a57b16776f7f70cfb75d0b848eb43cdb",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:21:08+00:00",
+  "sampleKeys": [
+    "A-0179.04",
+    "A-0179.19",
+    "A-0179.27",
+    "A-0179.31",
+    "A-0179.18"
+  ],
+  "disposition": "Sampled keys 前半天, 现实/現實, 界, 刀 and 訪問/访问 all pass. 前半天 qiánbàntiān is correct, and its example fits the \"first half of the day\" sense. 现实 has distinct noun and adjective senses, each with a fitting example. 界 now covers boundary, professional circles and kingdom (biological taxonomy), which fixes both prior A-0179.27 findings, and each example shows its sense. 刀 has sound knife, 100-sheet paper and stab/cut classifier senses. 訪問/访问 has distinct official-visit and interview senses with fitting examples.",
+  "status": "accept"
+}

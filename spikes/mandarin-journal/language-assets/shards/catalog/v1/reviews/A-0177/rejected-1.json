@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0177",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "6c92b7b898d39c2084c68c4b7fe933e870ab597b1f404b8bbe62f199bdbb8ccc",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0177.1.tsv",
+  "submissionSha256": "84bea8277601d895bf53dc1cbd6bb83bf8944884ef8b32bce6a0fa894b026797",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0c478249f6cb5e4568445df605e0360d3f661f28d544e2762493c2caaac5bc13",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0177.31",
+    "A-0177.22"
+  ],
+  "disposition": "A-0177.22 sense-or-lexical-owner: the two examples demonstrate changing direction and spinning, but major independent uses are missing. In particular add zhuǎn for passing or transferring something to another person or place, as in 麻煩你把信轉給她, and distinguish the ordinary going around a place use of zhuàn if retaining a separate rotation gloss. A-0177.31 is sound.",
+  "status": "reject"
+}

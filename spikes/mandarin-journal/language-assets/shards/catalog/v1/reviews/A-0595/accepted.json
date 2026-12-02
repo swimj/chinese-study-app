@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0595",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "274c43b7d1c8e38f9e2e710913a4ad5094a7510cb2cb5c6f283ea3ca458573dd",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0595.1.tsv",
+  "submissionSha256": "89c04b896c34fcba83c21aa6f35843fbc18263bdfb0dfecffcfa043bd0699983",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a7897390c391e61ce71cbdd9c9b74a59cc48cdf11e3acbf0530b3ac012745736",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0595.08",
+    "A-0595.24"
+  ],
+  "disposition": "A-0595.08 demonstrates sides closing around a position. A-0595.24 distinguishes stressed sentence-opening surprise yō from neutral sentence-final yo.",
+  "status": "accept"
+}

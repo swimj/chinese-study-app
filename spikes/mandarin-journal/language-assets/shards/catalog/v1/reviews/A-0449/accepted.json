@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0449",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cb81cc8aba797b749ea6fe8cf5ab718fef6345c737cd9e873b39dffb78b49362",
+  "submission": "shards/catalog/v1/submissions/west/A-0449.1.tsv",
+  "submissionSha256": "f5e7f1392e365ccca1e48200fa496b0042a9297bae79bebf7ac0307240a89356",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8b6abad650f81d3a89dc2b874b37cea1eb745ccf44642f652b2bc3451e570dbb",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0449.14",
+    "A-0449.13"
+  ],
+  "disposition": "A-0449.14 identifies forceful seizing. A-0449.13 demonstrates locative, textual and online dislike senses with corresponding pronunciation and forms.",
+  "status": "accept"
+}

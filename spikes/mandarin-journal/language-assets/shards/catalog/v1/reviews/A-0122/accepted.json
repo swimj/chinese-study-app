@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0122",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "95449066d854518dbd28c7a371c6c154981428a747dd56f913f22f23c31cdace",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0122.1.tsv",
+  "submissionSha256": "945c5cdb628d4fe5e45d161e3f5d9ee68266209c6f8191ff6124c725ccc7c524",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9d8a92e283af24280756a3bfa5922aa5403b82c8a8e48e403a576c9ce5256118",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:50+00:00",
+  "sampleKeys": [
+    "A-0122.26",
+    "A-0122.16"
+  ],
+  "disposition": "A-0122.26 identifies the compiler or editor articulating editorial criteria. A-0122.16 clearly uses the conventional reply to thanks, with retained lexical tone and both scripts.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0519",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "584633c4ca3711a9601efe877233827c80fe5887561ddf8f298642a6aae1212e",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0519.1.tsv",
+  "submissionSha256": "c82aee2583cec747a4e3c40ff0bc00a677e71ba8a5b6210734e4b19fdbbe5c4f",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f9d7df21bad75c7785ab71480a484c7407bc62ee9a8a173da790db730377dae1",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:25:07+00:00",
+  "sampleKeys": [
+    "A-0519.06",
+    "A-0519.18"
+  ],
+  "disposition": "Key A-0519.18, form 拉: (1) sense 'to have a bowel movement' (wrong gloss): the example 拉肚子 means 'have diarrhea', and 拉 here is bound to 肚子, so the label misdescribes it; relabel it 'to have diarrhea (in 拉肚子)' and mark the sense as a construction with 肚子, or drop it. (2) sense 'to stretch out; to open up a distance' (wrong sense): the example 被【拉】开了 puts the target 拉 outside 开, and 'open up a distance' comes from the resultative 拉开 as a whole; 拉 alone just means 'pull', which sense 1 already covers; delete this sense or make the whole 拉开 the target in its own entry. The other 拉 senses (pull, bowed instrument, haul goods, help out) and both 头像 senses in A-0519.06 (avatar; head portrait or bust) are sound.",
+  "status": "reject"
+}

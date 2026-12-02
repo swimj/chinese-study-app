@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0800",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "39a372f2bac061e96699d2f57a6d72701ddd7ada951690075272505f5ddcfc5b",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0800.1.tsv",
+  "submissionSha256": "aea044ac90a52cdd7d2a52a4397c87fd8f78b3fd855f43e00e35b4064658fd9f",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c0ca732d066b56533624a6c83a52aa4f2d9fe38291cc62277eba4ddb1829b3d9",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:09:22+00:00",
+  "sampleKeys": [
+    "A-0800.03",
+    "A-0800.32"
+  ],
+  "disposition": "Praise is clearly bounded. 推 shows physical pushing, rescheduling, turning something down, shifting responsibility, selecting a representative, launching a product, inference and clipping hair.",
+  "status": "accept"
+}

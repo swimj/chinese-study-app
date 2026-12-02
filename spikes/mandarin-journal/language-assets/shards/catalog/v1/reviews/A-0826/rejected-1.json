@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0826",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4aedd99658f11de04e5e1aefcee8732ed06503036aa7f314b2e67dcb2c6b704d",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0826.1.tsv",
+  "submissionSha256": "cc9d5ed59dc99f9c2387c5cfd6e5226db3129710f35f04b973d4787e523290be",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "dd15519e0fb8849229c25acf1e2f7fa88f5c388c66c06e912f7d7aef6e9f195d",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:16:09+00:00",
+  "sampleKeys": [
+    "A-0826.31",
+    "A-0826.30"
+  ],
+  "disposition": "A-0826.30 wrong reading: the headword in 主人亦不【强】之 coerces a guest and is qiǎng, not qiáng. Consolidate under qiǎng or keep a labeled literary transitive sense there while preserving distinct qiáng strength, comparison and a little over. A-0826.31 passes.",
+  "status": "reject"
+}

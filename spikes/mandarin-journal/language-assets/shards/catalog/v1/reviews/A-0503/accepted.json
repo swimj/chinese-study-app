@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0503",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b5cbb66cbf50b88af5cbaebc9162aca46a4ec33e5537de615c07499ee33ddec5",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0503.1.tsv",
+  "submissionSha256": "e956c9e85c109eee7ad71f810ea6c58c31b49b458f8ab7ab151655a115f8e305",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f1b08d7823ad33c2117704cedf0f7f8ed384e57414eca131885df9f458dcbba6",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:25:14+00:00",
+  "sampleKeys": [
+    "A-0503.30",
+    "A-0503.23"
+  ],
+  "disposition": "Reviewed A-0503.30 钜惠 and A-0503.23 輕重; no prior failures were listed. A-0503.30: jùhuì is the correct reading, \"big discount (promotional)\" is an accurate gloss, and the forms 钜惠/巨惠/鉅惠 are all genuine variants of the same promotional word. The example 全场【钜惠】，最低五折 shows the exact target in that sense with clear boundaries. A-0503.23: qīngzhòng is the correct reading for both forms 輕重/轻重. The first sense, relative weight or seriousness, is shown by 病情的【輕重】. The second sense, a sense of proper measure, is a conventional use best seen in 不知輕重. It is distinct from the first, and 不知【輕重】 illustrates it with a defensible boundary.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0583",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ea733feee03bdff3b892023ba5b75681ce779a3eb2eea1785f0f0b0443913ded",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0583.1.tsv",
+  "submissionSha256": "6c1e136795574596492eefa1c0982ebf4b259bc7d11e99c1447259baafbdab2e",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b51f34f13811f0fe38da68be9ab95e46caa20149ffc82d8cfb2bf7046afae3c4",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:55:41+00:00",
+  "sampleKeys": [
+    "A-0583.07",
+    "A-0583.02"
+  ],
+  "disposition": "A-0583.07 demonstrates personal independence. A-0583.02 gives clear computer and hand-held calculator contexts with matching script restrictions.",
+  "status": "accept"
+}

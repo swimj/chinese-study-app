@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0111",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "0e700332e52411192dd2ceb969f6a29fd2d07d738e003528b21ec6a50ee733c3",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0111.1.tsv",
+  "submissionSha256": "edf606be9e9cd3e2c5e7d07a5849ea372b71ba3f261a01e40a13791dc6599c80",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c93c7594c607049241a629bc95e46773c92925394bac9e741d2674511886e467",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0111.11",
+    "A-0111.32"
+  ],
+  "disposition": "A-0111.11 gives the food item. A-0111.32 distinguishes the field of science from the adjective describing rational or scientific practice.",
+  "status": "accept"
+}

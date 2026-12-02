@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0609",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "45c7a4d26c4f5544e9aa454c1d1cb125139ad0bb25a4d3a9b615bb17899f47b8",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0609.2.tsv",
+  "submissionSha256": "13714ebad0db69eedaaf3d9aaf7f745843f68c55333619faeece3312a0088158",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5279791475207ad8453acfc67f02dc2aa8ab15aaa1b76a2275e3785aac054b0f",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:53+00:00",
+  "sampleKeys": [
+    "A-0609.06",
+    "A-0609.27",
+    "A-0609.29"
+  ],
+  "disposition": "The independent 方 examples now distinguish regions, prescription and party. The revision keeps formal and measure uses and removes the unsupported mathematical fragment. 辛辛苦苦 and 通常 remain sound.",
+  "status": "accept"
+}

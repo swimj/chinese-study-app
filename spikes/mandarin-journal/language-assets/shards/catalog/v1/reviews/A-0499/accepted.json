@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0499",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9c193a47020e8750c8bede57f3522849179471df13a8b0671e053c2c493483f5",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0499.2.tsv",
+  "submissionSha256": "b2425468682c279469c95790c29526e9bc83cc3335b83bbc5ec6b9f60a775927",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4c6fe178c0573f0b0bc460317168e0a6a3d9180b444034b15a9d7b0914bc0527",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:04:53+00:00",
+  "sampleKeys": [
+    "A-0499.05",
+    "A-0499.20",
+    "A-0499.23"
+  ],
+  "disposition": "A-0499.20 now gives a causative gloss for the causative example. The nán difficulty and nàn ordeal and literary challenge remain distinct; 并举 and 打開 pass.",
+  "status": "accept"
+}

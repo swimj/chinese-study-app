@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0763",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b09bd8d1154d4763425472be52bc4d6e4d6b9464d8ce19aaef1dc1c7b8f8e113",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0763.1.tsv",
+  "submissionSha256": "ff96882adce154996de1415b399d9510370caa4b44541f779913705ffd6a1a42",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "70ca6074b6efde1efe42e9f11f2701cb9d86c2aaf28d119b46810997d279a790",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:06:40+00:00",
+  "sampleKeys": [
+    "A-0763.24",
+    "A-0763.28"
+  ],
+  "disposition": "A-0763.28 example and sense: 排成一【列】 could equally be a number-plus-classifier phrase, so it cannot establish the row noun as distinct from 兩【列】椅子. Use a bare noun context such as 這張表有行有【列】 or the 編隊 convention with a qualified noun. The train-classifier example and A-0763.24 pass.",
+  "status": "reject"
+}

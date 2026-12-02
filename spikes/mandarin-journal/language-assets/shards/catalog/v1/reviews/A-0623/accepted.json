@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0623",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "04723fe9f56cce77db984573417f8ac86ce05487d68a249df8424e0de0f76535",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0623.1.tsv",
+  "submissionSha256": "2d36ab7f1b67e5ec03f1eb2285b8421ef33a483e29f1616f006fd712f909ca62",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "62b68cb956dd2a8b4a5175d1924425f4bad36331dd2fbaf14a05858d09511db4",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:41+00:00",
+  "sampleKeys": [
+    "A-0623.30",
+    "A-0623.18"
+  ],
+  "disposition": "The ticket-office example is direct; 几 distinguishes the question and small quantity from the jī noun and literary approximation.",
+  "status": "accept"
+}

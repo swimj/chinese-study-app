@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0301",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9fba77cf13c86d93b9530fc3ed93fc5e62b4cd2b6ea25247ef5ac51d80a864fb",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0301.1.tsv",
+  "submissionSha256": "ef18151a0480051fafcfc693f3ea39b28acd185e161251437c5d80ad83bcf078",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f90b3b3d06e993e421803d16e1a3b23d5f91401b7e7b946b3aeb6e4a5dc654f5",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:24:06+00:00",
+  "sampleKeys": [
+    "A-0301.13",
+    "A-0301.02"
+  ],
+  "disposition": "A-0301.13 identifies the caterpillar. A-0301.02 accurately marks the fixed term for the PRC head of state with both scripts.",
+  "status": "accept"
+}

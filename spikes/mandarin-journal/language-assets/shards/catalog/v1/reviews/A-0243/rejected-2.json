@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0243",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "207ab6459768c47df58829facf3aec07d978cd6fa381d5f13c3717c5111b53d5",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0243.2.tsv",
+  "submissionSha256": "d93cf6c78723cde23b753d478831c891a8402dccefa05724ccff4472b4179cc9",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ae9902cbcb360bec658eb277a820b1d20f00036c82635b01f3d6179838660f5f",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:18+00:00",
+  "sampleKeys": [
+    "A-0243.24",
+    "A-0243.01",
+    "A-0243.21"
+  ],
+  "disposition": "A-0243.01 推出, form 推出, second sense 'push out (physically)' (tuī chū): wrong sense and wrong example. It is a transparent verb plus directional complement with no evidence of lexical status, and in 推出来 the complement is 出来, so the marked 【推出】 cuts a unit in the middle and has no defensible right boundary. Drop this sense or hold it, or use an example where 推出 stands as a unit. The 'launch' sense of 推出 passes. A-0243.24 不当 now has only bùdàng 'improper', and its example is sound, so the prior failure is fixed. A-0243.21 棄權/弃权 is sound: both the abstain-from-voting and forfeit-from-contest senses are distinct and well exemplified.",
+  "status": "reject"
+}

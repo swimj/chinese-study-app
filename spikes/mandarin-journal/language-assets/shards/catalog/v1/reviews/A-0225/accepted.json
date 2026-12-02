@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0225",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2f9d0f1f648a657a666cfc27e5380fa9fe4b87f49f8ee6d6548b93d08247a945",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0225.1.tsv",
+  "submissionSha256": "31bed03dcab49e2c014dc1866a58849919ae7d955d14c9fcf29aee4447852b95",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "2e49cd4aade2b89d5abce8d7b64c317e43eecd9bf1416583183cd6d75cf30fd4",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:24+00:00",
+  "sampleKeys": [
+    "A-0225.22",
+    "A-0225.06"
+  ],
+  "disposition": "A-0225.22 shows physical gripping and figuratively refusing to drop a grievance. A-0225.06 separates visual use, judgment, visiting, dependence and the kān guarding pronunciation.",
+  "status": "accept"
+}

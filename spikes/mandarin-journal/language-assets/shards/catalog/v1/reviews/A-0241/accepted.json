@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0241",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5837f2112497aed2cf2e0f262e1bafde07660401a130c73ae2d2741ef3b6f236",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0241.1.tsv",
+  "submissionSha256": "8c55f0d51909e47bc3f9bc540980f32ad4eb63098d8efe4dd0c00a5599aee4ee",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0fd0e9e8a534cb00f22337611b1202c30d05ce486f0eafa437d8c13d076cf119",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:30+00:00",
+  "sampleKeys": [
+    "A-0241.05",
+    "A-0241.17"
+  ],
+  "disposition": "A-0241.05 shows a disparaging description of unrefined dress. A-0241.17 distinguishes physical pounding from an effect on an industry, with the input spelling exactly marked.",
+  "status": "accept"
+}

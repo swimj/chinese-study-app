@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0500",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8f86a0dbc2b9c4cb58ee597eb001e5705a63a9040a1df85994b49e482b121afe",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0500.1.tsv",
+  "submissionSha256": "0009a5dbc9e6997ce4ca77ff4da8d271b4a5ea6f95a901f580a2c0783cfae427",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6c0f92766332bd3e35573059b3229f706f62177a0ecb812e444f8ef3f7003708",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:59+00:00",
+  "sampleKeys": [
+    "A-0500.24",
+    "A-0500.27"
+  ],
+  "disposition": "A-0500.24 has a clear meaning of refined distinctiveness in a shop's arrangement. A-0500.27 illustrates the conventional expression to end the current discussion at this point.",
+  "status": "accept"
+}

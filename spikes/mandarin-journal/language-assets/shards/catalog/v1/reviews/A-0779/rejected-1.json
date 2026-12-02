@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0779",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "964a1b0ce1e6f7b0f630087963e38b1058c4e85ba0a3a2577e3d63b55ceac602",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0779.1.tsv",
+  "submissionSha256": "a5d16e55e9616aa705874965e194b8a5ecf40efc4713e18de288106b4c399c28",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bb42984324f3a6b2140d32ad180c57afb736b2df4d3554f4b5817709441bac82",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:05:08+00:00",
+  "sampleKeys": [
+    "A-0779.10",
+    "A-0779.30"
+  ],
+  "disposition": "A-0779.30 reading and example error: 大家尽老人先挑 is unidiomatic without 著 or a different verb and does not support an independent jǐn priority sense. The example 尽一生之力 uses exert to the full, so combine that with the previous sense or find a genuinely distinct context.",
+  "status": "reject"
+}

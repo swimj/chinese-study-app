@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0251",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "93d6a72d08fdeef3a0714773b503b251f34e44b9556249e6afa7cae5785ceb7a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0251.2.tsv",
+  "submissionSha256": "330e0fcc199ad38ceb635cdbb0be0f83b953f218a04f21da5771b7a9c679b579",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "54480d038e2e2948b5bd860aa420e7126fa16deb181ffe0a3552e32a1f7c2f9f",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:48+00:00",
+  "sampleKeys": [
+    "A-0251.13",
+    "A-0251.11",
+    "A-0251.10"
+  ],
+  "disposition": "Checked 一块儿 (A-0251.13), 給 (A-0251.11) and 漫 (A-0251.10), and all three pass. 一块儿 yíkuàir \"together\" is correct. 給 now separates gěi \"give\", gěi \"to/for\" and the emphatic particle after 被/讓, which is explicitly labelled as not passive, and the jǐ sense uses the bound word 供【給】, so both prior 給 failures are fixed. 漫 now has separate senses for \"overflow\", \"cover all over\" (漫山遍野) and \"casually/aimlessly\" (漫步), so the mixed-gloss failure is fixed and each example matches its label.",
+  "status": "accept"
+}

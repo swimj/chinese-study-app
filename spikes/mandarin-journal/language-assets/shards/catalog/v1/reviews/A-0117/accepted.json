@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0117",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "956c2107dfa7a001936267cc249b06634274224e6950d6e475b404979f8c9c32",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0117.2.tsv",
+  "submissionSha256": "afad8f7b5a1b8665511ba28db04fa52bee7601986c9689fb149ae29e9efcbb85",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f955ba09de25e4aa4909b0ce87050caea65c42622a9982f309ed74f772375f0b",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:26+00:00",
+  "sampleKeys": [
+    "A-0117.30",
+    "A-0117.26",
+    "A-0117.25"
+  ],
+  "disposition": "A-0117.26 now uses an original landscape example for both river banks and retains the distinct cross-strait sense. A-0117.25 and A-0117.30 support teaching and going ahead.",
+  "status": "accept"
+}

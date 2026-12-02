@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0507",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "65b771dc09f9398e8dcc92a8b76c202e41e27396f28c484cae2dea05c6bf7cb8",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0507.1.tsv",
+  "submissionSha256": "a2c54d0610ee8ce5b60379c8faf2f3397b89b57a572d383b1341a49b06fa2d0a",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "64e0154a40844e9613a58172b00af46faf1b5e57c5a637bc8f4585f72c2bdac8",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:24:58+00:00",
+  "sampleKeys": [
+    "A-0507.14",
+    "A-0507.16"
+  ],
+  "disposition": "A-0507.16 form 论/論, first sense ('discuss or reason about a subject'), category wrong example: the bare verb 论 does not work after progressive 在 in modern prose (\"在论这几年地方制度的变化\"). Bare 论 in this sense is literary or bound, as in 论道 and 论事, and ordinary prose would use 讨论 or 论述. Replace it with a register-appropriate example, such as a literary or classical-style clause where 论 clearly means 'discuss', or drop the sense. The other 论 senses (judge on a basis, assign a penalty, argument/theory, treatise) and the lún hold are sound. A-0507.14 班上 bānshàng passes.",
+  "status": "reject"
+}

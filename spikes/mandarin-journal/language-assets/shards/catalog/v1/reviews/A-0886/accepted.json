@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0886",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "628386d2ba5246742282fdd42a4776840bef5102b923061fbe9df1634e591c6e",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0886.1.tsv",
+  "submissionSha256": "362da78054de71ed810b3917c6e56e3dd9ad86b3d5acf56667ba297b2c6fdeeb",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ab811ac3aae878071200fa39738e6a8840863cab6fea257b064dcb83f21233db",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:24:55+00:00",
+  "sampleKeys": [
+    "A-0886.17",
+    "A-0886.31"
+  ],
+  "disposition": "A-0886.31 distinguishes the physical back entrance, informal personal influence and concealed software access. A-0886.17 identifies the entertainment industry clearly.",
+  "status": "accept"
+}

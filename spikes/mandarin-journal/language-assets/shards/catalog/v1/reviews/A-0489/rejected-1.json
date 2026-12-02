@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0489",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b81c4381b07003aae4c871f8bb9f32367df8c7baff48615c5303683cd7106bff",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0489.1.tsv",
+  "submissionSha256": "83ab90f217a0dad046e28e4adf9cc597daa969917c9d5c6d22b4d9662b6e78ea",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7ef197fd21ea2d4e74e1358d9dc718d35d3ebe04f1b5d83e417777c611200584",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:56:07+00:00",
+  "sampleKeys": [
+    "A-0489.16",
+    "A-0489.17"
+  ],
+  "disposition": "A-0489.17 reading: crossing the legs in 叉着腿 is a chā example, but spreading the legs is chǎ as written. For chá, 叉住 with a stick is not a secure Mandarin example of the obstruct or get stuck reading. Replace with a convincing standalone use or hold it.",
+  "status": "reject"
+}

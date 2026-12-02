@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0113",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "940310521080865df4c23a1baa6124f31fe1a921baa7a7bf1b5ebdcca31a49cf",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0113.2.tsv",
+  "submissionSha256": "1713e12c1ced64e0e42ff7c228a92e541c87a58f2becfee558679700b7b7e44d",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c559cc5c5e7355e0034db1779750cab7def75f6aa9490b7bffb9dc50520af4e3",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:26+00:00",
+  "sampleKeys": [
+    "A-0113.08",
+    "A-0113.30",
+    "A-0113.01"
+  ],
+  "disposition": "A-0113.30 now distinguishes ripe, cooked through, proficient and familiar, and expressly attests familiar under shóu. A-0113.01 and A-0113.08 show France and a polite excuse when departing.",
+  "status": "accept"
+}

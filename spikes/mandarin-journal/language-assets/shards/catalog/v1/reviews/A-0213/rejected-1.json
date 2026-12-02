@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0213",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "50e35c2a1c8203012859337bb268912f11f8a655bcbd217113e4798548fbd889",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0213.1.tsv",
+  "submissionSha256": "20be95a7e3c3c977ea470dc44bf10d187e9cfe37428cf384e7d772dfa21ec53f",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e2bf50c24c5be4a052c4c6e6b4faaf2c44c28a671b5a5f320dbb76a0efab4c3d",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0213.28",
+    "A-0213.13"
+  ],
+  "disposition": "A-0213.13 sense-or-lexical-owner: the established diào noun for tune or tone is missing, such as 她聽到一支熟悉的調，便跟著唱了起來. It is distinct from the transfer verb. The mixing example and A-0213.28 are sound.",
+  "status": "reject"
+}

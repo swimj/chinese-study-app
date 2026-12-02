@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0883",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "014d3143d074744bc690b41add2e6a748547c6c7ece6c6d76a8e01361ae5aff2",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0883.1.tsv",
+  "submissionSha256": "8e64466ebce1a5fb16db41462a4938eda3bd8419d33ce7b1493b65d8cd08a190",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f2e0a9425aebb59f7107d1506a2202e9d39327d3fce0d26508241aa1019e1ece",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:24:55+00:00",
+  "sampleKeys": [
+    "A-0883.32",
+    "A-0883.16"
+  ],
+  "disposition": "A-0883.16 distinguishes weight, severity, intensity, priority and valuing under zhòng from repetition, overlap and successive layers under chóng. A-0883.32 gives a genuine speaking-carelessly frame.",
+  "status": "accept"
+}

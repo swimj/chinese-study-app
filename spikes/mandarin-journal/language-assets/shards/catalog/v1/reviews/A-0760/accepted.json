@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0760",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "be36b382dfbf976b67a4bfd559b60209ee5b5ac21f3f0e13f264246128e58e51",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0760.1.tsv",
+  "submissionSha256": "1769115315b63c9e14eadd46716a59e5371deb5e4f8cb9fda24f0ede293dd17c",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "aa6661d0dd45439a391ca91d566d1bc510f11678aa52c170c07edb2b66cf3374",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:06:40+00:00",
+  "sampleKeys": [
+    "A-0760.28",
+    "A-0760.13"
+  ],
+  "disposition": "A-0760.28 supports mythological far-seeing capacity. A-0760.13 distinguishes actual reachable touch from a figuratively tangible or practical result.",
+  "status": "accept"
+}

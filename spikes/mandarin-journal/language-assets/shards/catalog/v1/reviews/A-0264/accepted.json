@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0264",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5a725feba7898100856d5aa71c2a857b692c5b080602f80fca8c48397243f73b",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0264.1.tsv",
+  "submissionSha256": "0252bc9d04349dca4f2a128898c96e9cb59376c6e07269c2c6aeba27ed6ddbb5",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "444e2eba7b37f7f537f80a8ab39c2a5aaf246d9f43f1b850fa778b467d79f4d0",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:22:13+00:00",
+  "sampleKeys": [
+    "A-0264.14",
+    "A-0264.25"
+  ],
+  "disposition": "A-0264.14 gives an ordinary midday-meal example. A-0264.25 separates chemical molecules, the mathematical numerator and the human group member, with the latter reading and tone distinct.",
+  "status": "accept"
+}

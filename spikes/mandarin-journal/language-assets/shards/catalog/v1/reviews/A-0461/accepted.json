@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0461",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f39b79567f7a6e62d1a1f4e25b21ec063ca894b5ab98cfd1c529e1d557e8e153",
+  "submission": "shards/catalog/v1/submissions/west/A-0461.1.tsv",
+  "submissionSha256": "d273dcd0ef3667609a7f790c265fb9107d40333b46de29477a183fc56f788b42",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "41a2a8aa34bb6b76ba53823da5888578c2791b75892c92a53e6fb84966a63866",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:24:06+00:00",
+  "sampleKeys": [
+    "A-0461.21",
+    "A-0461.13"
+  ],
+  "disposition": "A-0461.21 distinguishes breathability and going for air. A-0461.13 demonstrates support, endurance, payment, a branch, and the different classifier contexts.",
+  "status": "accept"
+}

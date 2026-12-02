@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0530",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "60559628fa9dbd66db06c1e3ad625681fa5330138844c406ac08ce43464970a3",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0530.2.tsv",
+  "submissionSha256": "18ab1aa525847877622c8a11990ad914a3712877ea97de14c0dbdcf453b88a1e",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "718a45b379f4f9f3d6dcfa111c2eb412fa81dca0336313c0d6769f46810d5b95",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:27:42+00:00",
+  "sampleKeys": [
+    "A-0530.31",
+    "A-0530.06",
+    "A-0530.23",
+    "A-0530.05"
+  ],
+  "disposition": "Reviewed A-0530.31 欣賞, A-0530.06 講話, A-0530.23 剪除 and A-0530.05 一味. 欣賞 xīnshǎng: both senses (enjoy beauty, admire a person) are distinct and the examples fit with exact boundaries. 講話 jiǎnghuà: the verb 'speak' and the noun 'speech' are both correct, and each example shows its own part of speech. 剪除 jiǎnchú: the reading, gloss and example are correct. 一味 yīwèi: the adverbial sense fits its example, and the prior failure is fixed because the transparent 一+味 (一味药) sense is dropped and held as belonging to classifier 味.",
+  "status": "accept"
+}

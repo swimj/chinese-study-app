@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0727",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4f23bdbcb74304d39f2995f834558bc03baaffaf1627d13f1b03eece80571fde",
+  "submission": "shards/catalog/v1/submissions/identity/A-0727.1.tsv",
+  "submissionSha256": "0a3327de23a2b7242c576bca4b380389fb98908ea2757680b80dfc87d4bc2c51",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7e4bb2fc1a3bb6fe3b8c974a6719f60652707ac460646eba6badc0ef3942881f",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0727.19",
+    "A-0727.01"
+  ],
+  "disposition": "A-0727.19 identifies the Beijing museum. A-0727.01 demonstrates over or above, those in authority, the drink going to one's head, and dressing the bride's hair, with appropriate reading distinctions.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0482",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "11a23603e4680b6a6246a991fd8c162534e427dd71156431ace631309c36acf4",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0482.1.tsv",
+  "submissionSha256": "9e756f6e916f2b99416a4691461afa4195348b1177c4ebde89d14f3526066ed3",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "223a416420a648023858cbe53ca1a86e7596f6469cc20a6cb2a62665a74ce451",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:57:52+00:00",
+  "sampleKeys": [
+    "A-0482.07",
+    "A-0482.14"
+  ],
+  "disposition": "The online follower example is clear; the 会 samples distinguish learned ability, futurity, meeting, comprehension, duration, and the kuài accounting reading.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0510",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a5cf1a981ed6ca31b5f4734a2e72f5097a68118d105d13ad2299e56ccf654856",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0510.1.tsv",
+  "submissionSha256": "71ed73ea9c5a6fe8d0e5e737f3c538536f73509345d6963ca76e864715f1e497",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d9e4e2eb8a9e32abdd04528cb1e30e93e5bd701dea2681c75d0497d015dc660e",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:24:56+00:00",
+  "sampleKeys": [
+    "A-0510.05",
+    "A-0510.18"
+  ],
+  "disposition": "Checked A-0510.05 老媽子 and A-0510.18 滲透. 老媽子 lǎomāzi (neutral zi) as an old-fashioned maidservant is correct, and the example shows the sense. 滲透 shèntòu is rightly split into literal \"seep through\" (rain through a wall) and figurative \"infiltrate, permeate\" (enemy infiltrating from within). The figurative sense is conventional, and each example fits its label. The forms 滲透/渗透 are correct. No prior failures.",
+  "status": "accept"
+}

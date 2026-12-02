@@ -1,0 +1,12 @@
+{
+  "form": "小夥子",
+  "sourceKey": "A-0533.23",
+  "contentSha256": "83b8538d7249ba57d9be8c3c4603f79e1a596da49f243e93e0a0f781ee048ded",
+  "reviewer": "verify_lex (gpt-6.2-sol)",
+  "status": "accept",
+  "reason": "Xiǎohuǒzi is a young man in the milk-delivery example, which isolates the full noun. 小伙子 and 小夥子 are both selected and share the same sense.",
+  "wrongSense": 0,
+  "wrongReading": 0,
+  "wrongGloss": 0,
+  "reviewedAt": "2026-12-01T23:30:24+00:00"
+}

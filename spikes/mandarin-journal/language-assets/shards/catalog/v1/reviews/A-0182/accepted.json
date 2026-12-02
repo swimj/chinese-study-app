@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0182",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "80ddfbdbd28adfc7f5afb210a1e34a561e6a3676780e39eeb46b8b92c3e788a5",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0182.2.tsv",
+  "submissionSha256": "88123abd4babe69cb4039ebc7632fc032e8f6975fb181676c1fb8d8a99d605bf",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "533859680fd27578ecfd436cb1868aff4538196b45287f3e094969a7ec5f8ea1",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:10+00:00",
+  "sampleKeys": [
+    "A-0182.15",
+    "A-0182.31",
+    "A-0182.24"
+  ],
+  "disposition": "A-0182.31 now distinguishes entering from leaving a playing area and retains the unfortunate ending. Prior A-0182.24 and new A-0182.15 have usable exact frames.",
+  "status": "accept"
+}

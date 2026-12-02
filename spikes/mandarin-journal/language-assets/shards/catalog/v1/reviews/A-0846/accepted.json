@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0846",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "06b3325e638912ea5c8f96ae10491323768b1b6796f58168286cec4c17655a26",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0846.1.tsv",
+  "submissionSha256": "995c529f60b0300891f15a69d9c5d6aba9b5b8ab414effc60278d4b89828f196",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d653bdd101b46322145f652ba81a53a8a8cb8eb25b09c8129e99c5e9c0456d01",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:17:13+00:00",
+  "sampleKeys": [
+    "A-0846.30",
+    "A-0846.24"
+  ],
+  "disposition": "尋問 shows asking around. 知 gives separate contexts for knowing, administering, knowledge and the classical zhì use for wisdom.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0309",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "4565283c3624510700a47333df9ad7fa5d1c9a795cc51a2e91731b04c7b9da28",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0309.1.tsv",
+  "submissionSha256": "e6f4c78130e9a4613fd16f4c9c537f45dbc5913153a1953506c0d4608bfea6aa",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "034a026d389d5ed565bbf348e841ae2f9d32809a18d75be4ea5c43b9298c5d34",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:35+00:00",
+  "sampleKeys": [
+    "A-0309.15",
+    "A-0309.23"
+  ],
+  "disposition": "A-0309.15 shows a return to life. A-0309.23 distinguishes the two readings for a quarrel and a part of the mouth.",
+  "status": "accept"
+}

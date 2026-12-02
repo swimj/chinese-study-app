@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0163",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "32bda9e69c4df484c7b357b1ddedf7410f4d2357781288e1f5d63bce0178a6d8",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0163.1.tsv",
+  "submissionSha256": "731d461f44634bb6f7a3a5c203a485bc17ca3cc1f3d9ddc2842a937db9608ce0",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "986e13053597437b19709c2ff49c8c4b0f08478b7711c9310e476db73e266b29",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:47+00:00",
+  "sampleKeys": [
+    "A-0163.16",
+    "A-0163.30"
+  ],
+  "disposition": "A-0163.16 distinguishes leaving a condition from losing touch with reality. A-0163.30 demonstrates the temporal neighborhood, physical front and back, and a duration from start to finish.",
+  "status": "accept"
+}

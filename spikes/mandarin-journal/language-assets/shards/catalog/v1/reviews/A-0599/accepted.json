@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0599",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cae04593f94c1a77b64324abf174fb26f596e6a6c902e41adbb77a646fa4ba17",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0599.1.tsv",
+  "submissionSha256": "f302681c6a1f94a5e58d7b8edf3c88cca970134eeb2cc5faf4d3a4b9e2a6b7b6",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "686f37aa1e2fd864ce76996481b0a59de54117f902df731aef06216edae16f6b",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:54:02+00:00",
+  "sampleKeys": [
+    "A-0599.19",
+    "A-0599.31"
+  ],
+  "disposition": "The nasal mucus example and the competitive skill comparison support the respective labels and boundaries.",
+  "status": "accept"
+}

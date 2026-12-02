@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0254",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f6263267e01f9207038f8f06bc0e5cab151d7e977742b750aa8640990ae09e8a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0254.1.tsv",
+  "submissionSha256": "848ba15fcbb3346995a36cc25fdeec0fdf71b633505db33e3aa1b5078e5a4624",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c2cb4c2c961d6d5804e3bd8f696e751daa0a77f36d4151d613365272bd0c0dcc",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:49+00:00",
+  "sampleKeys": [
+    "A-0254.23",
+    "A-0254.12"
+  ],
+  "disposition": "Reviewed A-0254.23 (减去/減去) and A-0254.12 (热气腾腾/熱氣騰騰). A-0254.23: jiǎnqù is the right reading, \"to subtract\" is an accurate gloss, and 【减去】 takes the object 已经用掉的部分 with a clean boundary. The traditional form 減去 is a valid variant. A-0254.12: rèqì téngténg is correct, and both senses are real. \"Steaming hot\" is shown by the bowl of noodles. \"Bustling, full of lively energy\" is the established figurative use, shown by 一派【热气腾腾】的景象 at a construction site. The two examples are distinct enough for a reader to tell apart. Each example fits its sense with a defensible boundary. No prior failed keys apply (attempt 1).",
+  "status": "accept"
+}

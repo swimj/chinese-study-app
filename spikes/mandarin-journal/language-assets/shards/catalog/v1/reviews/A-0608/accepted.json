@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0608",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a322bc2b2bc9856208b2d65978c788ecb7041a3aa5fb6f65f96f1a60dd5e1b9b",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0608.1.tsv",
+  "submissionSha256": "f97c57b8afd2ed7f5ca849ca529613fbcf0ffd802ce6b86469b1820e60f3c7e9",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "fc3add605196d4a99bc06bc03f818b757b7e0f2bb9bedcabb034a43d3e547830",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:29+00:00",
+  "sampleKeys": [
+    "A-0608.20",
+    "A-0608.08"
+  ],
+  "disposition": "A-0608.20 uses the conventional surgical phrase with spaced verb-object citation. A-0608.08 separates stipulating an obligation from the resulting rule, with both forms eligible.",
+  "status": "accept"
+}

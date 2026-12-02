@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0172",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "20638d264deb69558fe4840721689b2512b444fdd3b2dc545ea60f7e64527610",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0172.2.tsv",
+  "submissionSha256": "6aacd1d260437bebd2148a0c62aae9c92eadd2aa25f1996b0135b2fc354543c4",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "aac85513ebf36e1004b620e155b95771c15e0b15ca8e5fc6f33c55d7e0e016d3",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:16+00:00",
+  "sampleKeys": [
+    "A-0172.25",
+    "A-0172.12",
+    "A-0172.22"
+  ],
+  "disposition": "A-0172.22 now gives the direct traditional form 作愛 with a usable context. Prior A-0172.12 distinguishes wheel, rounds, and taking a turn. New A-0172.25 illustrates clarity of reasoning.",
+  "status": "accept"
+}

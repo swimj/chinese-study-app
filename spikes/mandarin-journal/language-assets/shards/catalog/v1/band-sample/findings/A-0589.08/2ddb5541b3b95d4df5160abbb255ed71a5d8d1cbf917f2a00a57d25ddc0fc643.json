@@ -1,0 +1,12 @@
+{
+  "form": "态",
+  "sourceKey": "A-0589.08",
+  "contentSha256": "2ddb5541b3b95d4df5160abbb255ed71a5d8d1cbf917f2a00a57d25ddc0fc643",
+  "reviewer": "verify_lex (gpt-6.2-sol)",
+  "status": "accept",
+  "reason": "Tài has the credible independent technical sense state of a physical system. 几个态 identifies countable states of an atom in an energy-level diagram. The example brackets the independent noun, and only the selected simplified spelling is live.",
+  "wrongSense": 0,
+  "wrongReading": 0,
+  "wrongGloss": 0,
+  "reviewedAt": "2026-12-01T23:33:44+00:00"
+}

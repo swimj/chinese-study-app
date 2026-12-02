@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0747",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b00d72eb8450b3513dc62ca752deaf63c842fb283364e441e76380128b34aede",
+  "submission": "shards/catalog/v1/submissions/identity/A-0747.1.tsv",
+  "submissionSha256": "a4b3418c4b18ef99fbc422f4e20458f5a9165fa9a7306c099d7c05c04f0fb432",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f93c817d05cf4386015cdce1bc17214c1d8a7bdca322c8ca1ae091f5c1cbfd87",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:54:14+00:00",
+  "sampleKeys": [
+    "A-0747.05",
+    "A-0747.24"
+  ],
+  "disposition": "食欲 denotes desire to eat. 訂 distinguishes ordering, establishing terms, textual correction and fastening papers.",
+  "status": "accept"
+}

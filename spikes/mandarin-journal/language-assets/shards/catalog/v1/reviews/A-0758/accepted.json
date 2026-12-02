@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0758",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5543a06be74e52c14a9f19e8126375597aeb925c3668ba034960eab34b8ffb1b",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0758.2.tsv",
+  "submissionSha256": "1e056acb6726ece1744dd648fa062d6798edf0fa18cea3600cd074de75257195",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "963ee5ea294d38f36d25dc49a745b957a52c6978326af2b11284fe2f37c513b4",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:05:08+00:00",
+  "sampleKeys": [
+    "A-0758.09",
+    "A-0758.32",
+    "A-0758.24"
+  ],
+  "disposition": "The literary use of 扇 now independently denotes incitement. The prior reach example and the sampled gathering example support their labels.",
+  "status": "accept"
+}

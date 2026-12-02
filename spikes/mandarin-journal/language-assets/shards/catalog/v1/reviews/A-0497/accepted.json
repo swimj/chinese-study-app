@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0497",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "63c6c436e4af067e596de06d106f9b6ef415c88a05b6ce775fb5f5b9edb28ff7",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0497.1.tsv",
+  "submissionSha256": "5b5ae124c432c75d3205956ed61e92b1f59c9295b8636fa21aeb6c6e41f5a432",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "be0ff5e7f26546ca56d4e07c78088deba4766d715fe3914265f6607861369d53",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:57:52+00:00",
+  "sampleKeys": [
+    "A-0497.02",
+    "A-0497.10"
+  ],
+  "disposition": "The catwalk gait and 要么 alternatives have clear supports; the lone fallback proposal has distinct force.",
+  "status": "accept"
+}

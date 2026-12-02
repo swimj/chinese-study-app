@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0612",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8d525706d23caaa6f060cc86fe109f7f4a051778e8aeacfd8b1f3e7acd782883",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0612.1.tsv",
+  "submissionSha256": "345308141596810a9ac56c160ea9fc44f7d30ac51649721cd96d05bf15f4d887",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8eedef82678f2b9d7cd8a270b6071c77392f6a17f768d0a333e418343910a336",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:00:18+00:00",
+  "sampleKeys": [
+    "A-0612.18",
+    "A-0612.12"
+  ],
+  "disposition": "女孩儿 has the appropriate erhua. 与 contrasts conjunction, preposition, literary granting, participating and classical questioning, with distinct citation readings.",
+  "status": "accept"
+}

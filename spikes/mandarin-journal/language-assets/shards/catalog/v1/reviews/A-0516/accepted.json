@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0516",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9eb40ce0cfe56ba5fb4d036485734fc47fc8291f46849386b2c6a4f25a795222",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0516.2.tsv",
+  "submissionSha256": "b9c112fd4f18c355b89e6a38456f4b22b9a259e4a2dc95ca62a9fb753ab35ac0",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "05acd82d331f5c19ca7c4c996c956e140fe3c37a6b8afd4496096e2b3604a913",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:26:32+00:00",
+  "sampleKeys": [
+    "A-0516.29",
+    "A-0516.17",
+    "A-0516.32"
+  ],
+  "disposition": "A-0516.17 now demonstrates leading, caregiving, and a bounded region separately, with good examples for taking along, a feature, and a strip. A-0516.32 retains the supported shop assistant and the new A-0516.29 identifies gastric fluid.",
+  "status": "accept"
+}

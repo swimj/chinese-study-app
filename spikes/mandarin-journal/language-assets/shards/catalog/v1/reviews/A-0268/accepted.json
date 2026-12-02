@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0268",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a054df1ac1315481657dc511b1bbc454f4f7154c12a4221a0b003ab8507d2602",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0268.1.tsv",
+  "submissionSha256": "aabe2988ac15f1dab329fd2edde91e2455ceb28b349a5f539f592b9e251936ca",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "52f9b4bab302d32887bc0ac5d361d042469e6b2540105ed35239c7f16e9a7926",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:22:13+00:00",
+  "sampleKeys": [
+    "A-0268.23",
+    "A-0268.25"
+  ],
+  "disposition": "A-0268.23 shows deletion from a document. A-0268.25 gives physically sewing with thread and an open seam or crack as distinct uses and readings.",
+  "status": "accept"
+}

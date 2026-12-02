@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0785",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1ddb0274b60b0de1be5eca583bf05e5832a991e89ab9505e784a69ed1eed84c2",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0785.1.tsv",
+  "submissionSha256": "4d7d8325723b496404c50f463e0f0483720e169818f1432f2db791464160da30",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9cbb621dfa9f91dedf34567fc9b30a107f9967548712f274f6d36388b2c5e8d3",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:07:32+00:00",
+  "sampleKeys": [
+    "A-0785.21",
+    "A-0785.02"
+  ],
+  "disposition": "料 has distinct material, aptitude, expectation and dose uses. Useful supplies and a rhetorical question contrast the two 用得着 frames.",
+  "status": "accept"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0458",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c4d8a6d32948f71a1d5d6377b622e47595370a7c4cf6f92d721ce2048b815486",
+  "submission": "shards/catalog/v1/submissions/east/A-0458.2.tsv",
+  "submissionSha256": "d1c038d172d5c38f27a3db155475b0419cba71817e7728a8e3c82cde8e1ac58c",
+  "agent": "east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a77c0de5bca049e7c4cc1cc349e7528a654bd2340085f6ccb1f2fb49284464c0",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:24:16+00:00",
+  "sampleKeys": [
+    "A-0458.28",
+    "A-0458.03",
+    "A-0458.07"
+  ],
+  "disposition": "A-0458.07 牌, form 牌, wrong sense / wrong example: the sense \"license or license plate (regional shorthand)\" has no lexical status for bare 牌 in standard prose. The example 货车后头的【牌】被泥巴盖住了 is a clipped 车牌 or 牌照, not a standalone 牌. The gloss also merges \"license\" with \"license plate\". Remove the sense, or move it to 车牌/牌照 or a 上牌 construction entry. Other 牌 senses: sign, token and playing card pass. The \"brand marker\" sense (飞燕【牌】雨鞋) now passes, because the suffix 牌 after a brand name is productive and the earlier clipped-牌子 example is gone. Other keys: A-0458.03 臨 passes on all five senses, and A-0458.28 浇灌 passes with its irrigation example, but the shard is rejected for the 牌 error.",
+  "status": "reject"
+}

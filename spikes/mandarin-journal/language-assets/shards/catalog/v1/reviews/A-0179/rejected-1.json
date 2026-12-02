@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0179",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "3873ea65b643dff1c4242b781a622e8c31b09b35c3a74a8b0fe65c28a61792fe",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0179.1.tsv",
+  "submissionSha256": "ec07a0f22d31868af96fed1206eda75d0f94316eacc0b1f7ce78292c76a9e3d7",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f3a032aeb922c7825fdea6990f5713859ee426a29fc0bb252d87be7f27348867",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0179.27",
+    "A-0179.31"
+  ],
+  "disposition": "A-0179.27 sense-or-lexical-owner: the inventory omits the established biological kingdom reading of the same citation, for example 動物和植物分屬兩個界. The boundary and professional circles uses and sampled A-0179.31 knife and measures are sound.",
+  "status": "reject"
+}

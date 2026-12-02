@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0559",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e8bee0eeeda0497d720d6bfae64037c3b7418246ab7899ca996d83e72cbb8f7a",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0559.2.tsv",
+  "submissionSha256": "672ec531df26db89574011a4073f53a681342e28adc7fb35cf4eaa1c3d16519e",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "fe0f448d7269d5eabeb8a70a5be044aa31a33a1d75311e8a1b924a9c936e8f3d",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:58:42+00:00",
+  "sampleKeys": [
+    "A-0559.08",
+    "A-0559.32",
+    "A-0559.30"
+  ],
+  "disposition": "A-0559.32 now gives a literary transitive divination example with a clear boundary for zhān. 拍打 and the literal and figurative 基因 examples support the respective labels.",
+  "status": "accept"
+}

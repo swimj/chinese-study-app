@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0296",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "aad38575e1a84cea115c7ab930e8c8bf83bc6f6fd1c19bb14509bcd710bcba26",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0296.1.tsv",
+  "submissionSha256": "d13668799b7e5e61a16a89e5ea683aa5b3a829718cd9e525059b85c0e7f27080",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ec846dd3c33386005bba3ed2654e7537378f634752e371bb702aa8d0d85bc125",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:50+00:00",
+  "sampleKeys": [
+    "A-0296.05",
+    "A-0296.22"
+  ],
+  "disposition": "A-0296.22 reading: 翹二郎腿 takes qiào, as does the upward curling of the board. Keep qiáo for its raised-head or expectant literary frame with an independent original example, such as a bird raising its beak. A-0296.05 also needs the common directional complement indicating movement away after an action.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0838",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f045b3012c37dcb7451240695d85e75e9f911d7365d74bfbf7c1768acbe9c92a",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0838.1.tsv",
+  "submissionSha256": "d7d5f9a8cc2835028ba18dbb0401fabf03b4ef5e6e409e101db48bed3781678a",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d07d51af157051d85bf68bdf69aa44fcd5ca93079a4d32d51fc2e0c418f75d42",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:17:48+00:00",
+  "sampleKeys": [
+    "A-0838.18",
+    "A-0838.10"
+  ],
+  "disposition": "A-0838.10 distinguishes bringing something to mind, a mental association, and Lenovo as a brand. A-0838.18 illustrates narrowly avoiding a bad outcome.",
+  "status": "accept"
+}

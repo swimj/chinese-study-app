@@ -7,7 +7,7 @@ import tempfile
 from collections import Counter, defaultdict
 from pathlib import Path
 
-from catalog_shards import (BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, assemble, check, digest, line, sample,
+from catalog_shards import (AUTHOR_ROSTER, BRIEF, CUT, JOBS, MANIFEST, ROOT, SHA_CUT, assemble, author_profile, check, digest, line, sample,
                             jsonl, pretty, read_json, save, sha, tsv)
 
 RELEASE = 'v1'
@@ -125,6 +125,49 @@ def seed_ids(seed):
             [('word','wordId',[word]), ('sense','senseId',word['senses'])] for item in group}
 
 
+def verify_attempt_queue(accepted):
+    """Check every unaccepted submission, including interrupted retries and withdrawals."""
+    jobs = {r['id']:r for r in read_json(MANIFEST)['shards']}
+    submissions = defaultdict(set)
+    for path in (JOBS/'submissions').glob('*/*.tsv'):
+        match = re.fullmatch(r'(A-[0-9]{4})\.([1-9][0-9]*)\.tsv',path.name)
+        check(match is not None and match[1] in jobs, 'Unexpected submission: '+str(path))
+        shard, attempt = match[1], int(match[2])
+        check(attempt not in submissions[shard], 'Duplicate submission owner: '+path.name)
+        submissions[shard].add(attempt)
+    check({p.stem for p in (ROOT/'catalog/A/drafts').glob('*.jsonl')}==set(accepted),
+          'A draft must have exactly one accepted receipt')
+    for folder in (JOBS/'reviews').iterdir():
+        check(folder.name in submissions, 'Receipt without a submitted shard: '+str(folder))
+    for shard, attempts in submissions.items():
+        folder = JOBS/'reviews'/shard
+        rejected = sorted(int(p.stem.removeprefix('rejected-')) for p in folder.glob('rejected-*.json'))
+        next_attempt = len(rejected)+1
+        check(rejected==list(range(1,next_attempt)) and set(rejected)<=attempts<=set(range(1,next_attempt+1)),
+              shard+' attempt sequence')
+        if shard in accepted:
+            check(read_json(folder/'accepted.json')['attempt']==next_attempt, shard+' accepted attempt sequence')
+        for attempt in sorted(attempts):
+            if shard in accepted and attempt==next_attempt:
+                continue  # accepted_batches already replayed the current receipt.
+            submission, job, rows = assemble(shard,attempt)
+            if attempt==next_attempt:
+                continue  # Ready for a peer. Assembly validates every requested key and row.
+            receipt = read_json(folder/f'rejected-{attempt}.json')
+            writer, model, reasoning = author_profile(submission.parent.name)
+            check(receipt['status']=='reject' and receipt['shard']==shard and receipt['attempt']==attempt and
+                  receipt['agent']==submission.parent.name and (receipt['model'],receipt['reasoning'])==(model,reasoning) and
+                  receipt['reviewer'] and receipt['reviewer'] not in (writer,receipt['agent']) and receipt['disposition'] and
+                  receipt['inputSha256']==job['inputSha256'] and receipt['promptSha256']==digest(BRIEF) and
+                  receipt['submission']==str(submission.relative_to(ROOT)) and receipt['submissionSha256']==digest(submission) and
+                  receipt['outputSha256']==sha(''.join(map(line,rows)).encode()) and
+                  receipt['sampleKeys']==[r['key'] for r in sample(shard,attempt,rows)], shard+' rejected attempt replay')
+            if 'previousAcceptanceSha256' in receipt:
+                archive = folder/'withdrawn'/str(attempt)
+                check(digest(archive/'accepted.json')==receipt['previousAcceptanceSha256'] and
+                      digest(archive/'generation.jsonl')==receipt['outputSha256'], shard+' withdrawn acceptance')
+
+
 def accepted_batches(reverse=False, *, partial=False):
     manifest = read_json(MANIFEST)
     check(manifest['cutSha256'] == SHA_CUT and manifest['promptSha256'] == digest(BRIEF), 'Input manifest')
@@ -149,8 +192,9 @@ def accepted_batches(reverse=False, *, partial=False):
         attempt = receipt['attempt']
         submission, _, rows = assemble(shard, attempt)
         author = submission.parent.name
-        writer = 'Codex coordinator (GPT-6)' if author=='coordinator' else f'author_{author} (gpt-6.2-sol)'
+        writer, model, reasoning = author_profile(author)
         check(receipt['agent']==author and receipt['reviewer']!=writer and
+              (receipt['model'],receipt['reasoning'])==(model,reasoning) and
               str(submission.relative_to(ROOT)) == receipt['submission'] and
               digest(submission) == receipt['submissionSha256'] and
               sha(''.join(map(line,rows)).encode()) == receipt['outputSha256'] and
@@ -251,23 +295,28 @@ def verify_lex(path, rows):
         db.close()
 
 
-def compile_bundle(target, reverse):
+def compile_bundle(target, reverse, source_revision=None):
     check(not target.exists(), f'Expected a new bundle directory: {target}')
+    if SOURCE_REVISION.exists():
+        pinned_revision = SOURCE_REVISION.read_text().strip()
+        check(source_revision in (None, pinned_revision), 'Source revision conflicts with the published pin')
+        source_revision = pinned_revision
+    check(isinstance(source_revision, str) and re.fullmatch('[a-f0-9]{40}', source_revision),
+          'Supply --source-revision with the full source commit when building from the source archive')
     lex_rows = verified_lex()
     lex = {r[0] for r in lex_rows}
     batches = accepted_batches(reverse)
+    verify_attempt_queue(batches)
     from catalog_band_review import INPUT as BAND_INPUT, RECEIPT, reviewed_view
     reviewed_view(ROOT)
     words, menus = jsonl(WORDS), jsonl(MENUS)
     payload = payloads(words,menus,lex)
     word_rows, sense_rows, form_rows, expected = payload
     identity(words,expected,lex)
-    pinned = [LEX, WORDS, MENUS, MANIFEST, ALLOCATIONS, STATE, TRANSITIONS, BAND_INPUT, RECEIPT,
+    pinned = [LEX, WORDS, MENUS, MANIFEST, AUTHOR_ROSTER, ALLOCATIONS, STATE, TRANSITIONS, BAND_INPUT, RECEIPT,
               ROOT/'sources/headwords.tsv',ROOT/'registry/seed-examples.tsv',BRIEF]
     pinned.extend([SEED_MANIFEST,SEED_PATH,ROOT/'lex/candidates/manifest.json',ROOT/'shards/lex/manifest.json'])
     pinned.extend(sorted((JOBS/'aliases').glob('*.jsonl')))
-    source_revision = SOURCE_REVISION.read_text().strip()
-    check(re.fullmatch('[a-f0-9]{40}',source_revision),'Expected a frozen source commit')
     seed_manifest = read_json(SEED_MANIFEST)
     check(seed_manifest['sha256']==digest(SEED_PATH) and
           seed_manifest['catalogDigest']==sha(stable_json(read_json(SEED_PATH)).encode()) and
@@ -333,12 +382,16 @@ def main():
     p.add_argument('command',choices=['lex','build','verify','verify-partial'])
     p.add_argument('output',type=Path,nargs='?')
     p.add_argument('--reverse',action='store_true')
+    p.add_argument('--source-revision',help='Full commit ID when building from a pre-publication source archive')
     args = p.parse_args()
+    if args.source_revision and args.command != 'build':
+        p.error('--source-revision applies only to build')
     if args.command=='verify-partial':
         from catalog_shards import freeze
         freeze(verify=True)
         batches = accepted_batches(partial=True)
-        print(f'{len(batches)} accepted shards match their frozen inputs, samples and immutable author attempts.')
+        verify_attempt_queue(batches)
+        print(f'{len(batches)} accepted shards verified. Replayed rejected attempts and validated pending submissions.')
         return
     if not args.output:
         p.error('A bundle directory or lex output path is required')
@@ -351,7 +404,7 @@ def main():
             save(args.output,path.read_bytes())
         print('Verified',len(rows),'forms;',digest(args.output),args.output)
     elif args.command == 'build':
-        compile_bundle(args.output,args.reverse)
+        compile_bundle(args.output,args.reverse,args.source_revision)
     else:
         from catalog_identity import compile_sources
         from catalog_shards import freeze

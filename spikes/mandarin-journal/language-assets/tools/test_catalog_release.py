@@ -10,6 +10,7 @@ from unittest.mock import patch
 
 import catalog_band_review as band
 import catalog_shards as shards
+import build_release as builder
 
 from build_release import (CATALOG_SCHEMA, LOOKUP, connect_new, map_coverage,
                            payloads, readonly, seed_ids, stable_json, verified_lex)
@@ -18,6 +19,28 @@ from catalog_shards import EARLY, JOBS, assemble, jsonl, line, read_json
 
 
 class ReleaseChecks(unittest.TestCase):
+    def test_partial_checkpoint_rejects_orphan_payload_and_replays_unreviewed_submission(self):
+        shard = 'A-0108'
+        with tempfile.TemporaryDirectory() as tmp:
+            root = Path(tmp)
+            jobs = root/'shards/catalog/v1'
+            (jobs/'reviews').mkdir(parents=True)
+            drafts = root/'catalog/A/drafts'
+            drafts.mkdir(parents=True)
+            orphan = drafts/(shard+'.jsonl')
+            orphan.write_text('{}\n')
+            with patch.multiple(builder,ROOT=root,JOBS=jobs):
+                with self.assertRaisesRegex(ValueError,'accepted receipt'):
+                    builder.verify_attempt_queue({})
+                orphan.unlink()
+                submission = jobs/'submissions/one'/(shard+'.1.tsv')
+                submission.parent.mkdir(parents=True)
+                submission.write_text('incomplete')
+                with patch.object(builder,'assemble',side_effect=ValueError('invalid pending payload')) as replay:
+                    with self.assertRaisesRegex(ValueError,'invalid pending payload'):
+                        builder.verify_attempt_queue({})
+                    replay.assert_called_once_with(shard,1)
+
     def test_frozen_inputs_ignore_outside_cut_and_choose_retried_attempt(self):
         cut = {r[0] for r in verified_lex()}
         outside = {r['form'] for p in EARLY.glob('*/draft/generation.jsonl')
@@ -144,11 +167,11 @@ class ReleaseChecks(unittest.TestCase):
             catalog = root/'catalog/A'
             catalog.mkdir(parents=True)
             words,menus,cut = [],[],['form\tscript']
-            for index,author in enumerate(('one','two','three')):
+            for index,author in enumerate(('one','two','sonnet55-10')):
                 shard=f'A-{index+1:04d}'
                 folder=jobs/'reviews'/shard
                 folder.mkdir(parents=True)
-                (folder/'accepted.json').write_text(json.dumps(dict(agent=author,sampleKeys=[shard+'.01'])))
+                (folder/'accepted.json').write_text(json.dumps(dict(agent=author,reviewer='peer_east (gpt-6.2-sol)',sampleKeys=[shard+'.01'])))
                 for n in range(16):
                     key=f'{shard}.{n+1:02d}'
                     form='fixture-'+key
@@ -168,6 +191,13 @@ class ReleaseChecks(unittest.TestCase):
             (catalog/'menus.jsonl').write_text(''.join(map(line,menus)))
             with patch.multiple(band,JOBS=jobs,BAND=jobs/'band',INPUT=jobs/'band/input.json',
                                 RECEIPT=jobs/'band-review.json',CUT=cut_file):
+                with patch.object(band,'INPUT',jobs/'other-reviewers.json'):
+                    peers = ['one','peer_west (gpt-6.2-sol)']
+                    band.freeze(menus,peers)
+                    band.freeze(menus,list(reversed(peers)))
+                    for row in band.select(root):
+                        if row['sourceKey'].startswith('A-0001.'):
+                            self.assertEqual(row['peer'],'peer_west (gpt-6.2-sol)')
                 band.freeze(menus)
                 sample=band.select(root)
                 self.assertEqual(len({r['form'] for r in sample}),16)
@@ -183,7 +213,8 @@ class ReleaseChecks(unittest.TestCase):
                             lines.append(f"{row['form']}\tfixture inspection\t0\t0\t{wrong}")
                     verdicts.write_text('\n'.join(lines)+'\n')
                     band.peer_claims(root,peer,verdicts)
-                for peer in ('one','two','three'):
+                self.assertIn('peer_east (gpt-6.2-sol)', {r['peer'] for r in sample})
+                for peer in {r['peer'] for r in sample}:
                     review(peer,True)
                 with self.assertRaises(ValueError):
                     band.accepted_view(root)

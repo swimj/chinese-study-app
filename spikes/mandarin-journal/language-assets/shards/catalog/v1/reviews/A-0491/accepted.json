@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0491",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "eea324222df11f49e34c3be869d35c6ae2ff54394ac6a3d3878523cbe62a9dd6",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0491.1.tsv",
+  "submissionSha256": "228bb44ec830a17ea316aa995fb8403f2fd1c48851f0be2f9cf950d2e242d91f",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f76c4dd0bd1e2ec1b06b499987b2eab20168ea4f185f464b693121db00811d2c",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:57:52+00:00",
+  "sampleKeys": [
+    "A-0491.14",
+    "A-0491.28"
+  ],
+  "disposition": "後代 distinguishes descendants and later ages; 出 distinguishes outward result, arising, issuance, contribution, and the performance classifier.",
+  "status": "accept"
+}

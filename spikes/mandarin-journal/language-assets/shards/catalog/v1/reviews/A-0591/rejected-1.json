@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0591",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "21b79378ba1c8119d8b51f2fbaa1d4636eafa263b72257a26ec5d958a5a4e51d",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0591.1.tsv",
+  "submissionSha256": "d711e085388154963d815fddfc8976341221af2a6acccfff741ca93553d65258",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "af064a62d4f17287608cd7c19237ebcd2aea6e91e5e6e2312a0705549eefef06",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:54:14+00:00",
+  "sampleKeys": [
+    "A-0591.11",
+    "A-0591.20"
+  ],
+  "disposition": "A-0591.20 reading and boundaries: the many-numerous reading in 济济 is jǐ, and neither half of 济济 nor the first syllable of 济南 supports a standalone sense with those examples. The aid example also embeds the target in 济困扶危.",
+  "status": "reject"
+}

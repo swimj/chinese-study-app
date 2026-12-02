@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0256",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cc81666d051b0ed8e947f89125ec9508d678230b0f4b6446d651629e74db7c80",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0256.2.tsv",
+  "submissionSha256": "a79ff41232de5a24d576adf4954cc40ea169fcc8d337bbb8756836ad8e4de161",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e585f2e7aa95e9611c4f0a3d5c52e3bc22d5d8bfb2b8cdf313704ded88e7d1d9",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:22:13+00:00",
+  "sampleKeys": [
+    "A-0256.28",
+    "A-0256.12",
+    "A-0256.09"
+  ],
+  "disposition": "A-0256.12 now makes catching a ball a separate example from taking over a company without changing the other meanings. Prior A-0256.09 and new A-0256.28 have precise standalone frames.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0505",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bacf221437ae34320e44034d9b08dd48ffc48f062644234f81cf6c91f9ec4076",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0505.1.tsv",
+  "submissionSha256": "6d8b9523314030169395eb4a65f7425b3beb3000e06dde9617ec9d11d6409572",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8a45f7dc76a54e45b50738bb488af9909edfffd6d1273ffeb83f28b1eeabae40",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:35+00:00",
+  "sampleKeys": [
+    "A-0505.03",
+    "A-0505.22"
+  ],
+  "disposition": "A-0505.22 script-or-alias and reading: keep ér xífur for forms with final 兒 or 儿, and do not attach aliases with no written final erhua to the rhotic entry. The unmarked forms have a separate citation. A-0505.03 is sound.",
+  "status": "reject"
+}

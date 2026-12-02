@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0524",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "32e18552103d81dfebefeba35f6292956f41f346f4d387ac2bcb9316a59d3abd",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0524.2.tsv",
+  "submissionSha256": "0f4284d207506a7296b977505c851d12818f1c487d60bfde8668d9aa5903af7d",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "fb3b56c9e34f0bfe64df9bb6200d53933557f2d9c8da37dd01f70505a4f779ab",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:26:32+00:00",
+  "sampleKeys": [
+    "A-0524.29",
+    "A-0524.04",
+    "A-0524.27"
+  ],
+  "disposition": "A-0524.04 now distinguishes the nonreferential hesitation filler from the two demonstrative pronunciations. A-0524.27 retains destruction and new A-0524.29 establishes the memorization formula.",
+  "status": "accept"
+}

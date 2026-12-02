@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0804",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d73ed90028b823bb8132a43fc319a0c622e2c6f79965037467816fd6fd22bbe4",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0804.1.tsv",
+  "submissionSha256": "2f682a0f047b0878263250171c88557e8e222028cf0fd583beeb035be33de6e5",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7de9d040151e2c5a7b18557add1abae7bf1194cae276c42d361aa34ea1caaaeb",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:10:28+00:00",
+  "sampleKeys": [
+    "A-0804.02",
+    "A-0804.31"
+  ],
+  "disposition": "A-0804.02 gloss: 做好防護 treats the headword as a noun, but the only label is verbal. Keep a protective-measures noun and provide an independent active verb example, or change the label to match the existing example. Both 矯情 readings have suitable uses.",
+  "status": "reject"
+}

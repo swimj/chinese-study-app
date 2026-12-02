@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0162",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f35bc171d1d336796e7f5c608375c804273d264ae755eef81e52357c55cb243a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0162.2.tsv",
+  "submissionSha256": "b5024039faf836fdec37dbe7d3a14232c4e8f67c4573668c7dcaedd672744942",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "00a4265795074ae0396eaa48cf6862c229eedd50ecb06eba9029860f07505451",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:16+00:00",
+  "sampleKeys": [
+    "A-0162.23",
+    "A-0162.09",
+    "A-0162.22"
+  ],
+  "disposition": "A-0162.09 now shows a standalone officer noun and a plausible literary request under qiāng. Prior A-0162.22 retains literal drop and figurative disparity, and new A-0162.23 shows an emphatic positive assessment.",
+  "status": "accept"
+}

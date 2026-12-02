@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0174",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "fe58db391d2da82c3a7fa0725b1c63ba079a5ebd5b439ba96b46fd3008f53a33",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0174.2.tsv",
+  "submissionSha256": "3d029087dcc43154f2b23c080b9b3da9ad769f91303fb650f15a1e168d9c2dbf",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "99db2df16bc3da7ad1c1d08f89414e2c266d839e59fbe46614c9ea39c4d019e9",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:56+00:00",
+  "sampleKeys": [
+    "A-0174.28",
+    "A-0174.12",
+    "A-0174.01",
+    "A-0174.22"
+  ],
+  "disposition": "A-0174.22 sense regression: the new flattening example works, but this attempt removed the valid senses quell an uprising and tie in a competition from attempt 1. Restore both as distinct uses. Prior A-0174.01 has a grammatical watcher subject now.",
+  "status": "reject"
+}

@@ -1,0 +1,31 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0174",
+  "attempt": 5,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "fe58db391d2da82c3a7fa0725b1c63ba079a5ebd5b439ba96b46fd3008f53a33",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0174.5.tsv",
+  "submissionSha256": "7fa1a6cde50853fc6d8129c8ed9407c25ad8bd152d9561a00e73c15b520c466b",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0c51378ac02472d5ea47696574596c120a5ea2f9618be9ddf0f1c1016bf18659",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:00+00:00",
+  "sampleKeys": [
+    "A-0174.06",
+    "A-0174.22",
+    "A-0174.01",
+    "A-0174.28",
+    "A-0174.12",
+    "A-0174.29",
+    "A-0174.17",
+    "A-0174.30"
+  ],
+  "disposition": "Sampled keys A-0174.06 面談, A-0174.22 平, A-0174.01 看呆, A-0174.28 幽香, A-0174.12 人流, A-0174.29 澳, A-0174.17 帳 and A-0174.30 自願者 all pass on reading, sense and example boundary. 平 keeps four distinct, correctly bounded senses: flat, level off (transitive, 把地平了), quell an uprising, and tie (战平). 澳 now separates Macao (从珠海过关, 港澳) from Australia (昆士兰留学, 中澳). 看呆 has a grammatical watcher subject (孩子們全都看呆了). 自願者 is restricted to 自願者/自愿者 with the reading zìyuànzhě, so the earlier 志願者 spelling error is resolved. 人流 correctly splits the crowd sense from the abbreviated abortion sense.",
+  "status": "accept"
+}

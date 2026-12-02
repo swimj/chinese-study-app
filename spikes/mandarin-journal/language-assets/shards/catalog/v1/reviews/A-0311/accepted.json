@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0311",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "7ecd4edf32a51e428465b81c22a93c168407983c72378b7c05a9415224c59f83",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0311.1.tsv",
+  "submissionSha256": "319fb98fc3540b31949cf31afca7c390d27e9b3287d76ec81772fe99ccc31686",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "16fcb9feaab9618b8dc1a4984d2849d611619558eb36bdd04ddaa141518958d1",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:23:53+00:00",
+  "sampleKeys": [
+    "A-0311.19",
+    "A-0311.15"
+  ],
+  "disposition": "Sample keys A-0311.19 and A-0311.15 both pass. A-0311.19 老板 lǎobǎn: 'boss, business owner' is correct, the third tones are kept in the headword, and the restaurant example fits. A-0311.15 請求/请求 qǐngqiú: the verb sense and the noun sense are both real, and each example (請求老师再给一次机会, 批准了他的請求) shows its own part of speech. The only blemish is cosmetic mixed traditional/simplified script in the examples, and that does not affect the sense. No prior failures to address.",
+  "status": "accept"
+}

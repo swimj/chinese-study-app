@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0798",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "83d16ab9c4e6dd7db3aac946d360860aaf2a22caef130de8ba0602bfb239ba46",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0798.1.tsv",
+  "submissionSha256": "f97c0844db22657d4706e8f854ceeec72592314bc3b749c67f213b363b6e92c6",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "6a33f10168daf6a828b45733515fc3688db6307ce860272f898c3e873a3afc74",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:08:41+00:00",
+  "sampleKeys": [
+    "A-0798.29",
+    "A-0798.27"
+  ],
+  "disposition": "有待 introduces work pending confirmation; 急诊 distinguishes emergency examination and the hospital department.",
+  "status": "accept"
+}

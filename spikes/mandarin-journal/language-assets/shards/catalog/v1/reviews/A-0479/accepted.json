@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0479",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f733bbc7ef5f7a1d028dce576bf9b6cea517e723961501a2dce4c04755c4fa11",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0479.1.tsv",
+  "submissionSha256": "62d379b70f604403d40b5706eece3054be16cbe4047fe8df41d0cfeba776b99a",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4f17917f61a65b7c0b89e95ff0ccb508661e2cec7200455b468b57a479fc47f1",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:57:52+00:00",
+  "sampleKeys": [
+    "A-0479.07",
+    "A-0479.09"
+  ],
+  "disposition": "The conditional restriction is clear and 壇 distinguishes ceremonial platform, professional milieu, jar, and jar measure.",
+  "status": "accept"
+}

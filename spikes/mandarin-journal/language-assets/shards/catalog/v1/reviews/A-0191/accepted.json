@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0191",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bb3eab11e8ca9fb3aaa0507ae6fe0606d1f4ac7f0b0b0a54e7647f1b2e6148a3",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0191.1.tsv",
+  "submissionSha256": "9c134cad46de740c0914ad0d003a7bdcdb19b16c88f2c4b655848d82cc02ad6a",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "628e770b8e6091ead4cced5bdf2770502c2fd4bc8c704c6ddd23179df6982503",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0191.13",
+    "A-0191.18"
+  ],
+  "disposition": "A-0191.13 supplies the rarity adverb and A-0191.18 recognizes a newly understood explanation with the listed script variants.",
+  "status": "accept"
+}

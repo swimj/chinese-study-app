@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0201",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "124ecb877b51f0fe0ec02ba25681c746f8f4c365b35cb5b630dd8696fe2f7c2a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0201.2.tsv",
+  "submissionSha256": "a2dbcd4b97955be4bc71cb29cfa069e4ec32aa576c0bcf13c259385414c55406",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d34b69b26686b6417786530f0185feff0e9ed0997fde9a57a488377dfddb7253",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:21:30+00:00",
+  "sampleKeys": [
+    "A-0201.25",
+    "A-0201.07",
+    "A-0201.30"
+  ],
+  "disposition": "A-0201.25 sense-or-lexical-owner: the hold treats the ordinary interrogative and conventional discourse connective as equivalent. The clause-initial reversal in 我本想天黑前到家，谁知道半路下了暴雨 introduces an unexpected development and asks no question. Distinguish and demonstrate that construction. A-0201.07 now has a standalone opening example.",
+  "status": "reject"
+}

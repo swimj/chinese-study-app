@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0780",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "78df62fc8abccc7d574b65b53f9b1a40ab11a84918e3def7518eea2d8c8a75c8",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0780.1.tsv",
+  "submissionSha256": "38075ee43e4abeef201d5505243c1ca4db4c762ff45409eaec9e23732ceba366",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8ce33d53e69de7bb863e3bc1c581aa42c9065585e6c27c842cadecb49e88c560",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:05:22+00:00",
+  "sampleKeys": [
+    "A-0780.03",
+    "A-0780.22"
+  ],
+  "disposition": "向导 names a person showing the way. 负担 distinguishes taking responsibility for a cost from a burden or obligation.",
+  "status": "accept"
+}

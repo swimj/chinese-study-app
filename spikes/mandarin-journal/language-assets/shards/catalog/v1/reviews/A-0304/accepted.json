@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0304",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2c9c9bbd8cee2713be75181be09eda0be2811eac20e3f261d413da6d36b7cb64",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0304.1.tsv",
+  "submissionSha256": "df717694611869c31f17a410ffe2cc7b36ad3f81e90fa34dc6e5ee27b80bb788",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "11ef728e743f34f37f20630842df7820b605c245e68a207b97f88db4cde9591b",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:50+00:00",
+  "sampleKeys": [
+    "A-0304.21",
+    "A-0304.29"
+  ],
+  "disposition": "A-0304.21 gives the factual admission and recognition of eligibility separate contexts. A-0304.29 distinguishes a clean state from the action of cleaning a surface and permits both scripts.",
+  "status": "accept"
+}

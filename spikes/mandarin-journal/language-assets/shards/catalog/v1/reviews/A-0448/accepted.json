@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0448",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a67df0644a2d373810d2b2a5280d4f4972efc7367f444725f03ac87038fd6c56",
+  "submission": "shards/catalog/v1/submissions/east/A-0448.1.tsv",
+  "submissionSha256": "3bfbe5d5861e4d08a9ccf93e061f703e6d9f2dac0abd1085830e3af75f53ed62",
+  "agent": "east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "46f0b554b99ebd63b14bc90230fb2dfc71a21d9a3c50159b31a3c854be0926b7",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:02+00:00",
+  "sampleKeys": [
+    "A-0448.17",
+    "A-0448.22"
+  ],
+  "disposition": "A-0448.17 distinguishes an explicit point of reference from the understood reference for later or from now on. A-0448.22 separates an emitted jet, directed spraying, figurative criticism, and the regional harvest classifier with a distinct reading.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0624",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "764cd72cb3209a05a0055f40e50cdddd81e95ae55927d31a19191878008fc1ef",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0624.1.tsv",
+  "submissionSha256": "088624362271536e486ea831f06c923ed1b4740679a4e96a8368c0b711c1fa2d",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8e4c2b5c8003906eccc6d89b8ab6b22da9e728f20199c1221f64897bdb8057e7",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:53+00:00",
+  "sampleKeys": [
+    "A-0624.03",
+    "A-0624.05"
+  ],
+  "disposition": "临时工 shows employment on a temporary basis. 对手 is separately tested for a current opponent versus someone who can match one’s ability.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0757",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "42684dc5c17c6462bffc54f21c5310321da50b046e7b29bd73c303977fc761d5",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0757.1.tsv",
+  "submissionSha256": "cd3cedd647e73963999bfa9b3ddf37d9266d02a582e8852535fef2b8b0a1e8f8",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "80ba73d98ae97b56bdd95fd39b8a844f101b8f296b3a2d562fad6566d1b1edeb",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:04:53+00:00",
+  "sampleKeys": [
+    "A-0757.01",
+    "A-0757.21"
+  ],
+  "disposition": "A-0757.01 separates the human noun from unlike magnetic polarity. A-0757.21 distinguishes transitive removal, coming off, becoming free, an omission and the literary conditional.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0797",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2af50fdb142d40879eca2f4c3dfea05e30e8149065e6aee513818d5ec8d7ff3c",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0797.1.tsv",
+  "submissionSha256": "3156e5ae888de16b276065aadadc1e5f1d7771ada0bef2fea2c5b42293d11f8e",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d803232e47d05aeb9d68b892c821566b9fa6dbfe24654c38833598b0c28e48bc",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:09:22+00:00",
+  "sampleKeys": [
+    "A-0797.32",
+    "A-0797.05"
+  ],
+  "disposition": "Dating is separated as predicate and noun. 明 independently supports brightness, clarity, understanding, an open statement, a productive next-period prefix, and the dynasty name.",
+  "status": "accept"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0121",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "014a75bf7b2de4e80ffafc9fbc782774f0a2b9ad576bde6c7da2d104b7358c30",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0121.2.tsv",
+  "submissionSha256": "912fa5d44969d02aa7717736d90380df96e8a473cf988177adf3187b91663ab1",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "fe63e6bf50d44408c2fef247178250f9ec2c58766d53f1016741888a24460dc7",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:16:26+00:00",
+  "sampleKeys": [
+    "A-0121.16",
+    "A-0121.11",
+    "A-0121.23"
+  ],
+  "disposition": "A-0121.11 no longer conflates seed with breed unsupported by the example. It now includes the distinct historical Chóng surname citation. A-0121.16 distinguishes the means and physical path and A-0121.23 shows local character.",
+  "status": "accept"
+}

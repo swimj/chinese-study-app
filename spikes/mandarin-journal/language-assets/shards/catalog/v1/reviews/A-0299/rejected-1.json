@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0299",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "1efa9d94cc780b5b32fd50f16e81a46c930d2486a3a4e1621ecaa7f650a625a0",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0299.1.tsv",
+  "submissionSha256": "4f42c3cf8f37f9513436a846d81beebca8d35725e6d57fe5a8dc2a7eead1c061",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "c6dc2f73069ef5cbac79b9f770df17e426d7f52170da9fe816ee127124eed947",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:23:25+00:00",
+  "sampleKeys": [
+    "A-0299.32",
+    "A-0299.17"
+  ],
+  "disposition": "Keys reviewed: A-0299.32, A-0299.17. A-0299.32 冒险 passes: the reading màoxiǎn, the gloss \"take risks; venture\", and the example 他不愿意【冒险】投资 are all correct, with a clean boundary. A-0299.17 羅/罗, third sense \"spread out; display\" (example 天上星【羅】棋布): wrong example. The target 羅 is only a bound fragment of the idiom 星羅棋布, and it cannot borrow the idiom's gloss. The sense belongs to the whole idiom 星罗棋布 or to the word 羅列/罗列, not to 羅 alone. The correction is to drop the sense, or to re-own it under the exact whole expression 【星羅棋布】/【星罗棋布】 meaning \"scattered thickly like stars and chessmen\", or to hold it. Same key, first sense \"thin silk gauze\" (example 她穿著一件【羅】衣): wrong example, weak boundary. 羅 here is bound in the literary compound 羅衣, and standalone use is not shown. The correction is to use a literary context where 羅 itself reads as gauze (e.g. 羅綺, 羅裙, or 輕羅), or to hold the sense.",
+  "status": "reject"
+}

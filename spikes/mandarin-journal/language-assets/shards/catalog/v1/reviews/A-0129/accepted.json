@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0129",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "52781343bfe76650b7d036363eb8f9c284b17c0bd357947d7a5c731c57f15adf",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0129.2.tsv",
+  "submissionSha256": "8ee29bfdc5a52157439a3ca27ff28012b38cb216a5fc066a7a6989cafc3df22e",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9d1c9350a5e5296a5f2be214a6b991aa001e9aa2c1f20a4d1fcbaf1027e57bc9",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0129.04",
+    "A-0129.25",
+    "A-0129.18"
+  ],
+  "disposition": "A-0129.25 now shows the three additional independent functions with exact boundaries. A-0129.04 and A-0129.18 demonstrate degree and the two locative senses.",
+  "status": "accept"
+}

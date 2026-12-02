@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0815",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d5406b0e9d3d410eb6434bc9e18d07d18ce49388d702a1be2a9013deac654082",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0815.1.tsv",
+  "submissionSha256": "055d09f43c045f686cadbb025fc48743db39d16ae88b1b9d57e7133ccf5d9d3e",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "03b5ed98777a6e7e2e3bd8e72166b5c21262b8abf2a218070dea4c4a97cd6eaf",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:11:34+00:00",
+  "sampleKeys": [
+    "A-0815.32",
+    "A-0815.04"
+  ],
+  "disposition": "別客氣 functions naturally as a host encouraging guests. 给 distinguishes giving, beneficiary, permission, passive and emphatic uses from the jǐ supply reading.",
+  "status": "accept"
+}

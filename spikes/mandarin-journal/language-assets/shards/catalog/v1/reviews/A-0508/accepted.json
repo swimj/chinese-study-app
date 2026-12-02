@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0508",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "00023f98ed1b531f16bd4939260e0c8827b10c57c5b3f14c5bf381fc5020ff68",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0508.1.tsv",
+  "submissionSha256": "5661f1610a00bc66064295ce7a2de7afb47f39d737ea3be9e515556e0cd9e876",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b5bbc380eefcff6489065547514fa16326d3c7b452173c53a1a4afd26da9090d",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:25:15+00:00",
+  "sampleKeys": [
+    "A-0508.29",
+    "A-0508.17"
+  ],
+  "disposition": "A-0508.29 illustrates deliberate repeat listening to a recording. A-0508.17 separates a physical position behind a school and a later point in a discussion, with both scripts eligible.",
+  "status": "accept"
+}

@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0855",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "8b10e4b3e35f9cd1372e5e18771864ab4ebb22b0ed6d0f103c3828e4dd8184e8",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0855.2.tsv",
+  "submissionSha256": "4c442477ea239f3783f9e7dfed58ff5f687325ab0b56269a70b2a33a539ab0fa",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8e47c75bc455b46f5f7b900a632f6e0518d35bbeed4de4e5566a301fd1831264",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:19+00:00",
+  "sampleKeys": [
+    "A-0855.20",
+    "A-0855.30",
+    "A-0855.05"
+  ],
+  "disposition": "The 进 income example now shows a payment coming in. The movement, procurement, offering, directional and counting examples remain usable. 辨識 and 運動服 pass.",
+  "status": "accept"
+}

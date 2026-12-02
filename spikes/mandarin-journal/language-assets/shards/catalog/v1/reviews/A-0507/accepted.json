@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0507",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "65b771dc09f9398e8dcc92a8b76c202e41e27396f28c484cae2dea05c6bf7cb8",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0507.2.tsv",
+  "submissionSha256": "24509d155c0d81f86b9558656b7bffc30ea2b6feb39364373001ee2b509c2470",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "cdd08f8b06a0befd7778cdf6cff5e0a07834fce49ed6335bfeec39a0213983d3",
+  "reviewer": "Claude Code peer 3/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:26:02+00:00",
+  "sampleKeys": [
+    "A-0507.22",
+    "A-0507.16",
+    "A-0507.14"
+  ],
+  "disposition": "Sample keys A-0507.22 (展开), A-0507.16 (论) and A-0507.14 (班上) all pass. A-0507.22 展开/展開 zhǎnkāi: the 'unfold, spread out' example (地图展开铺在桌上) and the 'launch, carry out' example (展开了友好的会谈) each show the claimed sense on the exact target, with correct reading and glosses. A-0507.16 论/論 lùn: the prior failure (bare 论 after progressive 在) is fixed. The first sense is now labeled 'literary verb', and 论史谈诗 is a convincing classical-style clause where 论 means 'discuss'. The other senses are sound and their examples fit: 论经验 ('judge on a stated basis'), 以重罪论 ('assign a penalty'), 此论 ('argument/theory'), and 作论一篇 ('treatise'). The lún hold for 《论语》 and fixed historical names is reasonable. A-0507.14 班上 bānshàng: 'in the class' is correct, and 班上有三十个同学 illustrates it with clear boundaries; it passed before and still passes.",
+  "status": "accept"
+}

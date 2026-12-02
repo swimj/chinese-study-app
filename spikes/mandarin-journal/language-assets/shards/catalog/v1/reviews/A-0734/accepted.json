@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0734",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2595b0ec2ff081a324c0146813dec765f6ab34565d2ce43d2a310f8b4cf0f61d",
+  "submission": "shards/catalog/v1/submissions/identity/A-0734.1.tsv",
+  "submissionSha256": "6ab691d0187b80526744d3b7862d016b2a52f2c8db46c9c804377fd89db7a3b7",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bea9d656c136bccc0eaf42f469e2de5bf9b052fb4c52fa35e445044db11112fa",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:56+00:00",
+  "sampleKeys": [
+    "A-0734.26",
+    "A-0734.17"
+  ],
+  "disposition": "A-0734.26 gives an ordinary occasion of listening to traditional opera. A-0734.17 differentiates níng twisting and pinching, nǐng rotating or getting at cross purposes, and nìng for an obstinate temperament.",
+  "status": "accept"
+}

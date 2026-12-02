@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0555",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d9b0bada8f45450ab147b599f13068a5e939d5ce4dd3735ccf54ff1ca3890fe4",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0555.1.tsv",
+  "submissionSha256": "21c3e302c11e52fbf8e539b65066c942a3ae30080e5cf3eab2ab2b999b8bb62e",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5d17c02c2124bad24e35dc6dee49f21175bc1473b43802fbf9136f1d75a8987c",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:54:14+00:00",
+  "sampleKeys": [
+    "A-0555.12",
+    "A-0555.17"
+  ],
+  "disposition": "费用 is an expense in context. 据 distinguishes attributing a source, using evidence and occupying a location. 拮据 is correctly held at this spelling.",
+  "status": "accept"
+}

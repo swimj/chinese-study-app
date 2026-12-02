@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0159",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "ecc3bc18f00b835cccbfad3b810636edd9d546bb420fe40821bda700061c4fe9",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0159.2.tsv",
+  "submissionSha256": "c0b76469f56e8b32f9308814faf896002670fb3ab218795b175e9fa4ec0a1255",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "66f1fddb28d010539bfe41788097eed28103e5a175dac8f5238616e49edf810b",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:18:20+00:00",
+  "sampleKeys": [
+    "A-0159.06",
+    "A-0159.01",
+    "A-0159.19"
+  ],
+  "disposition": "A-0159.19 now describes a raised ceiling without assuming a particular height, using tiāogāo. A-0159.01 and A-0159.06 remain supported.",
+  "status": "accept"
+}

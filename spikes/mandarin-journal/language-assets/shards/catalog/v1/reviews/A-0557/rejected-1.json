@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0557",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "7e6d23a09004fa4fc937eaf06903c396a6bb03b17b020f74ebc625075789a38c",
+  "submission": "shards/catalog/v1/submissions/sonnet55-01/A-0557.1.tsv",
+  "submissionSha256": "b4a772cd1bafc357ae6f3c9e2eca797660faeec0c65b244c7164874d7b7f6e2f",
+  "agent": "sonnet55-01",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "b8e5c91923eacfdc3fec201b87c68efbdf6bfa29d35f206aa0e9f06bffc6940d",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:29:02+00:00",
+  "sampleKeys": [
+    "A-0557.29",
+    "A-0557.20"
+  ],
+  "disposition": "A-0557.20 sense-or-lexical-owner and example: the neutral-final row conflates motion toward the current viewpoint with recovering or regaining a state. 醒過來 demonstrates only recovery. Add a separate directional example, such as 他從對岸游過來, and keep the recovery example under its own label. A-0557.29 is sound.",
+  "status": "reject"
+}

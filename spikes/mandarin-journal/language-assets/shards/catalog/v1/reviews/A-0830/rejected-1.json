@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0830",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "5ce5a803150a8a8f855b226773224ae3eb0641d3c6b4604bbf5feca79f8005f8",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0830.1.tsv",
+  "submissionSha256": "97ee7ea26c35bc318c99adc030a130624008ca928a9c53d8e5112d5e03d41cb1",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9ddeb80abbbec13f599163b6688334510c7c9556d30a6e21e9f1213a5e795b67",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:15:33+00:00",
+  "sampleKeys": [
+    "A-0830.04",
+    "A-0830.16"
+  ],
+  "disposition": "A-0830.16 example error: 輕輕一挑 describes a lifting action, not the claimed calligraphy stroke noun. Use a stroke-specific noun frame such as 這個字最後一挑太長 or hold the card.",
+  "status": "reject"
+}

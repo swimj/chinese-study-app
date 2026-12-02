@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0518",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a0ffb35def322f43fe4f4ccb331f9d270b877500a6bf11155de6e917ecde23a1",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0518.1.tsv",
+  "submissionSha256": "05d5c0f1cf5f6ac8b9796b7e18e73f4650c77d548c7ac240f09be4dfbf03e78e",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0ed961cad229a7a7f920b5126f26b13b9bb109f7d9ee4147393b796898f1c0cd",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:25:16+00:00",
+  "sampleKeys": [
+    "A-0518.09",
+    "A-0518.13"
+  ],
+  "disposition": "A-0518.09 报复, form 报复: wrong reading. The pinyin \"bào fù\" is syllable-spaced, but a lexical word must be joined, so it should be \"bàofù\". A-0518.13 鸡胸, forms 鸡胸 (both senses): wrong reading. \"jī xiōng\" should be joined as \"jīxiōng\". The senses, glosses and examples are otherwise acceptable.",
+  "status": "reject"
+}

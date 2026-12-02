@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0112",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "189379695ea3e5a5daf4e5d1c20444da033aa58781bf8bb3fd870458d6de5379",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0112.1.tsv",
+  "submissionSha256": "dc145c1cee96b2ea6adf6b8125d8dc370ec8e62c23f5198191396489cec29e89",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "0de4d633244c5eb6234da206de1984c201e07328df6e8e25575df13c33a39fff",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:12:56+00:00",
+  "sampleKeys": [
+    "A-0112.26",
+    "A-0112.12"
+  ],
+  "disposition": "A-0112.12 reading: add the familiar third-tone ǎ for startled puzzlement or incredulity with an example distinguishable from second-tone á used to ask for repetition. Keep the neutral final particle distinct from initial interjections.",
+  "status": "reject"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0492",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "626d8e2983b4e44158e541b395fc07143590011db45d8d1b703aa4618ee1bced",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0492.1.tsv",
+  "submissionSha256": "e93f5c66dde2667f78c6c72a006931751e80b77c9e0ec9a4847fd4027f1a0cbe",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "790f56a8fdb8784e00710fcb191abff27e7ac53ad653f622fe9f0cea189fa721",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:58:30+00:00",
+  "sampleKeys": [
+    "A-0492.29",
+    "A-0492.16"
+  ],
+  "disposition": "挡住 means physically obstructing access. The 敲 cards cover knocking, striking to make a sound, typing and extracting money colloquially.",
+  "status": "accept"
+}

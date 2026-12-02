@@ -1,0 +1,28 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0528",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "31886a9eb550dbdd43af235dcc4132cd3ff0d5a13264b146f5bc878128fa8bd0",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0528.3.tsv",
+  "submissionSha256": "caaff5ebaf8f9b1328624a86dd43fbfcd841a3c2a9d238cba6a609568c9fba60",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ee032e750619fd375b366ea6dfada1cf88bdafaa4adf3c95ba9617fef7327a01",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:28:40+00:00",
+  "sampleKeys": [
+    "A-0528.05",
+    "A-0528.14",
+    "A-0528.28",
+    "A-0528.04",
+    "A-0528.01"
+  ],
+  "disposition": "A-0528.14 now distinguishes the food noun, the eating verb, and feeding an animal with sì. Prior A-0528.04 correctly demonstrates word-level pinyin and the standalone message noun. A-0528.28 and A-0528.01 remain usable, and new A-0528.05 illustrates exchanging views.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0625",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "701c2103d169bde1f886ca0e14c89d7481ceeb5f01f05a12897e0dece5239db1",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0625.1.tsv",
+  "submissionSha256": "9045cd82f64d969b05168621f25b076e86aff3c6cf3be9619bec3c142591465f",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "95ad92b0e73722076b64df3b87eadfba082dfd51a33341bdbc61ccbc6d224784",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:04:53+00:00",
+  "sampleKeys": [
+    "A-0625.22",
+    "A-0625.11"
+  ],
+  "disposition": "A-0625.11 correctly restricts 編製 to the basket-making sense while keeping 編制 for plans and staff numbers. A-0625.22 shows anticipatory fear.",
+  "status": "accept"
+}

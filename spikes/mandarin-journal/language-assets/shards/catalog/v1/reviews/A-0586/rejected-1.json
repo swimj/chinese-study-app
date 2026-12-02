@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0586",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "2613e9eefbf6e7f48a297270507a290e10f6fd2bf4270d3d029822cd346e4c81",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0586.1.tsv",
+  "submissionSha256": "dc850a4ef483b24c156c1773f15f4ad1861a715ea9f52515307354597aef5039",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d83fd952a1dfe16fd8cb4b45ea6469f09961b1f9a26f710d2de0bf42573bbce2",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:29:21+00:00",
+  "sampleKeys": [
+    "A-0586.29",
+    "A-0586.17"
+  ],
+  "disposition": "A-0586.17 倒车 (sense dàochē, 'to reverse a vehicle'), wrong example: 他小心地把車【倒车】進車庫 puts a 把-object 車 before 倒车, which is itself a verb-object compound (倒+车), so the 車 is duplicated and the sentence is ungrammatical. It also mixes traditional 車 with simplified 倒车. Correction: use an intransitive frame such as 他小心地【倒车】進車庫, or 把車倒進車庫 (which does not contain the target). Keep one script throughout the example. A-0586.17 forms lists only 倒车, so the traditional spelling 倒車 should be added to forms for both senses (a minor omission). The dǎochē 'change buses or trains' sense, the readings and the glosses are correct. A-0586.29 枕頭套 (zhěntoutào, 'pillowcase', forms 枕頭套/枕头套) is correct in reading, gloss, forms and example, but the shard is rejected because of A-0586.17.",
+  "status": "reject"
+}

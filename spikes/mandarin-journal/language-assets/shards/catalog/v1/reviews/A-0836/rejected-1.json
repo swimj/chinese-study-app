@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0836",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "c25c84fcaa81523009efba13fab0f0276ee5d1bdb0ca438ee1f3dfdaeb7b612e",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0836.1.tsv",
+  "submissionSha256": "66bf30e405d2e498915d7c6cc374b40eb72b7df89ec9bd153b6f7d4e97c71113",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4222e9886d38d9bbb3ae7e6c3c967837017a91c4db8c76e37167050a8e692bd1",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:15:33+00:00",
+  "sampleKeys": [
+    "A-0836.31",
+    "A-0836.08"
+  ],
+  "disposition": "A-0836.08 lexical owner error: the injury verb is only sampled as part of 重創. Supply an independent literary or formal verb frame with a subject, patient and resulting injury where the claimed contribution is visible, or hold it.",
+  "status": "reject"
+}

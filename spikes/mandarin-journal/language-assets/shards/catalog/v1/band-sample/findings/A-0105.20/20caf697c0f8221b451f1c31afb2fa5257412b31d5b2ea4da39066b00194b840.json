@@ -1,0 +1,12 @@
+{
+  "form": "片子",
+  "sourceKey": "A-0105.20",
+  "contentSha256": "20caf697c0f8221b451f1c31afb2fa5257412b31d5b2ea4da39066b00194b840",
+  "reviewer": "verify_lex (gpt-6.2-sol)",
+  "status": "accept",
+  "reason": "Both cards use piānzi for the mainland colloquial reading. The movie has the classifier 部 and the separate X-ray image is clear from the lightbox and fracture check. Each brackets the whole noun, and only the shared spelling is live.",
+  "wrongSense": 0,
+  "wrongReading": 0,
+  "wrongGloss": 0,
+  "reviewedAt": "2026-12-01T23:33:44+00:00"
+}

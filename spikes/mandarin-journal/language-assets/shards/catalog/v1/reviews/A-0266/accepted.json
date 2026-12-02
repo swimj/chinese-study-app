@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0266",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "36e17d358c6d27e844c50e29709a26424530dccc934d97c84d994795623a730c",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0266.1.tsv",
+  "submissionSha256": "f0716b82f52af6e681d53fa7874af50f1de1e73ca63c9a6bed435313e5aac454",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "631fae86d57852809f757783461b748d385f49fca5a9bc01c482b06b50785c79",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:22:43+00:00",
+  "sampleKeys": [
+    "A-0266.19",
+    "A-0266.32"
+  ],
+  "disposition": "Reviewed A-0266.19 家教 and A-0266.32 說不通/说不通. For 家教, jiājiào is correct for both senses. \"Private tutor\" and \"family upbringing\" are distinct, and each example shows its sense with a clean 【家教】 boundary. For 說不通/说不通, shuōbùtōng is correct. \"Doesn't make sense\" (這個理由說不通) and \"can't persuade by talking\" (跟他說不通) are contrastive and well labelled. The shared forms subset fits both senses, and both examples are valid. No prior failures were listed.",
+  "status": "accept"
+}

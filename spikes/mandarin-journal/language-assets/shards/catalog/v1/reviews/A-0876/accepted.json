@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0876",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "3d634a40d9ac7aa406d067adb5def342722abcc4a74882dfc8897b44d7ecc1bd",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0876.1.tsv",
+  "submissionSha256": "69e6708f0a618b172059bde6489c22853a6383b8672a52ea3c345bc09ae9c8e2",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "871e44c3977fda0087d43fed66c19b1bd138390a79707ec9baa20722e11069d7",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:20:13+00:00",
+  "sampleKeys": [
+    "A-0876.18",
+    "A-0876.17"
+  ],
+  "disposition": "音乐 names music, while 流量 clearly distinguishes physical flow, mobile data and public attention.",
+  "status": "accept"
+}

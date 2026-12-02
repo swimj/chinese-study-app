@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0201",
+  "attempt": 3,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "124ecb877b51f0fe0ec02ba25681c746f8f4c365b35cb5b630dd8696fe2f7c2a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0201.3.tsv",
+  "submissionSha256": "13843fa7daa824be2c6c2efa98a1356bfd9e047a6c74ac3288993cba556ad8f0",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "124a0f2b19c6f5fd038994cd9bb8d9b5b447280827af504aac945f24590dad89",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:24+00:00",
+  "sampleKeys": [
+    "A-0201.20",
+    "A-0201.25",
+    "A-0201.30",
+    "A-0201.07"
+  ],
+  "disposition": "A-0201.25 script-or-alias and reading: 誰知 and 谁知 omit 道 and take shéi zhī, so neither is an alias for shéi zhīdao. Restrict to 誰知道 and 谁知道. The newly supplied clause-initial unexpected reversal example is sound. Repeated samples A-0201.07 and A-0201.30 and new A-0201.20 are sound.",
+  "status": "reject"
+}

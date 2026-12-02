@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0188",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "97f732ef4a811fedd76af46b7ef931af3635f5a4c24b2aaa630b9692278f059a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-06/A-0188.2.tsv",
+  "submissionSha256": "b33a70f04149bd3c6e1adb6d0df47a0e7d601a3d0b457aa0657f3b482a37eab1",
+  "agent": "sonnet55-06",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7b8068c36060bc6cebb50b62a913c73b996d8462022ef0b57ab928e387af3a56",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:10+00:00",
+  "sampleKeys": [
+    "A-0188.12",
+    "A-0188.23",
+    "A-0188.09",
+    "A-0188.26"
+  ],
+  "disposition": "A-0188.26 now demonstrates intense heat independently in a literary description, with modern popularity clearly separate. A-0188.09 preserves enumeration and new A-0188.12 and A-0188.23 have usable examples.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0476",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "74ffbb51737d2aeff014ae3a32d4d061e81b9d60ab592d06d1cc5e9546a8ee6e",
+  "submission": "shards/catalog/v1/submissions/east/A-0476.1.tsv",
+  "submissionSha256": "f0f6a770f3a126f40ff7719636b8175611594050b1f7cc0826aa3c332557216f",
+  "agent": "east",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "67d13d957809322ac38dc13a1bc345d5d5775b8f6783da1cad4c6e8f2fefa038",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:30:29+00:00",
+  "sampleKeys": [
+    "A-0476.18",
+    "A-0476.21"
+  ],
+  "disposition": "A-0476.18 distinguishes physical pressure, voltage, coercion, and the colloquial blood-pressure measure. A-0476.21 separates life, fate, orders as noun and verb, appointment and literary naming.",
+  "status": "accept"
+}

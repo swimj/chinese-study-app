@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0451",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "cb5de5292849bbf860f26be0cac29f62fe65176f24b6917af7c5bbd203a01974",
+  "submission": "shards/catalog/v1/submissions/west/A-0451.1.tsv",
+  "submissionSha256": "1209a8179cdd23874d64b87dedf3c0ec855af8ab3aff0eb8c7eb86076befc822",
+  "agent": "west",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d553ca6719d3ab2e8d51bd6fa6e5c700d0be2b12c3edc3a1d7de365c137f79c2",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0451.13",
+    "A-0451.26"
+  ],
+  "disposition": "A-0451.13 shows changing schools. A-0451.26 distinguishes lifting, bringing up a topic, initiating legal proceedings and gathering energy.",
+  "status": "accept"
+}

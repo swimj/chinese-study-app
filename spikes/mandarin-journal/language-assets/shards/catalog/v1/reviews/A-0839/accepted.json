@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0839",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "df258fdcb42133547a09b9b7ce58d251fb5536c85637a793ac745aadd56f1d8d",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0839.1.tsv",
+  "submissionSha256": "47ff2d80d033e41827dd282aa3730c10cee2815b2426ddacf1216e0da76bc6bc",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9523b43e66359e71b6a5d2a3d2bfdc1568df15dcb4df6dd9bf61303659727645",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:15:33+00:00",
+  "sampleKeys": [
+    "A-0839.02",
+    "A-0839.28"
+  ],
+  "disposition": "Nutrition has a natural attribute example. 在 distinguishes location, continued existence, underlying cause, adjunct place or time or domain, ongoing action, and resulting location.",
+  "status": "accept"
+}

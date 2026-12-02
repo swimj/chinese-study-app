@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0600",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "13c443e913a637019c98ccef4739f0596aec4a5084aa676db1ede86824ffbd45",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0600.1.tsv",
+  "submissionSha256": "0bbcd6ed30261794e7e17ca9b8cfc96c08b0447328c4fdf303712ca482754452",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "e09144eeaad144bdaa86510ae111162eea64d3639d486f9209a29a28e9c1d6ca",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:29:59+00:00",
+  "sampleKeys": [
+    "A-0600.08",
+    "A-0600.01"
+  ],
+  "disposition": "A-0600.08 gives an ordinary compliance frame for laws and regulations. A-0600.01 distinguishes formal prohibition before an action from inability expressed by the neutral-tone complement after a verb.",
+  "status": "accept"
+}

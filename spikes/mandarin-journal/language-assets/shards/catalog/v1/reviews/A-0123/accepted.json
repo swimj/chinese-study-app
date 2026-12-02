@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0123",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "af140b9b3e7bb70a2d3185ae6e2f33de8f03be902f3faef5d217cc9e51d4f588",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0123.2.tsv",
+  "submissionSha256": "706af64d0ef7cd485c0c0d7c1b6a76227cac1bf0e12d5971be36179cf58deee0",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "71ebb770130070bc781fb4be4adabf7803c2965d60d38afe150286b0b675a628",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:14:48+00:00",
+  "sampleKeys": [
+    "A-0123.19",
+    "A-0123.04",
+    "A-0123.25",
+    "A-0123.20"
+  ],
+  "disposition": "A-0123.20 now uses a shared ancestor to distinguish lineage from circulation. A-0123.19 demonstrates both lever and financial leverage, A-0123.04 separates dealings from movement back and forth, and A-0123.25 retains an exact applause example.",
+  "status": "accept"
+}

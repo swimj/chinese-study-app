@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0162",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "f35bc171d1d336796e7f5c608375c804273d264ae755eef81e52357c55cb243a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-10/A-0162.1.tsv",
+  "submissionSha256": "5022cfcaac4b12aa44839b9d53ba12a6608e6ee1470b8053ea18fb950e2504bb",
+  "agent": "sonnet55-10",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "5cf4cc80bc364a8cd7fa877d15462ba517c8e2f69c442c48f836010ea3a33194",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:17:02+00:00",
+  "sampleKeys": [
+    "A-0162.22",
+    "A-0162.09"
+  ],
+  "disposition": "A-0162.09 reading / sense: provide the recognizable literary qiāng request reading in a new plausible historical example, such as a request addressed to 子 or 君. The general title example should also distinguish the noun 將 from the compound 大將 at an independent boundary.",
+  "status": "reject"
+}

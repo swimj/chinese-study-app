@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0144",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "d5a185e0f12b15303684595a9a19ed760bc11f40b90fc973f851857de7921eed",
+  "submission": "shards/catalog/v1/submissions/sonnet55-07/A-0144.1.tsv",
+  "submissionSha256": "a0a52c1bf866b4aebb2ca782dddc3e70bf252080d409d0484c0e8c1691ae4c5d",
+  "agent": "sonnet55-07",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a8e1208e5c20a70169f45509f8a7fe2e896f5f973f2589b0cb13f20646c8cdaa",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:15:36+00:00",
+  "sampleKeys": [
+    "A-0144.15",
+    "A-0144.02"
+  ],
+  "disposition": "A-0144.02 sense / lexical owner: add ordinary dāng meaning in the presence of someone, e.g. 【當】著大家的面. For dàng use a direct object-complement frame such as 把那塊玻璃【當】鏡子用, which establishes treating something as something else independently of the whole word 當真.",
+  "status": "reject"
+}

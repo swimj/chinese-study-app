@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0827",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "9022236b25fd7af5dd281c93c9bc880893807947bf01295cdc0a49d3315621ea",
+  "submission": "shards/catalog/v1/submissions/native-two/A-0827.2.tsv",
+  "submissionSha256": "1cd7a6d5d84cc3e53df948d69303b6745952591776144084ccaef08f7c967c9d",
+  "agent": "native-two",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "96204a3dee9212f0ff41fffb56833fbc3d14d41232edecfdc7791c6e7cb0980a",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:20:40+00:00",
+  "sampleKeys": [
+    "A-0827.31",
+    "A-0827.01",
+    "A-0827.05"
+  ],
+  "disposition": "The unsupported second texture label is gone. The remaining 粗 meanings show thickness, roughness, rough approximation, careless work and coarse language. The topic and personal friendship are clear.",
+  "status": "accept"
+}

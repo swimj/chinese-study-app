@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0551",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "b91285b5a8c5e89c4fd3409726bec08d722ba4f4f7c4607d73741e7734b947a0",
+  "submission": "shards/catalog/v1/submissions/sonnet55-04/A-0551.1.tsv",
+  "submissionSha256": "7c9fa93d9c1a9f23177948d32d3e0f9c8606e503d521ec97c6e0b480f82127aa",
+  "agent": "sonnet55-04",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "73c03df8fade2a4121c9f281fbc64fd7e2c04a916c4331c7d6ec55eed70b49b5",
+  "reviewer": "native_zero (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:54:02+00:00",
+  "sampleKeys": [
+    "A-0551.10",
+    "A-0551.27"
+  ],
+  "disposition": "The academic modifier and both 好说 examples distinguish a polite response from negotiability.",
+  "status": "accept"
+}

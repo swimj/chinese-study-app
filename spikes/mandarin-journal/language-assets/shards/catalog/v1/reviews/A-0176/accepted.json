@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0176",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "7c060b73184a6061a809c81c6fd9311dfd9b34c45413b425f726e89aa375ce31",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0176.1.tsv",
+  "submissionSha256": "2258e88ec4f5a269adf4bd47c22bfaf2ce6bd7b6861f9c71f0c566fd93799cdf",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "3a6d6b44726a987274db3d49e2fb65f3e65564147d30a0ca77c70138f761adc1",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:17:20+00:00",
+  "sampleKeys": [
+    "A-0176.25",
+    "A-0176.03"
+  ],
+  "disposition": "A-0176.25 illustrates a conventional recreational boating activity. A-0176.03 distinguishes setting a consideration aside from leaving a person behind, with equivalent script forms.",
+  "status": "accept"
+}

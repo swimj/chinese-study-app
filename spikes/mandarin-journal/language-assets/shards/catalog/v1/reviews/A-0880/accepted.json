@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0880",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "35894951d1ba7a6218ccd2f57dcfa9d222628f63595b79a0476ef906eaf27fa0",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0880.1.tsv",
+  "submissionSha256": "ddce2844fd40bce499c35cf9fd986bc5f0be7efdd3063a80c4f94e388a9ec867",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8ac972e1c51abeab6005b0adb5fc9d3ab14ab11e7730df7ac44dbbe6d570fb8b",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:23:08+00:00",
+  "sampleKeys": [
+    "A-0880.26",
+    "A-0880.11"
+  ],
+  "disposition": "A-0880.11 gives separate historical maintenance and mooring verbs and a dimension noun. A-0880.26 shows the jail-cell meaning.",
+  "status": "accept"
+}

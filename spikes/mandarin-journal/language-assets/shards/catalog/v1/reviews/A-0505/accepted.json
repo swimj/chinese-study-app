@@ -1,0 +1,27 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0505",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "bacf221437ae34320e44034d9b08dd48ffc48f062644234f81cf6c91f9ec4076",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0505.2.tsv",
+  "submissionSha256": "970691db252aef1cdc4c53b0cd82cf291ad19af3a796db6f24b825a0f3b8c1d0",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "d74315182f5f785920d0f487d58f6e686e5bed1e519d60417ea5e86de738d31f",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:27:31+00:00",
+  "sampleKeys": [
+    "A-0505.07",
+    "A-0505.27",
+    "A-0505.03",
+    "A-0505.22"
+  ],
+  "disposition": "A-0505.22 now restricts the rhotic citation to the two spellings with an explicit final rhotic marker. A-0505.03, A-0505.07 and A-0505.27 support the course, assistance and two interjection readings.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0226",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "310efa513c14a21769fcf6459378ad574c48381eaf56d27f08dabc328577c359",
+  "submission": "shards/catalog/v1/submissions/sonnet55-08/A-0226.1.tsv",
+  "submissionSha256": "c2d5d435f78efdb8eda3f85150574db59f417262a54eda7febdd72a6fa7a65fa",
+  "agent": "sonnet55-08",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "9a3a570a03420ce7428fdd452e7ece3a479adc97838b0be9447bfaf6a5a00189",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:20:55+00:00",
+  "sampleKeys": [
+    "A-0226.20",
+    "A-0226.18"
+  ],
+  "disposition": "Reviewed A-0226.20 走光 and A-0226.18 找碴儿/找茬儿/找茬. 走光 zǒuguāng is the right reading and gloss for accidental exposure, and the example shows it. 找碴儿 zhǎochár is correct for 'pick a quarrel; look for faults', and 处处找碴儿 fits the sense. The spelling variants without 儿 are standard written forms of the same word. No prior failures.",
+  "status": "accept"
+}

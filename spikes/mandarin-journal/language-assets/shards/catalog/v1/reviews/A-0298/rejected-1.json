@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0298",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "afbdc1dad75445cfe77e0767310c72f7a57d64762a97dc166e87273842fb08c3",
+  "submission": "shards/catalog/v1/submissions/sonnet55-02/A-0298.1.tsv",
+  "submissionSha256": "9c6982ec9b33ba88d1de639d4314ed74e09226929ac178c7a98a156f6f22b492",
+  "agent": "sonnet55-02",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "8524aa5547a6d832a3f36170e9549dfd0c1f5d047365c1b2c21ef7ba12f7c9a6",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:23:13+00:00",
+  "sampleKeys": [
+    "A-0298.21",
+    "A-0298.08"
+  ],
+  "disposition": "Checked A-0298.21 and A-0298.08. A-0298.21 五金 wǔjīn is fine. In A-0298.08 there are two errors. (1) 強/强/倔, jiàng \"stubborn\": wrong spelling. 倔 reads jué or juè and is not a spelling of jiàng, so drop 倔; 犟 is the proper variant, if one is wanted. (2) 強, jiàng \"stubborn\", example 這孩子脾氣很【強】: wrong example. Standalone 脾氣很強 is naturally read qiáng (\"strong-willed\"), so it does not isolate jiàng. Use a bound form such as 倔【強】 (jiàng) or 犟 as the target. The qiáng, \"somewhat more than\" and qiǎng senses are correct.",
+  "status": "reject"
+}

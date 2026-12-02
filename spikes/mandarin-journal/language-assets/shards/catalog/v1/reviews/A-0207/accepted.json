@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0207",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "694554797e3d7582da1a03bb86b311595f09c9d1c52702838bf96bf8d471ff92",
+  "submission": "shards/catalog/v1/submissions/sonnet55-05/A-0207.1.tsv",
+  "submissionSha256": "b7aed9b00b1704de519a8d7bea78ea9e25316ce3e7403a02411f06a0261f62f2",
+  "agent": "sonnet55-05",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a3d62205842e89b04c4b3f9b24e5a41c91077c57830c987d34a309aecf98a97f",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:20:03+00:00",
+  "sampleKeys": [
+    "A-0207.10",
+    "A-0207.09"
+  ],
+  "disposition": "A-0207.10 demonstrates receiving an award. A-0207.09 distinguishes the area noun and Ou surname readings.",
+  "status": "accept"
+}

@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0898",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "33517ffe64092f1df5ad7711572bd540154f9fb48548aa29b614eaae9e5def30",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0898.1.tsv",
+  "submissionSha256": "b1aeab3471a6d967dc3853a7f8b630e7038565e4900e5f5c51f451495233d374",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "bb176cec2fd88e440f0e93815263f4bcb81b4ab229ae68244be9f0d35b0cf070",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:24:55+00:00",
+  "sampleKeys": [
+    "A-0898.21",
+    "A-0898.14"
+  ],
+  "disposition": "A-0898.14 distinguishes receiving or watching a broadcast from audience viewership. A-0898.21 shows adjustment of volume.",
+  "status": "accept"
+}

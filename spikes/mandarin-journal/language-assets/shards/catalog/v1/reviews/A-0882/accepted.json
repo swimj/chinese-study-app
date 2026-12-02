@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0882",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "e8445e6312803531a71614cbdf5a25a709f74d2c9dddc372b514789edd52118f",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0882.2.tsv",
+  "submissionSha256": "4b572567244b8035994920b5b7dc74d76812f6fb20178fe9ac7db9f530eadc13",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "a051759106df5f6bda1be8c2e8f0de0b00f163951e5e622191faf5f0ab5540bd",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:22:19+00:00",
+  "sampleKeys": [
+    "A-0882.04",
+    "A-0882.03",
+    "A-0882.09"
+  ],
+  "disposition": "處 now gives a genuine location noun with a relative modifier and clear formal office, counting and chǔ examples. 上年纪 and 美國人 also pass.",
+  "status": "accept"
+}

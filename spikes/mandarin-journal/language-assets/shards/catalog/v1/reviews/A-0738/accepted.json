@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0738",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "de123c2d191b7bce4dcd54b12cca53310fdc8548d31e760dd436dc0aabb72559",
+  "submission": "shards/catalog/v1/submissions/identity/A-0738.1.tsv",
+  "submissionSha256": "04a691140cfc2b4d4b3aa0de590ab17be347ba4ea70260109afa0b1b402e8a77",
+  "agent": "identity",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "4ab12d6d000852a523dc08cbfa9c64264fa287262cfb0e4f30c3d3954266288e",
+  "reviewer": "Claude Code peer 2/4 (claude-sonnet-5-5)",
+  "reviewedAt": "2026-12-01T22:20:55+00:00",
+  "sampleKeys": [
+    "A-0738.24",
+    "A-0738.30"
+  ],
+  "disposition": "Reviewed A-0738.24 环境污染 and A-0738.30 刮. 环境污染 is a standard fixed term and the example fits. 刮 guā has four distinct, correctly glossed senses: scrape off, shave, blow (wind) and squeeze money (figurative). Each example uses the exact target in that sense. No prior failures.",
+  "status": "accept"
+}

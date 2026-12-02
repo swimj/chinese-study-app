@@ -1,0 +1,26 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0591",
+  "attempt": 2,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "21b79378ba1c8119d8b51f2fbaa1d4636eafa263b72257a26ec5d958a5a4e51d",
+  "submission": "shards/catalog/v1/submissions/native-zero/A-0591.2.tsv",
+  "submissionSha256": "2cee31dd0527e09a50585e1a0a60ef9fd4f377b1060ae4e631ae2a9bd9cc0dfc",
+  "agent": "native-zero",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "f9a722f6d040112f87cd2a52f166bb7744f43b35500e9bd3389450f93ebddf94",
+  "reviewer": "native_one (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:02:53+00:00",
+  "sampleKeys": [
+    "A-0591.30",
+    "A-0591.20",
+    "A-0591.11"
+  ],
+  "disposition": "济 now uses independently bounded literary examples for aid, river crossing and being of help, with unsupported name and reduplication fragments held. 液 and 換而言之 also read correctly.",
+  "status": "accept"
+}

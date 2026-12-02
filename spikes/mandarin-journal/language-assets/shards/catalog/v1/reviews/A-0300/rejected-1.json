@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0300",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "fb15501b2e6c6d77742dcb2633654bfb77c598bc59b3c77ef234456dd9a4527a",
+  "submission": "shards/catalog/v1/submissions/sonnet55-03/A-0300.1.tsv",
+  "submissionSha256": "12a395ee202b8d8dcde278d5b624dbfa7adc03330ee7c383ec2de07c3a63839a",
+  "agent": "sonnet55-03",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "7258437bbc7d33454da57ee338ebebba07ec8c905127a2d157098e23b2a1939d",
+  "reviewer": "peer_west (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:23:50+00:00",
+  "sampleKeys": [
+    "A-0300.03",
+    "A-0300.06"
+  ],
+  "disposition": "A-0300.06 script / alias: 哈啰 and 哈囉 use a different second graphic from 哈喽. Keep the direct equivalent 哈嘍 if included and let 哈啰 and 哈囉 establish their own pronunciation and use.",
+  "status": "reject"
+}

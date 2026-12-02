@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0892",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "a12fbac3c5f178c4d974ab35898ab59618063b8b0f1b5c26d0eb062543997a89",
+  "submission": "shards/catalog/v1/submissions/native-one/A-0892.1.tsv",
+  "submissionSha256": "5a95fb11edd682b64dedc6ca99fa398ecca2f1cb806ecf3f654e53840a025d86",
+  "agent": "native-one",
+  "model": "gpt-6.2-sol",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "811032dc9d86231215519d52c4e3f2c60dbee634e7d81d24f5e44b256add8e98",
+  "reviewer": "native_two (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T23:24:55+00:00",
+  "sampleKeys": [
+    "A-0892.02",
+    "A-0892.26"
+  ],
+  "disposition": "A-0892.26 separates bào force, suddenness and oppression from drying by sun under pù. A-0892.02 supports the muddled-spelling variant family.",
+  "status": "accept"
+}

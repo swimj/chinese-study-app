@@ -1,0 +1,25 @@
+{
+  "phase": "catalog",
+  "band": "A",
+  "shard": "A-0553",
+  "attempt": 1,
+  "schema": "journal-catalog-draft-v1",
+  "promptSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "guidelineSha256": "7fd863f47e1d3ad896829051065d04e23af8ab58f7c720375c7fc03bdcddebba",
+  "inputSha256": "dfd0d555e2122d8f16063c79bb68a5e87fe312d4dad53425a9a02f0aa28b6ec6",
+  "submission": "shards/catalog/v1/submissions/sonnet55-09/A-0553.1.tsv",
+  "submissionSha256": "050f11580fb75b47bd9da1e40f7a5ada46a217f4a74ec4cf834b4e9b2bba0f7d",
+  "agent": "sonnet55-09",
+  "model": "claude-sonnet-5-5",
+  "reasoning": "medium",
+  "snapshot": null,
+  "outputSha256": "ef778ed073dc8d28b5b874a3f07b660fcd7b1555f867fe934aea00bcc709a268",
+  "reviewer": "peer_east (gpt-6.2-sol)",
+  "reviewedAt": "2026-12-01T22:29:02+00:00",
+  "sampleKeys": [
+    "A-0553.05",
+    "A-0553.27"
+  ],
+  "disposition": "A-0553.27 example: the sentence asserts 聯國 is a common abbreviation even while calling it nonstandard, which supplies shaky evidence for ordinary 縮寫. Use an unambiguous actual abbreviation, such as 她把中國科學院縮寫為中科院. The noun example and A-0553.05 are sound.",
+  "status": "reject"
+}
