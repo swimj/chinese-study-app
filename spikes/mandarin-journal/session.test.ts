@@ -346,6 +346,35 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
   }
 });
 
+test('revealed practice answer supplies the target reading, a catalog fallback, or no cue', async () => {
+  const box = sandbox();
+  await buildFixture(box.path);
+  const catalog = new Map([['分心', 'unexpected fallback'], ['回家', 'huíjiā']]);
+  try {
+    for (const [form, pinyin] of [['分心', 'fēn xīn'], ['回家', 'huíjiā'], ['未收录词', undefined]] as const) {
+      body(box.path, s => {
+        // Revisit the fixture's unanswered opener with a different expected expression.
+        Object.assign(s.practice, { result: null });
+        Object.assign(s.practice.cards[0], { kind: 'recall', answer: form, choices: [], targets: [form], savedWordId: undefined });
+      });
+      const j = openJournal(box.path, demo, undefined, undefined, () => word => catalog.get(word));
+      try {
+        const card = j.get().practice.card!;
+        assert.equal(card.answerReading, undefined);
+        const id = randomUUID();
+        const state = await j.act({ type: 'reveal', id, cardId: card.id });
+        const reading = state.practice.card?.answerReading;
+        if (pinyin) {
+          assert.equal(reading?.form, form);
+          assert.equal(reading?.pinyin.replaceAll(' ', ''), pinyin.replaceAll(' ', ''));
+        } else assert.equal(reading, undefined);
+        assert.deepEqual(state.attempts.find(a => a.id === id)?.card.answerReading, reading);
+        await settle(j);
+      } finally { j.close(); }
+    }
+  } finally { box.done(); }
+});
+
 for (const choice of ['remembered', 'refreshed'] as const) {
   test(`fixture refresh: ${choice} records help, then the later recall supplies the evidence`, async () => {
     const box = sandbox();
@@ -362,6 +391,7 @@ for (const choice of ['remembered', 'refreshed'] as const) {
       assert.equal(opening.kind, 'refresh');
       assert.match(opening.prompt, /分心/);
       assert.equal(opening.refresher, undefined);
+      assert.equal(opening.answerReading, undefined);
       await assert.rejects(j.act({ id: randomUUID(), type: 'next', cardId: opening.id }), /Choose how much help/);
       const at = new Date();
       const before = j.priority(at).find(r => r.target.form === '分心');
@@ -381,6 +411,8 @@ for (const choice of ['remembered', 'refreshed'] as const) {
       if (choice === 'refreshed') {
         const note = j.get().practice.card!.refresher!;
         assert.match(note.note, /^分心/);
+        assert.doesNotMatch(note.note, /fēn/i);
+        assert.deepEqual(j.get().practice.card!.answerReading, { form: '分心', pinyin: 'fēnxīn' });
         assert.match(note.callback, /在图书馆.*get distracted/);
         await assert.rejects(j.act({ ...action, id: randomUUID() }), /not waiting/);
         await j.act({ id: randomUUID(), type: 'next', cardId: opening.id });
@@ -397,10 +429,14 @@ for (const choice of ['remembered', 'refreshed'] as const) {
       assert.equal(recall.kind, 'recall');
       assert.doesNotMatch(recall.prompt, /分心/);
       assert.notEqual(recall.prompt, opening.prompt);
+      assert.equal(recall.answerReading, undefined);
       const id = randomUUID();
       const correct = choice === 'remembered';
       const state = await j.act({ id, type: 'answer', cardId: recall.id, answer: correct ? '分心' : '不知道' });
       assert.equal(state.practice.result?.correct, correct);
+      assert.equal(state.practice.card?.answerReading?.form, '分心');
+      assert.match(state.practice.card!.answerReading!.pinyin, /^fēn\s*xīn$/u);
+      assert.deepEqual(state.attempts.find(a => a.id === id)?.card.answerReading, state.practice.card?.answerReading);
       const event = eventById(db, id)!;
       assert.deepEqual([event.kind, event.ref, event.context.followUpTo, event.targets, event.context.correct],
         ['answer', recall.id, opening.id, ['分心'], correct]);

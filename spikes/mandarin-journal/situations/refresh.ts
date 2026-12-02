@@ -29,6 +29,15 @@ The saved form is already the answer. In accepted list other written forms of th
 
 const compactReading = (text: string) => text.normalize('NFC').toLowerCase().replace(/[\s’'-]/gu, '');
 
+/** The note carries the encounter-specific reading, including on stored refresh cards. */
+export function refreshNote(form: string, note: string) {
+  const text = note.trim();
+  if (!text.startsWith(form)) return;
+  const reading = text.slice(form.length).match(/^\s*[（(]([\p{Script=Latin}\p{M}\d\s’'-]+)[）)](\s*[,，:：·—–-]?\s*\S.*)$/u);
+  if (reading && /\p{Script=Latin}/u.test(reading[1]) && /[a-z]/iu.test(reading[2]))
+    return { pinyin: reading[1].trim(), note: form + reading[2] };
+}
+
 function givesReading(prompt: string, reading: string, form: string) {
   const compact = compactReading(reading);
   const spellings = [compact];
@@ -74,15 +83,15 @@ export const refresh: Situation<typeof schema, { refresh: RefreshPair }> = {
     if (!usesForm(sentence, form) || !/\p{Script=Han}/u.test(sentence.replace(form, ''))
         || /[\r\n]/u.test(sentence) || sentence.split(/[。！？!?]+/u).filter(part => /\p{L}/u.test(part)).length > 1)
       throw new Error('A refresh needs one Mandarin sentence using its expression');
-    const reading = note.trim().slice(form.length).match(/^\s*[（(]([\p{Script=Latin}\p{M}\d\s’'-]+)[）)]\s*[,，:：·—–-]?\s*(\S.*)$/u);
-    if (!note.trim().startsWith(form) || note.length > 240 || /[\r\n]/u.test(note.trim()) || !reading || !/\p{Script=Latin}/u.test(reading[1]) || !/[a-z]/iu.test(reading[2]))
+    const reading = refreshNote(form, note);
+    if (note.length > 240 || /[\r\n]/u.test(note.trim()) || !reading)
       throw new Error('A refresh needs a brief note beginning with the expression, its reading and meaning');
     // When the journal supplies one tone-marked reading it identifies the intended use (e.g. háng vs xíng).
-    if (target.pinyin && /\p{M}/u.test(target.pinyin.normalize('NFD')) && /^[\p{Script=Latin}\p{M}\s’'-]+$/u.test(target.pinyin) && compactReading(target.pinyin) !== compactReading(reading[1]))
+    if (target.pinyin && /\p{M}/u.test(target.pinyin.normalize('NFD')) && /^[\p{Script=Latin}\p{M}\s’'-]+$/u.test(target.pinyin) && compactReading(target.pinyin) !== compactReading(reading.pinyin))
       throw new Error('A refresh must preserve the saved reading');
     const cueError = recallCueError(form, recall);
     if (cueError) throw new Error(cueError);
-    if (givesReading(recall.prompt, reading[1], form))
+    if (givesReading(recall.prompt, reading.pinyin, form))
       throw new Error('A refresh recall cue gives away its answer');
     if (repeatsRefreshMaterial(target, result.refresh)) throw new Error('A refresh needs fresh situations for both moments');
     return { refresh: result.refresh };
