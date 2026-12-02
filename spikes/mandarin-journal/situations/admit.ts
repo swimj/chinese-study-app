@@ -21,7 +21,7 @@ const schema = z.object({
 export const admit: Situation<typeof schema, AdmissionDecision[]> = {
   standalone: true,
   tools: [],
-  instructions: `Decide which expressions are worth an intermediate-to-advanced adult Mandarin learner's practice time. Every form stays in their scrapbook. Admitting one means teaching it on a lesson card and asking the learner to produce it from memory over the following days. Give one decision per form for the sense they encountered.
+  instructions: `Decide which expressions are worth an intermediate-to-advanced adult Mandarin learner's practice time. Admitting one means teaching it on a lesson card and asking the learner to produce it from memory over the following days. Give one decision per form for the sense they encountered.
 
 Read sent, context and replies together to understand why the learner brought it in. A question and all its clarifications are one encounter. The tutor's explanation, gloss and prepared example help identify the sense. Saving that explanation automatically adds no evidence. explicit=true means the learner deliberately asked to keep or learn it. A null flag is an older save whose intent was not recorded. Use the original wording when available. Weigh that interest alongside the situations in which they might actually say or write it.
 
@@ -29,7 +29,9 @@ Would this expression help them do something they are likely to need or want to 
 
 Each form's encounters summarizes other evidence available in the record. Another intake or a selected reading passage can suggest repeated exposure. Compare otherIntakeContext, when available, with the present source before treating it as a different situation. Read the learnerChat quotation to see whether they used this particular word and sense, mentioned it, or used a compound that happens to contain the same characters. productionNeed quotes words from their own conversation that a reflection identified as a reach for this form. That strengthens the case even if they used English to fill the gap. A repeated question about the same quotation still shows curiosity about one situation. Missing evidence leaves room to admit a clearly transferable expression on its own merits.
 
-When the case for productive practice is uncertain, keep the piece quiet. Give one short internal reason naming the decisive evidence, for example "A useful way to keep a colleague informed" or "They saved a pun from one post to remember the joke." Nothing you write is shown to the learner.`,
+For origin=lookup the learner looked up the expression while reading. Their gesture shows they needed its meaning in that moment. Each entry in encounters.lookups describes one group of answers with its count of distinct lookups, readingCount, dates, and a sentence from the latest encounter. Compare the gloss and sentence to the sense under review before counting that group as support. Another reading can show a wider use for the expression. Repeated taps in one passage may simply mean it was hard to recognize. Weigh that evidence against a concrete reason they might produce it. For a lookup candidate, mention the reading evidence in your reason.
+
+When the case for productive practice is uncertain, leave the expression for recognition. Give one short internal reason naming the decisive evidence, for example "A useful way to keep a colleague informed" or "They saved a pun from one post to remember the joke." Nothing you write is shown to the learner.`,
   schema,
   buildInput: (input) => ({ ...input.admission }),
   validate(result, input) {
@@ -52,7 +54,17 @@ When the case for productive practice is uncertain, keep the piece quiet. Give o
 export function demoAdmission(input: TurnContext, teachable: (form: string) => boolean): AdmissionDecision[] {
   const request = input.admission;
   if (!request) throw new Error('Missing admission request');
-  return request.forms.map(({ form }) => {
+  return request.forms.map(({ form, encounters }) => {
+    if (request.origin === 'lookup') {
+      const evidence = encounters.lookups?.[0];
+      if (!evidence) throw new Error('Missing reading encounter');
+      const readings = evidence.readingCount === 1 ? 'one reading' : evidence.readingCount + ' readings';
+      const met = 'Looked up ' + evidence.count + ' times in ' + readings;
+      if (form === '散场') return { form, admit: true, reason: met + ' and useful for saying when a film or gathering lets out.' };
+      if (form === '氍毹') return { form, admit: false, reason: met + ' to understand a specialized stage carpet.' };
+      const admit = teachable(form) && form !== '屠龙之技';
+      return { form, admit, reason: met + (admit ? ' and useful in everyday speech.' : ' and best kept for recognition.') };
+    }
     if (form === '屠龙之技') return { form, admit: false, reason: 'A literary allusion saved out of curiosity.' };
     return teachable(form)
       ? { form, admit: true, reason: 'An everyday word the demo can teach.' }

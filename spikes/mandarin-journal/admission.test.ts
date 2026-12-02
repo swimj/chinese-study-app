@@ -50,7 +50,7 @@ test('a word asked about is explained first and goes through the admission judgm
     assert.match(reply, /^值得 \(zhíde\): Be worth doing/, 'the explanation comes first');
     assert.match(reply, /\n\nI’ll also bring 值得 into practice\.$/, 'one line on practice, last, because it was admitted');
     const [judgment] = judgmentsIn(box.path);
-    assert.equal(judgment.source, 'demo/admit-v2');
+    assert.equal(judgment.source, 'demo/admit-v3');
     assert.equal(judgment.eventId, ask.id);
     const body = judgment.body as AdmissionBody;
     assert.deepEqual(body.decisions.map((d) => [d.form, d.admit]), [['值得', true]]);
@@ -122,7 +122,7 @@ test('Home, clarification and tutor saves weigh deliberate interest on the encou
     const stash = { id: randomUUID(), type: 'tutor' as const, message: 'save 透透气', surface: 'home', source: '' };
     await j.act(stash);
     await settle(j);
-    const explicit = judgmentsIn(box.path).filter(x => x.source === 'demo/admit-v2');
+    const explicit = judgmentsIn(box.path).filter(x => x.source === 'demo/admit-v3');
     const bodies = explicit.map(x => x.body as AdmissionBody);
     assert.ok(bodies.every(b => b.explicit && b.request?.explicit));
     assert.deepEqual(explicit.map((x, i) => [x.eventId, bodies[i].decisions.map(d => [d.form, d.admit])]), [
@@ -197,7 +197,7 @@ test('a reused save reads other encounters and keeps one scrapbook piece', async
   const result = await j.act(again);
   assert.equal(result.wordIntakes.at(-1)?.status, 'ready');
   assert.equal(result.saved.filter(s => s.title === '值得').length, 1);
-  const requests = judgmentsIn(box.path).filter(j => j.source === 'demo/admit-v2').map(j => (j.body as AdmissionBody).request!);
+  const requests = judgmentsIn(box.path).filter(j => j.source === 'demo/admit-v3').map(j => (j.body as AdmissionBody).request!);
   assert.equal(requests[0].explicit, false);
   assert.deepEqual(requests[0].forms[0].encounters, { otherIntake: false, selectedInReading: false });
   assert.equal(requests[1].explicit, true);
@@ -270,7 +270,7 @@ test('a new judgment can read a selection and a separately noticed reach in the 
   await settle(j);
   await j.act(capture('save 分心'));
   await settle(j);
-  const forms = judgmentsIn(box.path).filter(j => j.source === 'demo/admit-v2')
+  const forms = judgmentsIn(box.path).filter(j => j.source === 'demo/admit-v3')
     .flatMap(j => (j.body as AdmissionBody).request!.forms);
   assert.equal(forms.find(w => w.form === '报刊亭')?.encounters?.selectedInReading, true);
   assert.match(forms.find(w => w.form === '分心')?.encounters?.productionNeed ?? '', /get distracted/i);

@@ -1,11 +1,12 @@
 // Whether a scrapbook word earns practice is derived from the append-only record.
 import type { DatabaseSync } from 'node:sqlite';
+import type { LookupEncounter } from './lookup-encounters.ts';
 import type { Notice } from './situations/notice.ts';
 import { meta, type JudgmentRecord, type RecordedEvent, type Target } from './record.ts';
 
 /** Historical unconditional saves, retained until the encounter is rejudged. */
 export const EXPLICIT_SOURCE = 'rule:admit-v1';
-export const ADMIT_PROMPT = 'admit-v2';
+export const ADMIT_PROMPT = 'admit-v3';
 export const admissionSource = (mode: 'live' | 'demo') =>
   (mode === 'live' ? 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol') : 'demo') + '/' + ADMIT_PROMPT;
 export const isAdmission = (source: string) => /[:/]admit-v\d+$/.test(source);
@@ -13,6 +14,8 @@ export const isAdmission = (source: string) => /[:/]admit-v\d+$/.test(source);
 export type AdmissionDecision = { form: string; admit: boolean; reason: string };
 export type AdmissionInput = {
   forms: { form: string; pinyin: string; gloss: string; example: string }[];
+  /** Present for a candidate derived from Read rather than a word intake. */
+  origin?: 'lookup';
   sent: string;
   context?: string;
   replies: string[];
@@ -22,6 +25,7 @@ export type AdmissionInput = {
 };
 
 type EncounterEvidence = {
+  lookups?: LookupEncounter[];
   otherIntake: boolean;
   otherIntakeContext?: string;
   selectedInReading: boolean;
@@ -95,6 +99,7 @@ export function admitted(judgments: JudgmentRecord[], legacyTargets: Target[]): 
  * explanations, practice responses nor legacy review anchors are new encounters. */
 export function withEncounterEvidence(
   input: AdmissionInput, events: RecordedEvent[], judgments: JudgmentRecord[], excludeIds: string[],
+  lookups: LookupEncounter[] = [],
 ): AdmissionRequest {
   const excluded = new Set(excludeIds);
   const others = events.filter(e => !excluded.has(e.id) && !e.id.startsWith('legacy-admission-'));
@@ -128,6 +133,8 @@ export function withEncounterEvidence(
         && !samePassage(e.text));
       const encounters: EncounterEvidence = { otherIntake: !!other, selectedInReading };
       if (typeof priorContext === 'string' && priorContext) encounters.otherIntakeContext = priorContext.slice(0, 300);
+      const reading = lookups.filter(entry => entry.form === form);
+      if (reading.length) encounters.lookups = reading;
       const reach = reaches.get(form);
       if (reach) encounters.productionNeed = reach;
       if (chat) {

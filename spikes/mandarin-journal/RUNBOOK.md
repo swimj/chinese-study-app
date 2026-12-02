@@ -94,7 +94,7 @@ loopback only.
   the fixture by replaying a short week through the offline tutor, so the
   fixture always matches the branch's code. That week is two conversations with
   reflections, a queued practice request, five words (including 屠龙之技 for a
-  reminder), reading progress with margin notes, practice in progress, and two offline pictures (报刊亭 placed,
+  reminder), reading progress with margin notes, five lookups (散场, 氍毹 and 樟木箱), practice in progress, and two offline pictures (报刊亭 placed,
   鸟食 latent). `npm run journal:fixture` rebuilds it
   after it has been changed or after the journal shape changes.
 - **Against real data:** `npm run journal:copy-live` makes a consistent copy
@@ -114,14 +114,18 @@ loopback only.
 ## Rejudge saved words
 
 From the journal directory, preview how the current tutor judges deliberate
-saves and words saved before admission existed. The default journal is the
-checkout’s fixture. For a snapshot of real saves, use the copy workflow above.
+saves, older words, asks with reading evidence, and up to three eligible
+lookup candidates. The default journal is the checkout’s fixture. For a
+snapshot of real saves, use the copy workflow above. A review reads the
+selected database’s sibling `.lookups/` directory if present. The standard
+SQLite copy alone contains the saved words and earlier judgments.
 
 ```sh
 npm run journal:rejudge -- --copy
 ```
 
-The report lists forms that would lose or gain admission and gives the reasons.
+The report lists forms that would lose or gain admission. For each lookup
+candidate it prints the encounter counts, decision and reason.
 It can quote private journal material. Each run makes fresh model calls using
 the same environment files as `start:copy`. For a scripted fixture run, use
 `npm run journal:rejudge -- --demo`.

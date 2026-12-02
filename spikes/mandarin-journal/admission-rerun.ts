@@ -1,4 +1,4 @@
-// Revisit the journal's earlier rule and legacy admissions with the current judge.
+// Revisit earlier admissions and reading encounters with the current judge.
 import { createHash, randomUUID } from 'node:crypto';
 import { existsSync, realpathSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -10,6 +10,10 @@ import {
   type AdmissionBody, type AdmissionInput,
 } from './admission.ts';
 import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
+import {
+  admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
+} from './lookup-admission.ts';
+import { lookupEncounters } from './lookup-encounters.ts';
 import { demoTutor } from './practice.ts';
 import {
   addJudgment, appendEvent, events, hasRecord, judgments, meta, targets,
@@ -29,7 +33,7 @@ type Candidate = {
 };
 type Planned = { candidate: Candidate; judgment: JudgmentRecord & { body: AdmissionBody } };
 
-function readBasis(db: DatabaseSync) {
+function readBasis(db: DatabaseSync, path: string) {
   if (!hasRecord(db))
     throw new Error('This journal predates the event record. Open a disposable copy with the current journal before rejudging it.');
   const row = db.prepare('SELECT revision FROM journal WHERE id=1').get();
@@ -38,6 +42,7 @@ function readBasis(db: DatabaseSync) {
   const basis = {
     revision: row.revision, eventList: events(db), judgmentList: judgments(db), targetList,
     admitFrom: meta(db, 'admit_from'), legacyTargets: legacySaves(db, targetList),
+    lookups: lookupEncounters(path), reviews: lookupReviews(db),
   };
   const fingerprint = createHash('sha256').update(JSON.stringify(basis)).digest('hex');
   return { ...basis, fingerprint };
@@ -47,7 +52,7 @@ function readSnapshot(path: string) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     db.exec('BEGIN');
-    return { ...readBasis(db), history: readAdmissionHistory(db) };
+    return { ...readBasis(db, path), history: readAdmissionHistory(db) };
   } finally {
     db.close();
   }
@@ -139,15 +144,29 @@ function candidates(snapshot: ReturnType<typeof readSnapshot>): Candidate[] {
     });
   }
   const legacyIds = new Set(legacyTargets.map(legacyAdmissionEvent));
-  const deliberate = new Set<string>();
+  const lookupForms = new Set(snapshot.lookups.map(({ form }) => form));
+  const reviewedEvents = new Set<string>();
+  // Revisit an ask whose previous decision used reading evidence even if the
+  // learner has since flagged all of that evidence.
+  const previouslyUsedLookups = new Set<string>();
+  for (const j of judgmentList) {
+    if (!isAdmission(j.source)) continue;
+    const body = j.body as AdmissionBody;
+    if (body.failed) continue;
+    if (body.request?.forms.some(w => w.encounters?.lookups?.length)) previouslyUsedLookups.add(j.eventId);
+    else previouslyUsedLookups.delete(j.eventId);
+  }
   for (const entry of judgmentList) {
-    if (!isAdmission(entry.source) || ruledForms.has(entry.eventId) || legacyIds.has(entry.eventId) || deliberate.has(entry.eventId)) continue;
+    if (!isAdmission(entry.source) || ruledForms.has(entry.eventId) || legacyIds.has(entry.eventId) || reviewedEvents.has(entry.eventId)) continue;
     const request = (entry.body as AdmissionBody).request;
-    if (request?.explicit !== true) continue;
+    if (!request || !(request.explicit === true || previouslyUsedLookups.has(entry.eventId) ||
+        request.forms.some(w => lookupForms.has(w.form)))) continue;
     // Keep the first stored request for the action. The evidence from other
     // encounters is rebuilt as of this review, including for failed judgments.
-    deliberate.add(entry.eventId);
-    out.push({ eventId: entry.eventId, excludeIds: [entry.eventId], input: { ...request, explicit: true } });
+    reviewedEvents.add(entry.eventId);
+    // v1 judged bare asks and recorded deliberate saves separately by rule.
+    const explicit = request.explicit === undefined ? false : request.explicit;
+    out.push({ eventId: entry.eventId, excludeIds: [entry.eventId], input: { ...request, explicit } });
   }
   for (const target of legacyTargets) {
     const eventId = legacyAdmissionEvent(target);
@@ -170,18 +189,20 @@ function candidates(snapshot: ReturnType<typeof readSnapshot>): Candidate[] {
 }
 
 function appendPlan(
-  path: string, fingerprint: string, plan: Planned[],
+  path: string, fingerprint: string, plan: Planned[], lookupPlan: LookupReview[],
 ) {
   const db = new DatabaseSync(path);
   try {
     db.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
     try {
-      if (readBasis(db).fingerprint !== fingerprint)
+      if (readBasis(db, path).fingerprint !== fingerprint)
         throw new Error('The journal changed during review. Rerun the command against the current journal.');
       for (const { candidate, judgment } of plan) {
         if (candidate.legacyEvent) appendEvent(db, candidate.legacyEvent);
         addJudgment(db, judgment);
       }
+      for (const review of lookupPlan)
+        storeLookupReview(db, review.encounter, review.source, review.body, review.at);
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
@@ -198,24 +219,36 @@ export async function rejudgeAdmissions(path: string, {
   verifyPath(path, live);
   const database = realpathSync(path);
   const snapshot = readSnapshot(database);
-  const { eventList, judgmentList, legacyTargets, fingerprint } = snapshot;
-  const queue = candidates(snapshot);
-  const before = admitted(judgmentList, legacyTargets);
+  const { eventList, judgmentList, legacyTargets, fingerprint, lookups, reviews } = snapshot;
+  const source = admissionSource(backend.mode);
+  const before = admittedWithLookups(admitted(judgmentList, legacyTargets), lookupOutcomes(lookups, reviews));
   const plan: Planned[] = [];
-  for (const candidate of queue) {
-    const request = withEncounterEvidence(candidate.input, eventList, judgmentList, candidate.excludeIds);
+  for (const candidate of candidates(snapshot)) {
+    const request = withEncounterEvidence(candidate.input, eventList, judgmentList, candidate.excludeIds, lookups);
     const body = await judgeAdmission(request, backend);
     const previousAt = judgmentList.findLast((entry) => entry.eventId === candidate.eventId)?.at;
     const at = new Date(Math.max(Date.now(), previousAt ? Date.parse(previousAt) + 1 : 0)).toISOString();
-    const judgment = { id: randomUUID(), eventId: candidate.eventId, at, source: admissionSource(backend.mode), body };
+    const judgment = { id: randomUUID(), eventId: candidate.eventId, at, source, body };
     plan.push({ candidate, judgment });
   }
-  const after = admitted([...judgmentList, ...plan.map(({ judgment }) => judgment)], legacyTargets);
+  const lookupPlan: LookupReview[] = [];
+  for (const encounter of lookupCandidates(lookups, reviews, source, true)) {
+    const body = await judgeAdmission(lookupRequest(encounter, eventList, judgmentList), backend);
+    lookupPlan.push({ encounter, source, body, at: new Date().toISOString() });
+  }
+  const afterEvents = admitted([...judgmentList, ...plan.map(({ judgment }) => judgment)], legacyTargets);
+  const after = admittedWithLookups(afterEvents, lookupOutcomes(lookups, [...reviews, ...lookupPlan]));
   const rejected = new Map<string, Set<string>>();
   const failures = [];
-  for (const { candidate, judgment: { body } } of plan) {
+  const results = [
+    ...plan.map(({ candidate, judgment }) => ({
+      eventId: candidate.eventId, forms: candidate.input.forms.map(w => w.form), body: judgment.body,
+    })),
+    ...lookupPlan.map(({ encounter, body }) => ({ eventId: null, forms: [encounter.form], body })),
+  ];
+  for (const { eventId, forms, body } of results) {
     if (body.failed) {
-      failures.push({ eventId: candidate.eventId, forms: candidate.input.forms.map(({ form }) => form), reason: body.failed });
+      failures.push({ eventId, forms, reason: body.failed });
       continue;
     }
     for (const decision of body.decisions) {
@@ -229,8 +262,11 @@ export async function rejudgeAdmissions(path: string, {
     form, reasons: [...(rejected.get(form) ?? [])],
   }));
   const gained = [...after].filter(([form]) => !before.has(form)).map(([form, reason]) => ({ form, reason }));
-  if (apply && plan.length) appendPlan(database, fingerprint, plan);
-  return { reviewed: plan.length, written: apply ? plan.length : 0, gained, removed, failures };
+  const lookupDecisions = lookupPlan.flatMap(({ encounter, body }) => body.decisions.map(decision => ({
+    ...decision, acceptedSenseId: encounter.acceptedSenseId, lookupCount: encounter.count, readingCount: encounter.readingCount,
+  })));
+  if (apply && results.length) appendPlan(database, fingerprint, plan, lookupPlan);
+  return { reviewed: results.length, written: apply ? results.length : 0, gained, removed, failures, lookupDecisions };
 }
 
 const usage = 'Usage: npm run journal:rejudge -- [--copy | --live] [--apply] [--demo]';
@@ -274,8 +310,13 @@ async function main() {
   for (const { form, reasons } of result.removed) console.log(`  ${form} — ${reasons.join(' / ')}`);
   console.log(`Gaining admission · ${result.gained.length}`);
   for (const { form, reason } of result.gained) console.log(`  ${form} — ${reason}`);
+  if (result.lookupDecisions.length) console.log(`Reading lookup decisions · ${result.lookupDecisions.length}`);
+  for (const { form, acceptedSenseId, lookupCount, readingCount, admit, reason } of result.lookupDecisions) {
+    const label = acceptedSenseId ? `${form} (${acceptedSenseId})` : form;
+    console.log(`  ${label} · ${lookupCount} lookups in ${readingCount} ${readingCount === 1 ? 'reading' : 'readings'} · ${admit ? 'teach' : 'recognition'} — ${reason}`);
+  }
   for (const { eventId, forms, reason } of result.failures)
-    console.error(`Review failed for ${forms.join('、')} (${eventId}) — ${reason}`);
+    console.error(`Review failed for ${forms.join('、')} (${eventId ?? 'reading lookup'}) — ${reason}`);
   if (result.failures.length) process.exitCode = 1;
 }
 
