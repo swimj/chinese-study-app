@@ -455,6 +455,7 @@ for (const scenario of [
       assert.equal(state.recallPaused, true);
       assert.deepEqual(state.practice.card, practice.card);
       assert.equal(state.practice.result, null);
+      assert.deepEqual(state.practice.skipItems, [], 'a paused submission has no retry');
       assert.equal(state.attempts.length, 0);
       assert.equal((await j.act(action)).recallPaused, true, 'retrying a lost response preserves the pause');
       assert.equal(changes(), before, 'no journal, receipt, activity or learning-record write');
@@ -463,6 +464,7 @@ for (const scenario of [
     }
     assert.equal(state.recallPaused, undefined);
     assert.equal(state.practice.result?.correct, scenario.correct);
+    assert.deepEqual(state.practice.skipItems.map(item => item.form), scenario.correct ? [] : ['锤']);
     assert.equal(state.attempts.length, 1);
     assert.deepEqual(events(db).filter(e => e.kind === 'answer').map(e => e.text), [scenario.final]);
     assert.deepEqual(calls, scenario.correct ? [] : ['miss'], 'ordinary miss feedback still runs');

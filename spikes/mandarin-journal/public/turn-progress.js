@@ -70,6 +70,12 @@ export function createTurnProgress({ get, retryPending }) {
       case 'practice':
         show(practice, { label: 'Preparing practice…' }, pending);
         return;
+      case 'skipForToday':
+        if (onCard) {
+          show(exercise || practice, { label: 'Skipping for today…' }, pending);
+          return;
+        }
+        break;
       case 'next':
         if (onCard) {
           const label = state.practice.session?.last ? 'Finishing the session…' : 'Getting the next exercise…';

@@ -12,7 +12,7 @@ import { learningDay } from './day.ts';
  * taught and the graduation policy assigned then. flag: the learner marked the
  * exercise answered in event `ref` as bad, so it counts for nothing.
  */
-export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag';
+export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag' | 'skip';
 /**
  * Events the judgment reads: language the tutor has already responded to. Chat
  * lines are read through their reflection, which carries the learner's lines
@@ -89,6 +89,7 @@ export function createRecordTables(db: DatabaseSync) {
       body_json TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS judgments_event ON judgments(event_id, source);
+    CREATE INDEX IF NOT EXISTS events_skip_at ON events(at) WHERE kind='skip';
     CREATE TABLE IF NOT EXISTS targets(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
       form TEXT NOT NULL UNIQUE,
@@ -135,6 +136,23 @@ function eventFrom(row: Record<string, unknown>): RecordedEvent {
 export function eventById(db: DatabaseSync, id: string): RecordedEvent | undefined {
   const row = db.prepare('SELECT * FROM events WHERE id=?').get(id);
   return row ? eventFrom(row) : undefined;
+}
+
+/** The same UTC instants are interpreted in the learner's current time zone, including across DST. */
+export function skippedPracticeForms(db: DatabaseSync, now: Date, zone: string): Set<string> {
+  const today = learningDay(now, zone);
+  const forms = new Set<string>();
+  for (const row of db.prepare("SELECT * FROM events WHERE kind='skip' AND at >= ?")
+    .all(new Date(now.getTime() - 2 * 86_400_000).toISOString())) {
+    const event = eventFrom(row);
+    if (event.at && learningDay(event.at, zone) === today) {
+      for (const form of event.targets) forms.add(form);
+      if (Array.isArray(event.context.forms)) {
+        for (const form of event.context.forms) if (typeof form === 'string') forms.add(form);
+      }
+    }
+  }
+  return forms;
 }
 
 export function recentRefreshSentences(db: DatabaseSync, form: string): string[] {

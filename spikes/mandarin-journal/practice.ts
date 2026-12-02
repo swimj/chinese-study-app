@@ -14,6 +14,8 @@ export type Card = {
   prompt: string;
   choices: string[];
   answer: string;
+  /** Expression illustrated by a catalogue choice whose answer is a gloss or caption. */
+  expression?: string;
   accepted?: string[];
   explanation: string;
   source: string;
@@ -32,6 +34,7 @@ export const catalogue: Card[] = [
   },
   {
     id: 'step-out',
+    expression: '透透气',
     kind: 'choice',
     source: 'Reading · 散场以后',
     prompt: '“我想出去透透气。” What does the speaker want to do?',
@@ -41,6 +44,7 @@ export const catalogue: Card[] = [
   },
   {
     id: 'san-chang',
+    expression: '散场',
     kind: 'choice',
     source: 'New word · 散场',
     prompt:
@@ -72,6 +76,7 @@ export const catalogue: Card[] = [
   },
   {
     id: 'fen-xin',
+    expression: '分心',
     kind: 'choice',
     source: 'New word · 分心',
     prompt:

@@ -40,7 +40,7 @@ export interface TurnContext {
     active: { title: string; prompt: string }[];
   };
   previousPrompts?: string[];
-  /** Feedback can reserve one recall when the session has a free slot. */
+  /** The current practice session can reinforce an expression from this feedback. */
   callbackAvailable?: boolean;
   /** Practice generation: the exercise forms this card may take, chosen by its purpose. */
   exerciseForms?: ('choice' | 'open' | 'recall')[];
