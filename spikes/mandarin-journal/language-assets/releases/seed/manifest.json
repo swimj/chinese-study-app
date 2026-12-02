@@ -1,0 +1,11 @@
+{
+  "releaseId": "seed",
+  "format": "reader-catalog-array-v1",
+  "catalog": "catalog.json",
+  "source": "../lookup-experiment/sense-catalog.sample.json",
+  "bytes": 5013,
+  "sha256": "ae4fc2bd75af0b55549088f13c34e250fa4ef955e5682a2b391b4d0b43f2900f",
+  "catalogDigest": "162cc89ae27dc562d02f167dcf1e5cd76fbb3d00c78cfc5e1e77d6cf208f765f",
+  "readingIds": 9,
+  "senseIds": 14
+}

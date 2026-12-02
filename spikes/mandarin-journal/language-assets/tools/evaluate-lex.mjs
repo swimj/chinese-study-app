@@ -2,20 +2,19 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { loadDictionary, lookupLocal, withCatalogForms } from '../../reader-dictionary.ts';
+import { assetRoot, cacheRoot, journalRoot } from './paths.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const read = name => readFileSync(join(root, name),'utf8');
+const readCached = name => readFileSync(join(cacheRoot, name), 'utf8');
+const readJournal = name => readFileSync(join(journalRoot, name), 'utf8');
 const sha = data => createHash('sha256').update(data).digest('hex');
 const tsv = data => data.trimEnd().split('\n').slice(1).map(line=>line.split('\t'));
 const jsonl = data => data.trimEnd().split('\n').map(line=>JSON.parse(line));
-const pilot = '../design/segmentation-pilot/';
-const textOf = name => read(pilot+name);
+const textOf = name => readJournal('design/segmentation-pilot/' + name);
 const han = /^\p{Script=Han}$/u;
 const texts = tsv(textOf('raw.tsv'));
 const gold = tsv(textOf('segmented.txt'));
-const projection = tsv(read('sources/headwords.tsv'));
+const projection = tsv(readCached('sources/headwords.tsv'));
 const traditional = new Set(projection.map(r=>r[1]));
 const simplified = new Set(projection.map(r=>r[2]));
 const distinctive = (left,right) => new Set([...left].filter(char => !right.has(char)));
@@ -48,8 +47,8 @@ for (const [i,[source,record,...units]] of gold.entries()) {
   }
 }
 assert.equal(taps.length,3121);
-const seed = JSON.parse(read('../lookup-experiment/sense-catalog.sample.json'));
-const baseline = withCatalogForms(loadDictionary(join(root,'../lookup-experiment/reader-dictionary.sample.u8')),
+const seed = JSON.parse(readJournal('lookup-experiment/sense-catalog.sample.json'));
+const baseline = withCatalogForms(loadDictionary(join(journalRoot,'lookup-experiment/reader-dictionary.sample.u8')),
   seed.flatMap(w=>w.forms));
 function answer(dictionary,tap) {
   const {occurrence,reason} = lookupLocal(dictionary,tap.input);
@@ -73,7 +72,7 @@ function summarize(answers) {
   const groups = o => Object.fromEntries(Object.entries(o).map(([k,v])=>[k,finalize(v)]));
   return {all:finalize(all),bySource:groups(bySource),byGoldFormScript:groups(byScript)};
 }
-const pilotPassages = jsonl(read('../design/word-catalog-pilot/extension/passages.jsonl'));
+const pilotPassages = jsonl(readJournal('design/word-catalog-pilot/extension/passages.jsonl'));
 function testControls(dict) {
   const controls=[];
   const pairs = [
@@ -98,17 +97,17 @@ function testControls(dict) {
 }
 const baseAnswers = taps.map(tap => answer(baseline,tap));
 const base = summarize(baseAnswers);
-const hashes={matcher:sha(read('../reader-dictionary.ts')),scorer:sha(read('tools/evaluate-lex.mjs')),raw:sha(textOf('raw.tsv')),gold:sha(textOf('segmented.txt')),sourceDescriptions:sha(textOf('batches.json')),
-  dictionary:sha(read('../lookup-experiment/reader-dictionary.sample.u8')),seed:sha(read('../lookup-experiment/sense-catalog.sample.json'))};
+const hashes={matcher:sha(readJournal('reader-dictionary.ts')),scorer:sha(readFileSync(join(assetRoot, 'tools/evaluate-lex.mjs'))),raw:sha(textOf('raw.tsv')),gold:sha(textOf('segmented.txt')),sourceDescriptions:sha(textOf('batches.json')),
+  dictionary:sha(readJournal('lookup-experiment/reader-dictionary.sample.u8')),seed:sha(readJournal('lookup-experiment/sense-catalog.sample.json'))};
 if (process.argv[2]==='--baseline') {
   console.log(JSON.stringify({input:hashes,counts:base.all,controls:testControls(baseline)},null,2));
 } else {
   const candidateRoot='lex/candidates/';
-  const manifestText=read(candidateRoot+'manifest.json');
+  const manifestText=readCached(candidateRoot+'manifest.json');
   const manifest=JSON.parse(manifestText);
-  const sample=read(candidateRoot+'band-sample.jsonl');
+  const sample=readCached(candidateRoot+'band-sample.jsonl');
   assert.equal(sha(sample),manifest.sampleSha256);
-  const reviewText=read(candidateRoot+'band-review.json');
+  const reviewText=readCached(candidateRoot+'band-review.json');
   const dispositions=JSON.parse(reviewText);
   assert.equal(dispositions.sampleSha256,manifest.sampleSha256);
   assert.equal(dispositions.candidateManifestSha256,sha(manifestText));
@@ -120,14 +119,14 @@ if (process.argv[2]==='--baseline') {
     assert.deepEqual(verdict.forms,expected);
   }
   assert.deepEqual(dispositions.bands.map(row=>[row.band,row.status]), ['A','B','C','D','X'].map(b=>[b,'pass']));
-  const dir=join(root,'lex/evaluation');
+  const dir=join(cacheRoot,'lex/evaluation');
   mkdirSync(dir,{recursive:true});
   const cases=[], arms=[];
   let selected=null;
   const ceiling=Number(process.argv[2] || 30000);
   assert([20000,30000,40000].includes(ceiling));
   for(const cut of manifest.cuts) {
-    const raw=read(candidateRoot+cut.file);
+    const raw=readCached(candidateRoot+cut.file);
     assert.equal(sha(raw),cut.sha256);
     const forms = new Set(tsv(raw).map(row=>row[1]));
     assert.equal(forms.size,cut.actual);

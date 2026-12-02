@@ -3,9 +3,8 @@ import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
-const root=fileURLToPath(new URL('../',import.meta.url));
-const read=name=>readFileSync(join(root,name),'utf8');
+import { cacheRoot, journalRoot } from './paths.mjs';
+const read=name=>readFileSync(join(cacheRoot,name),'utf8');
 const sha=data=>createHash('sha256').update(data).digest('hex');
 const tsv=text=>text.trimEnd().split('\n').slice(1).map(line=>line.split('\t'));
 const jsonl=text=>text.length ? text.trimEnd().split('\n').map(line=>JSON.parse(line)) : [];
@@ -25,7 +24,7 @@ const cutLists=new Map(report.arms.map(arm=>{
   assert.equal(sha(data),arm.sha256);
   return [arm.cut,new Set(tsv(data).map(row=>row[1]))];
 }));
-const originals=read('../design/segmentation-pilot/raw.tsv');
+const originals=readFileSync(join(journalRoot, 'design/segmentation-pilot/raw.tsv'), 'utf8');
 assert.equal(sha(originals),report.hashes.raw);
 const passages=new Map(tsv(originals).map(([source,record,text])=>[source+'\t'+record,text]));
 const collate=(a,b)=>Buffer.compare(Buffer.from(a),Buffer.from(b));
@@ -57,5 +56,5 @@ const result=rows.map((r,i)=>{
   return {id:'E'+String(i+1).padStart(4,'0'),...r,context};
 });
 const body=result.map(r=>JSON.stringify(r)+'\n').join('');
-writeFileSync(join(root,area,'new-wrong-occurrences.jsonl'),body);
+writeFileSync(join(cacheRoot,area,'new-wrong-occurrences.jsonl'),body);
 console.log(result.length,'distinct new wrong span/gold occurrence pairs; all',evidence.length,'cut/tap errors accounted for.');

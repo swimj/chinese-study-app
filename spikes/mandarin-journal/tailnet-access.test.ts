@@ -2,13 +2,14 @@ import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
 const tailnetHost = 'journal-host.bird-tailnet.ts.net';
@@ -23,8 +24,9 @@ before(() => {
   // A disposable primary checkout exercises the real live-profile startup guard.
   cpSync(checkout, spike, {
     recursive: true,
-    filter: (path) => !['node_modules', '.env', '.local'].includes(basename(path)),
+    filter: (path) => !['node_modules', '.env', '.local', '.cache', 'language-assets'].includes(basename(path)),
   });
+  writeReleaseFixture(join(spike, 'language-assets'));
   symlinkSync(join(checkout, 'node_modules'), join(spike, 'node_modules'));
   symlinkSync(join(checkout, '../../scripts'), join(root, 'scripts'));
   execFileSync('git', ['init', '-q', '--template=', root]);
@@ -162,6 +164,8 @@ test('the live server discovers its HTTPS host and enforces the matching origin'
   const localHost = `localhost:${port}`;
   const localOrigin = `http://${localHost}`;
   assert.ok(stdout.includes(tailnetOrigin));
+  const pinned = JSON.parse(readFileSync(join(spike, 'language-assets/releases/index.json'), 'utf8'));
+  assert.ok(stdout.includes('language release ' + pinned.default + ' · SHA-256 '));
   assert.equal(await send(port, tailnetHost), 200);
   assert.equal(await send(port, tailnetHost, { origin: tailnetOrigin, write: true }), 200);
   assert.equal(await send(port, localHost), 200);

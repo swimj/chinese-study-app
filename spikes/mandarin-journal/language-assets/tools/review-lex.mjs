@@ -1,11 +1,10 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { assetRoot, buildScratch, cacheRoot } from './paths.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const submissions = fileURLToPath(new URL('../../.local/asset-build/submitted/', import.meta.url));
+const submissions = join(buildScratch, 'submitted');
 const sha = data => createHash('sha256').update(data).digest('hex');
 const [operation, filename, ...notes] = process.argv.slice(2);
 assert(['sample','accept','reject','revoke'].includes(operation) && filename, 'Usage: node review-lex.mjs sample|accept|reject|revoke 0001.worker[.r2].txt [disposition]');
@@ -13,7 +12,7 @@ assert.equal(basename(filename), filename);
 const match = /^(\d{4})\.([a-z_0-9]+)(?:\.r([2-9]|[1-9]\d+))?\.txt$/.exec(filename);
 assert(match, 'Expected NNNN.agent[.r2].txt');
 const [, id, agent, revision = '1'] = match;
-const lex = join(root, 'shards/lex');
+const lex = join(cacheRoot, 'shards/lex');
 const manifest = JSON.parse(readFileSync(join(lex, 'manifest.json')));
 const run = JSON.parse(readFileSync(join(lex, 'run.json')));
 const owners = run.lexWorkers.filter(w=>w.ranges.some(([lo,hi])=>lo<=Number(id) && Number(id)<=hi));
@@ -21,7 +20,7 @@ assert.equal(owners.length,1);
 assert.equal(owners[0].name,agent,'Submission from an unassigned author');
 const shard = manifest.shards.find(row => row.id === id);
 assert(shard);
-const prompt = readFileSync(join(root,'briefs/lex-band-v1.md'));
+const prompt = readFileSync(join(assetRoot,'briefs/lex-band-v1.md'));
 assert.equal(sha(prompt), manifest.promptSha256);
 const input = readFileSync(join(lex, 'inputs', id + '.tsv'), 'utf8');
 assert.equal(sha(input), shard.sha256);
@@ -97,7 +96,7 @@ if(operation==='revoke'){
   const receipt={schema:1,id,attempt:Number(revision),agent,authorSession:session,model:owners[0].model,reasoning:owners[0].reasoning,snapshot:null,
     inputSha256:shard.sha256,compactSha256:sha(compact),outputSha256:sha(output),forms:rows.length,
     authoredAt,guidelines:manifest.guidelines,promptSha256:manifest.promptSha256,
-    ...(Number(id)>=run.priorityFromFirstPassShard ? {priorityBrief:'a-priority-v1',priorityPromptSha256:sha(readFileSync(join(root,'briefs/a-priority-v1.md')))} : {}),
+    ...(Number(id)>=run.priorityFromFirstPassShard ? {priorityBrief:'a-priority-v1',priorityPromptSha256:sha(readFileSync(join(assetRoot,'briefs/a-priority-v1.md')))} : {}),
     reviewer:peer?.reviewer ?? 'Codex coordinator (GPT-6)',reviewedAt:peer?.reviewedAt ?? new Date().toISOString(),
     ...(peer ? {reviewerModel:peer.model,reviewerReasoning:peer.reasoning,reviewerSession:peer.session ?? peer.reviewer} : {}),sample,disposition:notes.join(' '),status:operation};
   if(operation==='reject'){

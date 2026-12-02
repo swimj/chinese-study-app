@@ -3,19 +3,17 @@ import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { existsSync, mkdirSync, readFileSync, readdirSync, writeFileSync } from 'node:fs';
 import { basename, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { assetRoot, buildScratch, cacheRoot } from './paths.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
-const scratch = join(root, '../.local/asset-build');
-const reviews = join(scratch, 'peer');
-const queue = join(scratch, 'submitted');
-const ledger = join(root, 'shards/lex');
+const reviews = join(buildScratch, 'peer');
+const queue = join(buildScratch, 'submitted');
+const ledger = join(cacheRoot, 'shards/lex');
 const [command, worker, ...args] = process.argv.slice(2);
 const reviewers = {lex_east: 'lex_west', lex_west: 'lex_east'};
 assert(Object.hasOwn(reviewers, worker));
 const sha = value => createHash('sha256').update(value).digest('hex');
 const review = (op, file, ...notes) => execFileSync(process.execPath,
-  [join(root, 'tools/review-lex.mjs'), op, file, ...notes], {encoding:'utf8', env:process.env}).trim();
+  [join(assetRoot, 'tools/review-lex.mjs'), op, file, ...notes], {encoding:'utf8', env:process.env}).trim();
 mkdirSync(reviews, {recursive:true});
 function state(file) {
   assert.equal(file, basename(file));
