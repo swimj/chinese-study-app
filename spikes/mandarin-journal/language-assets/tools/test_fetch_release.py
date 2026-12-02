@@ -93,6 +93,20 @@ class ReleaseCacheTest(unittest.TestCase):
             self.install()
         self.assertFalse((self.cache / 'v1').exists())
 
+    def test_interrupted_repair_restores_verified_install(self):
+        self.install()
+        rename = Path.rename
+
+        def interrupted(source, target):
+            if source.name == 'payload':
+                raise KeyboardInterrupt
+            return rename(source, target)
+
+        with patch.object(Path, 'rename', interrupted), self.assertRaises(KeyboardInterrupt):
+            self.install(repair=True)
+        with patch.object(fetch, 'urlopen', side_effect=AssertionError('unexpected download')):
+            self.install()
+
     def test_bad_member_or_archive_is_never_installed(self):
         self.bundle['sha256'] = '0' * 64
         with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch'):
