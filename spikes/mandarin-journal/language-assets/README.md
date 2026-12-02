@@ -24,6 +24,14 @@ Git holds a state file for each generated release and a JSONL transition map for
 
 The fetched `.cache/v1/registry/allocations.jsonl` records the first release and payload reference for every issued reading and sense ID. Future allocations start above the parent’s high-water marks and retain the full issuance history, including retired IDs. The v1 snapshot also archives the exact identity inputs named by the original compiler’s source hashes. The manifest’s `idMap` and `transitionMap` pins select the compact files used by the reader.
 
+For a regeneration based on v1, collect all new IDs needed for the child release in one JSONL request file, in canonical merge order. Each request names an entity (`word` or `sense`) and its `firstPayloadRef`. Run the allocator once for the whole release. It reads the pinned parent ledger and prints the new allocation rows. Append these to the parent ledger in the child’s staging directory.
+
+```sh
+python3 tools/release_identity.py allocate v1 v2 requests.jsonl
+```
+
+The packager compares the child catalog, cumulative ledger, counters and sparse map with the parent. Each disappearing ID needs one matching change, and every new ID must have a fresh allocation at revision 1. Use `python3 tools/release_identity.py verify <id>` to repeat that check with the parent and child releases fetched.
+
 ## Rebuild and check v1
 
 Use Python linked to SQLite **3.54.0** for the byte-for-byte rebuild. Check the version with `python3 -c 'import sqlite3; print(sqlite3.sqlite_version)'`. Run these checks from the same directory.
@@ -32,9 +40,13 @@ Use Python linked to SQLite **3.54.0** for the byte-for-byte rebuild. Check the 
 python3 tools/build_release.py verify
 python3 tools/check_release.py
 python3 tools/test_catalog_release.py
+python3 tools/test_release_identity.py
+python3 tools/test_fetch_release.py
 ```
 
 Verification replays the accepted and rejected attempts, merges the source and identity files in two shard orders, and checks all 30,000 menus. Both orders must reproduce the archived databases and the compilation fields of the manifest. The v1 entry points run the byte-pinned compiler in a temporary directory with the fetched bundle, the original registry inputs from the snapshot, and the briefs from Git. For a fresh pair of databases and the compiler's original manifest, `python3 tools/build_release.py build` writes to `.cache/build/v1/release/`.
+
+To regenerate the tracked state and sparse map for comparison, run `python3 tools/catalog_identity.py merge`. The candidate files, full ledger and catalog sources go to `.cache/build/v1/sources/`.
 
 ## Package and publish a release
 

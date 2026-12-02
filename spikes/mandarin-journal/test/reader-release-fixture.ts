@@ -129,8 +129,6 @@ export function writeReleaseFixture(root: string, { releaseId = 'v1', extraWords
       manifestSha256: fileHash(join(root, parentManifest)) },
     lexCut: { maximumLength }, counts, sources: { 'lex/forms.tsv': lexSource }, catalogSourceSha256: source,
     transitionMap: { path: mapPath, sha256: mapDigest }, idMap: { path: statePath, sha256: fileHash(join(root, statePath)) }, binaries,
-    registrySnapshot: { url: 'https://example.test/registry.zip', bytes: 1, sha256: hash('fixture snapshot'),
-      files: { [statePath]: fileHash(join(root, statePath)), [mapPath]: mapDigest } },
   }, null, 2) + '\n');
   writeFileSync(join(root, 'releases/index.json'), JSON.stringify({ default: 'v1', latest: releaseId }));
 }

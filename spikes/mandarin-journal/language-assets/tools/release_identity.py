@@ -52,9 +52,9 @@ class Registry:
                     f'Ledger disagrees with {entity} high-water mark')
 
     @classmethod
-    def from_release(cls, release, cache=None):
+    def from_manifest(cls, manifest, cache=None):
         """Load the pinned active revisions, cumulative allocations (including retired IDs), and counters."""
-        _, manifest = release_manifest(release)
+        release = manifest['releaseId']
         if release == 'seed':
             sample = ROOT / manifest['source']
             check_hash(sample, manifest['sha256'])
@@ -131,13 +131,13 @@ class Registry:
         require(old_seen == removed, 'Missing transition for a removed ID')
 
 
-def verify(release, cache=None):
-    _, manifest = release_manifest(release)
+def verify(manifest, cache=None):
     parent = manifest['parent']
-    path, _ = release_manifest(parent['releaseId'])
+    path, parent_manifest = release_manifest(parent['releaseId'])
+    require(parent['manifest'] == path.relative_to(ROOT).as_posix(), 'Inconsistent parent manifest path')
     check_hash(path, parent['manifestSha256'])
-    prior = Registry.from_release(parent['releaseId'])
-    current = Registry.from_release(release, cache)
+    prior = Registry.from_manifest(parent_manifest)
+    current = Registry.from_manifest(manifest, cache)
     pin = manifest['transitionMap']
     transition_path = ROOT / payload_name(pin['path'])
     check_hash(transition_path, pin['sha256'])
@@ -146,6 +146,7 @@ def verify(release, cache=None):
 
 def write_identity(out, parent, child, changes):
     """Stage the two small Git inputs and the cumulative snapshot after checking the catalogs."""
+    changes = list(changes)
     parent.check_child(child, changes)
     registry = out / 'registry'
     transition = ''.join(line(edge) for edge in changes).encode()
@@ -168,10 +169,12 @@ def main():
     args = parser.parse_args()
     try:
         if args.command == 'verify':
-            verify(args.release)
+            _, manifest = release_manifest(args.release)
+            verify(manifest)
             print('Verified identity transitions for', args.release)
         else:
-            parent = Registry.from_release(args.parent)
+            _, manifest = release_manifest(args.parent)
+            parent = Registry.from_manifest(manifest)
             for row in parent.allocate(args.release, jsonl(args.requests)):
                 print(line(row), end='')
     except (OSError, ValueError, KeyError) as exc:
