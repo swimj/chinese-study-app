@@ -3,6 +3,8 @@ import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { dictionaryReport } from './reader-catalog-report.ts';
+import { openReaderCatalog } from './reader-catalog.ts';
+import { openLanguageRelease } from './reader-language-release.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { buildFixture } from './fixture.ts';
 import { backupDir, copyDatabase, copyPath, fixturePath, isPrimaryCheckout, journalHome, livePath, snapshot } from './storage.ts';
@@ -18,8 +20,14 @@ async function main() {
     const db = process.env.JOURNAL_DB || paths[profile];
     if (!db) throw new Error('Unknown JOURNAL_PROFILE.');
     if (db === livePath() && !isPrimaryCheckout(checkout)) throw new Error('Read live journal evidence from the primary checkout.');
-    if (command === 'dictionary') console.log(dictionaryReport(db, args));
-    else for (const row of readerLedger(db).rows()) console.log(JSON.stringify(row));
+    if (command === 'dictionary') {
+      const release = openLanguageRelease();
+      try {
+        console.log(dictionaryReport(db, args, openReaderCatalog(db, release)));
+      } finally {
+        release.close();
+      }
+    } else for (const row of readerLedger(db).rows()) console.log(JSON.stringify(row));
     return;
   }
   if (command === 'where') {

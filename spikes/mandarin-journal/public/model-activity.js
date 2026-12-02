@@ -200,6 +200,10 @@ function startPage() {
 
   function paintLookup() {
     const latency = data.lookupLatency;
+    const { release, baseSenses, learnedSenses } = data.catalog;
+    byId('catalog-status').textContent = 'Active release ' + release.id + ' · ' +
+      count(baseSenses) + (baseSenses === 1 ? ' base sense · ' : ' base senses · ') +
+      count(learnedSenses) + (learnedSenses === 1 ? ' learned sense' : ' learned senses');
     const hasSamples = Boolean(latency?.count);
     byId('lookup-latency-empty').hidden = hasSamples;
     byId('lookup-latency-data').hidden = !hasSamples;
@@ -306,7 +310,7 @@ function startPage() {
     }
   }
 
-  function paintTrace({ action, spans, lookup }) {
+  function paintTrace({ action, spans, lookup, lookupDecisionId }) {
     const { entries, throughMs } = traceLayout(action, spans);
     const content = byId('trace-content');
     content.replaceChildren();
@@ -317,7 +321,14 @@ function startPage() {
     if (action.phase === 'foreground' && action.finishedAt) annotations.push('Server reply ' + duration(elapsed(action)));
     annotations.push(duration(throughMs) + ' through latest recorded event', count(action.callCount) + ' model calls', actionSpend(action) + ' model spend');
     content.append(node('div', annotations.join(' · ')));
-    if (lookup) content.append(node('h3', lookup.route), lookupTimings(lookup.timings));
+    if (lookup) {
+      content.append(node('h3', lookup.route), lookupTimings(lookup.timings));
+      if (lookupDecisionId) {
+        const link = node('a', 'View senses and growth receipt');
+        link.href = '/operator/dictionary?' + new URLSearchParams({ view: 'changes', q: lookupDecisionId });
+        content.append(link);
+      }
+    }
     const list = node('ol', undefined, 'trace-list');
     list.setAttribute('aria-label', 'Action timeline');
     for (const entry of entries) {

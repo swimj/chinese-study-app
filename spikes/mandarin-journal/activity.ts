@@ -212,9 +212,11 @@ export function createActivity(db: DatabaseSync) {
     trace(id: string) {
       const [action] = rows("s.kind='action' AND s.id=?", id, 's.rowid', true);
       if (!action) return null;
-      const timing = db.prepare('SELECT lookupLatency FROM activity_spans WHERE id=?').get(id)?.lookupLatency;
+      const timing = db.prepare(`SELECT lookupLatency, json_extract(lookupLatency, '$.decisionId') AS decisionId
+        FROM activity_spans WHERE id=?`).get(id)!;
       return { action, spans: rows("s.kind<>'action' AND s.actionId=?", id, 's.startedAt,s.rowid', false),
-        lookup: typeof timing === 'string' ? lookupBreakdown(timing) : null };
+        lookupDecisionId: timing.decisionId,
+        lookup: typeof timing.lookupLatency === 'string' ? lookupBreakdown(timing.lookupLatency) : null };
     },
   };
 }

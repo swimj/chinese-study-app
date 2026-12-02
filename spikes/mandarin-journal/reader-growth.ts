@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import type { GrowthChoice, GrowthReceipt, ReaderCatalogStore, ReaderSense } from './reader-catalog.ts';
+import { decisionRelease, type GrowthChoice, type GrowthReceipt, type ReaderCatalogStore, type ReaderSense } from './reader-catalog.ts';
 import type { LookupAnswer, LookupInput } from './reader-dictionary.ts';
 import { modelIds, runReaderModel } from './reader-model.ts';
 
@@ -38,7 +38,8 @@ export const judgeReaderGrowth: GrowthJudge = async (row, candidates) => {
     prompt: growthPrompt, format: { name: 'reader_catalog_growth', strict: true, schema }, maxTokens: 1536,
     message: JSON.stringify({
       before: text.slice(0, start), focus: text.slice(start, end), after: text.slice(end),
-      gesture: row.input.kind, displayedAnswer: answer, route: row.result.route, candidates,
+      gesture: row.input.kind, displayedAnswer: answer, route: row.result.route,
+      candidates: candidates.map(({ wordRev, senseRev, ...card }) => card),
     }),
     parse: value => output.parse(JSON.parse(value)).decision,
   });
@@ -65,6 +66,7 @@ export async function processReaderDecision(store: ReaderCatalogStore, row: Grow
     let choice: GrowthChoice;
     let model: string | null = null;
     let instantMatch = false;
+    let recordedSelection: { senseId: string; release?: ReaderCatalogStore['release'] } | undefined;
     if (isFlagged() || !answer) {
       choice = { kind: 'occurrence', reason: 'No eligible lookup answer.' };
     } else {
@@ -72,10 +74,14 @@ export async function processReaderDecision(store: ReaderCatalogStore, row: Grow
         throw new Error('Reader decision answer does not match its occurrence');
       }
       const selected = 'selectedSenseId' in evidence ? evidence.selectedSenseId : null;
-      const known = (row.result.route === 'catalog' || row.result.route === 'selector') &&
-        candidates.find(sense => sense.senseId === selected);
-      if (known) {
-        choice = { kind: 'link', senseId: known.senseId, reason: 'Lookup selected the stored sense.' };
+      const origin = decisionRelease(evidence);
+      const previousRelease = origin ? origin.digest !== store.release.digest : store.release.id !== 'seed';
+      // A queued decision may outlive the release that offered the card. Its selection
+      // remains evidence for that ID even if the active menu has successors or no entry.
+      if ((row.result.route === 'catalog' || row.result.route === 'selector') && typeof selected === 'string' &&
+          (candidates.some(sense => sense.senseId === selected) || previousRelease)) {
+        recordedSelection = { senseId: selected, release: origin };
+        choice = { kind: 'link', senseId: selected, reason: 'Lookup selected the stored sense.' };
         // Historical unchecked catalog cards supplied no independent occurrence evidence.
         instantMatch = row.result.route === 'catalog' && !('calls' in evidence && Array.isArray(evidence.calls)
           && evidence.calls.some(call => call?.stage === 'decision'));
@@ -87,7 +93,7 @@ export async function processReaderDecision(store: ReaderCatalogStore, row: Grow
     }
     const result = store.commit({
       id: row.id, previousDecisionId: row.result.route === 'context' && answer ? row.previousDecisionId : undefined,
-      form, instantMatch, expectedHash: snapshot.hash, flagged: isFlagged, choice, model, promptHash: model ? promptHash : null,
+      selected: recordedSelection, form, instantMatch, expectedHash: snapshot.hash, flagged: isFlagged, choice, model, promptHash: model ? promptHash : null,
     });
     if (result !== 'retry') return result;
   }
