@@ -47,7 +47,13 @@ export function readerWorkflow(ledger: ReturnType<typeof readerLedger>, service:
         ...(parent && { previousDecisionId: parent.id }),
         ...(parent && result.answer && { revision: compareAnswers(parent.result, result) }),
       }, id => activity?.link('Dictionary growth', id));
-      activity?.lookupDecision(id, result.evidence);
+      const match = result.evidence.localSpan;
+      activity?.lookupDecision(id, result.evidence, {
+        target: { kind: request.kind, text: range.input.text.slice(range.input.start, range.input.end),
+          blockId, start: request.start, endBlockId, end: request.end },
+        lexMatch: match && { ...match, end: match.end - range.lastBlockStart },
+        localReason: result.evidence.localReason,
+      });
       activityOutcome(result.route);
       enqueue(id);
       if (parent && !result.answer) throw new ReaderRequestError(503, 'Contextual lookup unavailable. Please retry.');

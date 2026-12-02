@@ -75,6 +75,16 @@
 }
 .lookup-timings dt { color: var(--quiet); font-size: .875rem; }
 .lookup-timings dd { margin: 0; }
+.lookup-gesture { display: flex; flex-wrap: wrap; gap: .5rem 2rem; margin: .5rem 0; }
+.lookup-gesture dt { color: var(--quiet); font-size: .875rem; }
+.lookup-gesture dd { margin: 0; }
+.lookup-text { white-space: pre-wrap; }
+.lookup-call-inputs { grid-column: 1/-1; min-width: 0; }
+.lookup-call-inputs ul { margin: .3rem 0 .6rem; padding-inline-start: 1.4rem; }
+.lookup-call-inputs li + li { margin-top: .3rem; }
+.lookup-call-inputs summary { cursor: pointer; width: fit-content; }
+.lookup-call-inputs .lookup-text { margin-block: .4rem; }
+.lookup-call-inputs mark { background: var(--tint); color: inherit; font-weight: 700; }
 .lookup-calls { list-style: none; padding: 0; margin: .6rem 0 0; }
 .lookup-calls li + li { margin-top: .4rem; }
 

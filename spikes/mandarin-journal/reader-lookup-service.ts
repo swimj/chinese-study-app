@@ -103,7 +103,9 @@ export function createLookupService(options: ServiceOptions = {}) {
     const local = lookupLocal(lexicon, input, { checkSelectionBoundary: false });
     const dictionaryFinished = performance.now();
     const occurrence = local.occurrence;
-    const form = occurrence ? input.text.slice(occurrence.start, occurrence.end) : null;
+    const localSpan = occurrence ? { start: occurrence.start, end: occurrence.end,
+      form: input.text.slice(occurrence.start, occurrence.end) } : null;
+    const form = localSpan?.form;
     const candidates = form ? catalog.sensesFor(form) : [];
     const dictionaryMs = dictionaryFinished - dictionaryStarted;
     const catalogMs = (dictionaryStarted - started) + (performance.now() - dictionaryFinished);
@@ -119,7 +121,7 @@ export function createLookupService(options: ServiceOptions = {}) {
       form: input.text.slice(suggestion.start, suggestion.end) } : null;
     const evidence = { policyVersion: 3, release: release.identity, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
       contextSuggestion,
-      localSpan: occurrence ? { start: occurrence.start, end: occurrence.end, form } : null,
+      localSpan,
       candidates, selectedSenseId: null as string | null, steps, calls };
     const finish = (route: Route, latencyRoute: string, start: number, end: number, answer: LookupAnswer | null) => ({
       route, start, end, answer, evidence: { ...evidence, elapsedMs: Math.round(performance.now() - started),

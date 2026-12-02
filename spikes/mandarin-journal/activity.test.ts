@@ -3,6 +3,15 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { activityStep, createActivity, recordProviderUsage } from './activity.ts';
 import { meterUsage } from './activity-pricing.ts';
+import { traceContext } from './lookup-trace.ts';
+
+test('context excerpts retain the edges nearest the focus and keep surrogate pairs intact', () => {
+  const side = '字'.repeat(511);
+  const long = side + '𠮷' + side;
+  assert.deepEqual(traceContext({ before: long, focus: long, after: long, suggestedSpan: long }), {
+    before: '…' + side, focus: side + '…', after: side + '…', suggestedSpan: side + '…', truncated: true,
+  });
+});
 
 test('prices model usage once, preserving reported, estimated, unknown and genuine zero', () => {
   const counts = { input_tokens: 1000, output_tokens: 200, input_tokens_details: { cached_tokens: 300, cache_write_tokens: 50 },
@@ -166,6 +175,12 @@ test('historical selector timings keep their own stage and model sum in a mixed 
   assert.deepEqual(stages.decisionMs, { count: 1, median: 180, p90: 180 });
   assert.equal(slowest[0].timings.modelMs, 500);
   assert.equal(slowest[0].calls[0].stage, 'selector');
+  // Reopen a journal whose timed lookup and model row predate the input column.
+  db.exec('ALTER TABLE activity_spans DROP COLUMN lookupInput');
+  const trace = createActivity(db).trace(slowest[0].actionId)!;
+  assert.equal(trace.lookup?.timings.modelMs, 500);
+  assert.equal(trace.lookup?.gesture, undefined);
+  assert.equal(trace.spans[0].lookupCall, undefined);
 });
 
 test('activity journals created before lookup timing retain their history without acquiring samples', async t => {
@@ -174,10 +189,12 @@ test('activity journals created before lookup timing retain their history withou
   await createActivity(db).action('Reader lookup', 'existing', async () => {});
   db.exec(`DROP INDEX activity_lookup_decision;
     ALTER TABLE activity_spans DROP COLUMN lookupLatency;
-    ALTER TABLE activity_spans DROP COLUMN providerMetadata;`);
+    ALTER TABLE activity_spans DROP COLUMN providerMetadata;
+    ALTER TABLE activity_spans DROP COLUMN lookupInput;`);
   const store = createActivity(db);
   assert.equal(store.report(1).summary.actions, 1);
   assert.equal(store.report(1).lookupLatency.count, 0);
+  assert.equal(store.trace(store.report(1).actions[0].id)?.lookup, null);
   await store.action('Reader lookup', 'new', async () =>
     store.lookupDecision('new', { latency: { route: 'Local', dictionaryMs: 0.12, catalogMs: 0.7 }, calls: [] }));
   assert.equal(createActivity(db).report(1).lookupLatency.count, 1);

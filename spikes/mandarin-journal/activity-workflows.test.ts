@@ -106,10 +106,102 @@ test('a checked catalog lookup and its separately scheduled growth retain the de
   assert.equal(action.outcome, 'catalog');
   assert.equal(action.callCount, 1);
   assert.equal(catalog.receipt(decision.id)!.instantMatch, undefined);
-  const [call, growth] = activity.trace(action.id)!.spans;
+  const trace = activity.trace(action.id)!;
+  assert.deepEqual(trace.lookup?.gesture, {
+    target: { kind: 'tap', text: '刊', blockId: 'p', endBlockId: 'p', start: 4, end: 5 },
+    lexMatch: { form: '报刊亭', start: 3, end: 6 }, localReason: 'single-reading-and-gloss',
+  });
+  const [call, growth] = trace.spans;
+  assert.deepEqual(call.lookupCall, {
+    context: { before: '小小的', focus: '报刊亭', after: '。', truncated: false },
+    options: [{ id: 'yes', label: 'Yes', senseId: 'stand', candidate: 'bàokāntíng — newsstand' },
+      { id: 'no', label: 'No', senseId: null }],
+  });
   assert.deepEqual([call.kind, call.reference, call.model, call.outcome], ['model', 'reader_decision', 'liquid/d1-ultra', 'accepted']);
   assert.deepEqual([growth.parentId, growth.phase, growth.reference, growth.outcome],
     [action.id, 'background', decision.id, 'linked']);
+});
+
+test('fallback and recheck trace the actual request at each model call', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'reader-call-inputs-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const activity = createActivity(new DatabaseSync(':memory:'));
+  t.after(() => activity.db.close());
+  const previousKey = process.env.OPENAI_API_KEY;
+  process.env.OPENAI_API_KEY = 'context-test-key';
+  t.after(() => {
+    if (previousKey === undefined) delete process.env.OPENAI_API_KEY;
+    else process.env.OPENAI_API_KEY = previousKey;
+  });
+  const contextAnswer = () => Response.json({ status: 'completed', output: [{ type: 'message', content: [
+    { type: 'output_text', text: JSON.stringify({ span: '泡沫', pinyin: 'pàomò', gloss: 'suds', chunks: [] }) },
+  ] }] });
+  const responses = [
+    decisionResponse({ type: 'choice', choice: 'A', probabilities: { A: 1, B: 0, C: 0 } }),
+    contextAnswer(),
+    decisionResponse({ type: 'choice', choice: 'C', probabilities: { A: 0, B: 0, C: 1 } }),
+    contextAnswer(),
+  ];
+  const transport = stubDecision(t, () => { const next = responses.shift(); assert.ok(next); return next; });
+  const passage = { id: 'p', text: '肥皂泡沫。' };
+  const flow = readerWorkflow(readerLedger(join(dir, 'fixture.sqlite')), createLookupService(),
+    () => [passage], () => {}, activity);
+  const tap = { documentId: 'doc', blockId: 'p', kind: 'tap', start: 3, end: 4 };
+  const quick = await activity.action('Reader lookup', 'quick', () => flow.lookup(tap));
+  assert.equal(quick.route, 'catalog');
+  await activity.action('Check lookup in context', 'recheck', () => flow.lookup({ previousDecisionId: quick.id }));
+  await activity.action('Reader lookup', 'fallback', () => flow.lookup(tap));
+  assert.equal(transport.mock.callCount(), 4);
+  const report = activity.report(1);
+  assert.ok(!JSON.stringify(report).includes(passage.text.slice(0, 4)));
+  const modelCalls = (ref: string) => activity.trace(report.actions.find(row => row.reference === ref)!.id)!
+    .spans.filter(span => span.kind === 'model');
+  const [catalog] = modelCalls('quick');
+  const { state, questions } = JSON.parse(String(transport.mock.calls[0].arguments[1]?.body));
+  assert.deepEqual(catalog.lookupCall?.context, { ...state, truncated: false });
+  const menu = catalog.lookupCall!.options!;
+  assert.deepEqual(menu.map(option => [option.id, option.senseId]), [['A', '泡沫/0'], ['B', '泡沫/1'], ['C', null]]);
+  assert.deepEqual(menu.map(option => option.label), Object.values(questions.selection.criteria));
+  assert.match(menu[0].label, /^pàomò — Foam or lather/);
+  assert.equal(menu[2].label, 'None fits');
+  const recheck = modelCalls('recheck');
+  const fallback = modelCalls('fallback');
+  assert.deepEqual(recheck.map(call => call.reference), ['reading_lookup']);
+  assert.deepEqual(fallback.map(call => call.reference), ['reader_decision', 'reading_lookup']);
+  assert.deepEqual(fallback[0].lookupCall, catalog.lookupCall);
+  for (const [call, index] of [[recheck[0], 1], [fallback[1], 3]] as const) {
+    const { input } = JSON.parse(String(transport.mock.calls[index].arguments[1]?.body));
+    const { before, focus, after, suggestedSpan } = JSON.parse(input);
+    assert.deepEqual(call.lookupCall, { context: { before, focus, after, suggestedSpan, truncated: false } });
+    assert.equal(focus, '沫');
+    assert.equal(suggestedSpan, '泡沫');
+  }
+});
+
+test('local-only traces preserve cross-block selections and explain a disputed tap boundary', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'reader-gesture-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const activity = createActivity(new DatabaseSync(':memory:'));
+  t.after(() => activity.db.close());
+  const service = createLookupService({ decisionEnabled: false, contextEnabled: false });
+  const flow = readerWorkflow(readerLedger(join(dir, 'fixture.sqlite')), service,
+    () => [{ id: 'first', text: '研究生命' }, { id: 'last', text: '起源。' }], () => {}, activity);
+  const lookup = async (target: { kind: 'tap' | 'selection'; start: number; end: number; endBlockId?: string }) => {
+    await activity.action('Reader lookup', target.kind, () =>
+      flow.lookup({ documentId: 'example', blockId: 'first', ...target }));
+    const action = activity.report(1).actions.find(row => row.reference === target.kind)!;
+    const trace = activity.trace(action.id)!;
+    assert.equal(trace.spans.length, 0);
+    return trace.lookup?.gesture;
+  };
+  assert.deepEqual(await lookup({ kind: 'selection', start: 2, endBlockId: 'last', end: 2 }), {
+    target: { kind: 'selection', text: '生命\n起源', start: 2, end: 2, blockId: 'first', endBlockId: 'last' },
+    lexMatch: null, localReason: 'no-exact-entry',
+  });
+  assert.deepEqual(await lookup({ kind: 'tap', start: 2, end: 3 }), {
+    target: { kind: 'tap', text: '生', start: 2, end: 3, blockId: 'first', endBlockId: 'first' },
+    lexMatch: null, localReason: 'competing-boundaries',
+  });
 });
 
 test('practice prepared ahead follows the action that opened each card position and notices follow their event', async () => {
