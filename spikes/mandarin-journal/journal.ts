@@ -39,7 +39,7 @@ import {
   describeSaved, intakeReply, isExplicitSave, needsChoice,
   OfflineWordUnavailable, type WordIntake, type WordContent, type WordDecision,
 } from './word-intake.ts';
-import { admitted, ADMIT_PROMPT, explicitAdmission, type AdmissionBody, type AdmissionDecision, type AdmissionRequest } from './admission.ts';
+import { admitted, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './admission.ts';
 import { withMediaDefaults, type MediaState } from './media/model.ts';
 import { anchorIds, applyOutcome, DAILY_LIMIT, finishJob, mediaRequestFor, queueMediaJobs, ranToday } from './media/job.ts';
 import { OfflineMediaUnavailable } from './media/demo.ts';
@@ -195,7 +195,13 @@ type QueuedCard = Omit<Card, 'kind'> & {
 };
 /** What an action records beside the journal: events, and rule judgments made on the spot. */
 /** admitted: forms admitted as targets to teach, with the reason (admission.ts). */
-type Outbox = { events: NewEvent[]; judgments: JudgmentRecord[]; priority: () => Ranked[]; admitted: () => Map<string, string> };
+type Outbox = {
+  events: NewEvent[];
+  judgments: JudgmentRecord[];
+  judge: (eventId: string, input: AdmissionInput) => Promise<JudgmentRecord>;
+  priority: () => Ranked[];
+  admitted: () => Map<string, string>;
+};
 type Item = { savedAt?: string; word?: WordContent; id: string; kind: string; title: string; detail: string; source: string; reference?: Reference };
 /** landed: whether an open answer landed as an apt reply, judged by the feedback; not shown as a grade. */
 type RevealHook = { status: 'pending' | 'failed' } | { status: 'ready'; text: string };
@@ -392,6 +398,19 @@ async function consult<K extends SituationName>(
 ): Promise<SituationOutput<K>> {
   return validateTurn(name, await backend.tutor(ctx), ctx);
 }
+/** Run the same standalone situation for fresh intakes and operator reruns. */
+export async function judgeAdmission(request: AdmissionRequest, backend: Backend = engine): Promise<AdmissionBody> {
+  const ctx: TurnContext = {
+    trigger: 'admit', admission: request, message: request.sent, source: request.context ?? '', surface: 'Admission',
+    tutorHistory: [], chatHistory: [], saved: [],
+  };
+  try {
+    return { explicit: request.explicit, request, decisions: await consult(backend, 'admit', ctx) };
+  } catch (error) {
+    const failed = error instanceof Error && error.message ? error.message : 'Admission judgment failed';
+    return { explicit: request.explicit, request, decisions: [], failed };
+  }
+}
 function logActivity(s: State, text: string, source: string, reference?: Reference) {
   s.activity.push({ id: randomUUID(), at: new Date().toISOString(), text, source, reference });
 }
@@ -434,15 +453,21 @@ function keep(s: State, kind: 'Word' | 'Note', title: string, detail: string, sr
   s.saved.push({ id: randomUUID(), savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
   logActivity(s, 'Saved ' + kind.toLowerCase() + ' · ' + title, reference?.label ?? src, reference);
 }
-/**
- * Applies a tutor's action. A stash happens only on the learner's explicit request to
- * keep a word, so it admits the word, recorded against the event that asked (eventId).
- */
-function applyAction(s: State, a: TutorAction | null, ctx: TurnContext, outbox: Outbox, eventId: string, reference?: Reference) {
+/** A stash records a deliberate save on the event that asked the tutor to keep it. */
+async function applyAction(
+  s: State, response: { action: TutorAction | null; reply: string }, ctx: TurnContext,
+  outbox: Outbox, eventId: string, reference?: Reference,
+) {
+  const a = response.action;
   if (!a) return;
   if (a.kind === 'stash' || a.kind === 'note') {
     keep(s, a.kind === 'stash' ? 'Word' : 'Note', a.title, a.detail, ctx.source, reference);
-    if (a.kind === 'stash') outbox.judgments.push(explicitAdmission(eventId, [a.title], 'asked the tutor to keep it'));
+    if (a.kind === 'stash') {
+      outbox.judgments.push(await outbox.judge(eventId, {
+        forms: [{ form: a.title, gloss: a.detail, pinyin: '', example: '' }],
+        explicit: true, sent: ctx.message, context: ctx.source, replies: [], explanation: response.reply,
+      }));
+    }
     return;
   }
   const card = exerciseCard(a, ctx);
@@ -619,7 +644,7 @@ const taughtSentences = (beats: Beat[]) =>
  * One model call for one card. Null when the tutor offered nothing new. Reads s, never writes it.
  * A new word gets a lesson card: teaching beats and nothing to answer.
  */
-async function generateCard(s: State, pick: PracticeSource, backend: Backend): Promise<QueuedCard | null> {
+async function generateCard(s: State, pick: PracticeSource, backend: Backend, admittedForms: () => Map<string, string>): Promise<QueuedCard | null> {
   const mode = s.practice.mode;
   const target = pick.target;
   const savedWord = s.saved.find(
@@ -648,6 +673,11 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend): P
   const card = exerciseCard(response.action, ctx);
   // A repeat of a served or queued prompt is skipped like an empty turn, not a failure.
   if (!card || ctx.previousPrompts.includes(card.prompt) || s.pending.some((c) => c.prompt === card.prompt)) return null;
+  // An untargeted reading or chat can mention a quiet word. The generator
+  // can draw a scene from it, but cannot turn that word into a recall answer.
+  if (pick.purpose === 'material' && card.kind === 'recall' &&
+      s.saved.some(item => item.kind === 'Word' && item.title === card.answer.trim()) &&
+      !admittedForms().has(card.answer.trim())) return null;
   card.purpose = pick.purpose;
   if (pick.stage) card.stage = pick.stage;
   if (target) card.targets = [target.form];
@@ -715,7 +745,7 @@ async function generateNow(s: State, backend: Backend, ranked: () => Ranked[], a
   let outcome: Generated = null;
   if (pick)
     try {
-      outcome = await generateCard(s, pick, backend);
+      outcome = await generateCard(s, pick, backend, admittedForms);
     } catch (error) {
       outcome = { failed: error };
     }
@@ -899,7 +929,7 @@ async function postAnnotation(
       { role: 'assistant', text: response.reply, at: new Date().toISOString() },
     );
     // Persist the compact source link with any study action. The full discussion belongs to the annotation.
-    applyAction(s, response.action, { ...ctx, source: reference.label + ' · ' + reference.quote }, outbox, action.id, reference);
+    await applyAction(s, response, { ...ctx, source: reference.label + ' · ' + reference.quote }, outbox, action.id, reference);
   } else {
     thread.messages.push({ id: action.id, role: 'user', text: message, at });
   }
@@ -998,8 +1028,10 @@ async function handleHomeCapture(
     const intake = s.wordIntakes.at(-1)!;
     s.tutor.push(learner);
     // Only an explicit save of a word already in the journal finishes at once.
-    if (intake.status === 'ready') finishSavedAtOnce(s, intake, outbox);
-    else s.tutor.push({ role: 'assistant', text: 'Looking into ' + route.target + '…', lookingInto: intake.id });
+    if (intake.status === 'ready') {
+      const reply = await judgeReusedSave(s, intake, a.text, outbox);
+      recordWordOutcome(s, intake, reply);
+    } else s.tutor.push({ role: 'assistant', text: 'Looking into ' + route.target + '…', lookingInto: intake.id });
     return;
   }
   const askContext: TurnContext = { ...ctx, trigger: 'ask' };
@@ -1009,15 +1041,20 @@ async function handleHomeCapture(
     id: a.id, at: new Date().toISOString(), kind: 'ask', surface: 'home', text: a.text,
     context: { respondingTo: source.slice(0, 600) || undefined, tutorSaid: response.reply },
   });
-  applyAction(s, response.action, askContext, outbox, a.id);
+  await applyAction(s, response, askContext, outbox, a.id);
 }
 
-/** An explicit save that reused an existing word: admitted by rule, explained from what was prepared before. */
-function finishSavedAtOnce(s: State, intake: WordIntake, outbox: Outbox) {
+/** Reuse prepared lexical content, then judge the new save on its own evidence. */
+async function judgeReusedSave(s: State, intake: WordIntake, sent: string, outbox: Outbox) {
   const items = savedOf(s, intake);
   showSaved(s.board, items.map(item => item.id));
-  outbox.judgments.push(explicitAdmission(intake.id, items.map((item) => item.title), 'explicit save'));
-  recordWordOutcome(s, intake, intakeReply(items.map(describeSaved).join('\n\n'), items.map((item) => item.title)));
+  const explanation = items.map(describeSaved).join('\n\n');
+  outbox.judgments.push(await outbox.judge(intake.id, {
+    forms: items.map(item => ({ form: item.title, gloss: item.word!.meaning, pinyin: item.word!.pinyin, example: item.word!.example })),
+    explicit: true, sent, context: intake.context, replies: [], explanation,
+  }));
+  const nowAdmitted = outbox.admitted();
+  return intakeReply(explanation, items.map(item => item.title).filter(title => nowAdmitted.has(title)));
 }
 function savedOf(s: State, intake: WordIntake) {
   const items = (intake.savedIds ?? []).map((id) => {
@@ -1097,11 +1134,7 @@ async function mutate(
       outbox.events.push({ id: a.id, at: now, kind: 'addWord', surface: 'home', text: a.text, context: { context: a.context, intent: 'save' } });
       addWord(s.wordIntakes, s.saved, a, 'save');
       const intake = s.wordIntakes.at(-1)!;
-      if (intake.status === 'ready') {
-        const items = savedOf(s, intake);
-        showSaved(s.board, items.map(item => item.id));
-        outbox.judgments.push(explicitAdmission(a.id, items.map(item => item.title), 'explicit save'));
-      }
+      if (intake.status === 'ready') await judgeReusedSave(s, intake, a.text, outbox);
       return;
     }
     case 'clarifyWord':
@@ -1241,7 +1274,7 @@ async function mutate(
         { id: a.id, role: 'user', text: a.message, source: ctx.source, sourceLabel: a.sourceLabel, reference: anchor?.reference },
         { role: 'assistant', text: response.reply, source: ctx.source, reference: anchor?.reference },
       );
-      applyAction(s, response.action, ctx, outbox, a.id, anchor?.reference);
+      await applyAction(s, response, ctx, outbox, a.id, anchor?.reference);
       return;
     }
     case 'practice':
@@ -1466,8 +1499,8 @@ function upgrade(body: string): State {
  * so those events carry none. Choice attempts get their rule judgment; the
  * model never reads converted history.
  */
-function convertHistory(s: State): Outbox {
-  const out: Outbox = { events: [], judgments: [], priority: () => [], admitted: () => new Map() };
+function convertHistory(s: State) {
+  const out: Pick<Outbox, 'events' | 'judgments'> = { events: [], judgments: [] };
   for (const thread of s.threads)
     thread.turns.forEach((m, i) => {
       if (m.role !== 'user') return;
@@ -1517,11 +1550,31 @@ export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db)
   const byId = new Map(recordEvents(db).map((e) => [e.id, e]));
   const judgmentList = recordJudgments(db);
   const targetList = recordTargets(db);
-  return rank(targetList, signalsFrom(judgmentList, byId), now, zone, admitted(judgmentList, targetList, meta(db, 'admit_from')));
+  const allowed = admitted(judgmentList, legacySaves(db, targetList));
+  const assessed = admissionFormsByEvent(judgmentList);
+  const quiet = new Set(targetList.filter(t => t.origin === 'saved' && !allowed.has(t.form)).map(t => t.form));
+  const signals = signalsFrom(judgmentList, byId).filter(signal => {
+    if (assessed.get(signal.eventId)?.has(signal.form)) return false;
+    // Notice also interprets receptive questions as needs. Asking about the
+    // meaning of a quiet piece cannot put it back in recall via this route.
+    const event = byId.get(signal.eventId)!;
+    return !(quiet.has(signal.form) && signal.role === 'needed' &&
+      (event.kind === 'ask' || event.kind === 'annotation') &&
+      (event.text.includes(signal.form) || String(event.context.respondingTo ?? '').includes(signal.form)));
+  });
+  return rank(targetList, signals, now, zone, allowed);
 }
 /** Forms admitted as targets to teach, derived from the record. */
-export function admittedOf(db: DatabaseSync) {
-  return admitted(recordJudgments(db), recordTargets(db), meta(db, 'admit_from'));
+export function admittedOf(db: DatabaseSync, pending: JudgmentRecord[] = []) {
+  return admitted([...recordJudgments(db), ...pending], legacySaves(db, recordTargets(db)));
+}
+
+/** Read the original learner evidence, including words hidden from the board. */
+export function readAdmissionHistory(db: DatabaseSync): Pick<State, 'wordIntakes' | 'saved' | 'tutor'> {
+  const row = db.prepare('SELECT body FROM journal WHERE id=1').get();
+  if (!row) throw new Error('No journal state to rejudge');
+  const { wordIntakes, saved, tutor } = upgrade(String(row.body));
+  return { wordIntakes, saved, tutor };
 }
 
 /**
@@ -1578,19 +1631,27 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     }
   }
   // Admission is judged from this version on. Words saved before it were saved under
-  // the old rule that every save is studied, and stay admitted (admission.ts).
-  if (!meta(db, 'admit_from')) {
+  // the old rule that every save is studied, until reviewed (admission.ts).
+  if (!meta(db, 'legacy_admission_ids')) {
     db.exec('BEGIN IMMEDIATE');
     try {
-      syncTargets(db, read().s);
-      setMeta(db, 'admit_from', new Date().toISOString());
+      if (!meta(db, 'admit_from')) {
+        syncTargets(db, read().s);
+        setMeta(db, 'admit_from', new Date().toISOString());
+      }
+      const legacy = legacySaves(db, recordTargets(db));
+      setMeta(db, 'legacy_admission_ids', JSON.stringify(legacy.map(t => t.id)));
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
       throw error;
     }
   }
-  const admitSource = (backend.mode === 'live' ? 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol') : 'demo') + '/' + ADMIT_PROMPT;
+  async function judge(eventId: string, input: AdmissionInput): Promise<JudgmentRecord> {
+    const request = withEncounterEvidence(input, recordEvents(db), recordJudgments(db), [eventId]);
+    const body = await judgeAdmission(request, backend);
+    return { id: randomUUID(), eventId, at: new Date().toISOString(), source: admissionSource(backend.mode), body };
+  }
   const judgeFrom = meta(db, 'judge_from')!;
   const noticeSource = backend.mode === 'live' ? 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol') + '/notice-v1' : 'demo:notice-v1';
   let tail: Promise<unknown> = Promise.resolve();
@@ -1650,33 +1711,24 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
               ? error.message
               : 'The tutor could not prepare this word. Try again.';
         }
-        // The explanation comes first; then, for an ask, the admission judgment decides
-        // whether the word is also taught. An explicit save is admitted by rule.
         let explanation: string | undefined;
-        let admission: { decisions?: AdmissionDecision[]; request?: AdmissionRequest; failed?: string } | undefined;
+        let admission: JudgmentRecord | undefined;
         const words = reuse
           ? [{ title: reuse.title, pinyin: reuse.word!.pinyin, meaning: reuse.word!.meaning, example: reuse.word!.example }]
           : decision?.kind === 'ready' && !needsChoice(job, decision) ? decision.words : undefined;
         const explicit = isExplicitSave(job, decision);
         if (words) {
           explanation = reuse ? describeSaved(reuse) : decision!.kind === 'ready' ? decision!.explanation : undefined;
-          if (!explicit && explanation) {
+          if (explanation) {
             const sent = eventById(db, job.id)?.context.sent;
-            const request: AdmissionRequest = {
+            admission = await judge(job.id, {
+              explicit,
               forms: words.map((w) => ({ form: w.title, pinyin: w.pinyin, gloss: w.meaning, example: w.example })),
               sent: typeof sent === 'string' ? sent : job.text,
               ...(job.context ? { context: job.context } : {}),
               replies: job.history.map((x) => x.reply),
               explanation,
-            };
-            const actx = context(s, 'admit', job.text, 'Add word', job.context || '');
-            actx.admission = request;
-            try {
-              admission = { decisions: await consult(backend, 'admit', actx), request };
-            } catch (error) {
-              console.error('Admission judgment failed:', error);
-              admission = { failed: String((error as Error).message ?? error), request };
-            }
+            });
           }
         }
         await enqueue(() => {
@@ -1711,16 +1763,13 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
                 if (!explanation) throw new Error('A ready word has no explanation');
                 const items = savedOf(latest, intake);
                 const titles = items.map(item => item.title);
-                const at = new Date().toISOString();
+                if (!admission) throw new Error('A ready word has no admission judgment');
+                addJudgment(db, admission);
                 if (explicit) {
-                  addJudgment(db, explicitAdmission(intake.id, titles, 'explicit save', at));
                   // Both actions have committed receipts. A later deletion wins even across a restart.
                   showSaved(latest.board, items.map(item => item.id), deleted => Boolean(db.prepare(
                     'SELECT 1 FROM receipts d, receipts s WHERE d.id=? AND s.id=? AND d.rowid < s.rowid',
                   ).get(deleted, intake.requestId)));
-                } else if (admission) {
-                  const body: AdmissionBody = { decisions: admission.decisions ?? [], request: admission.request, ...(admission.failed ? { failed: admission.failed } : {}) };
-                  addJudgment(db, { id: randomUUID(), eventId: intake.id, at, source: admitSource, body });
                 }
                 // The practice line names what is admitted now, by this judgment or before.
                 const admittedNow = admittedOf(db);
@@ -1866,7 +1915,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         let outcome: Generated = null;
         if (pick)
           try {
-            outcome = await generateCard(s, pick, backend);
+            outcome = await generateCard(s, pick, backend, () => admittedOf(db));
           } catch (error) {
             outcome = { failed: error };
           }
@@ -2006,7 +2055,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     }
     const before = anchorIds(s);
     const priorSlots = new Set(openSlots(s.practice));
-    const outbox: Outbox = { events: [], judgments: [], priority: () => priorityOf(db), admitted: () => admittedOf(db) };
+    const outbox: Outbox = {
+      events: [], judgments: [], judge, priority: () => priorityOf(db),
+      admitted: () => admittedOf(db, outbox.judgments),
+    };
     const imported = await mutate(s, a, backend, reviewImport, outbox, onChatText);
     db.exec('BEGIN IMMEDIATE');
     try {

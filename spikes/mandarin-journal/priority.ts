@@ -16,8 +16,7 @@
 // whose first recall has not happened yet is first in line. An exercise the learner
 // flagged as bad counts for nothing either way.
 //
-// A saved word waits to be taught only once admitted (admission.ts): an explicit save
-// admits it; a word the learner only asked about is admitted by a separate judgment.
+// A saved word waits to be taught once a relevance judgment admits it (admission.ts).
 import { isAdmission } from './admission.ts';
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';

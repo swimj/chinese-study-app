@@ -1,64 +1,140 @@
-// Admission: whether something the learner brought in also becomes a target the
-// journal teaches. Asking about an item makes it a piece; admission is a separate
-// judgment in the record, so it can be rerun and the result is always derived
-// (MODEL.md principles 1 and 11). An explicit save always admits.
-import type { JudgmentRecord, Target } from './record.ts';
+// Whether a scrapbook word earns practice is derived from the append-only record.
+import type { DatabaseSync } from 'node:sqlite';
+import type { Notice } from './situations/notice.ts';
+import { meta, type JudgmentRecord, type RecordedEvent, type Target } from './record.ts';
 
-/** An explicit save by the learner: the reader of the record trusts it as stated. */
+/** Historical unconditional saves, retained until the encounter is rejudged. */
 export const EXPLICIT_SOURCE = 'rule:admit-v1';
-export const ADMIT_PROMPT = 'admit-v1';
-/** Judgment sources for admission end in /admit-vN or :admit-vN; other readers skip them. */
+export const ADMIT_PROMPT = 'admit-v2';
+export const admissionSource = (mode: 'live' | 'demo') =>
+  (mode === 'live' ? 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol') : 'demo') + '/' + ADMIT_PROMPT;
 export const isAdmission = (source: string) => /[:/]admit-v\d+$/.test(source);
 
 export type AdmissionDecision = { form: string; admit: boolean; reason: string };
-/** What the admission judgment read: enough to rerun it on the same evidence. */
-export type AdmissionRequest = {
+export type AdmissionInput = {
   forms: { form: string; pinyin: string; gloss: string; example: string }[];
-  /** The learner's own submission, verbatim. */
   sent: string;
-  /** Where they met it, as they described it. */
   context?: string;
-  /** The learner's replies to clarification questions, in order. */
   replies: string[];
-  /** What the tutor told them about it. */
   explanation: string;
+  /** null when an old save predates any record of the learner’s intent. */
+  explicit: boolean | null;
 };
-/** explicit: an explicit save, admitted by rule. failed: the judgment did not complete; it admits nothing. */
-export type AdmissionBody = { decisions: AdmissionDecision[]; explicit?: boolean; request?: AdmissionRequest; failed?: string };
+
+type EncounterEvidence = {
+  otherIntake: boolean;
+  otherIntakeContext?: string;
+  selectedInReading: boolean;
+  /** A matching learner turn, shown so the judge can distinguish usage from quotation. */
+  learnerChat?: string;
+  /** Learner words a reflection notice identified as a reach for this form. */
+  productionNeed?: string;
+};
+export type AdmissionRequest = Omit<AdmissionInput, 'forms'> & {
+  forms: (AdmissionInput['forms'][number] & { encounters: EncounterEvidence })[];
+};
+/** v1 model requests predate the explicit flag and encounter evidence. */
+export type AdmissionBody = {
+  decisions: AdmissionDecision[];
+  explicit?: boolean | null;
+  request?: Omit<AdmissionInput, 'explicit' | 'forms'> & {
+    explicit?: boolean | null;
+    forms: (AdmissionInput['forms'][number] & { encounters?: EncounterEvidence })[];
+  };
+  failed?: string;
+};
 
 export const LEGACY_REASON = 'saved before admission was judged';
-
-export function explicitAdmission(eventId: string, forms: string[], reason: string, at = new Date().toISOString()): JudgmentRecord {
-  const body: AdmissionBody = { decisions: forms.map((form) => ({ form, admit: true, reason })), explicit: true };
-  return { id: crypto.randomUUID(), eventId, at, source: EXPLICIT_SOURCE, body };
+// Freeze this set when v2 first opens the journal. A much older noticed or
+// imported target can become a saved word for the first time after that point.
+export function legacySaves(db: DatabaseSync, targets: Target[]): Target[] {
+  const ids = meta(db, 'legacy_admission_ids');
+  if (ids) {
+    const legacy = new Set<number>(JSON.parse(ids));
+    return targets.filter(t => legacy.has(t.id));
+  }
+  const from = meta(db, 'admit_from');
+  return targets.filter(t => t.origin === 'saved' && (!from || t.createdAt <= from));
 }
+export const legacyAdmissionEvent = (t: Target) => 'legacy-admission-' + t.id;
 
-/**
- * The admitted forms, each with the reason it was admitted.
- * - An explicit save admits, and no later judgment takes that back.
- * - Otherwise each event's newest completed judgment counts (judgments can be rerun),
- *   and a form is admitted when any event's current judgment admits it.
- * - A saved target created before admission existed (admitFrom) was saved under the
- *   old rule that every save is studied, so it counts as an explicit save. With no
- *   admitFrom (a journal not yet opened with this version), every saved target does.
- */
-export function admitted(judgmentList: JudgmentRecord[], targetList: Target[], admitFrom: string | undefined): Map<string, string> {
-  const out = new Map<string, string>();
+function latestCompleted(judgments: JudgmentRecord[], matches: (source: string) => boolean) {
   const latest = new Map<string, JudgmentRecord>();
-  for (const j of judgmentList) {
-    if (!isAdmission(j.source)) continue;
-    const body = j.body as AdmissionBody;
-    if (body.explicit) {
-      for (const d of body.decisions) if (d.admit) out.set(d.form, d.reason);
-      continue;
-    }
-    if (body.failed) continue;
+  for (const j of judgments) {
+    if (!matches(j.source) || (j.body as { failed?: string }).failed) continue;
     const seen = latest.get(j.eventId);
     if (!seen || seen.at <= j.at) latest.set(j.eventId, j);
   }
+  return latest;
+}
+
+/** Which forms were assessed in each encounter, including unsuccessful attempts.
+ * A notice about the same request to save a word is not independent usage. */
+export function admissionFormsByEvent(judgments: JudgmentRecord[]) {
+  const forms = new Map<string, Set<string>>();
+  for (const j of judgments) {
+    if (!isAdmission(j.source)) continue;
+    const body = j.body as AdmissionBody;
+    forms.set(j.eventId, new Set((body.request?.forms ?? body.decisions).map(d => d.form)));
+  }
+  return forms;
+}
+
+/** Preserve other encounters even when a rerun changes one event's decision. */
+export function admitted(judgments: JudgmentRecord[], legacyTargets: Target[]): Map<string, string> {
+  const out = new Map<string, string>();
+  const latest = latestCompleted(judgments, isAdmission);
   for (const j of latest.values())
-    for (const d of (j.body as AdmissionBody).decisions) if (d.admit && !out.has(d.form)) out.set(d.form, d.reason);
-  for (const t of targetList)
-    if (t.origin === 'saved' && (!admitFrom || t.createdAt <= admitFrom) && !out.has(t.form)) out.set(t.form, LEGACY_REASON);
+    for (const d of (j.body as AdmissionBody).decisions) if (d.admit) out.set(d.form, d.reason);
+  for (const t of legacyTargets)
+    if (!latest.has(legacyAdmissionEvent(t)) && !out.has(t.form)) out.set(t.form, LEGACY_REASON);
   return out;
+}
+
+/** The original submission and its clarification share an event. Neither stored
+ * explanations, practice responses nor legacy review anchors are new encounters. */
+export function withEncounterEvidence(
+  input: AdmissionInput, events: RecordedEvent[], judgments: JudgmentRecord[], excludeIds: string[],
+): AdmissionRequest {
+  const excluded = new Set(excludeIds);
+  const others = events.filter(e => !excluded.has(e.id) && !e.id.startsWith('legacy-admission-'));
+  const latest = latestCompleted(judgments, isAdmission);
+  const notices = latestCompleted(judgments, source => /[:/]notice-v\d+$/.test(source));
+  const reaches = new Map<string, string>();
+  for (const event of others) {
+    if (event.kind !== 'reflect') continue;
+    const notice = notices.get(event.id)?.body as Notice | undefined;
+    for (const need of notice?.needs ?? []) reaches.set(need.form, need.evidence.slice(0, 240));
+  }
+  return {
+    ...input,
+    forms: input.forms.map(word => {
+      const form = word.form;
+      const other = others.findLast(e => (e.kind === 'addWord' && e.text === form) ||
+        (latest.get(e.id)?.body as AdmissionBody | undefined)?.decisions.some(d => d.form === form));
+      const priorContext = other && ((latest.get(other.id)?.body as AdmissionBody | undefined)?.request?.context
+        ?? other.context.context ?? other.context.respondingTo);
+      // Home may append the submission itself (e.g. "save 报备") to context.
+      // Only compare source passages when ruling out a repeat of the current one.
+      const source = input.context?.split('\n').filter(line => line !== input.sent).join('\n').trim();
+      const samePassage = (text: string) => source && (source.includes(text) ||
+        (source.length > form.length && text.includes(source)));
+      // A selected single character is evidence. A character inside an arbitrary
+      // passage could belong to a different word. Chat supplies its actual wording.
+      const selectedInReading = others.some(e => e.kind === 'capture' && e.surface === 'read' &&
+        (e.text === form || (form.length > 1 && e.text.includes(form))) && !samePassage(e.text));
+      const chat = others.findLast(e => e.kind === 'chat' && e.text.includes(form) && e.text !== form
+        && !(typeof e.context.respondingTo === 'string' && e.context.respondingTo.includes(form))
+        && !samePassage(e.text));
+      const encounters: EncounterEvidence = { otherIntake: !!other, selectedInReading };
+      if (typeof priorContext === 'string' && priorContext) encounters.otherIntakeContext = priorContext.slice(0, 300);
+      const reach = reaches.get(form);
+      if (reach) encounters.productionNeed = reach;
+      if (chat) {
+        const start = Math.max(0, chat.text.indexOf(form) - 80);
+        encounters.learnerChat = chat.text.slice(start, start + form.length + 160);
+      }
+      return { ...word, encounters };
+    }),
+  };
 }
