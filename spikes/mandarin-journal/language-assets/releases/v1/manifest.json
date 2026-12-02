@@ -1222,11 +1222,11 @@
   ],
   "idMap": {
     "path": "registry/v1.json",
-    "sha256": "e88704f2dffbb2aafb3c7889d09d9e1a5a33c50fe23514bdc49220ffe03f869b"
+    "sha256": "c4971e2c2661f4fcecdb66c1ebe6c8a4ae0cb511b17c6580c4befeae516e7df2"
   },
   "transitionMap": {
     "path": "registry/transitions/seed-to-v1.jsonl",
-    "sha256": "731175f768f530f92850cd4179c9148a4e92db9902e7f57762c1f8306b4bd81d"
+    "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855"
   },
   "credits": {
     "path": "sources/NOTICE.md",
@@ -9877,6 +9877,19 @@
       "sources/NOTICE.md": "3dd612ed60786486ee737a87fbbe2823abb782176f724c9d318bead296ba3931",
       "sources/exclusions.tsv": "ce7e65fa85f49fd106b779806f25470d4be3b3afa480a3f41f8a70f7615a8419",
       "sources/headwords.tsv": "aa79e0c1dfa7641b72d0805396e987f12950d96e2039f1500fd2a13e6c8baa0e"
+    }
+  },
+  "registrySnapshot": {
+    "url": "https://github.com/swimj/chinese-study-app/releases/download/journal-language-assets-v1/mandarin-journal-language-registry-v1.zip",
+    "bytes": 688507,
+    "sha256": "d8f8433db81871a920c1338b295c68a9563752d5fe77562184a6c9d0c21f7c5b",
+    "files": {
+      "LICENSE.txt": "28a9529c7d0bb4dc51f4bf5c116a3d16ef247a052f7591466768ddf563fd1cf5",
+      "NOTICE.md": "30a2d7ed76e0fed7f54556266d0fade9e061a1454dba6106376394763adc19b6",
+      "allocations.jsonl": "f197b8d70e6c102422bf6a92b5c499d866acdf72d9180abba6d7c778a18180ae",
+      "seed-examples.tsv": "88436d8efaf843e308a68e10217369eba36498da77de3d6e2c62dd8eae0f0e9e",
+      "transitions/seed-to-v1.jsonl": "731175f768f530f92850cd4179c9148a4e92db9902e7f57762c1f8306b4bd81d",
+      "v1.json": "e88704f2dffbb2aafb3c7889d09d9e1a5a33c50fe23514bdc49220ffe03f869b"
     }
   }
 }

@@ -119,7 +119,7 @@ Fetch v1 before starting in generated mode. Run the following command from `spik
 python3 language-assets/tools/fetch_release.py v1
 ```
 
-The tool verifies the archive and each extracted file in the ignored `language-assets/.cache/v1/` directory. The databases are under `releases/v1/` inside that cache. Repeat the command for an offline check. If it reports a missing or damaged file, add `--repair` to download and verify a replacement. The [language-assets guide](language-assets/README.md) covers rebuilding, attribution and release publication.
+The tool verifies both the language bundle and the registry snapshot, including each extracted file, in the ignored `language-assets/.cache/v1/` directory. The databases are under `releases/v1/` inside that cache. Build tools use the allocation ledger under `registry/`. Running the fetch command on an existing v1 cache installs the additional snapshot. Repeat the command for an offline check. If it reports a missing or damaged file, add `--repair` to download and verify a replacement. The [language-assets guide](language-assets/README.md) covers rebuilding, attribution and release publication.
 
 ## Inspect model activity
 
@@ -174,7 +174,7 @@ Set `JOURNAL_LANGUAGE_RELEASE` in the journal directory’s ignored `.env` and r
 | `latest` | Open the release index’s `latest` pin, currently v1. |
 | `seed` | Use the 8-headword seed catalog with its 14 senses and the [bundled CC-CEDICT excerpt](lookup-experiment/reader-dictionary.sample.u8). Set `LOOKUP_DICTIONARY` to use a full extracted CC-CEDICT v1 file in this mode. |
 
-The reader verifies the cached SQLite files against the tracked manifest before opening them read-only. It reads the pinned registry and transition maps from Git. A missing or damaged database stops startup and prints the fetch command. Explicit seed mode uses the bundled seed data and works without a fetched cache. [Fetch and repair a release](#fetch-the-language-assets)
+The reader verifies the cached SQLite files against the tracked manifest before opening them read-only. It reads the small per-release registry state and any replacement, split, merge or retirement rows from Git. A missing or damaged database stops startup and prints the fetch command. Explicit seed mode uses the bundled seed data and works without a fetched cache. [Fetch and repair a release](#fetch-the-language-assets)
 
 **Before the first switch on a real journal**, stop the server and take a matching copy of the SQLite database, its `*.catalog.json` sidecar and its `*.lookups/` directory if present. For example, in the primary checkout on the Mac mini, run the following from the journal directory. It also preserves any SQLite WAL files after shutdown. Keep this backup private.
 

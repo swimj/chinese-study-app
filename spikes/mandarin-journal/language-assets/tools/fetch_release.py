@@ -1,4 +1,4 @@
-"""Install a verified public GitHub Release asset in the journal's local cache."""
+"""Install the verified language bundle and registry snapshot in the journal cache."""
 import argparse
 from contextlib import contextmanager
 import fcntl
@@ -52,9 +52,11 @@ def check_hash(path, expected):
     require(actual == expected, f'SHA-256 mismatch: {path} (expected {expected}, got {actual})')
 
 
-def payload_files(root):
+def payload_files(root, exclude_registry=False):
     require(root.is_dir() and not root.is_symlink(), f'Missing payload directory: {root}')
     for path in sorted(root.rglob('*')):
+        if exclude_registry and path.relative_to(root).parts[0] == 'registry':
+            continue
         require(not path.is_symlink(), f'Unexpected symbolic link: {path}')
         if path.is_dir() or path == root / ARCHIVE:
             continue
@@ -73,8 +75,8 @@ def check_members(names, expected):
         raise ValueError(f'Missing bundle file: {min(missing)}')
 
 
-def verify_payload(root, bundle):
-    files = dict(payload_files(root))
+def verify_payload(root, bundle, exclude_registry=False):
+    files = dict(payload_files(root, exclude_registry))
     check_members(files, bundle['files'])
     for name, path in files.items():
         check_hash(path, bundle['files'][name])
@@ -86,11 +88,16 @@ def check_archive(path, bundle):
     check_hash(path, bundle['sha256'])
 
 
-def verify_build_pins(manifest, files, payload):
+def verify_build_pins(manifest, payload):
     """Reconcile distribution hashes with the compiler's existing file pins."""
+    files = manifest['bundle']['files']
+    snapshot = manifest['registrySnapshot']['files']
+
     def pin(name, expected):
         if name in files:
             require(files[name] == expected, f'Build and bundle SHA-256 differ: {name}')
+        elif name.startswith('registry/') and name[len('registry/'):] in snapshot:
+            require(snapshot[name[len('registry/'):]] == expected, f'Build and registry SHA-256 differ: {name}')
         else:
             check_hash(ROOT / payload_name(name), expected)
 
@@ -100,10 +107,14 @@ def verify_build_pins(manifest, files, payload):
             f'Source revision differs: {revision}')
     for name in NOTICES:
         check_hash(ROOT / 'releases' / release / name, files[name])
+        require(files[name] == snapshot[name], f'Registry attribution differs: {name}')
+    require('allocations.jsonl' in snapshot, 'Missing allocation ledger in registry snapshot')
     for name, expected in manifest['sources'].items():
         pin(name, expected)
-    for record in ('lexCut', 'idMap', 'transitionMap', 'credits'):
+    for record in ('lexCut', 'credits'):
         pin(manifest[record]['path'], manifest[record]['sha256'])
+    for record in ('idMap', 'transitionMap'):
+        check_hash(ROOT / payload_name(manifest[record]['path']), manifest[record]['sha256'])
     for name, binary in manifest['binaries'].items():
         path = payload_name(f'releases/{release}/{name}')
         require(files[path] == binary['sha256'], f'Binary pin differs: {name}')
@@ -143,32 +154,48 @@ def cache_lock(release):
         yield
 
 
-def install(release, manifest, repair):
-    bundle = manifest['bundle']
-    target = CACHE / release
-    if target.exists() and not repair:
-        check_archive(target / ARCHIVE, bundle)
-        verify_payload(target, bundle)
-        verify_build_pins(manifest, bundle['files'], target)
-        print(f'Already verified: {target}')
-        return
+def download(bundle, root):
+    root.mkdir()
+    archive = root / ARCHIVE
+    with urlopen(bundle['url'], timeout=60) as response, archive.open('xb') as output:
+        shutil.copyfileobj(response, output)
+    check_archive(archive, bundle)
+    with zipfile.ZipFile(archive) as packed:
+        check_members(packed.namelist(), bundle['files'])
+        for entry in packed.infolist():
+            path = root / payload_name(entry.filename)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            with packed.open(entry) as src, path.open('xb') as dest:
+                shutil.copyfileobj(src, dest)
+    verify_payload(root, bundle)
 
+
+def install(release, manifest, repair):
+    bundle, snapshot = manifest['bundle'], manifest['registrySnapshot']
+    require(all(name.split('/')[0] != 'registry' for name in bundle['files']),
+            'The registry directory is reserved for the snapshot')
+    target = CACHE / release
     with tempfile.TemporaryDirectory(dir=CACHE, prefix=f'.{release}-') as stage:
+        if target.exists() and not repair:
+            check_archive(target / ARCHIVE, bundle)
+            verify_payload(target, bundle, exclude_registry=True)
+            verify_build_pins(manifest, target)
+            registry = target / 'registry'
+            if registry.exists():
+                check_archive(registry / ARCHIVE, snapshot)
+                verify_payload(registry, snapshot)
+            else:
+                # A checkout that fetched the original v1 needs only the additional asset.
+                staged_registry = Path(stage) / 'registry'
+                download(snapshot, staged_registry)
+                staged_registry.rename(registry)
+            print(f'Verified bundle and registry snapshot: {target}')
+            return
+
         payload = Path(stage) / 'payload'
-        payload.mkdir()
-        archive = payload / ARCHIVE
-        with urlopen(bundle['url'], timeout=60) as response, archive.open('xb') as output:
-            shutil.copyfileobj(response, output)
-        check_archive(archive, bundle)
-        with zipfile.ZipFile(archive) as packed:
-            check_members(packed.namelist(), bundle['files'])
-            for entry in packed.infolist():
-                path = payload / payload_name(entry.filename)
-                path.parent.mkdir(parents=True, exist_ok=True)
-                with packed.open(entry) as src, path.open('xb') as dest:
-                    shutil.copyfileobj(src, dest)
-        verify_payload(payload, bundle)
-        verify_build_pins(manifest, bundle['files'], payload)
+        download(bundle, payload)
+        download(snapshot, payload / 'registry')
+        verify_build_pins(manifest, payload)
 
         # Only replace a damaged cache once its replacement is fully verified.
         backup = Path(stage) / 'prior'
@@ -180,7 +207,7 @@ def install(release, manifest, repair):
             if backup.exists():
                 backup.rename(target)
             raise
-    print(f"Installed and verified {len(bundle['files']):,} files in {target}")
+    print(f'Installed and verified bundle and registry snapshot in {target}')
 
 
 def main():
