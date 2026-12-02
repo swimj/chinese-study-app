@@ -46,7 +46,7 @@ function sha256(data: Buffer) {
   return createHash('sha256').update(data).digest('hex');
 }
 
-function checkedBytes(path: string, pin: { sha256: string; bytes?: number }) {
+function checkedBytes(path: string | URL, pin: { sha256: string; bytes?: number }) {
   const bytes = readFileSync(path);
   if ((pin.bytes !== undefined && bytes.length !== pin.bytes) || sha256(bytes) !== pin.sha256) {
     throw new Error('Digest or size mismatch for ' + path);
@@ -78,8 +78,7 @@ function readSeed(root: string, pinnedManifest?: string) {
   const bytes = pinnedManifest ? checkedBytes(path, { sha256: pinnedManifest }) : readFileSync(path);
   const manifest = z.object({ releaseId: z.literal('seed'), catalog: z.literal('catalog.json'),
     bytes: z.int().positive(), sha256: digest }).parse(JSON.parse(bytes.toString()));
-  checkedBytes(join(root, 'releases/seed', manifest.catalog), manifest);
-  if (sha256(readFileSync(seedSample)) !== manifest.sha256) throw new Error('Seed archive and runtime seed differ');
+  checkedBytes(seedSample, manifest);
   return { id: 'seed', digest: sha256(bytes) };
 }
 
@@ -158,8 +157,15 @@ function historicalResolver(root: string, lineage: Manifest[]) {
 }
 
 function openDatabase(root: string, release: Manifest, name: 'lex.sqlite' | 'catalog.sqlite', source: string) {
-  const path = join(root, 'releases', release.releaseId, name);
-  checkedBytes(path, release.binaries[name]);
+  const id = release.releaseId;
+  const path = join(root, '.cache', id, 'releases', id, name);
+  try {
+    checkedBytes(path, release.binaries[name]);
+  } catch (error) {
+    const detail = error instanceof Error ? error.message : String(error);
+    throw new Error(`${detail}. Fetch ${id} from spikes/mandarin-journal with ` +
+      `python3 language-assets/tools/fetch_release.py ${id} --repair`, { cause: error });
+  }
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const metadata = Object.fromEntries(db.prepare('SELECT key, value FROM metadata').all().map(row => [String(row.key), row.value]));

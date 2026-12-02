@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
 const tailnetHost = 'journal-host.bird-tailnet.ts.net';
@@ -25,7 +26,7 @@ before(() => {
     recursive: true,
     filter: (path) => !['node_modules', '.env', '.local', '.cache', 'language-assets'].includes(basename(path)),
   });
-  symlinkSync(join(checkout, 'language-assets'), join(spike, 'language-assets'));
+  writeReleaseFixture(join(spike, 'language-assets'));
   symlinkSync(join(checkout, 'node_modules'), join(spike, 'node_modules'));
   symlinkSync(join(checkout, '../../scripts'), join(root, 'scripts'));
   execFileSync('git', ['init', '-q', '--template=', root]);

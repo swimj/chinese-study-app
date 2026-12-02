@@ -6,10 +6,11 @@ The journal is planned to replace the hosted app. [The journal's learning model]
 
 ## Run
 
-Use Node 24.13 or newer. From this directory run:
+Use Node 24.13 or newer and Python 3. From this directory, install the dependencies and fetch the default reader catalog before starting the fixture.
 
 ```sh
 npm ci
+python3 language-assets/tools/fetch_release.py v1
 npm start
 ```
 

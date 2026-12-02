@@ -6,36 +6,51 @@ import test from 'node:test';
 import { openReaderCatalog, type GrowthReceipt, type WordEntry } from './reader-catalog.ts';
 import { processReaderDecision, type GrowthDecision } from './reader-growth.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
-import { writeReleaseFixture } from './test/reader-release-fixture.ts';
+import { skipWithoutV1, writeReleaseFixture } from './test/reader-release-fixture.ts';
 
-test('the installed partial retains every seed ID and its new receipts remain attributable under a sibling release', t => {
-  const dir = mkdtempSync(join(tmpdir(), 'journal-installed-partial-'));
+test('seed learned senses and receipts survive a fetched v1 → seed → v1 round trip', { skip: skipWithoutV1 }, t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-v1-round-trip-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const partial = openLanguageRelease('v1-partial-5b90803');
-  t.after(() => partial.close());
-  const base = partial.generated!;
-  const seed: WordEntry[] = JSON.parse(readFileSync(new URL('./language-assets/releases/seed/catalog.json', import.meta.url), 'utf8'));
-  for (const reading of seed) {
+  const db = join(dir, 'example.sqlite');
+  const seed = openReaderCatalog(db);
+  const common = { instantMatch: false, flagged: () => false, model: null, promptHash: null };
+  const linked = seed.commit({ ...common, id: 'seed-link', form: '报刊亭', expectedHash: seed.snapshot().hash,
+    selected: { senseId: 'stand' }, choice: { kind: 'link', senseId: 'stand', reason: 'Original seed card.' } });
+  assert.ok(linked !== 'retry' && linked.release === undefined);
+  const learned = seed.commit({ ...common, id: 'seed-add', form: '还', expectedHash: seed.snapshot().hash,
+    choice: { kind: 'add', pinyin: 'huán', label: 'return to its owner', notes: [], reason: 'Journal example.' } });
+  assert.ok(learned !== 'retry' && learned.senseId);
+
+  const v1 = openLanguageRelease('latest');
+  t.after(() => v1.close());
+  assert.equal(v1.identity.id, 'v1');
+  const base = v1.generated!;
+  const readings: WordEntry[] = JSON.parse(readFileSync(new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url), 'utf8'));
+  for (const reading of readings) {
     for (const sense of reading.senses) assert.equal(base.senseById(sense.senseId)?.wordId, reading.wordId);
   }
-  const db = join(dir, 'example.sqlite');
-  const store = openReaderCatalog(db, partial);
+  // v1 keeps all 14 seed senses. A kept ID still resolves after a content revision.
+  assert.equal(base.senseById('stand')?.senseRev, 2);
+  assert.equal(base.resolveHistorical('stand'), undefined);
+  const store = openReaderCatalog(db, v1);
   const [answer] = store.snapshot().sensesFor('回答');
-  assert.ok(answer?.senseId.startsWith(partial.identity.id + '/'));
-  const receipt = store.commit({ id: 'original', form: '回答', choice: { kind: 'link', senseId: answer.senseId, reason: 'Recorded answer.' },
-    instantMatch: false, expectedHash: store.snapshot().hash, flagged: () => false, model: null, promptHash: null });
-  assert.notEqual(receipt, 'retry');
+  const receipt = store.commit({ ...common, id: 'v1-link', form: '回答', expectedHash: store.snapshot().hash,
+    choice: { kind: 'link', senseId: answer.senseId, reason: 'Generated card.' } });
+  assert.ok(receipt !== 'retry');
+  assert.deepEqual(receipt.release, v1.identity);
+  const bytes = readFileSync(store.path);
 
-  // The completed release also descends from seed and allocates independent IDs.
-  // Sharing a spelling and label is insufficient evidence to move a receipt.
-  writeReleaseFixture(join(dir, 'assets'));
-  const sibling = openLanguageRelease('v1', join(dir, 'assets'));
-  t.after(() => sibling.close());
-  const later = openReaderCatalog(db, sibling);
-  assert.deepEqual(later.snapshot().sensesFor('回答').map(s => s.senseId), ['fixture-answer']);
-  assert.deepEqual(later.receipt('original'), receipt);
-  assert.equal(later.resolveSense(answer.senseId, partial.identity).state, 'unavailable');
-  assert.equal(openReaderCatalog(db, partial).resolveSense(answer.senseId).label, answer.label);
+  for (const active of ['seed', 'v1']) {
+    const release = openLanguageRelease(active);
+    try {
+      const reopened = openReaderCatalog(db, release);
+      assert.deepEqual(reopened.receipts(), [linked, learned, receipt]);
+      assert.equal(reopened.resolveSense('stand').state, 'base');
+      assert.ok(reopened.snapshot().sensesFor('还').some(sense => sense.senseId === learned.senseId));
+      assert.equal(reopened.resolveSense(answer.senseId, receipt.release).state, active === 'v1' ? 'base' : 'unavailable');
+      assert.deepEqual(readFileSync(reopened.path), bytes);
+    } finally { release.close(); }
+  }
 });
 
 test('legacy receipts, local extensions and queued selections survive release changes and seed rollback', async t => {
@@ -56,7 +71,8 @@ test('legacy receipts, local extensions and queued selections survive release ch
   const legacy = { version: 1, entries: [{
     wordId: 'sample/还/huán', forms: ['还', '還'], pinyin: 'huán',
     senses: [{ senseId: 'learned-legacy', label: 'return to its owner' }],
-  }], receipts: [legacyReceipt('one', 'return', 'linked'), legacyReceipt('two', 'learned-legacy', 'added')] };
+  }], receipts: [legacyReceipt('one', 'return', 'linked'), legacyReceipt('two', 'learned-legacy', 'added'),
+    legacyReceipt('newsstand', 'stand', 'linked')] };
   const previous = JSON.stringify(legacy);
   writeFileSync(db + '.catalog.json', previous, { flag: 'wx' });
   const catalog = openReaderCatalog(db, v1);
@@ -109,6 +125,8 @@ test('legacy receipts, local extensions and queued selections survive release ch
     senseId: 'fixture-answer', state: 'split', successors: ['fixture-reply', 'fixture-respond'], label: null,
   });
   assert.equal(upgraded.resolveSense(fromQueue.senseId, fromQueue.release).state, 'retire');
+  assert.equal(upgraded.receipt('newsstand')?.senseId, 'stand');
+  assert.deepEqual(upgraded.resolveSense('stand'), { senseId: 'stand', state: 'retire', successors: [], label: null });
   assert.equal(upgraded.resolveSense('return').state, 'replace');
   assert.equal(upgraded.resolveSense('still').state, 'merge');
   assert.deepEqual(upgraded.snapshot().sensesFor('回答').map(s => s.senseId), ['fixture-reply', 'fixture-respond']);

@@ -7,12 +7,17 @@ import { openReaderCatalog } from './reader-catalog.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { decisionResponse, stubDecision } from './test/decision-client.ts';
+import { skipWithoutV1 } from './test/reader-release-fixture.ts';
 
-test('generated lookup segments both compounds, checks catalog cards and sends a lex-only tap directly to context', async t => {
+test('v1 lookup segments both compounds, checks catalog cards and sends a lex-only tap directly to context', { skip: skipWithoutV1 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'reader-generated-lookup-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
-  const release = openLanguageRelease('v1-partial-5b90803');
+  const setting = process.env.JOURNAL_LANGUAGE_RELEASE;
+  delete process.env.JOURNAL_LANGUAGE_RELEASE;
+  t.after(() => { if (setting !== undefined) process.env.JOURNAL_LANGUAGE_RELEASE = setting; });
+  const release = openLanguageRelease();
   t.after(() => release.close());
+  assert.equal(release.identity.id, 'v1');
   const catalog = openReaderCatalog(join(dir, 'journal.sqlite'), release);
   const decision = stubDecision(t, () => decisionResponse({ type: 'choice', choice: 'A',
     probabilities: { A: 1, B: 0, C: 0 } }));
@@ -20,10 +25,10 @@ test('generated lookup segments both compounds, checks catalog cards and sends a
     release, catalogSnapshot: catalog.snapshot, dictionaryPath: join(dir, 'nonexistent-cedict'),
     decisionEnabled: true, contextEnabled: true, async context(arm, input, suggestion) {
       assert.equal(arm, 'strong');
-      assert.equal(suggestion, '图书馆');
-      assert.equal(input.text, '图书馆');
+      assert.equal(suggestion, '写完');
+      assert.equal(input.text, '写完');
       return { provider: 'openai', model: 'gpt-6.2-sol', request: { instructions: 'test' }, raw: {}, elapsedMs: 0,
-        answer: { span: '图书馆', pinyin: 'túshūguǎn', gloss: 'library', chunks: [] } };
+        answer: { span: '写完', pinyin: 'xiěwán', gloss: 'finish writing', chunks: [] } };
     },
   });
   for (const [text, form, gloss] of [
@@ -41,7 +46,7 @@ test('generated lookup segments both compounds, checks catalog cards and sends a
       assert.equal(result.evidence.catalogSha256, catalog.snapshot().hash);
     }
   }
-  const held = await reader.lookup({ kind: 'tap', text: '图书馆', start: 1, end: 2 });
+  const held = await reader.lookup({ kind: 'tap', text: '写完', start: 1, end: 2 });
   assert.deepEqual(held.evidence.steps, ['no-catalog-senses', 'contextual-gloss']);
   assert.equal(held.route, 'context');
   assert.deepEqual(held.evidence.candidates, []);

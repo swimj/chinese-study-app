@@ -66,15 +66,18 @@ test('latest opens the published bundle and verifies its ancestry; a pinned ID s
 test('missing or damaged releases fail during open; the seed release opens independently', t => {
   const root = fixture(t);
   for (const id of ['v404', '', '../v1']) assert.throws(() => openLanguageRelease(id, root), /Could not open journal language release/);
-  for (const path of ['releases/v1/lex.sqlite', 'releases/v1/catalog.sqlite', 'registry/v1.json', 'registry/transitions/seed-to-v1.jsonl']) {
+  for (const path of ['.cache/v1/releases/v1/lex.sqlite', '.cache/v1/releases/v1/catalog.sqlite', 'registry/v1.json', 'registry/transitions/seed-to-v1.jsonl']) {
     const file = join(root, path);
     const original = readFileSync(file);
-    appendFileSync(file, 'broken');
-    assert.throws(() => openLanguageRelease('v1', root), /Digest or size mismatch/);
+    const damaged = Buffer.from(original);
+    damaged[0] ^= 1;
+    writeFileSync(file, damaged);
+    assert.throws(() => openLanguageRelease('v1', root), path.endsWith('.sqlite')
+      ? /Digest or size mismatch.*fetch_release\.py v1 --repair/ : /Digest or size mismatch/);
     writeFileSync(file, original);
   }
-  rmSync(join(root, 'releases/v1/catalog.sqlite'));
-  assert.throws(() => openLanguageRelease('latest', root), /catalog\.sqlite/);
+  rmSync(join(root, '.cache/v1/releases/v1/catalog.sqlite'));
+  assert.throws(() => openLanguageRelease('latest', root), /catalog\.sqlite.*fetch_release\.py v1 --repair/);
   writeFileSync(join(root, 'releases/index.json'), JSON.stringify({ default: 'v1', latest: 'v404' }));
   assert.throws(() => openLanguageRelease('latest', root), /v404/);
   assert.equal(openLanguageRelease('seed', root).identity.id, 'seed');

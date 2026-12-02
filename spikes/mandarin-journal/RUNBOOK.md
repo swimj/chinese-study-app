@@ -21,11 +21,14 @@ On Linux the journal home is `$XDG_DATA_HOME/mandarin-journal`.
 
 ## Run the real journal from main
 
+Before the first generated-mode start on an existing journal, [back up its database and sidecars](#select-install-or-roll-back-a-language-release).
+
 ```sh
 cd ~/dev/chinese-study-app
 git switch main && git pull
 cd spikes/mandarin-journal
 npm ci
+python3 language-assets/tools/fetch_release.py v1
 npm run start:live
 ```
 
@@ -87,7 +90,7 @@ loopback only.
 
 ## Agents and branches
 
-- **Default:** `npm start` in the branch's checkout. On first start it builds
+- **Default:** [Fetch v1](#fetch-the-language-assets) in the branch’s checkout, then run `npm start`. On first start it builds
   the fixture by replaying a short week through the offline tutor, so the
   fixture always matches the branch's code. That week is two conversations with
   reflections, a queued practice request, four words, reading progress with
@@ -110,7 +113,7 @@ loopback only.
 
 ## Fetch the language assets
 
-From `spikes/mandarin-journal/`, use Python 3 on macOS or Linux to download the public v1 bundle. No sign-in or token is required.
+Fetch v1 before starting in generated mode. Run the following command from `spikes/mandarin-journal/` with Python 3 on macOS or Linux. The download is public.
 
 ```sh
 python3 language-assets/tools/fetch_release.py v1
@@ -136,7 +139,7 @@ Recording begins when this version serves the journal. The activity tables live 
 
 Tap a Han character for a quick lookup. Escape, ×, or another tap on the underlined text closes it. Tapping a different word opens its lookup directly. Selecting a span opens Save, Ask and **Look up**. Only Look up requests a definition for that selection.
 
-The journal defaults to `v1-partial-5b90803`, which pairs the full 30,000-form lex cut with the available reviewed catalog groups. It segments taps with the generated lex set and catalog spellings, including active learned spellings in this journal. The reader queries the base catalog by exact spelling in menu order, then considers the journal's learned senses. A lex-set spelling can establish a span even when it has no card. In that case the span goes directly to Sol.
+The journal defaults to v1. Its lex set covers 30,000 spellings, of which 29,490 have catalog senses. It segments taps with the generated lex set and catalog spellings, including active learned spellings in this journal. The reader queries the base catalog by exact spelling in menu order, then considers the journal's learned senses. A lex-set spelling can establish a span even when it has no card. In that case the span goes directly to Sol.
 
 A tap proposes a span when dictionary segmentation agrees. A deliberate selection supplies its exact characters. With `OPENROUTER_API_KEY`, one d1-ultra decision checks the proposed card against those characters in their passage. A single catalog sense needs P(yes) ≥0.90. Seed mode also checks a clear CC-CEDICT gloss for a spelling with no catalog sense. A menu offers every catalog sense and **None fits**. A winning sense needs probability ≥0.90.
 
@@ -166,14 +169,12 @@ Set `JOURNAL_LANGUAGE_RELEASE` in the journal directory’s ignored `.env` and r
 
 | Setting | On restart |
 | --- | --- |
-| Unset | Open the generated release pinned as `default` in the [release index](language-assets/releases/index.json). |
-| A release ID such as `v1-partial-5b90803` | Open that immutable bundle from `language-assets/releases/<id>/`. |
-| `latest` | Open the published bundle named by the `latest` pin in the release index. |
+| Unset | Open v1, pinned as `default` in the [release index](language-assets/releases/index.json). |
+| A release ID such as `v1` | Open that release’s fetched SQLite files from `language-assets/.cache/<id>/releases/<id>/`. |
+| `latest` | Open the release index’s `latest` pin, currently v1. |
 | `seed` | Use the 8-headword seed catalog with its 14 senses and the [bundled CC-CEDICT excerpt](lookup-experiment/reader-dictionary.sample.u8). Set `LOOKUP_DICTIONARY` to use a full extracted CC-CEDICT v1 file in this mode. |
 
-**Install.** Commit the prebuilt SQLite pair with each release. On the home machine, pull the commit containing the complete bundle. Keep `lex.sqlite`, `catalog.sqlite` and `manifest.json` together in their versioned directory, with the manifest-pinned ID registry and transition map at their repository paths. The compiler pins a SQLite version and source revision. Shipping its output keeps that toolchain off the journal's startup path. A regenerated catalog gets a new release ID, a parent manifest digest and a complete map of kept, replaced, split, merged, retired and added IDs. Retain earlier bundles and maps. Update the index’s `latest` pin in the commit that installs a complete bundle. Move `default` when that release should serve journals with no setting. An unfinished build can coexist in another directory. The runtime checks the installed files before opening the SQLite pair read-only. A missing file, unknown release or mismatched checksum stops startup. [Artifact contract](design/lex-and-catalog-build-plan.md#artifact-contract-for-integration)
-
-The partial release has 9,939 senses for 7,774 spellings and its own namespace for new IDs. It preserves the seed reading and sense IDs. The complete v1 build can allocate its permanent IDs from seed independently. When installing that build, keep the partial bundle and point the release index to `v1`. A receipt from the partial catalog keeps its original release and ID. With no explicit mapping to the full catalog, the ledger shows that card as unavailable. Pin the partial release to inspect its original card. Journal-authored senses still travel with the journal. [Partial release contents and reproducible build](language-assets/reports/partial-release-5b90803.md)
+The reader verifies the cached SQLite files against the tracked manifest before opening them read-only. It reads the pinned registry and transition maps from Git. A missing or damaged database stops startup and prints the fetch command. Explicit seed mode uses the bundled seed data and works without a fetched cache. [Fetch and repair a release](#fetch-the-language-assets)
 
 **Before the first switch on a real journal**, stop the server and take a matching copy of the SQLite database, its `*.catalog.json` sidecar and its `*.lookups/` directory if present. For example, in the primary checkout on the Mac mini, run the following from the journal directory. It also preserves any SQLite WAL files after shutdown. Keep this backup private.
 
@@ -193,6 +194,17 @@ The partial release has 9,939 senses for 7,774 spellings and its own namespace f
 **Roll back.** Keep this version of the journal installed. Set `JOURNAL_LANGUAGE_RELEASE=seed`, restart and check for `language release seed` in the startup log. Leave the journal files in place. Learned entries retain their own spellings, pronunciation, sense IDs and labels. Receipts linked to a generated-only base sense keep their original ID and release. The change ledger shows that the sense is unavailable in seed mode. Selecting its release again makes the base card available. For a retired, replaced, merged or split ID, inspect the original ID and its transition in the change ledger. Successors receive no support from that receipt.
 
 The active release opens the sidecar without converting it. Growth publishes the next complete sidecar by rename and preserves its previous version as `*.catalog.json.bak`. A later SQLite overlay migration would need to preserve learned IDs, spelling restrictions, release-qualified receipts, flags, supersession and the original decision/candidate records. Keep the journal’s learned layer separate from each immutable base.
+
+### Measure reader startup and lookup
+
+From the journal directory, fetch v1 and run `node lookup-experiment/measure-language-release.ts`. The benchmark opens an empty journal 60 times per mode after five warmups, then runs 3,121 Han taps from 76 passages with both model stages disabled. On Apple Silicon with Node 26.13.0 and a warm filesystem cache, the nearest-rank p95 times were as follows.
+
+| Operation | Seed | v1 | Extra time for v1 |
+| --- | ---: | ---: | ---: |
+| Open release, catalog snapshot and reader | 0.207 ms | 8.202 ms | +7.995 ms |
+| Local lookup per tap | 0.015 ms | 0.322 ms | +0.307 ms |
+
+A separate run timed process launch through the fixture server’s release log. Over 40 fresh Node processes per mode after five warmups each, p95 was 212.75 ms for seed and 219.84 ms for v1 (+7.08 ms).
 
 ### Inspect the growing dictionary
 
