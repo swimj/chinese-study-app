@@ -18,7 +18,6 @@
 //
 // A saved word waits to be taught once a relevance judgment admits it (admission.ts).
 import type { ReadingSense } from './lookup-encounters.ts';
-import { isAdmission } from './admission.ts';
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
 import type { Notice } from './situations/notice.ts';
@@ -74,8 +73,9 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
   const flagged = new Set([...eventsById.values()].filter((e) => e.kind === 'flag' && e.ref).map((e) => e.ref!));
   // Judgments can be rerun: only the newest model reading of each event counts.
   const latest = new Map<string, JudgmentRecord>();
-  // Admission judgments say what may be taught, not what the learner's language shows.
-  judgmentList = judgmentList.filter((j) => !isAdmission(j.source));
+  // Only bounded grades and language notices supply signals. An answer may also
+  // have several interpretations in the ledger, independent of those grades.
+  judgmentList = judgmentList.filter(j => /^rule:(choice|recall)-v\d+$/.test(j.source) || /[:/]notice-v\d+$/.test(j.source));
   for (const j of judgmentList) {
     if (j.source.startsWith('rule:') || (j.body as { failed?: string }).failed) continue;
     const seen = latest.get(j.eventId);

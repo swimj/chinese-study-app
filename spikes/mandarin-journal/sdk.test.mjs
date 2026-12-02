@@ -114,9 +114,30 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.equal(judged.landed, true);
   assert.deepEqual(judged.callback, callback);
   assert.equal(userPayload(requests.at(-1)).callbackAvailable, true);
-  assert.deepEqual(required(requests.at(-1)), ['callback', 'landed', 'observation', 'reply']);
+  assert.deepEqual(required(requests.at(-1)), ['ambiguous_cue', 'callback', 'landed', 'observation', 'reply', 'valid_alternative']);
   assert.match(requests.at(-1).instructions, /On miss the learner is still practicing/);
   assert.equal(userPayload(requests.at(-1)).practiceStatus, undefined);
+  // Exercise the real SDK parser as well as validation against the submitted text.
+  const miss = { ...input, trigger: 'miss', message: '让我感觉', source: JSON.stringify({
+    kind: 'recall', prompt: 'A scene that makes you feel uneasy.', expected: '让人觉得', accepted: [],
+  }) };
+  const reaction = '让我感觉 describes your own reaction.';
+  const valid = { answer: miss.message, reason: 'The speaker can describe their own reaction.' };
+  const ambiguous = { answer: miss.message, learnerReading: 'Speak as the person present.',
+    intendedReading: 'Describe the feeling generally.', reason: 'The cue leaves the speaker open.' };
+  for (const [alternativeOutput, cueOutput, expectedAlternative, expectedCue] of [
+    [valid, ambiguous, valid, ambiguous],
+    [{ answer: '我感觉', reason: 'A different answer.' }, ambiguous, null, ambiguous],
+    [valid, { ...ambiguous, learnerReading: '  ' }, valid, null],
+    [{ answer: miss.message, reason: 5 }, { ...ambiguous, answer: '别人感觉' }, null, null],
+  ]) {
+    replies = [structured({ reply: reaction, observation: null, landed: null, callback: null,
+      valid_alternative: alternativeOutput, ambiguous_cue: cueOutput })];
+    const output = validateTurn('feedback', await tutorTurn(miss), miss);
+    assert.equal(output.reply, reaction);
+    assert.deepEqual(output.valid_alternative, expectedAlternative);
+    assert.deepEqual(output.ambiguous_cue, expectedCue);
+  }
   const reveal = { ...input, trigger: 'reveal', reveal: {
     prompt: 'Restore damaged footage.', expected: '修复', explanation: 'Restore something damaged.',
     targets: ['修复'], encounter: 'Reading about an old film that was restored.',
@@ -146,7 +167,9 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.deepEqual(required(requests.at(-1)), ['reflection']);
   assert.deepEqual(userPayload(requests.at(-1)).reflectionTurns, reflectionTurns);
   replies = [structured({ reply: '', observation: null, landed: null, callback: null })];
-  assert.deepEqual(await tutorTurn({ ...input, trigger: 'miss' }), { reply: '', observation: null, landed: null, callback: null });
+  assert.deepEqual(await tutorTurn({ ...input, trigger: 'miss' }), {
+    reply: '', observation: null, landed: null, callback: null, valid_alternative: null, ambiguous_cue: null,
+  });
   replies = [
     structured({
       reply: 'Try this.',

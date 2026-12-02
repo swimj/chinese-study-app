@@ -124,6 +124,12 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      can lead to a recall of 有意. Other deterministically judged forms,
      such as comprehension checks, are to be tried later.
      Correct recall and choice answers show **Correct** and the expected form. A miss gets an explanation tied to the cue and the learner’s answer, with any reference to earlier practice named explicitly.
+     Typed recall can also leave evidence about the cue. A `valid_alternative`
+     records a listed alternative matched by rule or an unlisted answer the
+     feedback tutor judges fits. An `ambiguous_cue` records the tutor’s account
+     of how the learner appears to have read the cue, what the card intended,
+     and why the wording supports both. These judgments are for review only.
+     The original grade governs retries, priority, and the target’s lifecycle.
    - **A possible typing slip gets one pause.** Before grading a typed recall,
      the journal can ask the learner to check what they entered. The answer
      stays hidden. Only the submission the learner keeps supplies evidence for
