@@ -8,6 +8,7 @@ import { reflect } from './reflect.ts';
 import { wordIntake } from './word-intake.ts';
 import { mediaConsider } from './media.ts';
 import { notice } from './notice.ts';
+import { refresh } from './refresh.ts';
 import { teach } from './teach.ts';
 import { admit } from './admit.ts';
 
@@ -15,7 +16,7 @@ import { voice } from './core.ts';
 export { voice, type TutorAction } from './core.ts';
 export type { Reflection } from './reflect.ts';
 
-export const situations = { ask, capture, wordIntake, reflect, feedback, reveal, practiceGen, mediaConsider, notice, teach, admit };
+export const situations = { ask, capture, wordIntake, reflect, feedback, reveal, practiceGen, mediaConsider, notice, teach, refresh, admit };
 export type SituationName = keyof typeof situations;
 export type SituationOutput<K extends SituationName> = ReturnType<(typeof situations)[K]['validate']>;
 
@@ -40,6 +41,8 @@ export function situationFor(trigger: TurnContext['trigger']): SituationName {
       return 'mediaConsider';
     case 'notice':
       return 'notice';
+    case 'refresh':
+      return 'refresh';
     case 'teach':
       return 'teach';
     case 'admit':
@@ -63,6 +66,7 @@ const validators: { [K in SituationName]: (result: TutorResult, input: TurnConte
   mediaConsider: mediaConsider.validate,
   notice: notice.validate,
   teach: teach.validate,
+  refresh: refresh.validate,
   admit: admit.validate,
 };
 

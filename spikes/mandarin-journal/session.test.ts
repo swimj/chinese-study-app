@@ -5,13 +5,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { buildFixture } from './fixture.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { eventById, events, judgments } from './record.ts';
 import {
   AHEAD, cardSeconds, cardTime, CHUNK_SECONDS, currentCard, extend, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
-  newSession, noteFailure, openRecalls, pendingRecalls, resume, NO_NEW_WITHIN, SESSION_SECONDS, stale,
+  newSession, noteFailure, openWork, pendingWork, resume, NO_NEW_WITHIN, SESSION_SECONDS, stale,
   type Purpose, type Session,
 } from './session.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -295,7 +296,7 @@ const hosted = (over: Partial<HostedExport['words'][number]> & { hanzi: string }
   dueAt: null, intervalHours: null, attempts: 0, incorrect: 0, lastIncorrectAt: null, recentMistakes: [], ...over,
 });
 
-test('each card carries its purpose, a new word gets a lesson, and every other target is tested by typed recall', async () => {
+test('each card carries its purpose, a new word gets a lesson, and a recent weakness opens with a sentence', async () => {
   const box = sandbox();
   const db = new DatabaseSync(box.path);
   importHosted(db, {
@@ -334,10 +335,134 @@ test('each card carries its purpose, a new word gets a lesson, and every other t
     assert.ok(cards[1].teaching?.length, 'the new word is taught in beats');
     assert.equal((cards[1] as { kind?: string }).kind, 'lesson', 'and asked nothing on its lesson card');
     const message = Object.fromEntries(asked.map((a) => [a.form, a.message]));
-    assert.match(message['分心'], /typed recall/);
+    assert.equal((cards[0] as { kind?: string }).kind, 'refresh');
+    assert.equal(message['分心'], undefined, 'the refresh pair is generated together');
     assert.equal(message['透透气'], undefined, 'no exercise is generated with the lesson');
     assert.match(message["修复"], /recall exercise/);
     for (const a of asked.filter((x) => x.form !== 'material')) assert.deepEqual(a.forms, ['recall'], a.form + ' may only be recalled');
+  } finally {
+    j.close();
+    box.done();
+  }
+});
+
+for (const choice of ['remembered', 'refreshed'] as const) {
+  test(`fixture refresh: ${choice} records help, then the later recall supplies the evidence`, async () => {
+    const box = sandbox();
+    await buildFixture(box.path);
+    let j = openJournal(box.path, demo);
+    const db = new DatabaseSync(box.path, { readOnly: true });
+    try {
+      // The fixture starts with the learner’s queued personal exercise.
+      const queued = j.get().practice.card!;
+      await j.act({ id: randomUUID(), type: 'answer', cardId: queued.id, answer: queued.choices[0] });
+      await j.act({ id: randomUUID(), type: 'next', cardId: queued.id });
+      await settle(j);
+      const opening = j.get().practice.card!;
+      assert.equal(opening.kind, 'refresh');
+      assert.match(opening.prompt, /分心/);
+      assert.equal(opening.refresher, undefined);
+      await assert.rejects(j.act({ id: randomUUID(), type: 'next', cardId: opening.id }), /Choose how much help/);
+      const at = new Date();
+      const before = j.priority(at).find(r => r.target.form === '分心');
+      assert.ok(before?.refresh);
+      const action = { id: randomUUID(), type: 'refreshChoice' as const, cardId: opening.id, choice };
+      await j.act(action);
+      await j.act(action);
+      assert.deepEqual(j.priority(at).find(r => r.target.form === '分心'), before);
+      const openings = events(db).filter(e => e.kind === 'refresh');
+      assert.deepEqual(openings.map(e => [e.ref, e.targets, e.context.choice]), [[opening.id, ['分心'], choice]]);
+      assert.ok(!judgments(db).some(x => x.eventId === action.id));
+
+      // Reopen the same fixture with its existing session, including any help on screen.
+      await settle(j);
+      j.close();
+      j = openJournal(box.path, demo);
+      if (choice === 'refreshed') {
+        const note = j.get().practice.card!.refresher!;
+        assert.match(note.note, /^分心/);
+        assert.match(note.callback, /在图书馆.*get distracted/);
+        await assert.rejects(j.act({ ...action, id: randomUUID() }), /not waiting/);
+        await j.act({ id: randomUUID(), type: 'next', cardId: opening.id });
+      }
+      for (let i = 0; i < 2; i++) {
+        await settle(j);
+        const filler = j.get().practice.card!;
+        assert.ok(filler, 'there is an intervening card');
+        if (filler.kind === 'lesson') await j.act({ id: randomUUID(), type: 'next', cardId: filler.id });
+        else await answerAndNext(j, filler.choices[0] ?? '也');
+      }
+      await settle(j);
+      const recall = j.get().practice.card!;
+      assert.equal(recall.kind, 'recall');
+      assert.doesNotMatch(recall.prompt, /分心/);
+      assert.notEqual(recall.prompt, opening.prompt);
+      const id = randomUUID();
+      const correct = choice === 'remembered';
+      const state = await j.act({ id, type: 'answer', cardId: recall.id, answer: correct ? '分心' : '不知道' });
+      assert.equal(state.practice.result?.correct, correct);
+      const event = eventById(db, id)!;
+      assert.deepEqual([event.kind, event.ref, event.context.followUpTo, event.targets, event.context.correct],
+        ['answer', recall.id, opening.id, ['分心'], correct]);
+      assert.deepEqual(judgments(db).filter(x => x.eventId === id).map(x => [x.source, x.body]),
+        [['rule:recall-v1', { correct, targets: ['分心'] }]]);
+      assert.equal(body(box.path).practice.cards.filter(c => (c as { followUpTo?: string }).followUpTo === opening.id).length, 1);
+    } finally {
+      db.close();
+      j.close();
+      box.done();
+    }
+  });
+}
+
+test('a second refresh waits for the first pair even when the tutor runs out of intervening cards', async () => {
+  const box = sandbox();
+  const j = openJournal(box.path, { ...demo, tutor: async ctx =>
+    ctx.trigger === 'practice' ? { reply: '', action: null } : demoTutor(ctx) });
+  try {
+    await j.act({ id: randomUUID(), type: 'chat', message: '我看书时总是 get distracted，想出门呼吸 fresh air。', source: '' });
+    await j.act({ id: randomUUID(), type: 'reflect', source: '' });
+    await settle(j);
+    await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    await settle(j);
+    const first = j.get().practice.card!;
+    assert.equal(first.kind, 'refresh');
+    assert.equal(j.get().practice.session?.ready, 0);
+    const closing = await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: first.id, choice: 'remembered' });
+    assert.equal(closing.practice.card?.kind, 'recall');
+    await answerAndNext(j, first.prompt.includes('分心') ? '分心' : '透透气');
+    await settle(j);
+    const second = j.get().practice.card!;
+    assert.equal(second.kind, 'refresh');
+    assert.notEqual(second.prompt, first.prompt);
+  } finally {
+    j.close();
+    box.done();
+  }
+});
+
+test('an expiring box delivers the reserved recall even when other card generation has stopped', async () => {
+  const box = sandbox();
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.trigger === 'practice') throw new Error('no more material');
+    return demoTutor(ctx);
+  } });
+  try {
+    await j.act({ id: randomUUID(), type: 'chat', message: '我老是 get distracted。', source: '' });
+    await j.act({ id: randomUUID(), type: 'reflect', source: '' });
+    await settle(j);
+    await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    await settle(j);
+    const opening = j.get().practice.card!;
+    assert.equal(opening.kind, 'refresh');
+    assert.equal(j.get().practice.session?.stopped, 'failed');
+    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
+    const closing = await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: opening.id, choice: 'remembered' });
+    assert.equal(closing.practice.done, false);
+    assert.equal(closing.practice.card?.kind, 'recall');
+    assert.equal(closing.practice.session?.last, true);
+    const end = await answerAndNext(j, '分心');
+    assert.deepEqual([end.practice.session?.ended, end.practice.done], [true, true]);
   } finally {
     j.close();
     box.done();
@@ -468,11 +593,11 @@ test('a lesson’s recall waits two other cards, and past the box the session fi
   const lesson: Lesson = { kind: 'lesson', purpose: 'teach', targets: ['透透气'] };
   const other: Lesson = { kind: 'open', purpose: 'material' };
   const recall: Lesson = { kind: 'recall', purpose: 'settle', stage: 'first', targets: ['透透气'] };
-  assert.deepEqual(pendingRecalls([lesson, other]), [{ form: '透透气', ready: false }]);
-  assert.deepEqual(pendingRecalls([lesson, other, other]), [{ form: '透透气', ready: true }]);
-  assert.deepEqual(pendingRecalls([lesson, other, other, recall]), []);
+  assert.deepEqual(pendingWork([lesson, other]), [{ opener: lesson, form: '透透气', ready: false }]);
+  assert.deepEqual(pendingWork([lesson, other, other]), [{ opener: lesson, form: '透透气', ready: true }]);
+  assert.deepEqual(pendingWork([lesson, other, other, recall]), []);
   const p = { mode: 'Daily mix', cards: [lesson, other, other, recall], index: 1, result: null, session: newSession(now) };
-  assert.deepEqual(openRecalls(p), ['透透气']);
+  assert.deepEqual(openWork(p).map(w => w.form), ['透透气']);
   p.session.spent = SESSION_SECONDS - 1;
   assert.equal(finishesSession(p, now), false, 'finishing this card leaves the recall open');
   finishCard(p, now);

@@ -735,7 +735,14 @@ function renderPractice() {
     return;
   }
   // A Continue that ends the session says so.
-  const exercise = renderExercise(card, result, attempt, session?.last ? 'Finish session →' : 'Continue →');
+  const continueLabel = session?.last ? 'Finish session →' : 'Continue →';
+  if (card.kind === 'refresh') {
+    const refresh = renderRefresh(card, continueLabel);
+    body.append(refresh);
+    settleFocus(refresh.querySelector(card.refresher ? '.practice-next' : '.prompt'));
+    return;
+  }
+  const exercise = renderExercise(card, result, attempt, continueLabel);
   const focusExercise = () => settleFocus(exercise.querySelector(result ? '.practice-next' : 'input, textarea') ?? exercise.querySelector('.prompt'));
   const beats = card.teaching?.length ? card.teaching : null;
   if (!beats) {
@@ -794,7 +801,38 @@ function renderLesson(body, card, hadFocus) {
   if (teaching.control && page === 'practice' && (hadFocus || !active || active === document.body || body.contains(active)))
     teaching.control.focus({ preventScroll: true });
 }
-function renderExercise(card, result, attempt, continueLabel = 'Continue →') {
+function practiceNext(card, label) {
+  const next = button(label, () => submit({ type: 'next', cardId: card.id }), 'primary practice-next', true);
+  next.setAttribute('aria-keyshortcuts', 'Space');
+  return next;
+}
+function renderRefresh(card, continueLabel) {
+  const body = node('div', undefined, 'exercise');
+  const prompt = node('p', card.prompt, 'prompt');
+  prompt.lang = 'zh';
+  body.append(prompt);
+  if (!card.refresher) {
+    const choices = node('div', undefined, 'options');
+    const choose = (choice) => submit({ type: 'refreshChoice', cardId: card.id, choice });
+    choices.append(button('I remember this', () => choose('remembered'), '', true),
+      button('Refresh my memory', () => choose('refreshed'), '', true));
+    body.append(choices);
+    return body;
+  }
+  const details = node('div', undefined, 'practice-refresher');
+  const note = node('p', card.refresher.note, 'refresher-note');
+  const callback = node('p', card.refresher.callback, 'refresher-callback');
+  note.id = 'refresher-note';
+  callback.id = 'refresher-callback';
+  details.append(note, callback);
+  const next = practiceNext(card, continueLabel);
+  next.setAttribute('aria-describedby', note.id + ' ' + callback.id);
+  const actions = node('div', undefined, 'feedback-actions');
+  actions.append(next);
+  body.append(details, actions);
+  return body;
+}
+function renderExercise(card, result, attempt, continueLabel) {
   const body = node('div', undefined, 'exercise');
   const reminder = card.kind === 'reminder';
   if (reminder) body.append(reminderContent(card, 'p'));
@@ -803,9 +841,7 @@ function renderExercise(card, result, attempt, continueLabel = 'Continue →') {
     body.append(node('p', formName[card.kind], 'small card-type'), node('p', card.prompt, 'prompt'));
   }
   if (result) {
-    const next = button(continueLabel, () => submit({ type: 'next', cardId: card.id }), 'primary practice-next', true);
-    next.setAttribute('aria-keyshortcuts', 'Space');
-    body.append(attemptContent(attempt, card, result, next));
+    body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel)));
     return body;
   }
   function answer(value) {

@@ -1,5 +1,6 @@
 import { demoCapture, requestsCaptureNote } from './situations/capture.ts';
 import { demoIntake, demoStashGlosses, isDemoWord } from './word-intake-demo.ts';
+import { demoRefresh } from './demo-refresh.ts';
 import { demoAdmission } from './situations/admit.ts';
 import { demoMedia } from './media/demo.ts';
 import { demoNotice } from './situations/notice.ts';
@@ -517,6 +518,12 @@ function demoTurn(input: TurnContext): TutorResult {
       return demoMedia(input);
     case 'notice':
       return { notice: demoNotice(input) };
+    case 'refresh': {
+      if (!input.refresh) throw new Error('Missing refresh target');
+      const refresh = demoRefresh(input.refresh);
+      if (!refresh) throw new Error('No fresh offline pair for this expression');
+      return { refresh };
+    }
     case 'teach':
       if (!input.teach) throw new Error('Missing teaching target');
       return { beats: demoTeaching(input.teach) };

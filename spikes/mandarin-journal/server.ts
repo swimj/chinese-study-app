@@ -92,7 +92,7 @@ for (const [folder, extensions] of [
 const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'readingPosition' | 'saveReading'>, string> = {
   capture: 'Home capture', tutor: 'Ask the tutor', chat: 'Send chat message', reflect: 'Reflect on chat',
   practice: 'Prepare practice', next: 'Next practice card', answer: 'Answer practice card',
-  reveal: 'Reveal practice answer',
+  reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help',
   newThread: 'Start conversation', selectThread: 'Open conversation', importReading: 'Import reading',
   importPdf: 'Import PDF', captureReading: 'Save passage',
   annotate: 'Annotate reading', annotationPost: 'Post margin note',

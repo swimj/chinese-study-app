@@ -32,7 +32,7 @@ export const CHUNK_SECONDS = 5 * 60;
 export const AHEAD = 2;
 /** At most one new word is taught in any run of this many session cards. */
 export const NEW_EVERY = 4;
-/** Other cards between a lesson and the recall of its word. */
+/** Other cards between an opening card and its follow-up. */
 export const RECALL_GAP = 2;
 /** No lesson starts with less than this many seconds left in the session's box. */
 export const NO_NEW_WITHIN = 3 * 60;
@@ -70,8 +70,10 @@ export type Session = {
   uses: Record<string, number>;
 };
 
+/** A card can reserve a specific follow-up. Existing lesson cards generate theirs later. */
 type CardLike = {
-  kind: CardKind | 'lesson' | 'reminder'; teaching?: unknown[]; purpose?: Purpose; stage?: Stage; targets?: string[];
+  id?: string; kind: CardKind | 'lesson' | 'reminder' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
+  followUp?: { id: string }; followUpTo?: string;
 };
 type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
 
@@ -84,7 +86,7 @@ export function newSession(now: Date, budget = SESSION_SECONDS): Session {
 export function cardSeconds(c: CardLike): number {
   if (c.kind === 'reminder') return 15;
   if (c.kind === 'lesson') return 60;
-  return c.kind === 'choice' ? 20 : c.kind === 'recall' ? 25 : 90;
+  return c.kind === 'choice' || c.kind === 'refresh' ? 20 : c.kind === 'recall' ? 25 : 90;
 }
 
 /** Real seconds a finished card took, capped at three times its estimate. */
@@ -109,47 +111,63 @@ export function projectedSeconds<C extends CardLike>(p: PracticeLike<C>): number
   return session.spent + pace(session, p.index) * remaining;
 }
 
-/**
- * Words taught on this session's lesson cards that have no recall card yet. ready: enough
- * other cards have come since the lesson for the recall to be asked for.
- */
-export function pendingRecalls<C extends CardLike>(cards: C[]): { form: string; ready: boolean }[] {
-  const pending: { form: string; ready: boolean }[] = [];
-  cards.forEach((c, i) => {
-    if (c.kind !== 'lesson') return;
-    for (const form of c.targets ?? [])
-      if (!cards.some((d) => d.purpose === 'settle' && d.targets?.includes(form)))
-        pending.push({ form, ready: cards.length - 1 - i >= RECALL_GAP });
+/** Work opened in this prefix of the session, with its closer still outside the prefix. */
+type Work<C extends CardLike> = { opener: C; form: string; ready: boolean };
+
+export function closesWork(work: Work<CardLike>, card: CardLike | undefined): boolean {
+  if (!card) return false;
+  if (work.opener.followUp) return card.id === work.opener.followUp.id;
+  // Lessons in saved sessions identify their first recall by target.
+  return card.kind === 'recall' && card.purpose === 'settle' && card.targets?.includes(work.form) === true;
+}
+
+export function pendingWork<C extends CardLike>(cards: C[]): Work<C>[] {
+  const pending: Work<C>[] = [];
+  cards.forEach((opener, i) => {
+    if (!opener.followUp && opener.kind !== 'lesson') return;
+    for (const form of opener.targets ?? []) {
+      const work = { opener, form, ready: cards.length - 1 - i >= RECALL_GAP };
+      if (!cards.slice(i + 1).some(card => closesWork(work, card))) pending.push(work);
+    }
   });
   return pending;
 }
 
-/** The session's open work: words taught on finished lesson cards whose recall is not finished. */
-export function openRecalls<C extends CardLike>(p: PracticeLike<C>): string[] {
-  const done = p.cards.slice(0, p.index);
-  return done
-    .filter((c) => c.kind === 'lesson')
-    .flatMap((c) => c.targets ?? [])
-    .filter((form) => !done.some((d) => d.purpose === 'settle' && d.targets?.includes(form)));
+/** Finished openers whose follow-ups the learner has yet to finish. */
+export function openWork<C extends CardLike>(p: PracticeLike<C>): Work<C>[] {
+  return pendingWork(p.cards.slice(0, p.index));
 }
-/** Whether a card is the recall of one of these taught words. */
-export const recallOf = (forms: string[], c: CardLike | undefined) =>
-  !!c && c.purpose === 'settle' && !!c.targets?.some((form) => forms.includes(form));
+
+const closesAny = (work: Work<CardLike>[], card: CardLike | undefined) =>
+  work.some(item => closesWork(item, card));
+
+/** Place a reserved card once the gap is filled, or sooner if time or material runs out. */
+export function scheduleReserved<C extends CardLike & { followUp?: C }>(p: PracticeLike<C>): void {
+  const session = p.session;
+  if (!session || session.ended) return;
+  for (const { opener, ready } of pendingWork(p.cards)) {
+    if (!opener.followUp) continue;
+    const start = p.cards.indexOf(opener);
+    if (start >= p.index) continue;
+    const outOfTime = session.spent >= session.budget;
+    if (ready || outOfTime || session.stopped) {
+      const next = outOfTime ? p.index : Math.max(p.index, start + 1 + RECALL_GAP);
+      p.cards.splice(next, 0, opener.followUp);
+    }
+  }
+}
 
 /** The box is spent, but the session is finishing open work before it ends. */
 export function wrappingUp<C extends CardLike>(p: PracticeLike<C>): boolean {
   const s = p.session;
-  return !!s && !s.ended && s.spent >= s.budget && openRecalls(p).length > 0;
+  return !!s && !s.ended && s.spent >= s.budget && openWork(p).length > 0;
 }
 
-/**
- * The card in front of the learner. While wrapping up, only the recall of a taught
- * word is shown; other prepared cards wait for Keep going.
- */
+/** While wrapping up, other prepared cards wait for Keep going. */
 export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefined {
   if (p.session?.ended) return undefined;
   const card = p.cards[p.index];
-  return wrappingUp(p) && !recallOf(openRecalls(p), card) ? undefined : card;
+  return wrappingUp(p) && !closesAny(openWork(p), card) ? undefined : card;
 }
 
 /** Whether the background worker should prepare another card now. */
@@ -157,16 +175,19 @@ export function needsCard<C extends CardLike>(p: PracticeLike<C>): boolean {
   const s = p.session;
   if (!s || s.ended || s.stopped || p.mode === 'Past mistakes') return false;
   // Past the box, only the recall that closes open work is still prepared.
-  if (wrappingUp(p)) return !p.cards.slice(p.index).some((c) => recallOf(openRecalls(p), c));
+  if (wrappingUp(p)) {
+    const open = openWork(p);
+    return !p.cards.slice(p.index).some(c => closesAny(open, c));
+  }
   return p.cards.length - (p.index + 1) < AHEAD && projectedSeconds(p) < s.budget;
 }
 
 /**
  * Finishes the card in front of the learner and advances. When the box is spent the
- * session ends, unless a word taught this session still waits for its recall: then
- * that recall comes next, ahead of any other prepared card, and the session ends after it.
+ * session ends, unless an opening card still waits for its follow-up.
+ * That follow-up comes next, ahead of other prepared cards.
  */
-export function finishCard<C extends CardLike>(p: PracticeLike<C>, now: Date): void {
+export function finishCard<C extends CardLike & { followUp?: C }>(p: PracticeLike<C>, now: Date): void {
   const session = p.session;
   if (!session) throw new Error('No practice session for this card');
   const card = p.cards[p.index];
@@ -175,12 +196,22 @@ export function finishCard<C extends CardLike>(p: PracticeLike<C>, now: Date): v
   session.estimated += cardSeconds(card);
   session.lastAt = now.toISOString();
   p.index++;
+  // With only refresh candidates left, preparation can run out of intervening
+  // material. Closing this pair makes the next candidate available.
+  if (card.followUpTo && session.stopped === 'exhausted' && session.attempts < MAX_ATTEMPTS) {
+    session.stopped = undefined;
+    session.empties = 0;
+  }
+  scheduleReserved(p);
   if (session.spent >= session.budget) {
-    const open = openRecalls(p);
+    const open = openWork(p);
     if (!open.length) session.ended = true;
     else {
-      const at = p.cards.findIndex((c, i) => i > p.index && recallOf(open, c));
+      const at = p.cards.findIndex((c, i) => i >= p.index && closesAny(open, c));
       if (at > p.index) p.cards.splice(p.index, 0, ...p.cards.splice(at, 1));
+      // Reserved work is already in the deck. Only a failed or exhausted lesson
+      // preparation can leave the box without a deliverable follow-up.
+      if (at < 0 && session.stopped) session.ended = true;
     }
   }
   // An ended session shows its end, not the next prepared card; that card appears with Keep going.
@@ -192,7 +223,7 @@ export function finishesSession<C extends CardLike>(p: PracticeLike<C>, now: Dat
   const s = p.session;
   const card = p.cards[p.index];
   if (!s || !card) return false;
-  return s.spent + cardTime(card, s.shownAt, now) >= s.budget && !openRecalls({ ...p, index: p.index + 1 }).length;
+  return s.spent + cardTime(card, s.shownAt, now) >= s.budget && !openWork({ ...p, index: p.index + 1 }).length;
 }
 
 /** Errors kept per session: enough to see why it stopped. */
@@ -232,7 +263,7 @@ export function freshAllowed<C extends CardLike>(p: PracticeLike<C>): number {
 
 /** Scheduled recalls compete by priority, but a backlog never takes more than about half the session. */
 export function dueAllowed<C extends CardLike>(cards: C[]): number {
-  const scheduled = cards.filter((c) => c.purpose === 'settle' && c.stage !== 'first').length;
+  const scheduled = cards.filter((c) => c.purpose === 'settle' && !c.followUpTo && c.stage !== 'first').length;
   return Math.max(0, 1 + Math.floor(cards.length / 2) - scheduled);
 }
 

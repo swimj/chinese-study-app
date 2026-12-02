@@ -130,6 +130,18 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   background: var(--tint);
   border-color: var(--solid);
 }
+.practice-paper .prompt:lang(zh) { font-family: var(--han); }
+.practice-refresher {
+  border-inline-start: 2px solid var(--clay);
+  background: var(--card);
+  padding: .75rem 1rem;
+  white-space: pre-wrap;
+}
+.refresher-note {
+  margin: 0;
+  font: 1.2rem/1.6 var(--han);
+}
+.refresher-callback { margin: .55rem 0 0; color: var(--quiet); }
 .practice-response {
   display: grid;
   justify-items: end;
