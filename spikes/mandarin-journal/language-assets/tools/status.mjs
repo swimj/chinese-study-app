@@ -1,12 +1,11 @@
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { buildScratch, cacheRoot } from './paths.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
 const read = file => JSON.parse(readFileSync(file, 'utf8'));
 const list = dir => existsSync(dir) ? readdirSync(dir) : [];
-const lex = join(root, 'shards/lex');
-const catalog = join(root, 'shards/catalog/early');
+const lex = join(cacheRoot, 'shards/lex');
+const catalog = join(cacheRoot, 'shards/catalog/early');
 const manifest = read(join(lex, 'manifest.json'));
 const accepted = list(join(lex, 'accepted')).filter(name => /^\d{4}$/.test(name));
 const rows = accepted.map(id => read(join(lex, 'accepted', id, 'receipt.json')));
@@ -21,7 +20,7 @@ const draftReceipts = jobs.flatMap(id => {
   return existsSync(path) ? [read(path)] : [];
 });
 const total = (receipts, key) => receipts.reduce((sum,r) => sum+r[key],0);
-const submitted = list(fileURLToPath(new URL('../../.local/asset-build/submitted/', import.meta.url)));
+const submitted = list(join(buildScratch, 'submitted'));
 const groups=list(join(lex,'priority')).filter(n=>/^p\d{4}$/.test(n));
 const readyGroups=groups.filter(n=>read(join(lex,'priority',n,'manifest.json')).inputs.every(id=>accepted.includes(id)));
 const priorities=readyGroups.filter(n=>existsSync(join(lex,'priority',n,'accepted/receipt.json')));

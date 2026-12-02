@@ -1,28 +1,27 @@
 import assert from 'node:assert/strict';
 import { createHash } from 'node:crypto';
 import { basename, join } from 'node:path';
-import { fileURLToPath } from 'node:url';
 import { existsSync, mkdirSync, mkdtempSync, readFileSync, renameSync, statSync, writeFileSync } from 'node:fs';
+import { assetRoot, buildScratch, cacheRoot } from './paths.mjs';
 
 const [command, argument, ...notes] = process.argv.slice(2);
 assert(['sample','cache','reject','verify'].includes(command) && argument === basename(argument));
-const root = fileURLToPath(new URL('../', import.meta.url));
 const read = filename => readFileSync(filename, 'utf8');
 const verification = command === 'verify';
 if (verification) assert(/^batch-\d{4}$/.test(argument), 'Expected a frozen batch ID');
-const saved = verification ? JSON.parse(read(join(root,'shards/catalog/early',argument,'draft/receipt.json'))) : null;
+const saved = verification ? JSON.parse(read(join(cacheRoot,'shards/catalog/early',argument,'draft/receipt.json'))) : null;
 const submission = saved ? argument+'.'+saved.worker+(saved.attempt===1?'':'.r'+saved.attempt)+'.jsonl' : argument;
 const match = /^(batch-\d{4})\.([a-z0-9_]+)(?:\.r([2-9]|[1-9]\d+))?\.jsonl$/.exec(submission);
 assert(match, 'Use batch-NNNN.worker[.r2].jsonl');
 const [, id, worker, version = '1'] = match;
 const attempt = Number(version);
-const job = join(root, 'shards/catalog/early', id);
+const job = join(cacheRoot, 'shards/catalog/early', id);
 const path = verification ? join(job,'draft/generation.jsonl') :
-  fileURLToPath(new URL('../../.local/asset-build/catalog/' + submission, import.meta.url));
+  join(buildScratch, 'catalog', submission);
 const sha = data => createHash('sha256').update(data).digest('hex');
 const parse = raw => raw.trimEnd().split('\n').map(line => JSON.parse(line));
 const metadata = JSON.parse(read(join(job, 'manifest.json')));
-assert.equal(metadata.promptSha256, sha(read(join(root,'briefs/catalog-v1.md'))));
+assert.equal(metadata.promptSha256, sha(read(join(assetRoot,'briefs/catalog-v1.md'))));
 const requestsText = read(join(job, 'requests.jsonl'));
 assert.equal(metadata.inputSha256, sha(requestsText));
 const requests = parse(requestsText);

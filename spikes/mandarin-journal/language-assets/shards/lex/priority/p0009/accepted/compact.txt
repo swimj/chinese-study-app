@@ -1,8 +1,0 @@
-1 h n n h h n h l n n n h h h h h
-17 n h h n h n l h l n l h h n n n
-33 h n h h h h n h h h n l n h h l
-49 n l n h h n h h n h h h h h h h
-65 h n h n n h h n h h l n n h h h
-81 h n n h n h n l n h h n n n h h
-97 n h h n h l n h n h n h h n n l
-113 h h h n n n h l n h

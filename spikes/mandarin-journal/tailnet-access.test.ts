@@ -23,7 +23,7 @@ before(() => {
   // A disposable primary checkout exercises the real live-profile startup guard.
   cpSync(checkout, spike, {
     recursive: true,
-    filter: (path) => !['node_modules', '.env', '.local'].includes(basename(path)),
+    filter: (path) => !['node_modules', '.env', '.local', '.cache'].includes(basename(path)),
   });
   symlinkSync(join(checkout, 'node_modules'), join(spike, 'node_modules'));
   symlinkSync(join(checkout, '../../scripts'), join(root, 'scripts'));

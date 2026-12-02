@@ -2,10 +2,9 @@
 import assert from 'node:assert/strict';
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join } from 'node:path';
-import { fileURLToPath } from 'node:url';
+import { cacheRoot } from './paths.mjs';
 
-const root=fileURLToPath(new URL('../',import.meta.url));
-const ledger=join(root,'shards/lex');
+const ledger=join(cacheRoot,'shards/lex');
 const read=p=>readFileSync(p,'utf8');
 const rows=new Map();
 for(const id of readdirSync(join(ledger,'accepted')).filter(n=>/^\d{4}$/.test(n))) {
@@ -27,7 +26,7 @@ for(const id of readdirSync(rejected)) {
   }
 }
 const candidates=new Map();
-const byPair=read(join(root,'sources/headwords.tsv')).trimEnd().split('\n').slice(1);
+const byPair=read(join(cacheRoot,'sources/headwords.tsv')).trimEnd().split('\n').slice(1);
 for(const source of byPair) {
   const [line,a,b]=source.split('\t');
   if(a===b) continue;
@@ -41,7 +40,7 @@ for(const source of byPair) {
 }
 const records=[...candidates.values()].sort((a,b)=>a.line-b.line);
 if(process.argv.includes('--verify')) {
-  const path=join(root,'shards/lex/paired-boundary-review.jsonl');
+  const path=join(cacheRoot,'shards/lex/paired-boundary-review.jsonl');
   const judgments=new Map();
   if(existsSync(path)) for(const line of read(path).trimEnd().split('\n').filter(Boolean)){
     const j=JSON.parse(line);assert(j.reason && j.reviewer);judgments.set(j.form+'\t'+j.counterpart,j);

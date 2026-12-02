@@ -108,6 +108,16 @@ loopback only.
 - Treat copies as personal data. Don't commit them or paste them into issues,
   and delete them when the branch is done (`rm .local/live-copy.sqlite`).
 
+## Fetch the language assets
+
+From `spikes/mandarin-journal/`, use Python 3 on macOS or Linux to download the public v1 bundle. No sign-in or token is required.
+
+```sh
+python3 language-assets/tools/fetch_release.py v1
+```
+
+The tool verifies the archive and each extracted file in the ignored `language-assets/.cache/v1/` directory. The databases are under `releases/v1/` inside that cache. Repeat the command for an offline check. If it reports a missing or damaged file, add `--repair` to download and verify a replacement. The [language-assets guide](language-assets/README.md) covers rebuilding, attribution and release publication.
+
 ## Inspect model activity
 
 Open **Model activity** in the scrapbook menu, or visit `/operator/activity` on the running journal. Choose the last hour, 24 hours, or seven days. The summary counts actions and individual provider attempts by their start times in UTC. Actions include valid local operations and receipt replays. Saving a reading position updates the bookmark without adding an action to Model activity. After a restart, work queued before recording began can appear under **Previously queued**. Expand **Usage by app behavior** to compare action frequency, total calls, calls per action, and spend for actions started in the period. Use **Refresh** for new activity.
