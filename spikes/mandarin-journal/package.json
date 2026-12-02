@@ -20,6 +20,7 @@
     "test": "node --test *.test.ts *.test.mjs lookup-experiment/*.test.ts",
     "lookup:eval": "node lookup-experiment/run.ts",
     "journal:priority": "node priority-report.ts",
+    "journal:rejudge": "node --env-file-if-exists=../../.env --env-file-if-exists=.env admission-rerun.ts",
     "journal:import-hosted": "node hosted-import.ts"
   },
   "dependencies": {

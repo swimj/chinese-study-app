@@ -159,7 +159,7 @@ export function nextUnjudged(db: DatabaseSync, source: string, since: string): R
 
 export function judgments(db: DatabaseSync): JudgmentRecord[] {
   return db
-    .prepare('SELECT * FROM judgments ORDER BY at')
+    .prepare('SELECT * FROM judgments ORDER BY at,rowid')
     .all()
     .map((row) => ({
       id: String(row.id),

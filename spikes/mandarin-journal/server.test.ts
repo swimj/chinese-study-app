@@ -461,7 +461,7 @@ test('the learner can annotate across verbatim chat turns and continue the same 
     assert.equal(journal.get().annotationThreads[0].messages.length, 1);
     unavailable = false;
     await Promise.all([journal.act(ask), journal.act(ask)]);
-    const ctx = inputs.at(-1)!;
+    const ctx = inputs.findLast(input => input.trigger === 'ask')!;
     assert.equal(ctx.topic, 'Conversation');
     assert.equal(ctx.chatHistory[1].text, friend.text);
     assert.match(ctx.source, /Conversation partner: 鸟食在阳台上/);
@@ -480,7 +480,8 @@ test('the learner can annotate across verbatim chat turns and continue the same 
     assert.equal(state.activity.filter((a) => a.reference?.id === make.id).length, 3);
     assert.deepEqual(state.tutor, []);
     assert.equal(state.chat.length, 0);
-    assert.equal(inputs.length, 2);
+    assert.deepEqual(inputs.map(input => input.trigger), ['ask', 'ask', 'admit']);
+    assert.equal(inputs.at(-1)?.admission?.explicit, true);
     const other = await journal.act({ id: randomUUID(), type: 'chat', message: '电影', source: '' });
     await assert.rejects(
       journal.act({ ...make, id: randomUUID(), anchor: { ...anchor, endId: other.chat[0].id } }),

@@ -152,7 +152,7 @@ test('daily mix teaches a saved word on a lesson card that asks nothing, and fin
     assert.ok(['A', 'B', 'C'].includes(graduation.policy), 'one policy is assigned at random');
     assert.equal(graduation.version, 'graduation-v1');
     assert.ok((lesson.context.sentences as string[]).length, 'the taught sentences stay with the lesson');
-    assert.deepEqual(read(box.path, judgments).map((x) => x.source), ['rule:admit-v1'], 'the assignment is part of the event, not a rerunnable judgment; only the save’s admission is judged');
+    assert.deepEqual(read(box.path, judgments).map((x) => x.source), ['demo/admit-v2'], 'the assignment is part of the event, not a rerunnable judgment; only the save’s admission is judged');
     const ranked = j.priority().find((r) => r.target.form === '报备')!;
     assert.equal(ranked.purpose, 'settle');
     assert.equal(ranked.stage, 'first');

@@ -1,0 +1,237 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { EXPLICIT_SOURCE, legacyAdmissionEvent, type AdmissionRequest } from './admission.ts';
+import { rejudgeAdmissions } from './admission-rerun.ts';
+import { admittedOf, engine, openJournal, priorityOf } from './journal.ts';
+import {
+  addJudgment, appendEvent, events, judgments, setMeta, targets, upsertTarget,
+} from './record.ts';
+
+const early = '2026-10-01T00:00:00.000Z';
+const cutoff = '2026-11-01T00:00:00.000Z';
+const late = '2026-11-24T00:00:00.000Z';
+
+function sample() {
+  const directory = mkdtempSync(join(tmpdir(), 'journal-rejudge-'));
+  const path = join(directory, 'journal.sqlite');
+  openJournal(path, { ...engine, mode: 'demo' }).close();
+  const db = new DatabaseSync(path);
+  try {
+    db.exec("DELETE FROM record_meta WHERE key='legacy_admission_ids'");
+    setMeta(db, 'admit_from', cutoff);
+    const saved = [{
+      id: 'piece-legacy', kind: 'Word', title: '花架子', detail: 'an empty show', source: 'a book review',
+      word: { pinyin: 'huājiàzi', meaning: 'an empty show', example: '这只是个花架子。', translation: 'It is only for show.' },
+    }];
+    const intakes = [{
+      id: 'converted', status: 'ready', text: '哪一个？', requestId: 'after-clarifying',
+      context: 'a book review', savedIds: ['piece-legacy'],
+      history: [{ question: 'Which expression?', suggestions: ['花架子'], reply: '花架子' }],
+    }];
+    const tutor = [{
+      role: 'assistant', text: 'Ready for vocabulary practice: 花架子.',
+      wordIntakeId: 'converted', wordRequestId: 'after-clarifying',
+    }];
+    db.prepare("UPDATE journal SET body=json_set(body, '$.saved', json(?), '$.wordIntakes', json(?), '$.tutor', json(?)) WHERE id=1")
+      .run(JSON.stringify(saved), JSON.stringify(intakes), JSON.stringify(tutor));
+    appendEvent(db, { id: 'history-word-converted', at: null, kind: 'addWord', surface: 'home', text: '哪一个？' });
+    upsertTarget(db, { form: '花架子', origin: 'saved', at: early });
+    upsertTarget(db, { form: '古色古香', origin: 'saved', at: early, gloss: 'with an antique charm' });
+    appendEvent(db, {
+      id: 'old-lesson', at: late, kind: 'lesson', surface: 'practice', text: '', targets: ['花架子'],
+      context: { graduation: { policy: 'A', version: 'graduation-v1' }, sentences: ['这只是个花架子。'] },
+    });
+    upsertTarget(db, { form: '旧书摊', origin: 'imported', at: early });
+    for (const { id, form, rule } of [
+      { id: 'dish', form: '回锅肉', rule: true },
+      { id: 'idiom', form: '放鸽子', rule: true },
+      { id: 'other-support', form: '放鸽子', rule: false },
+      { id: 'failed', form: '毛遂自荐', rule: true },
+    ]) {
+      appendEvent(db, { id, at: late, kind: 'addWord', surface: 'home', text: id, context: { sent: 'sent ' + id } });
+      upsertTarget(db, { form, origin: 'saved', at: late });
+      addJudgment(db, {
+        id: 'old-' + id, eventId: id, at: late, source: rule ? EXPLICIT_SOURCE : 'model:test/admit-v1',
+        body: { decisions: [{ form, admit: true, reason: 'original' }], ...(rule ? { explicit: true } : {}) },
+      });
+    }
+  } finally {
+    db.close();
+  }
+  return { path, cleanup: () => rmSync(directory, { recursive: true, force: true }) };
+}
+
+function state(path: string) {
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const lesson = priorityOf(db).find(row => row.target.form === '花架子');
+    return { admitted: admittedOf(db), events: events(db), judgments: judgments(db), targets: targets(db), lesson: lesson?.life };
+  } finally {
+    db.close();
+  }
+}
+
+test('dry run projects net removals, and apply appends decisions against rule and legacy history', async (t) => {
+  const { path, cleanup } = sample();
+  t.after(cleanup);
+  const before = state(path);
+  const bytes = readFileSync(path);
+  const seen: AdmissionRequest[] = [];
+  let admitDish = false;
+  const backend: typeof engine = {
+    ...engine, mode: 'demo',
+    tutor: async (ctx) => {
+      const request = ctx.admission!;
+      seen.push(request);
+      if (request.sent === 'sent failed') throw new Error('test provider unavailable');
+      return { admission: { decisions: request.forms.map(({ form }) => ({
+        form, admit: admitDish && form === '回锅肉',
+        reason: admitDish && form === '回锅肉' ? 'Worth producing' : 'Recognition is enough for ' + form,
+      })) } };
+    },
+  };
+
+  const dry = await rejudgeAdmissions(path, { backend });
+  assert.equal(dry.reviewed, 5);
+  assert.equal(dry.written, 0);
+  assert.deepEqual(dry.removed.map(({ form }) => form).sort(), ['古色古香', '回锅肉', '花架子'].sort());
+  assert.ok(dry.removed.every(({ form, reasons }) => reasons[0] === 'Recognition is enough for ' + form));
+  assert.deepEqual(dry.failures, [{ eventId: 'failed', forms: ['毛遂自荐'], reason: 'test provider unavailable' }]);
+  assert.deepEqual(readFileSync(path), bytes);
+  assert.deepEqual(state(path), before);
+  const original = seen.find((request) => request.forms[0].form === '花架子')!;
+  assert.equal(original.sent, '哪一个？');
+  assert.equal(original.explicit, null, 'an old piece alone does not establish a deliberate save');
+  assert.equal(original.context, 'a book review');
+  assert.deepEqual(original.replies, ['花架子']);
+  assert.match(original.explanation, /an empty show/);
+  assert.doesNotMatch(original.explanation, /vocabulary practice/);
+  assert.equal(original.forms[0].encounters.otherIntake, false, 'the converted intake is the original evidence');
+  const duplicated = seen.find((request) => request.forms[0].form === '放鸽子')!;
+  assert.equal(duplicated.explicit, true);
+  assert.equal(duplicated.forms[0].encounters.otherIntake, true);
+  const orphan = seen.find((request) => request.forms[0].form === '古色古香')!;
+  assert.equal(orphan.forms[0].gloss, 'with an antique charm');
+
+  const applied = await rejudgeAdmissions(path, { apply: true, backend });
+  assert.deepEqual(applied, { ...dry, written: 5 });
+  const after = state(path);
+  assert.deepEqual([...after.admitted.keys()].sort(), ['放鸽子', '毛遂自荐'].sort());
+  assert.deepEqual(after.events.slice(0, before.events.length), before.events);
+  assert.deepEqual(after.judgments.slice(0, before.judgments.length), before.judgments);
+  assert.deepEqual(after.targets, before.targets);
+  assert.equal(after.lesson?.policy, 'A');
+  assert.deepEqual(after.lesson, before.lesson);
+  const legacy = before.targets.find(({ form }) => form === '花架子')!;
+  const legacyEvent = after.events.find(({ id }) => id === legacyAdmissionEvent(legacy))!;
+  assert.equal(legacyEvent.context.originalEventId, 'history-word-converted');
+  assert.ok(after.judgments.some((record) => record.eventId === legacyEvent.id));
+  assert.ok(after.judgments.some((record) => record.eventId === 'dish' && record.id !== 'old-dish'));
+
+  admitDish = true;
+  const repeat = await rejudgeAdmissions(path, { apply: true, backend });
+  assert.equal(repeat.written, 5);
+  assert.deepEqual(repeat.removed, []);
+  assert.deepEqual(repeat.gained.map(({ form }) => form), ['回锅肉']);
+  const afterRepeat = state(path);
+  assert.deepEqual(afterRepeat.events, after.events, 'legacy events are reused');
+  assert.equal(afterRepeat.judgments.length, after.judgments.length + 5);
+  assert.ok(afterRepeat.admitted.has('回锅肉'), 'a subsequent judgment on the same historical rule counts');
+});
+
+test('apply rejects a stale plan before appending anything', async (t) => {
+  const { path, cleanup } = sample();
+  t.after(cleanup);
+  const before = state(path);
+  let changed = false;
+  const backend: typeof engine = {
+    ...engine, mode: 'demo',
+    tutor: async ({ admission }) => {
+      if (!changed) {
+        const db = new DatabaseSync(path);
+        try {
+          db.prepare('UPDATE journal SET revision=revision+1 WHERE id=1').run();
+        } finally {
+          db.close();
+        }
+        changed = true;
+      }
+      return { admission: { decisions: admission!.forms.map(({ form }) => ({ form, admit: false, reason: 'Recognition is enough' })) } };
+    },
+  };
+  await assert.rejects(rejudgeAdmissions(path, { apply: true, backend }), /journal changed during review/);
+  assert.deepEqual(state(path), before);
+});
+
+test('a v2 deliberate save reuses its original request with current encounter evidence', async (t) => {
+  const { path, cleanup } = sample();
+  t.after(cleanup);
+  const form = '丢三落四';
+  const db = new DatabaseSync(path);
+  try {
+    for (const { id, word, explicit, failed } of [
+      { id: 'deliberate-denied', word: form, explicit: true, failed: false },
+      { id: 'deliberate-failed', word: '张冠李戴', explicit: true, failed: true },
+      { id: 'asked', word: '昙花一现', explicit: false, failed: false },
+    ]) {
+      appendEvent(db, { id, at: late, kind: 'addWord', surface: 'home', text: word });
+      upsertTarget(db, { form: word, origin: 'saved', at: late });
+      const request = {
+        explicit, sent: 'original-' + id, context: 'an office conversation', replies: ['for work'],
+        explanation: 'A prepared explanation',
+        forms: [{
+          form: word, pinyin: 'original pronunciation', gloss: 'original gloss', example: 'original example',
+          encounters: { otherIntake: false, selectedInReading: false },
+        }],
+      };
+      addJudgment(db, {
+        id: 'v2-' + id, eventId: id, at: late, source: 'model:test/admit-v2',
+        body: {
+          explicit, request,
+          decisions: failed ? [] : [{ form: word, admit: false, reason: 'Earlier denial' }],
+          ...(failed ? { failed: 'Earlier failure' } : {}),
+        },
+      });
+    }
+    appendEvent(db, { id: 'repeated', at: late, kind: 'chat', surface: 'chat', text: '我做事总是丢三落四。' });
+  } finally {
+    db.close();
+  }
+  const calls: AdmissionRequest[] = [];
+  const backend: typeof engine = {
+    ...engine, mode: 'demo',
+    tutor: async ({ admission }) => {
+      calls.push(admission!);
+      const decisions = admission!.forms.map(({ form }) => ({ form, admit: true, reason: 'Worth practicing' }));
+      return { admission: { decisions } };
+    },
+  };
+  const dry = await rejudgeAdmissions(path, { backend });
+  assert.equal(dry.reviewed, 7, 'three rule events, two legacy anchors, and two deliberate v2 events');
+  const reviewed = calls.find((request) => request.sent === 'original-deliberate-denied')!;
+  assert.equal(reviewed.context, 'an office conversation');
+  assert.equal(reviewed.explanation, 'A prepared explanation');
+  assert.deepEqual(reviewed.replies, ['for work']);
+  assert.equal(reviewed.forms[0].example, 'original example');
+  assert.equal(reviewed.forms[0].encounters.learnerChat, '我做事总是丢三落四。');
+  assert.ok(calls.some((request) => request.sent === 'original-deliberate-failed'));
+  assert.ok(!calls.some((request) => request.sent === 'original-asked'));
+  assert.deepEqual(new Map(dry.gained.map(({ form, reason }) => [form, reason])), new Map([
+    ['丢三落四', 'Worth practicing'], ['张冠李戴', 'Worth practicing'],
+  ]));
+  assert.ok(!state(path).admitted.has(form));
+
+  const applied = await rejudgeAdmissions(path, { apply: true, backend });
+  assert.equal(applied.written, 7);
+  const settled = state(path);
+  assert.ok(settled.admitted.has(form));
+  assert.ok(settled.admitted.has('张冠李戴'));
+  assert.ok(!settled.admitted.has('昙花一现'));
+  const repeat = await rejudgeAdmissions(path, { backend });
+  assert.equal(repeat.reviewed, 7, 'prior reruns of rule and legacy grants do not add duplicate candidates');
+  assert.deepEqual(repeat.gained, []);
+});
