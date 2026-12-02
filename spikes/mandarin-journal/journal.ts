@@ -30,7 +30,8 @@ export { JournalConflict } from './annotations.ts';
 import { catalogue, demoFriend, demoTutor, type Card } from './practice.ts';
 import type { Beat, TeachTarget } from './teaching.ts';
 import { assignPolicy } from './lifecycle.ts';
-import { learnerZone, validZone } from './day.ts';
+import { learnerZone, learningDay, validZone } from './day.ts';
+import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { friendTurn, tutorTurn, type TurnContext, type TutorResult } from './tutor.ts';
 import { validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
@@ -190,9 +191,9 @@ type Activity = { id: string; at: string; text: string; source: string; referenc
 // on a later card. introduction appears only on cards in older history: the removed
 // Build vocabulary mode taught from material on the exercise card itself.
 type QueuedCard = Omit<Card, 'kind'> & {
-  kind: Card['kind'] | 'lesson'; title?: string; introduction?: string; teaching?: Beat[]; rationale?: string;
+  title?: string; introduction?: string; teaching?: Beat[]; rationale?: string;
   targets?: string[]; purpose?: Purpose; stage?: Stage;
-};
+} & ({ kind: Card['kind'] | 'lesson'; reminder?: never } | { kind: 'reminder'; reminder: Reminder });
 /** What an action records beside the journal: events, and rule judgments made on the spot. */
 /** admitted: forms admitted as targets to teach, with the reason (admission.ts). */
 type Outbox = {
@@ -201,7 +202,9 @@ type Outbox = {
   judge: (eventId: string, input: AdmissionInput) => Promise<JudgmentRecord>;
   priority: () => Ranked[];
   admitted: () => Map<string, string>;
+  reminderDays: (zone: string) => Map<string, string>;
 };
+type PracticeInputs = Pick<Outbox, 'priority' | 'admitted' | 'reminderDays'>;
 type Item = { savedAt?: string; word?: WordContent; id: string; kind: string; title: string; detail: string; source: string; reference?: Reference };
 /** landed: whether an open answer landed as an apt reply, judged by the feedback; not shown as a grade. */
 type RevealHook = { status: 'pending' | 'failed' } | { status: 'ready'; text: string };
@@ -325,6 +328,7 @@ function publicState(s: State, mode: Backend['mode'], now = new Date()) {
             choices: current.choices,
             purpose: current.purpose,
             teaching: current.teaching,
+            ...(current.kind === 'reminder' ? { reminder: current.reminder } : {}),
           }
         : null,
       result: p.result,
@@ -485,13 +489,8 @@ function exerciseCard(a: TutorAction | null, ctx: TurnContext): QueuedCard | und
   if (a?.kind !== 'practice' || !a.exercise) return;
   return { ...a.exercise, id: randomUUID(), title: a.title, rationale: a.detail, source: ctx.source };
 }
-/** Recent material for exercises. A saved word is material only once admitted; a word only asked about stays a piece. */
-function practiceSources(s: State, admittedForms: Map<string, string>): string[] {
-  const words = s.saved
-    .filter((item) => item.kind === 'Word' && admittedForms.has(item.title))
-    .slice(-8)
-    .reverse()
-    .map((item) => item.title + ' · ' + item.detail);
+/** Recent material for exercises. The intake itself is represented by its word piece. */
+function practiceSources(s: State): string[] {
   const turns = [activeThread(s), ...s.threads.filter((t) => t.id !== s.activeThreadId)].flatMap((t) =>
     t.turns
       .filter((m) => m.role === 'user')
@@ -516,14 +515,14 @@ function practiceSources(s: State, admittedForms: Map<string, string>): string[]
     .slice(-4)
     .reverse()
     .map((m) => 'Asked the tutor · ' + m.text + (m.source ? ' · about: ' + m.source.slice(0, 600) : ''));
-  return [...new Set([...turns, ...discussions, ...words, ...readings, ...places, ...requests])];
+  return [...new Set([...turns, ...discussions, ...readings, ...places, ...requests])];
 }
 /** What a card on a target needs to know about it. */
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 /** taughtWith: the sentences a settling word was taught with, so its recall can move to a fresh situation. */
 type PracticeSource = {
-  source: string; purpose: Purpose; target?: TargetInfo; contrast?: boolean; stage?: Stage; taughtWith?: string[];
-};
+  source: string; purpose: Exclude<Purpose, 'remind'>; target?: TargetInfo; contrast?: boolean; stage?: Stage; taughtWith?: string[];
+} | { source: string; purpose: 'remind'; reminder: Reminder; stage?: never };
 const describeTarget = (t: TargetInfo) =>
   'Target: ' + t.form + (t.pinyin ? ' (' + t.pinyin + ')' : '') + (t.gloss ? ' · ' + t.gloss : '');
 /**
@@ -533,7 +532,7 @@ const describeTarget = (t: TargetInfo) =>
  * and due how many scheduled recalls.
  */
 function prioritySources(s: State, ranked: Ranked[], allowed = 1, due = Infinity): PracticeSource[] {
-  const inPlay = new Set([...s.pending, ...s.practice.cards].flatMap((c) => c.targets ?? []));
+  const inPlay = new Set([...s.pending, ...s.practice.cards].flatMap(c => c.reminder ? [c.reminder.form] : c.targets ?? []));
   let fresh = 0;
   let scheduled = 0;
   // A taught word still waiting for its first recall goes ahead of everything else.
@@ -557,12 +556,13 @@ function prioritySources(s: State, ranked: Ranked[], allowed = 1, due = Infinity
     }));
 }
 /** Where the learner met a saved word, in their own context: the passage around it, or what they wrote when saving it. */
-function encounterOf(s: State, saved: Item | undefined): string | undefined {
+function encounterOf(s: State, saved: Item | undefined, forCard: 'tutor' | 'reminder' = 'tutor'): string | undefined {
   if (!saved) return;
   const thread = saved.reference?.kind === 'annotation' && s.annotationThreads.find((t) => t.id === saved.reference!.id);
   if (thread) {
     try {
       const { title, blocks } = resolveAnchor(s, thread.anchor);
+      if (forCard === 'reminder') return blocks.map(b => b.text).join('\n');
       const notes = thread.messages.filter((m) => m.role === 'user' && !/^\s*save\s*$/i.test(m.text)).map((m) => 'Learner’s note: ' + m.text);
       const passage = blocks.map((b) => (b.role ? (b.role === 'user' ? 'Learner: ' : 'Conversation partner: ') : '') + b.text).join('\n');
       return [title, passage.slice(0, 900), ...notes].join('\n');
@@ -570,7 +570,20 @@ function encounterOf(s: State, saved: Item | undefined): string | undefined {
       return;
     }
   }
+  // These source strings are tutor inputs encoded as JSON. The reference keeps the human-facing quotation.
+  if (forCard === 'reminder' && (saved.reference?.kind === 'attempt' || saved.reference?.kind === 'reflection'))
+    return saved.reference.quote;
+  if (forCard === 'reminder' && saved.reference?.kind === 'reading') {
+    const [docId, paragraphId] = saved.reference.id.split('/');
+    const doc = documentsFor(s.reading).find(d => d.id === docId);
+    return doc?.paragraphs.find(p => p.id === paragraphId)?.text ?? saved.reference.quote;
+  }
   const intake = s.wordIntakes.find((w) => w.savedIds?.includes(saved.id) && w.context?.trim());
+  if (forCard === 'reminder' && intake) {
+    // Home combines the source and the learner's command for intake. Show the original source when available.
+    const original = s.tutor.find(m => m.id === intake.id && m.role === 'user')?.source;
+    if (original) return original;
+  }
   if (intake?.context) return intake.context.trim();
   return saved.source && saved.source !== saved.title ? saved.source : undefined;
 }
@@ -601,26 +614,60 @@ function sessionRecalls(p: Practice): PracticeSource[] {
       return [{ source: describeTarget(target), purpose: 'settle' as const, stage: 'first' as const, target, taughtWith: taughtSentences(lesson.teaching ?? []) }];
     });
 }
-/** What the next card of the current session could be about, best first. */
-function sessionSources(s: State, ranked: () => Ranked[], admittedForms: () => Map<string, string>): PracticeSource[] {
+function nextReminder(s: State, ranked: Ranked[], inputs: PracticeInputs, now: Date): PracticeSource | undefined {
+  // Reserve work owed to a target even when a lesson or scheduled recall is temporarily capped.
+  const reserved = new Set(ranked.map(r => r.target.form));
+  for (const card of [...s.pending, ...s.practice.cards]) {
+    for (const form of card.targets ?? []) reserved.add(form);
+    if (card.kind === 'reminder') reserved.add(card.reminder.form);
+    if (card.kind === 'recall' || card.kind === 'choice') reserved.add(card.answer);
+  }
+  const zone = learnerZone(s.settings);
+  const days = inputs.reminderDays(zone);
+  const today = learningDay(now, zone);
+  const item = s.saved.filter(item => {
+    if (item.kind !== 'Word' || !/\p{Script=Han}/u.test(item.title) || reserved.has(item.title) ||
+        deletedPiece(s.board, 'saved', item.id) || (days.get(item.id) ?? '') > today) return false;
+    // An offline tutor stash can contain just the learner's save request in its detail.
+    if (item.word?.meaning.trim()) return true;
+    return item.detail.trim() && item.detail !== item.title &&
+      !s.tutor.some(m => m.role === 'user' && m.text === item.detail) &&
+      !s.annotationThreads.some(t => t.messages.some(m => m.role === 'user' && m.text === item.detail));
+  })
+    .sort((a, b) => (days.get(a.id) ?? '').localeCompare(days.get(b.id) ?? ''))[0];
+  if (!item) return;
+  const reminder: Reminder = { pieceId: item.id, form: item.title, meaning: item.word?.meaning || item.detail };
+  const context = reminderContext(encounterOf(s, item, 'reminder'), item.title);
+  if (context) reminder.context = context;
+  return { purpose: 'remind', source: item.id, reminder };
+}
+
+/** Due work always goes first. Use a reminder when fresh material runs out or gives an empty turn. */
+function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false): PracticeSource | undefined {
   const p = s.practice;
   const skipped = new Set(p.session?.skipped ?? []);
-  const recalls = sessionRecalls(p).filter((x) => !skipped.has(x.source));
-  // Past the box, the session only finishes its open work.
-  if (wrappingUp(p)) return recalls;
-  const prioritized = p.mode === 'Daily mix' ? prioritySources(s, ranked(), freshAllowed(p), dueAllowed(p.cards)) : [];
-  const material = practiceSources(s, admittedForms()).map((source): PracticeSource => ({ source, purpose: 'material' }));
-  const all = [...prioritized, ...material].filter((x) => !skipped.has(x.source));
-  // Priority targets go in order; plain material rotates, least used first.
+  const recall = sessionRecalls(p).find(x => !skipped.has(x.source));
+  if (recall || wrappingUp(p)) return recall;
+  const ranked = inputs.priority();
+  const empties = p.session?.empties ?? 0;
+  if (empties >= MAX_EMPTIES) return nextReminder(s, ranked, inputs, now);
+  const prioritized = prioritySources(s, ranked, freshAllowed(p), dueAllowed(p.cards)).filter(x => !skipped.has(x.source));
+  // A lesson is slower to prepare. Another priority target can open the session first.
+  if (prioritized.length) return opening ? prioritized.find(x => x.purpose !== 'teach') ?? prioritized[0] : prioritized[0];
   const uses = p.session?.uses ?? {};
-  const rest = all.filter((x) => x.purpose === 'material').sort((a, b) => (uses[a.source] ?? 0) - (uses[b.source] ?? 0));
-  return [...recalls, ...all.filter((x) => x.purpose !== 'material'), ...rest];
+  const source = practiceSources(s).filter(source => !skipped.has(source))
+    .sort((a, b) => (uses[a] ?? 0) - (uses[b] ?? 0))[0];
+  if (!source || uses[source] || empties) {
+    const reminder = nextReminder(s, ranked, inputs, now);
+    if (reminder) return reminder;
+  }
+  if (source) return { purpose: 'material', source };
 }
 // The form follows the purpose (formsFor): an expression being settled, reviewed or
 // repaired is tested by typed recall; a choice only for a contrast the learner has
 // demonstrably confused; open production is conversation drawn from material. A new
 // word is taught on a lesson card, which asks for no exercise.
-const purposeMessages: Record<Exclude<Purpose, 'teach'>, string> = {
+const purposeMessages: Record<Exclude<Purpose, 'teach' | 'remind'>, string> = {
   settle:
     'The learner was taught the expression named in the supplied source and is settling it. Offer typed recall: a concise English cue or a short phrase cloze, in a situation and sentence different from the ones it was taught with, for which this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
   review:
@@ -633,23 +680,30 @@ const purposeMessages: Record<Exclude<Purpose, 'teach'>, string> = {
 const contrastMessage =
   ' The learner has missed this expression more than once, or slipped on it in their own Chinese and has since had a recall. When the evidence shows exactly which forms they confused, as when they wrote one look-alike for another, a choice among those forms now fits: it shows whether they can tell them apart. When it shows no such confusion, use recall again.';
 /** What the generator is asked for, given the card's purpose and the forms it may take. */
-export function purposeMessage(purpose: Purpose, forms: CardKind[]): string {
+export function purposeMessage(purpose: Exclude<Purpose, 'remind'>, forms: CardKind[]): string {
   if (purpose === 'teach') throw new Error('A new word is taught on a lesson card, not asked as an exercise');
   return purposeMessages[purpose] + (forms.includes('choice') ? contrastMessage : '');
 }
 /** The Chinese sentences a teaching sequence showed, so a recall can move to a fresh situation. */
 const taughtSentences = (beats: Beat[]) =>
   beats.flatMap((b) => b.parts.filter((p) => p.kind === 'chinese').map((p) => p.text));
+function recentExercisePrompts(s: State) {
+  return [...s.attempts.filter(a => a.card.kind !== 'reminder').slice(-24).map(a => a.card.prompt),
+    ...s.practice.cards.filter(c => c.kind !== 'reminder').map(c => c.prompt)];
+}
 /**
  * One model call for one card. Null when the tutor offered nothing new. Reads s, never writes it.
  * A new word gets a lesson card: teaching beats and nothing to answer.
  */
 async function generateCard(s: State, pick: PracticeSource, backend: Backend, admittedForms: () => Map<string, string>): Promise<QueuedCard | null> {
+  if (pick.purpose === 'remind') {
+    const { reminder } = pick;
+    return { id: randomUUID(), kind: 'reminder', purpose: 'remind', prompt: reminder.form,
+      choices: [...reminderResponses], source: pick.source, reminder, answer: '', explanation: '' };
+  }
   const mode = s.practice.mode;
   const target = pick.target;
-  const savedWord = s.saved.find(
-    (item) => item.kind === 'Word' && (item.title + ' · ' + item.detail === pick.source || item.title === target?.form),
-  );
+  const savedWord = target && s.saved.find(item => item.kind === 'Word' && item.title === target.form);
   if (pick.purpose === 'teach') {
     if (!target) throw new Error('A lesson needs a target');
     const ctx = context(s, 'teach', '', mode, pick.source);
@@ -666,7 +720,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, ad
   if (savedWord?.word) ctx.practiceWord = { title: savedWord.title, ...savedWord.word };
   else if (target?.gloss)
     ctx.practiceWord = { title: target.form, pinyin: target.pinyin ?? '', meaning: target.gloss, example: '', translation: '' };
-  ctx.previousPrompts = [...s.attempts.slice(-24).map((a) => a.card.prompt), ...s.practice.cards.map((c) => c.prompt)];
+  ctx.previousPrompts = recentExercisePrompts(s);
   if (pick.taughtWith?.length)
     ctx.source += '\nTaught with these sentences; recall it in a different situation and sentence: ' + pick.taughtWith.join(' / ');
   const response = await consult(backend, 'practiceGen', ctx);
@@ -675,9 +729,11 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, ad
   if (!card || ctx.previousPrompts.includes(card.prompt) || s.pending.some((c) => c.prompt === card.prompt)) return null;
   // An untargeted reading or chat can mention a quiet word. The generator
   // can draw a scene from it, but cannot turn that word into a recall answer.
-  if (pick.purpose === 'material' && card.kind === 'recall' &&
-      s.saved.some(item => item.kind === 'Word' && item.title === card.answer.trim()) &&
-      !admittedForms().has(card.answer.trim())) return null;
+  if (pick.purpose === 'material' && card.kind === 'recall') {
+    const answer = card.answer.trim();
+    if (s.practice.cards.some(c => c.reminder?.form === answer) ||
+        (s.saved.some(item => item.kind === 'Word' && item.title === answer) && !admittedForms().has(answer))) return null;
+  }
   card.purpose = pick.purpose;
   if (pick.stage) card.stage = pick.stage;
   if (target) card.targets = [target.form];
@@ -685,6 +741,10 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, ad
 }
 /** One generation: a card, nothing new (null), or the error that stopped it. */
 type Generated = QueuedCard | null | { failed: unknown };
+function duplicateCard(s: State, card: QueuedCard) {
+  if (card.kind === 'reminder') return s.practice.cards.some(c => c.reminder?.form === card.reminder.form);
+  return recentExercisePrompts(s).includes(card.prompt) || s.pending.some(c => c.prompt === card.prompt);
+}
 /**
  * Applies one generation to the current session: a new card at the end, a note
  * that a source gave nothing, or a failure. Appending never touches the card in
@@ -705,15 +765,10 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
       session.stopped = 'failed';
       s.notice = 'The tutor could not prepare more practice this time.';
     }
-  } else if (
-    !outcome ||
-    p.cards.some((c) => c.prompt === outcome.prompt) ||
-    s.pending.some((c) => c.prompt === outcome.prompt) ||
-    s.attempts.slice(-24).some((a) => a.card.prompt === outcome.prompt)
-  ) {
+  } else if (!outcome || duplicateCard(s, outcome)) {
     session.skipped.push(pick.source);
     // Each empty turn costs a model call while the learner may be waiting.
-    if ((session.empties = (session.empties ?? 0) + 1) >= MAX_EMPTIES) session.stopped = 'exhausted';
+    session.empties = (session.empties ?? 0) + 1;
   } else if (
     // Each target appears once per session, except a taught word's recall after its lesson.
     !outcome.targets?.some((form) =>
@@ -734,18 +789,11 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
 }
 /** Prepares the card in front of the learner inside the action, when nothing is ready. */
 const MAX_EMPTIES = 3;
-async function generateNow(s: State, backend: Backend, ranked: () => Ranked[], admittedForms: () => Map<string, string>, now: Date) {
-  // The learner waits for this card. A lesson is a slower, deliberate model call,
-  // so another priority item opens the session when there is one.
-  const sources = sessionSources(s, ranked, admittedForms);
-  const pick =
-    sources[0]?.purpose === 'teach'
-      ? (sources.find((source) => source.purpose !== 'teach' && source.purpose !== 'material') ?? sources[0])
-      : sources[0];
+async function generateNow(s: State, backend: Backend, inputs: PracticeInputs, now: Date, pick = nextSource(s, inputs, now, true)) {
   let outcome: Generated = null;
   if (pick)
     try {
-      outcome = await generateCard(s, pick, backend, admittedForms);
+      outcome = await generateCard(s, pick, backend, inputs.admitted);
     } catch (error) {
       outcome = { failed: error };
     }
@@ -783,7 +831,7 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
         p.cards = missedCards(s, session.budget - session.spent);
         p.index = 0;
         p.result = null;
-      } else if (p.index >= p.cards.length) await generateNow(s, backend, outbox.priority, outbox.admitted, now);
+      } else if (p.index >= p.cards.length) await generateNow(s, backend, outbox, now);
       session.shownAt = p.index < p.cards.length ? now.toISOString() : null;
       return;
     }
@@ -791,7 +839,7 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
   // A replaced session returns unattempted personal cards to the queue.
   if (p.mode !== 'Past mistakes') {
     const remaining = p.cards.slice(p.index + (p.result ? 1 : 0));
-    s.pending.unshift(...remaining.filter((c) => !catalogue.some((seed) => seed.id === c.id)));
+    s.pending.unshift(...remaining.filter((c) => c.kind !== 'reminder' && !catalogue.some((seed) => seed.id === c.id)));
   }
   const fresh = newSession(now);
   s.practice = { started: true, mode, cards: [], index: 0, result: null, session: fresh };
@@ -802,11 +850,12 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
     const firstRecall = (c: QueuedCard) => c.purpose === 'settle' && c.stage === 'first';
     s.pending.sort((a, b) => Number(firstRecall(b)) - Number(firstRecall(a)));
     if (mode === 'Daily mix' && !s.pending.some(firstRecall) && prioritySources(s, outbox.priority()).some((x) => x.stage === 'first'))
-      await generateNow(s, backend, outbox.priority, outbox.admitted, now);
+      await generateNow(s, backend, outbox, now);
     s.practice.cards.push(...s.pending.splice(0, 3));
     // The first card costs at most one model call; the rest are prepared ahead.
     if (!s.practice.cards.length) {
-      if (sessionSources(s, outbox.priority, outbox.admitted).length) await generateNow(s, backend, outbox.priority, outbox.admitted, now);
+      const pick = nextSource(s, outbox, now, true);
+      if (pick) await generateNow(s, backend, outbox, now, pick);
       else {
         // A fresh journal has no material yet: the starter catalogue.
         const seen = new Map(s.attempts.map((attempt, i) => [attempt.card.id, i]));
@@ -1068,6 +1117,10 @@ function savedOf(s: State, intake: WordIntake) {
 
 function answerEvent(attempt: Attempt, at: string | null): NewEvent {
   const c = attempt.card;
+  if (c.kind === 'reminder') return {
+    id: attempt.id, at, kind: 'reminder', surface: 'practice', ref: c.id, text: attempt.answer,
+    context: { ...c.reminder },
+  };
   return {
     id: attempt.id, at, kind: 'answer', surface: 'practice', ref: c.id, text: attempt.answer,
     context: {
@@ -1332,6 +1385,11 @@ async function mutate(
         return;
       }
       if (p.result) throw new JournalConflict('This exercise already has an answer.');
+      if (c.kind === 'reminder') {
+        if (a.type !== 'answer' || !c.choices.includes(a.answer)) throw new JournalConflict('Choose a reminder response.');
+        recordAttempt(s, { id: a.id, card: c, answer: a.answer, result: { correct: null, feedback: '' } }, now, outbox);
+        return;
+      }
       if (a.type === 'reveal') {
         if (c.kind === 'open') throw new JournalConflict('An open reply has no expected answer to reveal.');
         const result: Result = { outcome: 'revealed', correct: false, feedback: c.answer, hook: { status: 'pending' } };
@@ -1596,6 +1654,11 @@ export function readJournal(path: string) {
 export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore) {
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
   const db = activity?.db ?? new DatabaseSync(path);
+  const practiceInputs: PracticeInputs = {
+    priority: () => priorityOf(db),
+    admitted: () => admittedOf(db),
+    reminderDays: zone => reminderDays(db, zone),
+  };
   db.exec(`PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY CHECK (id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
@@ -1911,11 +1974,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       const session = s.practice.session;
       if (!session || !needsCard(s.practice)) return;
       await background('Prepare practice card', practiceSlot(session, s.practice.cards.length), async () => {
-        const pick = sessionSources(s, () => priorityOf(db), () => admittedOf(db))[0];
+        const pick = nextSource(s, practiceInputs, new Date());
         let outcome: Generated = null;
         if (pick)
           try {
-            outcome = await generateCard(s, pick, backend, () => admittedOf(db));
+            outcome = await generateCard(s, pick, backend, practiceInputs.admitted);
           } catch (error) {
             outcome = { failed: error };
           }
@@ -2056,7 +2119,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const before = anchorIds(s);
     const priorSlots = new Set(openSlots(s.practice));
     const outbox: Outbox = {
-      events: [], judgments: [], judge, priority: () => priorityOf(db),
+      ...practiceInputs, events: [], judgments: [], judge,
       admitted: () => admittedOf(db, outbox.judgments),
     };
     const imported = await mutate(s, a, backend, reviewImport, outbox, onChatText);
