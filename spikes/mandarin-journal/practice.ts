@@ -547,9 +547,16 @@ function demoTurn(input: TurnContext): TutorResult {
             'With 只在等, consider what “only” limits: 只在这儿等 singles out a place, while 只是在等 frames waiting as all you are doing.',
         };
       if (birds.test(input.source) && /鸟来喂/.test(text))
-        return response(
-          '鸟来喂 makes the bird the one doing the feeding. For the bird to arrive and eat, you could say 鸟过来吃鸟食。',
-        );
+        return {
+          ...response('鸟来喂 makes the bird the one doing the feeding. For the bird to arrive and eat, you could say 鸟过来吃鸟食。'),
+          callback: input.callbackAvailable ? {
+            form: '过来吃', reason: 'The learner wanted the birds to come and eat. The same invitation works at the dinner table.',
+            recall: {
+              prompt: 'Dinner is ready. Call the kids in from the yard: 饭好了，快____吧！ (“come over and eat”)',
+              accepted: ['過來吃'], explanation: '过来吃 brings the person doing the eating over to where the food is.',
+            },
+          } : null,
+        };
       const eating = text.match(/(?:鸟|麻雀|它们)[^。！？]{0,15}?(?:吃|啄)/);
       if (birds.test(input.source) && eating)
         return response('With “' + eating[0] + '”, the listener can tell who is doing the eating.');

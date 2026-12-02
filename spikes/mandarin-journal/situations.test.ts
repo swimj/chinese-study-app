@@ -53,13 +53,38 @@ test('ask requires a reply and a complete action, and owns no other effect', () 
   assert.throws(() => validateTurn('feedback', { reply: 'Hi.' }, ask), /does not belong/);
 });
 
-test('feedback may be silent, may carry one nonempty observation, and cannot change the journal', () => {
+test('feedback may be silent, may carry one nonempty observation, and rejects queue actions', () => {
   const miss = { ...base, trigger: 'miss' as const };
-  assert.deepEqual(validateTurn('feedback', { reply: '', action: null }, miss), { reply: '', observation: null, landed: null });
+  assert.deepEqual(validateTurn('feedback', { reply: '', action: null }, miss), { reply: '', observation: null, landed: null, callback: null });
   const answer = { ...base, trigger: 'answer' as const };
   assert.equal(validateTurn('feedback', { reply: 'Clear.', observation: 'Scope.', landed: true }, answer).observation, 'Scope.');
   assert.throws(() => validateTurn('feedback', { reply: 'Clear.', observation: ' ', landed: true }, answer), /empty observation/);
   assert.throws(() => validateTurn('feedback', { reply: 'Clear.', action: practice, landed: true }, answer), /cannot change the journal/);
+});
+
+test('a callback is optional and must recall an expression the correction actually supplied', () => {
+  const ctx: TurnContext = { ...base, trigger: 'answer', surface: 'practice', callbackAvailable: true,
+    source: JSON.stringify({ prompt: '朋友：“你一直盯着阳台干什么呢？”', expected: '我在等麻雀过来吃鸟食。' }),
+    message: '我在等鸟来喂。' };
+  const corrected = { ...demoTutor(ctx), observation: 'The birds come to eat the food.' };
+  const callback = validateTurn('feedback', corrected, ctx).callback!;
+  assert.equal(callback.form, '过来吃');
+  const standalone = { ...corrected, callback: null };
+  assert.equal(validateTurn('feedback', standalone, ctx).callback, null);
+  const apt = { ...ctx, message: '我在等麻雀过来吃鸟食。' };
+  assert.equal(validateTurn('feedback', demoTutor(apt), apt).callback, null);
+  const validate = (changes: Partial<typeof callback>) => validateTurn('feedback', {
+    ...corrected, callback: { ...callback, ...changes },
+  }, ctx);
+  const feedbackOnly = validateTurn('feedback', standalone, ctx);
+  assert.deepEqual(validate({ form: '分心' }), feedbackOnly);
+  assert.deepEqual(validate({ reason: ' ' }), feedbackOnly);
+  assert.deepEqual(validate({ recall: { ...callback.recall, prompt: 'Dinner is ready. 过来吃！' } }), feedbackOnly);
+  const copy = { ...callback.recall, prompt: '鸟____鸟食。 (“come over and eat”)' };
+  assert.equal(validate({ recall: copy }).callback, null, 'blanking the feedback is the same scene');
+  const seen = validateTurn('feedback', corrected, { ...ctx, previousPrompts: [callback.recall.prompt] });
+  assert.deepEqual(seen, validateTurn('feedback', standalone, ctx), 'an already served cue leaves the feedback intact');
+  assert.throws(() => validateTurn('ask', corrected, { ...ctx, trigger: 'ask' }), /Only exercise feedback/);
 });
 
 test('reveals require one short hook and reject a grade, an observation, or a journal action', () => {
