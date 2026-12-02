@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto';
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
-import { fileURLToPath } from 'node:url';
 import { join } from 'node:path';
 import assert from 'node:assert/strict';
+import { assetRoot, cacheRoot } from './paths.mjs';
 
-const root = fileURLToPath(new URL('../', import.meta.url));
 const sha = data => createHash('sha256').update(data).digest('hex');
 const compare = (a, b) => Buffer.compare(Buffer.from(a), Buffer.from(b));
 const pinned = '3532048c5c434b1be952b327082d71e1957099db8e6d6e531722643f75fd308b';
@@ -34,10 +33,11 @@ for (const form of [...forms].sort(compare)) {
 eligible.sort((a, b) => compare(a.key, b.key) || compare(a.form, b.form));
 assert.equal(rows.length - 1, 125413);
 assert.equal(eligible.length, 196725);
-const write = (path, data) => { writeFileSync(join(root, path), data); return sha(data); };
+const write = (path, data) => { writeFileSync(join(cacheRoot, path), data); return sha(data); };
+mkdirSync(join(cacheRoot, 'sources'), { recursive: true });
 const projection = write('sources/headwords.tsv', rows.join('\n') + '\n');
 const exclusions = write('sources/exclusions.tsv', excluded.join('\n') + '\n');
-mkdirSync(join(root, 'shards/lex/inputs'), { recursive: true });
+mkdirSync(join(cacheRoot, 'shards/lex/inputs'), { recursive: true });
 const shards = [];
 for (let i = 0; i < eligible.length; i += 256) {
   const forms = eligible.slice(i, i + 256).map(e => e.form);
@@ -47,7 +47,7 @@ for (let i = 0; i < eligible.length; i += 256) {
   const digest = write('shards/lex/inputs/' + id + '.tsv', blocks.join('\n') + '\n');
   shards.push({ id, forms: forms.length, sha256: digest });
 }
-const prompt = sha(readFileSync(join(root, 'briefs/lex-band-v1.md')));
+const prompt = sha(readFileSync(join(assetRoot, 'briefs/lex-band-v1.md')));
 const manifest = { schema: 1, guidelines: 'lex-band-v1', promptSha256: prompt,
   source: { publication: '2026-11-14T02:25:17Z', sha256: pinned,
     publisher: 'MDBG', credit: 'CC-CEDICT contributors',

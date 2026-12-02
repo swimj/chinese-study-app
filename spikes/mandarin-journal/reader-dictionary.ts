@@ -4,7 +4,7 @@ import { parseCedictFile, type CedictEntry } from '../../scripts/lib/cc-cedict.t
 export type LookupInput = { kind: 'tap' | 'selection'; text: string; start: number; end: number };
 export type LookupAnswer = { span: string; pinyin: string; gloss: string; chunks?: string[] };
 export type LocalResult = { answer: LookupAnswer | null; reason: string; occurrence?: { text: string; start: number; end: number } };
-type Dictionary = { byForm: Map<string, CedictEntry[]>; maxLength: number; hasForm(form: string): boolean };
+export type Dictionary = { byForm: Map<string, CedictEntry[]>; maxLength: number; hasForm(form: string): boolean };
 
 export function loadDictionary(path: string): Dictionary {
   const byForm = new Map<string, CedictEntry[]>();
@@ -27,7 +27,7 @@ export function withCatalogForms(dictionary: Dictionary, forms: Iterable<string>
   const catalog = new Set(forms);
   let maxLength = dictionary.maxLength;
   for (const form of catalog) maxLength = Math.max(maxLength, [...form].length);
-  return { byForm: dictionary.byForm, maxLength, hasForm: form => catalog.has(form) || dictionary.byForm.has(form) };
+  return { ...dictionary, maxLength, hasForm: form => catalog.has(form) || dictionary.hasForm(form) };
 }
 
 const han = /^\p{Script=Han}$/u;
