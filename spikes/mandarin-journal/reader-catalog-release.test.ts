@@ -53,6 +53,43 @@ test('seed learned senses and receipts survive a fetched v1 → seed → v1 roun
   }
 });
 
+test('the compact v1 release preserves saved and queued lookups from the original v1 manifest', { skip: skipWithoutV1 }, async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-original-v1-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const db = join(dir, 'example.sqlite');
+  const release = openLanguageRelease('v1');
+  t.after(() => release.close());
+  const original = { id: 'v1', digest: '0e4b6533875eac1144d968e7010efd431cf7e6836e9aa3ca63b9014caff49d74' };
+  assert.notEqual(release.identity.digest, original.digest);
+  const form = '回答';
+  const [sense] = release.generated!.sensesFor(form);
+  assert.ok(sense);
+  const saved: GrowthReceipt = { decisionId: 'saved-v1', senseId: sense.senseId, outcome: 'linked',
+    release: original, reason: 'Lookup selected the stored sense.', judgedAt: '2026-12-01T00:00:00.000Z',
+    flagged: false, model: null, promptHash: null };
+  const path = db + '.catalog.json';
+  const before = JSON.stringify({ version: 1, entries: [], receipts: [saved] });
+  writeFileSync(path, before);
+  const catalog = openReaderCatalog(db, release);
+  assert.deepEqual(catalog.receipt(saved.decisionId), saved);
+  assert.deepEqual(catalog.resolveSense(sense.senseId, saved.release),
+    { senseId: sense.senseId, state: 'base', label: sense.label, successors: [] });
+  assert.equal(readFileSync(path, 'utf8'), before);
+
+  const queued = await processReaderDecision(catalog, {
+    id: 'queued-v1', feedback: null, input: { kind: 'selection', text: form, start: 0, end: form.length },
+    result: { route: 'catalog', start: 0, end: form.length,
+      answer: { span: form, pinyin: sense.pinyin, gloss: sense.label },
+      evidence: { release: original, selectedSenseId: sense.senseId, calls: [{ stage: 'decision' }] },
+    },
+  }, { judge: async () => assert.fail('Rejudged a recorded v1 catalog selection') });
+  assert.equal(queued?.senseId, sense.senseId);
+  assert.deepEqual(queued.release, original);
+  const rolledBack = openReaderCatalog(db);
+  assert.equal(rolledBack.resolveSense(sense.senseId, original).state, 'unavailable');
+  assert.deepEqual(rolledBack.receipts(), [saved, queued]);
+});
+
 test('legacy receipts, local extensions and queued selections survive release changes and seed rollback', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-release-overlay-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
@@ -133,4 +170,32 @@ test('legacy receipts, local extensions and queued selections survive release ch
   assert.equal(upgraded.receipt('one')?.senseId, 'return');
   assert.deepEqual(upgraded.snapshot().sensesFor('学会').map(s => s.senseId), [added.senseId]);
   assert.equal(upgraded.search('还', 6).flatMap(e => e.senses).find(s => s.senseId === 'learned-legacy')?.source, 'learned');
+});
+
+test('an unavailable selection from a sibling manifest stays linked to its original release', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-sibling-release-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const assets = join(dir, 'assets');
+  const alternateAssets = join(dir, 'alternate-assets');
+  writeReleaseFixture(assets);
+  writeReleaseFixture(alternateAssets, { extraWords: 1 });
+  const active = openLanguageRelease('v1', assets);
+  const alternate = openLanguageRelease('v1', alternateAssets);
+  t.after(() => { active.close(); alternate.close(); });
+  assert.equal(active.identity.id, alternate.identity.id);
+  assert.notEqual(active.identity.digest, alternate.identity.digest);
+  const form = '测试0';
+  const [sense] = alternate.generated!.sensesFor(form);
+  assert.ok(sense);
+  const catalog = openReaderCatalog(join(dir, 'example.sqlite'), active);
+  const receipt = await processReaderDecision(catalog, {
+    id: 'sibling-selection', feedback: null, input: { kind: 'selection', text: form, start: 0, end: form.length },
+    result: { route: 'catalog', start: 0, end: form.length,
+      answer: { span: form, pinyin: sense.pinyin, gloss: sense.label },
+      evidence: { release: alternate.identity, selectedSenseId: sense.senseId },
+    },
+  }, { judge: async () => assert.fail('Rejudged a recorded sibling catalog selection') });
+  assert.equal(receipt?.senseId, sense.senseId);
+  assert.deepEqual(receipt.release, alternate.identity);
+  assert.equal(catalog.resolveSense(sense.senseId, receipt.release).state, 'unavailable');
 });

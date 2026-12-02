@@ -22,10 +22,15 @@ const manifestSchema = z.object({
   binaries: z.object({ 'lex.sqlite': binary, 'catalog.sqlite': binary }),
 });
 type Manifest = z.infer<typeof manifestSchema>;
-const idRef = z.object({ id: z.string().min(1), rev: z.int().positive() });
-const transition = z.object({
+const registryState = z.strictObject({
+  releaseId, parent: releaseId, transitionSha256: digest,
+  highWater: z.strictObject({ word: z.int().nonnegative(), sense: z.int().nonnegative() }),
+});
+const idRef = z.strictObject({ id: z.string().min(1), rev: z.int().positive() });
+const transition = z.strictObject({
   fromRelease: releaseId, toRelease: releaseId, entity: z.enum(['word', 'sense']),
-  op: z.enum(['keep', 'add', 'replace', 'split', 'merge', 'retire']), old: z.array(idRef), new: z.array(idRef),
+  op: z.enum(['replace', 'split', 'merge', 'retire']), old: z.array(idRef), new: z.array(idRef),
+  reason: z.string().min(1), evidenceRef: z.string().min(1),
 });
 
 export type SenseTransition = { state: 'replace' | 'split' | 'merge' | 'retire'; successors: string[] };
@@ -96,15 +101,18 @@ function readLineage(root: string, active: Manifest) {
   const seen = new Set<string>();
   const lineage: Manifest[] = [];
   let release = active;
+  let childHighWater: z.infer<typeof registryState>['highWater'] | undefined;
   while (true) {
     if (seen.has(release.releaseId)) throw new Error('Cycle in language release ancestry: ' + release.releaseId);
     seen.add(release.releaseId);
     lineage.push(release);
-    const state = z.object({ releaseId, parent: releaseId, transitionSha256: digest }).parse(JSON.parse(
-      checkedBytes(assetPath(root, release.idMap.path), release.idMap).toString()));
+    const state = registryState.parse(JSON.parse(checkedBytes(assetPath(root, release.idMap.path), release.idMap).toString()));
     if (state.releaseId !== release.releaseId || state.parent !== release.parent.releaseId ||
         state.transitionSha256 !== release.transitionMap.sha256) throw new Error('Identity registry disagrees with release ' + release.releaseId);
-    checkedBytes(assetPath(root, release.transitionMap.path), release.transitionMap);
+    if (childHighWater && (childHighWater.word < state.highWater.word || childHighWater.sense < state.highWater.sense)) {
+      throw new Error('Identity registry high-water marks decreased after ' + release.releaseId);
+    }
+    childHighWater = state.highWater;
     if (release.parent.releaseId === 'seed') {
       readSeed(root, release.parent.manifestSha256);
       return lineage.reverse();
@@ -113,32 +121,42 @@ function readLineage(root: string, active: Manifest) {
   }
 }
 
-// The compiler checks every transition before pinning the map. A normal tap needs
-// neither the JSON records nor an index of thousands of unchanged/current IDs.
+// Shared IDs and new standalone IDs need no history entry. Only explicit
+// changes are loaded, so taps still use SQLite for the current catalog.
 function historicalResolver(root: string, lineage: Manifest[]) {
-  let changes: Map<string, SenseTransition> | undefined;
-  function readChanges() {
-    const map = new Map<string, SenseTransition>();
-    for (const release of lineage) {
-      const lines = checkedBytes(assetPath(root, release.transitionMap.path), release.transitionMap).toString().trimEnd();
-      if (!lines) continue;
-      for (const line of lines.split('\n')) {
-        const row = transition.parse(JSON.parse(line));
-        if (row.fromRelease !== release.parent.releaseId || row.toRelease !== release.releaseId) {
-          throw new Error('Wrong release in transition map ' + release.transitionMap.path);
+  const changes = new Map<string, SenseTransition>();
+  const retired = { word: new Set<string>(), sense: new Set<string>() };
+  const introduced = { word: new Map<string, string>(), sense: new Map<string, string>() };
+  for (const release of lineage) {
+    const pin = release.transitionMap;
+    const payload = checkedBytes(assetPath(root, pin.path), pin).toString();
+    if (!payload) continue;
+    for (const [index, line] of payload.trimEnd().split('\n').entries()) {
+      const location = pin.path + ':' + (index + 1);
+      const row = transition.parse(JSON.parse(line));
+      if (row.fromRelease !== release.parent.releaseId || row.toRelease !== release.releaseId) {
+        throw new Error('Wrong release in transition map ' + location);
+      }
+      const validOld = row.op === 'merge' ? row.old.length >= 2 : row.old.length === 1;
+      const validNew = row.op === 'split' ? row.new.length >= 2 : row.new.length === (row.op === 'retire' ? 0 : 1);
+      if (!validOld || !validNew || row.new.some(ref => ref.rev !== 1)) throw new Error('Invalid identity transition ' + location);
+      const edge = { state: row.op, successors: row.new.map(ref => ref.id) };
+      for (const { id } of row.old) {
+        if (retired[row.entity].has(id) || introduced[row.entity].get(id) === release.releaseId) {
+          throw new Error('Invalid source identity ' + id + ' in ' + location);
         }
-        if (row.entity !== 'sense' || row.op === 'keep' || row.op === 'add') continue;
-        const edge = { state: row.op, successors: row.new.map(ref => ref.id) };
-        for (const old of row.old) {
-          if (map.has(old.id)) throw new Error('Duplicate historical sense ' + old.id);
-          map.set(old.id, edge);
+        retired[row.entity].add(id);
+        if (row.entity === 'sense') changes.set(id, edge);
+      }
+      for (const { id } of row.new) {
+        if (retired[row.entity].has(id) || introduced[row.entity].has(id)) {
+          throw new Error('Reused successor identity ' + id + ' in ' + location);
         }
+        introduced[row.entity].set(id, release.releaseId);
       }
     }
-    return map;
   }
   return (id: string): HistoricalSense | undefined => {
-    changes ??= readChanges();
     const edge = changes.get(id);
     if (!edge) return;
     // Preserve every branch, including a split successor retired by a later
