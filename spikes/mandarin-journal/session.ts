@@ -46,6 +46,8 @@ export const STALE_MS = 60 * 60_000;
 export type Session = {
   id: string;
   startedAt: string;
+  /** A new Daily mix has eligible reading lookups to review before preparing more cards. */
+  lookupReviewPending?: boolean;
   /** Seconds the session may take; Keep going extends it. */
   budget: number;
   /** Real seconds spent on finished cards, each capped so a walk away does not count. */

@@ -1,4 +1,5 @@
 import { createHash, randomUUID } from 'node:crypto';
+import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { activityOutcome, type ActivityStore } from './activity.ts';
@@ -42,6 +43,11 @@ import {
   OfflineWordUnavailable, type WordIntake, type WordContent, type WordDecision,
 } from './word-intake.ts';
 import { admitted, admissionFormsByEvent, admissionSource, legacySaves, withEncounterEvidence, type AdmissionBody, type AdmissionInput, type AdmissionRequest } from './admission.ts';
+import { lookupEncounters, readingEvidence, type LookupEncounter, type ReadingSense } from './lookup-encounters.ts';
+import {
+  admittedWithLookups, lookupCandidates, lookupKey, lookupOutcomes, lookupRequest, lookupReviews,
+  storeLookupReview, type LookupOutcome, type LookupReview,
+} from './lookup-admission.ts';
 import { withMediaDefaults, type MediaState } from './media/model.ts';
 import { anchorIds, applyOutcome, DAILY_LIMIT, finishJob, mediaRequestFor, queueMediaJobs, ranToday } from './media/job.ts';
 import { OfflineMediaUnavailable } from './media/demo.ts';
@@ -201,6 +207,7 @@ type QueuedCard = Omit<Card, 'kind'> & {
   sourceAnswerId?: string;
   refreshSource?: Ranked['refresh'];
   savedWordId?: string;
+  readingSense?: ReadingSense;
   title?: string; introduction?: string; teaching?: Beat[]; rationale?: string;
   targets?: string[]; purpose?: Purpose; stage?: Stage;
 } & ({ kind: Card['kind'] | 'lesson' | 'refresh'; reminder?: never } | { kind: 'reminder'; reminder: Reminder });
@@ -208,6 +215,7 @@ type QueuedCard = Omit<Card, 'kind'> & {
 /** admitted: forms admitted as targets to teach, with the reason (admission.ts). */
 type PracticeInputs = {
   priority: () => Ranked[]; admitted: () => Map<string, string>;
+  lookupOutcomes: () => LookupOutcome[];
   reminderDays: (zone: string) => Map<string, string>;
   event: (id: string) => RecordedEvent | undefined;
   refreshSentences: (form: string) => string[];
@@ -215,6 +223,7 @@ type PracticeInputs = {
 type Outbox = PracticeInputs & {
   events: NewEvent[];
   judgments: JudgmentRecord[];
+  hasLookupCandidates: () => boolean;
   judge: (eventId: string, input: AdmissionInput) => Promise<JudgmentRecord>;
 };
 type Item = { savedAt?: string; word?: WordContent; id: string; kind: string; title: string; detail: string; source: string; reference?: Reference };
@@ -533,7 +542,7 @@ function practiceSources(s: State): string[] {
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 /** taughtWith: the sentences a settling word was taught with, so its recall can move to a fresh situation. */
 type PracticeSource = {
-  source: string; purpose: Exclude<Purpose, 'remind'>; target?: TargetInfo; contrast?: boolean; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
+  source: string; purpose: Exclude<Purpose, 'remind'>; target?: TargetInfo; readingSense?: ReadingSense; contrast?: boolean; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
 } | { source: string; purpose: 'remind'; reminder: Reminder; stage?: never };
 const describeTarget = (t: TargetInfo) =>
   'Target: ' + t.form + (t.pinyin ? ' (' + t.pinyin + ')' : '') + (t.gloss ? ' · ' + t.gloss : '');
@@ -564,6 +573,7 @@ function prioritySources(s: State, ranked: Ranked[], allowed = 1, due = Infinity
     .slice(0, 6)
     .map((r) => ({
       target: r.target,
+      readingSense: r.readingSense,
       purpose: r.purpose,
       contrast: r.contrast,
       refresh: r.refresh,
@@ -670,6 +680,11 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
       break;
     }
     case 'lesson': {
+      const readingSense = event.context.readingSense as ReadingSense | undefined;
+      if (readingSense) {
+        source = { label: 'Your reading', quote: readingSense.sentence };
+        break;
+      }
       const sentences = Array.isArray(event.context.sentences)
         ? event.context.sentences.filter((sentence): sentence is string => typeof sentence === 'string')
         : [];
@@ -708,8 +723,8 @@ function sessionRecalls(p: Practice): PracticeSource[] {
   return pendingWork(p.cards)
     .filter(w => w.opener.kind === 'lesson' && (wrapping ? open.some(o => o.opener === w.opener) : w.ready))
     .map(({ opener, form }) => {
-      const target = { form, gloss: opener.explanation || null, pinyin: null };
-      return { source: describeTarget(target), purpose: 'settle', stage: 'first', target, taughtWith: taughtSentences(opener.teaching ?? []) };
+      const target = { form, gloss: opener.explanation || null, pinyin: opener.readingSense?.pinyin ?? null };
+      return { readingSense: opener.readingSense, source: describeTarget(target), purpose: 'settle', stage: 'first', target, taughtWith: taughtSentences(opener.teaching ?? []) };
     });
 }
 function nextReminder(s: State, ranked: Ranked[], inputs: PracticeInputs, now: Date): PracticeSource | undefined {
@@ -722,7 +737,7 @@ function nextReminder(s: State, ranked: Ranked[], inputs: PracticeInputs, now: D
   const zone = learnerZone(s.settings);
   const days = inputs.reminderDays(zone);
   const today = learningDay(now, zone);
-  const item = s.saved.filter(item => {
+  const saved = s.saved.filter(item => {
     if (item.kind !== 'Word' || !/\p{Script=Han}/u.test(item.title) || reserved.has(item.title) ||
         deletedPiece(s.board, 'saved', item.id) || (days.get(item.id) ?? '') > today) return false;
     // An offline tutor stash can contain just the learner's save request in its detail.
@@ -730,13 +745,19 @@ function nextReminder(s: State, ranked: Ranked[], inputs: PracticeInputs, now: D
     return item.detail.trim() && item.detail !== item.title &&
       !s.tutor.some(m => m.role === 'user' && m.text === item.detail) &&
       !s.annotationThreads.some(t => t.messages.some(m => m.role === 'user' && m.text === item.detail));
-  })
-    .sort((a, b) => (days.get(a.id) ?? '').localeCompare(days.get(b.id) ?? ''))[0];
-  if (!item) return;
-  const reminder: Reminder = { pieceId: item.id, form: item.title, meaning: item.word?.meaning || item.detail };
-  const context = reminderContext(encounterOf(s, item, 'reminder'), item.title);
-  if (context) reminder.context = context;
-  return { purpose: 'remind', source: item.id, reminder };
+  }).map(item => ({
+    pieceId: item.id, form: item.title, meaning: item.word?.meaning || item.detail,
+    context: reminderContext(encounterOf(s, item, 'reminder'), item.title),
+  }));
+  const reading = inputs.lookupOutcomes().flatMap(({ encounter, decision }) => {
+    const pieceId = 'lookup:' + lookupKey(encounter);
+    if (decision.admit || reserved.has(encounter.form) || (days.get(pieceId) ?? '') > today) return [];
+    return [{ pieceId, form: encounter.form, meaning: encounter.gloss, context: encounter.sentence }];
+  });
+  const [reminder] = [...saved, ...reading].sort((a, b) =>
+    (days.get(a.pieceId) ?? '').localeCompare(days.get(b.pieceId) ?? ''));
+  if (!reminder) return;
+  return { purpose: 'remind', source: reminder.pieceId, reminder };
 }
 
 /** Due work always goes first. Use a reminder when fresh material runs out or gives an empty turn. */
@@ -802,16 +823,19 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
       choices: [...reminderResponses], source: pick.source, reminder, answer: '', explanation: '' };
   }
   const mode = s.practice.mode;
+  const sense = pick.readingSense;
   const target = pick.target;
-  const savedWord = target && s.saved.find(item => item.kind === 'Word' && item.title === target.form);
+  const savedWord = target && !sense ? s.saved.find(item => item.kind === 'Word' && item.title === target.form) : undefined;
   if (pick.purpose === 'teach') {
     if (!target) throw new Error('A lesson needs a target');
     const ctx = context(s, 'teach', '', mode, pick.source);
-    ctx.teach = teachTarget(s, target, savedWord);
+    ctx.teach = sense ? { form: target.form, encounter: sense.sentence, gloss: sense.gloss, pinyin: sense.pinyin }
+      : teachTarget(s, target, savedWord);
     const { beats } = await consult(backend, 'teach', ctx);
     return {
       id: randomUUID(), kind: 'lesson', title: target.form, prompt: target.form, choices: [], answer: target.form,
       explanation: target.gloss ?? '', source: pick.source, teaching: beats, targets: [target.form], purpose: 'teach',
+      ...(sense ? { readingSense: sense } : {}),
       ...(savedWord ? { savedWordId: savedWord.id } : {}),
     };
   }
@@ -831,7 +855,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
       ctx.refresh = {
         form: target.form,
         gloss: basis.gloss ?? word?.meaning ?? (encounterEvent.kind === 'lesson' ? target.gloss : null),
-        pinyin: word?.pinyin ?? null,
+        pinyin: sense?.pinyin ?? word?.pinyin ?? null,
         ...(word?.example ? { savedExample: { text: word.example, translation: word.translation } } : {}),
         encounter: origin.encounter,
         previousPrompts: [...previousPrompts, ...inputs.refreshSentences(target.form)], taughtWith: pick.taughtWith ?? [],
@@ -869,7 +893,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   if (pick.purpose === 'material' && card.kind === 'recall') {
     const answer = card.answer.trim();
     if (s.practice.cards.some(c => c.reminder?.form === answer) ||
-        (s.saved.some(item => item.kind === 'Word' && item.title === answer) && !inputs.admitted().has(answer))) return null;
+        ((s.saved.some(item => item.kind === 'Word' && item.title === answer) ||
+          inputs.lookupOutcomes().some(({ decision }) => decision.form === answer)) && !inputs.admitted().has(answer))) return null;
   }
   card.purpose = pick.purpose;
   if (pick.stage) card.stage = pick.stage;
@@ -953,10 +978,17 @@ function missedCards(s: State, budget: number): QueuedCard[] {
   let total = 0;
   return missed.filter((c, i) => (total += cardSeconds(c)) <= budget || i === 0);
 }
+function useStarterCards(s: State, session: Session, now: Date) {
+  const seen = new Map(s.attempts.map((attempt, i) => [attempt.card.id, i]));
+  s.practice.cards = catalogue.slice()
+    .sort((a, b) => (seen.get(a.id) ?? -1) - (seen.get(b.id) ?? -1)).slice(0, 3);
+  session.stopped = 'exhausted';
+  session.shownAt = now.toISOString();
+}
 /**
  * Starts a practice session, or with keepGoing extends a finished one by another
- * chunk. The first card arrives in this action; the rest are prepared in the
- * background (preparePractice in openJournal).
+ * chunk. If opening work depends on a pending reading admission, the practice
+ * worker prepares it once that review finishes.
  */
 async function startPractice(s: State, mode: string, backend: Backend, keepGoing: boolean, outbox: Outbox) {
   const p = s.practice;
@@ -985,7 +1017,16 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
     const remaining = p.cards.slice(p.index + (p.result ? 1 : 0));
     s.pending.unshift(...remaining.filter((c) => c.kind !== 'reminder' && !c.followUp && !c.followUpTo && !catalogue.some((seed) => seed.id === c.id)));
   }
+  // A lesson returned from another session keeps its reviewed reading sense only
+  // while the ledger still supports it. A flag can arrive between sessions.
+  if (mode === 'Daily mix') s.pending = s.pending.filter(card => {
+    const sense = card.readingSense;
+    return card.kind !== 'lesson' || !sense || outbox.lookupOutcomes().some(({ encounter, decision }) =>
+      decision.admit && encounter.form === card.answer && encounter.acceptedSenseId === sense.acceptedSenseId &&
+      encounter.gloss === sense.gloss && encounter.pinyin === sense.pinyin && encounter.sentence === sense.sentence);
+  });
   const fresh = newSession(now);
+  if (mode === 'Daily mix' && outbox.hasLookupCandidates()) fresh.lookupReviewPending = true;
   s.practice = { started: true, mode, cards: [], index: 0, result: null, session: fresh };
   if (!generates) s.practice.cards = missedCards(s, fresh.budget);
   else {
@@ -999,16 +1040,10 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
     // The first card costs at most one model call; the rest are prepared ahead.
     if (!s.practice.cards.length) {
       const pick = nextSource(s, outbox, now, true);
-      if (pick) await generateNow(s, backend, outbox, now, pick);
-      else {
-        // A fresh journal has no material yet: the starter catalogue.
-        const seen = new Map(s.attempts.map((attempt, i) => [attempt.card.id, i]));
-        s.practice.cards = catalogue
-          .slice()
-          .sort((a, b) => (seen.get(a.id) ?? -1) - (seen.get(b.id) ?? -1))
-          .slice(0, 3);
-        fresh.stopped = 'exhausted';
-      }
+      if (pick) {
+        // The pending review could admit a homograph of the proposed reminder.
+        if (!fresh.lookupReviewPending || pick.purpose !== 'remind') await generateNow(s, backend, outbox, now, pick);
+      } else if (!fresh.lookupReviewPending) useStarterCards(s, fresh, now);
     }
   }
   fresh.shownAt = s.practice.cards.length ? now.toISOString() : null;
@@ -1558,6 +1593,7 @@ async function mutate(
           context: {
             purpose: c.purpose ?? null, sentences: taughtSentences(c.teaching ?? []), graduation: assignPolicy(),
             ...(c.savedWordId ? { savedWordId: c.savedWordId } : {}),
+            ...(c.readingSense ? { readingSense: c.readingSense } : {}),
           },
           targets: c.targets ?? [],
         });
@@ -1795,14 +1831,24 @@ export function storedZone(db: DatabaseSync): string | undefined {
 /** The zone of the learner's days: the stored one, or the server's (day.ts). */
 export const zoneOf = (db: DatabaseSync) => learnerZone({ timeZone: storedZone(db) });
 
+function currentLookupOutcomes(db: DatabaseSync, readEvidence?: () => LookupEncounter[]) {
+  const reviews = lookupReviews(db);
+  const path = db.location();
+  return path && reviews.length ? lookupOutcomes(readEvidence ? readEvidence() : lookupEncounters(path), reviews) : [];
+}
+
 /** The current priority ranking over a journal database, on the learner's days. */
-export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db)) {
+export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db), outcomes = currentLookupOutcomes(db)) {
   const byId = new Map(recordEvents(db).map((e) => [e.id, e]));
   const judgmentList = recordJudgments(db);
   const targetList = recordTargets(db);
-  const allowed = admitted(judgmentList, legacySaves(db, targetList));
+  const legacy = legacySaves(db, targetList);
+  const intakeGrants = admitted(judgmentList, legacy);
+  const allowed = admittedWithLookups(intakeGrants, outcomes);
   const assessed = admissionFormsByEvent(judgmentList);
   const quiet = new Set(targetList.filter(t => t.origin === 'saved' && !allowed.has(t.form)).map(t => t.form));
+  for (const { decision } of outcomes)
+    if (!decision.admit && !allowed.has(decision.form)) quiet.add(decision.form);
   const signals = signalsFrom(judgmentList, byId).filter(signal => {
     if (assessed.get(signal.eventId)?.has(signal.form)) return false;
     // Notice also interprets receptive questions as needs. Asking about the
@@ -1812,11 +1858,22 @@ export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db)
       (event.kind === 'ask' || event.kind === 'annotation') &&
       (event.text.includes(signal.form) || String(event.context.respondingTo ?? '').includes(signal.form)));
   });
-  return rank(targetList, signals, now, zone, allowed);
+  const ranked = rank(targetList, signals, now, zone, allowed);
+  for (const row of ranked) {
+    if (row.purpose === 'teach' && !intakeGrants.has(row.target.form)) {
+      const grant = outcomes.find(({ decision }) => decision.admit && decision.form === row.target.form);
+      if (grant) {
+        const { acceptedSenseId, sentence, pinyin, gloss } = grant.encounter;
+        row.readingSense = { acceptedSenseId, sentence, pinyin, gloss };
+      }
+    }
+    if (row.readingSense) row.target = { ...row.target, pinyin: row.readingSense.pinyin, gloss: row.readingSense.gloss };
+  }
+  return ranked;
 }
 /** Forms admitted as targets to teach, derived from the record. */
-export function admittedOf(db: DatabaseSync, pending: JudgmentRecord[] = []) {
-  return admitted([...recordJudgments(db), ...pending], legacySaves(db, recordTargets(db)));
+export function admittedOf(db: DatabaseSync, pending: JudgmentRecord[] = [], outcomes = currentLookupOutcomes(db)) {
+  return admittedWithLookups(admitted([...recordJudgments(db), ...pending], legacySaves(db, recordTargets(db))), outcomes);
 }
 
 /** Read the original learner evidence, including words hidden from the board. */
@@ -1846,13 +1903,20 @@ export function readJournal(path: string) {
 export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore) {
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
   const db = activity?.db ?? new DatabaseSync(path);
-  const practiceInputs: PracticeInputs = {
-    priority: () => priorityOf(db),
-    admitted: () => admittedOf(db),
-    reminderDays: zone => reminderDays(db, zone),
-    event: id => eventById(db, id),
-    refreshSentences: form => recentRefreshSentences(db, form),
-  };
+  const readEvidence = readingEvidence(path);
+  function practiceInputs(): PracticeInputs {
+    // A single card selection can consult priority, reminders and admission.
+    let snapshot: LookupOutcome[] | undefined;
+    const outcomes = () => snapshot ??= currentLookupOutcomes(db, readEvidence);
+    return {
+      priority: () => priorityOf(db, new Date(), zoneOf(db), outcomes()),
+      admitted: () => admittedOf(db, [], outcomes()),
+      lookupOutcomes: outcomes,
+      reminderDays: zone => reminderDays(db, zone),
+      event: id => eventById(db, id),
+      refreshSentences: form => recentRefreshSentences(db, form),
+    };
+  }
   db.exec(`PRAGMA busy_timeout=5000;
     CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY CHECK (id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
@@ -1912,7 +1976,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     }
   }
   async function judge(eventId: string, input: AdmissionInput): Promise<JudgmentRecord> {
-    const request = withEncounterEvidence(input, recordEvents(db), recordJudgments(db), [eventId]);
+    const request = withEncounterEvidence(input, recordEvents(db), recordJudgments(db), [eventId], lookupEncounters(path));
     const body = await judgeAdmission(request, backend);
     return { id: randomUUID(), eventId, at: new Date().toISOString(), source: admissionSource(backend.mode), body };
   }
@@ -1925,7 +1989,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return result;
   }
 
-  function background(kind: string, reference: string, work: () => Promise<void>) {
+  function background<T>(kind: string, reference: string, work: () => Promise<T>) {
     return activity ? activity.background(kind, reference, work) : work();
   }
   function queueMedia(s: State, before: Set<string>) {
@@ -2166,6 +2230,50 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       });
     }
   }
+  // Review at most one batch per new Daily mix, outside the action queue.
+  // The session marker and its judgments commit together, including on restart.
+  async function prepareLookupReviews(sessionId: string) {
+    const source = admissionSource(backend.mode);
+    const events = recordEvents(db);
+    const judgments = recordJudgments(db);
+    const reviews = lookupReviews(db);
+    const candidates = lookupCandidates(lookupEncounters(path), reviews, source);
+    const plan: LookupReview[] = [];
+    for (const encounter of candidates) {
+      if (closed) return;
+      const body = await background('Reading admission', sessionId, async () => {
+        const result = await judgeAdmission(lookupRequest(encounter, events, judgments), backend);
+        activityOutcome(result.failed ? 'Failed' : 'Judged');
+        return result;
+      });
+      plan.push({ encounter, source, at: new Date().toISOString(), body });
+    }
+    await enqueue(() => {
+      if (closed) return;
+      db.exec('BEGIN IMMEDIATE');
+      try {
+        const { s, revision } = read();
+        const session = s.practice.session;
+        if (session?.id === sessionId && session.lookupReviewPending) {
+          // Feedback or an operator review can arrive while the model is working.
+          const current = new Map(lookupEncounters(path).map(e => [lookupKey(e), e]));
+          const reviewedSince = new Set(lookupReviews(db).slice(reviews.length).map(r => lookupKey(r.encounter)));
+          for (const review of plan) {
+            const key = lookupKey(review.encounter);
+            if (!reviewedSince.has(key) && isDeepStrictEqual(current.get(key), review.encounter))
+              storeLookupReview(db, review.encounter, source, review.body, review.at);
+          }
+          delete session.lookupReviewPending;
+          write(s, revision);
+        }
+        db.exec('COMMIT');
+      } catch (error) {
+        db.exec('ROLLBACK');
+        throw error;
+      }
+    });
+  }
+
   // Keeps a practice session's next cards ready, one model call at a time, so the
   // learner never waits on generation between cards. The commit re-reads the
   // journal and appends to the same session only, after any answer given meanwhile.
@@ -2173,13 +2281,19 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     while (!closed) {
       const { s } = read();
       const session = s.practice.session;
-      if (!session || !needsCard(s.practice)) return;
+      if (!session) return;
+      if (session.lookupReviewPending) {
+        await prepareLookupReviews(session.id);
+        continue;
+      }
+      if (!needsCard(s.practice)) return;
       await background('Prepare practice card', practiceSlot(session, s.practice.cards.length), async () => {
-        const pick = nextSource(s, practiceInputs, new Date());
+        const inputs = practiceInputs();
+        const pick = nextSource(s, inputs, new Date());
         let outcome: Generated = null;
         if (pick)
           try {
-            outcome = await generateCard(s, pick, backend, practiceInputs);
+            outcome = await generateCard(s, pick, backend, inputs);
           } catch (error) {
             outcome = { failed: error };
           }
@@ -2193,7 +2307,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
             const { s: latest } = read();
             if (latest.practice.session?.id === session.id && latest.practice.mode === s.practice.mode) {
               const prior = latest.practice.cards.length;
-              applyGenerated(latest, pick, outcome, new Date());
+              if (!pick && !prior && !session.attempts) useStarterCards(latest, latest.practice.session, new Date());
+              else applyGenerated(latest, pick, outcome, new Date());
               activityOutcome(latest.practice.cards.length > prior ? 'Applied' : outcome && 'failed' in outcome ? 'Failed' : 'No card');
               db.prepare('UPDATE journal SET body=?,revision=revision+1 WHERE id=1').run(JSON.stringify(latest));
             } else activityOutcome('Discarded');
@@ -2319,9 +2434,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     }
     const before = anchorIds(s);
     const priorSlots = new Set(openSlots(s.practice));
+    const inputs = practiceInputs();
     const outbox: Outbox = {
-      ...practiceInputs, events: [], judgments: [], judge,
-      admitted: () => admittedOf(db, outbox.judgments),
+      ...inputs, events: [], judgments: [], judge,
+      hasLookupCandidates: () => lookupCandidates(lookupEncounters(path), lookupReviews(db), admissionSource(backend.mode)).length > 0,
+      admitted: () => admittedOf(db, outbox.judgments, inputs.lookupOutcomes()),
     };
     const imported = await mutate(s, a, backend, reviewImport, outbox, onChatText);
     db.exec('BEGIN IMMEDIATE');
@@ -2334,6 +2451,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       }
       record(outbox);
       if (activity) {
+        if (a.type === 'practice' && s.practice.session?.lookupReviewPending) activity.link('Reading admission', s.practice.session.id);
         if (a.type === 'reveal') activity.link('Practice reveal hook', a.id);
         const intake = s.wordIntakes.find(item => item.requestId === a.id);
         if (intake?.status === 'pending') activity.link('Word intake', intake.requestId);
@@ -2355,7 +2473,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
     if (s.mediaJobs.some((job) => job.status === 'pending')) wakeMedia();
     if (outbox.events.length) notices.wake();
-    if (needsCard(s.practice)) practice.wake();
+    if (s.practice.session?.lookupReviewPending || needsCard(s.practice)) practice.wake();
     if (a.type === 'reveal') reveals.wake();
     return result(imported?.documentId);
   }

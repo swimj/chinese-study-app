@@ -142,8 +142,8 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      is never evidence of strength: it is not a clean day and not growth. A
      wrong choice is still a miss.
    - **A reminder ends with recognition.** When stronger work runs short,
-     practice can show a saved or asked-about expression with its meaning in
-     the context where the learner met it. **Good reminder** leaves the piece
+     practice can show a saved, asked-about or repeatedly looked-up expression
+     with its meaning in the context where the learner met it. **Good reminder** leaves the piece
      eligible for another reminder sooner. **I've got this** spaces it further
      out. The response records how the learner wants to revisit that piece.
      Recall admission, weakness, clean days and graduation depend on their
@@ -218,6 +218,14 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
     the expression elsewhere or reaching for it in conversation strengthens
     its case. A curiosity can stay in the scrapbook and return as a reminder.
 
+    A lookup shows that the learner needed help understanding a particular
+    passage. Even one can inform the judgment on a save or an ask. Two
+    independent lookups of the same form and sense make it eligible for a
+    judgment of its own. Meeting it across readings strengthens the case for
+    practice. The judge considers whether the learner is likely to produce
+    it. A recognition reminder can bring back a declined expression with the
+    sentence where the learner met it. The evidence stays in the reader ledger.
+
 ## What the hosted app contributes
 
 The hosted app's production was single-word recall: typing one word into a
@@ -256,13 +264,10 @@ publication pipeline.
   acceptable. Saved passages are events but not yet targets.
 - **Pieces gaining weight.** Not admitted now is not never: the same thing asked
   about in four situations shows an emerging theme worth teaching properly.
-  New intakes and operator reruns can use later evidence. When a new
-  encounter alone should trigger reconsideration is still open.
+  New intakes, changes in qualifying lookup evidence and operator reruns can
+  prompt another judgment. When other encounters should trigger one is open.
 - **Dictionary and targets.** How a target's uses relate to dictionary senses,
   and whether one should seed the other.
-- **Lookups as evidence.** Reader lookups live in their own ledger, not the
-  record. A lookup during reading may signal a need; whether and how it should
-  enter the record and priority is open.
 - **Blessed exercises**: whether a reviewed shared set eventually beats
   generation on risk.
 - **A view of what the app knows**: whether imported or other targets ever

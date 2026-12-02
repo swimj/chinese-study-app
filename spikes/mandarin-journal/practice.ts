@@ -430,6 +430,12 @@ const en = (text: string): BeatPart => ({ kind: 'translation', text });
 const say = (text: string): BeatPart => ({ kind: 'text', text });
 const note = (text: string): BeatPart => ({ kind: 'note', text });
 const demoBeats: Record<string, BeatPart[][]> = {
+  散场: [
+    [say('The opera has ended. The audience heads for the exits while the crew begins putting the stage away.')],
+    [zh('散场以后，我帮师傅把氍毹卷好，收进后台的樟木箱里。', 'Sànchǎng yǐhòu, wǒ bāng shīfu bǎ qúshū juǎn hǎo, shōu jìn hòutái de zhāngmùxiāng lǐ.')],
+    [en('After the show let out, I helped the stagehand roll up the carpet and put it in the camphorwood chest backstage.')],
+    [note('散场 works for movies, concerts and meetings too. 散场以后 gives you a natural way to say what happened once everyone started leaving.')],
+  ],
   透透气: [
     [say('The library has been warm and quiet for an hour, and your head feels stuffy.')],
     [zh('屋里太闷了，我出去透透气。', 'Wūli tài mèn le, wǒ chūqu tòutou qì.')],

@@ -5,6 +5,7 @@ import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
+import { readerLedger } from './reader-ledger.ts';
 import type { TurnContext } from './tutor.ts';
 
 const offline = {
@@ -23,6 +24,46 @@ async function settle(j: Journal) {
     await new Promise((r) => setTimeout(r, 30));
   }
   throw new Error('Fixture background work did not finish.');
+}
+
+// The same stable reading snapshots can be revisited after a fixture rebuild.
+async function seedReadingLookups(j: Journal, path: string) {
+  const article = await j.act({
+    id: randomUUID(), type: 'importReading', url: 'https://example.org/stage-carpet',
+    pastedText: [
+      '戏台上的红毯',
+      '开戏前，师傅在台上铺了一块红毯，说这块毛织的毯子叫氍毹。',
+      '散场以后，我帮师傅把氍毹卷好，收进后台的樟木箱里。',
+    ].join('\n'),
+  });
+  if (!article.documentId) throw new Error('Fixture reading import has no document ID.');
+  const ledger = readerLedger(path);
+  const seeded = new Set([...ledger.rows()].flatMap(row =>
+    'fixtureOccurrence' in row.result.evidence ? [row.result.evidence.fixtureOccurrence] : []));
+  // Space encounter times so rebuilding the fixture always picks the same latest sentence.
+  let gestureTime = Date.now() - 5_000;
+  function lookup(documentId: string, blockId: string, form: string, pinyin: string, gloss: string) {
+    const text = j.readingParagraphs(documentId)?.find(block => block.id === blockId)?.text;
+    const start = text?.indexOf(form) ?? -1;
+    if (!text || start < 0) throw new Error('Missing fixture occurrence of ' + form);
+    const fixtureOccurrence = [documentId, blockId, form].join('/');
+    if (seeded.has(fixtureOccurrence)) return;
+    const end = start + form.length;
+    gestureTime += 1000;
+    ledger.record({
+      documentId, blockId, endBlockId: blockId, trigger: 'gesture', startedAt: new Date(gestureTime).toISOString(),
+      sourceEnd: end, input: { kind: 'selection', text, start, end },
+      result: { route: 'authored', start, end, answer: { span: form, pinyin, gloss }, evidence: { fixtureOccurrence } },
+    });
+  }
+
+  const showEnds = 'The show ends and its audience disperses.';
+  const carpet = 'A woolen carpet, here the one laid on a traditional opera stage.';
+  lookup('after-the-show', 'opening', '散场', 'sànchǎng', showEnds);
+  lookup(article.documentId, 'p2', '氍毹', 'qúshū', carpet);
+  lookup(article.documentId, 'p3', '散场', 'sànchǎng', showEnds);
+  lookup(article.documentId, 'p3', '氍毹', 'qúshū', carpet);
+  lookup(article.documentId, 'p3', '樟木箱', 'zhāngmùxiāng', 'A chest made of camphor wood.');
 }
 
 export async function buildFixture(path: string) {
@@ -59,6 +100,7 @@ export async function buildFixture(path: string) {
     await settle(j);
     await act({ type: 'addWord', text: '屠龙之技', context: '他自嘲学了一身屠龙之技，却一直用不上。' });
     await settle(j);
+    await seedReadingLookups(j, path);
     await act({ type: 'practice', mode: 'Daily mix' });
     // The session's next cards are prepared in the background.
     await settle(j);

@@ -5,6 +5,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { buildFixture } from './fixture.ts';
+import { readerLedger } from './reader-ledger.ts';
 import { openJournal } from './journal.ts';
 import { copyDatabase, resolveStorage, snapshot } from './storage.ts';
 
@@ -101,6 +102,26 @@ test('the fixture is a realistic week that opens like any journal', async () => 
     assert.deepEqual(state.saved.filter(w => w.kind === 'Word').map(w => w.title).sort(), ['分心', '报备', '透透气', '鸟食', '屠龙之技'].sort());
     assert.ok(state.annotationThreads.some((t: { anchor: { surface: string } }) => t.anchor.surface === 'read'));
     assert.ok(state.practice.card, 'practice is underway');
+    const ledger = readerLedger(path);
+    const lookups = [...ledger.rows()];
+    assert.deepEqual(lookups.map(row => row.result.answer?.span).sort(),
+      ['散场', '散场', '氍毹', '氍毹', '樟木箱'].sort());
+    assert.equal(new Set(lookups.filter(row => row.result.answer?.span === '散场').map(row => row.documentId)).size, 2);
+    for (const row of lookups) {
+      const doc = state.reading.documents.find(doc => doc.id === row.documentId);
+      assert.equal(doc?.paragraphs.find(p => p.id === row.blockId)?.text, row.input.text);
+      assert.equal(row.input.text.slice(row.result.start, row.result.end), row.result.answer?.span);
+    }
+    // A rebuild preserves both feedback and lookups made after the fixture was built.
+    const { result, documentId, blockId, endBlockId, sourceEnd, input, startedAt } = lookups[0];
+    const contextual = ledger.record({
+      documentId, blockId, endBlockId, sourceEnd, input, startedAt,
+      result: { ...result, route: 'context', evidence: {} },
+    });
+    ledger.flag(contextual);
+    const beforeRebuild = [...ledger.rows()];
+    await buildFixture(path);
+    assert.deepEqual([...ledger.rows()], beforeRebuild);
     const reopened = openJournal(path);
     try {
       assert.equal(reopened.get().threads.length, 2);

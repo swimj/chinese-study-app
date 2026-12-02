@@ -6,6 +6,8 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { EXPLICIT_SOURCE, legacyAdmissionEvent, type AdmissionRequest } from './admission.ts';
 import { rejudgeAdmissions } from './admission-rerun.ts';
+import { lookupReviews } from './lookup-admission.ts';
+import { readerLedger } from './reader-ledger.ts';
 import { admittedOf, engine, openJournal, priorityOf } from './journal.ts';
 import {
   addJudgment, appendEvent, events, judgments, setMeta, targets, upsertTarget,
@@ -63,6 +65,17 @@ function sample() {
     db.close();
   }
   return { path, cleanup: () => rmSync(directory, { recursive: true, force: true }) };
+}
+
+function lookup(path: string, form: string, sentence: string, documentId: string) {
+  const start = sentence.indexOf(form);
+  assert.notEqual(start, -1);
+  const end = start + form.length;
+  return readerLedger(path).record({
+    documentId, blockId: 'opening', endBlockId: 'opening', sourceEnd: end, startedAt: late,
+    input: { kind: 'selection', text: sentence, start, end }, trigger: 'gesture',
+    result: { route: 'contextual', start, end, answer: { span: form, gloss: 'test meaning', pinyin: '' }, evidence: {} },
+  });
 }
 
 function state(path: string) {
@@ -171,6 +184,8 @@ test('a v2 deliberate save reuses its original request with current encounter ev
   const { path, cleanup } = sample();
   t.after(cleanup);
   const form = '丢三落四';
+  const sentence = '我也经常丢三落四。';
+  lookup(path, form, sentence, 'memoir');
   const db = new DatabaseSync(path);
   try {
     for (const { id, word, explicit, failed } of [
@@ -217,6 +232,9 @@ test('a v2 deliberate save reuses its original request with current encounter ev
   assert.equal(reviewed.explanation, 'A prepared explanation');
   assert.deepEqual(reviewed.replies, ['for work']);
   assert.equal(reviewed.forms[0].example, 'original example');
+  const [reading] = reviewed.forms[0].encounters.lookups!;
+  assert.equal(reading.count, 1);
+  assert.equal(reading.sentence, sentence);
   assert.equal(reviewed.forms[0].encounters.learnerChat, '我做事总是丢三落四。');
   assert.ok(calls.some((request) => request.sent === 'original-deliberate-failed'));
   assert.ok(!calls.some((request) => request.sent === 'original-asked'));
@@ -234,4 +252,75 @@ test('a v2 deliberate save reuses its original request with current encounter ev
   const repeat = await rejudgeAdmissions(path, { backend });
   assert.equal(repeat.reviewed, 7, 'prior reruns of rule and legacy grants do not add duplicate candidates');
   assert.deepEqual(repeat.gained, []);
+});
+
+test('review uses current lookup evidence for an ask and can admit a lookup without creating an event', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'journal-review-lookups-'));
+  t.after(() => rmSync(directory, { recursive: true, force: true }));
+  const path = join(directory, 'journal.sqlite');
+  openJournal(path, { ...engine, mode: 'demo' }).close();
+  const db = new DatabaseSync(path);
+  t.after(() => db.close());
+  const asked = '花架子';
+  const fromReading = '内耗';
+  appendEvent(db, { id: 'ask', at: late, kind: 'addWord', surface: 'home', text: asked });
+  upsertTarget(db, { form: asked, origin: 'saved', at: late });
+  addJudgment(db, {
+    id: 'original', eventId: 'ask', at: late, source: 'model:test/admit-v2',
+    body: { request: {
+      sent: asked, forms: [{ form: asked, gloss: 'empty show', pinyin: '', example: '' }],
+      replies: [], explanation: '', explicit: false,
+    }, decisions: [{ form: asked, admit: false, reason: 'Only one encounter.' }] },
+  });
+  const originalEvents = events(db);
+  const ledger = readerLedger(path);
+  const lookupId = lookup(path, asked, '规划成了花架子。', 'column');
+  lookup(path, fromReading, '怎样减少内耗？', 'essay');
+  lookup(path, fromReading, '内耗让人疲惫。', 'column');
+  const originalRows = [...ledger.rows()];
+  const backend: typeof engine = {
+    ...engine, mode: 'demo',
+    tutor: async ({ admission }) => ({ admission: { decisions: admission!.forms.map(({ form, encounters }) => ({
+      form, admit: !!encounters.lookups?.length, reason: encounters.lookups?.length ? 'Met while reading.' : 'Recognition only.',
+    })) } }),
+  };
+  const dry = await rejudgeAdmissions(path, { backend });
+  assert.equal(dry.reviewed, 2);
+  assert.deepEqual(dry.gained.map(item => item.form).sort(), [asked, fromReading].sort());
+  assert.deepEqual(dry.lookupDecisions, [{
+    form: fromReading, acceptedSenseId: null, lookupCount: 2, readingCount: 2, admit: true, reason: 'Met while reading.',
+  }]);
+  assert.equal(lookupReviews(db).length, 0);
+  const apply = await rejudgeAdmissions(path, { backend, apply: true });
+  assert.deepEqual(apply, { ...dry, written: 2 });
+  assert.equal(judgments(db).length, 2, 'the ask has its new event judgment');
+  assert.equal(lookupReviews(db).length, 1, 'the looked-up word has a separate review');
+  assert.deepEqual(events(db), originalEvents);
+  assert.deepEqual([...ledger.rows()], originalRows);
+
+  ledger.flag(lookupId);
+  const again = await rejudgeAdmissions(path, { backend, apply: true });
+  assert.deepEqual(again.removed, [{ form: asked, reasons: ['Recognition only.'] }]);
+  assert.deepEqual(again.gained, []);
+  assert.deepEqual(again.lookupDecisions, dry.lookupDecisions, 'the report shows the unchanged lookup judgment');
+  assert.deepEqual(events(db), originalEvents);
+});
+
+test('flagging a lookup during review invalidates the plan before either kind of judgment is written', async t => {
+  const { path, cleanup } = sample();
+  t.after(cleanup);
+  lookup(path, '内耗', '这是一种内耗。', 'daily');
+  const id = lookup(path, '内耗', '内耗让人疲惫。', 'weekly');
+  const before = state(path);
+  const backend: typeof engine = {
+    ...engine, mode: 'demo',
+    tutor: async ({ admission }) => {
+      readerLedger(path).flag(id);
+      return { admission: { decisions: admission!.forms.map(({ form }) => ({ form, admit: true, reason: 'Worth practicing.' })) } };
+    },
+  };
+  await assert.rejects(rejudgeAdmissions(path, { backend, apply: true }), /journal changed during review/);
+  assert.deepEqual(state(path), before);
+  const db = new DatabaseSync(path, { readOnly: true });
+  try { assert.deepEqual(lookupReviews(db), []); } finally { db.close(); }
 });

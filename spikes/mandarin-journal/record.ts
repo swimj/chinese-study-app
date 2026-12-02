@@ -38,7 +38,7 @@ export type NewEvent = {
 export type RecordedEvent = Required<Omit<NewEvent, 'ref'>> & { ref: string | null; seq: number };
 
 export type TargetKind = 'word' | 'expression' | 'construction';
-export type TargetOrigin = 'saved' | 'imported' | 'noticed';
+export type TargetOrigin = 'saved' | 'imported' | 'noticed' | 'lookup';
 export type HostedSummary = {
   mode: string;
   inStash: boolean;
@@ -222,8 +222,10 @@ export function upsertTarget(
     `INSERT INTO targets(form,kind,gloss,pinyin,origin,created_at,hosted_json) VALUES (?,?,?,?,?,?,?)
      ON CONFLICT(form) DO UPDATE SET
        origin = CASE WHEN excluded.origin = 'saved' THEN 'saved' ELSE targets.origin END,
-       gloss = coalesce(targets.gloss, excluded.gloss),
-       pinyin = coalesce(targets.pinyin, excluded.pinyin),
+       gloss = CASE WHEN targets.origin='lookup' AND excluded.origin='saved' THEN coalesce(excluded.gloss, targets.gloss)
+                    ELSE coalesce(targets.gloss, excluded.gloss) END,
+       pinyin = CASE WHEN targets.origin='lookup' AND excluded.origin='saved' THEN coalesce(excluded.pinyin, targets.pinyin)
+                     ELSE coalesce(targets.pinyin, excluded.pinyin) END,
        hosted_json = coalesce(excluded.hosted_json, targets.hosted_json)`,
   ).run(form, t.kind ?? 'word', t.gloss ?? null, t.pinyin ?? null, t.origin, t.at, t.hosted ? JSON.stringify(t.hosted) : null);
 }

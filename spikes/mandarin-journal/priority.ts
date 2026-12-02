@@ -17,6 +17,7 @@
 // flagged as bad counts for nothing either way.
 //
 // A saved word waits to be taught once a relevance judgment admits it (admission.ts).
+import type { ReadingSense } from './lookup-encounters.ts';
 import { isAdmission } from './admission.ts';
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
@@ -60,7 +61,7 @@ const clean = (s: Signal) => s.role === 'correct' || (s.role === 'used' && !s.pr
  */
 export type Signal = {
   form: string; role: Role; at: string | null; eventId: string; evidence?: string; gloss?: string; practice?: boolean;
-  exercise?: 'recall' | 'choice'; graduation?: Assignment; sentences?: string[];
+  exercise?: 'recall' | 'choice'; graduation?: Assignment; sentences?: string[]; readingSense?: ReadingSense;
 };
 
 /** A choice or typed recall answer's outcome, judged by rule with no model call. */
@@ -107,7 +108,9 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
     if (event.kind === 'lesson') {
       const graduation = event.context.graduation as Assignment | undefined;
       const sentences = event.context.sentences as string[] | undefined;
-      for (const form of event.targets) out.push({ form, role: 'taught', at: event.at, eventId: event.id, practice: true, graduation, sentences });
+      const readingSense = event.context.readingSense as ReadingSense | undefined;
+      for (const form of event.targets) out.push({ form, role: 'taught', at: event.at, eventId: event.id, practice: true,
+        graduation, sentences, ...(readingSense ? { readingSense } : {}) });
     }
   }
   return out;
@@ -130,6 +133,7 @@ export type Ranked = {
   target: Target; score: number; reasons: string[]; signals: number; pressing?: boolean; fresh?: boolean;
   purpose: 'teach' | 'review' | 'weakness' | 'settle'; contrast?: boolean;
   stage?: 'first' | 'scheduled' | 'checkup'; life?: Lifecycle; taughtWith?: string[];
+  readingSense?: ReadingSense;
   refresh?: { eventId: string; evidence?: string; gloss?: string };
 };
 const production = new Set<Role>(['needed', 'flawed']);
@@ -248,13 +252,15 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
             (cleanDays ? ` · ${cleanDays} clean day since` : ''),
         );
       }
-    } else if (!own.length && ((t.origin === 'saved' && admitted.has(t.form)) || (t.hosted?.inStash && t.hosted.mode === 'unstudied'))) {
+    } else if (!own.length && (admitted.has(t.form) || (t.hosted?.inStash && t.hosted.mode === 'unstudied'))) {
       // A word admitted to be taught and not studied yet waits to be taught, from the
       // journal or from the old app's stash (an explicit save there) alike.
       score += decay(ageDays(t.createdAt, now), 21);
       fresh = true;
       purpose = 'teach';
-      reasons.push(t.origin === 'saved' ? 'saved, not practiced yet · admitted: ' + admitted.get(t.form) : 'in the old stash, never taught');
+      reasons.push(admitted.has(t.form)
+        ? (t.origin === 'saved' ? 'saved' : 'looked up') + ', not practiced yet · admitted: ' + admitted.get(t.form)
+        : 'in the old stash, never taught');
     }
 
     const hosted = hostedScore(t, now);
@@ -285,6 +291,7 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
         ...(contrast && purpose !== 'settle' ? { contrast } : {}),
         ...(stage ? { stage } : {}),
         ...(life ? { life, taughtWith: lesson!.sentences ?? [] } : {}),
+        ...(purpose === 'settle' && lesson?.readingSense ? { readingSense: lesson.readingSense } : {}),
         ...(refresh ? { refresh } : {}),
       });
   }
