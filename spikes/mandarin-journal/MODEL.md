@@ -18,6 +18,9 @@ going, the principles that rule ideas in or out, and what remains open. The
 [Media on the board](MEDIA.md) covers pictures. [The journal's interface](DESIGN.md)
 covers how the learner sees all of this.
 
+The [December practice note](design/practice-from-encounters.md) records how
+to weigh encounters and the sentence-first refresh chosen for trial.
+
 ## Where this is going
 
 The scrapbook journal is a new app, not a port of the hosted study app. It will

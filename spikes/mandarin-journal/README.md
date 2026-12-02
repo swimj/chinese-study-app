@@ -4,6 +4,8 @@ A local, single-learner app for trying a reading, a casual Mandarin conversation
 
 The journal is planned to replace the hosted app. [The journal's learning model](MODEL.md) explains that direction and the principles behind practice, priority, teaching and the record; read it before changing them. [The journal's interface](DESIGN.md) records the design direction, current observations and open questions for what the learner sees.
 
+The [practice design note](design/practice-from-encounters.md) records the December trial for bringing a journal encounter back into practice.
+
 ## Run
 
 Use Node 24.13 or newer and Python 3. From this directory, install the dependencies and fetch the default reader catalog before starting the fixture.
