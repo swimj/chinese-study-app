@@ -199,14 +199,13 @@ def install(release, manifest, repair):
 
         # Only replace a damaged cache once its replacement is fully verified.
         backup = Path(stage) / 'prior'
-        if target.exists():
-            target.rename(backup)
         try:
+            if target.exists():
+                target.rename(backup)
             payload.rename(target)
-        except OSError:
-            if backup.exists():
+        finally:
+            if backup.exists() and not target.exists():
                 backup.rename(target)
-            raise
     print(f'Installed and verified bundle and registry snapshot in {target}')
 
 
