@@ -131,6 +131,10 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      After two other cards, a fresh situation calls for the same word in typed
      recall. The opening records a preference for help. The graded follow-up
      supplies the evidence for priority and graduation.
+   - **A correction can earn another turn.** When practice feedback supplies an
+     expression the learner was reaching for, the tutor can choose one fresh
+     situation where the learner could use it again. Most corrections stand
+     on their own. The later typed recall supplies the evidence for priority.
    - **Choice is recognition, not recall.** Reading options pages the answer
      into mind. A choice is used only for a contrast the learner has
      demonstrably confused (their own slip, or a repeated miss), partly for
@@ -178,9 +182,9 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    cap on open work keep new words from crowding out practice. A new word is
    checked lightly, but not immediately after teaching: it returns as typed
    recall later in the same session, after a few other cards. The session's
-   time box allows the session to finish open work. A lesson or refresh
-   carries its follow-up within the session, and when time runs out that work
-   comes next. Only one refresh pair is in play at a time. New lessons start
+   time box allows the session to finish open work. When time runs out, an
+   outstanding recall comes next. Refreshes and correction callbacks share
+   one reservation at a time. New lessons start
    while there is still time for their recalls. A newly taught word whose first
    recall was missed by leaving is first in line next session. The word then
    settles on a bounded recall schedule and graduates,

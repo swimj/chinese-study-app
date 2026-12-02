@@ -47,6 +47,7 @@ import { anchorIds, applyOutcome, DAILY_LIMIT, finishJob, mediaRequestFor, queue
 import { OfflineMediaUnavailable } from './media/demo.ts';
 import type { MediaOutcome } from './situations/media.ts';
 import type { NoticeRequest } from './situations/notice.ts';
+import type { CorrectionCallback } from './situations/feedback.ts';
 import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
   eventById, recentRefreshSentences, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, upsertTarget, type NewEvent, type JudgmentRecord,
@@ -54,7 +55,7 @@ import {
 import { rank, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
 import {
   AHEAD, extend, finishCard, freshAllowed, MAX_ATTEMPTS, MAX_FAILURES, needsCard, newSession, noteFailure, resume, stale,
-  cardSeconds, currentCard, dueAllowed, finishesSession, formsFor, openWork, pendingWork, closesWork, scheduleReserved, wrappingUp,
+  cardSeconds, currentCard, dueAllowed, finishesSession, formsFor, hasReservedWork, openWork, pendingWork, closesWork, scheduleReserved, wrappingUp,
   type CardKind, type Purpose, type Session, type Stage,
 } from './session.ts';
 
@@ -197,6 +198,7 @@ type QueuedCard = Omit<Card, 'kind'> & {
   refreshChoice?: 'remembered' | 'refreshed';
   followUp?: QueuedCard;
   followUpTo?: string;
+  sourceAnswerId?: string;
   refreshSource?: Ranked['refresh'];
   savedWordId?: string;
   title?: string; introduction?: string; teaching?: Beat[]; rationale?: string;
@@ -535,6 +537,9 @@ type PracticeSource = {
 } | { source: string; purpose: 'remind'; reminder: Reminder; stage?: never };
 const describeTarget = (t: TargetInfo) =>
   'Target: ' + t.form + (t.pinyin ? ' (' + t.pinyin + ')' : '') + (t.gloss ? ' · ' + t.gloss : '');
+/** Forms already in play, including a reminder's expression and a correction's reserved recall. */
+const cardForms = (card: QueuedCard) => card.kind === 'reminder'
+  ? [card.reminder.form] : [...(card.targets ?? []), ...(card.followUp?.targets ?? [])];
 /**
  * Daily mix asks for exercises on the highest-priority targets first, then
  * falls back to recent journal material. Targets already queued or carded in
@@ -542,10 +547,8 @@ const describeTarget = (t: TargetInfo) =>
  * and due how many scheduled recalls.
  */
 function prioritySources(s: State, ranked: Ranked[], allowed = 1, due = Infinity): PracticeSource[] {
-  const inPlay = new Set([...s.pending, ...s.practice.cards].flatMap(c => c.reminder ? [c.reminder.form] : c.targets ?? []));
-  // Reserve at most one refresh at a time, including one prepared ahead of the learner.
-  const p = s.practice;
-  const refreshInPlay = p.cards.slice(p.index).some(c => c.followUp) || openWork(p).some(w => w.opener.followUp);
+  const inPlay = new Set([...s.pending, ...s.practice.cards].flatMap(cardForms));
+  const reserved = hasReservedWork(s.practice);
   let fresh = 0;
   let scheduled = 0;
   // A taught word still waiting for its first recall goes ahead of everything else.
@@ -554,7 +557,7 @@ function prioritySources(s: State, ranked: Ranked[], allowed = 1, due = Infinity
     .sort((a, b) => first(b) - first(a))
     .filter(
       (r) =>
-        !inPlay.has(r.target.form) && !(refreshInPlay && r.refresh) &&
+        !inPlay.has(r.target.form) && !(reserved && r.refresh) &&
         (!r.fresh || fresh++ < allowed) &&
         (r.purpose !== 'settle' || r.stage === 'first' || scheduled++ < due),
     )
@@ -713,8 +716,7 @@ function nextReminder(s: State, ranked: Ranked[], inputs: PracticeInputs, now: D
   // Reserve work owed to a target even when a lesson or scheduled recall is temporarily capped.
   const reserved = new Set(ranked.map(r => r.target.form));
   for (const card of [...s.pending, ...s.practice.cards]) {
-    for (const form of card.targets ?? []) reserved.add(form);
-    if (card.kind === 'reminder') reserved.add(card.reminder.form);
+    for (const form of cardForms(card)) reserved.add(form);
     if (card.kind === 'recall' || card.kind === 'choice') reserved.add(card.answer);
   }
   const zone = learnerZone(s.settings);
@@ -878,7 +880,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
 /** One generation: a card, nothing new (null), or the error that stopped it. */
 type Generated = QueuedCard | null | { failed: unknown };
 function duplicateCard(s: State, card: QueuedCard) {
-  if (card.kind === 'reminder') return s.practice.cards.some(c => c.reminder?.form === card.reminder.form);
+  if (card.kind === 'reminder') return s.practice.cards.some(c => cardForms(c).includes(card.reminder.form));
   return recentPracticePrompts(s).some(prompt => prompt === card.prompt || prompt === card.followUp?.prompt);
 }
 /**
@@ -906,9 +908,13 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
     // Each empty turn costs a model call while the learner may be waiting.
     session.empties = (session.empties ?? 0) + 1;
   } else if (
+    // Feedback may have reserved the slot while this refresh was being generated.
+    !(outcome.followUp && hasReservedWork(p)) &&
     // Each target appears once per session, except a taught word's recall after its lesson.
     !outcome.targets?.some((form) =>
-      p.cards.some((c) => c.targets?.includes(form) && !(c.kind === 'lesson' && outcome.purpose === 'settle')),
+      p.cards.some(c => outcome.stage === 'first'
+        ? c.kind === 'recall' && c.purpose === 'settle' && c.targets?.includes(form)
+        : cardForms(c).includes(form)),
     )
   ) {
     if (wrappingUp(p) && !currentCard(p) && openWork(p).some(w => closesWork(w, outcome))) p.cards.splice(p.index, 0, outcome);
@@ -1272,6 +1278,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
       purpose: c.purpose ?? null,
       ...(c.stage ? { stage: c.stage } : {}),
       ...(c.followUpTo ? { followUpTo: c.followUpTo } : {}),
+      ...(c.sourceAnswerId ? { sourceAnswerId: c.sourceAnswerId } : {}),
       ...(c.refreshSource ? { refreshSource: c.refreshSource } : {}),
       ...(c.savedWordId ? { savedWordId: c.savedWordId } : {}),
     },
@@ -1290,6 +1297,21 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: Outbox) {
   if ((card.kind === 'recall' || card.kind === 'choice') && card.targets?.length)
     outbox.judgments.push(choiceJudgment(attempt.id, result.correct === true, card.targets, at, card.kind));
 }
+
+function reserveCorrection(p: Practice, opener: QueuedCard, answerId: string, callback: CorrectionCallback, at: string, outbox: Outbox) {
+  if (!p.session || hasReservedWork(p)) throw new Error('A correction callback needs a free session slot');
+  const followUp: QueuedCard = {
+    id: randomUUID(), kind: 'recall', purpose: 'weakness', source: opener.prompt, targets: [callback.form],
+    followUpTo: opener.id, sourceAnswerId: answerId, answer: callback.form, choices: [], ...callback.recall,
+  };
+  // The attempt keeps the original exercise. Only this session owes the callback.
+  p.cards[p.index] = { ...opener, followUp };
+  outbox.events.push({
+    id: randomUUID(), at, kind: 'callback', surface: 'practice', ref: answerId, text: '', targets: followUp.targets,
+    context: { sessionId: p.session.id, cardId: followUp.id, prompt: followUp.prompt, reason: callback.reason },
+  });
+}
+
 /** Spacing and sentence punctuation are not part of a typed recall. */
 const normalized = (text: string) => text.normalize('NFKC').replace(/[\s。．.，,！!？?、“”"'「」]/g, '');
 function recalled(card: QueuedCard, answer: string) {
@@ -1568,6 +1590,7 @@ async function mutate(
         correct,
         feedback: c.kind === 'recall' && !c.explanation.startsWith(c.answer) ? c.answer + ' · ' + c.explanation : c.explanation,
       };
+      let callback: CorrectionCallback | null = null;
       if (correct !== true) {
         const ctx = context(
           s,
@@ -1575,14 +1598,18 @@ async function mutate(
           a.answer,
           'practice',
           JSON.stringify({
+            kind: c.kind,
             prompt: c.prompt,
             expected: c.answer,
             explanation: c.explanation,
             source: c.source,
           }),
         );
+        ctx.callbackAvailable = !!p.session && !hasReservedWork(p);
+        if (ctx.callbackAvailable) ctx.previousPrompts = recentPracticePrompts(s);
         try {
           const response = await consult(backend, 'feedback', ctx);
+          callback = response.callback;
           if (response.landed !== null) result.landed = response.landed;
           if (response.reply.trim()) {
             result.feedback = c.kind === 'open' ? response.reply : result.feedback + '\n' + response.reply;
@@ -1602,6 +1629,7 @@ async function mutate(
         }
       }
       recordAttempt(s, { id: a.id, card: c, answer: a.answer, result }, now, outbox);
+      if (callback) reserveCorrection(p, c, a.id, callback, now, outbox);
       return;
     }
   }
@@ -1840,7 +1868,14 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (!result.changes) throw new JournalConflict('Another session updated the journal. Please retry.');
   }
   function record(outbox: Pick<Outbox, 'events' | 'judgments'>) {
-    for (const e of outbox.events) appendEvent(db, e);
+    for (const e of outbox.events) {
+      appendEvent(db, e);
+      // An unplanned expression needs a target row for its later recall to count in priority.
+      if (e.kind === 'callback') {
+        if (!e.at || e.targets?.length !== 1) throw new Error('A correction callback records its time and expression');
+        upsertTarget(db, { form: e.targets[0], kind: 'expression', origin: 'noticed', at: e.at });
+      }
+    }
     for (const j of outbox.judgments) addJudgment(db, j);
   }
   createRecordTables(db);
