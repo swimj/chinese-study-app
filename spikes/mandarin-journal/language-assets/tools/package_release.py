@@ -8,6 +8,7 @@ import zipfile
 
 from fetch_release import (CACHE, NOTICES, cache_lock, check_members, payload_files,
                            release_manifest, require, sha256, verify_build_pins)
+from release_identity import verify as verify_identity
 
 REPOSITORY = 'https://github.com/swimj/chinese-study-app'
 
@@ -49,6 +50,7 @@ def package(release, manifest_path, manifest):
             pins[field] = pack_archive(archive, paths, release, manifest.get(field))
         updated = dict(manifest, **pins)
         verify_build_pins(updated, payload)
+        verify_identity(updated, payload)
         for archive in sorted(Path(tmp).glob('*.zip')):
             print(f'{out / archive.name}\n{archive.stat().st_size} bytes, SHA-256 {sha256(archive)}')
             archive.replace(out / archive.name)

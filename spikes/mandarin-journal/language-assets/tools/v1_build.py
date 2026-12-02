@@ -15,6 +15,7 @@ import sys
 import tempfile
 
 from frozen_v1.catalog_shards import jsonl, read_json, save
+from fetch_release import release_manifest
 from release_identity import LEDGER, WORDS, Registry, revisions, verify, write_identity
 
 ASSETS = Path(__file__).resolve().parents[1]
@@ -82,7 +83,8 @@ def build_args(argv, published):
 
 def export_merge(staging, out):
     """Publish the candidate sources in the maintained identity format."""
-    parent = Registry.from_release('seed')
+    _, seed = release_manifest('seed')
+    parent = Registry.from_manifest(seed)
     state = read_json(staging / 'registry/v1.json')
     child = Registry('v1', revisions(jsonl(staging / WORDS)), jsonl(staging / LEDGER), state['highWater'])
     changes = [edge for edge in jsonl(staging / 'registry/transitions/seed-to-v1.jsonl')
@@ -106,7 +108,8 @@ def main():
         if name == 'build_release.py':
             argv = build_args(argv, published)
             if argv[0] in ('build', 'verify'):
-                verify('v1', CACHE)
+                _, manifest = release_manifest('v1')
+                verify(manifest, CACHE)
         elif name == 'catalog_identity.py':
             output_parser = argparse.ArgumentParser(add_help=False, allow_abbrev=False)
             output_parser.add_argument('--out', type=Path, default=BUILD / 'sources')

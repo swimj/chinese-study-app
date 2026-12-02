@@ -41,7 +41,7 @@ class TransitionTest(unittest.TestCase):
         self.parent.check_child(self.child, self.changes)
         with tempfile.TemporaryDirectory() as tmp:
             out = Path(tmp)
-            write_identity(out, self.parent, self.child, self.changes)
+            write_identity(out, self.parent, self.child, iter(self.changes))
             self.assertEqual(jsonl(out / 'registry/transitions/v1-to-v2.jsonl'), self.changes)
             self.assertEqual(len(jsonl(out / LEDGER)), 13)
 
@@ -96,13 +96,14 @@ class SnapshotTest(unittest.TestCase):
                                 put(cache / parent / LEDGER, ''.join(map(line, rows)).encode())}))
             put(root / 'releases/v1/manifest.json', pretty(manifest))
             with patch.multiple(identity, ROOT=root, CACHE=cache), patch.object(fetch_release, 'ROOT', root):
-                prior = Registry.from_release(parent)
+                _, manifest = fetch_release.release_manifest(parent)
+                prior = Registry.from_manifest(manifest)
                 self.assertEqual(prior.live, revisions(words))
                 self.assertEqual(prior.allocate('v2', [dict(entity='sense', firstPayloadRef='review#new')]),
                                  [allocation('sense', 'js-000003', 'v2', 'review#new')])
                 (cache / parent / LEDGER).write_text('')
                 with self.assertRaisesRegex(ValueError, 'SHA-256 mismatch'):
-                    Registry.from_release(parent)
+                    Registry.from_manifest(manifest)
 
 
 if __name__ == '__main__':
