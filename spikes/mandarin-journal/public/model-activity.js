@@ -103,20 +103,21 @@ function lookupTimings(values) {
   }
   return timings;
 }
+function traceButton(label, actionId, target, targetId) {
+  target.id = targetId;
+  target.hidden = true;
+  const button = node('button', label, 'pick');
+  button.type = 'button';
+  button.dataset.action = actionId;
+  button.setAttribute('aria-controls', targetId);
+  button.setAttribute('aria-expanded', 'false');
+  return button;
+}
 function slowLookup(lookup) {
   const item = node('li', undefined, 'lookup-result');
-  const heading = node('div', undefined, 'lookup-heading');
-  const lookupLabel = node('div');
   const started = node('time', utc(lookup.startedAt) + ' UTC');
   started.dateTime = lookup.startedAt;
-  lookupLabel.append(node('strong', lookup.route), started);
-  const trace = node('button', 'View action trace', 'pick');
-  trace.type = 'button';
-  trace.dataset.action = lookup.actionId;
-  trace.setAttribute('aria-controls', 'trace');
-  trace.setAttribute('aria-label', 'View action trace for ' + lookup.route + ', ' + started.textContent);
-  heading.append(lookupLabel, trace);
-  item.append(heading, lookupTimings(lookup.timings));
+  item.append(node('strong', lookup.route), started, lookupTimings(lookup.timings));
   if (lookup.calls.length) {
     const calls = node('ul', undefined, 'lookup-calls');
     for (const call of lookup.calls) {
@@ -131,6 +132,10 @@ function slowLookup(lookup) {
     }
     item.append(calls);
   }
+  const target = node('div');
+  const trace = traceButton('View action trace', lookup.actionId, target, 'lookup-trace-' + lookup.actionId);
+  trace.setAttribute('aria-label', 'View action trace for ' + lookup.route + ', ' + started.textContent);
+  item.append(trace, target);
   return item;
 }
 
@@ -150,10 +155,37 @@ export function sortRows(rows, sort, actions) {
   return [...rows].sort((a, b) => value(b) - value(a) || b.startedAt.localeCompare(a.startedAt));
 }
 
+// Only the open item owns a request. Closing also invalidates a response already in flight.
+export function createTraceDisclosure(showTrace) {
+  let active;
+  function close(container) {
+    if (!active || (container && !container.contains(active.button))) return;
+    active.request.abort();
+    active.button.setAttribute('aria-expanded', 'false');
+    active.target.hidden = true;
+    active.content.replaceChildren();
+    active = null;
+  }
+  function toggle(button, target) {
+    const collapse = active?.button === button;
+    close();
+    button.focus();
+    if (collapse) return;
+    const content = target.cells?.[0] ?? target;
+    const request = new AbortController();
+    active = { button, target, content, request };
+    button.setAttribute('aria-expanded', 'true');
+    target.hidden = false;
+    return showTrace(button, content, request.signal);
+  }
+  return { toggle, close };
+}
+
 function startPage() {
   const byId = id => document.getElementById(id);
   let data, view = 'actions', visible = 12;
-  let periodRequest, traceRequest, traceTrigger, selection = null;
+  let periodRequest;
+  const disclosure = createTraceDisclosure(showTrace);
   const order = { actions: 'latest', calls: 'latest' };
   const switches = document.querySelectorAll('button[data-view]');
 
@@ -243,23 +275,30 @@ function startPage() {
     list.replaceChildren(...latency.slowest.map(slowLookup));
   }
 
-  function paintList() {
+  function paintList(from = 0) {
     const actions = view === 'actions';
     const rows = sortRows(data[view], order[view], actions);
     const total = data.summary[view];
     const table = byId('ledger');
-    table.replaceChildren();
     const headers = actions ? ['App action', 'Start (UTC)', 'Model calls', 'Server reply', 'Model spend']
       : ['Model call', 'App action', 'Start (UTC)', 'Input / output tokens', 'Latency', 'Model spend'];
-    table.setAttribute('aria-label', actions ? 'App actions' : 'Model calls');
-    const header = table.createTHead().insertRow();
-    headers.forEach((label, i) => {
-      const th = node('th', label, i >= (actions ? 2 : 3) ? 'numeric' : '');
-      th.scope = 'col'; header.append(th);
-    });
-    const body = table.createTBody();
-    rows.slice(0, visible).forEach(row => {
+    if (from === 0) {
+      disclosure.close(table);
+      table.replaceChildren();
+      table.setAttribute('aria-label', actions ? 'App actions' : 'Model calls');
+      const header = table.createTHead().insertRow();
+      headers.forEach((label, i) => {
+        const th = node('th', label, i >= (actions ? 2 : 3) ? 'numeric' : '');
+        th.scope = 'col'; header.append(th);
+      });
+      table.createTBody();
+    }
+    const body = table.tBodies[0];
+    rows.slice(from, visible).forEach(row => {
       const tr = body.insertRow();
+      tr.className = 'ledger-item';
+      const target = body.insertRow();
+      target.insertCell().colSpan = headers.length;
       const cell = (value, secondary) => {
         const index = tr.cells.length;
         const td = tr.insertCell();
@@ -270,11 +309,8 @@ function startPage() {
         note(td, secondary);
         return td;
       };
-      const pick = node('button', row.label, 'pick');
-      pick.type = 'button';
-      pick.dataset.action = row.actionId;
+      const pick = traceButton(row.label, row.actionId, target, view + '-trace-' + row.id);
       if (!actions) pick.dataset.call = row.id;
-      pick.setAttribute('aria-controls', 'trace');
       if (actions) {
         cell(pick, outcome(row));
         cell(utc(row.startedAt));
@@ -291,7 +327,6 @@ function startPage() {
         cell(money(row.costUsd), row.costUsd === null ? '' : row.costSource);
       }
     });
-    markSelection();
     const truncated = actions ? data.truncatedActions : data.truncatedCalls;
     const noun = actions ? 'actions' : 'model calls';
     byId('row-count').textContent = rows.length === 0 ? 'No ' + noun + ' started in this period.'
@@ -301,20 +336,9 @@ function startPage() {
     byId('more').hidden = visible >= rows.length;
   }
 
-  function markSelection() {
-    for (const button of byId('ledger').querySelectorAll('[data-action]')) {
-      const selected = button.dataset.action === selection?.actionId && (view === 'actions' || button.dataset.call === selection?.callId);
-      button.closest('tr').classList.toggle('current', selected);
-      if (selected) button.setAttribute('aria-current', 'true');
-      else button.removeAttribute('aria-current');
-    }
-  }
-
-  function paintTrace({ action, spans, lookup, lookupDecisionId }) {
+  function paintTrace(content, { action, spans, lookup, lookupDecisionId }, callId) {
     const { entries, throughMs } = traceLayout(action, spans);
-    const content = byId('trace-content');
-    content.replaceChildren();
-    byId('trace-title').textContent = action.label;
+    content.append(node('h2', action.label));
     const info = [action.reference, utc(action.startedAt) + ' UTC', outcome(action)];
     content.append(node('div', info.filter(Boolean).join(' · '), 'byline'));
     const annotations = [];
@@ -337,10 +361,9 @@ function startPage() {
       const li = node('li', undefined, 'trace-row');
       li.dataset.open = String(entry.duration === null);
       li.dataset.kind = kind;
-      if (row.id === selection?.callId) {
+      if (row.id === callId) {
         li.classList.add('current');
         li.setAttribute('aria-current', 'true');
-        li.tabIndex = -1;
         li.setAttribute('aria-label', 'Selected model call, step ' + entry.ordinal + ', ' + row.label + ', ' + outcome(row));
       }
       const name = node('div', undefined, 'trace-name');
@@ -386,46 +409,34 @@ function startPage() {
           result.append(detail);
         }
       }
-      if (row.id === selection?.callId) {
-        const back = node('button', 'Back to selected call', 'pick');
-        back.type = 'button';
-        back.addEventListener('click', returnToList);
-        result.append(back);
-      }
       li.append(name, timing, result); list.append(li);
     }
     if (entries.length) content.append(list);
     else content.append(node('p', 'No child steps recorded.', 'byline'));
   }
 
-  async function showTrace(actionId, callId = null, focus = false) {
-    traceRequest?.abort();
-    const request = new AbortController();
-    traceRequest = request;
-    selection = { actionId, callId };
-    markSelection();
-    byId('trace').hidden = false;
-    byId('trace-title').textContent = 'Action detail';
-    byId('trace-status').textContent = 'Loading action…';
-    byId('trace-content').replaceChildren();
-    byId('retry-detail').hidden = true;
-    if (focus) byId('trace-title').focus();
+  async function showTrace(button, content, signal) {
+    const trace = byId('trace-template').content.firstElementChild.cloneNode(true);
+    content.replaceChildren(trace);
+    const status = trace.querySelector('[role="status"]');
+    status.textContent = 'Loading action…';
     try {
-      const response = await fetch('/api/operator/activity/' + encodeURIComponent(actionId), { signal: request.signal });
+      const response = await fetch('/api/operator/activity/' + encodeURIComponent(button.dataset.action), { signal });
       if (!response.ok) throw Error(String(response.status));
       const detail = await response.json();
-      if (request.signal.aborted) return;
-      byId('trace-status').textContent = '';
-      paintTrace(detail);
-      if (focus && callId) {
-        const selected = byId('trace-content').querySelector('li[aria-current="true"]');
-        selected?.focus({ preventScroll: true });
-        selected?.scrollIntoView({ block: 'center' });
-      }
+      if (signal.aborted) return;
+      paintTrace(trace, detail, button.dataset.call);
+      status.textContent = '';
     } catch (error) {
-      if (request.signal.aborted) return;
-      byId('trace-status').textContent = 'Could not load this action (' + error.message + ').';
-      byId('retry-detail').hidden = false;
+      if (signal.aborted) return;
+      status.textContent = 'Could not load this action (' + error.message + ').';
+      const retry = node('button', 'Retry detail', 'outlined');
+      retry.type = 'button';
+      retry.addEventListener('click', () => {
+        button.focus();
+        void showTrace(button, content, signal);
+      });
+      trace.append(retry);
     }
   }
 
@@ -444,14 +455,13 @@ function startPage() {
   }
 
   async function load() {
-    periodRequest?.abort(); traceRequest?.abort();
-    traceTrigger = null;
+    periodRequest?.abort();
+    disclosure.close();
     const request = new AbortController();
     periodRequest = request;
     const hours = Number(byId('period').value);
     byId('status').textContent = 'Loading activity…';
     byId('activity-data').hidden = true;
-    byId('trace').hidden = true;
     try {
       const response = await fetch('/api/operator/activity?hours=' + hours, { signal: request.signal });
       if (!response.ok) throw Error(String(response.status));
@@ -461,13 +471,6 @@ function startPage() {
       byId('status').textContent = '';
       byId('activity-data').hidden = false;
       paintSummary(hours); paintLookup(); setView(view);
-      const selected = selection && [data.actions, data.calls, data.lookupLatency?.slowest].some(
-        rows => rows?.some(row => row.actionId === selection.actionId)
-      );
-      const first = data[view][0];
-      if (selected) void showTrace(selection.actionId, selection.callId);
-      else if (first) void showTrace(first.actionId, view === 'calls' ? first.id : null);
-      else selection = null;
     } catch (error) {
       if (!request.signal.aborted) byId('status').textContent = 'Could not load model activity (' + error.message + '). Use Refresh to retry.';
     }
@@ -475,33 +478,34 @@ function startPage() {
 
   switches.forEach(button => button.addEventListener('click', () => setView(button.dataset.view)));
   byId('refresh').addEventListener('click', load);
-  byId('period').addEventListener('change', () => { selection = null; void load(); });
+  byId('period').addEventListener('change', load);
   byId('order').addEventListener('change', event => { order[view] = event.target.value; paintList(); });
   byId('more').addEventListener('click', () => {
-    const previousLength = byId('ledger').tBodies[0].rows.length;
-    visible += 24; paintList();
-    byId('ledger').tBodies[0].rows[previousLength]?.querySelector('button')?.focus();
+    const from = visible;
+    visible += 24;
+    paintList(from);
+    byId('ledger').querySelectorAll('button[data-action]')[from]?.focus();
   });
   function openTrace(event) {
-    const button = event.target.closest('button[data-action]');
+    const button = event.target.closest('tr.ledger-item')?.querySelector('button')
+      ?? event.target.closest('button[data-action]');
     if (!button) return;
-    traceTrigger = button;
-    void showTrace(button.dataset.action, button.dataset.call, true);
+    const target = byId(button.getAttribute('aria-controls'));
+    void disclosure.toggle(button, target);
+    if (target.hidden) return;
+    const loadingHeight = target.getBoundingClientRect().height;
+    // Keyboard activation can restore the old scroll position after the click.
+    requestAnimationFrame(() => {
+      if (target.hidden || document.activeElement !== button) return;
+      const previewBottom = target.getBoundingClientRect().top + loadingHeight;
+      if (button.getBoundingClientRect().top < 0 || previewBottom > document.documentElement.clientHeight) {
+        button.scrollIntoView({ block: 'start' });
+      }
+    });
   }
   byId('ledger').addEventListener('click', openTrace);
   byId('lookup-slowest-list').addEventListener('click', openTrace);
   byId('lookup-route').addEventListener('change', paintLookupStages);
-  function returnToList() {
-    if (traceTrigger?.isConnected) {
-      traceTrigger.closest('details')?.setAttribute('open', '');
-      traceTrigger.focus();
-      return;
-    }
-    const previous = byId('ledger').querySelector('[aria-current="true"]');
-    (previous ?? document.querySelector('button[data-view][aria-pressed="true"]')).focus();
-  }
-  byId('back-list').addEventListener('click', returnToList);
-  byId('retry-detail').addEventListener('click', () => { void showTrace(selection.actionId, selection.callId, true); });
   void load();
 }
 

@@ -79,12 +79,11 @@
           <p id="row-count" class="context" role="status"></p>
           <button type="button" id="more" class="outlined" hidden>Show more</button>
         </section>
-        <section id="trace" aria-labelledby="trace-title" hidden>
-          <div class="trace-head"><h2 id="trace-title" tabindex="-1">Action detail</h2><button type="button" id="back-list">Back to list ↑</button></div>
-          <p id="trace-status" role="status"></p>
-          <button type="button" class="outlined" id="retry-detail" hidden>Retry detail</button>
-          <div id="trace-content"></div>
-        </section>
+        <template id="trace-template">
+          <section class="action-trace" aria-label="Action detail">
+            <p role="status"></p>
+          </section>
+        </template>
       </div>
     </main>
   </body>
