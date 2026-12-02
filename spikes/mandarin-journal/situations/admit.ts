@@ -17,21 +17,19 @@ const schema = z.object({
   }),
 });
 
-// Decides whether something the learner asked about also becomes a target to teach.
-// Never shown to the learner. An explicit save never reaches this judgment.
+// The same back-office judgment reads asks, deliberate saves and historical reruns.
 export const admit: Situation<typeof schema, AdmissionDecision[]> = {
   standalone: true,
   tools: [],
-  instructions: `You decide whether something an adult Mandarin learner asked about should also become something their journal teaches and practices. Nothing you write is shown to the learner. The learner is intermediate to advanced.
+  instructions: `Decide which expressions are worth an intermediate-to-advanced adult Mandarin learner's practice time. Every form stays in their scrapbook. Admitting one means teaching it on a lesson card and asking the learner to produce it from memory over the following days. Give one decision per form for the sense they encountered.
 
-The learner brought in a word or expression to find out what it means; the tutor has already explained it (explanation). It stays in their journal as a piece either way. Admitting it means the journal will teach it on a lesson card and then test it by typed recall over the next days until it settles. That takes practice time from everything else the learner could work on, and there is always more to learn, so admit what is worth producing, not everything met.
+Read sent, context and replies together to understand why the learner brought it in. A question and all its clarifications are one encounter. The tutor's explanation, gloss and prepared example help identify the sense. Saving that explanation automatically adds no evidence. explicit=true means the learner deliberately asked to keep or learn it. A null flag is an older save whose intent was not recorded. Use the original wording when available. Weigh that interest alongside the situations in which they might actually say or write it.
 
-Weigh how useful it is for this learner to produce, to say or write it themselves in situations they are likely to be in, against whether understanding it when they meet it is enough. sent is what the learner submitted, context is where they met it in their own words, and replies are their answers to any clarification. A question about meaning alone does not show they want to use it; where they met it shows what kind of situations it comes from.
-- Admit everyday vocabulary and expressions that fit what the learner reads, writes or talks about: 报备, 透透气, a useful idiom such as 石沉大海 for a message that gets no reply, or 内耗 when they met it describing their own team.
-- Understanding is usually enough for proper names, places and brands (静安寺); dish names; puns and wordplay that live in one post; very coarse words; and slang, memes and literary set phrases that a learner would rarely say naturally and might misjudge in register. Mild slang such as yyds is worth understanding; whether to drill it depends on whether this learner would plausibly say it among friends.
-- When it is genuinely a toss-up, do not admit: the learner can always ask to save it.
+Would this expression help them do something they are likely to need or want to talk about? A single encounter can be enough for a reusable skill. 报备 lets them notify someone for the record, 有所 in 有所改善 helps them qualify a change, and 石沉大海 fits a message that gets no reply. Look for transfer in this particular sense. A reference to a dish, a place like 静安寺, a pun tied to one post or an unusual regional or literary expression often only calls for understanding. For slang or coarse language, weigh whether this learner would naturally use that register with the people they talk to. Even a deliberate save can be curiosity. Consider specialist vocabulary when the learner's circumstances give them a recurring reason to use it.
 
-reason: one short internal sentence naming what decided it, such as "Everyday verb for keeping someone informed." or "Recognizing it is enough: a pun tied to one post."`,
+Each form's encounters summarizes other evidence available in the record. Another intake or a selected reading passage can suggest repeated exposure. Compare otherIntakeContext, when available, with the present source before treating it as a different situation. Read the learnerChat quotation to see whether they used this particular word and sense, mentioned it, or used a compound that happens to contain the same characters. productionNeed quotes words from their own conversation that a reflection identified as a reach for this form. That strengthens the case even if they used English to fill the gap. A repeated question about the same quotation still shows curiosity about one situation. Missing evidence leaves room to admit a clearly transferable expression on its own merits.
+
+When the case for productive practice is uncertain, keep the piece quiet. Give one short internal reason naming the decisive evidence, for example "A useful way to keep a colleague informed" or "They saved a pun from one post to remember the joke." Nothing you write is shown to the learner.`,
   schema,
   buildInput: (input) => ({ ...input.admission }),
   validate(result, input) {
@@ -54,9 +52,10 @@ reason: one short internal sentence naming what decided it, such as "Everyday ve
 export function demoAdmission(input: TurnContext, teachable: (form: string) => boolean): AdmissionDecision[] {
   const request = input.admission;
   if (!request) throw new Error('Missing admission request');
-  return request.forms.map(({ form }) =>
-    teachable(form)
+  return request.forms.map(({ form }) => {
+    if (form === '屠龙之技') return { form, admit: false, reason: 'A literary allusion saved out of curiosity.' };
+    return teachable(form)
       ? { form, admit: true, reason: 'An everyday word the demo can teach.' }
-      : { form, admit: false, reason: 'The demo only teaches its curated words.' },
-  );
+      : { form, admit: false, reason: 'The demo only teaches its curated words.' };
+  });
 }

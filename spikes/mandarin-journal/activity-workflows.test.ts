@@ -57,7 +57,9 @@ test('word intake after restart and its media work belong to the original action
     assert.equal(word.outcome, 'Applied');
     assert.equal(media.parentId, word.id);
     assert.equal(media.outcome, 'Attached');
-    assert.deepEqual(spans.filter(span => span.kind === 'model').map(span => span.parentId), [word.id, media.id]);
+    assert.deepEqual(spans.filter(span => span.kind === 'model').map(span => [span.label, span.parentId]), [
+      ['wordIntake', word.id], ['admit', word.id], ['mediaConsider', media.id],
+    ]);
     const replay = activity.report(24).actions.find(action => action.id !== originalId)!;
     assert.equal(replay.outcome, 'Receipt replay');
     assert.equal(replay.callCount, 0);
@@ -66,7 +68,7 @@ test('word intake after restart and its media work belong to the original action
     const reused = { ...add, id: randomUUID() };
     await activity.action('Add word', reused.id, () => journal.act(reused));
     const row = activity.report(24).actions.find(action => action.reference === reused.id)!;
-    assert.equal(row.callCount, 0);
+    assert.equal(row.callCount, 1, 'a reused word still gets a fresh admission judgment');
     assert.equal(row.outcome, 'Reused');
   } finally {
     journal.close();

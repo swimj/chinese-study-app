@@ -40,8 +40,7 @@ export type WordDecision = z.infer<typeof wordDecisionSchema>;
 export type WordContent = Omit<z.infer<typeof wordSchema>, 'title' | 'reuseId'>;
 /**
  * ask: the learner brought the item in to find out about it; a judgment decides
- * whether it is also taught. save: they explicitly asked to keep or learn it, which
- * always admits it. Intakes from before this distinction are saves.
+ * whether it is also taught. save: they explicitly asked to keep or learn it. Both intents go to admission. Intakes from before this distinction are saves.
  */
 export type IntakeIntent = 'ask' | 'save';
 type Saved = { savedAt?: string; id: string; kind: string; title: string; detail: string; source: string; word?: WordContent };

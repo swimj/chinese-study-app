@@ -111,6 +111,29 @@ loopback only.
 - Treat copies as personal data. Don't commit them or paste them into issues,
   and delete them when the branch is done (`rm .local/live-copy.sqlite`).
 
+## Rejudge saved words
+
+From the journal directory, preview how the current tutor judges deliberate
+saves and words saved before admission existed. The default journal is the
+checkout’s fixture. For a snapshot of real saves, use the copy workflow above.
+
+```sh
+npm run journal:rejudge -- --copy
+```
+
+The report lists forms that would lose or gain admission and gives the reasons.
+It can quote private journal material. Each run makes fresh model calls using
+the same environment files as `start:copy`. For a scripted fixture run, use
+`npm run journal:rejudge -- --demo`.
+
+To apply a fresh review to the copy, run `npm run journal:rejudge -- --copy --apply`.
+Each judgment is appended to the record. Legacy words get a stable event to
+identify their original save. Earlier decisions, lessons and answers remain
+available. A failed call is reported separately and preserves the previous
+decision. If the journal changes during review, apply stops before writing and
+the command can be run again. For a human operator using the primary checkout,
+`--live` selects the live journal and also defaults to dry-run.
+
 ## Fetch the language assets
 
 Fetch v1 before starting in generated mode. Run the following command from `spikes/mandarin-journal/` with Python 3 on macOS or Linux. The download is public.

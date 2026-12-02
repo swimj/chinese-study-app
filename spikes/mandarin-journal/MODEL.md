@@ -189,13 +189,14 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
     missing; what earns its keep is promoted, the rest retires and is archived.
 11. **Intake explains; admission is a separate judgment.** A reply to something
     the learner brought in explains it first, in the context they supplied, and
-    mentions practice only afterwards, and only if the item was admitted. An
-    item asked about becomes a piece; a separate, rerunnable judgment in the
-    record decides whether it also becomes a target to teach. An explicit save
-    always admits, trusting the learner's intent for now ("the coach sometimes
-    says no" is a later stage). Pieces that are not admitted stay quietly, with
-    no interface for now. *Rules out:* machinery that assumes every item is
-    admitted.
+    mentions practice only afterwards, and only if the item was admitted. A
+    deliberate save expresses interest. The question, its clarifications and
+    the explanation kept in the scrapbook represent one encounter. A
+    rerunnable judgment weighs whether producing the expression will help this
+    intermediate-to-advanced learner in situations they are likely to meet or
+    want to discuss. One encounter can establish a reusable pattern. Meeting
+    the expression elsewhere or reaching for it in conversation strengthens
+    its case. A curiosity can stay quietly in the scrapbook.
 
 ## What the hosted app contributes
 
@@ -235,7 +236,8 @@ publication pipeline.
   acceptable. Saved passages are events but not yet targets.
 - **Pieces gaining weight.** Not admitted now is not never: the same thing asked
   about in four situations shows an emerging theme worth teaching properly.
-  The current admission judgment need not realize this yet.
+  New intakes and operator reruns can use later evidence. When a new
+  encounter alone should trigger reconsideration is still open.
 - **Dictionary and targets.** How a target's uses relate to dictionary senses,
   and whether one should seed the other.
 - **Lookups as evidence.** Reader lookups live in their own ledger, not the
