@@ -53,23 +53,19 @@ export function writeReleaseFixture(root: string, { releaseId = 'v1', extraWords
     db.prepare('INSERT INTO metadata VALUES(?,?)').run(key, value);
   }
   const word = db.prepare('INSERT INTO words VALUES(?,1,?)');
-  const sense = db.prepare('INSERT INTO senses VALUES(?,?,1,?,?)');
+  const sense = db.prepare('INSERT INTO senses VALUES(?,?,?,?,?)');
   const menu = db.prepare('INSERT INTO form_senses VALUES(?,?,?)');
   const nextMenu = new Map<string, number>();
   const edges: string[] = [];
-  function edge(entity: 'word' | 'sense', op: 'add' | 'keep' | 'replace' | 'split' | 'merge' | 'retire', old: string[], next: string[]) {
-    edges.push(JSON.stringify({ fromRelease: parentId, toRelease: releaseId, entity, op, old: old.map(ref), new: next.map(ref),
-      reason: 'Fixture ' + op + ' transition', evidenceRef: 'fixture/test-catalog#' + (old[0] ?? next[0]) }));
+  function edge(entity: 'word' | 'sense', op: 'replace' | 'split' | 'merge' | 'retire', old: string[], next: string[]) {
+    edges.push(JSON.stringify({ fromRelease: parentId, toRelease: releaseId, entity, op,
+      old: old.map(id => ({ id, rev: id === 'stand' ? 2 : 1 })), new: next.map(ref),
+      reason: 'Fixture ' + op + ' transition', evidenceRef: 'fixture/test-catalog#' + old[0] }));
   }
-  function insert(entry: WordEntry, isSeed = false, eligibility?: Readonly<Record<string, string[]>>) {
+  function insert(entry: WordEntry, eligibility?: Readonly<Record<string, string[]>>) {
     word.run(entry.wordId, entry.pinyin);
-    const keep = isSeed || releaseId !== 'v1';
-    edge('word', keep ? 'keep' : 'add', keep ? [entry.wordId] : [], [entry.wordId]);
     for (const s of entry.senses) {
-      sense.run(s.senseId, entry.wordId, s.label, JSON.stringify(s.notes ?? []));
-      if (releaseId !== 'v2' || !['fixture-reply', 'fixture-respond', 'fixture-give-back', 'fixture-still-also'].includes(s.senseId)) {
-        edge('sense', keep ? 'keep' : 'add', keep ? [s.senseId] : [], [s.senseId]);
-      }
+      sense.run(s.senseId, entry.wordId, s.senseId === 'stand' ? 2 : 1, s.label, JSON.stringify(s.notes ?? []));
       for (const form of eligibility?.[s.senseId] ?? entry.forms) {
         const pos = nextMenu.get(form) ?? 0;
         menu.run(form, pos, s.senseId);
@@ -87,11 +83,11 @@ export function writeReleaseFixture(root: string, { releaseId = 'v1', extraWords
     }
     if (releaseId !== 'v1' && entry.senses.some(s => s.senseId === 'return')) {
       if (releaseId === 'v2') edge('sense', 'replace', ['return'], ['fixture-give-back']);
-      insert({ ...entry, senses: [{ senseId: 'fixture-give-back', label: 'give back' }] }, true);
+      insert({ ...entry, senses: [{ senseId: 'fixture-give-back', label: 'give back' }] });
     } else if (releaseId !== 'v1' && entry.senses.some(s => s.senseId === 'also')) {
       if (releaseId === 'v2') edge('sense', 'merge', ['still', 'also'], ['fixture-still-also']);
-      insert({ ...entry, senses: [{ senseId: 'fixture-still-also', label: 'still or also' }] }, true);
-    } else insert(entry, true);
+      insert({ ...entry, senses: [{ senseId: 'fixture-still-also', label: 'still or also' }] });
+    } else insert(entry);
   }
   const answerSenses = releaseId === 'v1' ? [{ senseId: 'fixture-answer', label: 'answer' }]
     : [{ senseId: 'fixture-reply', label: 'reply' }, { senseId: 'fixture-respond', label: 'respond' }];
@@ -99,7 +95,7 @@ export function writeReleaseFixture(root: string, { releaseId = 'v1', extraWords
     senses: answerSenses.filter(s => releaseId !== 'v3' || s.senseId !== 'fixture-reply') });
   if (releaseId === 'v1') insert({ wordId: 'fixture-master-word', pinyin: 'xuéhuì', forms: ['学会', '學會'],
     senses: [{ senseId: 'fixture-master', label: 'learn how to' }, { senseId: 'fixture-society', label: 'learned society' }]
-  }, false, { 'fixture-society': ['學會'] });
+  }, { 'fixture-society': ['學會'] });
   else {
     if (releaseId === 'v2') {
       edge('sense', 'split', ['fixture-answer'], ['fixture-reply', 'fixture-respond']);
@@ -118,10 +114,12 @@ export function writeReleaseFixture(root: string, { releaseId = 'v1', extraWords
   db.close();
   mkdirSync(join(root, 'registry/transitions'), { recursive: true });
   const mapPath = 'registry/transitions/' + parentId + '-to-' + releaseId + '.jsonl';
-  writeFileSync(join(root, mapPath), edges.join('\n') + '\n');
+  writeFileSync(join(root, mapPath), edges.length ? edges.join('\n') + '\n' : '');
   const mapDigest = fileHash(join(root, mapPath));
   const statePath = 'registry/' + releaseId + '.json';
-  writeFileSync(join(root, statePath), JSON.stringify({ releaseId, parent: parentId, transitionSha256: mapDigest }));
+  // The high-water marks count allocated IDs, including the retired ones.
+  const highWater = { word: 2 + extraWords, sense: (releaseId === 'v1' ? 3 : 7) + extraWords };
+  writeFileSync(join(root, statePath), JSON.stringify({ releaseId, parent: parentId, highWater, transitionSha256: mapDigest }));
   const binaries = Object.fromEntries(['lex.sqlite', 'catalog.sqlite'].map(name => {
     const bytes = readFileSync(join(payload, name));
     return [name, { bytes: bytes.length, sha256: hash(bytes) }];
@@ -131,6 +129,8 @@ export function writeReleaseFixture(root: string, { releaseId = 'v1', extraWords
       manifestSha256: fileHash(join(root, parentManifest)) },
     lexCut: { maximumLength }, counts, sources: { 'lex/forms.tsv': lexSource }, catalogSourceSha256: source,
     transitionMap: { path: mapPath, sha256: mapDigest }, idMap: { path: statePath, sha256: fileHash(join(root, statePath)) }, binaries,
+    registrySnapshot: { url: 'https://example.test/registry.zip', bytes: 1, sha256: hash('fixture snapshot'),
+      files: { [statePath]: fileHash(join(root, statePath)), [mapPath]: mapDigest } },
   }, null, 2) + '\n');
   writeFileSync(join(root, 'releases/index.json'), JSON.stringify({ default: 'v1', latest: releaseId }));
 }
