@@ -28,7 +28,7 @@ export const catalogue: Card[] = [
     choices: ['修理', '修复'],
     answer: '修复',
     explanation:
-      '修复数据 means to restore damaged data. 修理 is more natural with something physical, such as a broken radio.',
+      '修复数据 means to restore the damaged data so it can be used again.',
   },
   {
     id: 'step-out',
@@ -47,7 +47,7 @@ export const catalogue: Card[] = [
       '散场 (sànchǎng) describes an event ending as the audience disperses. Which caption fits 散场以后?',
     choices: ['观众听着开场音乐，陆续找位子。', '观众往出口走，还有人哼着最后一首歌。'],
     answer: '观众往出口走，还有人哼着最后一首歌。',
-    explanation: '散场以后 means after the show lets out. 开场 is the beginning.',
+    explanation: '散场以后 means after the show lets out. The audience is already heading for the exit.',
   },
   {
     id: 'drift-away',
@@ -68,7 +68,7 @@ export const catalogue: Card[] = [
     choices: ['尽管', '就算'],
     answer: '就算',
     explanation:
-      '就算 takes the rain as a possibility and says your plan holds either way. 尽管 would typically acknowledge a circumstance as given.',
+      '就算 takes the rain as a possibility and says your plan holds either way.',
   },
   {
     id: 'fen-xin',
@@ -116,7 +116,7 @@ const series: Series[] = [
         'A neighbor thinks you are feeding the birds. You have no food and are simply waiting for a friend: “我＿＿在这儿等人。”',
         ['只是', '才刚'],
         '只是',
-        '只是在这儿等人 presents waiting as the whole activity. 才刚 puts the emphasis on how recently you started.',
+        '只是在这儿等人 presents waiting as the whole activity.',
       ),
       open(
         '朋友：“你每天都去公园看鸟吗？”',
@@ -132,7 +132,7 @@ const series: Series[] = [
         'Someone asks how many feeders you hung. One was enough: “阳台太小，我＿＿挂了一个。”',
         ['只', '又'],
         '只',
-        '只 limits the number to one. 又 would suggest adding another.',
+        'In 只挂了一个, 只 limits the number of feeders to one.',
       ),
       open(
         '邻居：“你把鸟食盒拿下来了？以后不喂鸟了吗？”',
@@ -161,7 +161,7 @@ const series: Series[] = [
         '爷爷已经把小米撒在阳台上了。他退到屋里，等着麻雀＿＿。',
         ['过来吃', '过来喂'],
         '过来吃',
-        'The millet is ready. The sparrows come to eat it. 喂 would make the sparrows do the feeding.',
+        'The millet is ready. 过来吃 says the sparrows come over to eat it.',
       ),
       open(
         '朋友：“你手里拿着一袋小米干嘛？”',
@@ -202,7 +202,7 @@ const series: Series[] = [
         '图书馆很安静，可手机每响一次，我就忍不住看一眼。通知太容易让我＿＿了。',
         ['分心', '放心'],
         '分心',
-        '分心 describes attention pulled away; 放心 is feeling reassured.',
+        '分心 describes how the notifications pull your attention away.',
       ),
       recall('Get distracted; have your attention pulled away from what you are doing.', '分心', '分心 (fēnxīn): attention pulled away, as in 我在家容易分心。'),
     ],
@@ -584,26 +584,31 @@ function demoTurn(input: TurnContext): TutorResult {
     case 'reveal':
       if (!input.reveal) throw new Error('A reveal needs its practice card');
       return { reply: demoReveal(input.reveal) };
-    case 'miss':
-      if (/修理|修复/.test(described))
-        return response(
-          'With damaged data, 修复数据 is the usual pairing. You could 修理 a damaged device, such as the computer itself.',
-        );
-      if (freshAir.test(described))
-        return response(
-          'Picture someone stepping out of the concert hall for some air. That’s what 透透气 gets across here.',
-        );
-      if (/尽管|就算/.test(described))
-        return response(
-          'They still don’t know whether it will rain. 就算 lets the speaker entertain the possibility and keep the plan either way.',
-        );
-      if (/散场/.test(described))
-        return response('Imagine the house lights coming on and people heading out. That’s 散场.');
-      if (distraction.test(described))
-        return response(
-          'The phone pulled the reader’s attention elsewhere. That is the moment you could describe as 分心.',
-        );
+    case 'miss': {
+      const { expected }: { expected: string } = JSON.parse(input.source);
+      const catalogueId = catalogue.find(card => card.answer === expected)?.id;
+      if (expected === '修复')
+        return response(text === '修理'
+          ? '修理 works for fixing a device, as in 修理电脑. 修复 emphasizes restoring something to its original condition.'
+          : '复 carries the idea of returning something to working order.');
+      if (expected === '只是' && text === '才刚')
+        return response('才刚 puts the emphasis on how recently you started.');
+      if (expected === '只' && text === '又')
+        return response('又 would suggest doing it again or adding another.');
+      if (expected === '过来吃' && text === '过来喂')
+        return response('In 过来喂, the one coming over does the feeding. In 过来吃, the one coming over eats.');
+      if (expected === '透透气' || catalogueId === 'step-out')
+        return response('The doubled 透 in 透透气 suggests a short break for air.');
+      if (expected === '就算' && text === '尽管')
+        return response('尽管 treats the circumstance as given. 就算 leaves it open whether it will happen.');
+      if (expected === '散场' || catalogueId === 'san-chang')
+        return response('Picture the audience leaving. 散 is the crowd dispersing.');
+      if (expected === '分心' && text === '放心')
+        return response('放心 means you feel reassured. 分心 describes your attention being pulled away.');
+      if (expected === '分心' || catalogueId === 'fen-xin')
+        return response('Think of 分心 as your attention splitting between two things.');
       return response('');
+    }
     case 'ask':
       break;
   }

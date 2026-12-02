@@ -434,6 +434,9 @@ for (const choice of ['remembered', 'refreshed'] as const) {
       const correct = choice === 'remembered';
       const state = await j.act({ id, type: 'answer', cardId: recall.id, answer: correct ? '分心' : '不知道' });
       assert.equal(state.practice.result?.correct, correct);
+      const explanation = state.attempts.find(a => a.id === id)!.card.explanation;
+      assert.equal(state.practice.result?.feedback, correct ? '分心'
+        : '分心 · ' + explanation + '\nThink of 分心 as your attention splitting between two things.');
       assert.equal(state.practice.card?.answerReading?.form, '分心');
       assert.match(state.practice.card!.answerReading!.pinyin, /^fēn\s*xīn$/u);
       assert.deepEqual(state.attempts.find(a => a.id === id)?.card.answerReading, state.practice.card?.answerReading);

@@ -1092,7 +1092,10 @@ function resolveReference(s: State, key: string, supplied: string): { reference:
     const { result } = attempt;
     const response = result.outcome === 'revealed'
       ? { outcome: result.outcome, expected: attempt.card.answer, hook: result.hook.status === 'ready' ? result.hook.text : undefined }
-      : { learnerAnswer: attempt.answer, feedback: result.feedback };
+      : result.correct === true
+        ? { learnerAnswer: attempt.answer, correct: true, expected: attempt.card.answer,
+            accepted: attempt.card.accepted, explanation: attempt.card.explanation }
+        : { learnerAnswer: attempt.answer, feedback: result.feedback };
     return {
       reference: { kind: 'attempt', id: key, label: 'Practice', quote: result.outcome === 'revealed' ? attempt.card.answer : attempt.answer },
       source: JSON.stringify({ exercise: attempt.card.prompt, ...response }),
@@ -1651,13 +1654,10 @@ async function mutate(
       if (c.kind === 'choice' && !c.choices.includes(a.answer))
         throw new JournalConflict('Choose one of the offered expressions.');
       const correct = c.kind === 'choice' ? a.answer === c.answer : c.kind === 'recall' ? recallForms(c).includes(normalized(a.answer)) : null;
-      // A typed recall shows the expected form with its explanation, right or wrong.
-      const result: Result = {
-        correct,
-        feedback: c.kind === 'recall' && !c.explanation.startsWith(c.answer) ? c.answer + ' · ' + c.explanation : c.explanation,
-      };
+      const result: Result = { correct, feedback: c.answer };
       let callback: CorrectionCallback | null = null;
       if (correct !== true) {
+        result.feedback = c.kind === 'recall' && !c.explanation.startsWith(c.answer) ? c.answer + ' · ' + c.explanation : c.explanation;
         const ctx = context(
           s,
           c.kind === 'open' ? 'answer' : 'miss',
@@ -1667,6 +1667,7 @@ async function mutate(
             kind: c.kind,
             prompt: c.prompt,
             expected: c.answer,
+            ...(correct === false && { accepted: c.accepted ?? [] }),
             explanation: c.explanation,
             source: c.source,
           }),
