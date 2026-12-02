@@ -6,12 +6,13 @@ import type { DatabaseSync } from 'node:sqlite';
 import { learningDay } from './day.ts';
 
 /**
- * Kinds of learner activity. Production kinds carry the learner's own language.
+ * Kinds of journal activity. Production kinds carry the learner's own language.
+ * callback: feedback on the answer in `ref` reserved a later recall in the same session.
  * lesson: the learner stepped through a lesson card; its context keeps the sentences
  * taught and the graduation policy assigned then. flag: the learner marked the
  * exercise answered in event `ref` as bad, so it counts for nothing.
  */
-export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'flag';
+export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag';
 /**
  * Events the judgment reads: language the tutor has already responded to. Chat
  * lines are read through their reflection, which carries the learner's lines
@@ -25,7 +26,7 @@ export type NewEvent = {
   at: string | null;
   kind: EventKind;
   surface: string;
-  /** The piece, thread or card the event happened on. */
+  /** The piece, thread, card or original answer the event concerns. */
   ref?: string;
   /** The learner's words, verbatim. */
   text: string;

@@ -105,12 +105,16 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   ];
   await tutorTurn(input);
   assert.match(JSON.stringify(requests.at(-1).input), /my margin question/);
-  replies = [structured({ reply: 'Inline feedback.', observation: 'Specific insight.', landed: true })];
-  const answer = { ...input, trigger: 'answer' };
+  const callback = { form: '赶不上', reason: 'They needed to say they would be too late.',
+    recall: { prompt: 'The last tour starts in a minute. 我们恐怕____了。 (“won’t make it in time”)', accepted: ['趕不上'], explanation: '赶不上 means we cannot get there in time.' } };
+  replies = [structured({ reply: 'You could say 赶不上末班车.', observation: 'Specific insight.', landed: true, callback })];
+  const answer = { ...input, trigger: 'answer', callbackAvailable: true };
   const judged = validateTurn('feedback', await tutorTurn(answer), answer);
   assert.equal(judged.observation, 'Specific insight.');
   assert.equal(judged.landed, true);
-  assert.deepEqual(required(requests.at(-1)), ['landed', 'observation', 'reply']);
+  assert.deepEqual(judged.callback, callback);
+  assert.equal(userPayload(requests.at(-1)).callbackAvailable, true);
+  assert.deepEqual(required(requests.at(-1)), ['callback', 'landed', 'observation', 'reply']);
   assert.match(requests.at(-1).instructions, /On miss the learner is still practicing/);
   assert.equal(userPayload(requests.at(-1)).practiceStatus, undefined);
   const reveal = { ...input, trigger: 'reveal', reveal: {
@@ -141,8 +145,8 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.deepEqual(validateTurn('reflect', await tutorTurn(reflectInput), reflectInput).reflection, reflection);
   assert.deepEqual(required(requests.at(-1)), ['reflection']);
   assert.deepEqual(userPayload(requests.at(-1)).reflectionTurns, reflectionTurns);
-  replies = [structured({ reply: '', observation: null, landed: null })];
-  assert.deepEqual(await tutorTurn({ ...input, trigger: 'miss' }), { reply: '', observation: null, landed: null });
+  replies = [structured({ reply: '', observation: null, landed: null, callback: null })];
+  assert.deepEqual(await tutorTurn({ ...input, trigger: 'miss' }), { reply: '', observation: null, landed: null, callback: null });
   replies = [
     structured({
       reply: 'Try this.',

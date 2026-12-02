@@ -73,7 +73,7 @@ export type Session = {
 /** A card can reserve a specific follow-up. Existing lesson cards generate theirs later. */
 type CardLike = {
   id?: string; kind: CardKind | 'lesson' | 'reminder' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
-  followUp?: { id: string }; followUpTo?: string;
+  followUp?: { id: string; targets?: string[] }; followUpTo?: string;
 };
 type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
 
@@ -125,7 +125,9 @@ export function pendingWork<C extends CardLike>(cards: C[]): Work<C>[] {
   const pending: Work<C>[] = [];
   cards.forEach((opener, i) => {
     if (!opener.followUp && opener.kind !== 'lesson') return;
-    for (const form of opener.targets ?? []) {
+    const targets = opener.followUp ? opener.followUp.targets : opener.targets;
+    if (opener.followUp && targets?.length !== 1) throw new Error('A reserved follow-up needs one target');
+    for (const form of targets ?? []) {
       const work = { opener, form, ready: cards.length - 1 - i >= RECALL_GAP };
       if (!cards.slice(i + 1).some(card => closesWork(work, card))) pending.push(work);
     }
@@ -136,6 +138,11 @@ export function pendingWork<C extends CardLike>(cards: C[]): Work<C>[] {
 /** Finished openers whose follow-ups the learner has yet to finish. */
 export function openWork<C extends CardLike>(p: PracticeLike<C>): Work<C>[] {
   return pendingWork(p.cards.slice(0, p.index));
+}
+
+/** One reserved pair at a time, including a refresh prepared ahead of the learner. */
+export function hasReservedWork<C extends CardLike>(p: PracticeLike<C>): boolean {
+  return p.cards.slice(p.index).some(c => c.followUp) || openWork(p).some(w => w.opener.followUp);
 }
 
 const closesAny = (work: Work<CardLike>[], card: CardLike | undefined) =>
@@ -150,7 +157,7 @@ export function scheduleReserved<C extends CardLike & { followUp?: C }>(p: Pract
     const start = p.cards.indexOf(opener);
     if (start >= p.index) continue;
     const outOfTime = session.spent >= session.budget;
-    if (ready || outOfTime || session.stopped) {
+    if (ready || outOfTime || session.stopped || p.mode === 'Past mistakes') {
       const next = outOfTime ? p.index : Math.max(p.index, start + 1 + RECALL_GAP);
       p.cards.splice(next, 0, opener.followUp);
     }

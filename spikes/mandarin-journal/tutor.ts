@@ -5,6 +5,7 @@ import type { CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
+import type { CorrectionCallback } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
@@ -39,6 +40,8 @@ export interface TurnContext {
     active: { title: string; prompt: string }[];
   };
   previousPrompts?: string[];
+  /** Feedback can reserve one recall when the session has a free slot. */
+  callbackAvailable?: boolean;
   /** Practice generation: the exercise forms this card may take, chosen by its purpose. */
   exerciseForms?: ('choice' | 'open' | 'recall')[];
   readingContext?: string;
@@ -54,6 +57,7 @@ export type TutorResult = {
   wordDecision?: WordDecision | null;
   reflection?: Reflection | null;
   observation?: string | null;
+  callback?: CorrectionCallback | null;
   /** Feedback on an open answer: whether the reply landed as an apt response. */
   landed?: boolean | null;
   media?: MediaConsideration | null;

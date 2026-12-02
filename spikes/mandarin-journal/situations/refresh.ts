@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { TeachTarget } from '../teaching.ts';
 import { rejectOtherEffects, type Situation } from './core.ts';
+import { normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type RefreshRequest = TeachTarget & { previousPrompts: string[]; taughtWith: string[] };
 
@@ -8,7 +9,7 @@ const schema = z.object({
   refresh: z.object({
     sentence: z.string(),
     note: z.string(),
-    recall: z.object({ prompt: z.string(), accepted: z.array(z.string()), explanation: z.string() }),
+    recall: recallCue,
   }),
 });
 
@@ -27,7 +28,6 @@ In recall.prompt, move to a different occasion: what would someone need to say t
 The saved form is already the answer. In accepted list other written forms of this same expression that fit this cue, such as a Traditional spelling. Use an empty list when there are none. In explanation briefly show why the expression fits the later moment; this appears after the answer. Read the cue without looking at the explanation and make sure it evokes this use.`;
 
 const compactReading = (text: string) => text.normalize('NFC').toLowerCase().replace(/[\s’'-]/gu, '');
-const normalized = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, '');
 
 function givesReading(prompt: string, reading: string, form: string) {
   const compact = compactReading(reading);
@@ -50,15 +50,9 @@ function usesForm(sentence: string, form: string) {
 
 /** Detect direct copies and clozes made by blanking a sentence that already appeared. */
 export function repeatsRefreshMaterial(target: RefreshRequest, pair: RefreshPair): boolean {
-  const seen = [...target.taughtWith, ...target.previousPrompts, target.encounter ?? '', target.savedExample?.text ?? '']
-    .map(text => normalized(text.replace('____', target.form)));
-  const sentence = normalized(pair.sentence);
-  const prompt = normalized(pair.recall.prompt.replace('____', target.form));
-  if (seen.some(text => text.includes(sentence) || text.includes(prompt))) return true;
-  const cloze = pair.recall.prompt.match(/[\p{Script=Han}，、：“”「」\s]*____[\p{Script=Han}，、：“”「」\s]*/u)?.[0];
-  if (!cloze) return false;
-  const completed = normalized(cloze.replace('____', target.form));
-  return completed !== normalized(target.form) && [sentence, ...seen].some(text => text.includes(completed));
+  const seen = [...target.taughtWith, ...target.previousPrompts, target.encounter ?? '', target.savedExample?.text ?? ''];
+  return seen.some(text => normalizedCue(text.replace('____', target.form)).includes(normalizedCue(pair.sentence))) ||
+    repeatsRecall(target.form, pair.recall.prompt, [...seen, pair.sentence]);
 }
 
 export const refresh: Situation<typeof schema, { refresh: RefreshPair }> = {
@@ -86,15 +80,9 @@ export const refresh: Situation<typeof schema, { refresh: RefreshPair }> = {
     // When the journal supplies one tone-marked reading it identifies the intended use (e.g. háng vs xíng).
     if (target.pinyin && /\p{M}/u.test(target.pinyin.normalize('NFD')) && /^[\p{Script=Latin}\p{M}\s’'-]+$/u.test(target.pinyin) && compactReading(target.pinyin) !== compactReading(reading[1]))
       throw new Error('A refresh must preserve the saved reading');
-    const prompt = recall.prompt.trim();
-    if (!prompt || !recall.explanation.trim() || !/\p{Script=Latin}/u.test(prompt)
-        || recall.accepted.some(answer => !/\p{Script=Han}/u.test(answer)))
-      throw new Error('A refresh needs a complete typed recall cue and explanation');
-    const blanks = prompt.match(/_+/g) ?? [];
-    if (blanks.length > 1 || (blanks.length && blanks[0] !== '____') || (/\p{Script=Han}/u.test(prompt) && !blanks.length))
-      throw new Error('A Mandarin refresh cue needs one blank for the whole expression');
-    if ([form, ...recall.accepted].some(answer => normalized(prompt).includes(normalized(answer))) ||
-        givesReading(prompt, reading[1], form))
+    const cueError = recallCueError(form, recall);
+    if (cueError) throw new Error(cueError);
+    if (givesReading(recall.prompt, reading[1], form))
       throw new Error('A refresh recall cue gives away its answer');
     if (repeatsRefreshMaterial(target, result.refresh)) throw new Error('A refresh needs fresh situations for both moments');
     return { refresh: result.refresh };
