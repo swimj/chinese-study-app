@@ -54,7 +54,9 @@ class TransitionTest(unittest.TestCase):
                    [edge('split', ['js-000004'], ['js-000009', 'js-000003'])] + self.changes[1:]]
         wrong_rev = copy.deepcopy(self.changes)
         wrong_rev[0]['old'][0]['rev'] = 2
-        for changes in [*invalid, wrong_rev]:
+        invalid_shape = copy.deepcopy(self.changes)
+        invalid_shape[0]['new'][0]['extra'] = 'unknown'
+        for changes in [*invalid, wrong_rev, invalid_shape]:
             with self.subTest(changes=changes), self.assertRaises(ValueError):
                 self.parent.check_child(self.child, changes)
 

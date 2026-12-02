@@ -68,7 +68,8 @@ class Registry:
         state_path = ROOT / payload_name(state_pin['path'])
         check_hash(state_path, state_pin['sha256'])
         state = read_json(state_path)
-        require(state['releaseId'] == release and state['parent'] == manifest['parent']['releaseId'] and
+        require(state.keys() == {'releaseId', 'parent', 'transitionSha256', 'highWater'} and
+                state['releaseId'] == release and state['parent'] == manifest['parent']['releaseId'] and
                 state['transitionSha256'] == manifest['transitionMap']['sha256'], 'Inconsistent registry state')
         check_hash(cache / LEDGER, manifest['registrySnapshot']['files']['allocations.jsonl'])
         check_hash(cache / WORDS, manifest['sources'][WORDS])
@@ -109,8 +110,10 @@ class Registry:
         shapes = {'replace': (1, 1), 'split': (1, 2), 'merge': (2, 1), 'retire': (1, 0)}
         for edge in changes:
             op, kind = edge['op'], edge['entity']
-            require(op in shapes and kind in PREFIX and edge['fromRelease'] == self.release and
-                    edge['toRelease'] == child.release and edge['reason'] and edge['evidenceRef'],
+            require(edge.keys() == {'fromRelease', 'toRelease', 'entity', 'op', 'old', 'new', 'reason', 'evidenceRef'}
+                    and op in shapes and kind in PREFIX and edge['fromRelease'] == self.release
+                    and edge['toRelease'] == child.release
+                    and all(isinstance(edge[k], str) and edge[k] for k in ('reason', 'evidenceRef')),
                     f'Invalid transition: {edge}')
             old_count, new_count = shapes[op]
             for side, count, allowed, live, seen in [('old', old_count, removed, self.live, old_seen),
@@ -119,6 +122,8 @@ class Registry:
                 require(isinstance(refs, list) and (len(refs) >= 2 if count == 2 else len(refs) == count),
                         f'Wrong {op} cardinality: {side}')
                 for ref in refs:
+                    require(ref.keys() == {'id', 'rev'} and isinstance(ref['id'], str),
+                            f'Invalid {side} transition reference: {ref}')
                     key = kind, ref['id']
                     require(key in allowed and key not in seen and type(ref['rev']) is int and live[key] == ref['rev'],
                             f'Invalid {side} transition reference: {ref}')
