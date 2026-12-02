@@ -57,6 +57,8 @@ export async function buildFixture(path: string) {
       await act({ type: 'annotationPost', anchor, message, askTutor });
     }
     await settle(j);
+    await act({ type: 'addWord', text: '屠龙之技', context: '他自嘲学了一身屠龙之技，却一直用不上。' });
+    await settle(j);
     await act({ type: 'practice', mode: 'Daily mix' });
     // The session's next cards are prepared in the background.
     await settle(j);

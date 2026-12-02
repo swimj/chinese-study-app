@@ -111,6 +111,9 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   margin: 0 0 1.25rem;
   font: 500 clamp(1.45rem, 3vw, 2.05rem)/1.55 var(--serif);
 }
+.reminder-content + .options { margin-top: 1.25rem; }
+.practice-paper .reminder-content .prompt { margin-bottom: .35rem; }
+.reminder-meaning, .reminder-response { margin: 0; }
 .practice-paper .options {
   display: grid;
   gap: .55rem;
