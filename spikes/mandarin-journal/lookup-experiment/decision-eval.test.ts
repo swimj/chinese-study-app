@@ -4,7 +4,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
 import { decisionCases } from './decision-cases.ts';
-import { decisionQuestion, questionTypes } from './decision-questions.ts';
+import { decisionQuestion, questionTypes, type DecisionPresentation } from './decision-questions.ts';
+import { decisionPanelArgs } from './decision-panels.ts';
 import { jointMetrics, questionMetrics, selectorRoutes } from './decision-metrics.ts';
 import { exportDecisions, type ReplayDecision } from './export-decisions.ts';
 
@@ -16,7 +17,8 @@ test('replay maps binary and choice probabilities back to catalog IDs, keeps all
   for (let repeat = 1; repeat <= 5; repeat++) {
     for (const c of decisionCases) {
       for (const question of questionTypes) {
-        const input = decisionQuestion(c, question);
+        // Before presentation experiments the raw JSONL stored just these fields.
+        const { passage, effectiveWindow, effectiveFormat, ...input } = decisionQuestion(c, question);
         const [selected, ...rest] = input.options;
         const probabilities = Object.fromEntries([[selected.id, .9], ...rest.map(o => [o.id, .1 / rest.length])]);
         rows.push(JSON.stringify({ arm: 'jev', model: 'typesafe/jev-1.14', caseId: c.id, question, input,
@@ -41,6 +43,32 @@ test('replay maps binary and choice probabilities back to catalog IDs, keeps all
   assert.throws(() => exportDecisions([path]), /Incomplete trial panel/);
   writeFileSync(path, [...rows.slice(1), rows[1]].join('\n'));
   assert.throws(() => exportDecisions([path]), /Duplicate trial/);
+});
+
+test('explicit presentations use one-pass replay arms and retain the exact question for each arm', t => {
+  assert.equal(decisionPanelArgs(['d1-ultra'], true).presentation, undefined);
+  assert.deepEqual(decisionPanelArgs(['--window=paragraph'], true).presentation, { window: 'paragraph', format: 'fields' });
+  const dir = mkdtempSync(join(tmpdir(), 'reader-context-arms-'));
+  t.after(() => rmSync(dir, { recursive: true }));
+  const fixtures = decisionCases.slice(0, 1);
+  const [fixture] = fixtures;
+  const arms: DecisionPresentation[] = [{ window: 'sentence', format: 'inline' }, { window: 'clause', format: 'named' }];
+  const panels = arms.map(presentation => questionTypes.map(question => {
+    const input = decisionQuestion(fixture, question, presentation);
+    return { arm: 'd1-ultra', model: 'liquid/d1-ultra', presentation, threshold: .9, timeoutMs: 1200,
+      caseId: fixture.id, question, input, repeat: 1, repeats: 1, elapsedMs: 42, costUsd: null,
+      error: 'Decision timed out', selectedId: null, probabilities: null, confidence: null };
+  }));
+  const paths = panels.map((panel, i) => {
+    const path = join(dir, i + '.jsonl');
+    writeFileSync(path, panel.map(row => JSON.stringify(row)).join('\n'));
+    return path;
+  });
+  assert.deepEqual([...new Set(exportDecisions(paths, fixtures).rows.map(r => r.model))],
+    ['d1-ultra · sentence/inline', 'd1-ultra · clause/named']);
+  const [unit, sense] = panels[0];
+  writeFileSync(paths[0], [unit, { ...sense, input: panels[1][1].input }].map(row => JSON.stringify(row)).join('\n'));
+  assert.throws(() => exportDecisions(paths, fixtures), /Question or fixture changed/);
 });
 
 test('fast-path coverage needs positive decisions on the same lookup and repeat, including threshold ties', () => {

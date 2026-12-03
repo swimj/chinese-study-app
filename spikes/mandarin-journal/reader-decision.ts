@@ -1,7 +1,7 @@
 import { createHash } from 'node:crypto';
 import { activityStep, recordProviderUsage } from './activity.ts';
 import { runNativeDecision, type DecisionResult } from './lookup-experiment/decision-provider.ts';
-import { senseQuestion, type CardLabel } from './lookup-experiment/decision-questions.ts';
+import { senseQuestion, type CardLabel, type DecisionPresentation } from './lookup-experiment/decision-questions.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
 import { traceContext } from './lookup-trace.ts';
 
@@ -15,9 +15,11 @@ function cardOutcome(result: DecisionResult, hasWinningCard: boolean, singleton:
   return result.confidence >= threshold ? 'accepted' : 'below-threshold';
 }
 
-export async function decideReaderCard(occurrence: { text: string; start: number; end: number }, candidates: readonly Candidate[]) {
+export async function decideReaderCard(
+  occurrence: { text: string; start: number; end: number }, candidates: readonly Candidate[], presentation?: DecisionPresentation,
+) {
   const { model, threshold, timeoutMs } = readerDecisionPolicy;
-  const { question, options, state } = senseQuestion(occurrence, candidates);
+  const { question, options, state, passage, effectiveWindow, effectiveFormat } = senseQuestion(occurrence, candidates, presentation);
   const singleton = candidates.length === 1;
   return activityStep('model', 'Reader decision', async span => {
     const result = await runNativeDecision(model, question, options, state, timeoutMs);
@@ -42,11 +44,12 @@ export async function decideReaderCard(occurrence: { text: string; start: number
       probabilities: result.probabilities, selectedOption: result.selectedId, threshold, outcome,
       acceptedSenseId: accepted?.senseId ?? null, elapsedMs: result.elapsedMs, error: result.error,
       promptSha256: createHash('sha256').update(question).digest('hex'),
+      ...(presentation && { effectiveWindow, effectiveFormat }),
       inputTokens: result.inputTokens, outputTokens: result.outputTokens, costUsd: result.costUsd,
     };
     return { accepted, call, stepId: span.id };
   }, { model, provider: 'openrouter', reference: 'reader_decision', lookupCall: {
-    context: traceContext(state),
+    context: traceContext(passage),
     options: options.map(({ id, label }, i) => ({ id, label, senseId: candidates[i]?.senseId ?? null,
       ...(i === 0 && 'candidate' in state && { candidate: state.candidate }) })),
   } });

@@ -1,0 +1,16 @@
+tapId	start	end	form	senseId	verdict	reason
+x0117	48	49	天	P028.w1.s2	valid	每 quantifies days. 天 supplies the time unit in 每天晚上.
+x0276	81	82	妈	P046.w1.s1	valid	The first mā in 妈妈 carries the same kinship sense and tone as independent 妈. A stricter whole-word rule would defer this card.
+x0337	3	4	天	P028.w1.s2	valid	整 describes the extent of the day in 整天玩. 天 supplies the time unit.
+x0355	1	2	她	P010.w1.s1	invalid	The subject 她们 refers to a group. The displayed English gloss “she; her” suggests a single person. A stem-only reading could accept it.
+x0472	75	76	不	P013.w1.s2	valid	不 between 忍 and 住 marks inability to achieve the result in 忍不住.
+x0695	12	13	点	P085.w1.s3	valid	点 contributes the small quantity in 带回了一点他猎到的东西.
+x0717	71	72	会	P053.w1.s6	valid	会 supplies the brief duration in 玩了一会儿.
+x0742	3	4	回	P075.w1.s1	valid	回 expresses returning in 回来了. 来 adds direction toward the speaker.
+x0851	94	95	不	P013.w1.s1	valid	不 contributes the negation in 不要碰, a prohibition on touching the bag.
+x0984	21	22	你	P015.w1.s1	valid	你 supplies the second-person addressee. The English gloss “you” also fits the plural address to the flowers.
+x0986	36	37	你	P015.w1.s1	valid	The flowers are addressed again in 把你们夹在我的头发里. The second-person gloss “you” fits.
+x1246	41	42	正	P084.w1.s2	invalid	正确 is the lexical adjective describing the judgment. The card for standalone 正 gives the whole adjective’s translation to its first syllable.
+x1253	12	13	说	P024.w1.s1	valid	说 is the speech verb introducing Amy’s direct quotation in 说到.
+x1467	32	33	得	P021.w1.s2	valid	The formal dé expresses permission. 不 negates it in 不得在公共场合参与宗教事务.
+x1282	18	19	年	P077.w1.s1	invalid	1920年代 refers to the decade. A bare year card at 1920年 suggests the single year 1920.

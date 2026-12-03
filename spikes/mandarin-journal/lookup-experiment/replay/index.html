@@ -25,7 +25,7 @@ summary {cursor:pointer} #reveal {accent-color:#3c7664}
 </style>
 <main>
 <h1>Reader lookup comparison</h1>
-<nav class="modes" aria-label="Comparisons"><a id="lookup-mode" href="index.html">Lookup answers</a><a id="sense-mode" href="index.html?senses">Sense selection</a><a id="decision-mode" href="index.html?decisions">Decision eval</a><a id="missing-mode" href="index.html?decisions=missing-senses">Missing-sense menus</a></nav>
+<nav class="modes" aria-label="Comparisons"><a id="lookup-mode" href="index.html">Lookup answers</a><a id="sense-mode" href="index.html?senses">Sense selection</a><a id="decision-mode" href="index.html?decisions">Decision eval</a><a id="missing-mode" href="index.html?decisions=missing-senses">Missing-sense menus</a><a id="context-mode" href="index.html?decisions=context">Decision context</a></nav>
 <div id="answer-replay">
 <nav aria-label="Passages"><label for="cases">Passage</label><select id="cases"></select><button id="next">Next</button></nav>
 <p id="passage" lang="zh-Hans"></p>
@@ -56,7 +56,7 @@ summary {cursor:pointer} #reveal {accent-color:#3c7664}
   <h2 id="decision-inspector-heading">Inspect a passage</h2>
   <div class="decision-controls">
     <label>Passage <select id="decision-case"></select></label>
-    <label>Model <select id="decision-model"></select></label>
+    <label><span id="decision-model-label">Model</span> <select id="decision-model"></select></label>
   </div>
   <p id="decision-context" lang="zh-Hans"></p>
   <dl id="decision-expected"></dl>

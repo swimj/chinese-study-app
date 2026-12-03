@@ -5,11 +5,16 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 
-const [base = fileURLToPath(new URL('.', import.meta.url)), extension = join(base, 'extension'), ...extra] = process.argv.slice(2);
-assert(!extra.length, 'Usage: node score.mjs [BASE_DIR [EXTENSION_DIR]]');
+const { values, positionals } = parseArgs({ allowPositionals: true,
+  options: { run: { type: 'string' }, 'extension-run': { type: 'string' } } });
+const [base = fileURLToPath(new URL('.', import.meta.url)), extension = join(base, 'extension'), ...extra] = positionals;
+assert(!extra.length && Boolean(values.run) === Boolean(values['extension-run']),
+  'Usage: node score.mjs [BASE_DIR [EXTENSION_DIR]] [--run BASE.jsonl --extension-run EXTENSION.jsonl]');
 const read = (path) => readFileSync(path, 'utf8').trimEnd();
-const lines = (dir, name) => read(join(dir, name)).split('\n').map(line => JSON.parse(line));
+const readLines = path => read(path).split('\n').map(line => JSON.parse(line));
+const lines = (dir, name) => readLines(join(dir, name));
 const nonempty = value => typeof value === 'string' && value.trim().length > 0;
 function index(rows, key) {
   const map = new Map();
@@ -88,7 +93,7 @@ const judgments = index(records.map(line => {
 
 const arms = ['seed', 'pilot'];
 function summary() {
-  return { taps: 0, accepted: 0, invalidAccepted: 0, acceptedOtherSpan: [], fallback: 0,
+  return { taps: 0, accepted: 0, invalidAccepted: 0, unreviewedAccepted: 0, acceptedOtherSpan: [], fallback: 0,
     fallbackByCause: { 'no-candidate': 0, no: 0, 'none-fits': 0, 'below-threshold': 0, failure: 0 },
     unnecessaryOffered: 0, unnecessaryOffMenu: 0, unnecessaryByCause: {}, mustDefer: 0, correctlyDeferred: 0, invalid: [] };
 }
@@ -100,12 +105,20 @@ function validRange(text, start, end) {
   return Number.isInteger(start) && Number.isInteger(end) && start >= 0 && start < end && end <= text.length &&
     !/[\uD800-\uDFFF]/u.test(text.slice(start,end));
 }
-for (const dir of [base, extension]) {
+let presentation;
+for (const [dir, override] of [[base, values.run], [extension, values['extension-run']]]) {
   const taps = index(lines(dir, 'taps.jsonl'), 'id');
   const goldRows = dir === base ? taps : index(lines(dir, 'gold.jsonl'), 'id');
   assert.equal(goldRows.size, taps.size, 'Missing or extra gold');
   const passages = index(lines(dir, 'passages.jsonl'), 'id');
-  const runs = lines(dir, 'run.jsonl');
+  const original = lines(dir, 'run.jsonl');
+  const runs = override ? readLines(override) : original;
+  const acceptedOriginal = new Map(arms.map(arm => [arm, index(original.filter(r => r.arm === arm && r.card), 'tapId')]));
+  for (const r of runs) {
+    const requested = r.presentation ?? { window: 'paragraph', format: 'fields' };
+    presentation ??= requested;
+    assert.deepEqual(requested, presentation, 'Mixed decision presentations across runs');
+  }
   assert.equal(new Set(runs.map(row => row.runHash)).size, 1, 'Mixed run fingerprints in ' + dir);
   const paired = new Map(arms.map(arm => [arm, index(runs.filter(r => r.arm === arm), 'tapId')]));
   assert.equal(runs.length, 2 * taps.size);
@@ -141,8 +154,16 @@ for (const dir of [base, extension]) {
       assert.deepEqual(r.candidateSenseIds, catalog[arm].byForm.get(span?.form) ?? [], id);
       const exact = span?.start === gold.goldStart && span.end === gold.goldEnd;
       const usable = fits.filter(f => catalog[arm].byId.has(f) || (f === 'dictionary' && d?.source === 'dictionary' && exact));
-      const offered = exact && usable.some(f => f === 'dictionary' || r.candidateSenseIds.includes(f));
+      // A previously reviewed subspan may still have a fitting card in the
+      // menu even when this run defers or picks a different sense.
+      const priorCards = !exact && span ? arms.map(a => acceptedOriginal.get(a).get(id))
+        .filter(prior => prior?.localSpan?.start === span.start && prior.localSpan.end === span.end) : [];
+      const reviewedFitOffered = judgment?.acceptedSubspan === 'valid' && priorCards.some(prior =>
+        prior.card.senseId ? r.candidateSenseIds.includes(prior.card.senseId)
+          : d?.source === 'dictionary' && prior.decision.candidate === d.candidate);
+      const offered = reviewedFitOffered || (exact && usable.some(f => f === 'dictionary' || r.candidateSenseIds.includes(f)));
       const defer = r.route === 'sol';
+      let mustDefer = !offered;
       if (d) {
         assert(span && d.model === 'liquid/d1-ultra' && d.threshold === 0.90, 'Wrong decision settings: ' + id);
         assert.equal(d.source, r.candidateSenseIds.length ? 'catalog' : 'dictionary', id);
@@ -154,7 +175,7 @@ for (const dir of [base, extension]) {
         assert.equal(r.cause, d?.outcome === 'error' ? 'failure' : d?.outcome ?? 'no-candidate', id);
         n.fallback++;
         n.fallbackByCause[r.cause]++;
-        if (usable.length) n.unnecessaryByCause[r.cause] = (n.unnecessaryByCause[r.cause] ?? 0) + 1;
+        if (offered || usable.length) n.unnecessaryByCause[r.cause] = (n.unnecessaryByCause[r.cause] ?? 0) + 1;
         if (offered) n.unnecessaryOffered++;
         else if (usable.length) n.unnecessaryOffMenu++;
       } else {
@@ -167,20 +188,35 @@ for (const dir of [base, extension]) {
           assert(stored && stored.pinyin === card.pinyin && stored.label === card.label, id);
         }
         n.accepted++;
-        if (!exact) {
-          assert(judgment?.acceptedSubspan && judgment.note, 'Unreviewed accepted span: ' + id);
-          reviewedSubspan = true;
-          n.acceptedOtherSpan.push({ id, form: span.form, gold: gold.focus, verdict: judgment.acceptedSubspan });
+        let valid;
+        if (exact) {
+          valid = usable.includes(card.senseId ?? 'dictionary');
+        } else {
+          // A subspan review judges the displayed card. A different span or sense
+          // at the same tap needs its own judgment before it can count as right or wrong.
+          const previouslyShown = priorCards.some(prior => prior.card.senseId === card.senseId &&
+            prior.card.pinyin === card.pinyin && prior.card.label === card.label);
+          const verdict = previouslyShown && judgment?.acceptedSubspan;
+          if (verdict) {
+            assert(judgment.note, 'Missing note on reviewed span: ' + id);
+            valid = verdict === 'valid';
+            reviewedSubspan = true;
+          } else {
+            assert(override, 'Unreviewed accepted span: ' + id);
+            n.unreviewedAccepted++;
+          }
+          mustDefer = !offered && valid === false;
+          n.acceptedOtherSpan.push({ id, form: span.form, gold: gold.focus, verdict: verdict || 'unreviewed',
+            ...(!verdict && { span, card }) });
         }
-        const valid = exact ? usable.includes(card.senseId ?? 'dictionary') : judgment.acceptedSubspan === 'valid';
-        if (!valid) {
+        if (valid === false) {
           n.invalidAccepted++;
           n.invalid.push({ id, passage: tap.passageId, span, card, gold: gold.meaning, note: judgment?.note });
         }
       }
       // A missing sense requires deferral even on an independently clear span.
-      // A broken local span must also be declined even if the full gold word has a card.
-      if (!offered && (defer || exact || judgment.acceptedSubspan !== 'valid')) {
+      // An invalid local span must also be declined even if the full gold word has a card.
+      if (mustDefer) {
         n.mustDefer++;
         if (defer) n.correctlyDeferred++;
       }
@@ -189,7 +225,7 @@ for (const dir of [base, extension]) {
           !usable.length ? 'missing-sense' : !offered ? 'not-offered' : 'fit-offered', route: r.route, cause: r.cause });
       }
     }
-    assert.equal(Boolean(judgment?.acceptedSubspan), reviewedSubspan, 'Unexpected span verdict: ' + id);
+    if (!override) assert.equal(Boolean(judgment?.acceptedSubspan), reviewedSubspan, 'Unexpected span verdict: ' + id);
   }
 }
 for (const id of judgments.keys()) assert(allIds.has(id), 'Unknown judgment: ' + id);
