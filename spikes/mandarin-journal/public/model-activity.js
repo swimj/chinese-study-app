@@ -114,6 +114,7 @@ function lookupGesture({ target, lexMatch, localReason }) {
     list.append(pair);
   }
   function offsets(start, end) {
+    if (target.source) return 'Practice · ' + target.source.part + ' · UTF-16 [' + start + ', ' + end + ')';
     return target.blockId === target.endBlockId
       ? 'Block ' + target.blockId + ' · UTF-16 [' + start + ', ' + end + ')'
       : 'UTF-16 from ' + target.blockId + ' at ' + start + ' to ' + target.endBlockId + ' at ' + end + ' (exclusive)';
@@ -127,6 +128,10 @@ function lookupGesture({ target, lexMatch, localReason }) {
     const reason = localReason === 'competing-boundaries' ? 'Forward and backward matches disagreed'
       : selection ? 'Exact selection had no lex entry' : localReason === 'non-han-tap' ? 'Non-Han tap' : 'No lex entry';
     field('Lex match', 'No match', reason);
+  }
+  if (target.source) {
+    const { before, focus, after, truncated } = target.context;
+    field(truncated ? 'Card text (excerpt)' : 'Card text', before + focus + after, 'Card · ' + target.source.cardId);
   }
   return list;
 }

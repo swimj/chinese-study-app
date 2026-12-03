@@ -1,14 +1,28 @@
 // Derived from the reader's immutable decisions and their current feedback.
 import { statSync } from 'node:fs';
 import { readerLedger, type ReaderDecisionRow } from './reader-ledger.ts';
+import type { PracticeLookupSource } from './reader-lookup-input.ts';
 
 export type LookupEncounter = {
-  form: string; acceptedSenseId: string | null; count: number; readingCount: number;
-  firstAt: string; lastAt: string; documentId: string; sentence: string; pinyin: string; gloss: string;
-};
+  form: string; acceptedSenseId: string | null; count: number; readingCount: number; practiceCardCount?: number;
+  firstAt: string; lastAt: string; sentence: string; pinyin: string; gloss: string;
+} & ({ documentId: string } | { source: PracticeLookupSource });
+
+type SourceCounts = Pick<LookupEncounter, 'readingCount' | 'practiceCardCount'>;
+
+export function distinctLookupSources({ readingCount, practiceCardCount = 0 }: SourceCounts) {
+  return readingCount + practiceCardCount;
+}
+
+export function describeLookupSources({ readingCount, practiceCardCount = 0 }: SourceCounts) {
+  return [
+    readingCount && (readingCount === 1 ? 'one reading' : readingCount + ' readings'),
+    practiceCardCount && (practiceCardCount === 1 ? 'one practice card' : practiceCardCount + ' practice cards'),
+  ].filter(Boolean).join(' and ');
+}
 
 /** The sense and source a lesson teaches. Its later recalls keep that meaning. */
-export type ReadingSense = Pick<LookupEncounter, 'acceptedSenseId' | 'pinyin' | 'gloss' | 'sentence'>;
+export type ReadingSense = Pick<LookupEncounter, 'acceptedSenseId' | 'pinyin' | 'gloss' | 'sentence'> & { source?: PracticeLookupSource };
 
 const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
 
@@ -37,7 +51,7 @@ export function lookupEncounters(path: string): LookupEncounter[] {
     }
   }
 
-  const groups = new Map<string, { readings: Set<string>; evidence: LookupEncounter }>();
+  const groups = new Map<string, { readings: Set<string>; cards: Set<string>; evidence: LookupEncounter }>();
   // Update the sample in gesture order so it always comes from the latest tap.
   gestures.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
   for (const gesture of gestures) {
@@ -58,12 +72,16 @@ export function lookupEncounters(path: string): LookupEncounter[] {
     const key = JSON.stringify([answer.span, acceptedSenseId]);
     const prior = groups.get(key);
     const readings = prior?.readings ?? new Set<string>();
-    readings.add(gesture.documentId);
-    groups.set(key, { readings, evidence: {
+    const cards = prior?.cards ?? new Set<string>();
+    if ('source' in gesture) cards.add(gesture.source.cardId);
+    else readings.add(gesture.documentId);
+    groups.set(key, { readings, cards, evidence: {
       form: answer.span, acceptedSenseId,
       count: (prior?.evidence.count ?? 0) + 1, readingCount: readings.size,
+      ...(cards.size > 0 && { practiceCardCount: cards.size }),
       firstAt: prior?.evidence.firstAt ?? gesture.startedAt, lastAt: gesture.startedAt,
-      documentId: gesture.documentId, sentence: encounteredSentence(row), pinyin: answer.pinyin, gloss: answer.gloss,
+      ...('source' in gesture ? { source: gesture.source } : { documentId: gesture.documentId }),
+      sentence: encounteredSentence(row), pinyin: answer.pinyin, gloss: answer.gloss,
     } });
   }
   return Array.from(groups.values(), group => group.evidence);

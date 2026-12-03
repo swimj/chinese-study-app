@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
@@ -51,4 +51,35 @@ test('multi-paragraph lookups retain the same offsets and line breaks as saved q
   assert.equal(resolveLookupRange({...request,kind:'tap'},blocks).status,400);
   assert.equal(resolveLookupRange({...request,start:2},blocks).status,400);
   assert.equal(resolveLookupRange({...request,endBlockId:'missing'},blocks).status,404);
+});
+
+test('a literal legacy decision and feedback file can coexist with a practice lookup', t => {
+  const root = mkdtempSync(join(tmpdir(), 'lookup-legacy-'));
+  t.after(() => rmSync(root, { recursive: true, force: true }));
+  const path = join(root, 'fixture.sqlite');
+  const ledger = readerLedger(path);
+  mkdirSync(ledger.directory);
+  const id = randomUUID();
+  const at = '2026-11-30T08:00:00.000Z';
+  const input = { kind: 'tap' as const, text: '我买了车票。', start: 3, end: 4 };
+  const result = { route: 'context', start: 3, end: 5,
+    answer: { span: '车票', pinyin: 'chēpiào', gloss: 'ticket' }, evidence: {} };
+  // Files predating practice sources have neither a source object nor a trigger.
+  const legacy = { version: 1, id, startedAt: at, completedAt: at, documentId: 'doc', blockId: 'p',
+    endBlockId: 'p', sourceEnd: 4, input, result };
+  const filename = join(ledger.directory, id + '.json');
+  const contents = JSON.stringify(legacy) + '\n';
+  writeFileSync(filename, contents);
+  const feedback = { type: 'marked_wrong', at };
+  writeFileSync(join(ledger.directory, id + '.wrong.json'), JSON.stringify(feedback));
+  const source = { kind: 'practice' as const, cardId: 'doc', part: 'prompt' };
+  const cardId = ledger.record({ source, input, result, startedAt: at });
+  const reopened = readerLedger(path);
+  assert.deepEqual(reopened.get(id), { ...legacy, feedback });
+  const card = reopened.get(cardId);
+  assert.ok(card && 'source' in card);
+  assert.deepEqual(card.source, source);
+  assert.equal('documentId' in card, false);
+  assert.equal([...reopened.rows()].length, 2);
+  assert.equal(readFileSync(filename, 'utf8'), contents);
 });

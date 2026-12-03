@@ -30,16 +30,17 @@ test('second look replays the recorded occurrence, preserves failed attempts and
     },
   });
   const flow = readerWorkflow(ledger, service, () => [passage], id => queue.push(id));
-  const quick = await flow.lookup({ documentId: 'doc', blockId: 'first', kind: 'tap', start: 3, end: 4 });
+  const lookup = async (payload: unknown) => flow.prepareLookup(payload).run();
+  const quick = await lookup({ documentId: 'doc', blockId: 'first', kind: 'tap', start: 3, end: 4 });
   assert.equal(quick.route, 'dictionary');
   assert.equal(http.mock.callCount(), 1);
   assert.equal(quick.canCheckContext, true);
-  assert.throws(() => flow.flag(quick.id), /Only a contextual/);
-  await assert.rejects(flow.lookup({ previousDecisionId: randomUUID() }), /not found/);
-  await assert.rejects(flow.lookup({ previousDecisionId: quick.id, start: 2 }));
-  await assert.rejects(flow.lookup({ previousDecisionId: quick.id }), /retry/);
+  assert.throws(() => flow.prepareFlag(quick.id), /Only a contextual/);
+  await assert.rejects(lookup({ previousDecisionId: randomUUID() }), /not found/);
+  await assert.rejects(lookup({ previousDecisionId: quick.id, start: 2 }));
+  await assert.rejects(lookup({ previousDecisionId: quick.id }), /retry/);
   fail = false;
-  const result = await flow.lookup({ previousDecisionId: quick.id });
+  const result = await lookup({ previousDecisionId: quick.id });
   assert.equal(result.route, 'context');
   assert.equal(http.mock.callCount(), 1);
   assert.equal(result.canCheckContext, false);
@@ -51,9 +52,30 @@ test('second look replays the recorded occurrence, preserves failed attempts and
   assert.deepEqual(row.revision, { spanChanged: false, readingChanged: quick.answer?.pinyin !== result.answer?.pinyin, glossChanged: true });
   assert.deepEqual(row.input, ledger.get(quick.id)?.input);
   assert.equal(ledger.get(quick.id)?.feedback, null);
-  await assert.rejects(flow.lookup({ previousDecisionId: result.id }), /Only a quick answer/);
-  assert.equal(flow.flag(result.id).flagged, true);
+  await assert.rejects(lookup({ previousDecisionId: result.id }), /Only a quick answer/);
+  assert.equal(flow.prepareFlag(result.id).run().flagged, true);
   assert.equal(ledger.get(result.id)?.feedback?.type, 'marked_wrong');
   passage.text = '我放了车票。';
-  await assert.rejects(flow.lookup({ previousDecisionId: quick.id }), /passage has changed/);
+  await assert.rejects(lookup({ previousDecisionId: quick.id }), /passage has changed/);
+});
+
+test('practice accepts a selection within one visible part, and rejects mixed sources and invalid offsets', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'practice-range-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ledger = readerLedger(join(dir, 'fixture.sqlite'));
+  const service = createLookupService({ contextEnabled: false, decisionEnabled: false });
+  const flow = readerWorkflow(ledger, service, () => assert.fail('unexpected reading request'), () => {});
+  const request = { source: { kind: 'practice', cardId: 'lesson', part: 'beat' },
+    text: '🙂我买了车票。', kind: 'selection', start: 5, end: 7 };
+  const lookup = async (payload: unknown) => flow.prepareLookup(payload).run();
+  await assert.rejects(lookup({ ...request, documentId: 'doc', blockId: 'p' }));
+  await assert.rejects(lookup({ ...request, source: { ...request.source, part: '' } }));
+  await assert.rejects(lookup({ ...request, start: 0, end: 1 }), /Invalid lookup range/);
+  await assert.rejects(lookup({ ...request, end: 300 }), /Invalid lookup range/);
+  assert.equal([...ledger.rows()].length, 0);
+  const selected = await lookup(request);
+  const row = ledger.get(selected.id);
+  assert.ok(row && 'source' in row);
+  assert.deepEqual(row.source, request.source);
+  assert.deepEqual(row.input, { kind: 'selection', text: request.text, start: 5, end: 7 });
 });

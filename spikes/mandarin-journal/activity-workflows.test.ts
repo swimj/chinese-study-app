@@ -90,7 +90,7 @@ test('a checked catalog lookup and its separately scheduled growth retain the de
     () => [{ id: 'p', text: '小小的报刊亭。' }], () => {}, activity);
   const ref = randomUUID();
   const decision = await activity.action('Reader lookup', ref, () =>
-    flow.lookup({ documentId: 'example', blockId: 'p', kind: 'tap', start: 4, end: 5 }));
+    flow.prepareLookup({ documentId: 'example', blockId: 'p', kind: 'tap', start: 4, end: 5 }).run());
   assert.equal(decision.route, 'catalog');
   activity.lookupShown(decision.id, 28);
   const { lookupLatency } = activity.report(24);
@@ -147,10 +147,10 @@ test('fallback and recheck trace the actual request at each model call', async t
   const flow = readerWorkflow(readerLedger(join(dir, 'fixture.sqlite')), createLookupService(),
     () => [passage], () => {}, activity);
   const tap = { documentId: 'doc', blockId: 'p', kind: 'tap', start: 3, end: 4 };
-  const quick = await activity.action('Reader lookup', 'quick', () => flow.lookup(tap));
+  const quick = await activity.action('Reader lookup', 'quick', () => flow.prepareLookup(tap).run());
   assert.equal(quick.route, 'catalog');
-  await activity.action('Check lookup in context', 'recheck', () => flow.lookup({ previousDecisionId: quick.id }));
-  await activity.action('Reader lookup', 'fallback', () => flow.lookup(tap));
+  await activity.action('Check lookup in context', 'recheck', () => flow.prepareLookup({ previousDecisionId: quick.id }).run());
+  await activity.action('Reader lookup', 'fallback', () => flow.prepareLookup(tap).run());
   assert.equal(transport.mock.callCount(), 4);
   const report = activity.report(1);
   assert.ok(!JSON.stringify(report).includes(passage.text.slice(0, 4)));
@@ -188,7 +188,7 @@ test('local-only traces preserve cross-block selections and explain a disputed t
     () => [{ id: 'first', text: '研究生命' }, { id: 'last', text: '起源。' }], () => {}, activity);
   const lookup = async (target: { kind: 'tap' | 'selection'; start: number; end: number; endBlockId?: string }) => {
     await activity.action('Reader lookup', target.kind, () =>
-      flow.lookup({ documentId: 'example', blockId: 'first', ...target }));
+      flow.prepareLookup({ documentId: 'example', blockId: 'first', ...target }).run());
     const action = activity.report(1).actions.find(row => row.reference === target.kind)!;
     const trace = activity.trace(action.id)!;
     assert.equal(trace.spans.length, 0);
@@ -202,6 +202,57 @@ test('local-only traces preserve cross-block selections and explain a disputed t
     target: { kind: 'tap', text: '生', start: 2, end: 3, blockId: 'first', endBlockId: 'first' },
     lexMatch: null, localReason: 'competing-boundaries',
   });
+});
+
+test('practice lookup, recheck and flag use the visible card part and leave practice evidence alone', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'practice-lookup-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'practice.sqlite');
+  const activity = createActivity(new DatabaseSync(path));
+  t.after(() => activity.db.close());
+  const journal = openJournal(path, backend, activity);
+  t.after(() => journal.close());
+  const ledger = readerLedger(path);
+  const catalog = openReaderCatalog(path);
+  const source = { kind: 'practice' as const, cardId: 'lesson', part: 'beat-1' };
+  const input = { text: '小小的报刊亭。', kind: 'tap' as const, start: 4, end: 5 };
+  stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.95 }));
+  const service = createLookupService({ contextEnabled: true, async context(_arm, received) {
+    assert.deepEqual(received, input);
+    return { provider: 'openai', model: 'test', elapsedMs: 1, raw: {}, request: { instructions: 'test' },
+      answer: { span: '报刊亭', gloss: 'the little newsstand', pinyin: 'bàokāntíng', chunks: [] } };
+  } });
+  const flow = readerWorkflow(ledger, service, () => assert.fail('practice has no reading paragraphs'),
+    startReaderGrowth(ledger, catalog, activity), activity);
+  const actionsBefore = events(activity.db);
+  const attemptsBefore = journal.get().attempts;
+  const run = (payload: unknown) => {
+    const lookup = flow.prepareLookup(payload);
+    return activity.action(lookup.label, randomUUID(), lookup.run);
+  };
+  const quick = await run({ source, ...input });
+  assert.equal(quick.route, 'catalog');
+  assert.equal(quick.canCheckContext, true);
+  const checked = await run({ previousDecisionId: quick.id });
+  assert.equal(checked.route, 'context');
+  const flag = flow.prepareFlag(checked.id);
+  await activity.action(flag.label, checked.id, async () => flag.run());
+  await settled(() => Boolean(catalog.receipt(quick.id)) && Boolean(catalog.receipt(checked.id)?.flagged));
+  assert.equal(catalog.receipt(quick.id)?.outcome, 'linked');
+  assert.deepEqual(readerLedger(path).get(checked.id)?.input, input);
+  assert.equal(ledger.get(checked.id)?.feedback?.type, 'marked_wrong');
+  const actions = activity.report(1).actions;
+  for (const label of ['Practice lookup', 'Check practice lookup in context']) {
+    const action = actions.find(a => a.label === label);
+    assert.ok(action);
+    const gesture = activity.trace(action.id)?.lookup?.gesture;
+    assert.deepEqual(gesture?.target, { kind: 'tap', text: '刊', start: 4, end: 5, source,
+      context: { before: '小小的报', focus: '刊', after: '亭。', truncated: false } });
+    assert.deepEqual(gesture?.lexMatch, { form: '报刊亭', start: 3, end: 6 });
+  }
+  assert.ok(actions.some(a => a.label === 'Flag practice lookup'));
+  assert.deepEqual(events(activity.db), actionsBefore);
+  assert.deepEqual(journal.get().attempts, attemptsBefore);
 });
 
 test('practice prepared ahead follows the action that opened each card position and notices follow their event', async () => {

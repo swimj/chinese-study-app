@@ -346,6 +346,53 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
   }
 });
 
+test('only safe prompt and teaching text can be looked up until a practice answer is revealed', async () => {
+  const box = sandbox();
+  try {
+    await buildFixture(box.path);
+    body(box.path, s => Object.assign(s.practice.cards[0], {
+      kind: 'recall', choices: [], prompt: '朋友喊：“快＿＿！”', answer: '过来吃', accepted: ['過來吃。'],
+      teaching: [{ id: 'intro', parts: [
+        { kind: 'chinese', text: '门开了。' }, { kind: 'note', text: '“过来吃” invites someone over.' },
+        { kind: 'chinese', text: '過 來 吃！' },
+      ] }],
+    }));
+    const j = openJournal(box.path, demo);
+    try {
+      const card = j.get().practice.card!;
+      assert.deepEqual(card.lookupParts, ['prompt', 'teaching-0-0']);
+      assert.ok(!('answer' in card) && !('accepted' in card));
+      const result = await j.act({ type: 'reveal', id: randomUUID(), cardId: card.id });
+      assert.equal(result.practice.card!.lookupParts, undefined);
+      assert.ok(result.practice.result!.feedback.includes('过来吃'));
+      await settle(j);
+    } finally { j.close(); }
+    body(box.path, s => {
+      Object.assign(s.practice, { result: null });
+      Object.assign(s.practice.cards[0], { prompt: '请他说「過來吃」。' });
+    });
+    const resumed = openJournal(box.path, demo);
+    try { assert.deepEqual(resumed.get().practice.card!.lookupParts, ['teaching-0-0']); }
+    finally { resumed.close(); }
+  } finally { box.done(); }
+});
+
+test('a Chinese comprehension cue opens for lookup after the learner chooses its English meaning', async t => {
+  const box = sandbox();
+  t.after(box.done);
+  await buildFixture(box.path);
+  const exercise = catalogue.find(card => card.id === 'step-out')!;
+  body(box.path, s => Object.assign(s.practice.cards[0], exercise));
+  const journal = openJournal(box.path, demo);
+  try {
+    assert.deepEqual(journal.get().practice.card?.lookupParts, []);
+    const answered = await journal.act({ type: 'answer', cardId: exercise.id, answer: exercise.answer, id: randomUUID() });
+    assert.equal(answered.practice.result?.correct, true);
+    assert.equal(answered.practice.card!.lookupParts, undefined);
+    await settle(journal);
+  } finally { journal.close(); }
+});
+
 test('revealed practice answer supplies the target reading, a catalog fallback, or no cue', async () => {
   const box = sandbox();
   await buildFixture(box.path);

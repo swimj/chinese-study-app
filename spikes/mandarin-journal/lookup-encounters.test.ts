@@ -67,3 +67,23 @@ test('a contextual recheck can replace the answer to its tap, while wrong or mis
   ledger.flag(checkedId);
   assert.deepEqual(lookupEncounters(path).map(e => [e.form, e.count, e.acceptedSenseId]), [['还', 1, 'still']]);
 });
+
+test('parts of a card share one source, and a reading with the same ID is a different source', t => {
+  const { path, ledger } = setup(t);
+  ledger.record(lookup('shared-id', '借的钱要还。', '还', 'return'));
+  function cardLookup(cardId: string, part: string, sentence: string, day: number, sense = 'return') {
+    const { input, result, startedAt } = lookup('', sentence, '还', sense, day);
+    return ledger.record({ source: { kind: 'practice', cardId, part }, input, result, startedAt });
+  }
+  cardLookup('shared-id', 'prompt', '车要还。', 2);
+  cardLookup('shared-id', 'feedback', '记得还书。', 3);
+  cardLookup('second-card', 'prompt', '她借了伞。明天就还。', 4);
+  cardLookup('second-card', 'prompt', '还没下雨。', 5, 'still');
+  const [returned, still] = lookupEncounters(path);
+  assert.deepEqual(returned, {
+    form: '还', acceptedSenseId: 'return', count: 4, readingCount: 1, practiceCardCount: 2,
+    firstAt: '2026-12-01T11:00:00.000Z', lastAt: '2026-12-04T11:00:00.000Z',
+    source: { kind: 'practice', cardId: 'second-card', part: 'prompt' }, sentence: '明天就还。', pinyin: 'pīnyīn', gloss: 'return',
+  });
+  assert.deepEqual([still.count, still.readingCount, still.practiceCardCount], [1, 0, 1]);
+});

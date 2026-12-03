@@ -23,13 +23,15 @@ function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demo
   const db = new DatabaseSync(path);
   t.after(() => { j.close(); db.close(); rmSync(folder, { recursive: true, force: true }); });
   const ledger = readerLedger(path);
-  function tap(form: string, documentId: string, sentence = form + '。', sense: string | null = null, gloss = form + ' in English') {
+  let gestureTime = Date.now() - 60_000;
+  function tap(form: string, source: string | { cardId: string; part: string }, sentence = form + '。', sense: string | null = null, gloss = form + ' in English') {
     const start = sentence.indexOf(form);
     assert.ok(start >= 0);
     const end = start + form.length;
     return ledger.record({
-      documentId, blockId: 'p1', endBlockId: 'p1', sourceEnd: start + 1,
-      startedAt: new Date().toISOString(), input: { kind: 'tap', text: sentence, start, end: start + 1 },
+      ...(typeof source === 'string' ? { documentId: source, blockId: 'p1', endBlockId: 'p1', sourceEnd: start + 1 }
+        : { source: { kind: 'practice' as const, ...source } }),
+      startedAt: new Date(++gestureTime).toISOString(), input: { kind: 'tap', text: sentence, start, end: start + 1 },
       result: { start, end, route: sense ? 'catalog' : 'context', evidence: { selectedSenseId: sense },
         answer: { span: form, pinyin: 'pīnyīn', gloss } },
     });
@@ -90,6 +92,38 @@ test('a capped pass continues on the next session and reuses completed judgments
   await start('Past mistakes');
   await start();
   assert.equal(lookupReviews(db).length, 4);
+});
+
+test('mixed and practice-only candidates share the pass cap; a reminder quotes its card sentence', async t => {
+  const { j, db, tap, start } = setup(t);
+  const a = { cardId: 'a', part: 'prompt' };
+  const b = { cardId: 'b', part: 'explanation' };
+  tap('氍毹', 'b', '舞台上的毯子叫氍毹。');
+  tap('兰花', a);
+  tap('兰花', { ...a, part: 'feedback' });
+  tap('梅花', 'one');
+  tap('梅花', 'two');
+  tap('散场', a);
+  tap('散场', b);
+  // The latest gesture supplies the source sentence, even when the two IDs match.
+  const sentence = '师傅把氍毹卷起来。';
+  tap('氍毹', b, '散场了。' + sentence + '我们也走了。');
+  const lesson = await start();
+  const reviews = lookupReviews(db);
+  assert.equal(reviews.length, LOOKUP_REVIEWS_PER_PASS);
+  assert.deepEqual(new Set(reviews.map(r => r.encounter.form)), new Set(['散场', '梅花', '氍毹']));
+  assert.match(reviews.find(r => r.encounter.form === '氍毹')!.body.decisions[0].reason, /one reading and one practice card/);
+  assert.match(reviews.find(r => r.encounter.form === '散场')!.body.decisions[0].reason, /2 practice cards/);
+  assert.equal(lesson?.kind, 'lesson');
+  assert.deepEqual(events(db), []);
+  const next = await j.act({ type: 'next', cardId: lesson.id, id: randomUUID() });
+  assert.equal(next.practice.card?.reminder?.context, sentence);
+  await start('Past mistakes');
+  await start();
+  const rotated = lookupReviews(db);
+  assert.equal(rotated.length, 4);
+  assert.equal(rotated[3].encounter.form, '兰花');
+  assert.equal(rotated[3].encounter.practiceCardCount, 1);
 });
 
 test('an existing save sees individual reading senses even below the candidate threshold', async t => {

@@ -1,7 +1,10 @@
 import type { LookupInput } from './reader-dictionary.ts';
+import type { PracticeLookupSource } from './reader-lookup-input.ts';
 
 export type LookupGestureTrace = {
-  target: { kind: LookupInput['kind']; text: string; start: number; end: number; blockId: string; endBlockId: string };
+  target: { kind: LookupInput['kind']; text: string; start: number; end: number } & (
+    { blockId: string; endBlockId: string } | { source: PracticeLookupSource; context: LookupCallTrace['context'] }
+  );
   lexMatch: { form: string; start: number; end: number } | null;
   localReason: string;
 };

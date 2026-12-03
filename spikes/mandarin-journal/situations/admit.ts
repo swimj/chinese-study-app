@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { AdmissionDecision } from '../admission.ts';
+import { describeLookupSources } from '../lookup-encounters.ts';
 import type { TurnContext } from '../tutor.ts';
 import { rejectOtherEffects, type Situation } from './core.ts';
 
@@ -57,9 +58,8 @@ export function demoAdmission(input: TurnContext, teachable: (form: string) => b
   return request.forms.map(({ form, encounters }) => {
     if (request.origin === 'lookup') {
       const evidence = encounters.lookups?.[0];
-      if (!evidence) throw new Error('Missing reading encounter');
-      const readings = evidence.readingCount === 1 ? 'one reading' : evidence.readingCount + ' readings';
-      const met = 'Looked up ' + evidence.count + ' times in ' + readings;
+      if (!evidence) throw new Error('Missing lookup encounter');
+      const met = 'Looked up ' + evidence.count + ' times in ' + describeLookupSources(evidence);
       if (form === '散场') return { form, admit: true, reason: met + ' and useful for saying when a film or gathering lets out.' };
       if (form === '氍毹') return { form, admit: false, reason: met + ' to understand a specialized stage carpet.' };
       const admit = teachable(form) && form !== '屠龙之技';

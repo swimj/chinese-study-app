@@ -3,10 +3,14 @@ import type { LookupInput } from './reader-dictionary.ts';
 
 export const lookupShownRequest = z.strictObject({ id: z.uuid(), clientMs: z.number().int().nonnegative() });
 
-export const lookupRequest = z.strictObject({
-  documentId: z.string().min(1).max(256), blockId: z.string().min(1).max(256), endBlockId: z.string().min(1).max(256).optional(),
-  kind: z.enum(['tap','selection']), start: z.number().int().nonnegative(), end: z.number().int().nonnegative(),
-});
+const identifier = z.string().min(1).max(256);
+const practiceSource = z.strictObject({ kind: z.literal('practice'), cardId: identifier, part: identifier });
+export type PracticeLookupSource = z.infer<typeof practiceSource>;
+
+const gesture = { kind: z.enum(['tap', 'selection']), start: z.number().int().nonnegative(), end: z.number().int().nonnegative() };
+const readingRequest = z.strictObject({ documentId: identifier, blockId: identifier, endBlockId: identifier.optional(), ...gesture });
+const practiceRequest = z.strictObject({ source: practiceSource, text: z.string().min(1), ...gesture });
+export const lookupRequest = z.union([readingRequest, practiceRequest]);
 
 export function validFocus(input: LookupInput) {
   const focus = input.text.slice(input.start,input.end);
@@ -14,7 +18,7 @@ export function validFocus(input: LookupInput) {
     !/[\uD800-\uDFFF]/u.test(focus) && (input.kind === 'selection' || [...focus].length === 1);
 }
 
-export function resolveLookupRange(request: z.infer<typeof lookupRequest>, paragraphs?: readonly { id:string; text:string }[]) {
+export function resolveLookupRange(request: z.infer<typeof readingRequest>, paragraphs?: readonly { id:string; text:string }[]) {
   const { blockId, endBlockId = blockId, kind, start, end } = request;
   const first = paragraphs?.findIndex(p => p.id === blockId) ?? -1;
   const last = paragraphs?.findIndex(p => p.id === endBlockId) ?? -1;

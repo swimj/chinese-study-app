@@ -540,19 +540,21 @@ function renderChat() {
   });
   chatDraft.value = ui.chatDrafts?.[state.activeThreadId] || '';
 }
-function renderRevealHook(el, hook) {
+function renderRevealHook(el, hook, card) {
   if (el.dataset.status === hook.status) return;
   const focused = el.parentElement?.querySelector('.feedback-actions :focus');
   const bounds = focused?.getBoundingClientRect();
   el.dataset.status = hook.status;
   el.textContent = hook.status === 'ready' ? hook.text
     : hook.status === 'pending' ? 'The tutor is thinking of a memory hook…' : 'The tutor couldn’t prepare a memory hook.';
+  if (hook.status === 'ready') annotations.practicePart(el, card, 'hook');
   // A longer hook can push a visible, focused control behind the floating tutor.
   if (bounds && bounds.top >= 0 && bounds.top < innerHeight) focused.scrollIntoView({ block: 'nearest' });
 }
 let readingId = 0;
 function pinyinDisclosure({ form, pinyin }) {
   const disclosure = node('span', undefined, 'practice-reading');
+  disclosure.dataset.lookupIgnore = '';
   const reading = node('span', pinyin, 'practice-pinyin');
   reading.id = 'practice-reading-' + ++readingId;
   reading.lang = 'zh-Latn-pinyin';
@@ -592,14 +594,18 @@ function practiceAnswer(tag, text, cls, reading) {
   return el;
 }
 
+function practiceText(card, part, tag, text, cls, reading) {
+  return annotations.practicePart(practiceAnswer(tag, text, cls, reading), card, part);
+}
+
 function reminderContent(card, headingTag) {
   const body = node('div', undefined, 'reminder-content');
   const { form, meaning, context } = card.reminder;
-  const heading = practiceAnswer(headingTag, form, 'prompt', card.answerReading);
+  const heading = practiceText(card, 'form', headingTag, form, 'prompt', card.answerReading);
   heading.lang = 'zh';
   body.append(heading);
-  if (context) body.append(node('p', context, 'sub'));
-  body.append(node('p', meaning, 'reminder-meaning'));
+  if (context) body.append(practiceText(card, 'context', 'p', context, 'sub'));
+  body.append(practiceText(card, 'meaning', 'p', meaning, 'reminder-meaning'));
   return body;
 }
 function attemptContent(attempt, card, result, next) {
@@ -607,12 +613,12 @@ function attemptContent(attempt, card, result, next) {
   const reminder = card.kind === 'reminder';
   const revealed = result.outcome === 'revealed';
   if (reminder) {
-    if (attempt) box.append(node('p', attempt.answer, 'reminder-response'));
+    if (attempt) box.append(practiceText(card, 'response', 'p', attempt.answer, 'reminder-response'));
   } else if (revealed) {
-    const answer = practiceAnswer('p', result.feedback, 'answer-text', card.answerReading);
+    const answer = practiceText(card, 'feedback', 'p', result.feedback, 'answer-text', card.answerReading);
     const hook = node('p', undefined, 'reveal-hook');
     hook.setAttribute('role', 'status');
-    renderRevealHook(hook, result.hook);
+    renderRevealHook(hook, result.hook, card);
     box.append(node('strong', 'Revealed'), answer, hook);
     if (next) {
       const hanzi = answer.querySelector('[lang="zh"]') ?? answer;
@@ -623,9 +629,9 @@ function attemptContent(attempt, card, result, next) {
     // Older correct results stored the whole explanation in feedback.
     const text = result.correct === true && attempt ? attempt.card.answer : result.feedback;
     if (attempt && (result.correct !== true || attempt.answer !== text))
-      box.append(node('p', 'Your answer', 'small'), node('p', attempt.answer, 'answer-text'));
+      box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
     box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
-      practiceAnswer('p', text, 'result', card.answerReading));
+      practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
   }
   if (!attempt) {
     if (next) box.append(next);
@@ -749,7 +755,7 @@ function renderPractice() {
       session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
-    if (hook) renderRevealHook((historical ? record : get('practice-body')).querySelector('.reveal-hook'), hook);
+    if (hook) renderRevealHook((historical ? record : get('practice-body')).querySelector('.reveal-hook'), hook, historical ? attempt.card : card);
     return;
   }
   renderedPractice = stamp;
@@ -758,7 +764,8 @@ function renderPractice() {
     record.replaceChildren();
     if (attempt) {
       record.append(node('p', 'Earlier attempt', 'small'),
-        attempt.card.kind === 'reminder' ? reminderContent(attempt.card, 'h2') : node('h2', attempt.card.prompt, 'prompt'),
+        attempt.card.kind === 'reminder' ? reminderContent(attempt.card, 'h2')
+          : practiceText(attempt.card, 'prompt', 'h2', attempt.card.prompt, 'prompt'),
         attemptContent(attempt, attempt.card, attempt.result));
     } else record.append(node('p', 'This practice answer could not be found.'));
     record.append(link('Return to current practice →', '#practice', 'text-button'));
@@ -806,6 +813,7 @@ function renderPractice() {
   const taught = !!result || !!step?.done;
   const teaching = createTeaching(beats, {
     shown: step?.shown,
+    markPart: (el, part) => annotations.practicePart(el, card, part),
     done: taught,
     onAdvance(shown) {
       ui.teaching = { id: card.id, shown };
@@ -837,6 +845,7 @@ function renderLesson(body, card, hadFocus) {
   const step = ui.teaching?.id === card.id ? ui.teaching : null;
   const teaching = createTeaching(beats, {
     shown: step?.shown,
+    markPart: (el, part) => annotations.practicePart(el, card, part),
     onAdvance(shown) {
       ui.teaching = { id: card.id, shown };
       persist();
@@ -860,7 +869,7 @@ function practiceNext(card, label) {
 }
 function renderRefresh(card, continueLabel) {
   const body = node('div', undefined, 'exercise');
-  const prompt = node('p', card.prompt, 'prompt');
+  const prompt = practiceText(card, 'prompt', 'p', card.prompt, 'prompt');
   prompt.lang = 'zh';
   body.append(prompt);
   if (!card.refresher) {
@@ -872,8 +881,8 @@ function renderRefresh(card, continueLabel) {
     return body;
   }
   const details = node('div', undefined, 'practice-refresher');
-  const note = practiceAnswer('p', card.refresher.note, 'refresher-note', card.answerReading);
-  const callback = node('p', card.refresher.callback, 'refresher-callback');
+  const note = practiceText(card, 'note', 'p', card.refresher.note, 'refresher-note', card.answerReading);
+  const callback = practiceText(card, 'callback', 'p', card.refresher.callback, 'refresher-callback');
   note.id = 'refresher-note';
   callback.id = 'refresher-callback';
   details.append(note, callback);
@@ -890,7 +899,7 @@ function renderExercise(card, result, attempt, continueLabel) {
   if (reminder) body.append(reminderContent(card, 'p'));
   else {
     const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation' };
-    body.append(node('p', formName[card.kind], 'small card-type'), node('p', card.prompt, 'prompt'));
+    body.append(node('p', formName[card.kind], 'small card-type'), practiceText(card, 'prompt', 'p', card.prompt, 'prompt'));
   }
   if (result) {
     body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel)));
