@@ -6,7 +6,7 @@
 //
 // What counts toward graduation: a correct typed recall, and natural use in the
 // learner's own language outside practice. A correct choice is recognition, not
-// recall, so it is recorded but counts for nothing; a wrong one is still a miss.
+// recall, so only its contrast earns a correct day. A wrong choice is still a miss.
 // Target use in an open-production answer is an optional signal: a flawed use
 // raises priority, but a natural use never counts as clean, because the card
 // itself steered the learner toward the expression.
@@ -18,6 +18,7 @@
 //
 // A saved word waits to be taught once a relevance judgment admits it (admission.ts).
 import type { ReadingSense } from './lookup-encounters.ts';
+import { answerContrast, competingForm, contrastsFrom, type Contrast } from './contrast.ts';
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
 import type { Notice } from './situations/notice.ts';
@@ -60,6 +61,7 @@ const clean = (s: Signal) => s.role === 'correct' || (s.role === 'used' && !s.pr
  */
 export type Signal = {
   form: string; role: Role; at: string | null; eventId: string; evidence?: string; gloss?: string; practice?: boolean;
+  seq?: number; choiceForms?: string[]; confusedForms?: string[];
   exercise?: 'recall' | 'choice'; graduation?: Assignment; sentences?: string[]; readingSense?: ReadingSense;
 };
 
@@ -87,16 +89,23 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
     if (!event || flagged.has(event.id)) continue;
     const at = event.at;
     const practice = event.kind === 'answer';
-    const push = (form: string, role: Role, evidence?: string, gloss?: string) =>
-      out.push({ form, role, at, eventId: event.id, evidence, practice, ...(gloss ? { gloss } : {}) });
     if (j.source.startsWith('rule:')) {
       const body = j.body as ChoiceJudgment;
       const exercise = j.source.startsWith('rule:choice') ? 'choice' : 'recall';
       const right: Role = exercise === 'choice' ? 'recognized' : 'correct';
-      for (const form of body.targets) out.push({ form, role: body.correct ? right : 'missed', at, eventId: event.id, evidence: event.text, practice, exercise });
+      for (const form of body.targets) {
+        out.push({ form, role: body.correct ? right : 'missed', at, seq: event.seq, eventId: event.id,
+          evidence: event.text, practice, exercise,
+          ...(body.targets.length === 1 && answerContrast(form, event, exercise, body.correct)) });
+      }
       continue;
     }
     const n = j.body as Notice;
+    const push = (form: string, role: Role, evidence?: string, gloss?: string) => {
+      const confusedForms = n.confusions?.filter(c => c.form === form).flatMap(c => competingForm(form, c.confusedForm) ?? []);
+      out.push({ form, role, at, seq: event.seq, eventId: event.id, evidence, practice,
+        ...(confusedForms && { confusedForms }), ...(gloss && { gloss }) });
+    };
     for (const use of n.uses) push(use.form, use.quality === 'natural' ? 'used' : 'flawed', event.text);
     for (const need of n.needs) push(need.form, 'needed', need.evidence, need.gloss);
     for (const x of n.intended) push(x.form, x.outcome === 'natural' ? 'used' : x.outcome === 'flawed' ? 'flawed' : 'avoided', event.text);
@@ -126,12 +135,13 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
  * life: the lifecycle of a word taught on a lesson card, under its assigned policy.
  * contrast: the learner has demonstrably confused this target with another form: a
  * miss on it twice, or a slip in their own Chinese followed by a bounded exercise on
- * it. Only then may a card be a choice.
+ * it. A mapped contrast retires on its own recognition days. Only an open
+ * comparison (or the original demonstration with no identifiable pair) allows choice.
  * refresh: the encounter that can ground a sentence-first opening before recall.
  */
 export type Ranked = {
   target: Target; score: number; reasons: string[]; signals: number; pressing?: boolean; fresh?: boolean;
-  purpose: 'teach' | 'review' | 'weakness' | 'settle'; contrast?: boolean;
+  purpose: 'teach' | 'review' | 'weakness' | 'settle'; contrast?: boolean; contrasts?: Contrast[];
   stage?: 'first' | 'scheduled' | 'checkup'; life?: Lifecycle; taughtWith?: string[];
   readingSense?: ReadingSense;
   refresh?: { eventId: string; evidence?: string; gloss?: string };
@@ -166,7 +176,8 @@ function hostedScore(t: Target, now: number): { score: number; reason?: string }
  * zone: the learner's IANA time zone. Clean days, today's teaching and practice, and
  * recall due days are the learner's local days in it (day.ts).
  */
-export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zone: string, admitted: ReadonlyMap<string, string> = new Map()): Ranked[] {
+export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zone: string, admitted: ReadonlyMap<string, string> = new Map(),
+  contrasts = contrastsFrom(signals, zone)): Ranked[] {
   const now = nowDate.getTime();
   const day = (at: string | number) => learningDay(at, zone);
   const today = day(now);
@@ -189,6 +200,7 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
     let fresh = false;
     let purpose: Ranked['purpose'] = 'review';
     let contrast = false;
+    const pairs = contrasts.get(t.form);
     let stage: Ranked['stage'];
     let settleScore = 0;
     let refreshSource: Signal | undefined;
@@ -232,11 +244,17 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
         pressing = true;
         const slips = weak.filter((s) => production.has(s.role));
         if (slips.length && purpose !== 'settle') purpose = 'weakness';
-        const lastSlip = Math.min(...slips.map((s) => ageDays(s.at, now)));
-        contrast =
+        // An identified pair keeps its original demonstration even if another
+        // slip later occurs. Unmapped history uses the original latest-slip gate.
+        const slipAges = slips.map(s => ageDays(s.at, now));
+        const slipAge = pairs ? Math.max(...slipAges) : Math.min(...slipAges);
+        const demonstrated =
           weak.filter((s) => s.role === 'missed').length >= 2 ||
-          (slips.length > 0 && own.some((s) => bounded.has(s.role) && ageDays(s.at, now) < lastSlip));
-        if (!life && !contrast) {
+          (slips.length > 0 && own.some((s) => bounded.has(s.role) && ageDays(s.at, now) < slipAge));
+        // Once a comparison is identifiable its own history governs choices.
+        // Keep the existing refresh policy: retirement returns directly to recall.
+        contrast = pairs ? pairs.some(pair => pair.state === 'open' && (demonstrated || pair.reopened)) : demonstrated;
+        if (!life && !demonstrated && !contrast && !pairs?.some(pair => pair.state === 'retired')) {
           // Legacy teaching and undated history can raise priority. A refresh needs
           // a recent difficulty the learner has yet to recall or use independently.
           const recentWeakness = weak.findLast(
@@ -288,6 +306,7 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
     if (score > 0)
       ranked.push({
         target: t, score, reasons, signals: own.length, pressing, fresh, purpose,
+        ...(pairs && { contrasts: pairs }),
         ...(contrast && purpose !== 'settle' ? { contrast } : {}),
         ...(stage ? { stage } : {}),
         ...(life ? { life, taughtWith: lesson!.sentences ?? [] } : {}),

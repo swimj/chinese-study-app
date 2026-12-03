@@ -153,12 +153,14 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      on their own. A corrected expression chosen for practice stays open until
      the learner recalls it in an accepted form or skips it for the day. Each
      recall supplies evidence for priority.
-   - **Choice is recognition, not recall.** Reading options pages the answer
-     into mind. A choice is used only for a contrast the learner has
-     demonstrably confused (their own slip, or a repeated miss), partly for
-     product discovery, and never as the check after teaching. A correct choice
-     is never evidence of strength: it is not a clean day and not growth. A
-     wrong choice is still a miss.
+   - **Choice practises a specific contrast.** A repeated miss, or a slip in the
+     learner’s own Chinese followed by a bounded exercise, can lead to a choice
+     between the target and the form they confused with it. Two correct choices
+     on separate learner-local days retire that comparison. The expression
+     stays in typed recall under its usual priority and graduation rules. A later
+     miss or slip using the confused form reopens the comparison and starts its
+     recognition count again. Each distractor has its own count. Only recall
+     or independent use can earn a clean day.
    - **A reminder ends with recognition.** When stronger work runs short,
      practice can show a saved, asked-about or repeatedly looked-up expression
      with its meaning in the context where the learner met it. **Good reminder** leaves the piece
@@ -198,7 +200,7 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    reserved. Exercises start per-learner and disposable; quality improves
    mainly through generation, and an exercise flagged as bad never counts for
    or against the learner. *Rules out:* open production as the test of whether
-   a target has landed, and a choice as evidence of learning.
+   a target has landed, and a choice as evidence of unaided recall.
 8. **The encounter starts teaching; it doesn't limit it.** Teaching keeps the
    hosted design: beats the learner steps through, depth chosen per word. It
    opens with a scene, not a definition, and is narrow to the learner's need by

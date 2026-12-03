@@ -13,7 +13,7 @@ import { rank, signalsFrom, type Signal } from './priority.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { createLookupService } from './reader-lookup-service.ts';
-import { events, judgments, targets, type RecordedEvent, type Target } from './record.ts';
+import { addJudgment, appendEvent, createRecordTables, events, judgments, nextUnjudged, targets, type RecordedEvent, type Target } from './record.ts';
 import { notice } from './situations/notice.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -68,7 +68,7 @@ test('chat is read through its reflection, so a reach the learner was shown link
     assert.match(String(event.context.tutorSaid), /分心/, 'the judgment sees the takeaways the learner read');
     const [judgment] = read(box.path, judgments);
     assert.equal(judgment.eventId, event.id);
-    assert.equal(judgment.source, 'demo:notice-v1');
+    assert.equal(judgment.source, 'demo:notice-v2');
     const target = read(box.path, targets).find((t) => t.form === '分心')!;
     assert.equal(target.origin, 'imported', 'the need attaches to the imported word rather than creating another');
     const top = j.priority()[0];
@@ -326,6 +326,71 @@ test('a notice quotes the learner exactly and answers for every intended form', 
   );
   assert.throws(() => notice.validate({ notice: { ...ok.notice, uses: [{ form: 'only', kind: 'word', quality: 'natural', note: '' }] } } as never, input), /Chinese/);
   assert.ok(notice.validate(demoTutor(input) as never, input));
+});
+
+test('a notice preserves only confusions attributed to one quoted learner line and a specific target', () => {
+  const text = '技术员修理了损坏的数据。\n他们昨天保养了自行车。';
+  const input = {
+    trigger: 'notice', message: '', surface: 'chat', source: '', tutorHistory: [], chatHistory: [], saved: [],
+    notice: {
+      kind: 'reflect', text, intended: [], knownInText: [], tutorSaid: 'Use 修复 for the damaged data.',
+    },
+  } as unknown as TurnContext;
+  const body = {
+    communicated: 'clear', uses: [{ form: '保养', kind: 'word', quality: 'natural', note: '' }], intended: [],
+    needs: [{ form: '修复', kind: 'word', gloss: 'restore', evidence: '修理了损坏的数据', note: '' }],
+  } as const;
+  const supported = { form: '修复', confusedForm: '修理', evidence: '修理了损坏的数据' };
+  const confusions = [
+    supported,
+    { form: '修复', confusedForm: '保养', evidence: '修理了损坏的数据' }, // Appears only on another line.
+    { form: '修复', confusedForm: '保养', evidence: text }, // The whole reflection cannot establish the slip.
+    { form: '保养', confusedForm: '修理', evidence: '修理了损坏的数据' }, // No flaw or need for this target.
+    { form: '修复', confusedForm: '修理', evidence: '修理了硬盘' }, // Not a quote of the learner.
+  ];
+  const raw = notice.schema.parse({ notice: { ...body, confusions } });
+  assert.deepEqual(notice.validate(raw, input), { ...body, confusions: [supported] });
+  const { confusions: _missing, ...legacy } = raw.notice;
+  assert.equal(notice.schema.safeParse({ notice: legacy }).success, false, 'the model must report its attributions');
+  assert.deepEqual(notice.validate({ notice: legacy }, input), { ...body, confusions: [] });
+});
+
+test('an open answer can show a confusion for an intended form used with a flaw', () => {
+  const input = {
+    trigger: 'notice', message: '', surface: 'chat', source: '', tutorHistory: [], chatHistory: [], saved: [],
+    notice: { kind: 'answer', text: '他有意思地躲开了，只是不愿意谈起这件事。', intended: ['有意', '只是', '话题'], knownInText: ['只是'] },
+  } as unknown as TurnContext;
+  const supported = { form: '有意', confusedForm: '有意思', evidence: '有意思地躲开了' };
+  const raw = notice.schema.parse({ notice: {
+    communicated: 'clear', uses: [], needs: [], intended: [
+      { form: '有意', outcome: 'flawed' }, { form: '只是', outcome: 'natural' }, { form: '话题', outcome: 'avoided' },
+    ],
+    confusions: [
+      supported,
+      { form: '只是', confusedForm: '不愿意', evidence: '只是不愿意谈起这件事' },
+      { form: '话题', confusedForm: '这件事', evidence: '谈起这件事' },
+    ],
+  } });
+  assert.deepEqual(notice.validate(raw, input).confusions, [supported]);
+});
+
+test('the newer notice queue skips judgments from an earlier notice version of the same model', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    createRecordTables(db);
+    const event = { at: at(22), kind: 'reflect' as const, surface: 'chat', text: '我想出去走走' };
+    appendEvent(db, { ...event, id: 'new' });
+    appendEvent(db, { ...event, id: 'other-model' });
+    appendEvent(db, { ...event, id: 'same-model' });
+    addJudgment(db, { at: at(22), id: 'old', eventId: 'same-model', source: 'model:x/notice-v1', body: { failed: 'timeout' } });
+    addJudgment(db, { at: at(22), id: 'other', eventId: 'other-model', source: 'model:y/notice-v1', body: {} });
+    const sources: [string, string] = ['model:x/notice-v2', 'model:x/notice-v1'];
+    assert.equal(nextUnjudged(db, sources, at(21))?.id, 'other-model');
+    addJudgment(db, { at: at(22), id: 'judged', eventId: 'other-model', source: 'model:x/notice-v2', body: {} });
+    assert.equal(nextUnjudged(db, sources, at(21))?.id, 'new');
+  } finally {
+    db.close();
+  }
 });
 
 test('new words wait behind a daily limit and behind open work, and a taught word settles before it graduates', () => {

@@ -47,6 +47,7 @@ export interface TurnContext {
   /** The target of a missed typed recall whose retry the tutor can reconsider. */
   retryTarget?: string;
   /** Practice generation: the exercise forms this card may take, chosen by its purpose. */
+  choiceContrast?: { target: string; confusedForms: string[] };
   exerciseForms?: ('choice' | 'open' | 'recall')[];
   readingContext?: string;
   recentReadings?: string[];

@@ -166,19 +166,20 @@ export function events(db: DatabaseSync): RecordedEvent[] {
 }
 
 /**
- * The newest production event since `since` without a judgment from `source`.
+ * The newest production event since `since` without a judgment from any of `sources`.
  * Converted history predates `since` and is never sent to the model.
  */
-export function nextUnjudged(db: DatabaseSync, source: string, since: string): RecordedEvent | undefined {
+export function nextUnjudged(db: DatabaseSync, sources: [string, ...string[]], since: string): RecordedEvent | undefined {
   const marks = productionKinds.map(() => '?').join(',');
+  const sourceMarks = sources.map(() => '?').join(',');
   const row = db
     .prepare(
       `SELECT * FROM events e WHERE kind IN (${marks}) AND at >= ?
-         AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.event_id = e.id AND j.source = ?)
+         AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.event_id = e.id AND j.source IN (${sourceMarks}))
          AND NOT (kind = 'answer' AND json_extract(context_json, '$.kind') IN ('choice', 'recall'))
        ORDER BY seq DESC LIMIT 1`,
     )
-    .get(...productionKinds, since, source);
+    .get(...productionKinds, since, ...sources);
   return row ? eventFrom(row) : undefined;
 }
 

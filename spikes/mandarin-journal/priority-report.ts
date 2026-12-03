@@ -4,8 +4,9 @@
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { reportPath } from './media-report.ts';
+import { CONTRAST_CORRECT_DAYS } from './contrast.ts';
 import { learningDay } from './day.ts';
-import { priorityOf, storedZone, zoneOf } from './journal.ts';
+import { practicePriorities, storedZone, zoneOf } from './journal.ts';
 import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './lifecycle.ts';
 import { signalsFrom, type Signal } from './priority.ts';
 import { events, hasRecord, judgments, meta, targets } from './record.ts';
@@ -73,7 +74,9 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
   try {
     if (!hasRecord(db)) throw new Error('This journal has no record yet. Open it once with the current version.');
     const zone = zoneOf(db);
-    const ranked = priorityOf(db, now, zone);
+    const priority = practicePriorities(db, now, zone);
+    const { contrasts } = priority;
+    const ranked = priority.ranked();
     const allTargets = targets(db);
     const allEvents = events(db);
     // Retry decisions describe session work. The priority report counts the
@@ -94,6 +97,11 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
     ];
     for (const r of ranked.slice(0, limit))
       lines.push(`  ${r.score.toFixed(2).padStart(5)}  ${r.target.form}${r.target.gloss ? ' · ' + r.target.gloss.slice(0, 40) : ''}  [${r.target.origin}] ${r.purpose}${r.stage ? ' · ' + r.stage : ''}${r.contrast ? ' · contrast' : ''}\n         ${r.reasons.join(' · ')}`);
+    lines.push('', 'Practised contrasts');
+    if (!contrasts.size) lines.push('  None identified');
+    for (const [target, pairs] of contrasts)
+      for (const pair of pairs)
+        lines.push(`  ${target} / ${pair.confusedForm} · ${pair.state} · ${pair.correctDays} correct choice days (retire at ${CONTRAST_CORRECT_DAYS})`);
     const needs = allJudgments
       .filter((j) => !j.source.startsWith('rule:') && (j.body as Notice).needs?.length)
       .slice(-10)
@@ -106,7 +114,7 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
     const byId = new Map(allEvents.map((e) => [e.id, e]));
     const experiment = graduationExperiment(signalsFrom(allJudgments, byId), zone);
     lines.push(...experimentText(experiment));
-    return { text: lines.join('\n'), ranked, experiment };
+    return { text: lines.join('\n'), ranked, contrasts: Object.fromEntries(contrasts), experiment };
   } finally {
     db.close();
   }
@@ -117,7 +125,7 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const limit = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1]) || 25;
     const report = priorityReport(reportPath(), new Date(), limit);
     if (process.argv.includes('--json'))
-      console.log(JSON.stringify({ ranked: report.ranked.slice(0, limit).map(({ life, ...r }) => r), experiment: report.experiment }, null, 2));
+      console.log(JSON.stringify({ ranked: report.ranked.slice(0, limit).map(({ life, ...r }) => r), contrasts: report.contrasts, experiment: report.experiment }, null, 2));
     else console.log(report.text);
   } catch (err) {
     console.error((err as Error).message);
