@@ -128,8 +128,13 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      records a listed alternative matched by rule or an unlisted answer the
      feedback tutor judges fits. An `ambiguous_cue` records the tutor’s account
      of how the learner appears to have read the cue, what the card intended,
-     and why the wording supports both. These judgments are for review only.
-     The original grade governs retries, priority, and the target’s lifecycle.
+     and why the wording supports both. The original grade governs priority,
+     Past mistakes and the target’s lifecycle. Separately, the tutor decides
+     whether repeating a missed recall would teach anything. It can keep the
+     retry, release it when the learner showed the intended skill, or ask for
+     the target in a fresh situation where the difference matters. A release
+     closes the work from that miss, including a single-word lapse. Recalls
+     owed to another lesson, refresh or correction keep their place.
    - **A possible typing slip gets one pause.** Before grading a typed recall,
      the journal can ask the learner to check what they entered. The answer
      stays hidden. Only the submission the learner keeps supplies evidence for
@@ -171,7 +176,7 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      Fresh clozes ask for the same sense in different situations. The original
      exercise stays available throughout, including when the tutor is offline.
      A correct choice contributes to session completion as recognition.
-     Expressions and constructions need one success on their saved exercise.
+     Expressions and constructions need one success on the retry the learner receives.
      A correction on the same target can serve as its retry. **Skip for today**
      keeps the original attempt and sets the target aside until the next learner day.
    - **Pronunciation help follows the answer.** Once practice shows the expected

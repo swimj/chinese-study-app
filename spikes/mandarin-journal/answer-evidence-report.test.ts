@@ -9,6 +9,9 @@ import { fileURLToPath } from 'node:url';
 import { addJudgment, appendEvent, createRecordTables } from './record.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
+const run = (path: string) => execFileSync('npm', ['run', '--silent', 'journal:answer-evidence'], {
+  cwd: checkout, encoding: 'utf8', env: { ...process.env, JOURNAL_DB: path },
+});
 
 test('the evidence command lists the latest answer judgments without writing', t => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-answer-evidence-'));
@@ -57,11 +60,8 @@ test('the evidence command lists the latest answer judgments without writing', t
     db.close();
   }
 
-  const run = () => execFileSync('npm', ['run', '--silent', 'journal:answer-evidence'], {
-    cwd: checkout, encoding: 'utf8', env: { ...process.env, JOURNAL_DB: path },
-  });
   const original = readFileSync(path);
-  const report = run();
+  const report = run(path);
   assert.match(report, /25 entries/);
   assert.match(report, /Ambiguous cue · tutor · original grade incorrect\n  Answer event tutor-answer · card card-tutor/);
   assert.match(report, /Cue "It lit up\."\n  Answer "灯亮了" · reference "她眼睛一亮"/);
@@ -71,10 +71,64 @@ test('the evidence command lists the latest answer judgments without writing', t
   assert.match(report, /Matched form "有点冷"/);
   assert.ok(report.indexOf('tutor-answer') < report.indexOf('rule-23'));
   assert.ok(report.indexOf('rule-23') < report.indexOf('rule-22'));
-  assert.doesNotMatch(report, /Too old|rule:recall-v1/);
+  assert.doesNotMatch(report, /Too old|rule:recall-v1|retry choice/);
   assert.deepEqual(readFileSync(path), original);
 
   using empty = new DatabaseSync(path);
   empty.exec('DELETE FROM judgments');
-  assert.equal(run().trim(), 'No recall answer evidence recorded.');
+  assert.equal(run(path).trim(), 'No recall answer evidence recorded.');
+});
+
+test('the evidence command groups a retry decision with answer interpretations and includes standalone decisions', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-answer-evidence-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'fixture.sqlite');
+  const at = '2026-12-02T15:00:00.000Z';
+  const metadata = { model: 'fixture-model', prompt: 'feedback-v5', correct: false };
+  const answers = [
+    { id: 'contrast-answer', text: '已经', reference: '早就', cue: '我＿＿准备好了。', choice: 'contrast',
+      effectiveChoice: 'keep', reason: 'Contrast already with a long time ago.' },
+    { id: 'release-answer', text: '毫无关系', reference: '毫不相关', cue: 'completely unrelated', choice: 'release',
+      reason: 'The answer expresses the intended relationship.' },
+    { id: 'keep-answer', text: '昨天', reference: '刚才', cue: 'just now', choice: 'keep',
+      reason: 'Yesterday changes the time.' },
+  ] as const;
+  {
+    using db = new DatabaseSync(path);
+    createRecordTables(db);
+    for (const { id, cue, ...body } of answers) {
+      appendEvent(db, { id, at, kind: 'answer', surface: 'practice', ref: 'card', text: body.text,
+        context: { prompt: cue } });
+      addJudgment(db, {
+        id: id + '-retry', eventId: id, at, source: 'tutor', body: { kind: 'retry', ...body, ...metadata },
+      });
+    }
+    const { id: eventId, text, reference } = answers[0];
+    addJudgment(db, {
+      id: 'tutor-alternative', eventId, at, source: 'tutor', body: {
+        kind: 'valid_alternative', text, reference, reason: 'Already fits this sentence.', ...metadata,
+      },
+    });
+    addJudgment(db, {
+      id: 'tutor-ambiguity', eventId, at, source: 'tutor', body: {
+        kind: 'ambiguous_cue', text, reference, reason: 'The cue leaves the timing open.',
+        learnerReading: 'I was already ready.', intendedReading: 'I was ready a long time ago.', ...metadata,
+      },
+    });
+  }
+
+  const report = run(path);
+  assert.match(report, /3 entries/);
+  const [contrast, keep, release] = report.trim().split('\n\n').slice(1);
+  assert.match(contrast, /Valid alternative · tutor · original grade incorrect/);
+  assert.match(contrast, /Answer event contrast-answer/);
+  assert.match(contrast, /Reason "Already fits this sentence\."/);
+  assert.match(contrast, /Ambiguous cue · tutor\n  Reason "The cue leaves the timing open\."/);
+  assert.match(contrast, /Tutor retry choice contrast\n  Retry reason "Contrast already with a long time ago\."\n  Applied retry choice keep/);
+  assert.match(keep, /Retry decision · tutor · original grade incorrect\n  Answer event keep-answer/);
+  assert.match(keep, /Tutor retry choice keep\n  Retry reason "Yesterday changes the time\."/);
+  assert.match(release, /Retry decision · tutor · original grade incorrect\n  Answer event release-answer/);
+  assert.match(release, /Tutor retry choice release\n  Retry reason "The answer expresses the intended relationship\."/);
+  assert.match(release, /Model "fixture-model"\n  Prompt version "feedback-v5"/);
+  assert.doesNotMatch(keep + release, /Applied retry choice/);
 });

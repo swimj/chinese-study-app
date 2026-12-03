@@ -5,7 +5,7 @@ import type { CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
-import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback } from './situations/feedback.ts';
+import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
@@ -44,6 +44,8 @@ export interface TurnContext {
   previousPrompts?: string[];
   /** The current practice session can reinforce an expression from this feedback. */
   callbackAvailable?: boolean;
+  /** The target of a missed typed recall whose retry the tutor can reconsider. */
+  retryTarget?: string;
   /** Practice generation: the exercise forms this card may take, chosen by its purpose. */
   exerciseForms?: ('choice' | 'open' | 'recall')[];
   readingContext?: string;
@@ -60,6 +62,7 @@ export type TutorResult = {
   reflection?: Reflection | null;
   observation?: string | null;
   callback?: CorrectionCallback | null;
+  retry?: RetryJudgment | null;
   valid_alternative?: AlternativeJudgment | null;
   ambiguous_cue?: AmbiguousCueJudgment | null;
   /** Feedback on an open answer: whether the reply landed as an apt response. */

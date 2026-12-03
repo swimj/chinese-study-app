@@ -73,6 +73,7 @@ const unexpected: Record<StructuredField, string> = {
   observation: 'Only exercise feedback can include an observation',
   landed: 'Only exercise feedback can judge whether an answer landed',
   callback: 'Only exercise feedback can reserve a correction callback',
+  retry: 'Only exercise feedback can decide whether to retry a typed recall',
   valid_alternative: 'Only exercise feedback can identify a valid alternative',
   ambiguous_cue: 'Only exercise feedback can identify an ambiguous cue',
   media: 'Only media consideration can judge a picture',

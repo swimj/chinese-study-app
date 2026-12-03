@@ -56,7 +56,7 @@ test('ask requires a reply and a complete action, and owns no other effect', () 
 test('feedback may be silent, may carry one nonempty observation, and rejects queue actions', () => {
   const miss = { ...base, trigger: 'miss' as const };
   assert.deepEqual(validateTurn('feedback', { reply: '', action: null }, miss), {
-    reply: '', observation: null, landed: null, callback: null, valid_alternative: null, ambiguous_cue: null,
+    reply: '', observation: null, landed: null, callback: null, retry: null, valid_alternative: null, ambiguous_cue: null,
   });
   const answer = { ...base, trigger: 'answer' as const };
   assert.equal(validateTurn('feedback', { reply: 'Clear.', observation: 'Scope.', landed: true }, answer).observation, 'Scope.');
@@ -87,6 +87,52 @@ test('a callback is optional and must recall an expression the correction actual
   const seen = validateTurn('feedback', corrected, { ...ctx, previousPrompts: [callback.recall.prompt] });
   assert.deepEqual(seen, validateTurn('feedback', standalone, ctx), 'an already served cue leaves the feedback intact');
   assert.throws(() => validateTurn('ask', corrected, { ...ctx, trigger: 'ask' }), /Only exercise feedback/);
+});
+
+function demoRecallMiss(expected: string, answer: string): TurnContext {
+  const queued = demoTutor({ ...base, message: 'Can you queue some practice for ' + expected + '?' });
+  const card = queued.action?.exercise;
+  assert.ok(card?.kind === 'recall' && card.answer === expected);
+  return { ...base, trigger: 'miss', message: answer, retryTarget: expected, callbackAvailable: true,
+    source: JSON.stringify({ kind: card.kind, prompt: card.prompt, expected, explanation: card.explanation }) };
+}
+
+test('offline feedback can release equivalent wording or practise the difference in a new situation', () => {
+  const equivalent = demoRecallMiss('毫无关系', '毫不相关');
+  const release = validateTurn('feedback', demoTutor(equivalent), equivalent);
+  assert.equal(release.valid_alternative?.answer, equivalent.message);
+  assert.equal(release.retry?.choice, 'release');
+  assert.equal(release.callback, null);
+
+  const ambiguous = demoRecallMiss('让人觉得', '让我感觉');
+  const contrast = validateTurn('feedback', demoTutor(ambiguous), ambiguous);
+  assert.equal(contrast.ambiguous_cue?.answer, ambiguous.message);
+  assert.equal(contrast.retry?.choice, 'contrast');
+  assert.equal(contrast.callback?.form, ambiguous.retryTarget);
+  assert.match(contrast.callback!.recall.prompt, /never visited the courtyard/);
+
+  const changed = { ...ambiguous, message: '不知道' };
+  assert.equal(validateTurn('feedback', demoTutor(changed), changed).retry, null);
+});
+
+test('a proposed contrast needs a usable fresh cue for the original target', () => {
+  const ctx = demoRecallMiss('让人觉得', '让我感觉');
+  const proposal = demoTutor(ctx);
+  const callback = proposal.callback!;
+  for (const invalid of [
+    null, { ...callback, reason: ' ' }, { ...callback, form: '让我感觉' },
+    { ...callback, recall: { ...callback.recall, prompt: '让人觉得轻松。 A relaxing sight.' } },
+    { ...callback, recall: { ...callback.recall, accepted: [ctx.message] } },
+  ]) {
+    const feedback = validateTurn('feedback', { ...proposal, callback: invalid }, ctx);
+    assert.deepEqual(feedback.retry, proposal.retry, 'preserve the requested choice for the record');
+    assert.equal(feedback.callback, null, 'the caller will keep the plain retry');
+  }
+  assert.equal(validateTurn('feedback', proposal, { ...ctx, previousPrompts: [callback.recall.prompt] }).callback, null);
+  const keep = { choice: 'keep', reason: 'This cue already brings out the distinction.' } as const;
+  assert.deepEqual(validateTurn('feedback', { retry: keep }, ctx).retry, keep);
+  assert.equal(validateTurn('feedback', { retry: keep }, { ...ctx, retryTarget: undefined }).retry, null);
+  assert.equal(validateTurn('feedback', { retry: keep, landed: true }, { ...ctx, trigger: 'answer' }).retry, null);
 });
 
 test('reveals require one short hook and reject a grade, an observation, or a journal action', () => {

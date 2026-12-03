@@ -56,6 +56,8 @@ export type Session = {
   estimated: number;
   /** When the card in front of the learner appeared; null while waiting for one. */
   shownAt: string | null;
+  /** A visible retry can finish even if late feedback retires its reservation during wrap-up. */
+  releasedCardId?: string;
   lastAt: string;
   ended?: boolean;
   /** Set when no more cards can be prepared: the model failed, or nothing is left to ask about. */
@@ -160,7 +162,7 @@ const closesAny = (work: Work<CardLike>[], card: CardLike | undefined) =>
   work.some(item => closesWork(item, card));
 
 /** Place a reserved card once the gap is filled, or sooner if time or material runs out. */
-export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C }>(p: PracticeLike<C>): void {
+export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C }>(p: PracticeLike<C>, earliest = p.index): void {
   const session = p.session;
   if (!session || session.ended) return;
   for (const { opener, ready, reservation } of pendingWork(p.cards)) {
@@ -170,7 +172,7 @@ export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C 
     const start = p.cards.indexOf(opener);
     if (start >= p.index) continue;
     if (ready || projectedSeconds(p) >= session.budget || session.stopped || p.mode === 'Past mistakes') {
-      const next = Math.max(p.index, start + 1 + RECALL_GAP);
+      const next = Math.max(earliest, start + 1 + RECALL_GAP);
       p.cards.splice(next, 0, closer);
     }
   }
@@ -186,6 +188,7 @@ export function wrappingUp<C extends CardLike>(p: PracticeLike<C>): boolean {
 export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefined {
   if (p.session?.ended) return undefined;
   const card = p.cards[p.index];
+  if (card?.id && p.session?.releasedCardId === card.id) return card;
   return wrappingUp(p) && !closesAny(openWork(p), card) ? undefined : card;
 }
 
