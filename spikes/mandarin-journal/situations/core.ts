@@ -78,6 +78,7 @@ const unexpected: Record<StructuredField, string> = {
   media: 'Only media consideration can judge a picture',
   notice: 'Only a notice can record what the learner\'s language shows',
   beats: 'Only teaching can return beats',
+  wordVariant: 'Only a word retry can prepare an alternative example',
   refresh: 'Only a refresh can return a sentence and its paired recall',
   admission: 'Only the admission judgment can admit a target',
 };

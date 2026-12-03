@@ -5,9 +5,29 @@ export const recallCue = z.object({ prompt: z.string(), accepted: z.array(z.stri
 
 export const normalizedCue = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, '');
 
+const compactReading = (text: string) => text.normalize('NFC').toLowerCase().replace(/[\s’'-]/gu, '');
+
+/** An unambiguous tone-marked reading identifies the intended use (e.g. háng vs xíng). */
+export function changesRecordedReading(recorded: string | null | undefined, proposed: string): boolean {
+  return !!recorded && /\p{M}/u.test(recorded.normalize('NFD')) && /^[\p{Script=Latin}\p{M}\s’'-]+$/u.test(recorded) &&
+    compactReading(recorded) !== compactReading(proposed);
+}
+
+export function givesReading(prompt: string, reading: string, form: string) {
+  const compact = compactReading(reading);
+  if (!/^[\p{Script=Latin}\p{M}]+$/u.test(compact)) return false;
+  const spellings = [compact];
+  // Toneless compound pinyin also gives the answer away. Short syllables like ān can be ordinary English words.
+  if ([...form].length > 1) spellings.push(compact.normalize('NFD').replace(/\p{M}/gu, ''));
+  return spellings.some(spelling => {
+    const spaced = [...spelling].join("[\\s’'-]*");
+    return new RegExp('(?<!\\p{L})' + spaced + '(?!\\p{L})', 'iu').test(prompt.normalize('NFC'));
+  });
+}
+
 /** Catch both a verbatim cue and a cloze made by blanking a sentence the learner just saw. */
 export function repeatsRecall(form: string, prompt: string, material: string[]): boolean {
-  const completed = (text: string) => normalizedCue(text.replace('____', form));
+  const completed = (text: string) => normalizedCue(text.normalize('NFKC').replace(/_+/gu, form));
   const cue = completed(prompt);
   const cloze = prompt.match(/[\p{Script=Han}，、：“”「」\s]*____[\p{Script=Han}，、：“”「」\s]*/u)?.[0];
   const phrase = cloze && completed(cloze);

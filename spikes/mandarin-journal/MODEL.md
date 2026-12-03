@@ -165,11 +165,15 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      **Show me** reveals the expected answer immediately. The tutor offers one
      short memory hook for the expression. The record distinguishes a reveal
      from a wrong answer. Both raise priority, reset a taught word’s schedule,
-     and qualify the exercise for missed-exercise practice. In the daily mix,
-     either brings the same exercise back after two other cards when time and
-     material allow. A correction callback on the same expression can serve
-     as its retry. **Skip for today** keeps the original attempt and sets
-     that expression aside until the next learner day.
+     and qualify the exercise for missed-exercise practice. Daily mix returns
+     to the target after two other cards when time and material allow. A
+     single word stays open for two correct answers after its latest lapse.
+     Fresh clozes ask for the same sense in different situations. The original
+     exercise stays available throughout, including when the tutor is offline.
+     A correct choice contributes to session completion as recognition.
+     Expressions and constructions need one success on their saved exercise.
+     A correction on the same target can serve as its retry. **Skip for today**
+     keeps the original attempt and sets the target aside until the next learner day.
    - **Pronunciation help follows the answer.** Once practice shows the expected
      expression, the learner can hover or tap to check its pinyin when the
      reading is known. Reminders offer the same help. On a refresh, the

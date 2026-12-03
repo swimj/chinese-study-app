@@ -1,5 +1,6 @@
 import { demoCapture, requestsCaptureNote } from './situations/capture.ts';
 import { demoIntake, demoStashGlosses, isDemoWord } from './word-intake-demo.ts';
+import { demoWordVariant } from './demo-word-variant.ts';
 import { demoRefresh } from './demo-refresh.ts';
 import { demoAdmission } from './situations/admit.ts';
 import { demoMedia } from './media/demo.ts';
@@ -549,6 +550,10 @@ function demoTurn(input: TurnContext): TutorResult {
       return demoMedia(input);
     case 'notice':
       return { notice: demoNotice(input) };
+    case 'wordVariant': {
+      if (!input.wordVariant) throw new Error('Missing word retry target');
+      return { wordVariant: demoWordVariant(input.wordVariant) };
+    }
     case 'refresh': {
       if (!input.refresh) throw new Error('Missing refresh target');
       const refresh = demoRefresh(input.refresh);

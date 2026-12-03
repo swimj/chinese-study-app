@@ -9,16 +9,18 @@ import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback } fr
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
+import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
 import type { TeachRequest } from './teaching.ts';
 import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
 import { instructionsFor, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
-  trigger: 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'refresh' | 'admit';
+  trigger: 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'refresh' | 'wordVariant' | 'admit';
   captureFollowUp?: { text: string; question: string; previousReply?: string };
   wordIntake?: WordRequest;
   teach?: TeachRequest;
   refresh?: RefreshRequest;
+  wordVariant?: WordVariantRequest;
   reveal?: RevealCard;
   notice?: NoticeRequest;
   /** Admission: whether something the learner asked about should also be taught. */
@@ -66,6 +68,7 @@ export type TutorResult = {
   notice?: Notice | null;
   beats?: RawBeat[] | null;
   refresh?: RefreshPair | null;
+  wordVariant?: WordVariantExample | null;
   admission?: { decisions: AdmissionDecision[] } | null;
 };
 

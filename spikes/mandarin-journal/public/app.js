@@ -632,6 +632,8 @@ function attemptContent(attempt, card, result, next, skipItems = []) {
       box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
     box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
       practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
+    if (result.correct === true && skipItems.length)
+      box.append(node('p', 'One more correct answer closes this word.', 'small'));
   }
   appendPracticeSkips(box, card, skipItems);
   if (!attempt) {
