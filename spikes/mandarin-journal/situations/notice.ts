@@ -50,9 +50,20 @@ const schema = z.object({
     intended: z
       .array(z.object({ form: z.string(), outcome: z.enum(['natural', 'flawed', 'avoided']) }))
       .describe('One entry per intended form, in the order given. Empty when none were intended.'),
+    confusions: z
+      .array(z.object({
+        form: z.string().describe('The intended expression, matching a need or an entry marked flawed in uses or intended.'),
+        confusedForm: z.string().describe('The wrong Mandarin expression the learner actually wrote in its place.'),
+        evidence: z.string().describe('A short verbatim excerpt from one learner line that shows the substitution.'),
+      }))
+      .describe('Directly observed substitutions in the learner\'s own language. Empty if none can be attributed.'),
   }),
 });
-export type Notice = z.infer<typeof schema>['notice'];
+type ModelNotice = z.infer<typeof schema>['notice'];
+export type Notice = Omit<ModelNotice, 'confusions'> & {
+  /** Older notices have no target-specific attribution. */
+  confusions?: ModelNotice['confusions'];
+};
 
 const han = /\p{Script=Han}/u;
 
@@ -68,11 +79,13 @@ uses: expressions in the learner's text worth tracking at this level, cited as a
 
 needs: places where the text shows the learner reaching for something they did not have. Strong evidence: English or pinyin inserted into Mandarin (我老是 get distracted needs 分心 or 走神), an explicit "how do I say", a roundabout description of something with a common name, or an error a specific expression would fix (等着鸟来喂 when they mean the bird comes to eat: 来吃). Give the reusable expression a natural speaker would reach for in this situation, cited in its dictionary form rather than as a whole sentence: for "the meeting got dragged out", 拖 or 拖了很久, not 会开得太久了. Quote the exact learner words in evidence. Do not record a need merely because a fancier or more idiomatic option exists when the learner's wording is natural, and do not diagnose a general deficit from one line. A single use or miss establishes no mastery or deficit; you are recording an observation, not a verdict. English questions to the tutor about a meaning or usage are needs for the expression asked about.
 
-intended: for an exercise answer with intended forms, say for each whether the answer used it naturally, used it with a flaw, or avoided it. Avoided means the answer communicated without that form; that is not an error. For the exercise, an answer like 我只是看了一眼 for a prompt about merely glancing uses 只是 naturally even if the reference answer differs.
+intended: for an exercise answer with intended forms, say for each whether the answer used it naturally, used it with a flaw, or avoided it. Mark a clear attempt with a wrong character or expression as flawed. Avoided means the answer communicated without attempting that form; that is not an error. For the exercise, an answer like 我只是看了一眼 for a prompt about merely glancing uses 只是 naturally even if the reference answer differs.
 
 tutorSaid, when present, is what the tutor already told the learner about this text. The learner hears one tutor, so stay consistent with it: if the tutor accepted a phrasing, do not record it as flawed, and expressions the tutor offered are not additional needs; a need still comes only from the learner's own words, as when they asked how to say something. If you are confident the tutor was wrong, keep your own judgment and begin that entry's note with "Disagrees with tutor:" and the reason.
 
 For kind reflect, tutorSaid holds the tutor's reflection on that stretch: an overview and takeaways quoting the learner. The learner has just read them. Record flaws and needs only where those takeaways addressed them, so practice follows what the learner was shown; leave other problems for the tutor to raise another time. Uses may come from any line.
+
+confusions: record which Mandarin expression the learner used in place of a specific expression when the context supports that reading. Set form to the intended expression already recorded as a need or marked flawed in uses or intended, and confusedForm to the exact wrong expression the learner wrote. Quote just enough of that one learner line in evidence to identify the slip. If the learner wrote 技术员修理了损坏的数据 and the reflection addressed that usage, the need is 修复 and the substitution is 修理, with 修理了损坏的数据 as evidence. A different line such as 他修理了自行车 is a natural use of 修理 and supplies no evidence of a substitution. In an open exercise answer, the prompt and intended forms can help you see what the learner was trying to say. A natural alternative or a mere omission of the expected expression supplies no evidence of a substitution. An expression quoted in a question, offered by the tutor, or used for a different idea supplies no evidence either. If the intended form or the specific substitution is unclear, leave the confusion out and still record any independently supported use or need.
 
 communicated: whether the Mandarin got the intended meaning across: clear, partial or unclear. null when the text contains no Mandarin.
 
@@ -97,11 +110,26 @@ Return empty lists when there is nothing worth recording. Most casual lines yiel
     if (n.intended.length !== request.intended.length || n.intended.some((x, i) => x.form !== request.intended[i]))
       throw new Error('Report each intended form once, in order');
     if (!han.test(request.text) && n.communicated !== null) throw new Error('No Mandarin to judge communication');
+    const uses = n.uses.map((u) => ({ ...u, form: u.form.trim() }));
+    const needs = n.needs.map((x) => ({ ...x, form: x.form.trim(), evidence: x.evidence.trim() }));
+    const affectedForms = new Set([
+      ...uses.filter((use) => use.quality === 'flawed').map((use) => use.form),
+      ...needs.map((need) => need.form),
+      ...n.intended.filter((entry) => entry.outcome === 'flawed').map((entry) => entry.form),
+    ]);
+    // Discard unsupported attributions without dropping the learner's other evidence.
+    const confusions = (n.confusions ?? [])
+      .map(({ form, confusedForm, evidence }) => ({ form: form.trim(), confusedForm: confusedForm.trim(), evidence: evidence.trim() }))
+      .filter(({ form, confusedForm, evidence }) =>
+        affectedForms.has(form) && confusedForm !== form && confusedForm.length <= 40 && han.test(confusedForm) &&
+        !/[\r\n]/.test(evidence) && request.text.includes(evidence) && evidence.includes(confusedForm),
+      );
     return {
       communicated: n.communicated,
-      uses: n.uses.map((u) => ({ ...u, form: u.form.trim() })),
-      needs: n.needs.map((x) => ({ ...x, form: x.form.trim(), evidence: x.evidence.trim() })),
+      uses,
+      needs,
       intended: n.intended,
+      confusions,
     };
   },
 };

@@ -62,6 +62,7 @@ import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
   eventById, hasRecord, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord,
 } from './record.ts';
+import { choiceForms, contrastsFrom, writtenForm, type Contrasts } from './contrast.ts';
 import { rank, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
 import {
   AHEAD, extend, finishCard, freshAllowed, MAX_ATTEMPTS, MAX_FAILURES, needsCard, newSession, noteFailure, RECALL_GAP, resume, stale,
@@ -241,6 +242,7 @@ type QueuedCard = Omit<Card, 'kind'> & {
 /** admitted: forms admitted as targets to teach, with the reason (admission.ts). */
 type PracticeInputs = {
   target: (form: string) => Target | undefined;
+  retiredChoice: (card: QueuedCard) => boolean;
   priority: () => Ranked[]; admitted: () => Map<string, string>;
   lookupOutcomes: () => LookupOutcome[];
   reminderDays: (zone: string) => Map<string, string>;
@@ -328,7 +330,7 @@ export const engine: Backend = live
 
 type ReadingFor = (form: string) => string | undefined;
 
-function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>, readingFor?: (form: string, targeted: boolean) => string | undefined) {
+function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>, retiredChoice: PracticeInputs['retiredChoice'], readingFor?: (form: string, targeted: boolean) => string | undefined) {
   const now = new Date();
   function answerReading(card: QueuedCard, answered: boolean) {
     if (card.kind === 'lesson' || card.kind === 'open') return;
@@ -390,7 +392,7 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
     notice: s.notice,
     practice: {
       mode: p.mode,
-      canReviewMisses: missedExercises(s, skippedForms).length > 0,
+      canReviewMisses: missedExercises(s, skippedForms, retiredChoice).length > 0,
       skipItems: current ? skippableWork(p, current).map(({ form, attemptId }) => ({ form, attemptId })) : [],
       card: current
         ? {
@@ -598,7 +600,7 @@ function practiceSources(s: State): string[] {
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 /** taughtWith: the sentences a settling word was taught with, so its recall can move to a fresh situation. */
 type PracticeSource = {
-  source: string; purpose: Exclude<Purpose, 'remind'>; target?: TargetInfo; readingSense?: ReadingSense; contrast?: boolean; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
+  source: string; purpose: Exclude<Purpose, 'remind'>; target?: TargetInfo; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
 } | { source: string; purpose: 'remind'; reminder: Reminder; stage?: never };
 const describeTarget = (t: TargetInfo) =>
   'Target: ' + t.form + (t.pinyin ? ' (' + t.pinyin + ')' : '') + (t.gloss ? ' · ' + t.gloss : '');
@@ -643,6 +645,7 @@ function prioritySources(s: State, ranked: Ranked[], allowed = 1, due = Infinity
       readingSense: r.readingSense,
       purpose: r.purpose,
       contrast: r.contrast,
+      openForms: r.contrasts?.filter(c => c.state === 'open').map(c => c.confusedForm),
       refresh: r.refresh,
       ...(r.stage ? { stage: r.stage, taughtWith: r.taughtWith } : {}),
       // A settling word's card needs no reasons: they name the journal's schedule.
@@ -951,6 +954,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const forms = formsFor(pick.purpose, pick.contrast);
   const ctx = context(s, 'practice', purposeMessage(pick.purpose, forms), mode, pick.source);
   ctx.exerciseForms = forms;
+  if (forms.includes('choice') && target && pick.openForms?.length)
+    ctx.choiceContrast = { target: target.form, confusedForms: pick.openForms };
   if (savedWord?.word) ctx.practiceWord = { title: savedWord.title, ...savedWord.word };
   else if (target?.gloss)
     ctx.practiceWord = { title: target.form, pinyin: target.pinyin ?? '', meaning: target.gloss, example: '', translation: '' };
@@ -1049,19 +1054,38 @@ async function generateNow(s: State, backend: Backend, inputs: PracticeInputs, n
     }
   applyGenerated(s, pick, outcome, now, inputs.skippedForms());
 }
-/** Graded cards whose latest attempt was wrong or revealed and unflagged. */
-function missedExercises(s: State, skippedForms: Set<string>): QueuedCard[] {
-  const latest = new Map(s.attempts.map((a) => [a.card.retryOf ?? a.card.id, a]));
-  return [...latest.values()].reverse().filter(a => a.result.correct === false && !a.flagged && !matchesForms(a.card, skippedForms)).map(a => a.card);
+/** A saved deck or historical miss can outlive its comparison. Evaluate these
+ * cards against the same replay as fresh generation, including unranked targets. */
+function retiredChoices(history: () => Contrasts) {
+  let contrasts: Contrasts | undefined;
+  return (card: QueuedCard) => {
+    if (card.kind !== 'choice' || (card.targets?.length ?? 0) > 1) return false;
+    const form = exerciseForm(card);
+    const others = choiceForms(form, card.answer, card.choices);
+    if (!others.length) return false;
+    contrasts ??= history();
+    let pairs = contrasts.get(form);
+    if (!pairs && !card.targets?.length) {
+      const matches = [...contrasts].filter(([target]) => writtenForm(target) === writtenForm(form));
+      if (matches.length === 1) pairs = matches[0][1];
+    }
+    return !!pairs?.some(pair => pair.state === 'retired' && others.includes(pair.confusedForm));
+  };
 }
-function missedCards(s: State, budget: number, skippedForms: Set<string>): QueuedCard[] {
-  const missed = missedExercises(s, skippedForms);
+
+/** Graded cards whose latest attempt was wrong or revealed and unflagged. */
+function missedExercises(s: State, skippedForms: Set<string>, retiredChoice: PracticeInputs['retiredChoice']): QueuedCard[] {
+  const latest = new Map(s.attempts.map((a) => [a.card.retryOf ?? a.card.id, a]));
+  return [...latest.values()].reverse().filter(a => a.result.correct === false && !a.flagged && !matchesForms(a.card, skippedForms) && !retiredChoice(a.card)).map(a => a.card);
+}
+function missedCards(s: State, budget: number, inputs: PracticeInputs): QueuedCard[] {
+  const missed = missedExercises(s, inputs.skippedForms(), inputs.retiredChoice);
   let total = 0;
   return missed.filter((c, i) => (total += cardSeconds(c)) <= budget || i === 0);
 }
-function useStarterCards(s: State, session: Session, now: Date, skippedForms: Set<string>) {
+function useStarterCards(s: State, session: Session, now: Date, inputs: PracticeInputs) {
   const seen = new Map(s.attempts.map((attempt, i) => [attempt.card.id, i]));
-  s.practice.cards = catalogue.filter(c => !matchesForms(c, skippedForms))
+  s.practice.cards = catalogue.filter(c => !matchesForms(c, inputs.skippedForms()) && !inputs.retiredChoice(c))
     .sort((a, b) => (seen.get(a.id) ?? -1) - (seen.get(b.id) ?? -1)).slice(0, 3);
   session.stopped = 'exhausted';
   session.shownAt = now.toISOString();
@@ -1085,7 +1109,7 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
       else extend(session, now);
       if (!generates) {
         // Another round over what is still missed.
-        p.cards = missedCards(s, session.budget - session.spent, outbox.skippedForms());
+        p.cards = missedCards(s, session.budget - session.spent, outbox);
         p.index = 0;
         p.result = null;
       } else if (p.index >= p.cards.length) await generateNow(s, backend, outbox, now);
@@ -1101,6 +1125,7 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
   // A lesson returned from another session keeps its reviewed reading sense only
   // while the ledger still supports it. A flag can arrive between sessions.
   if (mode === 'Daily mix') s.pending = s.pending.filter(card => {
+    if (outbox.retiredChoice(card)) return false;
     const sense = card.readingSense;
     return card.kind !== 'lesson' || !sense || outbox.lookupOutcomes().some(({ encounter, decision }) =>
       decision.admit && encounter.form === card.answer && encounter.acceptedSenseId === sense.acceptedSenseId &&
@@ -1109,7 +1134,7 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
   const fresh = newSession(now);
   if (mode === 'Daily mix' && outbox.hasLookupCandidates()) fresh.lookupReviewPending = true;
   s.practice = { started: true, mode, cards: [], index: 0, result: null, session: fresh };
-  if (!generates) s.practice.cards = missedCards(s, fresh.budget, outbox.skippedForms());
+  if (!generates) s.practice.cards = missedCards(s, fresh.budget, outbox);
   else {
     // A word taught last time whose recall the learner left before is first in line:
     // its recall card if one was prepared, or a new one in this action.
@@ -1127,7 +1152,7 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
       if (pick) {
         // The pending review could admit a homograph of the proposed reminder.
         if (!fresh.lookupReviewPending || pick.purpose !== 'remind') await generateNow(s, backend, outbox, now, pick);
-      } else if (!fresh.lookupReviewPending) useStarterCards(s, fresh, now, outbox.skippedForms());
+      } else if (!fresh.lookupReviewPending) useStarterCards(s, fresh, now, outbox);
     }
   }
   fresh.shownAt = s.practice.cards.length ? now.toISOString() : null;
@@ -1391,6 +1416,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
     id: attempt.id, at, kind: 'answer', surface: 'practice', ref: c.id, text: attempt.answer,
     context: {
       kind: c.kind, prompt: c.prompt, reference: c.answer, explanation: c.explanation,
+      ...(c.kind === 'choice' && { choices: c.choices }),
       ...(c.accepted?.length ? { accepted: c.accepted } : {}),
       correct: attempt.result.correct,
       ...(attempt.result.outcome === 'revealed' ? { outcome: 'revealed' } : !attempt.pendingFeedback && { tutorSaid: attempt.result.feedback }),
@@ -1520,21 +1546,67 @@ function variantCount(p: Practice, form: string) {
   return (p.wordLapses ?? []).filter(l => l.form === form).reduce((n, l) => n + l.variants.length, 0);
 }
 
-/** Keep the reservation ID and provenance. A late generation can affect only a later presentation. */
-function presentWordRetry(s: State, formerlyShown?: string) {
+/** Discard unseen ordinary choices. A reserved retry still owes its practice. */
+function discardRetiredChoices(p: Practice, retiredChoice: PracticeInputs['retiredChoice']) {
+  const kept = p.cards.slice(0, p.index);
+  const owed = pendingWork(kept);
+  let discarded = false;
+  for (const card of p.cards.slice(p.index)) {
+    const work = owed.find(w => closesWork(w, card));
+    if (!work && retiredChoice(card)) {
+      discarded = true;
+      continue;
+    }
+    // The scheduler can replace a reservation after removing one of its spacers.
+    if (discarded && work?.reservation && kept.length - kept.indexOf(work.opener) - 1 < RECALL_GAP) continue;
+    kept.push(card);
+  }
+  if (discarded) p.cards = kept;
+  return discarded;
+}
+
+function recallOfRetiredChoice(s: State, card: QueuedCard, inputs: PracticeInputs) {
+  const target = exerciseForm(card);
+  const answer = card.choices.find(option => writtenForm(option) === writtenForm(target));
+  if (!answer) throw new Error('A retired choice needs its target among the options');
+  const cloze = card.prompt.replace(/[_＿]{2,}/gu, '____');
+  if (card.answer === answer && cloze.split('____').length === 2 && !cloze.includes(answer))
+    return { ...card, kind: 'recall' as const, prompt: cloze, choices: [] };
+  const prior = s.attempts.findLast(a => a.card.kind === 'recall' && !a.flagged && a.card.answer === answer)?.card;
+  if (prior) return { ...prior, kind: 'recall' as const };
+  // Some historical cards asked for the other member. Keep the owed target
+  // as the answer even when its original sentence cued the competing form.
+  const other = card.choices.find(option => option !== answer);
+  if (!other) throw new Error('A retired choice needs a competing form');
+  const gloss = inputs.target(target)?.gloss;
+  const prompt = gloss && !gloss.includes(answer) ? gloss : `Which expression did you practise distinguishing from ${other}?`;
+  return { ...card, kind: 'recall' as const, prompt, answer, choices: [], accepted: [],
+    explanation: gloss ? answer + ' · ' + gloss : answer };
+}
+
+/** Select a new presentation without changing a card already in front of the learner. */
+function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs: PracticeInputs) {
   const p = s.practice;
+  const next = currentCard(p);
+  if (!next || p.result || next.id === formerlyShown) return;
+  if (discardRetiredChoices(p, inputs.retiredChoice)) {
+    scheduleReserved(p);
+    if (p.session) p.session.shownAt = currentCard(p) ? p.session.shownAt ?? new Date().toISOString() : null;
+  }
+
   const card = currentCard(p);
-  if (!p.wordLapses?.length || p.result || !card || (card.kind !== 'choice' && card.kind !== 'recall') ||
-      card.id === formerlyShown || !card.retryOf) return;
+  if (!card || (card.kind !== 'choice' && card.kind !== 'recall') || !card.retryOf) return;
   const [work] = skippableWork(p, card);
+  if (work?.reservation !== 'retry') return;
   const lapse = lapseFor(p, work);
-  // A correction, lesson or refresh with its own prepared cue takes its scheduled turn.
-  if (!lapse || work.reservation !== 'retry') return;
+  const original = lapse ? originalWordCard(s, lapse) : { ...card, kind: card.kind };
+  const retired = original.kind === 'choice' && inputs.retiredChoice(original);
+  if (!lapse && !retired) return;
+  const fallback = retired ? recallOfRetiredChoice(s, original, inputs) : original;
   const served = p.cards.slice(0, p.index).map(c => c.prompt);
-  const original = originalWordCard(s, lapse);
-  const { kind, prompt, answer, choices, explanation, accepted } = rotatingExercise(lapse, original, served);
+  const { kind, prompt, answer, choices, explanation, accepted } = lapse ? rotatingExercise(lapse, fallback, served) : fallback;
   const shown: QueuedCard = { ...card, kind, prompt, answer, choices, explanation, accepted,
-    wordVariant: prompt !== original.prompt ? true : undefined,
+    wordVariant: prompt !== fallback.prompt ? true : undefined,
     retryOf: original.retryOf ?? original.id, reinforcedForms: workForms(work) };
   p.cards[p.index] = shown;
   work.opener.retry = shown;
@@ -2316,9 +2388,27 @@ function currentLookupOutcomes(db: DatabaseSync, readEvidence?: () => LookupEnco
   return path && reviews.length ? lookupOutcomes(readEvidence ? readEvidence() : lookupEncounters(path), reviews) : [];
 }
 
-/** The current priority ranking over a journal database, on the learner's days. */
-export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db), outcomes = currentLookupOutcomes(db)) {
-  const byId = new Map(recordEvents(db).map((e) => [e.id, e]));
+/** Older choice events omitted the options, but the journal kept the card as
+ * answered. Recover only that attempt's options, without writing to the record. */
+function priorityEvents(db: DatabaseSync) {
+  const byId = new Map(recordEvents(db).map(e => [e.id, e]));
+  const missing = new Map([...byId].filter(([, e]) => e.context.kind === 'choice' &&
+    e.kind === 'answer' && e.targets.length <= 1 && e.context.choices === undefined && e.at));
+  if (missing.size) {
+    const rows = db.prepare(`SELECT a.value ->> '$.id' AS id, a.value ->> '$.card.id' AS cardId,
+      a.value ->> '$.card.answer' AS answer, a.value -> '$.card.choices' AS choices
+      FROM journal, json_each(body, '$.attempts') a WHERE journal.id=1 AND a.value ->> '$.card.kind'='choice'`).all();
+    for (const row of rows) {
+      const event = missing.get(String(row.id));
+      if (event && event.ref === row.cardId && event.context.reference === row.answer && typeof row.choices === 'string')
+        event.context.choices = JSON.parse(row.choices);
+    }
+  }
+  return byId;
+}
+
+export function practicePriorities(db: DatabaseSync, now = new Date(), zone = zoneOf(db), outcomes = currentLookupOutcomes(db)) {
+  const byId = priorityEvents(db);
   const judgmentList = recordJudgments(db);
   const targetList = recordTargets(db);
   const legacy = legacySaves(db, targetList);
@@ -2337,19 +2427,28 @@ export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db)
       (event.kind === 'ask' || event.kind === 'annotation') &&
       (event.text.includes(signal.form) || String(event.context.respondingTo ?? '').includes(signal.form)));
   });
-  const ranked = rank(targetList, signals, now, zone, allowed);
-  for (const row of ranked) {
-    if (row.purpose === 'teach' && !intakeGrants.has(row.target.form)) {
-      const grant = outcomes.find(({ decision }) => decision.admit && decision.form === row.target.form);
-      if (grant) {
-        const { acceptedSenseId, sentence, pinyin, gloss } = grant.encounter;
-        row.readingSense = { acceptedSenseId, sentence, pinyin, gloss,
-          ...('source' in grant.encounter && { source: grant.encounter.source }) };
+  const contrasts = contrastsFrom(signals, zone, [...byId.values()]);
+  function ranked() {
+    const ranked = rank(targetList, signals, now, zone, allowed, contrasts);
+    for (const row of ranked) {
+      if (row.purpose === 'teach' && !intakeGrants.has(row.target.form)) {
+        const grant = outcomes.find(({ decision }) => decision.admit && decision.form === row.target.form);
+        if (grant) {
+          const { acceptedSenseId, sentence, pinyin, gloss } = grant.encounter;
+          row.readingSense = { acceptedSenseId, sentence, pinyin, gloss,
+            ...('source' in grant.encounter && { source: grant.encounter.source }) };
+        }
       }
+      if (row.readingSense) row.target = { ...row.target, pinyin: row.readingSense.pinyin, gloss: row.readingSense.gloss };
     }
-    if (row.readingSense) row.target = { ...row.target, pinyin: row.readingSense.pinyin, gloss: row.readingSense.gloss };
+    return ranked;
   }
-  return ranked;
+  return { ranked, contrasts };
+}
+
+/** The current priority ranking over a journal database, on the learner's days. */
+export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db), outcomes = currentLookupOutcomes(db)) {
+  return practicePriorities(db, now, zone, outcomes).ranked();
 }
 /** Forms admitted as targets to teach, derived from the record. */
 export function admittedOf(db: DatabaseSync, pending: JudgmentRecord[] = [], outcomes = currentLookupOutcomes(db)) {
@@ -2375,7 +2474,8 @@ export function readJournal(path: string) {
     if (!row) throw new Error('No journal in ' + path);
     const s = upgrade(String(row.body));
     const skipped = hasRecord(db) ? skippedPracticeForms(db, new Date(), learnerZone(s.settings)) : new Set<string>();
-    return { view: publicState(s, engine.mode, skipped), mediaDecisions: s.mediaDecisions, mediaJobs: s.mediaJobs };
+    const retired = retiredChoices(() => hasRecord(db) ? practicePriorities(db).contrasts : new Map());
+    return { view: publicState(s, engine.mode, skipped, retired), mediaDecisions: s.mediaDecisions, mediaJobs: s.mediaJobs };
   } finally {
     db.close();
   }
@@ -2396,10 +2496,13 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     let skipped: Set<string> | undefined;
     const outcomes = () => snapshot ??= currentLookupOutcomes(db, readEvidence);
     const skippedForms = () => skipped ??= skippedPracticeForms(db, new Date(), zoneOf(db));
+    let ranking: ReturnType<typeof practicePriorities> | undefined;
+    const priorities = () => ranking ??= practicePriorities(db, new Date(), zoneOf(db), outcomes());
     return {
       target: form => targetByForm(db, form),
-      priority: () => priorityOf(db, new Date(), zoneOf(db), outcomes()).filter(row => !skippedForms().has(normalized(row.target.form))),
+      priority: () => priorities().ranked().filter(row => !skippedForms().has(normalized(row.target.form))),
       skippedForms,
+      retiredChoice: retiredChoices(() => priorities().contrasts),
       admitted: () => admittedOf(db, [], outcomes()),
       lookupOutcomes: outcomes,
       reminderDays: zone => reminderDays(db, zone),
@@ -2437,7 +2540,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   function view(s: State) {
     const catalog = practiceReadings?.();
     const readings = new Map<string, string | undefined>();
-    return publicState(s, backend.mode, skippedPracticeForms(db, new Date(), learnerZone(s.settings)), (form, targeted) => {
+    const inputs = practiceInputs();
+    return publicState(s, backend.mode, inputs.skippedForms(), inputs.retiredChoice, (form, targeted) => {
       if (targeted) {
         const target = targetReading.get(form)?.pinyin;
         if (typeof target === 'string' && target.trim()) return target.trim();
@@ -2484,7 +2588,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return { id: randomUUID(), eventId, at: new Date().toISOString(), source: admissionSource(backend.mode), body };
   }
   const judgeFrom = meta(db, 'judge_from')!;
-  const noticeSource = backend.mode === 'live' ? 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol') + '/notice-v1' : 'demo:notice-v1';
+  const noticeModel = 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol');
+  const noticeSources: [string, ...string[]] = backend.mode === 'live'
+    ? [noticeModel + '/notice-v2', noticeModel + '/notice-v1']
+    : ['demo:notice-v2', 'demo:notice-v1'];
   let tail: Promise<unknown> = Promise.resolve();
   function enqueue<T>(operation: () => T | Promise<T>): Promise<T> {
     const result = tail.then(operation);
@@ -2685,7 +2792,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   async function prepareNotices() {
     while (!closed) {
       if (backend.mode === 'live' && judgedToday(db, zoneOf(db)) >= NOTICE_DAILY_LIMIT) return;
-      const event = nextUnjudged(db, noticeSource, judgeFrom);
+      const event = nextUnjudged(db, noticeSources, judgeFrom);
       if (!event) return;
       await background('Language notice', event.id, async () => {
         const { s } = read();
@@ -2716,7 +2823,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           db.exec('BEGIN IMMEDIATE');
           try {
             const at = new Date().toISOString();
-            addJudgment(db, { id: randomUUID(), eventId: event.id, at, source: noticeSource, body });
+            addJudgment(db, { id: randomUUID(), eventId: event.id, at, source: noticeSources[0], body });
             const notice = body as Partial<SituationOutput<'notice'>>;
             // Needs and flawed uses become targets; a natural use only counts toward one that exists.
             for (const need of notice.needs ?? [])
@@ -2814,10 +2921,13 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
                 (!wrappingUp(latest.practice) || closingLesson || !pick)) {
               const prior = latest.practice.cards.length;
               const shown = currentCard(latest.practice)?.id;
-              const skipped = skippedPracticeForms(db, new Date(), learnerZone(latest.settings));
-              if (!pick && !prior && !session.attempts) useStarterCards(latest, latest.practice.session, new Date(), skipped);
-              else applyGenerated(latest, pick, outcome, new Date(), skipped);
-              presentWordRetry(latest, shown);
+              const currentInputs = practiceInputs();
+              if (!pick && !prior && !session.attempts) useStarterCards(latest, latest.practice.session, new Date(), currentInputs);
+              else {
+                const retired = outcome && !('failed' in outcome) && currentInputs.retiredChoice(outcome);
+                applyGenerated(latest, pick, retired ? null : outcome, new Date(), currentInputs.skippedForms());
+              }
+              presentPracticeCard(latest, shown, currentInputs);
               activityOutcome(latest.practice.cards.length > prior ? 'Applied' : outcome && 'failed' in outcome ? 'Failed' : 'No card');
               db.prepare('UPDATE journal SET body=?,revision=revision+1 WHERE id=1').run(JSON.stringify(latest));
             } else activityOutcome('Discarded');
@@ -3088,16 +3198,17 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       admitted: () => admittedOf(db, outbox.judgments, inputs.lookupOutcomes()),
     };
     const imported = await mutate(s, a, backend, reviewImport, outbox, onChatText);
-    presentWordRetry(s, formerlyShown);
     db.exec('BEGIN IMMEDIATE');
     try {
       queueMedia(s, before);
+      // Flagging may both change contrast history and cancel the retry in front.
+      record(outbox);
+      presentPracticeCard(s, formerlyShown, outbox);
       write(s, revision);
       db.prepare('INSERT INTO receipts VALUES (?,?)').run(a.id, hash);
       if (a.type === 'importReading' && imported) {
         db.prepare('INSERT INTO reading_import_receipts VALUES (?,?)').run(a.id, imported.documentId);
       }
-      record(outbox);
       if (activity) {
         if (a.type === 'practice' && s.practice.session?.lookupReviewPending) activity.link('Reading admission', s.practice.session.id);
         if (a.type === 'answer' && s.attempts.at(-1)?.pendingFeedback) activity.link('Practice miss feedback', a.id);
@@ -3184,7 +3295,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       const { s } = read();
       return (
         feedbackCalls.size > 0 || feedbackRecovery.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() || needsCard(s.practice) ||
-        (!!nextUnjudged(db, noticeSource, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
+        (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
         s.wordIntakes.some((item) => item.status === 'pending') ||
         (s.mediaJobs.some((job) => job.status === 'pending') && ranToday(s) < DAILY_LIMIT && s.settings.pictures !== 'off')
       );
