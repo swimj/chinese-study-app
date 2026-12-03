@@ -2,6 +2,7 @@
 import { existsSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { answerEvidenceReport } from './answer-evidence-report.ts';
 import { dictionaryReport } from './reader-catalog-report.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
@@ -14,7 +15,7 @@ const [command, ...args] = process.argv.slice(2);
 const force = args.includes('--force');
 
 async function main() {
-  if (command === 'lookups' || command === 'dictionary') {
+  if (command === 'lookups' || command === 'dictionary' || command === 'answer-evidence') {
     const profile = process.env.JOURNAL_PROFILE || 'fixture';
     const paths: Record<string,string> = { fixture: fixturePath(checkout), copy: copyPath(checkout), live: livePath() };
     const db = process.env.JOURNAL_DB || paths[profile];
@@ -27,6 +28,8 @@ async function main() {
       } finally {
         release.close();
       }
+    } else if (command === 'answer-evidence') {
+      console.log(answerEvidenceReport(db));
     } else for (const row of readerLedger(db).rows()) console.log(JSON.stringify(row));
     return;
   }
@@ -56,7 +59,7 @@ Live copy        ${copyPath(checkout)}${existsSync(copyPath(checkout)) ? '' : ' 
     console.log('Rebuilt ' + fixturePath(checkout));
     return;
   }
-  throw new Error('Usage: journal-cli.ts where | lookups | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
+  throw new Error('Usage: journal-cli.ts where | lookups | answer-evidence | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
 }
 main().catch((err) => {
   console.error(err.message);

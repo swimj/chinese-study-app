@@ -64,7 +64,7 @@ export type Situation<Schema extends z.ZodObject, Output> = {
   validate(result: TutorResult, input: TurnContext): Output;
 };
 
-type StructuredField = 'action' | 'wordDecision' | 'capture' | 'reflection' | 'observation' | 'landed' | 'callback' | 'media' | 'notice' | 'beats' | 'refresh' | 'admission';
+type StructuredField = Exclude<keyof TutorResult, 'reply'>;
 const unexpected: Record<StructuredField, string> = {
   capture: 'Only Home capture can choose a route',
   action: 'This tutor turn cannot change the journal',
@@ -73,6 +73,8 @@ const unexpected: Record<StructuredField, string> = {
   observation: 'Only exercise feedback can include an observation',
   landed: 'Only exercise feedback can judge whether an answer landed',
   callback: 'Only exercise feedback can reserve a correction callback',
+  valid_alternative: 'Only exercise feedback can identify a valid alternative',
+  ambiguous_cue: 'Only exercise feedback can identify an ambiguous cue',
   media: 'Only media consideration can judge a picture',
   notice: 'Only a notice can record what the learner\'s language shows',
   beats: 'Only teaching can return beats',

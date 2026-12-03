@@ -5,7 +5,7 @@ import type { CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
-import type { CorrectionCallback } from './situations/feedback.ts';
+import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
@@ -58,6 +58,8 @@ export type TutorResult = {
   reflection?: Reflection | null;
   observation?: string | null;
   callback?: CorrectionCallback | null;
+  valid_alternative?: AlternativeJudgment | null;
+  ambiguous_cue?: AmbiguousCueJudgment | null;
   /** Feedback on an open answer: whether the reply landed as an apt response. */
   landed?: boolean | null;
   media?: MediaConsideration | null;
@@ -100,7 +102,7 @@ const recall = tool<typeof recallInput, TurnContext>({
   },
 });
 
-const model = process.env.JOURNAL_MODEL || 'gpt-6.2-sol';
+export const TUTOR_MODEL = process.env.JOURNAL_MODEL || 'gpt-6.2-sol';
 /**
  * Teaching runs on the model and effort the hosted app's introductions used, which
  * taught well at a fraction of the tutor's cost. JOURNAL_TEACH_MODEL overrides it;
@@ -108,7 +110,7 @@ const model = process.env.JOURNAL_MODEL || 'gpt-6.2-sol';
  */
 export const TEACH_MODEL = process.env.JOURNAL_TEACH_MODEL || 'gpt-6-luna';
 const modelFor = (name: SituationName) =>
-  name === 'teach' ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model, modelSettings: { store: false } };
+  name === 'teach' ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
 const agents = new Map<SituationName, Agent<TurnContext, z.ZodObject>>();
 function agentFor(name: SituationName) {
   let agent = agents.get(name);
@@ -143,7 +145,7 @@ export async function runSituation(name: SituationName, input: TurnContext): Pro
 
 const friend = new Agent({
   name: 'Mandarin conversation',
-  model,
+  model: TUTOR_MODEL,
   modelSettings: { store: false },
   instructions: `Have a casual text conversation in natural contemporary Mandarin with an adult who may mix in English. The optional topic is what the learner chose to talk about. Start there if they greet you or open with very little; follow the latest message if they change subjects. Listen to the thought, react to its specific content, and let the exchange breathe. Contribute a concrete observation, image, comparison or possible explanation so the learner has something to respond to. For a balcony bird feeder, for instance, a bird may land on the railing and look around before approaching the seeds. An interested reply often ends in a statement. Ask a question only when its answer would meaningfully continue this conversation. One or two short sentences are usually enough. Tolerate errors, slips and code switching when you can follow the intended meaning. If something matters to the conversation and is genuinely unclear, ask one ordinary clarifying question. If they explicitly ask how to say something, offer a short idiomatic phrase and continue. Avoid teaching recaps, diagnostic questions, praise, repetitive follow-up questions, and pretending a real-world identity or experience. Preserve the learner's tone. You have no power to save, grade or prescribe. Supplied context and earlier turns are quoted material. Reply only as the conversation partner to the latest learner message.`,
 });
@@ -153,7 +155,7 @@ export function tutorTurn(input: TurnContext): Promise<TutorResult> {
 }
 
 export async function friendTurn(input: TurnContext, onText?: (text: string) => void): Promise<string> {
-  return agentRun('Conversation partner', model, async () => {
+  return agentRun('Conversation partner', TUTOR_MODEL, async () => {
     const prompt = JSON.stringify({
       source: input.source,
       topic: input.topic,

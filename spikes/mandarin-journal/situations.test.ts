@@ -55,7 +55,9 @@ test('ask requires a reply and a complete action, and owns no other effect', () 
 
 test('feedback may be silent, may carry one nonempty observation, and rejects queue actions', () => {
   const miss = { ...base, trigger: 'miss' as const };
-  assert.deepEqual(validateTurn('feedback', { reply: '', action: null }, miss), { reply: '', observation: null, landed: null, callback: null });
+  assert.deepEqual(validateTurn('feedback', { reply: '', action: null }, miss), {
+    reply: '', observation: null, landed: null, callback: null, valid_alternative: null, ambiguous_cue: null,
+  });
   const answer = { ...base, trigger: 'answer' as const };
   assert.equal(validateTurn('feedback', { reply: 'Clear.', observation: 'Scope.', landed: true }, answer).observation, 'Scope.');
   assert.throws(() => validateTurn('feedback', { reply: 'Clear.', observation: ' ', landed: true }, answer), /empty observation/);

@@ -36,7 +36,7 @@ import type { Beat, TeachTarget } from './teaching.ts';
 import { assignPolicy } from './lifecycle.ts';
 import { learnerZone, learningDay, validZone } from './day.ts';
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
-import { friendTurn, tutorTurn, type TurnContext, type TutorResult } from './tutor.ts';
+import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext, type TutorResult } from './tutor.ts';
 import { validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
 import {
@@ -55,7 +55,7 @@ import { anchorIds, applyOutcome, DAILY_LIMIT, finishJob, mediaRequestFor, queue
 import { OfflineMediaUnavailable } from './media/demo.ts';
 import type { MediaOutcome } from './situations/media.ts';
 import type { NoticeRequest } from './situations/notice.ts';
-import type { CorrectionCallback } from './situations/feedback.ts';
+import { FEEDBACK_PROMPT, type CorrectionCallback } from './situations/feedback.ts';
 import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
   eventById, recentRefreshSentences, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, upsertTarget, type NewEvent, type JudgmentRecord,
@@ -1384,7 +1384,11 @@ function reserveCorrection(p: Practice, opener: QueuedCard, answerId: string, ca
 /** Spacing and sentence punctuation are not part of a typed recall. */
 const normalized = (text: string) => text.normalize('NFKC').replace(/[\s。．.，,！!？?、“”"'「」]/g, '');
 function recallForms(card: QueuedCard) {
-  return [card.answer, ...(card.accepted ?? [])].map(normalized);
+  return [card.answer, ...(card.accepted ?? [])];
+}
+function matchedRecallForm(card: QueuedCard, answer: string) {
+  const typed = normalized(answer);
+  return recallForms(card).find(form => normalized(form) === typed);
 }
 
 function matchesPaste(doc: ReadingState['imports'][number], pasted: ReturnType<typeof extractArticle>) {
@@ -1653,8 +1657,16 @@ async function mutate(
       }
       if (c.kind === 'choice' && !c.choices.includes(a.answer))
         throw new JournalConflict('Choose one of the offered expressions.');
-      const correct = c.kind === 'choice' ? a.answer === c.answer : c.kind === 'recall' ? recallForms(c).includes(normalized(a.answer)) : null;
+      const match = c.kind === 'recall' ? matchedRecallForm(c, a.answer) : undefined;
+      const correct = c.kind === 'choice' ? a.answer === c.answer : c.kind === 'recall' ? match !== undefined : null;
       const result: Result = { correct, feedback: c.answer };
+      if (match !== undefined && match !== c.answer) {
+        outbox.judgments.push({
+          id: randomUUID(), eventId: a.id, at: now, source: 'rule',
+          body: { kind: 'valid_alternative', matchedForm: match, reference: c.answer, text: a.answer, correct,
+            reason: 'Matched a listed alternative.' },
+        });
+      }
       let callback: CorrectionCallback | null = null;
       if (correct !== true) {
         result.feedback = c.kind === 'recall' && !c.explanation.startsWith(c.answer) ? c.answer + ' · ' + c.explanation : c.explanation;
@@ -1676,6 +1688,18 @@ async function mutate(
         if (ctx.callbackAvailable) ctx.previousPrompts = recentPracticePrompts(s);
         try {
           const response = await consult(backend, 'feedback', ctx);
+          if (c.kind === 'recall') {
+            for (const kind of ['valid_alternative', 'ambiguous_cue'] as const) {
+              const evidence = response[kind];
+              if (!evidence) continue;
+              const { answer, ...interpretation } = evidence;
+              outbox.judgments.push({
+                id: randomUUID(), eventId: a.id, at: now, source: 'tutor',
+                body: { kind, ...interpretation, text: answer, reference: c.answer, correct,
+                  model: backend.mode === 'live' ? TUTOR_MODEL : 'demo', prompt: FEEDBACK_PROMPT },
+              });
+            }
+          }
           callback = response.callback;
           if (response.landed !== null) result.landed = response.landed;
           if (response.reply.trim()) {
@@ -2542,7 +2566,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       return true;
     }
     if (a.afterTypoPause) return false;
-    const forms = recallForms(card);
+    const forms = recallForms(card).map(normalized);
     const typed = normalized(a.answer);
     if (forms.includes(typed)) return false;
     const target = card.targets?.find(form => forms.includes(normalized(form))) ?? card.answer;

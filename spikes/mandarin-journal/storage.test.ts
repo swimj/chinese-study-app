@@ -6,6 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { buildFixture } from './fixture.ts';
 import { readerLedger } from './reader-ledger.ts';
+import { eventById, judgments } from './record.ts';
 import { openJournal } from './journal.ts';
 import { copyDatabase, resolveStorage, snapshot } from './storage.ts';
 
@@ -102,6 +103,35 @@ test('the fixture is a realistic week that opens like any journal', async () => 
     assert.deepEqual(state.saved.filter(w => w.kind === 'Word').map(w => w.title).sort(), ['分心', '报备', '透透气', '鸟食', '屠龙之技'].sort());
     assert.ok(state.annotationThreads.some((t: { anchor: { surface: string } }) => t.anchor.surface === 'read'));
     assert.ok(state.practice.card, 'practice is underway');
+    const db = new DatabaseSync(path, { readOnly: true });
+    try {
+      const rows = judgments(db);
+      const listed = state.attempts.find(a => a.answer === '分工');
+      assert.ok(listed?.result.correct);
+      assert.equal(rows.filter(j => j.eventId === listed.id && j.source === 'rule').length, 1);
+      const evidence = rows.filter(j => j.source === 'tutor');
+      assert.equal(evidence.length, 2);
+      for (const [kind, answer, reference] of [
+        ['valid_alternative', '毫无关系', '毫不相关'],
+        ['ambiguous_cue', '让我感觉', '让人觉得'],
+      ]) {
+        const attempt = state.attempts.find(a => a.answer === answer);
+        assert.ok(attempt);
+        assert.equal(attempt.result.correct, false);
+        const event = eventById(db, attempt.id);
+        assert.equal(event?.ref, attempt.card.id);
+        assert.equal(event?.context.prompt, attempt.card.prompt);
+        const row = evidence.find(j => j.eventId === attempt.id)?.body as Record<string, unknown>;
+        assert.ok(row);
+        assert.deepEqual([row.kind, row.text, row.reference, row.correct, row.model, row.prompt],
+          [kind, answer, reference, false, 'demo', 'feedback-v1']);
+        assert.ok(row.reason);
+        if (kind === 'ambiguous_cue') {
+          assert.match(String(row.learnerReading), /steps into the scene/);
+          assert.match(String(row.intendedReading), /anyone who enters/);
+        }
+      }
+    } finally { db.close(); }
     const ledger = readerLedger(path);
     const lookups = [...ledger.rows()];
     assert.deepEqual(lookups.map(row => row.result.answer?.span).sort(),

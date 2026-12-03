@@ -72,6 +72,20 @@ export async function buildFixture(path: string) {
   const j = openJournal(path, offline);
   const act = (a: Record<string, unknown>) => j.act({ id: randomUUID(), ...a } as Parameters<Journal['act']>[0]);
   try {
+    // An earlier session includes a listed alternative and two tutor-interpreted misses.
+    const recalls = [['责任分配', '分工'], ['毫不相关', '毫无关系'], ['让人觉得', '让我感觉']] as const;
+    for (const [form] of recalls)
+      await act({ type: 'tutor', message: 'Can you queue some practice for ' + form + '?', surface: 'home', source: '' });
+    await act({ type: 'practice', mode: 'Daily mix' });
+    for (const [, answer] of recalls) {
+      const card = j.get().practice.card;
+      if (card?.kind !== 'recall') throw new Error('Expected a queued fixture recall for ' + answer);
+      await act({ type: 'answer', cardId: card.id, answer });
+      await act({ type: 'next', cardId: card.id });
+    }
+    // Put this mix away so the week below opens its own session on the queued 只 exercise.
+    await act({ type: 'practice', mode: 'Past mistakes' });
+
     for (const message of ['我最近在阳台上放了一些鸟食。', '每天早上我都等着鸟来喂，但是它们很小心。', '我只在早上等，因为下午太热了。', '昨天来了两只麻雀，我很开心！'])
       await act({ type: 'chat', message, source: '', threadId: 'first' });
     await act({ type: 'reflect', source: '', threadId: 'first' });

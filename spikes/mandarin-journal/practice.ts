@@ -101,12 +101,33 @@ function open(prompt: string, answer: string, explanation: string): Exercise {
 function choice(prompt: string, choices: string[], answer: string, explanation: string): Exercise {
   return { kind: 'choice', prompt, choices, answer, explanation, accepted: [] };
 }
-function recall(prompt: string, answer: string, explanation: string): Exercise {
-  return { kind: 'recall', prompt, choices: [], answer, explanation, accepted: [] };
+function recall(prompt: string, answer: string, explanation: string, accepted: string[] = []): Exercise {
+  return { kind: 'recall', prompt, choices: [], answer, explanation, accepted };
 }
 
 type Series = { match: RegExp; title: string; introduction: string; exercises: Exercise[] };
+const unrelatedReports = recall(
+  '两份报告____。 The two reports have nothing to do with each other.',
+  '毫不相关', '毫不相关 describes two things with no connection at all.',
+);
+const emptyStation = recall(
+  'You step inside an empty station after dark. “The empty station makes you feel a little uneasy.” 这座空荡荡的车站____有点不安。',
+  '让人觉得', '让人觉得 describes the feeling the station gives people in general.',
+);
 const series: Series[] = [
+  {
+    match: /责任分配/, title: 'Sharing responsibilities', introduction: 'Describe how the team divides up its work.',
+    exercises: [recall('How responsibilities are divided among team members.', '责任分配',
+      '责任分配 describes who takes responsibility for each part of a job.', ['分工'])],
+  },
+  {
+    match: /毫不相关/, title: 'Describing a connection', introduction: 'Try describing how two reports relate.',
+    exercises: [unrelatedReports],
+  },
+  {
+    match: /让人觉得/, title: 'Describing an impression', introduction: 'Try describing the impression a place gives.',
+    exercises: [emptyStation],
+  },
   {
     match: only,
     title: 'Saying what “only” applies to',
@@ -383,12 +404,11 @@ function practice(input: TurnContext): TutorResult {
     for (const item of candidates) {
       const exercise = item.exercises.find((candidate) => allowed(candidate.kind) && !input.previousPrompts?.includes(candidate.prompt));
       if (!exercise) continue;
-      const { kind, prompt, choices, answer, explanation } = exercise;
       return response(item.introduction, {
         kind: 'practice',
         title: item.title,
         detail: item.introduction,
-        exercise: { kind, prompt, choices: [...choices], answer, explanation, accepted: [] },
+        exercise: { ...exercise, choices: [...exercise.choices], accepted: [...exercise.accepted] },
       });
     }
   }
@@ -585,7 +605,22 @@ function demoTurn(input: TurnContext): TutorResult {
       if (!input.reveal) throw new Error('A reveal needs its practice card');
       return { reply: demoReveal(input.reveal) };
     case 'miss': {
-      const { expected }: { expected: string } = JSON.parse(input.source);
+      const { kind, prompt, expected }: { kind: string; prompt: string; expected: string } = JSON.parse(input.source);
+      if (kind === 'recall' && prompt === unrelatedReports.prompt && expected === unrelatedReports.answer && text === '毫无关系') {
+        const reason = '两份报告毫无关系 naturally says that the two reports have no connection at all.';
+        return { reply: reason, valid_alternative: { answer: input.message, reason } };
+      }
+      if (kind === 'recall' && prompt === emptyStation.prompt && expected === emptyStation.answer && text === '让我感觉') {
+        return {
+          reply: '让我感觉 gives your own reaction as you enter the station. 让人觉得 describes the impression it gives people in general.',
+          ambiguous_cue: {
+            answer: input.message,
+            learnerReading: 'The learner steps into the scene and describes how the station makes them feel.',
+            intendedReading: 'The card describes the effect of the empty station on anyone who enters.',
+            reason: '“You step inside” puts the reader in the scene, while “makes you feel” also allows a general reading of “you”.',
+          },
+        };
+      }
       const catalogueId = catalogue.find(card => card.answer === expected)?.id;
       if (expected === '修复')
         return response(text === '修理'

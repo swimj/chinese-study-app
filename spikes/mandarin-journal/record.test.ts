@@ -16,7 +16,7 @@ import { createLookupService } from './reader-lookup-service.ts';
 import { events, judgments, targets, type RecordedEvent, type Target } from './record.ts';
 import { notice } from './situations/notice.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
-import type { TurnContext } from './tutor.ts';
+import type { TurnContext, TutorResult } from './tutor.ts';
 
 const demo = {
   mode: 'demo' as const,
@@ -345,38 +345,48 @@ test('new words wait behind a daily limit and behind open work, and a taught wor
   assert.equal(settled.length, 0, 'two clean days after teaching retire it');
 });
 
-test('a typed recall records the submitted text, reference answer and all accepted alternatives', async () => {
-  const box = sandbox();
-  const accepted = ['自行車', '单车'];
-  const j = openJournal(box.path, {
-    ...demo,
-    tutor: async (ctx) => ctx.trigger === 'ask' ? {
-      reply: 'Queued.',
-      action: {
-        kind: 'practice', title: 'Bicycle', detail: 'Recall the word for bicycle.',
-        exercise: { kind: 'recall', prompt: 'Bicycle.', answer: '自行车', accepted, choices: [], explanation: '自行车 means bicycle.' },
+for (const [typed, matchedAlternative] of [['单 车。', '单车'], ['自 行车。', null]] as const) {
+  test('typed recall records the grade and first matching form for ' + typed, async t => {
+    const box = sandbox();
+    const accepted = ['自行车！', '自行車', '单车', '单 车'];
+    const calls: string[] = [];
+    const j = openJournal(box.path, {
+      ...demo,
+      tutor: async ctx => {
+        calls.push(ctx.trigger);
+        if (ctx.trigger !== 'ask') return demoTutor(ctx);
+        return {
+          reply: 'Queued.',
+          action: {
+            kind: 'practice', title: 'Bicycle', detail: 'Recall the word for bicycle.',
+            exercise: { kind: 'recall', prompt: 'Bicycle.', answer: '自行车', accepted, choices: [], explanation: '自行车 means bicycle.' },
+          },
+        };
       },
-    } : demoTutor(ctx),
-  });
-  try {
+    });
+    t.after(() => { j.close(); box.done(); });
     await j.act({ id: randomUUID(), type: 'tutor', message: 'Queue practice for bicycle.', surface: 'home', source: '' });
     const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-    const id = randomUUID();
-    const typed = '单 车。';
-    const state = await j.act({ id, type: 'answer', cardId: practice.card!.id, answer: typed });
+    const action = { id: randomUUID(), type: 'answer' as const, cardId: practice.card!.id, answer: typed };
+    const state = await j.act(action);
+    await j.act(action);
     assert.deepEqual(state.practice.result, { correct: true, feedback: '自行车' });
-    const event = read(box.path, events).find((e) => e.id === id)!;
+    assert.ok(!calls.includes('answer') && !calls.includes('miss'), 'no tutor feedback for a correct recall');
+    const event = read(box.path, events).find(e => e.id === action.id)!;
+    assert.equal(event.ref, action.cardId);
     assert.equal(event.context.correct, true);
     assert.equal(event.text, typed);
     assert.equal(event.context.reference, '自行车');
     assert.deepEqual(event.context.accepted, accepted);
-  } finally {
-    j.close();
-    box.done();
-  }
-});
+    const evidence = read(box.path, judgments).filter(j => j.eventId === action.id && j.source === 'rule');
+    assert.deepEqual(evidence.map(j => j.body), matchedAlternative === null ? [] : [{
+      kind: 'valid_alternative', matchedForm: matchedAlternative, reference: '自行车', text: typed, correct: true,
+      reason: 'Matched a listed alternative.',
+    }]);
+  });
+}
 
-async function startTypoCheck(t: TestContext) {
+async function startTypoCheck(t: TestContext, missFeedback?: TutorResult) {
   const box = sandbox();
   const assets = join(dirname(box.path), 'assets');
   writeReleaseFixture(assets);
@@ -391,6 +401,7 @@ async function startTypoCheck(t: TestContext) {
     contextEnabled: true, async context() { calls.push('reader'); throw new Error('Unexpected reader lookup'); } });
   const j = openJournal(box.path, { ...demo, async tutor(ctx) {
     calls.push(ctx.trigger);
+    if (ctx.trigger === 'miss' && missFeedback) return missFeedback;
     return demoTutor(ctx);
   } }, activity, reader.recallLexicon);
   t.after(() => { j.close(); db.close(); release.close(); box.done(); });
@@ -400,6 +411,31 @@ async function startTypoCheck(t: TestContext) {
   await settle(j);
   return { j, practice, db, calls };
 }
+
+test('a tutor-endorsed miss retains its feedback, priority signal and place in missed exercises', async t => {
+  const reply = '榔头 also names a hammer.';
+  const { j, practice, db, calls } = await startTypoCheck(t, {
+    reply, valid_alternative: { answer: '榔头', reason: reply },
+    ambiguous_cue: { answer: '锤子', learnerReading: 'A tool.', intendedReading: 'A tool.', reason: 'Different wording.' },
+  });
+  const typed = { type: 'answer' as const, id: randomUUID(), cardId: practice.card!.id, answer: '榔头' };
+  assert.ok((await j.act(typed)).recallPaused, '榔头 is absent from the test lexicon');
+  const action = { ...typed, id: randomUUID(), afterTypoPause: true } as const;
+  const state = await j.act(action);
+  assert.equal(state.practice.result?.correct, false);
+  assert.ok(state.practice.result.feedback.endsWith(reply));
+  await j.act(action);
+  assert.equal(calls.filter(trigger => trigger === 'miss').length, 1);
+  const rows = judgments(db).filter(row => row.eventId === action.id);
+  assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
+    kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: false,
+    model: 'demo', prompt: 'feedback-v1',
+  }]);
+  const byId = new Map(events(db).map(event => [event.id, event]));
+  assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'missed', 'recall']]);
+  const retry = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
+  assert.equal(retry.practice.card?.id, action.cardId);
+});
 
 for (const scenario of [
   { first: '垂', pause: true, final: '垂', correct: false },
