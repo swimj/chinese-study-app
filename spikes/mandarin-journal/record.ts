@@ -226,6 +226,11 @@ export function targets(db: DatabaseSync): Target[] {
   return db.prepare('SELECT * FROM targets ORDER BY id').all().map(targetFrom);
 }
 
+export function targetByForm(db: DatabaseSync, form: string): Target | undefined {
+  const row = db.prepare('SELECT * FROM targets WHERE form=?').get(form);
+  return row && targetFrom(row);
+}
+
 /**
  * Adds a target, or fills in what an existing one with the same form lacks.
  * Identity is the exact form for now; the agent will own merging later.

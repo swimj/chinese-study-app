@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { TeachTarget } from '../teaching.ts';
 import { cardExplanation, rejectOtherEffects, type Situation } from './core.ts';
-import { normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
+import { changesRecordedReading, givesReading, normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type RefreshRequest = TeachTarget & { previousPrompts: string[]; taughtWith: string[] };
 
@@ -27,8 +27,6 @@ In recall.prompt, move to a different occasion: what would someone need to say t
 
 The saved form is already the answer. In accepted list other written forms of this same expression that fit this cue, such as a Traditional spelling. Use an empty list when there are none. ${cardExplanation} Read the cue without looking at the explanation and make sure it evokes this use.`;
 
-const compactReading = (text: string) => text.normalize('NFC').toLowerCase().replace(/[\s’'-]/gu, '');
-
 /** The note carries the encounter-specific reading, including on stored refresh cards. */
 export function refreshNote(form: string, note: string) {
   const text = note.trim();
@@ -36,17 +34,6 @@ export function refreshNote(form: string, note: string) {
   const reading = text.slice(form.length).match(/^\s*[（(]([\p{Script=Latin}\p{M}\d\s’'-]+)[）)](\s*[,，:：·—–-]?\s*\S.*)$/u);
   if (reading && /\p{Script=Latin}/u.test(reading[1]) && /[a-z]/iu.test(reading[2]))
     return { pinyin: reading[1].trim(), note: form + reading[2] };
-}
-
-function givesReading(prompt: string, reading: string, form: string) {
-  const compact = compactReading(reading);
-  const spellings = [compact];
-  // Toneless compound pinyin also gives the answer away. Short syllables like ān can be ordinary English words.
-  if ([...form].length > 1) spellings.push(compact.normalize('NFD').replace(/\p{M}/gu, ''));
-  return spellings.some(spelling => {
-    const spaced = [...spelling].join("[\\s’'-]*");
-    return new RegExp('(?<!\\p{L})' + spaced + '(?!\\p{L})', 'iu').test(prompt.normalize('NFC'));
-  });
 }
 
 function usesForm(sentence: string, form: string) {
@@ -86,8 +73,7 @@ export const refresh: Situation<typeof schema, { refresh: RefreshPair }> = {
     const reading = refreshNote(form, note);
     if (note.length > 240 || /[\r\n]/u.test(note.trim()) || !reading)
       throw new Error('A refresh needs a brief note beginning with the expression, its reading and meaning');
-    // When the journal supplies one tone-marked reading it identifies the intended use (e.g. háng vs xíng).
-    if (target.pinyin && /\p{M}/u.test(target.pinyin.normalize('NFD')) && /^[\p{Script=Latin}\p{M}\s’'-]+$/u.test(target.pinyin) && compactReading(target.pinyin) !== compactReading(reading.pinyin))
+    if (changesRecordedReading(target.pinyin, reading.pinyin))
       throw new Error('A refresh must preserve the saved reading');
     const cueError = recallCueError(form, recall);
     if (cueError) throw new Error(cueError);
