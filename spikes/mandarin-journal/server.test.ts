@@ -223,7 +223,7 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
       if (ctx.message === 'Already queued?' || ctx.message === 'Why there?')
         return { reply: 'Yes.', action: null };
       const prompt =
-        ctx.trigger === 'practice' ? 'Describe another scene ' + ++generated : 'Where did you wait?';
+        ctx.trigger === 'practice' ? '另一个朋友也在找你。你在哪儿等？ ' + ++generated : 'Where did you wait?';
       return {
         reply: 'Ready.',
         action: {
@@ -232,6 +232,7 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
           detail: 'Practice scope.',
           exercise: {
             kind: 'open',
+            format: 'question',
             prompt,
             accepted: [], choices: [],
             answer: '只在门外等。',
@@ -257,12 +258,17 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
     const finish = await j.act({ id: randomUUID(), type: 'answer', cardId, answer: '我只在咖啡店外面等。' });
     const attempt = finish.attempts.at(-1)!;
     assert.equal(finish.practice.result?.feedback, '只放在地点前，很清楚。');
+    assert.equal(start.practice.card?.format, 'question');
+    assert.equal(attempt.card.format, 'question');
+    assert.equal(attempt.result.correct, null);
+    assert.equal(attempt.result.landed, true);
+    assert.equal(JSON.parse(inputs.find(ctx => ctx.trigger === 'answer')!.source).format, 'question');
     assert.equal(finish.tutor.at(-1)?.reference?.id, attempt.id);
     assert.equal(finish.tutor.filter((t) => t.text === attempt.result.feedback).length, 0);
     await ask('Why there?', attempt.id);
     assert.match(inputs.at(-1)!.source, /只放在地点前，很清楚/);
     const continued = await j.act({ id: randomUUID(), type: 'next', cardId });
-    assert.match(continued.practice.card!.prompt, /another scene 1/);
+    assert.match(continued.practice.card!.prompt, /你在哪儿等？ 1/);
     assert.ok(inputs.find((ctx) => ctx.trigger === 'practice')?.previousPrompts?.includes('Where did you wait?'));
     // Changing mode keeps unattempted generated cards.
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
@@ -392,6 +398,7 @@ test('existing journals promote their original conversation and link prior feedb
     assert.deepEqual(j.get().attempts, before.attempts);
     // The answered card's feedback stays on its attempt; the sessionless deck itself is put away.
     assert.equal(j.get().attempts[0].result.feedback, result.feedback);
+    assert.equal(j.get().attempts[0].card.format, undefined);
     assert.equal(j.get().practice.card, null);
     assert.equal(j.get().practice.result, null);
   } finally {
@@ -773,6 +780,7 @@ test('a tutor’s practice rationale stays with its card and never returns as le
           detail: rationale,
           exercise: {
             kind: 'open' as const,
+            format: 'express' as const,
             prompt: 'Say you are just waiting ' + ++generated,
             accepted: [], choices: [],
             answer: '我只是在等。',

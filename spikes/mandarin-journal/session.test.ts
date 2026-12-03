@@ -1378,7 +1378,7 @@ test('a second corrected reply can skip the original callback through an accepte
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
     if (ctx.trigger === 'ask') return { reply: 'Queued.', action: {
       kind: 'practice', title: 'An invitation', detail: 'Invite someone to eat.',
-      exercise: { kind: 'open', prompt: ctx.message, accepted: [], choices: [], answer: '快过来吃吧。', explanation: 'Invite a guest to the table.' },
+      exercise: { kind: 'open', format: 'express', prompt: ctx.message, accepted: [], choices: [], answer: '快过来吃吧。', explanation: 'Invite a guest to the table.' },
     } };
     if (ctx.trigger === 'answer') {
       const first = ctx.message === '快过来喂！';
@@ -1406,6 +1406,10 @@ test('a second corrected reply can skip the original callback through an accepte
     assert.equal(other.kind, 'open');
     const alsoCorrected = await j.act({ type: 'answer', id: second, cardId: other.id, answer: '快過來餵！' });
     assert.match(alsoCorrected.practice.result!.feedback, /過來吃/);
+    const answer = events(db).find(event => event.id === second)!.context;
+    assert.equal(answer.format, 'express');
+    assert.equal(answer.landed, false);
+    assert.equal(answer.correct, null);
     assert.deepEqual(alsoCorrected.practice.skipItems, [item], 'both results refer to the same open expression');
     assert.deepEqual(events(db).filter(e => e.kind === 'callback').map(e => e.ref), [first]);
     await j.act({ type: 'skipForToday', id: randomUUID(), cardId: other.id, ...item });
@@ -1781,7 +1785,7 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
       throw new Error('lesson recall unavailable');
     }
     return { reply: '', action: { kind: 'practice', title: 'Small talk', detail: 'Respond to a friend.',
-      exercise: { kind: 'open', prompt: '朋友：“下课以后想做什么？” ' + ++material,
+      exercise: { kind: 'open', format: 'question', prompt: '朋友：“下课以后想做什么？” ' + ++material,
         choices: [], accepted: [], answer: '出去走走。', explanation: 'Tell your friend your plans.' } } };
   } });
   const db = new DatabaseSync(box.path, { readOnly: true });

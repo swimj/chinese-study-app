@@ -1,6 +1,7 @@
 import { Agent, tool, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-activity.ts';
 import { z } from 'zod';
+import type { OpenFormat } from './situations/core.ts';
 import type { CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
@@ -49,6 +50,8 @@ export interface TurnContext {
   /** Practice generation: the exercise forms this card may take, chosen by its purpose. */
   choiceContrast?: { target: string; confusedForms: string[] };
   exerciseForms?: ('choice' | 'open' | 'recall')[];
+  /** Format requested by the side-by-side comparison. In sessions the tutor chooses. */
+  requestedOpenFormat?: OpenFormat;
   readingContext?: string;
   recentReadings?: string[];
 }

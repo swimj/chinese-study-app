@@ -917,8 +917,9 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
   const reminder = card.kind === 'reminder';
   if (reminder) body.append(reminderContent(card, 'p'));
   else {
-    const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation' };
-    body.append(node('p', formName[card.kind], 'small card-type'), practiceText(card, 'prompt', 'p', card.prompt, 'prompt'));
+    const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation',
+      question: 'Answer a question', express: 'Express a thought', revise: 'Revise a line' };
+    body.append(node('p', formName[card.format ?? card.kind], 'small card-type'), practiceText(card, 'prompt', 'p', card.prompt, 'prompt'));
   }
   if (result) {
     body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel), skipItems));

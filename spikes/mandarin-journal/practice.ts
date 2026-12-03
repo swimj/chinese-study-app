@@ -5,6 +5,7 @@ import { demoRefresh } from './demo-refresh.ts';
 import { demoAdmission } from './situations/admit.ts';
 import { demoMedia } from './media/demo.ts';
 import { demoNotice } from './situations/notice.ts';
+import type { OpenFormat } from './situations/core.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import type { Beat, BeatPart, TeachTarget } from './teaching.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -12,6 +13,8 @@ import type { TurnContext, TutorResult } from './tutor.ts';
 export type Card = {
   id: string;
   kind: 'choice' | 'open' | 'recall';
+  /** Present on newly issued open cards. Older journal cards may have no recorded format. */
+  format?: OpenFormat;
   prompt: string;
   choices: string[];
   answer: string;
@@ -22,7 +25,7 @@ export type Card = {
   source: string;
 };
 
-export const catalogue: Card[] = [
+export const catalogue = [
   {
     id: 'restore-data',
     kind: 'choice',
@@ -57,8 +60,9 @@ export const catalogue: Card[] = [
   {
     id: 'drift-away',
     kind: 'open',
+    format: 'express',
     source: 'Free production · Losing your train of thought',
-    prompt: '朋友：“你不是说今晚要整理照片吗？整理完了吗？”',
+    prompt: 'Tell a friend why the photos are still a mess. You sat down to sort them and got caught up watching videos.',
     choices: [],
     answer: '我本来想整理照片，结果看起视频来了。',
     explanation:
@@ -87,7 +91,7 @@ export const catalogue: Card[] = [
     explanation:
       'The interruption draws the reader’s attention away. 分心 describes the shift in attention regardless of whether you get up or stay seated.',
   },
-];
+] satisfies Card[];
 
 const distraction = /分心|干别的去了|做着做着|distract|sidetrack|drift(?:ed|ing)? (?:off|away)/i;
 const freshAir = /透透气|透气|fresh air|breather/i;
@@ -101,8 +105,8 @@ function response(reply: string, action: TutorResult['action'] = null): TutorRes
 }
 
 type Exercise = NonNullable<NonNullable<TutorResult['action']>['exercise']>;
-function open(prompt: string, answer: string, explanation: string): Exercise {
-  return { kind: 'open', prompt, answer, explanation, choices: [], accepted: [] };
+function open(format: OpenFormat, prompt: string, answer: string, explanation: string): Exercise {
+  return { kind: 'open', format, prompt, answer, explanation, choices: [], accepted: [] };
 }
 function choice(prompt: string, choices: string[], answer: string, explanation: string): Exercise {
   return { kind: 'choice', prompt, choices, answer, explanation, accepted: [] };
@@ -125,6 +129,60 @@ const emptyStation = recall(
   '让人觉得', '让人觉得 describes the feeling the station gives people in general.',
 );
 const series: Series[] = [
+  {
+    match: /窗台上搁着半杯茶/,
+    title: 'Signs of life at the kiosk', introduction: 'Picture the shuttered kiosk on the morning its window opens.',
+    exercises: [
+      open('question',
+        '关了三年的报刊亭今天开着窗，里面有人敲敲打打，窗台上还有半杯茶。哪一点最让你觉得有人回来了？为什么？',
+        '我觉得是那半杯茶，好像刚才还有人坐在那儿喝茶呢。',
+        'Pick a detail and say what it suggests to you.'),
+      open('express',
+        'Tell a neighbor why you think someone has been back inside the old kiosk. You found its window open with half a cup of tea on the sill.',
+        '报刊亭里好像有人来过，窗户开着，窗台上还有人没喝完的茶。',
+        'Give the neighbor a reason for your hunch.'),
+      open('revise',
+        'The old kiosk window is open again. Make “喂！你在里面干什么？” sound like friendly curiosity.',
+        '您好，听见里面有动静，我有点好奇，您这是在忙什么呢？',
+        'A greeting or an explanation of why you stopped can make the question feel friendly.'),
+    ],
+  },
+  {
+    match: /没带伞就拿一把/,
+    title: 'Borrowing an umbrella', introduction: 'Help a neighbor use the umbrellas outside the kiosk.',
+    exercises: [
+      open('revise',
+        'The sign on an umbrella bucket reads “借走的伞必须归还。” Make it sound welcoming to someone caught in the rain.',
+        '忘带伞了？拿一把吧，下次路过再还就好。',
+        'Invite people to borrow an umbrella and let them know how to return it.'),
+      open('question',
+        '亭子外有一桶旧伞，路过的人可以借。要是你在桶上留张纸条，你想让借伞的人知道什么？',
+        '下雨就拿一把，等天晴了，路过的时候放回来就行。',
+        'Decide what would help a passerby feel comfortable borrowing one.'),
+      open('express',
+        'A neighbor sees the umbrella bucket at the kiosk. Let her know she can take one now and bring it back when it’s convenient.',
+        '这桶里的伞都能借，你先拿一把用吧，哪天顺路再放回来。',
+        'An invitation and a relaxed return time help her understand the arrangement.'),
+    ],
+  },
+  {
+    match: /门口却没人急着走/,
+    title: 'One more song', introduction: 'The concert is over and people are still singing by the door.',
+    exercises: [
+      open('express',
+        'Your friend is ready to leave the concert. Tell them you’d like to stay and sing with the people outside a little longer.',
+        '等会儿再走吧，我还想跟大家一起唱一会儿。',
+        'Let your friend know what is keeping you there.'),
+      open('question',
+        '演唱会结束了，门口的人还在一起哼歌。你会留下来跟着唱，还是先走？为什么？',
+        '我想再待一会儿，跟不认识的人一起唱歌，感觉挺特别的。',
+        'Explain what would make you stay or leave.'),
+      open('revise',
+        'People outside the concert have started humming. Make “接着唱，别停！” sound like an invitation to sing together.',
+        '要不要再一起唱一段？我还没唱够呢。',
+        'Inviting people to join you leaves them room to decide.'),
+    ],
+  },
   {
     match: /责任分配/, title: 'Sharing responsibilities', introduction: 'Describe how the team divides up its work.',
     exercises: [recall('How responsibilities are divided among team members.', '责任分配',
@@ -153,13 +211,13 @@ const series: Series[] = [
         '只是',
         '只是在这儿等人 presents waiting as the whole activity.',
       ),
-      open(
-        '朋友：“你每天都去公园看鸟吗？”',
-        '没有，我只在星期天去。',
-        'Say when you actually go. 只 in front of 在星期天 is one way to limit the days.',
+      open('question',
+        '朋友：“你一般什么时候去公园看鸟？为什么挑那个时候？”',
+        '我一般星期天早上去，那时候人少。',
+        'Giving a time and a reason helps your friend picture the visit.',
       ),
-      open(
-        '朋友：“你刚才拍到那只鸟了吗？给我看看！”',
+      open('express',
+        'A friend asks to see your bird photo. Tell them you caught a glimpse of the bird but missed the shot.',
         '没拍，我只是看了一眼。',
         'A brief look is all you did. 只是 is one way to make that contrast explicit.',
       ),
@@ -169,13 +227,13 @@ const series: Series[] = [
         '只',
         'In 只挂了一个, 只 limits the number of feeders to one.',
       ),
-      open(
-        '邻居：“你把鸟食盒拿下来了？以后不喂鸟了吗？”',
-        '不是，我只是把它洗一洗，等会儿还挂回去。',
+      open('express',
+        'Reassure your neighbor that the bird feeder will be back up as soon as you’ve washed it.',
+        '我拿下来洗一洗，等会儿就挂回去。',
         'An apt reply sets the neighbor straight about what you are doing.',
       ),
-      open(
-        '朋友：“你认识这么多鸟啊？那只是什么鸟？”',
+      open('question',
+        '朋友：“阳台上来的鸟里，你能认出哪几种？”',
         '我只认得麻雀，别的都叫不出名字。',
         'Be honest about how much you know. 只认得麻雀 is one way to put the limit.',
       ),
@@ -187,10 +245,10 @@ const series: Series[] = [
     title: 'Who feeds and who eats?',
     introduction: 'Try describing who is waiting, who brings the food, and who eats it.',
     exercises: [
-      open(
-        '朋友（视频通话）：“你一直盯着阳台干什么呢？”',
+      open('question',
+        '朋友：“你一直盯着阳台，是在等什么鸟？它们来了会干什么？”',
         '我在等麻雀过来吃鸟食。',
-        'Say what you are waiting for. In 等麻雀过来吃, the sparrows come and eat.',
+        'You can name the birds you hope to see and describe what brings them to the balcony.',
       ),
       choice(
         '爷爷已经把小米撒在阳台上了。他退到屋里，等着麻雀＿＿。',
@@ -198,8 +256,8 @@ const series: Series[] = [
         '过来吃',
         'The millet is ready. 过来吃 says the sparrows come over to eat it.',
       ),
-      open(
-        '朋友：“你手里拿着一袋小米干嘛？”',
+      open('express',
+        'Your neighbor spots the bag of millet. Tell them you’re putting some out for the birds on the balcony.',
         '我想拿这些小米喂鸟。',
         'The person does the feeding in 我喂鸟. In 鸟吃小米 the birds do the eating.',
       ),
@@ -209,15 +267,15 @@ const series: Series[] = [
         '喂',
         'The adult brings insects and feeds the chicks. The verb describes what the adult does.',
       ),
-      open(
-        '小侄子：“阳台上这些瓜子是给我们吃的吗？”',
-        '不是，这些是我放在外面给鸟吃的。',
-        '给鸟吃 makes the birds the intended eaters. 拿来喂鸟 also expresses the purpose.',
+      open('revise',
+        'Your little nephew reaches for the birds’ seeds. Make “别吃！那是鸟食！” sound gentler.',
+        '这些是给小鸟留的，我去给你拿点别的，好吗？',
+        'Explaining who the seeds are for or offering a different snack can soften the refusal.',
       ),
-      open(
-        '朋友：“今天早上看到鸟妈妈喂小鸟了吗？”',
-        '没看到喂，我只看到雏鸟在等妈妈回来喂它们。',
-        'In 等妈妈回来喂它们, the mother is the one who brings the food and feeds the chicks.',
+      open('question',
+        '朋友：“今天早上，雏鸟在等妈妈的时候是什么样子的？”',
+        '它们都伸着脖子，嘴张得大大的。',
+        'You can describe what you saw or heard while the chicks waited.',
       ),
       recall('Birdseed: the food you put out for birds.', '鸟食', '鸟食 (niǎoshí) is food for birds.'),
     ],
@@ -228,7 +286,7 @@ const series: Series[] = [
     introduction: 'Try describing the moment your attention moved to something else.',
     exercises: [
       { ...catalogue[3]!, accepted: [] },
-      open(
+      open('question',
         '朋友：“你不是说做个简单的午饭吗？怎么一个小时了还没好？”',
         '我本来想查个菜谱，结果看起餐馆点评来了。',
         'An apt reply owns up to what drew you away. 本来想…结果… is one way to tell it.',
@@ -248,8 +306,8 @@ const series: Series[] = [
     introduction: 'Think about why someone would step outside partway through an evening.',
     exercises: [
       { ...catalogue[1]!, accepted: [] },
-      open(
-        '朋友：“菜还没上完呢，你去哪儿？”',
+      open('express',
+        'Let your dinner companions know you’re stepping outside for some air and will be right back.',
         '我出去透透气，马上回来。',
         'Say where you are going and that you will be back. 透透气 is one everyday way to give the reason.',
       ),
@@ -273,10 +331,10 @@ const series: Series[] = [
         '散场',
         '散场 marks the end, when people start to leave.',
       ),
-      open(
-        '朋友：“演唱会结束我几点去接你？”',
-        '你等散场以后再来接我吧。',
-        'Any reply that settles the pickup works; 散场以后 is when the audience starts to leave.',
+      open('question',
+        '朋友：“散场的时候门口都是人，我们在哪儿碰头方便？”',
+        '咱们在马路对面那家便利店门口碰头吧。',
+        'Suggest any meeting spot the two of you could find in the crowd.',
       ),
       recall('Of a show or film: let out, as the audience disperses.', '散场', '散场 (sànchǎng): the show ends and people head out.'),
     ],
@@ -287,7 +345,7 @@ const series: Series[] = [
     introduction: '修复 is a useful verb when something damaged can be restored.',
     exercises: [
       { ...catalogue[0]!, accepted: [] },
-      open(
+      open('question',
         '朋友：“这部老电影的画面怎么这么清楚？不是说胶片坏了吗？”',
         '电影资料馆修复过那段受损的影像。',
         'An apt reply explains why it looks so good. 修复 can describe restoring footage or a recording.',
@@ -404,6 +462,7 @@ function practice(input: TurnContext): TutorResult {
       detail: w.meaning,
       exercise: {
         kind: 'open',
+        format: 'express',
         prompt,
         choices: [],
         accepted: [],
@@ -412,11 +471,14 @@ function practice(input: TurnContext): TutorResult {
       },
     });
   }
-  const evidence = [input.message, input.source, ...recentEvidence(input)];
+  // In a scheduled turn the journal already chose the material. A direct request can refer to recent conversation.
+  const evidence = input.trigger === 'practice' ? [input.source] : [input.message, input.source, ...recentEvidence(input)];
   for (const sample of evidence) {
     const candidates = series.filter((item) => item.match.test(sample));
     for (const item of candidates) {
-      const exercise = item.exercises.find((candidate) => allowed(candidate.kind) && !input.previousPrompts?.includes(candidate.prompt));
+      const exercise = item.exercises.find((candidate) => allowed(candidate.kind) &&
+        (!input.requestedOpenFormat || (candidate.kind === 'open' && candidate.format === input.requestedOpenFormat)) &&
+        !input.previousPrompts?.includes(candidate.prompt));
       if (!exercise) continue;
       return response(item.introduction, {
         kind: 'practice',
