@@ -363,7 +363,8 @@ test('a typed recall records the submitted text, reference answer and all accept
     const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const id = randomUUID();
     const typed = '单 车。';
-    await j.act({ id, type: 'answer', cardId: practice.card!.id, answer: typed });
+    const state = await j.act({ id, type: 'answer', cardId: practice.card!.id, answer: typed });
+    assert.deepEqual(state.practice.result, { correct: true, feedback: '自行车' });
     const event = read(box.path, events).find((e) => e.id === id)!;
     assert.equal(event.context.correct, true);
     assert.equal(event.text, typed);

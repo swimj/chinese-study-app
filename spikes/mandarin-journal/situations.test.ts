@@ -3,7 +3,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { situationFor, situations, validateTurn } from './situations/index.ts';
+import { instructionsFor, situationFor, situations, validateTurn } from './situations/index.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
 const base: TurnContext = {
@@ -133,6 +133,30 @@ test('practice generation keeps to the forms its purpose allows', () => {
   assert.equal(JSON.stringify(situationInput('practiceGen', confused).allowedForms), '["recall","choice"]');
 });
 
+test('graded card explanations and miss feedback keep comparisons in the current encounter', () => {
+  for (const name of ['practiceGen', 'ask', 'refresh'] as const) {
+    const instructions = instructionsFor(name);
+    assert.match(instructions, /expected form or an accepted form fits this card's cue/);
+    assert.match(instructions, /leave comparisons with possible wrong answers to feedback on the actual attempt/);
+    assert.match(instructions, /explicit callback naming that moment.*Last time you tried/);
+  }
+  const onMiss = instructionsFor('feedback').split('On answer')[0]!;
+  assert.match(onMiss, /this card's cue, its expected and accepted forms, and the learner's current answer/);
+  assert.match(onMiss, /Only contrast an alternative the learner actually typed or chose on this card/);
+  assert.match(onMiss, /explicit callback naming that moment.*Last time you tried/);
+});
+
+test('offline miss feedback distinguishes this answer from alternatives in the card’s history', () => {
+  const miss: TurnContext = { ...base, trigger: 'miss', message: '修理', source: JSON.stringify({
+    prompt: 'Restore damaged data.', expected: '修复', source: 'In earlier practice you tried 分心.',
+  }) };
+  assert.match(demoTutor(miss).reply!, /修理电脑/);
+  assert.doesNotMatch(demoTutor({ ...miss, message: '不知道' }).reply!, /修理|分心/);
+  assert.equal(demoTutor({ ...miss, source: JSON.stringify({
+    prompt: 'An exclamation of surprise.', expected: '我勒个去', source: 'You once tried 修理.',
+  }) }).reply, '');
+});
+
 test('practice generation returns at most one complete practice action', () => {
   const ctx = { ...base, trigger: 'practice' as const };
   assert.deepEqual(validateTurn('practiceGen', { reply: '', action: null }, ctx), { reply: '', action: null });
@@ -198,8 +222,8 @@ test('the offline demo tutor satisfies each situation it answers', () => {
     { ...base, trigger: 'practice', source: '等着鸟来喂', surface: 'Daily mix' },
     { ...base, trigger: 'practice', surface: 'Daily mix' },
     { ...base, trigger: 'answer', source: 'Expressing only', message: '我只在等' },
-    { ...base, trigger: 'miss', source: '修复', message: '修理' },
-    { ...base, trigger: 'miss', message: 'nothing to add' },
+    { ...base, trigger: 'miss', source: JSON.stringify({ expected: '修复' }), message: '修理' },
+    { ...base, trigger: 'miss', source: JSON.stringify({ expected: '只是' }), message: '不知道' },
   ];
   for (const input of inputs) validateTurn(situationFor(input.trigger), demoTutor(input), input);
 });

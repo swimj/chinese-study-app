@@ -123,6 +123,7 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      a weakness from the learner's own language. The slip 有意思的避开下乡
      can lead to a recall of 有意. Other deterministically judged forms,
      such as comprehension checks, are to be tried later.
+     Correct recall and choice answers show **Correct** and the expected form. A miss gets an explanation tied to the cue and the learner’s answer, with any reference to earlier practice named explicitly.
    - **A possible typing slip gets one pause.** Before grading a typed recall,
      the journal can ask the learner to check what they entered. The answer
      stays hidden. Only the submission the learner keeps supplies evidence for

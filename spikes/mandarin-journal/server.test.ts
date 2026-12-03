@@ -821,6 +821,29 @@ test('a tutor’s practice rationale stays with its card and never returns as le
   }
 });
 
+test('a correct choice gives the expected form immediately and keeps the explanation available to Ask', async () => {
+  const calls: TurnContext[] = [];
+  const j = openJournal(':memory:', {
+    ...demo, tutor: async ctx => { calls.push(ctx); return demoTutor(ctx); },
+  });
+  try {
+    const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    const card = catalogue[0]!;
+    assert.equal(practice.card?.id, card.id);
+    assert.equal(practice.card.kind, 'choice');
+    await settle(j);
+    calls.length = 0;
+    const id = randomUUID();
+    const answered = await j.act({ id, type: 'answer', cardId: card.id, answer: card.answer });
+    assert.deepEqual(answered.practice.result, { correct: true, feedback: card.answer });
+    assert.equal(calls.length, 0);
+    await j.act({ id: randomUUID(), type: 'tutor', surface: 'practice', source: '', referenceId: id, message: 'Why does this fit?' });
+    assert.equal(JSON.parse(calls.at(-1)!.source).explanation, card.explanation);
+  } finally {
+    j.close();
+  }
+});
+
 test('a generated exercise matching a card from the replaced session is served, not reported as a failure', async () => {
   const catalogueCard = catalogue[0]!;
   const j = openJournal(':memory:', {

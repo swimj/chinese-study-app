@@ -620,9 +620,12 @@ function attemptContent(attempt, card, result, next) {
       next.setAttribute('aria-describedby', hanzi.id);
     }
   } else {
-    if (attempt) box.append(node('p', 'Your answer', 'small'), node('p', attempt.answer, 'answer-text'));
+    // Older correct results stored the whole explanation in feedback.
+    const text = result.correct === true && attempt ? attempt.card.answer : result.feedback;
+    if (attempt && (result.correct !== true || attempt.answer !== text))
+      box.append(node('p', 'Your answer', 'small'), node('p', attempt.answer, 'answer-text'));
     box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
-      practiceAnswer('p', result.feedback, 'result', card.answerReading));
+      practiceAnswer('p', text, 'result', card.answerReading));
   }
   if (!attempt) {
     if (next) box.append(next);
