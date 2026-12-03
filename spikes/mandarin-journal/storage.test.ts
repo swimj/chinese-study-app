@@ -110,9 +110,9 @@ test('the fixture is a realistic week that opens like any journal', async () => 
       assert.ok(listed?.result.correct);
       assert.equal(rows.filter(j => j.eventId === listed.id && j.source === 'rule').length, 1);
       const evidence = rows.filter(j => j.source === 'tutor');
-      assert.equal(evidence.length, 2);
+      assert.equal(evidence.length, 4);
       for (const [kind, answer, reference] of [
-        ['valid_alternative', '毫无关系', '毫不相关'],
+        ['valid_alternative', '毫不相关', '毫无关系'],
         ['ambiguous_cue', '让我感觉', '让人觉得'],
       ]) {
         const attempt = state.attempts.find(a => a.answer === answer);
@@ -121,10 +121,15 @@ test('the fixture is a realistic week that opens like any journal', async () => 
         const event = eventById(db, attempt.id);
         assert.equal(event?.ref, attempt.card.id);
         assert.equal(event?.context.prompt, attempt.card.prompt);
-        const row = evidence.find(j => j.eventId === attempt.id)?.body as Record<string, unknown>;
+        const bodies = evidence.filter(j => j.eventId === attempt.id).map(j => j.body as Record<string, unknown>);
+        const retry = bodies.find(body => body.kind === 'retry');
+        assert.equal(retry?.choice, kind === 'ambiguous_cue' ? 'contrast' : 'release');
+        assert.equal(retry?.effectiveChoice, undefined);
+        assert.ok(retry?.reason);
+        const row = bodies.find(body => body.kind === kind);
         assert.ok(row);
         assert.deepEqual([row.kind, row.text, row.reference, row.correct, row.model, row.prompt],
-          [kind, answer, reference, false, 'demo', 'feedback-v1']);
+          [kind, answer, reference, false, 'demo', 'feedback-v2']);
         assert.ok(row.reason);
         if (kind === 'ambiguous_cue') {
           assert.match(String(row.learnerReading), /steps into the scene/);

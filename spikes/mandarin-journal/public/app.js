@@ -632,6 +632,8 @@ function attemptContent(attempt, card, result, next, skipItems = []) {
       box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
     box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
       practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
+    if (result.retryReleased)
+      box.append(node('p', 'That works too, so no need to repeat this one.', 'sub'));
     if (result.correct === true && skipItems.length)
       box.append(node('p', 'One more correct answer closes this word.', 'small'));
   }
@@ -750,7 +752,7 @@ function renderPractice() {
     : result && state.attempts.findLast((a) => a.card.id === card?.id);
   const session = state.practice.session;
   const hook = (historical ? attempt?.result : card && result)?.hook;
-  schedulePracticePoll(hook?.status === 'pending' || (!historical && session?.waiting));
+  schedulePracticePoll(!!attempt?.pendingFeedback || hook?.status === 'pending' || (!historical && session?.waiting));
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
   const content = historical ? [target.id, attempt]

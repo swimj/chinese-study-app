@@ -116,6 +116,10 @@ const unrelatedReports = recall(
   '两份报告____。 The two reports have nothing to do with each other.',
   '毫不相关', '毫不相关 describes two things with no connection at all.',
 );
+const unrelatedPowerCut = recall(
+  'The kettle broke, but that has nothing to do with the power cut. 水壶坏了，跟停电____。',
+  '毫无关系', '跟停电毫无关系 says the breakdown and the power cut have no connection.',
+);
 const emptyStation = recall(
   'You step inside an empty station after dark. “The empty station makes you feel a little uneasy.” 这座空荡荡的车站____有点不安。',
   '让人觉得', '让人觉得 describes the feeling the station gives people in general.',
@@ -129,6 +133,10 @@ const series: Series[] = [
   {
     match: /毫不相关/, title: 'Describing a connection', introduction: 'Try describing how two reports relate.',
     exercises: [unrelatedReports],
+  },
+  {
+    match: /毫无关系/, title: 'Ruling out a connection', introduction: 'Say whether the two events were connected.',
+    exercises: [unrelatedPowerCut],
   },
   {
     match: /让人觉得/, title: 'Describing an impression', introduction: 'Try describing the impression a place gives.',
@@ -616,9 +624,15 @@ function demoTurn(input: TurnContext): TutorResult {
       return { reply: demoReveal(input.reveal) };
     case 'miss': {
       const { kind, prompt, expected }: { kind: string; prompt: string; expected: string } = JSON.parse(input.source);
-      if (kind === 'recall' && prompt === unrelatedReports.prompt && expected === unrelatedReports.answer && text === '毫无关系') {
-        const reason = '两份报告毫无关系 naturally says that the two reports have no connection at all.';
-        return { reply: reason, valid_alternative: { answer: input.message, reason } };
+      if (kind === 'recall' && (
+        (prompt === unrelatedReports.prompt && expected === unrelatedReports.answer && text === '毫无关系') ||
+        (prompt === unrelatedPowerCut.prompt && expected === unrelatedPowerCut.answer && text === '毫不相关')
+      )) {
+        const reason = text === '毫无关系'
+          ? '两份报告毫无关系 naturally says that the two reports have no connection at all.'
+          : '跟停电毫不相关 also rules out any connection with the power cut.';
+        return { reply: reason, valid_alternative: { answer: input.message, reason },
+          retry: { choice: 'release', reason: 'The learner expressed the complete lack of a connection that this cue asks for.' } };
       }
       if (kind === 'recall' && prompt === emptyStation.prompt && expected === emptyStation.answer && text === '让我感觉') {
         return {
@@ -629,6 +643,16 @@ function demoTurn(input: TurnContext): TutorResult {
             intendedReading: 'The card describes the effect of the empty station on anyone who enters.',
             reason: '“You step inside” puts the reader in the scene, while “makes you feel” also allows a general reading of “you”.',
           },
+          ...(input.retryTarget === expected && input.callbackAvailable && {
+            retry: { choice: 'contrast', reason: 'The station cue allows a personal reaction. Practise reporting a general impression someone else had.' },
+            callback: {
+              form: expected, reason: 'Give the impression visitors describe without making the speaker one of those visitors.',
+              recall: {
+                prompt: 'You’ve never visited the courtyard. Report the impression visitors get: 听去过的人说，那个小院____很亲切。',
+                accepted: ['讓人覺得'], explanation: '让人觉得 gives the impression the courtyard makes on visitors in general.',
+              },
+            },
+          }),
         };
       }
       const catalogueId = catalogue.find(card => card.answer === expected)?.id;

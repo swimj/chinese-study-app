@@ -10,8 +10,11 @@ export type WordLapse = {
   sourceAnswerId: string;
   firstMissId: string;
   remaining: 1 | 2;
+  /** Retire coverage while keeping the session’s count of prepared variants. */
+  released?: true;
   policy: 'alternate-original' | 'least-recent';
-  variants: CorrectionCallback['recall'][];
+  /** Tutor callbacks can target another written form of this word. */
+  variants: (CorrectionCallback['recall'] & { answer?: string })[];
   pending: string[];
 };
 
@@ -22,7 +25,7 @@ type Exercise = Pick<Card, 'prompt' | 'choices' | 'answer' | 'accepted' | 'expla
 
 /** Choose at presentation time, when all cards that are ready can participate. */
 export function rotatingExercise(lapse: WordLapse, original: Exercise, served: string[]): Exercise {
-  const variants: Exercise[] = lapse.variants.map(cue => ({ ...cue, kind: 'recall', choices: [], answer: lapse.form }));
+  const variants: Exercise[] = lapse.variants.map(cue => ({ ...cue, kind: 'recall', choices: [], answer: cue.answer ?? lapse.form }));
   const lastUse = (card: Exercise) => served.lastIndexOf(card.prompt);
   const leastRecent = (cards: Exercise[]) => cards.reduce((first, next) => lastUse(next) < lastUse(first) ? next : first);
   if (!variants.length) return original;

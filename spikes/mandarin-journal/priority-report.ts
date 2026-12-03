@@ -76,7 +76,9 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
     const ranked = priorityOf(db, now, zone);
     const allTargets = targets(db);
     const allEvents = events(db);
-    const allJudgments = judgments(db);
+    // Retry decisions describe session work. The priority report counts the
+    // learning record that existed independently of those decisions.
+    const allJudgments = judgments(db).filter(j => j.source !== 'tutor' || (j.body as { kind?: string }).kind !== 'retry');
     const judged = new Set(allJudgments.map((j) => j.eventId));
     const imported = meta(db, 'hosted_import');
     const byOrigin = new Map<string, number>();

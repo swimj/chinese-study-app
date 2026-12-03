@@ -611,6 +611,197 @@ test('a revealed fixture word rotates through fresh clozes, survives reopening, 
   }
 });
 
+/** Start at a typed recall with an earlier source still waiting on the same word. */
+for (const [action, source] of [['release', 'lesson'], ['release', 'refresh'], ['release', 'callback'], ['flag', 'callback']] as const) {
+  test(`${action} on a word lapse leaves a ${source} recall on the same expression owing one answer`, async () => {
+    const box = sandbox();
+    let started!: () => void;
+    let finish!: () => void;
+    const preparing = new Promise<void>(resolve => { started = resolve; });
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+      if (ctx.trigger !== 'miss') return demoTutor(ctx);
+      started();
+      if (action === 'flag') await gate;
+      return { reply: '修好 also works here.', retry: { choice: 'release', reason: 'Both convey restoring the item to working order.' } };
+    } });
+    const form = '修复';
+    const miss = randomUUID();
+    const exercise = { id: 'typed', kind: 'recall', source: 'practice', prompt: 'Restore a damaged toy.',
+      choices: [], answer: form, accepted: [], explanation: 'Restore the toy.', targets: [form] };
+    const closer = { ...exercise, id: 'other-recall', prompt: 'Restore the manuscript.', followUpTo: 'other-source',
+      ...(source === 'callback' && { sourceAnswerId: 'earlier-correction' }) };
+    const other = { ...exercise, id: 'other-source', kind: source === 'callback' ? 'open' : source, followUp: closer };
+    try {
+      body(box.path, b => Object.assign(b.practice, { started: true, mode: 'Daily mix', cards: [other, exercise], index: 1,
+        result: null, session: { ...newSession(new Date()), stopped: 'exhausted' } }));
+      const answered = j.act({ type: 'answer', id: miss, cardId: exercise.id, answer: '修好' });
+      if (action === 'flag') {
+        await preparing;
+        await j.act({ type: 'flagExercise', id: randomUUID(), attemptId: miss });
+        finish();
+      }
+      const result = await answered;
+      await settle(j);
+      assert.equal(result.practice.result?.correct, false);
+      assert.deepEqual(result.practice.skipItems, [], 'the miss has released its interest in the other recall');
+      body(box.path, b => {
+        b.practice.session.spent = SESSION_SECONDS - 1;
+        b.practice.session.shownAt = new Date(Date.now() - 2000).toISOString();
+      });
+      const next = await j.act({ type: 'next', id: randomUUID(), cardId: exercise.id });
+      assert.deepEqual([next.practice.card?.id, next.practice.card?.prompt], [closer.id, closer.prompt]);
+      const end = await answerAndNext(j, form);
+      assert.ok(end.practice.session?.ended, 'the surviving recall carries no extra word-lapse retrieval');
+    } finally {
+      finish();
+      j.close();
+      box.done();
+    }
+  });
+}
+
+test('a contrast serves as the first word variant and a later release closes the existing lapse', async () => {
+  const box = sandbox();
+  const form = '修复';
+  const cue = 'The doll broke. You bring it to the workshop for repairs.';
+  const fresh = 'After a disk crash, 工程师正在____损坏的数据。 (“restore the damaged data”)';
+  let variantCalls = 0;
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: 'Recall', detail: cue,
+      exercise: { kind: 'recall', prompt: cue, answer: form, choices: [], accepted: [], explanation: 'Restore the item.' } } };
+    if (ctx.trigger === 'miss' && ctx.message === '修理') return {
+      reply: '修理 works for a toy. 修复 also applies to damaged data.',
+      retry: { choice: 'contrast', reason: 'Data restoration brings out a different use.' },
+      callback: { form, reason: 'Contrast mechanical repair with data restoration.',
+        recall: { prompt: fresh, explanation: 'Restore the damaged data.', accepted: [] } },
+    };
+    if (ctx.trigger === 'miss') return { reply: '修好 works here too.',
+      retry: { choice: 'release', reason: 'The answer fits the repair job.' } };
+    if (ctx.trigger === 'wordVariant') variantCalls++;
+    return demoTutor(ctx);
+  } });
+  const db = new DatabaseSync(box.path);
+  try {
+    await j.act({ type: 'tutor', id: randomUUID(), message: 'Queue this exercise.', surface: 'home', source: '' });
+    const original = (await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() })).practice.card!;
+    const miss = randomUUID();
+    await j.act({ type: 'answer', id: miss, cardId: original.id, answer: '修理' });
+    await settle(j);
+    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
+    const contrast = (await j.act({ type: 'next', id: randomUUID(), cardId: original.id })).practice.card!;
+    assert.deepEqual([contrast.kind, contrast.prompt], ['recall', fresh]);
+    assert.deepEqual(events(db).filter(e => e.kind === 'callback').map(e => [e.ref, e.context.cardId]), [[miss, contrast.id]]);
+    const correct = randomUUID();
+    await j.act({ type: 'answer', id: correct, cardId: contrast.id, answer: form });
+    assert.equal(eventById(db, correct)?.context.wordVariant, true);
+    const second = (await j.act({ type: 'next', id: randomUUID(), cardId: contrast.id })).practice.card!;
+    assert.equal(second.prompt, cue, 'the original rotates in after one success on the contrast');
+    const released = await j.act({ type: 'answer', id: randomUUID(), cardId: second.id, answer: '修好' });
+    assert.equal(released.practice.result?.correct, false);
+    assert.deepEqual(released.practice.skipItems, []);
+    const end = await j.act({ type: 'next', id: randomUUID(), cardId: second.id });
+    assert.ok(end.practice.session?.ended, 'the tutor can release the whole lapse on a later miss');
+    assert.equal(variantCalls, 0, 'the contrast supplies this miss’s variant');
+  } finally {
+    db.close();
+    j.close();
+    box.done();
+  }
+});
+
+for (const unavailable of ['two variants already prepared', 'retry already visible'] as const) {
+  test(`word contrast keeps the retry when ${unavailable}`, { timeout: 5000 }, async () => {
+    const box = sandbox();
+    const form = '修复';
+    const cue = 'Restore the antique lamp.';
+    const contrast = 'A flash drive failed. 用这个工具可以____损坏的文件。 (“restore the damaged file”)';
+    let started!: () => void;
+    let finish!: () => void;
+    const preparing = new Promise<void>(resolve => { started = resolve; });
+    const gate = new Promise<void>(resolve => { finish = resolve; });
+    const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+      if (ctx.trigger !== 'miss') return demoTutor(ctx);
+      started();
+      await gate;
+      return { reply: '修理 fits. 修复 extends to data recovery.', retry: { choice: 'contrast', reason: 'Distinguish restoring data.' },
+        callback: { form, reason: 'Recall the use with damaged files.', recall: { prompt: contrast, accepted: [], explanation: 'Recover the file.' } } };
+    } });
+    const db = new DatabaseSync(box.path);
+    const miss = randomUUID();
+    const existing = ['The painting needs restoration.', 'Repair damage to the garden wall.']
+      .map(prompt => ({ prompt, explanation: 'Restore it.', accepted: [] }));
+    const exercise = { id: 'lamp', kind: 'recall', source: 'practice', prompt: cue, choices: [], answer: form,
+      accepted: [], explanation: 'Restore the lamp.', targets: [form] };
+    try {
+      body(box.path, b => Object.assign(b.practice, { started: true, mode: 'Daily mix', cards: [exercise], index: 0,
+        session: { ...newSession(new Date()), stopped: 'exhausted' },
+        wordLapses: unavailable === 'two variants already prepared' ? [{
+          form, firstMissId: 'old-miss', sourceAnswerId: 'old-miss', remaining: 1, pending: [], policy: 'least-recent', variants: existing,
+        }] : [],
+      }));
+      const result = j.act({ type: 'answer', id: miss, cardId: exercise.id, answer: '修理' });
+      await preparing;
+      const next = () => j.act({ type: 'next', id: randomUUID(), cardId: exercise.id });
+      const shown = unavailable === 'retry already visible' ? (await next()).practice.card : null;
+      finish();
+      await result;
+      const retry = shown ? j.get().practice.card : (await next()).practice.card;
+      assert.equal(retry?.prompt, cue);
+      if (shown) assert.equal(retry?.id, shown.id);
+      assert.ok(judgments(db).some(j => j.eventId === miss && j.source === 'tutor' &&
+        !!j.body && typeof j.body === 'object' && 'choice' in j.body && j.body.choice === 'contrast' &&
+        'effectiveChoice' in j.body && j.body.effectiveChoice === 'keep'));
+      assert.ok(events(db).every(event => event.kind !== 'callback' || event.ref !== miss));
+      const { wordLapses } = body(box.path).practice as Stored['practice'] & { wordLapses: { variants: { prompt: string }[] }[] };
+      assert.ok(wordLapses.every(lapse => lapse.variants.every(v => v.prompt !== contrast)));
+      if (!shown) assert.deepEqual(wordLapses.flatMap(l => l.variants), existing);
+    } finally {
+      finish();
+      db.close();
+      j.close();
+      box.done();
+    }
+  });
+}
+
+test('a late release after the learner skipped the retry records effective keep', async () => {
+  const box = sandbox();
+  let finish!: () => void;
+  let started!: () => void;
+  const preparing = new Promise<void>(resolve => { started = resolve; });
+  const gate = new Promise<void>(resolve => { finish = resolve; });
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.trigger === 'ask') return recallCard();
+    if (ctx.trigger !== 'miss') return demoTutor(ctx);
+    started();
+    await gate;
+    return { reply: '也行。', retry: { choice: 'release', reason: 'This describes the same fix.' } };
+  } });
+  const db = new DatabaseSync(box.path);
+  try {
+    await j.act({ type: 'tutor', id: randomUUID(), message: 'Queue a recall.', surface: 'home', source: '' });
+    const original = (await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() })).practice.card!;
+    assert.equal(original.kind, 'recall');
+    const miss = randomUUID();
+    const answered = j.act({ type: 'answer', id: miss, cardId: original.id, answer: '修好' });
+    await preparing;
+    const [item] = j.get().practice.skipItems;
+    await j.act({ type: 'skipForToday', id: randomUUID(), cardId: original.id, ...item });
+    finish();
+    const result = await answered;
+    assert.equal(result.practice.result?.outcome, undefined);
+    assert.equal(result.practice.result?.retryReleased, undefined);
+    assert.ok(judgments(db).some(j => j.eventId === miss && j.source === 'tutor' &&
+      !!j.body && typeof j.body === 'object' && 'effectiveChoice' in j.body && j.body.effectiveChoice === 'keep'));
+  } finally {
+    finish();
+    db.close();
+    j.close();
+    box.done();
+  }
+});
+
 function heldWordVariant() {
   let signal!: () => void;
   let release!: () => void;
@@ -783,39 +974,59 @@ const marriageCard = {
   answer: '白首偕老', accepted: ['白头偕老'], choices: [], explanation: '白首偕老 wishes a couple a lifetime together.',
 };
 
-test('a correction under another spelling shares the word lapse and leaves room for a Mandarin cloze', async () => {
-  const box = sandbox();
-  const correction = 'Tell reception you have a visitor coming so it goes on the record.';
-  const word = '报备';
-  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
-    if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: word, detail: 'Notify in advance.',
-      exercise: { kind: 'recall', prompt: 'Notify the organizers of the change for their records.', answer: word,
-        accepted: ['報備'], choices: [], explanation: '报备 means to notify someone so the change is on record.' } } };
-    if (ctx.trigger === 'miss') return { reply: '可以说報備。', callback: { form: '報備', reason: 'Give advance notice.',
-      recall: { prompt: correction, accepted: [word], explanation: 'Early notice lets reception prepare.' } } };
-    return demoTutor(ctx);
-  } });
-  const db = new DatabaseSync(box.path, { readOnly: true });
-  try {
-    await j.act({ type: 'tutor', id: randomUUID(), message: 'Queue practice.', surface: 'home', source: '' });
-    const first = (await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() })).practice.card!;
-    const miss = randomUUID();
-    await j.act({ type: 'answer', id: miss, cardId: first.id, answer: '登记' });
-    await settle(j);
-    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-    const callback = (await j.act({ type: 'next', id: randomUUID(), cardId: first.id })).practice.card!;
-    assert.equal(callback.prompt, correction);
-    const variant = (await answerAndNext(j, '報備')).practice.card!;
-    assert.match(variant.prompt, /换班.*____/);
-    const id = randomUUID();
-    const done = await j.act({ type: 'answer', id, cardId: variant.id, answer: '報備' });
-    assert.equal(done.practice.result?.correct, true);
-    assert.deepEqual(done.practice.skipItems, []);
-    const event = eventById(db, id)!;
-    assert.deepEqual([event.targets, event.context.sourceAnswerId, event.context.retryOf], [[word], miss, first.id]);
-    assert.equal(events(db).filter(e => e.kind === 'callback').length, 1);
-  } finally { db.close(); j.close(); box.done(); }
-});
+for (const contrast of [false, true]) {
+  test(`a correction under another spelling shares the word lapse${contrast ? ' and preserves the spelling of its contrast' : ' and leaves room for a Mandarin cloze'}`, async () => {
+    const box = sandbox();
+    const correction = 'Tell reception you have a visitor coming so it goes on the record.';
+    const word = '报备';
+    const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+      if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: word, detail: 'Notify in advance.',
+        exercise: { kind: 'recall', prompt: 'Notify the organizers of the change for their records.', answer: word,
+          accepted: ['報備'], choices: [], explanation: '报备 means to notify someone so the change is on record.' } } };
+      if (ctx.trigger === 'miss' && ctx.message === '通知') return { reply: '報備 means notifying the office for its records.',
+        retry: { choice: 'contrast', reason: 'The plan needs to be on record.' },
+        callback: { form: '報備', reason: 'File advance notice.', recall: { prompt: '学校要求学生出游前向老师____。 (file the trip plan in advance)',
+          accepted: [], explanation: 'Put the travel plan on record.' } } };
+      if (ctx.trigger === 'miss') return { reply: '可以说報備。', callback: { form: '報備', reason: 'Give advance notice.',
+        recall: { prompt: correction, accepted: [word], explanation: 'Early notice lets reception prepare.' } } };
+      return demoTutor(ctx);
+    } });
+    const db = new DatabaseSync(box.path, { readOnly: true });
+    try {
+      await j.act({ type: 'tutor', id: randomUUID(), message: 'Queue practice.', surface: 'home', source: '' });
+      const first = (await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() })).practice.card!;
+      const miss = randomUUID();
+      await j.act({ type: 'answer', id: miss, cardId: first.id, answer: '登记' });
+      await settle(j);
+      body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
+      const callback = (await j.act({ type: 'next', id: randomUUID(), cardId: first.id })).practice.card!;
+      assert.equal(callback.prompt, correction);
+      if (contrast) {
+        const corrected = (await answerAndNext(j, '通知')).practice.card!;
+        assert.match(corrected.prompt, /出游/);
+        // Further misses rotate the existing two variants and the original, until the contrast returns.
+        let card = (await answerAndNext(j, '我不知道')).practice.card!;
+        assert.notEqual(card.prompt, corrected.prompt);
+        for (let i = 0; i < 4 && card.prompt !== corrected.prompt; i++) card = (await answerAndNext(j, '我不知道')).practice.card!;
+        assert.equal(card.prompt, corrected.prompt);
+        const id = randomUUID();
+        const result = await j.act({ type: 'answer', id, cardId: card.id, answer: '報備' });
+        assert.equal(result.practice.result?.correct, true);
+        assert.equal(eventById(db, id)?.context.reference, '報備');
+        return;
+      }
+      const variant = (await answerAndNext(j, '報備')).practice.card!;
+      assert.match(variant.prompt, /换班.*____/);
+      const id = randomUUID();
+      const done = await j.act({ type: 'answer', id, cardId: variant.id, answer: '報備' });
+      assert.equal(done.practice.result?.correct, true);
+      assert.deepEqual(done.practice.skipItems, []);
+      const event = eventById(db, id)!;
+      assert.deepEqual([event.targets, event.context.sourceAnswerId, event.context.retryOf], [[word], miss, first.id]);
+      assert.equal(events(db).filter(e => e.kind === 'callback').length, 1);
+    } finally { db.close(); j.close(); box.done(); }
+  });
+}
 
 for (const answer of [marriageCard.answer, ...marriageCard.accepted]) {
   test('a revealed recall returns after two cards on each miss and closes on ' + answer, async () => {
@@ -976,7 +1187,8 @@ test('an offline fixture correction returns in a new setting and its recall link
     assert.deepEqual(first.practice.skipItems, [{ form: '过来吃', attemptId: answer.id }]);
     await j.act(answer);
     assert.deepEqual(eventById(db, answer.id)?.targets, [], 'the original exercise had no intended target');
-    const callbacks = events(db).filter(e => e.kind === 'callback');
+    const sessionId = body(box.path).practice.session.id;
+    const callbacks = events(db).filter(e => e.kind === 'callback' && e.context.sessionId === sessionId);
     assert.equal(callbacks.length, 1);
     const [reservation] = callbacks;
     assert.deepEqual([reservation.ref, reservation.targets, reservation.context.sessionId],
@@ -1021,7 +1233,7 @@ test('an offline fixture correction returns in a new setting and its recall link
     assert.equal(eventById(db, revealed)?.context.sourceAnswerId, answer.id);
     assert.deepEqual(reveal.practice.skipItems, [{ form: '过来吃', attemptId: answer.id }]);
     await settle(j);
-    assert.deepEqual(calls, [], 'missing and revealing the callback reuse its prepared content');
+    assert.deepEqual(calls, ['miss'], 'only the typed miss asks the tutor about its retry');
     body(box.path, b => {
       b.practice.session.spent = SESSION_SECONDS - 1;
       b.practice.session.shownAt = new Date(Date.now() - 5000).toISOString();
@@ -1042,7 +1254,7 @@ test('an offline fixture correction returns in a new setting and its recall link
         reason: 'Matched a listed alternative.' },
       'rule:recall-v1': { correct: true, targets: ['过来吃'] },
     });
-    assert.equal(events(db).filter(e => e.kind === 'callback').length, 1);
+    assert.equal(events(db).filter(e => e.kind === 'callback' && e.context.sessionId === sessionId).length, 1);
   } finally {
     db.close();
     j.close();
