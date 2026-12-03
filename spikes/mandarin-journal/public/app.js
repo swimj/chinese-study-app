@@ -608,7 +608,7 @@ function reminderContent(card, headingTag) {
   body.append(practiceText(card, 'meaning', 'p', meaning, 'reminder-meaning'));
   return body;
 }
-function attemptContent(attempt, card, result, next) {
+function attemptContent(attempt, card, result, next, skipItems = []) {
   const box = node('div', undefined, 'feedback');
   const reminder = card.kind === 'reminder';
   const revealed = result.outcome === 'revealed';
@@ -633,6 +633,7 @@ function attemptContent(attempt, card, result, next) {
     box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
       practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
   }
+  appendPracticeSkips(box, card, skipItems);
   if (!attempt) {
     if (next) box.append(next);
     return box;
@@ -733,7 +734,7 @@ function currentPracticeDraft(card) {
   return card && draft?.id === card.id && (!draft.shownAt || draft.shownAt === card.shownAt) ? draft : {};
 }
 function renderPractice() {
-  const { mode, card, result, done } = state.practice;
+  const { mode, card, result, done, skipItems = [] } = state.practice;
   const target = route();
   const historical = target.page === 'practice' && target.kind === 'attempt';
   const record = get('attempt-detail');
@@ -751,7 +752,7 @@ function renderPractice() {
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
   const content = historical ? [target.id, attempt]
-    : [mode, card, result, done, attempt, currentPracticeDraft(card).pausedAnswer,
+    : [mode, card, result, done, attempt, skipItems, currentPracticeDraft(card).pausedAnswer,
       session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
@@ -801,7 +802,7 @@ function renderPractice() {
     settleFocus(refresh.querySelector(card.refresher ? '.practice-next' : '.prompt'));
     return;
   }
-  const exercise = renderExercise(card, result, attempt, continueLabel);
+  const exercise = renderExercise(card, result, attempt, continueLabel, skipItems);
   const focusExercise = () => settleFocus(exercise.querySelector(result ? '.practice-next' : 'input, textarea') ?? exercise.querySelector('.prompt'));
   const beats = card.teaching?.length ? card.teaching : null;
   if (!beats) {
@@ -893,7 +894,21 @@ function renderRefresh(card, continueLabel) {
   body.append(details, actions);
   return body;
 }
-function renderExercise(card, result, attempt, continueLabel) {
+function appendPracticeSkips(container, card, items) {
+  if (!items.length) return;
+  const actions = node('div', undefined, 'practice-skip-actions');
+  for (const { form, attemptId } of items) {
+    const skip = button('Skip for today', () => submit({ type: 'skipForToday', cardId: card.id, attemptId, form }), 'text-button', true);
+    if (items.length > 1) {
+      const expression = node('span', form);
+      expression.lang = 'zh';
+      skip.replaceChildren('Skip ', expression, ' for today');
+    }
+    actions.append(skip);
+  }
+  container.append(actions);
+}
+function renderExercise(card, result, attempt, continueLabel, skipItems) {
   const body = node('div', undefined, 'exercise');
   const reminder = card.kind === 'reminder';
   if (reminder) body.append(reminderContent(card, 'p'));
@@ -902,7 +917,7 @@ function renderExercise(card, result, attempt, continueLabel) {
     body.append(node('p', formName[card.kind], 'small card-type'), practiceText(card, 'prompt', 'p', card.prompt, 'prompt'));
   }
   if (result) {
-    body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel)));
+    body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel), skipItems));
     return body;
   }
   const draft = currentPracticeDraft(card);
@@ -969,6 +984,8 @@ function renderExercise(card, result, attempt, continueLabel) {
     form.onsubmit = (e) => { e.preventDefault(); answer(field.value); };
     body.append(form);
   }
+  // An unanswered retry has one target, which belongs in the request only.
+  appendPracticeSkips(body, card, skipItems.slice(0, 1));
   return body;
 }
 function renderSaved() {
@@ -1305,7 +1322,10 @@ async function runAction(action) {
     if (action.type === 'tutor' && action.wordReplyTo && ui.wordReplies) delete ui.wordReplies[action.wordReplyTo.intakeId];
     if (action.type === 'answer' && recallPaused) {
       ui.practiceDraft = { id: action.cardId, shownAt: state.practice.card.shownAt, text: action.answer, pausedAnswer: action.answer };
-    } else if (action.type === 'answer' || action.type === 'reveal') delete ui.practiceDraft;
+    } else if (action.type === 'answer' || action.type === 'reveal' ||
+        (action.type === 'skipForToday' && ui.practiceDraft?.id === action.cardId)) {
+      delete ui.practiceDraft;
+    }
     delete ui.pending;
     persist();
     renderState();

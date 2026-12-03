@@ -209,7 +209,29 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   margin-top: 1.2rem;
   gap: .4rem 1rem;
 }
-.practice-next { margin-inline-start: auto; }
+.practice-skip-actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0 1rem;
+  margin-top: .55rem;
+}
+.practice-skip-actions button {
+  display: block;
+  max-width: 100%;
+  min-height: 2.75rem;
+  color: var(--quiet);
+}
+.exercise.answer-submitted > .practice-skip-actions { display: none; }
+.practice-next {
+  margin-inline-start: auto;
+  max-inline-size: 100%;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: .2rem 12px;
+  padding-inline: min(16px, 3vw);
+  overflow-wrap: break-word;
+}
+.practice-next::after { white-space: nowrap; }
 .practice-paper .teaching { max-width: none; margin: 0; }
 .teaching .teaching-next { display: flex; width: fit-content; margin-inline-start: auto; }
 .teaching + .exercise { border-top: 1px solid var(--line); padding-top: 1rem; margin-top: 1rem; }
@@ -260,6 +282,7 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   html:has(body:is([data-view="library"], [data-view="chat"], [data-view="practice"])) {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
+  .practice-next { scroll-margin-block-end: 3rem; }
 }
 @media (hover: hover) and (pointer: fine) {
   .practice-paper [aria-keyshortcuts="Space"]::after {

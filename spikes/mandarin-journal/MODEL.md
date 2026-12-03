@@ -145,7 +145,9 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    - **A correction can earn another turn.** When practice feedback supplies an
      expression the learner was reaching for, the tutor can choose one fresh
      situation where the learner could use it again. Most corrections stand
-     on their own. The later typed recall supplies the evidence for priority.
+     on their own. A corrected expression chosen for practice stays open until
+     the learner recalls it in an accepted form or skips it for the day. Each
+     recall supplies evidence for priority.
    - **Choice is recognition, not recall.** Reading options pages the answer
      into mind. A choice is used only for a contrast the learner has
      demonstrably confused (their own slip, or a repeated miss), partly for
@@ -163,7 +165,11 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      **Show me** reveals the expected answer immediately. The tutor offers one
      short memory hook for the expression. The record distinguishes a reveal
      from a wrong answer. Both raise priority, reset a taught word’s schedule,
-     and qualify the exercise for missed-exercise practice.
+     and qualify the exercise for missed-exercise practice. In the daily mix,
+     either brings the same exercise back after two other cards when time and
+     material allow. A correction callback on the same expression can serve
+     as its retry. **Skip for today** keeps the original attempt and sets
+     that expression aside until the next learner day.
    - **Pronunciation help follows the answer.** Once practice shows the expected
      expression, the learner can hover or tap to check its pinyin when the
      reading is known. Reminders offer the same help. On a refresh, the
@@ -194,15 +200,18 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    open-ended gathering and structured training. A saved example without a
    situation is not shown verbatim just because it exists. Exercises are
    generated from where the word is in its lifecycle.
-9. **New words have backpressure and a bounded lifecycle.** A daily limit and a
-   cap on open work keep new words from crowding out practice. A new word is
+9. **New words have backpressure and a bounded lifecycle.** Practice paces new
+   lessons by how many words are still weak or settling, how many were taught
+   today and how much session time remains. A new word is
    checked lightly, but not immediately after teaching: it returns as typed
    recall later in the same session, after a few other cards. The session's
-   time box allows the session to finish open work. When time runs out, an
-   outstanding recall comes next. Refreshes and correction callbacks share
-   one reservation at a time. New lessons start
-   while there is still time for their recalls. A newly taught word whose first
-   recall was missed by leaving is first in line next session. The word then
+   time box allows the session to finish open work. When time runs out, the
+   session finishes its set of open expressions before serving new material.
+   Lesson recalls, refresh follow-ups and several corrected expressions can
+   all be waiting at once. Finishing one leaves the others in the session.
+   New lessons start while there is still time for their recalls. A newly
+   taught word whose first recall was missed by leaving is first in line
+   next session. The word then
    settles on a bounded recall schedule and graduates,
    as the hosted app's Solidify did. Graduation is an experiment: each newly
    taught word is randomly assigned one policy, recorded with its version, and
