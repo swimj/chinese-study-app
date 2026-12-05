@@ -124,7 +124,7 @@ test('the live singleton decision accepts the tool and ticket and defers their m
       const result = await service.lookup({ kind: 'tap', text, start, end: start + 1 });
       assert.equal(http.mock.callCount(), 1);
       const request = JSON.parse(String(http.mock.calls[0].arguments[1]?.body));
-      const evaluated = decisionQuestion(item, 'sense');
+      const evaluated = decisionQuestion(item, 'sense', { window: 'sentence', format: 'inline' });
       assert.deepEqual(request.state, evaluated.state);
       assert.equal(request.questions.selection.instructions, evaluated.question);
       assert.deepEqual(Object.keys(request.questions), ['selection']);

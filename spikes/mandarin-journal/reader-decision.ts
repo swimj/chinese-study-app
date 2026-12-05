@@ -5,7 +5,10 @@ import { senseQuestion, type CardLabel, type DecisionPresentation } from './look
 import { readProviderMetadata } from './provider-metadata.ts';
 import { traceContext } from './lookup-trace.ts';
 
-export const readerDecisionPolicy = { model: 'liquid/d1-ultra', threshold: 0.90, timeoutMs: 1_200 } as const;
+export const readerDecisionPolicy = {
+  model: 'liquid/d1-ultra', threshold: 0.90, timeoutMs: 1_200,
+  presentation: { window: 'sentence', format: 'inline' },
+} as const;
 type Candidate = CardLabel & { senseId?: string };
 
 function cardOutcome(result: DecisionResult, hasWinningCard: boolean, singleton: boolean, threshold: number) {
@@ -16,7 +19,8 @@ function cardOutcome(result: DecisionResult, hasWinningCard: boolean, singleton:
 }
 
 export async function decideReaderCard(
-  occurrence: { text: string; start: number; end: number }, candidates: readonly Candidate[], presentation?: DecisionPresentation,
+  occurrence: { text: string; start: number; end: number }, candidates: readonly Candidate[],
+  presentation: DecisionPresentation = readerDecisionPolicy.presentation,
 ) {
   const { model, threshold, timeoutMs } = readerDecisionPolicy;
   const { question, options, state, passage, effectiveWindow, effectiveFormat } = senseQuestion(occurrence, candidates, presentation);
@@ -44,11 +48,12 @@ export async function decideReaderCard(
       probabilities: result.probabilities, selectedOption: result.selectedId, threshold, outcome,
       acceptedSenseId: accepted?.senseId ?? null, elapsedMs: result.elapsedMs, error: result.error,
       promptSha256: createHash('sha256').update(question).digest('hex'),
-      ...(presentation && { effectiveWindow, effectiveFormat }),
+      effectiveWindow, effectiveFormat,
       inputTokens: result.inputTokens, outputTokens: result.outputTokens, costUsd: result.costUsd,
     };
     return { accepted, call, stepId: span.id };
   }, { model, provider: 'openrouter', reference: 'reader_decision', lookupCall: {
+    presentation: { window: effectiveWindow, format: effectiveFormat },
     context: traceContext(passage),
     options: options.map(({ id, label }, i) => ({ id, label, senseId: candidates[i]?.senseId ?? null,
       ...(i === 0 && 'candidate' in state && { candidate: state.candidate }) })),
