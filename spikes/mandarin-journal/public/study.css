@@ -113,10 +113,25 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
 }
 .reminder-content + .options { margin-top: 1.25rem; }
 .practice-paper .reminder-content .prompt { margin-bottom: .35rem; }
-.reminder-meaning, .reminder-response { margin: 0; }
+.reminder-meaning, .practice-judgment { margin: 0; }
+.read-check .prompt mark {
+  background: #f5e6ae;
+  color: inherit;
+  border-radius: .12em;
+}
+.read-answer {
+  margin: -.55rem 0 1.1rem;
+  line-height: 1.5;
+}
+.read-answer p { margin: .15rem 0; }
+.read-answer [lang="zh-Latn-pinyin"] { color: var(--quiet); }
 .practice-paper .options {
   display: grid;
   gap: .55rem;
+}
+.practice-paper .read-check + .options {
+  display: flex;
+  flex-wrap: wrap;
 }
 .practice-paper .options button {
   min-height: 2.75rem;

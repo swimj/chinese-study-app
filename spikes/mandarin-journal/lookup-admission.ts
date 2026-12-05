@@ -29,13 +29,18 @@ export function storeLookupReview(db: DatabaseSync, encounter: LookupEncounter, 
     upsertTarget(db, { form: encounter.form, pinyin: encounter.pinyin, gloss: encounter.gloss, at, origin: 'lookup' });
 }
 
+// The occurrence highlight was added after admission judgments already existed.
+function sameAdmissionEvidence({ contextStart: _a, ...a }: LookupEncounter, { contextStart: _b, ...b }: LookupEncounter) {
+  return isDeepStrictEqual(a, b);
+}
+
 export function lookupCandidates(encounters: LookupEncounter[], reviews: LookupReview[], source: string, force = false) {
   const latest = new Map(reviews.map(review => [lookupKey(review.encounter), review]));
   const queue = [];
   for (const encounter of encounters) {
     if (encounter.count < MIN_LOOKUPS) continue;
     const prior = latest.get(lookupKey(encounter));
-    const changed = !prior || prior.source !== source || !isDeepStrictEqual(prior.encounter, encounter);
+    const changed = !prior || prior.source !== source || !sameAdmissionEvidence(prior.encounter, encounter);
     if (!changed && !prior.body.failed && !force) continue;
     // Unseen evidence first. Retry failures before rotating through unchanged operator reruns.
     queue.push({ encounter, order: changed ? 0 : prior.body.failed ? 1 : 2, reviewedAt: prior?.at ?? '' });
@@ -63,7 +68,7 @@ export function lookupOutcomes(encounters: LookupEncounter[], reviews: LookupRev
   }
   return encounters.flatMap(encounter => {
     const review = completed.get(lookupKey(encounter));
-    if (!review || encounter.count < MIN_LOOKUPS || !isDeepStrictEqual(encounter, review.encounter)) return [];
+    if (!review || encounter.count < MIN_LOOKUPS || !sameAdmissionEvidence(encounter, review.encounter)) return [];
     return [{ encounter, decision: review.body.decisions[0] }];
   });
 }

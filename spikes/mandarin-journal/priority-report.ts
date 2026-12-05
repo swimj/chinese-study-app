@@ -9,7 +9,7 @@ import { learningDay } from './day.ts';
 import { practicePriorities, storedZone, zoneOf } from './journal.ts';
 import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './lifecycle.ts';
 import { signalsFrom, type Signal } from './priority.ts';
-import { events, hasRecord, judgments, meta, targets } from './record.ts';
+import { events, hasRecord, judgments, meta, targets, type RecordedEvent } from './record.ts';
 import type { Notice } from './situations/notice.ts';
 
 /** One newly taught word in the graduation experiment, replayed under every policy. */
@@ -69,6 +69,28 @@ export function experimentText(experiment: ReturnType<typeof graduationExperimen
   return lines;
 }
 
+type ReadCheck = {
+  eventId: string;
+  cardId: string | null;
+  at: string | null;
+  form: string;
+  recognition: 'known' | 'not_known';
+  flagged: boolean;
+};
+
+function recentReadChecks(events: RecordedEvent[], limit: number): ReadCheck[] {
+  const flagged = new Set(events.filter(event => event.kind === 'flag').map(event => event.ref));
+  return events.flatMap<ReadCheck>(event => {
+    const { recognition } = event.context;
+    const [form] = event.targets;
+    if (event.kind !== 'answer' || event.context.kind !== 'read' || !form ||
+        (recognition !== 'known' && recognition !== 'not_known')) return [];
+    return [{
+      eventId: event.id, cardId: event.ref, at: event.at, form, recognition, flagged: flagged.has(event.id),
+    }];
+  }).reverse().slice(0, limit);
+}
+
 export function priorityReport(path: string, now = new Date(), limit = 25) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
@@ -111,10 +133,18 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
       for (const j of needs)
         for (const n of (j.body as Notice).needs) lines.push(`  ${j.at.slice(0, 16).replace('T', ' ')} · ${n.form} (${n.gloss}) from “${n.evidence}”${n.note ? ' · ' + n.note : ''}`);
     }
+    const readChecks = recentReadChecks(allEvents, limit);
+    lines.push('', 'Recent read checks');
+    if (!readChecks.length) lines.push('  None recorded');
+    for (const check of readChecks) {
+      const when = check.at?.slice(0, 16).replace('T', ' ') ?? 'Undated';
+      const response = check.recognition === 'known' ? 'Knew it' : "Didn't know";
+      lines.push(`  ${when} · ${check.form} · ${response}${check.flagged ? ' · flagged' : ''}`);
+    }
     const byId = new Map(allEvents.map((e) => [e.id, e]));
     const experiment = graduationExperiment(signalsFrom(allJudgments, byId), zone);
     lines.push(...experimentText(experiment));
-    return { text: lines.join('\n'), ranked, contrasts: Object.fromEntries(contrasts), experiment };
+    return { text: lines.join('\n'), ranked, contrasts: Object.fromEntries(contrasts), readChecks, experiment };
   } finally {
     db.close();
   }
@@ -124,9 +154,11 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const limit = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1]) || 25;
     const report = priorityReport(reportPath(), new Date(), limit);
-    if (process.argv.includes('--json'))
-      console.log(JSON.stringify({ ranked: report.ranked.slice(0, limit).map(({ life, ...r }) => r), contrasts: report.contrasts, experiment: report.experiment }, null, 2));
-    else console.log(report.text);
+    if (process.argv.includes('--json')) {
+      const { contrasts, readChecks, experiment } = report;
+      const ranked = report.ranked.slice(0, limit).map(({ life, ...r }) => r);
+      console.log(JSON.stringify({ ranked, contrasts, readChecks, experiment }, null, 2));
+    } else console.log(report.text);
   } catch (err) {
     console.error((err as Error).message);
     process.exitCode = 1;

@@ -176,7 +176,7 @@ export function nextUnjudged(db: DatabaseSync, sources: [string, ...string[]], s
     .prepare(
       `SELECT * FROM events e WHERE kind IN (${marks}) AND at >= ?
          AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.event_id = e.id AND j.source IN (${sourceMarks}))
-         AND NOT (kind = 'answer' AND json_extract(context_json, '$.kind') IN ('choice', 'recall'))
+         AND NOT (kind = 'answer' AND json_extract(context_json, '$.kind') IN ('choice', 'recall', 'read'))
        ORDER BY seq DESC LIMIT 1`,
     )
     .get(...productionKinds, since, ...sources);

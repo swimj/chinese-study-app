@@ -38,6 +38,7 @@ import type { Beat, TeachTarget } from './teaching.ts';
 import { assignPolicy } from './lifecycle.ts';
 import { learnerZone, learningDay, validZone } from './day.ts';
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
+import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
 import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext, type TutorResult } from './tutor.ts';
 import { validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
@@ -67,7 +68,7 @@ import { rank, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.
 import {
   AHEAD, extend, finishCard, freshAllowed, MAX_ATTEMPTS, MAX_FAILURES, needsCard, newSession, noteFailure, RECALL_GAP, resume, stale,
   cardSeconds, currentCard, dueAllowed, finishesSession, formsFor, openWork, pendingWork, closesWork, scheduleReserved, wrappingUp,
-  type CardKind, type Purpose, type Session, type Stage,
+  type CardKind, type Purpose, type TutorPurpose, type Session, type Stage,
 } from './session.ts';
 
 const text = z.string().trim().min(1).max(8000);
@@ -237,7 +238,11 @@ type QueuedCard = Omit<Card, 'kind'> & {
   readingSense?: ReadingSense;
   title?: string; introduction?: string; teaching?: Beat[]; rationale?: string;
   targets?: string[]; purpose?: Purpose; stage?: Stage;
-} & ({ kind: Card['kind'] | 'lesson' | 'refresh'; reminder?: never } | { kind: 'reminder'; reminder: Reminder });
+} & (
+  | { kind: Card['kind'] | 'lesson' | 'refresh'; reminder?: never; readCheck?: never }
+  | { kind: 'reminder'; reminder: Reminder; readCheck?: never }
+  | { kind: 'read'; readCheck: ReadCheck; readRevealed?: true; reminder?: never }
+);
 /** What an action records beside the journal: events, and rule judgments made on the spot. */
 /** admitted: forms admitted as targets to teach, with the reason (admission.ts). */
 type PracticeInputs = {
@@ -245,6 +250,9 @@ type PracticeInputs = {
   retiredChoice: (card: QueuedCard) => boolean;
   priority: () => Ranked[]; admitted: () => Map<string, string>;
   lookupOutcomes: () => LookupOutcome[];
+  readChecks: (s: State, now: Date, zone: string, cooling: ReadonlySet<string>) => ReadCheck[];
+  coolingReadForms: (now: Date, zone: string) => Set<string>;
+  catalogReading: (form: string) => string | undefined;
   reminderDays: (zone: string) => Map<string, string>;
   event: (id: string) => RecordedEvent | undefined;
   refreshSentences: (form: string) => string[];
@@ -333,7 +341,7 @@ type ReadingFor = (form: string) => string | undefined;
 function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>, retiredChoice: PracticeInputs['retiredChoice'], readingFor?: (form: string, targeted: boolean) => string | undefined) {
   const now = new Date();
   function answerReading(card: QueuedCard, answered: boolean) {
-    if (card.kind === 'lesson' || card.kind === 'open') return;
+    if (card.kind === 'lesson' || card.kind === 'open' || card.kind === 'read') return;
     if (card.kind === 'refresh' && card.refreshChoice !== 'refreshed') return;
     if ((card.kind === 'recall' || card.kind === 'choice') && !answered) return;
     const form = card.reminder?.form ?? card.answer;
@@ -407,6 +415,12 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
             answerReading: answerReading(current, !!p.result),
             lookupParts: practiceLookupParts(current, !!p.result),
             ...(current.kind === 'reminder' ? { reminder: current.reminder } : {}),
+            ...(current.kind === 'read' && {
+              readCheck: { form: current.readCheck.form, context: current.readCheck.context,
+                ...(current.readCheck.contextStart !== undefined && { contextStart: current.readCheck.contextStart }),
+                ...(current.readRevealed && { meaning: current.readCheck.meaning, pinyin: current.readCheck.pinyin }) },
+              readRevealed: current.readRevealed,
+            }),
             ...(current.refreshChoice === 'refreshed' && current.refresher ? { refresher: {
               ...current.refresher, note: refreshNote(current.answer, current.refresher.note)?.note ?? current.refresher.note,
             } } : {}),
@@ -601,8 +615,9 @@ function practiceSources(s: State): string[] {
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 /** taughtWith: the sentences a settling word was taught with, so its recall can move to a fresh situation. */
 type PracticeSource = {
-  source: string; purpose: Exclude<Purpose, 'remind'>; target?: TargetInfo; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
-} | { source: string; purpose: 'remind'; reminder: Reminder; stage?: never };
+  source: string; purpose: TutorPurpose; target?: TargetInfo; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
+} | { source: string; purpose: 'remind'; reminder: Reminder; stage?: never }
+  | { source: string; purpose: 'read'; readCheck: ReadCheck; stage?: never };
 const describeTarget = (t: TargetInfo) =>
   'Target: ' + t.form + (t.pinyin ? ' (' + t.pinyin + ')' : '') + (t.gloss ? ' · ' + t.gloss : '');
 /** Older catalogue choices can ask for a gloss or a whole caption. */
@@ -620,6 +635,9 @@ const matchesForms = (card: QueuedCard, forms: ReadonlySet<string>) => expressio
 /** Explicit targets in play, including the obligations opened by feedback. */
 const cardForms = (card: QueuedCard) => card.kind === 'reminder' ? [card.reminder.form]
   : [...(card.targets ?? []), ...(card.followUp?.targets ?? []), ...(card.retry?.targets ?? [])];
+function formsInDeck(s: State) {
+  return new Set([...s.pending, ...s.practice.cards].flatMap(c => [...cardForms(c).map(normalized), ...expressionForms(c)]));
+}
 /**
  * Daily mix asks for exercises on the highest-priority targets first, then
  * falls back to recent journal material. Targets already queued or carded in
@@ -698,6 +716,14 @@ export function teachTarget(s: State, target: TargetInfo, saved?: Item): TeachTa
 }
 const recordedText = (value: unknown) => typeof value === 'string' ? value : undefined;
 
+function lessonPiece(s: State, form: string, savedWordId: string | undefined, taughtAt: string | null) {
+  if (savedWordId) return s.saved.find(item => item.id === savedWordId && item.title === form);
+  // Before lessons recorded the piece ID, a single existing save was unambiguous.
+  const matches = s.saved.filter(item => item.kind === 'Word' && item.title === form &&
+    taughtAt && item.savedAt && item.savedAt <= taughtAt);
+  return matches.length === 1 ? matches[0] : undefined;
+}
+
 /** A saved word carries the reading selection or the intake that led to it. */
 function savedRefreshSource(s: State, saved: Item) {
   const intake = s.wordIntakes.find(w => w.savedIds?.includes(saved.id));
@@ -759,10 +785,7 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
       const sentences = Array.isArray(event.context.sentences)
         ? event.context.sentences.filter((sentence): sentence is string => typeof sentence === 'string')
         : [];
-      // Older lessons kept their sentences but did not record a saved-word ID. The
-      // single matching save, if present when taught, was the one teaching used.
-      const matching = s.saved.filter(w => w.kind === 'Word' && w.title === form && w.savedAt && event.at && w.savedAt <= event.at);
-      const original = saved ?? (matching.length === 1 ? matching[0] : undefined);
+      const original = lessonPiece(s, form, recordedText(event.context.savedWordId), event.at);
       const example = sentences.find(sentence => sentence.includes(form)) ?? sentences[0];
       source = original ? savedRefreshSource(s, original) : { label: 'Your lesson', quote: example };
       break;
@@ -801,13 +824,7 @@ function sessionRecalls(p: Practice): PracticeSource[] {
       return { readingSense: opener.readingSense, source: describeTarget(target), purpose: 'settle', stage: 'first', target, taughtWith: taughtSentences(opener.teaching ?? []) };
     });
 }
-function nextReminder(s: State, ranked: Ranked[], inputs: PracticeInputs, now: Date): PracticeSource | undefined {
-  // Reserve work owed to a target even when a lesson or scheduled recall is temporarily capped.
-  const reserved = new Set([...inputs.skippedForms(), ...ranked.map(r => normalized(r.target.form))]);
-  for (const card of [...s.pending, ...s.practice.cards]) {
-    for (const form of cardForms(card)) reserved.add(normalized(form));
-    for (const form of expressionForms(card)) reserved.add(form);
-  }
+function nextReminder(s: State, reserved: ReadonlySet<string>, inputs: PracticeInputs, now: Date): PracticeSource | undefined {
   const zone = learnerZone(s.settings);
   const days = inputs.reminderDays(zone);
   const today = learningDay(now, zone);
@@ -834,7 +851,7 @@ function nextReminder(s: State, ranked: Ranked[], inputs: PracticeInputs, now: D
   return { purpose: 'remind', source: reminder.pieceId, reminder };
 }
 
-/** Due work always goes first. Use a reminder when fresh material runs out or gives an empty turn. */
+/** After priority work, Daily mix can check recognition before turning to journal material. */
 function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false): PracticeSource | undefined {
   const p = s.practice;
   const skipped = new Set(p.session?.skipped ?? []);
@@ -842,15 +859,26 @@ function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false
   if (recall || wrappingUp(p)) return recall;
   const ranked = inputs.priority();
   const empties = p.session?.empties ?? 0;
-  if (empties >= MAX_EMPTIES) return nextReminder(s, ranked, inputs, now);
-  const prioritized = prioritySources(s, ranked, freshAllowed(p), dueAllowed(p.cards)).filter(x => !skipped.has(x.source));
-  // A lesson is slower to prepare. Another priority target can open the session first.
-  if (prioritized.length) return opening ? prioritized.find(x => x.purpose !== 'teach') ?? prioritized[0] : prioritized[0];
+  if (empties < MAX_EMPTIES) {
+    const prioritized = prioritySources(s, ranked, freshAllowed(p), dueAllowed(p.cards)).filter(x => !skipped.has(x.source));
+    // A lesson is slower to prepare. Another priority target can open the session first.
+    if (prioritized.length) return opening ? prioritized.find(x => x.purpose !== 'teach') ?? prioritized[0] : prioritized[0];
+  }
+  // Only weaker work uses these slots. Even a temporarily capped recall or lesson keeps its word.
+  const zone = learnerZone(s.settings);
+  const cooling = inputs.coolingReadForms(now, zone);
+  const reserved = new Set([...formsInDeck(s), ...inputs.skippedForms(), ...ranked.map(r => normalized(r.target.form))]);
+  if (p.mode === 'Daily mix' && p.cards.filter(c => c.kind === 'read').length < READ_CHECKS_PER_SESSION) {
+    const check = inputs.readChecks(s, now, zone, cooling).find(c => !reserved.has(normalized(c.form)));
+    if (check) return { purpose: 'read', source: check.form, readCheck: check };
+  }
+  for (const form of cooling) reserved.add(normalized(form));
+  if (empties >= MAX_EMPTIES) return nextReminder(s, reserved, inputs, now);
   const uses = p.session?.uses ?? {};
   const source = practiceSources(s).filter(source => !skipped.has(source))
     .sort((a, b) => (uses[a] ?? 0) - (uses[b] ?? 0))[0];
   if (!source || uses[source] || empties) {
-    const reminder = nextReminder(s, ranked, inputs, now);
+    const reminder = nextReminder(s, reserved, inputs, now);
     if (reminder) return reminder;
   }
   if (source) return { purpose: 'material', source };
@@ -859,7 +887,7 @@ function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false
 // repaired is tested by typed recall; a choice only for a contrast the learner has
 // demonstrably confused; open writing draws its task from the material. A new
 // word is taught on a lesson card, which asks for no exercise.
-const purposeMessages: Record<Exclude<Purpose, 'teach' | 'remind'>, string> = {
+const purposeMessages: Record<Exclude<TutorPurpose, 'teach'>, string> = {
   settle:
     'The learner was taught the expression named in the supplied source and is settling it. Offer typed recall: a concise English cue or a short phrase cloze, in a situation and sentence different from the ones it was taught with, for which this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
   review:
@@ -872,7 +900,7 @@ const purposeMessages: Record<Exclude<Purpose, 'teach' | 'remind'>, string> = {
 const contrastMessage =
   ' The learner has missed this expression more than once, or slipped on it in their own Chinese and has since had a recall. When the evidence shows exactly which forms they confused, as when they wrote one look-alike for another, a choice among those forms now fits: it shows whether they can tell them apart. When it shows no such confusion, use recall again.';
 /** What the generator is asked for, given the card's purpose and the forms it may take. */
-export function purposeMessage(purpose: Exclude<Purpose, 'remind'>, forms: CardKind[]): string {
+export function purposeMessage(purpose: TutorPurpose, forms: CardKind[]): string {
   if (purpose === 'teach') throw new Error('A new word is taught on a lesson card, not asked as an exercise');
   return purposeMessages[purpose] + (forms.includes('choice') ? contrastMessage : '');
 }
@@ -881,8 +909,8 @@ const taughtSentences = (beats: Beat[]) =>
   beats.flatMap((b) => b.parts.filter((p) => p.kind === 'chinese').map((p) => p.text));
 function recentPracticePrompts(s: State): string[] {
   return [...new Set([
-    ...s.attempts.filter(a => a.card.kind !== 'reminder').slice(-24).map(a => a.card.prompt),
-    ...s.practice.cards.filter(c => c.kind !== 'reminder').flatMap(c => [c.prompt, ...[c.followUp, c.retry].flatMap(next => next ? [next.prompt] : [])]),
+    ...s.attempts.filter(a => a.card.kind !== 'reminder' && a.card.kind !== 'read').slice(-24).map(a => a.card.prompt),
+    ...s.practice.cards.filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [c.prompt, ...[c.followUp, c.retry].flatMap(next => next ? [next.prompt] : [])]),
     ...(s.practice.wordLapses ?? []).flatMap(lapse => lapse.variants.map(cue => cue.prompt)),
     ...s.pending.map(c => c.prompt),
   ])];
@@ -892,6 +920,11 @@ function recentPracticePrompts(s: State): string[] {
  * A new word gets a lesson card: teaching beats and nothing to answer.
  */
 async function generateCard(s: State, pick: PracticeSource, backend: Backend, inputs: PracticeInputs): Promise<QueuedCard | null> {
+  if (pick.purpose === 'read') {
+    const { readCheck } = pick;
+    return { id: randomUUID(), kind: 'read', purpose: 'read', prompt: readCheck.form, targets: [readCheck.form],
+      choices: [...readResponses.keys()], source: pick.source, readCheck, answer: '', explanation: '' };
+  }
   if (pick.purpose === 'remind') {
     const { reminder } = pick;
     return { id: randomUUID(), kind: 'reminder', purpose: 'remind', prompt: reminder.form,
@@ -971,7 +1004,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   // can draw a scene from it, but cannot turn that word into a recall answer.
   if (pick.purpose === 'material' && card.kind === 'recall') {
     const answer = card.answer.trim();
-    if (s.practice.cards.some(c => c.reminder?.form === answer) ||
+    if (s.practice.cards.some(c => c.reminder?.form === answer || c.readCheck?.form === answer) ||
         ((s.saved.some(item => item.kind === 'Word' && item.title === answer) ||
           inputs.lookupOutcomes().some(({ decision }) => decision.form === answer)) && !inputs.admitted().has(answer))) return null;
   }
@@ -985,6 +1018,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
 /** One generation: a card, nothing new (null), or the error that stopped it. */
 type Generated = QueuedCard | null | { failed: unknown };
 function duplicateCard(s: State, card: QueuedCard) {
+  if (card.kind === 'read') return formsInDeck(s).has(normalized(card.readCheck.form));
   if (card.kind === 'reminder') return s.practice.cards.some(c => cardForms(c).includes(card.reminder.form));
   // Ordinary generation can finish after a word variant. Reserve its Mandarin
   // sentence too, even if the two calls supplied different English frames.
@@ -1121,7 +1155,7 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
   // A replaced session returns unattempted personal cards to the queue.
   if (p.mode !== 'Past mistakes') {
     const remaining = p.cards.slice(p.index + (p.result ? 1 : 0));
-    s.pending.unshift(...remaining.filter((c) => c.kind !== 'reminder' && !c.followUp && !c.followUpTo && !catalogue.some((seed) => seed.id === c.id)));
+    s.pending.unshift(...remaining.filter((c) => c.kind !== 'reminder' && c.kind !== 'read' && !c.followUp && !c.followUpTo && !catalogue.some((seed) => seed.id === c.id)));
   }
   // A lesson returned from another session keeps its reviewed reading sense only
   // while the ledger still supports it. A flag can arrive between sessions.
@@ -1151,8 +1185,9 @@ async function startPractice(s: State, mode: string, backend: Backend, keepGoing
     if (!s.practice.cards.length) {
       const pick = nextSource(s, outbox, now, true);
       if (pick) {
-        // The pending review could admit a homograph of the proposed reminder.
-        if (!fresh.lookupReviewPending || pick.purpose !== 'remind') await generateNow(s, backend, outbox, now, pick);
+        // The pending review could admit the proposed recognition target for a lesson.
+        if (!fresh.lookupReviewPending || (pick.purpose !== 'remind' && pick.purpose !== 'read'))
+          await generateNow(s, backend, outbox, now, pick);
       } else if (!fresh.lookupReviewPending) useStarterCards(s, fresh, now, outbox);
     }
   }
@@ -1409,6 +1444,12 @@ function savedOf(s: State, intake: WordIntake) {
 
 function answerEvent(attempt: Attempt, at: string | null): NewEvent {
   const c = attempt.card;
+  if (c.kind === 'read') {
+    const recognition = readResponses.get(attempt.answer);
+    if (!recognition) throw new Error('Invalid recorded read-check response');
+    return { id: attempt.id, at, kind: 'answer', surface: 'practice', ref: c.id, text: attempt.answer,
+      context: { kind: c.kind, recognition, ...c.readCheck }, targets: [c.readCheck.form] };
+  }
   if (c.kind === 'reminder') return {
     id: attempt.id, at, kind: 'reminder', surface: 'practice', ref: c.id, text: attempt.answer,
     context: { ...c.reminder },
@@ -1859,6 +1900,7 @@ function matchedRecallForm(card: QueuedCard, answer: string) {
 /** Only expose part identifiers before an answer. The browser never needs the
  * expected or accepted forms to decide which card text can be looked up. */
 function practiceLookupParts(card: QueuedCard, answered: boolean): string[] | undefined {
+  if (card.kind === 'read') return card.readRevealed ? undefined : [];
   if (answered || card.kind === 'lesson' || card.kind === 'reminder' || card.refreshChoice === 'refreshed') return;
   // A meaning-choice card can give away its English answer through a gloss
   // even when the answer itself never appears in the Chinese cue.
@@ -2169,6 +2211,19 @@ async function mutate(
         return;
       }
       if (p.result) throw new JournalConflict('This exercise already has an answer.');
+      if (c.kind === 'read') {
+        if (a.type === 'reveal') {
+          // A past lesson may have saved only a gloss. The local catalog supplies
+          // a reading when it can identify one unambiguously.
+          c.readCheck.pinyin ??= outbox.catalogReading(c.readCheck.form);
+          c.readRevealed = true;
+          return;
+        }
+        if (!c.readRevealed) throw new JournalConflict('Reveal the word before judging it.');
+        if (!readResponses.has(a.answer)) throw new JournalConflict('Choose a read-check response.');
+        recordAttempt(s, { id: a.id, card: c, answer: a.answer, result: { correct: null, feedback: '' } }, now, outbox);
+        return;
+      }
       if (c.kind === 'reminder') {
         if (a.type !== 'answer' || !c.choices.includes(a.answer)) throw new JournalConflict('Choose a reminder response.');
         recordAttempt(s, { id: a.id, card: c, answer: a.answer, result: { correct: null, feedback: '' } }, now, outbox);
@@ -2437,8 +2492,9 @@ export function practicePriorities(db: DatabaseSync, now = new Date(), zone = zo
       if (row.purpose === 'teach' && !intakeGrants.has(row.target.form)) {
         const grant = outcomes.find(({ decision }) => decision.admit && decision.form === row.target.form);
         if (grant) {
-          const { acceptedSenseId, sentence, pinyin, gloss } = grant.encounter;
+          const { acceptedSenseId, sentence, pinyin, gloss, contextStart } = grant.encounter;
           row.readingSense = { acceptedSenseId, sentence, pinyin, gloss,
+            ...(contextStart !== undefined && { contextStart }),
             ...('source' in grant.encounter && { source: grant.encounter.source }) };
         }
       }
@@ -2508,6 +2564,13 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       retiredChoice: retiredChoices(() => priorities().contrasts),
       admitted: () => admittedOf(db, [], outcomes()),
       lookupOutcomes: outcomes,
+      catalogReading: form => practiceReadings?.()?.(form),
+      coolingReadForms: (now, zone) => coolingReadForms(db, now, zone),
+      readChecks: (s, now, zone, cooling) => readCheckCandidates(db, readEvidence('read'), now, zone, (form, id, taughtAt) => {
+        const piece = lessonPiece(s, form, id, taughtAt);
+        if (piece) return { meaning: piece.word?.meaning, pinyin: piece.word?.pinyin,
+          context: encounterOf(s, piece, 'reminder') };
+      }, cooling),
       reminderDays: zone => reminderDays(db, zone),
       event: id => eventById(db, id),
       refreshSentences: form => recentRefreshSentences(db, form),
