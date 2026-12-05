@@ -13,6 +13,7 @@
     "journal:answer-evidence": "node journal-cli.ts answer-evidence",
     "journal:compare-open": "node --env-file-if-exists=../../.env --env-file-if-exists=.env compare-open.ts",
     "journal:lookups": "node journal-cli.ts lookups",
+    "journal:decision-outcomes": "node journal-cli.ts decision-outcomes",
     "journal:where": "node journal-cli.ts where",
     "journal:backup": "node journal-cli.ts backup",
     "journal:copy-live": "node journal-cli.ts copy-live",

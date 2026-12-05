@@ -58,6 +58,17 @@ const fileSchema = z.strictObject({
   version: z.literal(1), entries: entriesSchema, receipts: z.array(receiptSchema),
 });
 type CatalogFile = z.infer<typeof fileSchema>;
+
+// Historical comparisons need only the recorded IDs, even after a release is uninstalled.
+export function readGrowthReceipts(databasePath: string) {
+  const path = databasePath + '.catalog.json';
+  if (!statSync(path, { throwIfNoEntry: false })) return undefined;
+  const recorded = receiptSchema.strip().pick({
+    decisionId: true, outcome: true, senseId: true, model: true, flagged: true, instantMatch: true,
+  }).partial({ outcome: true, senseId: true, model: true, flagged: true });
+  return z.object({ version: fileSchema.shape.version, receipts: z.array(recorded) })
+    .parse(JSON.parse(readFileSync(path, 'utf8'))).receipts;
+}
 export type GrowthChoice =
   | { kind: 'link'; senseId: string; reason: string }
   | { kind: 'add'; pinyin: string; label: string; notes: string[]; reason: string }
