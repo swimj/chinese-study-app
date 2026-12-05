@@ -198,6 +198,19 @@ Export one JSON object per decision from the fixture with the command below. Set
 npm run --silent journal:lookups > .local/lookup-decisions.jsonl
 ```
 
+### Compare reader decisions with Sol and catalog growth
+
+Run the report on an existing fixture or a private copy that includes its matching `*.lookups/` and `*.catalog.json`. The command only reads the recorded evidence. A SQLite-only copy lacks the lookup history. Set `JOURNAL_DB` to use a snapshot at a different path.
+
+```sh
+npm run --silent journal:decision-outcomes
+JOURNAL_PROFILE=copy npm run --silent journal:decision-outcomes -- --samples 0
+```
+
+The headline counts below-threshold decisions for which Sol answered and growth linked the exact sense ID d1-ultra selected. The percentage uses only decisions with comparable growth. Each policy and question type has its own counts and winning-probability bands. For example, a match in `[0.85, 0.90)` would have cleared a 0.85 threshold. A confident rejection means the winning `no` or `none-fits` probability reached that call's recorded threshold.
+
+Growth can also link a different sense, add a sense, or keep the answer with the passage. An accepted card normally has no stronger-model comparison answer. If the learner checked again, the report pairs the latest unflagged successful answer with the original menu, counting the fast decision once. An eligible Sol answer awaiting a receipt in the copied catalog appears as pending. Seed and pre-release lookups, dictionary cards, flagged answers and missing evidence are outside the comparable count. Each category shows up to three private lookup samples. Use `--samples 0` for counts you can share.
+
 ### Select, install or roll back a language release
 
 Set `JOURNAL_LANGUAGE_RELEASE` in the journal directory’s ignored `.env` and restart the server. The startup line, **Reader dictionary**, and **Model activity** identify the active release.
