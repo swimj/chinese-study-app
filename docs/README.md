@@ -112,7 +112,8 @@ hosted operations, and contributor development clearly separated.
   [release candidates and ephemeral rehearsal](ops/hosted-release-candidate.md),
   [backup service and isolated restore](ops/hosted-backups.md),
   [S3 backup access and retention](ops/sqlite-backup-s3.md),
-  [observability](ops/hosted-observability.md),
+  [hosted performance metrics](ops/hosted-observability.md),
+  [read-only production observation from a cloud checkout](ops/cloud-production-observation.md),
   [diagnostics](ops/error-diagnostics.md),
   [schema migrations](ops/schema-migrations.md) with
   [migration notes](ops/migration-notes.md), and the
