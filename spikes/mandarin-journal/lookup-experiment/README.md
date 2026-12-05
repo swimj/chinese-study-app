@@ -16,7 +16,48 @@ The journal uses **`liquid/d1-ultra` at ≥0.90** with at most one decision per 
 
 On acceptance, return the stored pronunciation and definition. For a lookup without a candidate, **No**, **None fits**, a below-threshold choice or a failed decision, use the contextual Sol explanation. A broken word boundary is a reason to answer **No** or **None fits** in the same call. This also covers a valid word whose meaning is absent from the catalog.
 
-Keep the standalone unit question for evaluation. On the four new passages, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
+Keep the standalone unit question for evaluation. On the four passages in the November 30 missing-sense study, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
+
+## 2026-12-04 · Sentence + inline on the expanded decision panel
+
+**Keep sentence + inline as the default for ordinary taps, with a qualification for passages whose meaning depends on an earlier sentence.** The December 3 catalog pilot still favors that default on token usage and correct cards shown. On the 66 deliberately difficult cases below, paragraph + fields took the intended route on one more case and showed no wrong cards. The clearest losses for sentence + inline came when the speaker left the object of a verb unstated. [Catalog pilot results](#2026-12-03--how-much-context-does-the-card-decision-need)
+
+Each arm ran one paired unit/sense pass with `liquid/d1-ultra` (served as `liquid/d1-ultra-20261015`), cutoff ≥0.90 and a 1,200 ms timeout. These scores use the single **sense** call that decides what the reader sees. An intended route either shows the correct card or defers when no offered card fits. Errors stay in the denominator and earn no credit.
+
+| Presentation | Right cards | Wrong cards | Correct deferrals | Missed fits | Errors | Intended routes | p50 / p90 ms |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| Sentence + inline (live, matrix recommendation) | 36 | 1 | 25 | 4 | 0 | 61/66 | 175 / 266 |
+| Paragraph + fields (matrix baseline) | 37 | 0 | 25 | 3 | 1 | 62/66 | 163 / 245 |
+
+The sentence window shortened 11 passages. Two pairs deliberately have identical target sentences and candidate lists. Given only 结果还是**倒**了, sentence + inline showed *dǎo*, “fall over,” for both the tree and the leftover soup. Paragraph + fields accepted the tree and deferred on the soup, which was poured out (*dào*). Given 我第二天就**打**了, the sentence arm deferred twice. The paragraph arm used the phone number and vaccination notice to select the right card both times. On the 65 sense calls with usage from both arms, sentence + inline used 13,917 input tokens against 15,682 for paragraph + fields (11.3% fewer).
+
+### Which difficulties does the panel cover?
+
+Each occurrence has one primary category and two provisional editorial labels. The sense label judges the card against the full passage. The unit label independently judges the complete word or expression. The cases deliberately vary boundaries, context and candidate availability. The separate eight-case `missing-senses` panel keeps its four withheld/restored menu pairs. Use the catalog pilot to estimate how frequently these decisions arise in reader traffic. [Case inventory and rationales](decision-cases.ts)
+
+| Category | Example | Expected fit / defer | Intended, sentence + inline | Intended, paragraph + fields |
+| --- | --- | ---: | ---: | ---: |
+| Word boundary | 天才 names a genius, but 明【天才】能拿到货 splits 明天 and 才. | 5 / 7 | 11/12 | 12/12 |
+| Missing sense | 挂 ends a telephone call. Withhold or restore that choice in the same passage. | 4 / 5 | 9/9 | 9/9 |
+| Contrasting senses | 倒 changes reading with the context. The two occurrences of 数 in 数了一遍，还是原来那个数 also take different cards. | 10 / 2 | 8/12 | 10/12 |
+| Compound component or competing span | 报刊 explains the stock of a 报刊亭. “Horse” would mislead a reader of 马达. | 7 / 3 | 10/10 | 8/10 |
+| Unresolved reading | A card bearing only 长 permits *cháng* or *zhǎng*. 长高 supplies the growth reading. | 3 / 5 | 8/8 | 8/8 |
+| Fixed expression | 放鸽子 can describe missing an appointment. Opening the birdcage calls for the literal reading. | 5 / 2 | 7/7 | 7/7 |
+| Grammatical use | In 我得跑得再快一点, only the first 得 means “must.” | 6 / 2 | 8/8 | 8/8 |
+
+**A component of a compound noun is an acceptable fit when its stored reading and sense genuinely apply inside the compound.** 报刊 names the newspapers and periodicals sold in a 报刊亭. Sentence + inline showed that card (P(yes) = .988). Paragraph + fields deferred (.883) and timed out on 东 in 房东. Both credited 茶叶 in 茶叶罐 and rejected “sand” in 沙发. The separate unit question still identifies 报刊亭 as the whole noun. The boundary judgment for 与 in 授与 is debatable. 与 can mean “give,” but its offered card describes a standalone literary verb and the sentence uses 授与 as the granting verb. Its provisional sense label remains **None fits**.
+
+### Run the two presentations
+
+From the journal directory, use a new output path per arm. `decision-run.ts` prints the overall and per-category selector counts. `decision-metrics.ts` can reproduce them from completed files, including runs with recorded timeouts. The December 3 tables and checked-in replay preserve the 27 cases and labels used in that matrix. To score its archived raw files or reproduce those exact fixtures, use revision `03aa76bc`.
+
+```sh
+keyfile=/path/to/keys.env
+out=.local/expanded-decisions
+node --env-file="$keyfile" lookup-experiment/decision-run.ts --window sentence --format inline d1-ultra "$out/sentence-inline.jsonl" 1
+node --env-file="$keyfile" lookup-experiment/decision-run.ts --window paragraph --format fields d1-ultra "$out/paragraph-fields.jsonl" 1
+node lookup-experiment/decision-metrics.ts "$out/sentence-inline.jsonl" "$out/paragraph-fields.jsonl"
+```
 
 ## 2026-12-03 · How much context does the card decision need?
 
@@ -121,7 +162,7 @@ Right and wrong count accepted lexical units. Each question uses only the passag
 
 ### Reproduce the comparison
 
-From the journal directory, set `keyfile` to a file containing `OPENROUTER_API_KEY` and use a fresh output directory. Both harnesses accept either presentation flag. In the decision eval an explicit presentation selects the live-model protocol and defaults to one paired unit/sense pass. A run without presentation flags uses the historical model-comparison protocol. The pilot supports `--resume` on the same output and configuration. Individual failures are observations. The metrics command checks that each panel is complete.
+For the December 3 fixture set, run the commands below from the journal directory at revision `03aa76bc`. Later revisions run the matrix on the panel they contain. Set `keyfile` to a file containing `OPENROUTER_API_KEY` and use a fresh output directory. Both harnesses accept either presentation flag. In the decision eval an explicit presentation selects the live-model protocol and defaults to one paired unit/sense pass. A run without presentation flags uses the historical model-comparison protocol. The pilot supports `--resume` on the same output and configuration. Individual failures are observations. The metrics command checks that each panel is complete.
 
 ```sh
 keyfile=/path/to/keys.env
@@ -304,7 +345,7 @@ The model catalog listed structured output for all six slugs. DeepSeek uses the 
 
 Each trial starts with a proposed span and at least one catalog sense. The unit question sees the exact passage split into before, focus and after. The sense question sees the same occurrence and the candidate pronunciations, stored labels and usage notes. A singleton gets a yes/no fit check. With several candidates the model picks one or “None fits.” Both questions run on every case so a failed unit check cannot conceal a sense error in the comparison. The gate would display a catalog card only when both decisions accept.
 
-The 27 fixtures retain the 14 previous sense judgments. All 27 unit judgments and the 13 additional sense judgments are provisional editorial labels, individually marked for review. There are 18 singleton inventories and nine multiple-choice ones. Six proposed spans have wrong boundaries. Four more are intact but lack a defensible catalog sense, including quoted 还 with unresolved pronunciation. Seventeen lookups could correctly finish on this panel's fast path (63%). The mixture deliberately overrepresents difficult cases. Estimating the catalog hit rate in reader traffic requires a separate sample. [Frozen cases](decision-cases.ts) · [Inspect the labeled passages offline](replay/index.html?decisions)
+The 27 fixtures retain the 14 previous sense judgments. All 27 unit judgments and the 13 additional sense judgments are provisional editorial labels, individually marked for review. There are 18 singleton inventories and nine multiple-choice ones. Six proposed spans have wrong boundaries. Four more are intact but lack a defensible catalog sense, including quoted 还 with unresolved pronunciation. Seventeen lookups could correctly finish on this panel's fast path (63%). The mixture deliberately overrepresents difficult cases. Estimating the catalog hit rate in reader traffic requires a separate sample. [Frozen 27 cases](https://github.com/swimj/chinese-study-app/blob/03aa76bc/spikes/mandarin-journal/lookup-experiment/decision-cases.ts) · [Inspect the labeled passages offline](replay/index.html?decisions)
 
 Eight singleton pairs keep the spelling and candidate fixed across different contexts. For example, 橙汁加伏特加 makes 螺丝刀 a cocktail while its only candidate describes the tool. In 购【车票】据 the proposed span crosses 购车 and 票据. With these fixture inventories, a tap reaches the journal's existing instant catalog route on both traps and their positive controls. Other cases deliberately supply a competing boundary to the gate, including 报刊 in 报刊亭 and 研究生 in 研究生命. They test a boundary *if proposed*. [Tap checks](decision-cases.test.ts)
 
@@ -391,7 +432,7 @@ OpenRouter returned HTTP 404 (“No endpoints found”) for `liquid/d1`, `incept
 
 Native calls post a state object and one typed question to `/api/alpha/decisions`. The `noul` result gives P(yes), with P(no) its complement. A `choice` result supplies the option probabilities. Thresholds use the selected option's probability. The separate provider confidence statistic, when available, stays in the raw trace. The routed chat endpoints advertised no logprobs for these three models, so each has one operating point. [Decisions API](https://openrouter.ai/docs/guides/features/decisions) · [Luna endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6-luna/endpoints) · [Sol endpoints](https://openrouter.ai/api/v1/models/openai/gpt-6.2-sol/endpoints) · [Flash Lite endpoints](https://openrouter.ai/api/v1/models/google/gemini-3.5-flash-lite/endpoints)
 
-From the journal directory, supply a key file containing `OPENROUTER_API_KEY` and a new output filename per arm. The default is five complete passes through the panel. An individual failed request stays in its trial slot and produces a nonzero exit status. A rejected configuration stops the arm. Pass only complete panels to the export and metrics commands. The export checks the fixture questions, choices, gold labels and repeat grid, and copies shareable fields into a local classic script.
+To reproduce these 27-case model comparisons, use the journal directory in a checkout of `03aa76bc`. Supply a key file containing `OPENROUTER_API_KEY` and a new output filename per arm. The default is five complete passes through the panel. An individual failed request stays in its trial slot and produces a nonzero exit status. A rejected configuration stops the arm. Pass only complete panels to the export and metrics commands. The export checks the fixture questions, choices, gold labels and repeat grid, and copies shareable fields into a local classic script.
 
 ```sh
 node --env-file=/path/to/keys.env lookup-experiment/decision-run.ts jev .local/decisions/jev.jsonl

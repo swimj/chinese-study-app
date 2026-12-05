@@ -3,7 +3,7 @@ import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { decisionResponse, stubDecision } from '../test/decision-client.ts';
 import { createLookupService } from '../reader-lookup-service.ts';
-import { decisionCases, missingSenseCases, type DecisionCase } from './decision-cases.ts';
+import { decisionCases, decisionCategories, missingSenseCases, type DecisionCase } from './decision-cases.ts';
 import { decisionQuestion } from './decision-questions.ts';
 import { senseCases } from './sense-cases.ts';
 
@@ -21,6 +21,7 @@ test('decision cases name exact occurrences and supply references the selector c
   const fixtures = [...decisionCases, ...missingSenseCases];
   assert.equal(new Set(fixtures.map(item => item.id)).size, fixtures.length);
   for (const item of fixtures) {
+    assert.ok(decisionCategories.includes(item.category), item.id);
     const { text, start, end } = item.occurrence;
     assert.ok(Number.isInteger(start) && Number.isInteger(end), item.id);
     assert.ok(start >= 0 && start < end && end <= text.length, item.id);
@@ -35,12 +36,46 @@ test('decision cases name exact occurrences and supply references the selector c
   }
 });
 
+test('every primary difficulty has at least five cases and both selector outcomes in the main panel', () => {
+  for (const category of decisionCategories) {
+    const cases = decisionCases.filter(c => c.category === category);
+    assert.ok(cases.length >= 5, category);
+    assert.ok(cases.some(c => c.expectedSenseId !== null), category);
+    assert.ok(cases.some(c => c.expectedSenseId === null), category);
+  }
+});
+
+test('a genuine noun component keeps its card even when the whole-unit question targets a longer noun', () => {
+  const standalone = decisionCase('only-publications-fit');
+  const component = decisionCase('only-publications-inside-kiosk');
+  assert.equal(form(component), '报刊');
+  assert.deepEqual(component.candidates, standalone.candidates);
+  for (const c of [standalone, component]) {
+    assert.equal(decisionQuestion(c, 'sense').gold, 'decision/报刊/publications');
+  }
+  assert.equal(decisionQuestion(component, 'unit').gold, 'no');
+  assert.equal(decisionQuestion(decisionCase('horse-in-motor'), 'sense').gold, 'none');
+});
+
+test('matched contexts for 倒 and 打 give different answers to identical sentence-window requests', () => {
+  for (const [a, b] of [['tree-falls', 'soup-poured-out'], ['make-the-call', 'get-the-shot']]) {
+    const [first, second] = [a, b].map(id => decisionCase(id));
+    assert.notEqual(first.expectedSenseId, second.expectedSenseId);
+    assert.deepEqual(first.candidates, second.candidates);
+    const request = (c: DecisionCase, window: 'paragraph' | 'sentence') =>
+      decisionQuestion(c, 'sense', { window, format: 'inline' }).state;
+    assert.deepEqual(request(first, 'sentence'), request(second, 'sentence'));
+    assert.notDeepEqual(request(first, 'paragraph'), request(second, 'paragraph'));
+  }
+});
+
 test('missing-sense pairs restore only the needed option on the same unambiguous unit', () => {
-  const missing = missingSenseCases.filter(c => c.id.endsWith('-missing'));
-  assert.equal(missing.length, 4);
-  assert.equal(missingSenseCases.length, 2 * missing.length);
+  const fixtures = [...decisionCases, ...missingSenseCases];
+  const missing = fixtures.filter(c => c.id.endsWith('-missing'));
+  assert.equal(missingSenseCases.length, 8);
+  assert.equal(missing.filter(c => missingSenseCases.includes(c)).length, 4);
   for (const cut of missing) {
-    const control = missingSenseCases.find(c => c.id === cut.id.replace(/-missing$/, '-restored'));
+    const control = fixtures.find(c => c.id === cut.id.replace(/-missing$/, '-restored'));
     assert.ok(control?.expectedSenseId, cut.id);
     assert.ok(cut.expectedUnit);
     assert.deepEqual(decisionQuestion(cut, 'unit'), decisionQuestion(control, 'unit'));
@@ -85,7 +120,6 @@ test('matched singleton cases preserve the form and candidate while the passage 
     ['only-screwdriver-tool', 'only-screwdriver-drink', '螺丝刀', true],
     ['only-grad-student-fit', 'only-grad-student-cross-boundary', '研究生', false],
     ['only-return-fit', 'only-return-wrong-reading', '还', true],
-    ['only-publications-fit', 'only-publications-inside-kiosk', '报刊', false],
     ['only-ticket-fit', 'only-ticket-cross-boundary', '车票', false],
   ] as const;
 

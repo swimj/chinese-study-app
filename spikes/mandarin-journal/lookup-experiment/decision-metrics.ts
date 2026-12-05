@@ -1,3 +1,5 @@
+import { readerDecisionPolicy } from '../reader-decision.ts';
+import { decisionCategories, type DecisionCase, type DecisionCategory } from './decision-cases.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
 import { exportDecisions, thresholds, type ReplayDecision } from './export-decisions.ts';
 
@@ -30,9 +32,13 @@ export function questionMetrics(rows: ReplayDecision[], threshold: number | null
 // errors separately so a failed call earns no credit for a linguistic decision.
 export function selectorRoutes(senseRows: ReplayDecision[], cutoff: number | null) {
   let rawNoneOnMiss = 0, correctDeferrals = 0, wrongOnMiss = 0, rightCards = 0, wrongOnFit = 0;
+  let missedFits = 0, errors = 0;
   for (const row of senseRows) {
     if (row.question !== 'sense') throw new Error('Expected only sense decisions');
-    if (row.error) continue;
+    if (row.error) {
+      errors++;
+      continue;
+    }
     const shown = positive(row, cutoff);
     if (row.gold === 'none') {
       if (row.prediction === 'none') rawNoneOnMiss++;
@@ -41,10 +47,38 @@ export function selectorRoutes(senseRows: ReplayDecision[], cutoff: number | nul
     } else if (shown) {
       if (row.prediction === row.gold) rightCards++;
       else wrongOnFit++;
-    }
+    } else missedFits++;
   }
-  return { rawNoneOnMiss, correctDeferrals, wrongOnMiss, rightCards, wrongOnFit,
+  return { rawNoneOnMiss, correctDeferrals, wrongOnMiss, rightCards, wrongOnFit, missedFits, errors,
     intended: correctDeferrals + rightCards, total: senseRows.length };
+}
+
+// Score the single sense decision the reader uses. Unit trials are a separate diagnostic.
+export function selectorByCategory(rows: ReplayDecision[], fixtures: readonly DecisionCase[], cutoff: number | null) {
+  const senses = rows.filter(r => r.question === 'sense');
+  const groups = new Map<DecisionCategory, ReplayDecision[]>(decisionCategories.map(category => [category, []]));
+  const groupById = new Map(fixtures.map(c => [c.id, groups.get(c.category)!]));
+  for (const row of senses) {
+    const group = groupById.get(row.caseId);
+    if (!group) throw new Error('Missing category for ' + row.caseId);
+    group.push(row);
+  }
+  const report = [{ category: 'overall', ...selectorRoutes(senses, cutoff) }];
+  for (const [category, group] of groups) {
+    if (group.length) report.push({ category, ...selectorRoutes(group, cutoff) });
+  }
+  return report;
+}
+
+export function printSelectorReport(rows: ReplayDecision[], fixtures: readonly DecisionCase[]) {
+  const cutoff = rows.some(r => r.confidence !== null) ? readerDecisionPolicy.threshold : null;
+  const operatingPoint = cutoff === null ? 'selected option' : 'cutoff ≥' + cutoff.toFixed(2);
+  console.log(`\n${rows[0].model} selector · provisional labels · ${rows.every(r => r.error) ? 'all calls failed' : operatingPoint}`);
+  console.log('Category | Right cards | Wrong cards | Correct deferrals | Missed fits | Errors | Intended / trials');
+  for (const r of selectorByCategory(rows, fixtures, cutoff)) {
+    console.log([r.category, r.rightCards, r.wrongOnMiss + r.wrongOnFit, r.correctDeferrals,
+      r.missedFits, r.errors, r.intended + '/' + r.total].join(' | '));
+  }
 }
 
 export function jointMetrics(rows: ReplayDecision[], threshold: number | null) {
@@ -71,6 +105,7 @@ if (import.meta.main) {
   const models = [...new Set(rows.map(r => r.model))];
   for (const model of models) {
     const panel = rows.filter(r => r.model === model);
+    printSelectorReport(panel, fixtures);
     for (const question of ['unit', 'sense'] as const) {
       const q = panel.filter(r => r.question === question);
       const hasScores = q.some(r => r.confidence !== null);
