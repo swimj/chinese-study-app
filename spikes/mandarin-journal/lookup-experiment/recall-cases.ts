@@ -1,8 +1,9 @@
 import { readFileSync } from 'node:fs';
 import { z } from 'zod';
+import { recallGradeIds } from '../recall-decision-question.ts';
 
 export const categories = ['listed', 'alternative', 'clear_miss', 'ime_typo', 'wrong_sense', 'partial', 'cue_mismatch'] as const;
-export const goldLabel = z.enum(['fits', 'typo', 'cue_mismatch', 'miss']);
+export const goldLabel = z.enum(recallGradeIds);
 const header = ['id', 'category', 'sentence', 'cue', 'accepted', 'answer', 'gold', 'provisional', 'reason'];
 const text = z.string().trim().min(1);
 const form = text.regex(/^\p{Script=Han}+$/u);

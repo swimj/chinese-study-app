@@ -136,17 +136,17 @@ export async function runNativeDecision(
     elapsedMs: Math.round(performance.now() - started) });
   const key = process.env.OPENROUTER_API_KEY;
   if (!key) return result(trace(), noAnswer, 'Missing OPENROUTER_API_KEY');
+  const signal = AbortSignal.timeout(timeoutMs);
   try {
     const response = await fetch('https://openrouter.ai/api/alpha/decisions', {
       method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
-      body: JSON.stringify(request), signal: AbortSignal.timeout(timeoutMs),
+      body: JSON.stringify(request), signal,
     });
     const body = (await response.text()).replaceAll(key, '[redacted]');
     try { raw = JSON.parse(body); } catch { raw = body; }
     if (!response.ok) return result(trace(), noAnswer, `HTTP ${response.status}`);
-  } catch (error) {
-    return result(trace(), noAnswer, error instanceof Error && error.name === 'TimeoutError'
-      ? 'Decision timed out' : 'Decision transport failed');
+  } catch {
+    return result(trace(), noAnswer, signal.aborted ? 'Decision timed out' : 'Decision transport failed');
   }
   try {
     const answer = readNativeAnswer(raw, ids, binary);
