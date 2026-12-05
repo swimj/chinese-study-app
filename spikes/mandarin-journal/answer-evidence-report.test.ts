@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { beginRecallShadow, finishRecallShadowCall, initializeRecallShadows } from './recall-shadow-activity.ts';
 import { addJudgment, appendEvent, createRecordTables } from './record.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
@@ -131,4 +132,34 @@ test('the evidence command groups a retry decision with answer interpretations a
   assert.match(release, /Tutor retry choice release\n  Retry reason "The answer expresses the intended relationship\."/);
   assert.match(release, /Model "fixture-model"\n  Prompt version "feedback-v5"/);
   assert.doesNotMatch(keep + release, /Applied retry choice/);
+});
+
+test('shadow comparisons include misses with no annotation, preserve tutor context, and stay read-only', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-answer-evidence-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'fixture.sqlite');
+  const at = '2026-12-05T15:00:00.000Z';
+  {
+    using db = new DatabaseSync(path);
+    createRecordTables(db);
+    initializeRecallShadows(db);
+    for (const id of ['plain', 'annotated']) {
+      appendEvent(db, { id, at, kind: 'answer', surface: 'practice', ref: 'card', text: '答',
+        context: { prompt: 'fixture cue', reference: '示例' } });
+      beginRecallShadow(db, id, 'trial', id === 'annotated');
+      finishRecallShadowCall(db, id, { arm: 'meaning-binary', policyVersion: 'trial', model: 'test',
+        servedModel: 'revision', selectedId: 'yes', probabilities: { yes: 0.95, no: 0.05 }, confidence: 0.95,
+        elapsedMs: 123, error: null, inputTokens: 77, outputTokens: 0, costUsd: 0.00001 });
+    }
+    addJudgment(db, { id: 'tutor', at, eventId: 'annotated', source: 'tutor', body: {
+      kind: 'valid_alternative', reason: 'Fits.', text: '答', reference: '示例', correct: false,
+    } });
+  }
+  const original = readFileSync(path);
+  const report = run(path);
+  assert.match(report, /2 entries/);
+  assert.match(report, /Answer event plain · card card\n  Cue "fixture cue"\n  Answer "答" · reference "示例"\n  Shadow policy trial · tutor judgment tutor_unavailable/);
+  assert.match(report, /Reason "Fits\."\n  Shadow policy trial · tutor judgment valid_alternative/);
+  assert.match(report, /Binary yes · probabilities \{"yes":0\.95,"no":0\.05\} · 123 ms · revision\n  Four-way pending/);
+  assert.deepEqual(readFileSync(path), original);
 });

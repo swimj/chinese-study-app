@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actionSpend, createTraceDisclosure, money, sortRows, traceLayout } from './public/model-activity.js';
+import { actionSpend, createTraceDisclosure, money, recallShadowAnswer, recallShadowVersion, sortRows, traceLayout } from './public/model-activity.js';
 
 test('model spend preserves zero, small amounts, partial coverage and missing prices', () => {
   const action = { callCount: 3, unpriced: 1, knownUsd: 0.00002 };
@@ -84,4 +84,81 @@ test('a trace toggles beneath its opener and switching openers aborts the old re
   assert.equal(lookup.expanded, 'false');
   assert.equal(entry.hidden, true);
   assert.equal(focused, lookup);
+});
+
+function useTestDocument(t) {
+  globalThis.document = {
+    createElement(tag) {
+      const children = [];
+      return {
+        tag, children, dataset: {}, attributes: {},
+        append(...nodes) { children.push(...nodes); },
+        setAttribute(name, value) { this.attributes[name] = value; },
+        textContent: '',
+      };
+    },
+  };
+  t.after(() => { delete globalThis.document; });
+}
+
+function elements(element, tag) {
+  const matches = element.tag === tag ? [element] : [];
+  return matches.concat(element.children.flatMap(child => elements(child, tag)));
+}
+
+test('shadow version presents both disagreement counts, separate matrices and a trace opener', t => {
+  useTestDocument(t);
+  const stats = { calls: 2, errors: 1, knownUsd: 0.000007, unpriced: 1, pending: 1, interrupted: 0, latency: { count: 2, median: 90, p90: 120 } };
+  const section = recallShadowVersion({
+    version: 'meaning-v1', answers: 3, binary: stats, fourWay: stats,
+    highWithoutEndorsement: 0, endorsedBelowThreshold: 1,
+    probabilityBands: [{ judgment: 'valid_alternative', band: '80to90', count: 1 }],
+    topLabels: [{ judgment: 'tutor_unavailable', label: 'typo', count: 1 }],
+    examples: [{ kind: 'endorsedBelowThreshold', actionId: 'action-1', answerId: 'answer-1' }],
+  });
+  assert.equal(elements(section, 'h3')[0].textContent, 'Version meaning-v1');
+  assert.match(elements(section, 'p')[1].textContent, /2 completed · 1 error · 1 pending · 0 interrupted/);
+  assert.match(elements(section, 'p')[2].textContent, /Median 90 ms · p90 120 ms · 2 samples/);
+  assert.match(elements(section, 'p')[3].textContent, /Spend \$0\.000007 \+ unknown/);
+  assert.deepEqual(elements(section, 'dt').map(cell => cell.textContent), [
+    'P(yes) ≥ 0.90 without valid_alternative', 'valid_alternative with P(yes) < 0.90',
+  ]);
+  assert.deepEqual(elements(section, 'dd').map(cell => cell.textContent), ['0', '1']);
+  const [binary, fourWay] = elements(section, 'table');
+  const binaryRow = elements(binary, 'tbody')[0].children[0];
+  assert.equal(binaryRow.children[0].textContent, 'Valid alternative');
+  assert.equal(binaryRow.children[3].dataset.label, '0.80–<0.90');
+  assert.equal(binaryRow.children[3].textContent, '1');
+  const unavailable = elements(fourWay, 'tbody')[0].children.at(-1);
+  assert.equal(unavailable.children[0].textContent, 'Tutor unavailable');
+  assert.equal(unavailable.children[2].dataset.label, 'Likely typo');
+  assert.equal(unavailable.children[2].textContent, '1');
+  const button = elements(section, 'button')[0];
+  assert.equal(button.dataset.action, 'action-1');
+  assert.equal(button.attributes['aria-expanded'], 'false');
+  assert.ok(elements(section, 'div').some(target => target.id === button.attributes['aria-controls'] && target.hidden));
+});
+
+test('shadow answer preserves an endorsed 0.873 and distinguishes pending, interrupted and failed calls', t => {
+  useTestDocument(t);
+  const shadow = {
+    version: 'meaning-v1', answerId: 'answer-1', judgment: 'valid_alternative',
+    cue: '两份报告____。', submission: '毫无关系', reference: '毫不相关',
+    binary: { model: 'd1-ultra', servedModel: 'd1-ultra-test', selectedId: 'yes', probabilities: { yes: 0.873, no: 0.127 }, elapsedMs: 90 },
+    fourWay: null, interrupted: false,
+  };
+  const detail = recallShadowAnswer(shadow);
+  const values = elements(detail, 'dd');
+  const fields = Object.fromEntries(elements(detail, 'dt').map((term, index) => [term.textContent, values[index].textContent]));
+  assert.equal(fields['Tutor judgment'], 'Valid alternative');
+  assert.equal(fields.Cue, '两份报告____。');
+  assert.equal(fields.Submission, '毫无关系');
+  assert.equal(fields.Reference, '毫不相关');
+  assert.equal(fields.Selected, 'Yes');
+  assert.equal(fields['P(yes)'], '0.873');
+  assert.equal(elements(detail, 'p')[0].textContent, 'Pending');
+  assert.equal(elements(recallShadowAnswer({ ...shadow, interrupted: true }), 'p')[0].textContent, 'Interrupted');
+  const failed = recallShadowAnswer({ ...shadow, fourWay: { model: 'd1-ultra', elapsedMs: 1200, error: 'timeout' } });
+  assert.equal(elements(failed, 'dt').at(-1).textContent, 'Error');
+  assert.equal(elements(failed, 'dd').at(-1).textContent, 'timeout');
 });
