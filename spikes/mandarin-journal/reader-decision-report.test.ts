@@ -4,6 +4,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import type { GrowthReceipt } from './reader-catalog.ts';
+import { readerDecisionComparison } from './reader-decision-comparison.ts';
 import { readerDecisionReport } from './reader-decision-report.ts';
 import { readerLedger } from './reader-ledger.ts';
 
@@ -46,9 +47,11 @@ function journal(t: TestContext) {
     });
   }
   function growth(id: string, outcome: GrowthReceipt['outcome'], senseId: string | null, overrides: Partial<GrowthReceipt> = {}) {
-    receipts.push({ decisionId: id, outcome, senseId, judgedAt: new Date().toISOString(), flagged: false,
-      model: sol.model, promptHash: 'growth', reason: 'test', ...overrides });
+    const receipt: GrowthReceipt = { decisionId: id, outcome, senseId, judgedAt: new Date().toISOString(), flagged: false,
+      model: sol.model, promptHash: 'growth', reason: 'test', ...overrides };
+    receipts.push(receipt);
     writeFileSync(db + '.catalog.json', JSON.stringify({ version: 1, entries: [], receipts }));
+    return receipt;
   }
   return { db, dir, ledger, lookup, growth };
 }
@@ -157,4 +160,62 @@ test('distinguishes pending work, historical evidence, absent sidecars, and inel
   assert.match(report, /incomplete growth receipt\): 1/);
   assert.match(report, /no growth model judgment\): 1/);
   assert.match(report, /kept with the passage: 0/);
+});
+
+test('records the original menu and preserves the answer priority for completed comparisons', t => {
+  const { ledger, lookup, growth } = journal(t);
+  const rejection = ledger.get(lookup([call('no', .9), sol]))!;
+  const receipt = growth(rejection.id, 'linked', 'still');
+  const compared = readerDecisionComparison(rejection, rejection, receipt);
+  assert.deepEqual(compared, {
+    answerPriority: 2,
+    comparison: {
+      policyVersion: 4, outcome: 'no', questionType: 'singleton', selectedSenseId: null,
+      probability: .9, threshold: .9, growth: 'linked', linkedSenseId: 'still',
+      category: 'confident negative linked to an offered card',
+    },
+  });
+
+  const seed = ledger.get(lookup([sol], {
+    previousDecisionId: rejection.id, evidence: { release: { ...release, id: 'seed' } },
+  }))!;
+  const seedReceipt = growth(seed.id, 'linked', 'still');
+  const rollback = readerDecisionComparison(rejection, seed, seedReceipt);
+  assert.deepEqual(rollback, {
+    answerPriority: 2,
+    comparison: {
+      ...compared!.comparison, growth: null, linkedSenseId: null,
+      category: 'not comparable (seed, unversioned release or dictionary card)',
+    },
+  });
+  const flagged = readerDecisionComparison(rejection, seed, { ...seedReceipt, flagged: true });
+  assert.deepEqual(flagged, {
+    answerPriority: 1,
+    comparison: { ...rollback!.comparison, category: 'not comparable (flagged answer)' },
+  });
+
+  const accepted = ledger.get(lookup([call('accepted', .99)], { route: 'catalog' }))!;
+  assert.deepEqual(readerDecisionComparison(accepted, accepted, growth(accepted.id, 'linked', 'still', { model: null })), {
+    answerPriority: 0,
+    comparison: {
+      policyVersion: 4, outcome: 'accepted', questionType: 'singleton', selectedSenseId: 'still',
+      probability: .99, threshold: .9, growth: null, linkedSenseId: null, category: 'no stronger-model comparison answer',
+    },
+  });
+});
+
+test('rejects incomplete versioned catalog evidence and skips unsupported decisions', t => {
+  const { ledger, lookup, growth } = journal(t);
+  const known = call('below-threshold', .8);
+  for (const unrecorded of [{ ...known, options: [] }, { ...known, selectedOption: 1 }]) {
+    const row = ledger.get(lookup([unrecorded, sol]))!;
+    assert.throws(() => readerDecisionComparison(row, row, growth(row.id, 'linked', 'still')));
+  }
+  const dictionary = ledger.get(lookup([{ ...known, source: 'dictionary' }, sol]))!;
+  const seed = ledger.get(lookup([known, sol], { evidence: { release: { ...release, id: 'seed' } } }))!;
+  const unversioned = ledger.get(lookup([known, sol], { evidence: { release: undefined } }))!;
+  const noDecision = ledger.get(lookup([sol]))!;
+  for (const row of [dictionary, seed, unversioned, noDecision]) {
+    assert.equal(readerDecisionComparison(row, row, growth(row.id, 'linked', 'still')), null);
+  }
 });

@@ -28,6 +28,33 @@
 .metrics dt, .context, .window-note, .activity-page small { font-size: .9rem; }
 .metrics dd:not(.context) { font: 500 1.9rem/1.2 var(--serif); }
 .activity-page, .metrics { font-variant-numeric: tabular-nums; }
+.reader-comparisons { margin-block: 1.4rem; }
+.reader-comparisons .context { margin-top: .55rem; }
+.reader-matches {
+  margin-block: .65rem .5rem;
+  padding: .75rem clamp(.65rem, 2vw, 1rem);
+  border-inline-start: .2rem solid var(--solid);
+  background: var(--tint);
+}
+.reader-matches h3, .lookup-comparison h4 { font-size: 1.05rem; margin: 0 0 .25rem; }
+#reader-matches-list { margin: .35rem 0 0; padding-inline-start: 1.2rem; }
+#reader-comparison-groups { width: 100%; border-collapse: collapse; }
+#reader-comparison-groups :is(th, td) {
+  border-bottom: 1px solid var(--line);
+  padding: .45rem clamp(.28rem, 1.2vw, .65rem);
+  text-align: left;
+  vertical-align: top;
+}
+#reader-comparison-groups th { color: var(--quiet); font-size: .875rem; font-weight: 500; }
+#reader-comparison-groups :is(th, td):last-child { text-align: right; }
+.lookup-comparison { margin-block: .8rem; padding-block: .65rem; border-block: 1px solid var(--line); }
+.lookup-comparison-fields {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 9rem), 1fr));
+  gap: .4rem .75rem; margin: .45rem 0 0;
+}
+.lookup-comparison-fields dt { color: var(--quiet); font-size: .875rem; }
+.lookup-comparison-fields dd { margin: 0; }
+
 .lookup-latency {
   border-block: 1px solid var(--line);
   padding-block: 1rem;
@@ -140,6 +167,21 @@
   .trace-outcome { grid-column: 1/-1; }
 }
 @media (max-width: 36rem) {
+  #reader-comparison-groups, #reader-comparison-groups tbody { display: block; }
+  #reader-comparison-groups thead {
+    position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden;
+  }
+  #reader-comparison-groups tbody tr {
+    display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: .35rem 1rem;
+    padding-block: .6rem; border-bottom: 1px solid var(--line);
+  }
+  #reader-comparison-groups tbody td { border: 0; padding: 0; }
+  #reader-comparison-groups tbody td:nth-child(n + 3) { grid-column: 1/-1; text-align: left; }
+  #reader-comparison-groups td::before {
+    content: attr(data-label); display: block; color: var(--quiet); font-size: .875rem;
+  }
+  #reader-comparison-groups td:last-child::before { content: attr(data-label) " "; display: inline; }
+
   #lookup-routes, #lookup-routes tbody { display: block; }
   #lookup-routes thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   #lookup-routes tbody tr {
