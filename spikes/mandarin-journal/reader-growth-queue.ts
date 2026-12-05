@@ -2,6 +2,7 @@ import { activityOutcome, type ActivityStore } from './activity.ts';
 import type { readerLedger } from './reader-ledger.ts';
 import type { openReaderCatalog } from './reader-catalog.ts';
 import { processReaderDecision } from './reader-growth.ts';
+import { recordReaderComparison } from './reader-comparison-activity.ts';
 
 // The immutable lookup ledger is the work list. The catalog receipt is the checkpoint.
 export function startReaderGrowth(ledger: ReturnType<typeof readerLedger>, catalog: ReturnType<typeof openReaderCatalog>, activity?: ActivityStore) {
@@ -26,7 +27,14 @@ export function startReaderGrowth(ledger: ReturnType<typeof readerLedger>, catal
           if (!row) throw new Error('Missing reader decision');
           if (catalog.needsDecision(row)) {
             const process = async () => {
-              const receipt = await processReaderDecision(catalog, row, { isFlagged: () => Boolean(ledger.get(id)?.feedback) });
+              const receipt = await processReaderDecision(catalog, row, {
+                isFlagged: () => Boolean(ledger.get(id)?.feedback),
+                onPublished(db, committed) {
+                  const original = row.previousDecisionId ? ledger.get(row.previousDecisionId) : row;
+                  if (!original) throw new Error('Missing original decision for reader recheck');
+                  recordReaderComparison(db, original, row, committed);
+                },
+              });
               activityOutcome(receipt?.outcome ?? 'Deferred');
             };
             if (activity) await activity.background(row.feedback ? 'Dictionary feedback' : 'Dictionary growth', id, process);

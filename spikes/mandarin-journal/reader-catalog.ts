@@ -174,6 +174,7 @@ type CatalogCommit = {
   id: string; previousDecisionId?: string; selected?: { senseId: string; release?: ReleaseIdentity }; form: string; choice: GrowthChoice;
   instantMatch: boolean; expectedHash: string; flagged: () => boolean; model: string | null; promptHash: string | null;
 };
+export type ReceiptObserver = (db: DatabaseSync, receipt: GrowthReceipt) => void;
 
 export function openReaderCatalog(databasePath: string, release = openLanguageRelease('seed')) {
   const path = databasePath + '.catalog.json';
@@ -263,9 +264,10 @@ export function openReaderCatalog(databasePath: string, release = openLanguageRe
       return !receipt || (!!row.feedback && !receipt.flagged);
     },
     // The journal's short SQLite write lock serializes JSON publication across processes
-    // and is released by the OS on exit. No journal schema or data lives in this transaction.
+    // and is released by the OS on exit. The observer can record the published
+    // receipt under the same lock, before a concurrent flag can withdraw it.
     // Model judgment runs before acquiring it and retries against a changed inventory.
-    commit(input: CatalogCommit): GrowthReceipt | 'retry' {
+    commit(input: CatalogCommit, onPublished?: ReceiptObserver): GrowthReceipt | 'retry' {
       const db = new DatabaseSync(databasePath);
       try {
         db.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
@@ -274,11 +276,24 @@ export function openReaderCatalog(databasePath: string, release = openLanguageRe
         const existing = view.receipts.get(input.id);
         if (existing && (!flagged || existing.flagged)) return existing;
         const next = structuredClone(file);
+        function publishReceipt(receipt: GrowthReceipt) {
+          publish(next);
+          if (onPublished) {
+            try {
+              onPublished(db, receipt);
+              db.exec('COMMIT');
+            } catch (error) {
+              // Closing the connection rolls back any unfinished observation.
+              // The catalog file is already durable and must not be retried.
+              console.warn('Reader decision comparison skipped', receipt.decisionId, error instanceof Error ? error.name : 'Error');
+            }
+          }
+          return receipt;
+        }
         if (existing) {
           const updated = { ...existing, flagged: true };
           next.receipts[next.receipts.findIndex(r => r.decisionId === input.id)] = updated;
-          publish(next);
-          return updated;
+          return publishReceipt(updated);
         }
 
         if (!flagged && view.snapshot.hash !== input.expectedHash) return 'retry';
@@ -305,8 +320,7 @@ export function openReaderCatalog(databasePath: string, release = openLanguageRe
           outcome, senseId, reason: flagged ? 'Reader flagged this answer.' : choice.reason,
           flagged, judgedAt: new Date().toISOString(), model: input.model, promptHash: input.promptHash };
         next.receipts.push(receipt);
-        publish(next);
-        return receipt;
+        return publishReceipt(receipt);
       } finally {
         db.close();
       }

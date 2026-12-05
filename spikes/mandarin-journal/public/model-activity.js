@@ -78,6 +78,45 @@ function noteProvider(cell, call) {
   }
 }
 
+const decisionOutcomes = {
+  accepted: 'Accepted', 'below-threshold': 'Below threshold', no: 'No', 'none-fits': 'None fits', error: 'Error',
+};
+const growthOutcomes = {
+  linked: 'Linked to a sense', added: 'Added a sense', occurrence: 'Kept with the passage',
+};
+function comparisonNote(comparison) {
+  if (!comparison) return;
+  const { category, probability } = comparison;
+  return probability == null ? category : category + ' · probability ' + probability;
+}
+function receiptLink(label, decisionId) {
+  const link = node('a', label);
+  link.href = '/operator/dictionary?' + new URLSearchParams({ view: 'changes', q: decisionId });
+  return link;
+}
+function lookupComparison(comparison, recheckId) {
+  const detail = node('div', undefined, 'lookup-comparison');
+  detail.append(node('h4', 'Reader decision comparison'), node('p', comparison.category));
+  const fields = node('dl', undefined, 'lookup-comparison-fields');
+  for (const [label, value] of [
+    ['Policy version', comparison.policyVersion],
+    ['Question', comparison.questionType === 'singleton' ? 'Single card' : 'Sense menu'],
+    ['Decision outcome', decisionOutcomes[comparison.outcome] ?? comparison.outcome],
+    ['Selected sense ID', comparison.selectedSenseId],
+    ['Winning probability', comparison.probability],
+    ['Threshold', comparison.threshold],
+    ['Growth outcome', growthOutcomes[comparison.growth]],
+    ['Linked sense ID', comparison.linkedSenseId],
+  ]) {
+    const pair = node('div');
+    pair.append(node('dt', label), node('dd', value ?? '—'));
+    fields.append(pair);
+  }
+  detail.append(fields);
+  if (recheckId) detail.append(receiptLink('View recheck and growth receipt', recheckId));
+  return detail;
+}
+
 const lookupStages = [
   ['dictionaryMs', 'Dictionary'],
   ['catalogMs', 'Catalog load'],
@@ -173,7 +212,9 @@ function slowLookup(lookup) {
   const item = node('li', undefined, 'lookup-result');
   const started = node('time', utc(lookup.startedAt) + ' UTC');
   started.dateTime = lookup.startedAt;
-  item.append(node('strong', lookup.route), started, lookupTimings(lookup.timings));
+  item.append(node('strong', lookup.route), started);
+  note(item, comparisonNote(lookup.comparison));
+  item.append(lookupTimings(lookup.timings));
   if (lookup.calls.length) {
     const calls = node('ul', undefined, 'lookup-calls');
     for (const call of lookup.calls) {
@@ -267,6 +308,47 @@ function startPage() {
         + count(group.calls) + (group.calls === 1 ? ' call · ' : ' calls · ') + average + ' calls/action · ' + spend));
       list.append(item);
     }
+  }
+
+  function paintReaderComparisons() {
+    const groups = data.readerComparisons ?? [];
+    byId('reader-comparisons-empty').hidden = groups.length > 0;
+    byId('reader-comparisons-data').hidden = groups.length === 0;
+
+    const table = byId('reader-comparison-groups');
+    const labels = Array.from(table.tHead.rows[0].cells, cell => cell.textContent);
+    const body = table.tBodies[0];
+    body.replaceChildren();
+    const matches = byId('reader-matches-list');
+    matches.replaceChildren();
+    let matchedCount = 0;
+    for (const group of groups) {
+      const row = body.insertRow();
+      row.setAttribute('role', 'row');
+      const values = [
+        'Version ' + group.policyVersion,
+        decisionOutcomes[group.outcome] ?? group.outcome,
+        group.category,
+        count(group.count),
+      ];
+      values.forEach((value, index) => {
+        const cell = row.insertCell();
+        cell.textContent = value;
+        cell.dataset.label = labels[index];
+      });
+
+      if (group.matchedProbabilities.length) {
+        matchedCount += group.count;
+        const scores = node('li');
+        scores.append(node('strong', 'Policy version ' + group.policyVersion), ' · ' + group.matchedProbabilities.join(', '));
+        matches.append(scores);
+      }
+    }
+    matches.hidden = matchedCount === 0;
+    byId('reader-matches-summary').textContent = matchedCount === 0
+      ? 'No below-threshold decisions matched the exact sense linked by catalog growth in this period.'
+      : count(matchedCount) + (matchedCount === 1 ? ' decision matched' : ' decisions matched')
+        + ' the exact sense linked by catalog growth. Winning probabilities are listed below.';
   }
 
   function paintLookupStages() {
@@ -368,7 +450,7 @@ function startPage() {
       const pick = traceButton(row.label, row.actionId, target, view + '-trace-' + row.id);
       if (!actions) pick.dataset.call = row.id;
       if (actions) {
-        cell(pick, outcome(row));
+        note(cell(pick, outcome(row)), comparisonNote(row.comparison));
         cell(utc(row.startedAt));
         cell(count(row.callCount));
         cell(row.phase === 'background' ? '—' : duration(elapsed(row)), row.phase === 'background' ? 'Background action' : '');
@@ -405,10 +487,10 @@ function startPage() {
       content.append(node('h3', lookup.route));
       if (lookup.gesture) content.append(lookupGesture(lookup.gesture));
       content.append(lookupTimings(lookup.timings));
+      if (lookup.comparison) content.append(lookupComparison(lookup.comparison, lookup.comparisonRecheckId));
       if (lookupDecisionId) {
-        const link = node('a', 'View senses and growth receipt');
-        link.href = '/operator/dictionary?' + new URLSearchParams({ view: 'changes', q: lookupDecisionId });
-        content.append(link);
+        const label = lookup.comparisonRecheckId ? 'View original lookup and senses' : 'View senses and growth receipt';
+        content.append(receiptLink(label, lookupDecisionId));
       }
     }
     const list = node('ol', undefined, 'trace-list');
@@ -530,7 +612,10 @@ function startPage() {
       data = snapshot;
       byId('status').textContent = '';
       byId('activity-data').hidden = false;
-      paintSummary(hours); paintLookup(); setView(view);
+      paintSummary(hours);
+      paintReaderComparisons();
+      paintLookup();
+      setView(view);
     } catch (error) {
       if (!request.signal.aborted) byId('status').textContent = 'Could not load model activity (' + error.message + '). Use Refresh to retry.';
     }

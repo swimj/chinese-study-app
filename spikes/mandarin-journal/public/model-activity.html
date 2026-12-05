@@ -38,6 +38,25 @@
           <summary>Usage by app behavior</summary>
           <ul id="behavior-list"></ul>
         </details>
+        <section class="reader-comparisons" aria-labelledby="reader-comparisons-title">
+          <h2 id="reader-comparisons-title">Reader decision comparisons</h2>
+          <p id="reader-comparisons-empty" class="context" hidden>No recorded reader decision comparisons in this period.</p>
+          <div id="reader-comparisons-data" hidden>
+            <p class="context">Compares d1-ultra’s reader decisions with Sol’s answers and catalog growth.</p>
+            <div class="reader-matches">
+              <h3>Below-threshold decisions that matched</h3>
+              <p id="reader-matches-summary"></p>
+              <ul id="reader-matches-list" hidden></ul>
+            </div>
+            <table id="reader-comparison-groups" role="table" aria-label="Reader decision counts by policy, outcome and comparison">
+              <thead role="rowgroup"><tr role="row">
+                <th scope="col">Policy</th><th scope="col">Decision outcome</th>
+                <th scope="col">Comparison</th><th scope="col">Decisions</th>
+              </tr></thead>
+              <tbody role="rowgroup"></tbody>
+            </table>
+          </div>
+        </section>
         <section class="lookup-latency" aria-labelledby="lookup-latency-title">
           <h2 id="lookup-latency-title">Lookup latency</h2>
           <p class="context"><a href="/operator/dictionary">Reader dictionary</a> · <span id="catalog-status"></span></p>

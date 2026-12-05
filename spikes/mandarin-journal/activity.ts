@@ -5,6 +5,7 @@ import { lookupBreakdown, lookupLatencyReport, lookupSample, type LookupTimingEv
 import type { LookupCallTrace, LookupGestureTrace } from './lookup-trace.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
 import { meterUsage } from './activity-pricing.ts';
+import { comparisonsForActions, initializeReaderComparisons, summarizeReaderComparisons } from './reader-comparison-activity.ts';
 
 type Kind = 'action' | 'job' | 'run' | 'model' | 'tool';
 type Step = Exclude<Kind, 'action'>;
@@ -124,6 +125,7 @@ export function createActivity(db: DatabaseSync) {
   // Serialize column upgrades with other journal openers.
   db.exec('BEGIN IMMEDIATE');
   try {
+    initializeReaderComparisons(db);
     const columns = db.prepare('PRAGMA table_info(activity_spans)').all().map(column => column.name);
     for (const name of ['lookupLatency', 'providerMetadata', 'lookupInput']) {
       if (!columns.includes(name)) db.exec('ALTER TABLE activity_spans ADD COLUMN ' + name + ' TEXT');
@@ -212,7 +214,11 @@ export function createActivity(db: DatabaseSync) {
         upstreamProvider: call.upstreamProvider, providerTiming: call.providerTiming,
         inputTokens: call.inputTokens, outputTokens: call.outputTokens,
       })));
-      return { since, summary, behaviors, lookupLatency, actions: actionRows.slice(0,limit), calls: callRows.slice(0,limit),
+      const comparisons = comparisonsForActions(db, 's.startedAt>=?', since);
+      const slowest = lookupLatency.slowest.map(row => ({ ...row, ...comparisons.get(row.actionId) }));
+      const actions = actionRows.slice(0,limit).map(row => ({ ...row, ...comparisons.get(row.id) }));
+      return { since, summary, behaviors, lookupLatency: { ...lookupLatency, slowest }, actions, calls: callRows.slice(0,limit),
+        readerComparisons: summarizeReaderComparisons(comparisons.values()),
         truncatedActions: actionRows.length > limit, truncatedCalls: callRows.length > limit };
     },
     trace(id: string) {
@@ -223,6 +229,7 @@ export function createActivity(db: DatabaseSync) {
       return { action, spans: rows("s.kind<>'action' AND s.actionId=?", id, 's.startedAt,s.rowid', false, true),
         lookupDecisionId: timing.decisionId,
         lookup: typeof timing.lookupLatency === 'string' ? { ...lookupBreakdown(timing.lookupLatency),
+          ...comparisonsForActions(db, 's.id=?', id).get(id),
           ...(typeof timing.lookupInput === 'string' && { gesture: JSON.parse(timing.lookupInput) as LookupGestureTrace }),
         } : null };
     },

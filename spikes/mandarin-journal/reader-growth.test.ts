@@ -4,7 +4,7 @@ import { existsSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { openReaderCatalog, type GrowthChoice } from './reader-catalog.ts';
+import { openReaderCatalog, type GrowthChoice, type ReceiptObserver } from './reader-catalog.ts';
 import { judgeReaderGrowth, processReaderDecision, type GrowthDecision, type GrowthJudge } from './reader-growth.ts';
 
 function journal(t: TestContext) {
@@ -69,15 +69,20 @@ test('a background writer rechecks the inventory on conflicting concurrent addit
   const row = decision('泡沫', '用【泡沫】垫着。');
   const next = { ...row, id: randomUUID() };
   let attempts = 0;
+  const observed: [string, string][] = [];
   const judge: GrowthJudge = async (_row, candidates) => {
     ++attempts;
     const material = candidates.find(s => s.label === 'foam packaging material');
     if (material) return { kind: 'link', senseId: material.senseId, reason: 'Same padding material.' };
     return { kind: 'add', pinyin: 'pào mò', label: 'foam packaging material', notes: [], reason: 'Literal packaging material.' };
   };
-  const [a, b] = await Promise.all([processReaderDecision(store, row, { judge }), processReaderDecision(other, next, { judge })]);
+  const onPublished: ReceiptObserver = (_db, receipt) => { observed.push([receipt.decisionId, receipt.outcome]); };
+  const options = { judge, onPublished };
+  const [a, b] = await Promise.all([processReaderDecision(store, row, options), processReaderDecision(other, next, options)]);
   assert.deepEqual([a?.outcome, b?.outcome], ['added', 'linked']);
   assert.equal(attempts, 3);
+  await processReaderDecision(other, next, options);
+  assert.deepEqual(observed, [[row.id, 'added'], [next.id, 'linked']]);
   assert.equal(a?.senseId, b?.senseId);
   const word = store.entries().find(entry => entry.forms.includes('泡沫'));
   assert.equal(word?.wordId, 'sample/泡沫/pàomò');

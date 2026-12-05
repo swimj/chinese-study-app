@@ -1,6 +1,6 @@
 import { createHash } from 'node:crypto';
 import { z } from 'zod';
-import { decisionRelease, type GrowthChoice, type GrowthReceipt, type ReaderCatalogStore, type ReaderSense } from './reader-catalog.ts';
+import { decisionRelease, type GrowthChoice, type GrowthReceipt, type ReaderCatalogStore, type ReaderSense, type ReceiptObserver } from './reader-catalog.ts';
 import type { LookupAnswer, LookupInput } from './reader-dictionary.ts';
 import { modelIds, runReaderModel } from './reader-model.ts';
 
@@ -50,7 +50,7 @@ export const judgeReaderGrowth: GrowthJudge = async (row, candidates) => {
 };
 
 export async function processReaderDecision(store: ReaderCatalogStore, row: GrowthDecision, options: {
-  judge?: GrowthJudge | null; isFlagged?: () => boolean;
+  judge?: GrowthJudge | null; isFlagged?: () => boolean; onPublished?: ReceiptObserver;
 } = {}): Promise<GrowthReceipt | null> {
   const isFlagged = () => Boolean(row.feedback) || Boolean(options.isFlagged?.());
   const { answer, evidence } = row.result;
@@ -94,7 +94,7 @@ export async function processReaderDecision(store: ReaderCatalogStore, row: Grow
     const result = store.commit({
       id: row.id, previousDecisionId: row.result.route === 'context' && answer ? row.previousDecisionId : undefined,
       selected: recordedSelection, form, instantMatch, expectedHash: snapshot.hash, flagged: isFlagged, choice, model, promptHash: model ? promptHash : null,
-    });
+    }, options.onPublished);
     if (result !== 'retry') return result;
   }
 }
