@@ -6,6 +6,8 @@ import type { PracticeLookupSource } from './reader-lookup-input.ts';
 export type LookupEncounter = {
   form: string; acceptedSenseId: string | null; count: number; readingCount: number; practiceCardCount?: number;
   firstAt: string; lastAt: string; sentence: string; pinyin: string; gloss: string;
+  /** UTF-16 start in the sentence when the spelling occurs more than once. */
+  contextStart?: number;
 } & ({ documentId: string } | { source: PracticeLookupSource });
 
 type SourceCounts = Pick<LookupEncounter, 'readingCount' | 'practiceCardCount'>;
@@ -22,23 +24,78 @@ export function describeLookupSources({ readingCount, practiceCardCount = 0 }: S
 }
 
 /** The sense and source a lesson teaches. Its later recalls keep that meaning. */
-export type ReadingSense = Pick<LookupEncounter, 'acceptedSenseId' | 'pinyin' | 'gloss' | 'sentence'> & { source?: PracticeLookupSource };
+export type ReadingSense = Pick<LookupEncounter, 'acceptedSenseId' | 'pinyin' | 'gloss' | 'sentence' | 'contextStart'> & { source?: PracticeLookupSource };
 
 const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
 
-function encounteredSentence(row: ReaderDecisionRow) {
+// Check pronunciation even when the note spaces syllables or uses numbered tones.
+const unaccent = (text: string) => text.toLowerCase().normalize('NFD').replace(/\p{M}/gu, '').replace(/(?<=[a-z])[1-5]/g, '');
+
+export type ReadSource = { text?: string; start?: number };
+
+export function sentenceFor(form: string, meaning: string, pinyin: string | undefined, sources: ReadSource[]) {
+  const reading = unaccent(pinyin ?? '').replace(/[^a-z]/g, '');
+  const pronunciation = reading && new RegExp("\\b" + [...reading].join("[\\s'’-]*") + "\\b");
+  const gloss = meaning.toLowerCase().replace(/[.!?。！？]+$/u, '');
+  for (const { text: source, start } of sources) {
+    if (!source) continue;
+    for (const { segment, index } of sentences.segment(source)) {
+      const text = segment.trim();
+      const ambiguous = text.indexOf(form) !== text.lastIndexOf(form);
+      if (ambiguous && start === undefined) continue;
+      const at = start === undefined ? text.indexOf(form) : start - index - (segment.length - segment.trimStart().length);
+      // Explanations and save commands may name the word in isolation.
+      if (at < 0 || !text.startsWith(form, at) || !/\p{Script=Han}/u.test(text.replaceAll(form, ''))) continue;
+      const command = text.replace(/[\s。！]/gu, '');
+      if (command === '记住' + form || command === '收藏' + form) continue;
+      // A definition or pronunciation can appear inline on a prior practice card.
+      const after = text.slice(at + form.length);
+      if ((gloss && text.toLowerCase().includes(gloss)) || (pronunciation && pronunciation.test(unaccent(text))) ||
+          /^\s*(?:[（(][^）)]*\p{Script=Latin}|(?:[=:：]|[—–])\s*\p{Script=Latin}|means\b)/iu.test(after)) continue;
+      return { context: text, ...(ambiguous && { contextStart: at }) };
+    }
+  }
+}
+
+function encounteredSentence(row: ReaderDecisionRow, form: string) {
   const { start, end } = row.result;
   const segments = sentences.segment(row.input.text);
   const first = segments.containing(start);
   const last = segments.containing(end - 1);
   if (!first || !last) throw new Error('Lookup answer outside its passage: ' + row.id);
-  return row.input.text.slice(first.index, last.index + last.segment.length).trim();
+  const excerpt = row.input.text.slice(first.index, last.index + last.segment.length);
+  const sentence = excerpt.trim();
+  const contextStart = start - first.index - (excerpt.length - excerpt.trimStart().length);
+  const repeated = sentence.indexOf(form) !== sentence.lastIndexOf(form);
+  return { sentence, ...(repeated && sentence.startsWith(form, contextStart) && { contextStart }) };
+}
+
+type Occurrence = { form: string; acceptedSenseId: string | null; at: string; sentence: string; contextStart?: number;
+  pinyin: string; gloss: string } & ({ documentId: string } | { source: PracticeLookupSource });
+type Group = { readings: Set<string>; cards: Set<string>; evidence: LookupEncounter; hasSentence: boolean };
+
+function collect(groups: Map<string, Group>, key: string, hit: Occurrence, retainSentence = false) {
+  const prior = groups.get(key);
+  const readings = prior?.readings ?? new Set<string>();
+  const cards = prior?.cards ?? new Set<string>();
+  if ('source' in hit) cards.add(hit.source.cardId);
+  else readings.add(hit.documentId);
+  const { at, ...sample } = hit;
+  // For recognition the last tap supplies recency; a bare-word tap can keep
+  // the previous usable sample of this sense, including its original source.
+  const usable = retainSentence && !!sentenceFor(hit.form, hit.gloss, hit.pinyin, [{ text: hit.sentence, start: hit.contextStart }]);
+  const keepPrior = !usable && prior?.hasSentence;
+  groups.set(key, { readings, cards, hasSentence: usable || !!keepPrior, evidence: { ...(keepPrior ? prior.evidence : sample),
+    count: (prior?.evidence.count ?? 0) + 1, readingCount: readings.size,
+    ...(cards.size > 0 && { practiceCardCount: cards.size }),
+    firstAt: prior?.evidence.firstAt ?? at, lastAt: at,
+  } });
 }
 
 /** Each gesture contributes its latest unflagged answer, including a correction
  * to the span or sense. Failed and flagged rechecks leave an earlier valid
  * answer in place. The time of the encounter is the time of the original tap. */
-export function lookupEncounters(path: string): LookupEncounter[] {
+function collectLookups(path: string, includeRead: boolean) {
   const gestures: ReaderDecisionRow[] = [];
   const rechecks = new Map<string, ReaderDecisionRow[]>();
   for (const row of readerLedger(path).rows()) {
@@ -51,7 +108,8 @@ export function lookupEncounters(path: string): LookupEncounter[] {
     }
   }
 
-  const groups = new Map<string, { readings: Set<string>; cards: Set<string>; evidence: LookupEncounter }>();
+  const groups = new Map<string, Group>();
+  const readGroups = new Map<string, Group>();
   // Update the sample in gesture order so it always comes from the latest tap.
   gestures.sort((a, b) => a.startedAt.localeCompare(b.startedAt) || a.id.localeCompare(b.id));
   for (const gesture of gestures) {
@@ -70,31 +128,32 @@ export function lookupEncounters(path: string): LookupEncounter[] {
     const acceptedSenseId = 'selectedSenseId' in evidence && typeof evidence.selectedSenseId === 'string'
       ? evidence.selectedSenseId : null;
     const key = JSON.stringify([answer.span, acceptedSenseId]);
-    const prior = groups.get(key);
-    const readings = prior?.readings ?? new Set<string>();
-    const cards = prior?.cards ?? new Set<string>();
-    if ('source' in gesture) cards.add(gesture.source.cardId);
-    else readings.add(gesture.documentId);
-    groups.set(key, { readings, cards, evidence: {
-      form: answer.span, acceptedSenseId,
-      count: (prior?.evidence.count ?? 0) + 1, readingCount: readings.size,
-      ...(cards.size > 0 && { practiceCardCount: cards.size }),
-      firstAt: prior?.evidence.firstAt ?? gesture.startedAt, lastAt: gesture.startedAt,
+    const hit: Occurrence = { form: answer.span, acceptedSenseId, at: gesture.startedAt,
       ...('source' in gesture ? { source: gesture.source } : { documentId: gesture.documentId }),
-      sentence: encounteredSentence(row), pinyin: answer.pinyin, gloss: answer.gloss,
-    } });
+      ...encounteredSentence(row, answer.span), pinyin: answer.pinyin, gloss: answer.gloss };
+    collect(groups, key, hit);
+    if (includeRead) {
+      // Contextual answers without a catalog ID can describe unrelated senses.
+      const readKey = acceptedSenseId ? key : JSON.stringify([hit.form, null, hit.pinyin, hit.gloss]);
+      collect(readGroups, readKey, hit, true);
+    }
   }
-  return Array.from(groups.values(), group => group.evidence);
+  return { encounters: Array.from(groups.values(), group => group.evidence),
+    read: Array.from(readGroups.values(), group => group.evidence) };
+}
+
+export function lookupEncounters(path: string): LookupEncounter[] {
+  return collectLookups(path, false).encounters;
 }
 
 /** Published decisions and feedback are immutable directory entries. Share the
  * aggregate across card selections until a lookup or flag changes the directory. */
 export function readingEvidence(path: string) {
   const directory = readerLedger(path).directory;
-  let cached: { modified?: bigint; encounters: LookupEncounter[] } | undefined;
-  return () => {
+  let cached: { modified?: bigint } & ReturnType<typeof collectLookups> | undefined;
+  return (use: 'encounters' | 'read' = 'encounters') => {
     const modified = statSync(directory, { throwIfNoEntry: false, bigint: true })?.mtimeNs;
-    if (!cached || cached.modified !== modified) cached = { modified, encounters: lookupEncounters(path) };
-    return cached.encounters;
+    if (!cached || cached.modified !== modified) cached = { modified, ...collectLookups(path, true) };
+    return cached[use];
   };
 }

@@ -161,6 +161,13 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      miss or slip using the confused form reopens the comparison and starts its
      recognition count again. Each distractor has its own count. Only recall
      or independent use can earn a clean day.
+   - **A read check practises recognizing a word on sight.** Daily mix can
+     revisit a sense the learner looked up in different readings or practice
+     cards, or a word they recently learned in a lesson. The learner sees the
+     hanzi in its original sentence when available, recalls the meaning and
+     reading, then reveals the answer. **Knew it** and **Didn't know** record
+     recognition only. Admission, recall strength, clean days, graduation and
+     Past mistakes depend on their own evidence.
    - **A reminder ends with recognition.** When stronger work runs short,
      practice can show a saved, asked-about or repeatedly looked-up expression
      with its meaning in the context where the learner met it. **Good reminder** leaves the piece

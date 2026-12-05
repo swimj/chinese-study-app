@@ -527,9 +527,34 @@ async function finishFixtureCard(j: Journal, path: string) {
   if (card.kind === 'lesson') await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
   else if (card.kind === 'refresh') await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: card.id, choice: 'remembered' });
   else if (card.kind === 'reminder') await answerAndNext(j, "I've got this");
-  else await answerAndNext(j, body(path).practice.cards.find(c => c.id === card.id)!.answer);
+  else if (card.kind === 'read') {
+    await j.act({ id: randomUUID(), type: 'reveal', cardId: card.id });
+    await answerAndNext(j, 'Knew it');
+  } else await answerAndNext(j, body(path).practice.cards.find(c => c.id === card.id)!.answer);
   await settle(j);
 }
+
+test('the offline week serves a read check in the sentence of its latest lookup', async t => {
+  const box = sandbox();
+  await buildFixture(box.path);
+  const j = openJournal(box.path, demo);
+  t.after(() => { j.close(); box.done(); });
+  let card = j.get().practice.card;
+  for (let i = 0; i < 20 && card && card.kind !== 'read'; i++) {
+    await finishFixtureCard(j, box.path);
+    card = j.get().practice.card;
+  }
+  assert.ok(card?.kind === 'read');
+  assert.equal(card.readCheck?.form, '一群');
+  const { context } = card.readCheck;
+  const source = j.get().reading.documents.find(doc => doc.id === 'after-the-show');
+  assert.ok(context && source?.paragraphs.some(p => p.text.includes(context)));
+  assert.equal(card.readCheck.meaning, undefined);
+  assert.equal(card.readCheck.pinyin, undefined);
+  const revealed = await j.act({ id: randomUUID(), type: 'reveal', cardId: card.id });
+  assert.equal(revealed.practice.card?.readCheck?.pinyin, 'yì qún');
+  assert.equal(revealed.practice.card?.readCheck?.meaning, 'A group of people.');
+});
 
 test('a revealed fixture word rotates through fresh clozes, survives reopening, and closes after two recalls', async () => {
   const box = sandbox();

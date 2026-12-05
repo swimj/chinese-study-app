@@ -89,6 +89,7 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
     if (!event || flagged.has(event.id)) continue;
     const at = event.at;
     const practice = event.kind === 'answer';
+    if (practice && event.context.kind === 'read') continue;
     if (j.source.startsWith('rule:')) {
       const body = j.body as ChoiceJudgment;
       const exercise = j.source.startsWith('rule:choice') ? 'choice' : 'recall';
@@ -112,7 +113,7 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
   }
   for (const event of eventsById.values()) {
     // Before lesson cards, teaching rode on the exercise card that checked it.
-    if (event.kind === 'answer' && event.context.taught && !flagged.has(event.id))
+    if (event.kind === 'answer' && event.context.kind !== 'read' && event.context.taught && !flagged.has(event.id))
       for (const form of event.targets) out.push({ form, role: 'taught', at: event.at, eventId: event.id, practice: true });
     if (event.kind === 'lesson') {
       const graduation = event.context.graduation as Assignment | undefined;

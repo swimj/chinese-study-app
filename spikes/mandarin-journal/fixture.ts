@@ -41,7 +41,7 @@ async function seedReadingLookups(j: Journal, path: string) {
   const seeded = new Set([...ledger.rows()].flatMap(row =>
     'fixtureOccurrence' in row.result.evidence ? [row.result.evidence.fixtureOccurrence] : []));
   // Space encounter times so rebuilding the fixture always picks the same latest sentence.
-  let gestureTime = Date.now() - 5_000;
+  let gestureTime = Date.now() - 7_000;
   function lookup(documentId: string, blockId: string, form: string, pinyin: string, gloss: string) {
     const text = j.readingParagraphs(documentId)?.find(block => block.id === blockId)?.text;
     const start = text?.indexOf(form) ?? -1;
@@ -58,12 +58,15 @@ async function seedReadingLookups(j: Journal, path: string) {
   }
 
   const showEnds = 'The show ends and its audience disperses.';
+  const group = 'A group of people.';
   const carpet = 'A woolen carpet, here the one laid on a traditional opera stage.';
   lookup('after-the-show', 'opening', '散场', 'sànchǎng', showEnds);
   lookup(article.documentId, 'p2', '氍毹', 'qúshū', carpet);
   lookup(article.documentId, 'p3', '散场', 'sànchǎng', showEnds);
   lookup(article.documentId, 'p3', '氍毹', 'qúshū', carpet);
   lookup(article.documentId, 'p3', '樟木箱', 'zhāngmùxiāng', 'A chest made of camphor wood.');
+  lookup('riverside-kiosk', 'umbrellas', '一群', 'yì qún', group);
+  lookup('after-the-show', 'street', '一群', 'yì qún', group);
 }
 
 export async function buildFixture(path: string) {

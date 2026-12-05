@@ -94,7 +94,7 @@ test('a capped pass continues on the next session and reuses completed judgments
   assert.equal(lookupReviews(db).length, 4);
 });
 
-test('mixed and practice-only candidates share the pass cap; a reminder quotes its card sentence', async t => {
+test('mixed and practice-only candidates share the pass cap and a read check quotes its card sentence', async t => {
   const { j, db, tap, start } = setup(t);
   const a = { cardId: 'a', part: 'prompt' };
   const b = { cardId: 'b', part: 'explanation' };
@@ -117,7 +117,8 @@ test('mixed and practice-only candidates share the pass cap; a reminder quotes i
   assert.equal(lesson?.kind, 'lesson');
   assert.deepEqual(events(db), []);
   const next = await j.act({ type: 'next', cardId: lesson.id, id: randomUUID() });
-  assert.equal(next.practice.card?.reminder?.context, sentence);
+  assert.equal(next.practice.card?.kind, 'read');
+  assert.equal(next.practice.card.readCheck?.context, sentence);
   await start('Past mistakes');
   await start();
   const rotated = lookupReviews(db);

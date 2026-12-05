@@ -94,7 +94,7 @@ loopback only.
   the fixture by replaying a short week through the offline tutor, so the
   fixture always matches the branch's code. That week is two conversations with
   reflections, a queued practice request, five words (including 屠龙之技 for a
-  reminder), reading progress with margin notes, five lookups (散场, 氍毹 and 樟木箱), practice in progress, and two offline pictures (报刊亭 placed,
+  reminder), reading progress with margin notes, seven lookups (including 一群 for a read check), practice in progress, and two offline pictures (报刊亭 placed,
   鸟食 latent). `npm run journal:fixture` rebuilds it
   after it has been changed or after the journal shape changes.
 - **Against real data:** `npm run journal:copy-live` makes a consistent copy

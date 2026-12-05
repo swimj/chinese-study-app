@@ -153,7 +153,7 @@ test('the fixture is a realistic week that opens like any journal', async () => 
       return row;
     });
     assert.deepEqual(lookups.map(row => row.result.answer?.span).sort(),
-      ['散场', '散场', '氍毹', '氍毹', '樟木箱'].sort());
+      ['散场', '散场', '氍毹', '氍毹', '樟木箱', '一群', '一群'].sort());
     assert.equal(new Set(lookups.filter(row => row.result.answer?.span === '散场').map(row => row.documentId)).size, 2);
     for (const row of lookups) {
       const doc = state.reading.documents.find(doc => doc.id === row.documentId);

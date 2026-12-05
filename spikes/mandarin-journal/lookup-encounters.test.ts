@@ -3,7 +3,8 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { lookupEncounters } from './lookup-encounters.ts';
+import { lookupEncounters, readingEvidence } from './lookup-encounters.ts';
+import { lookupCandidates, lookupOutcomes, type LookupReview } from './lookup-admission.ts';
 import { readerLedger, type Decision } from './reader-ledger.ts';
 
 function setup(t: TestContext) {
@@ -47,6 +48,48 @@ test('distinct gestures count even at the same offset; accepted senses and unide
   assert.equal(result.find(e => e.acceptedSenseId === null)?.count, 1);
   assert.deepEqual(lookupEncounters(path), result);
   assert.deepEqual(snapshot(), before);
+});
+
+test('a repeated spelling keeps the tapped occurrence without invalidating its earlier admission', t => {
+  const { path, ledger } = setup(t);
+  ledger.record(lookup('first', '这家店行不行？', '行', 'okay', 1));
+  const sentence = '🙂这行能行吗？';
+  ledger.record(lookup('second', '先看看。  ' + sentence, '行', 'okay', 2));
+  const [encounter] = lookupEncounters(path);
+  assert.equal(encounter.sentence, sentence);
+  assert.equal(encounter.contextStart, sentence.lastIndexOf('行'));
+
+  const { contextStart: _oldFieldMissing, ...previous } = encounter;
+  const decision = { form: '行', admit: true, reason: 'A recurring use.' };
+  const review: LookupReview = { encounter: previous, source: 'demo', body: { decisions: [decision] }, at: encounter.lastAt };
+  assert.deepEqual(lookupCandidates([encounter], [review], 'demo'), []);
+  assert.deepEqual(lookupOutcomes([encounter], [review]), [{ encounter, decision }]);
+  assert.deepEqual(lookupOutcomes([{ ...encounter, gloss: 'changed sense' }], [review]), []);
+});
+
+test('a bare practice lookup can reuse an earlier reading sentence for recognition while admission sees the latest tap', t => {
+  const { path, ledger } = setup(t);
+  const evidence = readingEvidence(path);
+  const sentence = '这行到底行不行？';
+  ledger.record(lookup('article', sentence, '行', 'okay', 1));
+  assert.equal(evidence('read')[0].sentence, sentence);
+  const { input, startedAt, result } = lookup('', '行', '行', 'okay', 2);
+  ledger.record({ source: { kind: 'practice', cardId: 'card', part: 'prompt' }, input, startedAt, result });
+  const [read] = evidence('read');
+  assert.deepEqual([read.sentence, read.contextStart, read.lastAt, read.readingCount, read.practiceCardCount],
+    [sentence, sentence.lastIndexOf('行'), startedAt, 1, 1]);
+  const [admission] = evidence();
+  assert.equal(admission.sentence, '行');
+  assert.deepEqual([admission], lookupEncounters(path));
+
+  for (const [text, gloss, day] of [['她在这行工作。', 'profession', 3], ['行', 'okay', 4]] as const) {
+    const entry = lookup('doc-' + day, text, '行', null, day);
+    entry.result.answer!.gloss = gloss;
+    ledger.record(entry);
+  }
+  const unknown = evidence('read').filter(e => !e.acceptedSenseId);
+  assert.deepEqual(unknown.map(e => [e.sentence, e.readingCount]), [['她在这行工作。', 1], ['行', 1]]);
+  assert.equal(evidence().find(e => !e.acceptedSenseId)?.readingCount, 2);
 });
 
 test('a contextual recheck can replace the answer to its tap, while wrong or missing answers contribute nothing', t => {

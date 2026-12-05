@@ -7,7 +7,8 @@ import { randomUUID } from 'node:crypto';
  * new word and asks nothing. settle: a typed recall of a word taught on a lesson card,
  * at the stage its lifecycle is in.
  */
-export type Purpose = 'teach' | 'settle' | 'review' | 'weakness' | 'material' | 'remind';
+export type TutorPurpose = 'teach' | 'settle' | 'review' | 'weakness' | 'material';
+export type Purpose = TutorPurpose | 'remind' | 'read';
 /** first: the recall after a word's lesson; scheduled: a settling recall; checkup: the one after graduation. */
 export type Stage = 'first' | 'scheduled' | 'checkup';
 
@@ -20,7 +21,7 @@ export type CardKind = 'choice' | 'open' | 'recall';
  * recall counts. Open production is conversation drawn from material, not the test
  * of one expression.
  */
-export function formsFor(purpose: Exclude<Purpose, 'remind'>, contrast = false): CardKind[] {
+export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
   if (purpose === 'material') return ['recall', 'open'];
   return contrast && purpose !== 'teach' && purpose !== 'settle' ? ['recall', 'choice'] : ['recall'];
 }
@@ -76,7 +77,7 @@ export type Session = {
 
 /** A card can reserve a specific follow-up. Existing lesson cards generate theirs later. */
 type CardLike = {
-  id?: string; kind: CardKind | 'lesson' | 'reminder' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
+  id?: string; kind: CardKind | 'lesson' | 'reminder' | 'read' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
   followUp?: CardLike & { id: string }; followUpTo?: string;
   retry?: CardLike & { id: string };
   skippedLessonForms?: string[];
@@ -90,7 +91,7 @@ export function newSession(now: Date, budget = SESSION_SECONDS): Session {
 
 /** Expected seconds for a card: a choice is quick, open production slower, a lesson is a read. */
 export function cardSeconds(c: CardLike): number {
-  if (c.kind === 'reminder') return 15;
+  if (c.kind === 'read' || c.kind === 'reminder') return 15;
   if (c.kind === 'lesson') return 60;
   return c.kind === 'choice' || c.kind === 'refresh' ? 20 : c.kind === 'recall' ? 25 : 90;
 }

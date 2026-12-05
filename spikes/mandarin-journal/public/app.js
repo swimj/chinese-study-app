@@ -608,12 +608,35 @@ function reminderContent(card, headingTag) {
   body.append(practiceText(card, 'meaning', 'p', meaning, 'reminder-meaning'));
   return body;
 }
+function readCheckContent(card, headingTag) {
+  const { form, context, contextStart, meaning, pinyin } = card.readCheck;
+  const body = node('div', undefined, 'read-check');
+  const cue = node(headingTag, form, 'prompt');
+  cue.lang = 'zh';
+  const start = contextStart ?? context?.indexOf(form) ?? -1;
+  if (start >= 0) {
+    cue.replaceChildren(context.slice(0, start), node('mark', form), context.slice(start + form.length));
+  }
+  if (card.readRevealed) annotations.practicePart(cue, card, start >= 0 ? 'context' : 'form');
+  body.append(node('p', 'Read check', 'small card-type'), cue);
+  if (card.readRevealed) {
+    const answer = node('div', undefined, 'read-answer');
+    if (pinyin) {
+      const reading = node('p', pinyin);
+      reading.lang = 'zh-Latn-pinyin';
+      answer.append(reading);
+    }
+    answer.append(practiceText(card, 'meaning', 'p', meaning));
+    body.append(answer);
+  }
+  return body;
+}
 function attemptContent(attempt, card, result, next, skipItems = []) {
   const box = node('div', undefined, 'feedback');
-  const reminder = card.kind === 'reminder';
+  const selfReported = card.kind === 'reminder' || card.kind === 'read';
   const revealed = result.outcome === 'revealed';
-  if (reminder) {
-    if (attempt) box.append(practiceText(card, 'response', 'p', attempt.answer, 'reminder-response'));
+  if (selfReported) {
+    if (attempt) box.append(practiceText(card, 'response', 'p', attempt.answer, 'practice-judgment'));
   } else if (revealed) {
     const answer = practiceText(card, 'feedback', 'p', result.feedback, 'answer-text', card.answerReading);
     const hook = node('p', undefined, 'reveal-hook');
@@ -643,7 +666,7 @@ function attemptContent(attempt, card, result, next, skipItems = []) {
     return box;
   }
   const actions = node('div', undefined, 'feedback-actions');
-  if (!reminder) {
+  if (!selfReported) {
     actions.append(withIcon(labelled(button('Ask', () => primeTutor({
       surface: 'practice', referenceId: attempt.id, label: revealed ? 'the revealed answer' : 'your practice answer',
       source: [card.prompt, attempt.answer, result.feedback].filter(Boolean).join('\n'),
@@ -770,6 +793,7 @@ function renderPractice() {
     if (attempt) {
       record.append(node('p', 'Earlier attempt', 'small'),
         attempt.card.kind === 'reminder' ? reminderContent(attempt.card, 'h2')
+          : attempt.card.kind === 'read' ? readCheckContent(attempt.card, 'h2')
           : practiceText(attempt.card, 'prompt', 'h2', attempt.card.prompt, 'prompt'),
         attemptContent(attempt, attempt.card, attempt.result));
     } else record.append(node('p', 'This practice answer could not be found.'));
@@ -807,7 +831,8 @@ function renderPractice() {
     return;
   }
   const exercise = renderExercise(card, result, attempt, continueLabel, skipItems);
-  const focusExercise = () => settleFocus(exercise.querySelector(result ? '.practice-next' : 'input, textarea') ?? exercise.querySelector('.prompt'));
+  const focusExercise = () => settleFocus(exercise.querySelector(result ? '.practice-next'
+    : card.kind === 'read' && card.readRevealed ? '.options button' : 'input, textarea') ?? exercise.querySelector('.prompt'));
   const beats = card.teaching?.length ? card.teaching : null;
   if (!beats) {
     body.append(exercise);
@@ -915,7 +940,9 @@ function appendPracticeSkips(container, card, items) {
 function renderExercise(card, result, attempt, continueLabel, skipItems) {
   const body = node('div', undefined, 'exercise');
   const reminder = card.kind === 'reminder';
+  const read = card.kind === 'read';
   if (reminder) body.append(reminderContent(card, 'p'));
+  else if (read) body.append(readCheckContent(card, 'p'));
   else {
     const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation',
       question: 'Answer a question', express: 'Express a thought', revise: 'Revise a line' };
@@ -930,12 +957,19 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
     if (value.trim()) return submit({ type: 'answer', cardId: card.id, answer: value.trim(),
       ...(card.shownAt && { shownAt: card.shownAt }), ...(draft.pausedAnswer && { afterTypoPause: true }) });
   }
-  const reveal = () => button('Show me', () => submit({ type: 'reveal', cardId: card.id }), 'text-button show-me', true);
-  if (card.kind === 'choice' || reminder) {
+  const reveal = () => button(read ? 'Reveal answer' : 'Show me', () => submit({ type: 'reveal', cardId: card.id }), 'text-button show-me', true);
+  if (read && !card.readRevealed) {
+    body.append(reveal());
+  } else if (card.kind === 'choice' || reminder || read) {
     const choices = node('div', undefined, 'options');
     for (const choice of card.choices) choices.append(button(choice, () => answer(choice), '', true));
+    if (read) {
+      const answer = body.querySelector('.read-answer');
+      answer.id = 'read-check-answer';
+      choices.firstElementChild.setAttribute('aria-describedby', answer.id);
+    }
     body.append(choices);
-    if (!reminder) body.append(reveal());
+    if (card.kind === 'choice') body.append(reveal());
   } else {
     const recall = card.kind === 'recall';
     const form = node('form', undefined, 'practice-response');

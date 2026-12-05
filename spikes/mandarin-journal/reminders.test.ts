@@ -183,7 +183,7 @@ test('a saved margin expression keeps the original Chinese passage and its own g
   assert.equal(card.reminder.meaning, 'An old newspaper kiosk.');
 });
 
-test('a due recall comes first and an admitted word’s later reminder leaves its recall schedule alone', async t => {
+test('a due recall comes first and the newly taught word’s read check preserves its schedule', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-24T12:00:00Z') });
   const form = '值得';
   const { j, record } = setup(t, ctx => {
@@ -223,12 +223,23 @@ test('a due recall comes first and an admitted word’s later reminder leaves it
   const priority = j.priority(nextDue);
   assert.equal(priority.find(row => row.target.form === form)?.life?.clean, 1);
   assert.equal(j.priority().find(row => row.target.form === form), undefined);
-  const reminder = await freshDailyMix(j);
-  assert.ok(reminder?.kind === 'reminder');
-  assert.equal(reminder.reminder?.form, form);
-  await j.act({ id: randomUUID(), type: 'answer', cardId: reminder.id, answer: good });
+  const read = await freshDailyMix(j);
+  assert.ok(read?.kind === 'read');
+  assert.equal(read.readCheck?.form, form);
+  assert.equal(read.readCheck.context, undefined, 'the lesson has no recorded encounter sentence');
+  await j.act({ id: randomUUID(), type: 'reveal', cardId: read.id });
+  await j.act({ id: randomUUID(), type: 'answer', cardId: read.id, answer: "Didn't know" });
   await settle(j);
   assert.equal(j.get().practice.canReviewMisses, false);
   assert.equal(j.priority().find(row => row.target.form === form), undefined);
-  assert.deepEqual(j.priority(nextDue), priority, 'the reminder changes neither priority nor lifecycle when the recall is due');
+  assert.deepEqual(j.priority(nextDue), priority, 'recognition changes neither priority nor lifecycle when the recall is due');
+  // A later session can offer a missed word, but a known word also rests from reminders.
+  const again = await freshDailyMix(j);
+  assert.ok(again?.kind === 'read');
+  await j.act({ id: randomUUID(), type: 'reveal', cardId: again.id });
+  await j.act({ id: randomUUID(), type: 'answer', cardId: again.id, answer: 'Knew it' });
+  const reminder = await freshDailyMix(j);
+  assert.notEqual(reminder?.reminder?.form, form);
+  assert.notEqual(reminder?.readCheck?.form, form);
+  assert.deepEqual(j.priority(nextDue), priority);
 });
