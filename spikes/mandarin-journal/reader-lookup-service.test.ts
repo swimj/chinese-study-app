@@ -102,6 +102,26 @@ test('a menu uses the exact pointed occurrence and displays the stored card at t
   assert.ok(!JSON.stringify(call).includes(request.questions.selection.instructions));
 });
 
+test('the replay applies its window to the resolved decision span and sends the original tap to Sol', async t => {
+  const input = target('tap', '他昨天收拾了车库。他找不到螺【丝】刀，东西太多了。');
+  const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.05 }));
+  const reader = createLookupService({ dictionaryPath, decisionPresentation: { window: 'clause', format: 'inline' },
+    contextEnabled: true, async context(_arm, received, suggestion) {
+      assert.deepEqual(received, input);
+      assert.equal(suggestion, '螺丝刀');
+      return { ...contextTrace, answer: { span: '螺丝刀', pinyin: 'luósīdāo', gloss: 'screwdriver', chunks: [] } };
+    } });
+  const lookup = await reader.lookup(input);
+  const { state } = JSON.parse(String(http.mock.calls[0].arguments[1]?.body));
+  assert.ok(Object.values(state).includes('他找不到**螺丝刀**，'));
+  const [decision] = lookup.evidence.calls;
+  assert.equal(decision.stage, 'decision');
+  assert.equal(decision.effectiveWindow, 'clause');
+  assert.equal(decision.effectiveFormat, 'inline');
+  assert.equal(decision.outcome, 'no');
+  assert.equal(lookup.route, 'context');
+});
+
 test('a deferred menu leads to one Sol call depending on the recorded decision attempt', async t => {
   const input = target('tap', '先还有两把，后来【还】剩一把。');
   const cases = [

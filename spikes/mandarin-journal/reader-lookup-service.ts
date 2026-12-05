@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { z } from 'zod';
 import { runModel } from './lookup-experiment/models.ts';
+import type { DecisionPresentation } from './lookup-experiment/decision-questions.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
 import { characterLookup, passageLookups } from './public/reader-lookup.js';
 import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
@@ -70,6 +71,7 @@ type ServiceOptions = {
   fixturePracticeExamples?: boolean;
   dictionaryPath?: string; decisionEnabled?: boolean; contextEnabled?: boolean;
   context?: typeof runModel;
+  decisionPresentation?: DecisionPresentation;
 } & ({ release: LanguageRelease; catalogSnapshot: () => CatalogSnapshot } |
      { release?: undefined; catalogSnapshot?: () => CatalogSnapshot });
 
@@ -163,7 +165,7 @@ export function createLookupService(options: ServiceOptions = {}) {
       routeToContext = 'Check in context';
     } else if (occurrence && form && cards.length) {
       if (decisionEnabled) {
-        const decision = await decideReaderCard(occurrence, cards);
+        const decision = await decideReaderCard(occurrence, cards, options.decisionPresentation);
         decisionStep = decision.stepId;
         calls.push(decision.call);
         steps.push('decision-' + decision.call.outcome);

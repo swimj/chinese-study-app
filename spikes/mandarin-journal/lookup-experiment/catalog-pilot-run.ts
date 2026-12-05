@@ -1,18 +1,23 @@
 import { createHash } from 'node:crypto';
 import { appendFileSync, closeSync, openSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
+import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { createReaderCatalog } from '../reader-catalog.ts';
 import { readerDecisionPolicy } from '../reader-decision.ts';
 import { validFocus } from '../reader-lookup-input.ts';
 import { createLookupService } from '../reader-lookup-service.ts';
+import { presentationFlags, readPresentation } from './decision-presentation-args.ts';
 
-const [output, ...flags] = process.argv.slice(2);
-const resume = flags.includes('--resume');
-const sample = flags.includes('--extension') ? 'extension/' : '';
-if (!output || new Set(flags).size !== flags.length || flags.some(f => f !== '--resume' && f !== '--extension')) {
-  throw new Error('Usage: node --env-file-if-exists=../../.env lookup-experiment/catalog-pilot-run.ts OUTPUT.jsonl [--extension] [--resume]');
+const { positionals: [output, ...extra], values, tokens } = parseArgs({ allowPositionals: true, tokens: true,
+  options: { ...presentationFlags, resume: { type: 'boolean' }, extension: { type: 'boolean' } } });
+const flags = tokens.filter(token => token.kind === 'option').map(token => token.name);
+if (!output || extra.length || new Set(flags).size !== flags.length) {
+  throw new Error('Usage: catalog-pilot-run.ts OUTPUT.jsonl [--window paragraph|sentence|clause] [--format fields|named|inline] [--extension] [--resume]');
 }
+const presentation = readPresentation(values);
+const resume = values.resume;
+const sample = values.extension ? 'extension/' : '';
 if (!process.env.OPENROUTER_API_KEY || process.env.JOURNAL_DEMO === '1') {
   throw new Error('A real decision run requires OPENROUTER_API_KEY with JOURNAL_DEMO disabled');
 }
@@ -76,7 +81,7 @@ function service(arm: keyof typeof snapshots) {
   // Run through the actual lookup route. Its would-be Sol calls stop at
   // context-offline; no journal, dictionary overrides, authored answers or growth.
   return createLookupService({ catalogSnapshot: () => snapshots[arm], dictionaryPath: fileURLToPath(dictionary),
-    decisionEnabled: true, contextEnabled: false });
+    decisionEnabled: true, contextEnabled: false, decisionPresentation: presentation });
 }
 const services = { seed: service('seed'), pilot: service('pilot') };
 const arms = ['seed', 'pilot'] as const;
@@ -86,7 +91,7 @@ const jobs = taps.flatMap(tap => arms.map(arm => ({ tap, arm })));
 // fixtures, policy and implementation. A repeat measurement uses a new filename.
 const protocol = ['catalog-pilot-run.ts', 'decision-provider.ts', 'decision-questions.ts', '../reader-decision.ts',
   '../reader-lookup-service.ts', '../reader-dictionary.ts', '../reader-catalog.ts', '../../../scripts/lib/cc-cedict.ts'];
-const runHash = sha(JSON.stringify([...Object.values(input), read(dictionary), readerDecisionPolicy,
+const runHash = sha(JSON.stringify([...Object.values(input), read(dictionary), readerDecisionPolicy, presentation,
   ...protocol.map(file => sha(read(here(file))))]));
 const key = (tapId: string, arm: string) => JSON.stringify([tapId, arm]);
 const remaining = new Map(jobs.map(j => [key(j.tap.id, j.arm), j]));
@@ -118,7 +123,7 @@ try {
         const cause = route !== 'sol' ? null : !decision ? 'no-candidate' :
           decision.outcome === 'error' ? 'failure' : decision.outcome;
         const card = result.answer ? { senseId: selectedSenseId, pinyin: result.answer.pinyin, label: result.answer.gloss } : null;
-        appendFileSync(fd, JSON.stringify({ tapId: tap.id, cohort: tap.cohort, arm, at, runHash, localSpan, localReason,
+        appendFileSync(fd, JSON.stringify({ tapId: tap.id, cohort: tap.cohort, arm, at, runHash, presentation, localSpan, localReason,
           candidateSenseIds: candidates.map(c => c.senseId), decision, route, cause, card }) + '\n');
       }
     }

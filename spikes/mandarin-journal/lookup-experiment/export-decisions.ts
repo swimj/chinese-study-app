@@ -1,15 +1,20 @@
 import { readFileSync, writeFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { isDeepStrictEqual } from 'node:util';
 import { z } from 'zod';
-import { decisionCases } from './decision-cases.ts';
+import { readerDecisionPolicy } from '../reader-decision.ts';
+import { decisionCases, missingSenseCases } from './decision-cases.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
-import { candidateText, decisionQuestion, questionTypes, type QuestionType } from './decision-questions.ts';
+import { readPresentation } from './decision-presentation-args.ts';
+import { candidateText, decisionQuestion, questionTypes, type DecisionPresentation, type QuestionType } from './decision-questions.ts';
 import { decisionArms } from './decision-provider.ts';
 
 const probability = z.number().min(0).max(1);
 const rawRow = z.object({
   caseId: z.string(), arm: z.string(), question: z.enum(questionTypes), repeat: z.number().int().positive(),
-  repeats: z.number().int().min(5), input: z.unknown(), model: z.string(), selectedId: z.string().nullable(),
+  repeats: z.number().int().positive(), input: z.unknown(), model: z.string(), selectedId: z.string().nullable(),
+  presentation: z.object({ window: z.string(), format: z.string() }).optional(),
+  timeoutMs: z.number().optional(), threshold: z.number().optional(),
   probabilities: z.record(z.string(), probability).nullable(), confidence: probability.nullable(),
   elapsedMs: z.number().nonnegative(), costUsd: z.number().nonnegative().nullable(), error: z.string().nullable(),
 });
@@ -20,6 +25,7 @@ export type ReplayDecision = {
   caseId: string; model: string; question: QuestionType; repeat: number; prediction: string | null;
   gold: string; confidence: number | null; probabilities: Record<string, number> | null;
   latencyMs: number; costUsd: number | null; error?: string;
+  sent?: DecisionPresentation & { start: number; end: number };
 };
 
 export function exportDecisions(paths: string[], fixtures = decisionCases) {
@@ -32,18 +38,26 @@ export function exportDecisions(paths: string[], fixtures = decisionCases) {
     let repeats: number | undefined;
     for (const line of readFileSync(path, 'utf8').split('\n').filter(Boolean)) {
       const r = rawRow.parse(JSON.parse(line));
-      arm ??= r.arm;
+      const presentation = r.presentation && readPresentation(r.presentation);
+      const name = presentation ? `${r.arm} · ${presentation.window}/${presentation.format}` : r.arm;
+      arm ??= name;
       repeats ??= r.repeats;
       const fixture = casesById.get(r.caseId);
       const config = decisionArms[r.arm as keyof typeof decisionArms];
-      if (!fixture || r.arm !== arm || !config || r.model !== config.model ||
+      if (presentation && (r.model !== readerDecisionPolicy.model || r.timeoutMs !== readerDecisionPolicy.timeoutMs ||
+          r.threshold !== readerDecisionPolicy.threshold)) throw new Error('Unexpected reader decision policy in ' + path);
+      if (!fixture || name !== arm || !config || r.model !== config.model || (!presentation && repeats < 5) ||
           r.repeats !== repeats || r.repeat > repeats) throw new Error('Unexpected arm or fixture in ' + path);
       const key = [r.repeat, r.caseId, r.question].join('/');
       if (keys.has(key)) throw new Error('Duplicate trial ' + key);
       keys.add(key);
 
-      const input = decisionQuestion(fixture, r.question);
-      if (!isDeepStrictEqual(input, r.input)) throw new Error('Question or fixture changed for ' + key);
+      const input = decisionQuestion(fixture, r.question, presentation);
+      // Archived model comparisons predate the explicit window and format.
+      const { effectiveWindow, effectiveFormat, passage, ...legacyInput } = input;
+      if (!isDeepStrictEqual(input, r.input) && (presentation || !isDeepStrictEqual(legacyInput, r.input))) {
+        throw new Error('Question or fixture changed for ' + key);
+      }
       const outcomes = new Map(input.options.map((option, i) => [option.id, input.outcomes[i]]));
       const prediction = r.selectedId === null ? null : outcomes.get(r.selectedId);
       if (prediction === undefined || (r.error !== null) !== (prediction === null)) {
@@ -60,6 +74,8 @@ export function exportDecisions(paths: string[], fixtures = decisionCases) {
       // diagnostics belong in the private JSONL, never in the offline page.
       rows.push({ caseId: r.caseId, model: arm, question: r.question, repeat: r.repeat, prediction,
         gold: input.gold, confidence: r.confidence, probabilities, latencyMs: r.elapsedMs, costUsd: r.costUsd,
+        ...(presentation && { sent: { window: effectiveWindow, format: effectiveFormat,
+          start: fixture.occurrence.start - passage.before.length, end: fixture.occurrence.end + passage.after.length } }),
         ...(r.error === null ? {} : { error: 'Request failed' }) });
     }
     if (!arm || !repeats || keys.size !== fixtures.length * questionTypes.length * repeats) {
@@ -79,12 +95,28 @@ export function exportDecisions(paths: string[], fixtures = decisionCases) {
   return { cases, rows, thresholds };
 }
 
-if (import.meta.main) {
-  const { fixtures, positionals: [destination, ...paths] } = decisionPanelArgs(process.argv.slice(2));
-  if (!paths.length || !destination.endsWith('.js')) {
-    throw new Error('Usage: export-decisions.ts [--panel original|missing-senses] DESTINATION.js ARM.jsonl [ARM.jsonl ...]');
+function exportContextMatrix(directory: string) {
+  const arms = ['paragraph', 'sentence', 'clause'].flatMap(window =>
+    ['fields', 'named', 'inline'].map(format => ({ window, format })));
+  const panels = [{ name: 'original', fixtures: decisionCases }, { name: 'missing-senses', fixtures: missingSenseCases }]
+    .map(({ name, fixtures }) => exportDecisions(arms.map(({ window, format }) =>
+      join(directory, window + '-' + format, name + '.jsonl')), fixtures));
+  const expected = new Set(arms.map(({ window, format }) => 'd1-ultra · ' + window + '/' + format));
+  if (panels.some(p => !isDeepStrictEqual(new Set(p.rows.map(r => r.model)), expected))) {
+    throw new Error('Expected all nine d1-ultra presentations in each panel');
   }
-  const { cases, rows } = exportDecisions(paths, fixtures);
+  return { cases: panels.flatMap(p => p.cases), rows: panels.flatMap(p => p.rows) };
+}
+
+if (import.meta.main) {
+  const args = process.argv.slice(2);
+  const context = args[0] === '--context-matrix';
+  const { fixtures, positionals: [destination, ...paths] } = decisionPanelArgs(context ? args.slice(1) : args);
+  if (!paths.length || !destination?.endsWith('.js') || (context && paths.length !== 1)) {
+    throw new Error('Usage: export-decisions.ts [--panel original|missing-senses] DESTINATION.js ARM.jsonl [ARM.jsonl ...]\n' +
+      '       export-decisions.ts --context-matrix DESTINATION.js MATRIX_DIRECTORY');
+  }
+  const { cases, rows } = context ? exportContextMatrix(paths[0]) : exportDecisions(paths, fixtures);
   // One case or observation per line keeps a fresh export reviewable in Git.
   const lines = (values: unknown[]) => values.map(v => JSON.stringify(v)).join(',\n');
   writeFileSync(destination, `window.DECISION_EVAL = {\n"thresholds":${JSON.stringify(thresholds)},\n` +

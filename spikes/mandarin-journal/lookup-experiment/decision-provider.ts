@@ -17,7 +17,9 @@ export const decisionArms = {
 
 export type DecisionArm = keyof typeof decisionArms;
 export type DecisionOption = { id: string; label: string };
-export type DecisionState = { before: string; focus: string; after: string; candidate?: string };
+export type DecisionState = (
+  { before: string; focus: string; after: string } | { passage: string; word?: string }
+) & { candidate?: string };
 type Answer = {
   selectedId: string | null;
   probabilities: Record<string, number> | null;
@@ -107,7 +109,8 @@ async function runChat(arm: OpenRouterArm, question: string, criteria: Record<st
 
 function decisionCriteria(question: string, options: readonly DecisionOption[], state: DecisionState) {
   const criteria = Object.fromEntries(options.map(({ id, label }) => [id, label]));
-  if (!question.trim() || !state.focus.trim() || options.length < 2 || Object.keys(criteria).length !== options.length ||
+  const focus = 'focus' in state ? state.focus : state.word ?? state.passage;
+  if (!question.trim() || !focus.trim() || options.length < 2 || Object.keys(criteria).length !== options.length ||
       options.some(option => !option.id.trim() || !option.label.trim())) throw new Error('Invalid decision question or options');
   return criteria;
 }

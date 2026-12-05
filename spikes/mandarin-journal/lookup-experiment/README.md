@@ -18,6 +18,134 @@ On acceptance, return the stored pronunciation and definition. For a lookup with
 
 Keep the standalone unit question for evaluation. On the four new passages, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
 
+## 2026-12-03 · How much context does the card decision need?
+
+**Use the tapped sentence with inline `**` markers for the follow-up.** Across all 775 pilot decisions, sentence + inline used **20.7% fewer input tokens** than the live paragraph + fields baseline (180,683 versus 227,742) and displayed 262 correct cards versus 240. The baseline’s one wrong card gave 会 in 学会 the standalone sense “know how to.” Sentence + inline showed that card and one further wrong card, “year” for 年 in 1920年代, where the passage refers to the decade. Median decision latency was 192 versus 195 ms, and p90 was 300 versus 270 ms. The gain over live was in tokens and correct cards. [Pilot decisions by tap](context-pilot.tsv)
+
+**Why inline?** Holding the sentence fixed, inline used 9.7% fewer tokens than fields on 769 pilot calls with usage from both formats, and 4.9% fewer than named on 772 paired calls. It displayed 27 more correct cards than fields and 32 more than named. Its p50/p90 was 192/300 ms, compared with 204/321 ms for fields and 195/286 ms for named. Named had the shortest p90 at this width in the single pass.
+
+**报刊 in 报刊亭 is a reasonable card.** “Newspapers and periodicals” explains what the kiosk sells. All six named and inline arms accepted it, and the three fields arms deferred. The tables and replay use the original provisional label, which counts this as a wrong accept. Crediting the component sense gives sentence + inline 16 correct accepts and zero wrong on the 27-case sense panel, plus four correct and zero wrong on the missing-sense panel. [Inspect the eval decisions](replay/index.html?decisions=context)
+
+**Why keep the sentence?** Clause + inline saved another 5.8% in paired pilot tokens and ran at 184/272 ms, with 261 correct pilot cards and one wrong. But it dropped 皮球落到地上 before 弹 (“rebound”) and the seven votes in favor before 通过 (“approve”). With the correct senses restored to their menus, sentence + inline showed all four and clause + inline showed two. Both deferred on all four missing menus. The extra sentence context earns its tokens on those two lookups. Only one of the 35 sense fixtures gets shorter from paragraph to sentence. On the pilot, sentence shortened 457/775 passages and clause shortened 705/775.
+
+**Repeated focus affects named in practice.** Two of the original 27 occurrences and none of the eight missing-sense fixtures fell back to fields at each width. Across pilot decisions the fallback fired on **375/775 (48.4%)** paragraphs, **192/775 (24.8%)** sentences and **68/775 (8.8%)** clauses. A named-arm score therefore includes many decisions made with the fields prompt.
+
+### What each arm sent
+
+The window starts from the same supplied passage and exact UTF-16 offsets as the live lookup. Sentence splits immediately after a run of Chinese or Western sentence-final punctuation (`。！？.!?…`) and any adjacent closing quotes (`”’」』"'`). Clause also splits on `，；：、,;:`. Each delimiter stays with the text on its left. Whitespace is preserved. If a cut falls strictly inside the focus, clause widens to sentence and sentence widens to paragraph until the whole focus fits. No evaluated focus needed widening. The pilot’s median/p90 window lengths were 65/131 UTF-16 units for paragraph, 27/49 for sentence and 12/22 for clause.
+
+Fields sends verbatim `before`, `focus` and `after` pieces. Named sends the plain passage and the word in question, switching to fields if the literal spelling occurs more than once in that window. Inline brackets the occurrence with `**`. Only the passage instructions change with the effective format. The unit, singleton and menu judgments, choices and .90 cutoff come from the baseline at `7a12a2a6`. The live reader uses paragraph + fields, and Sol receives the original passage. [Question builder](decision-questions.ts) · [Pinned baseline hashes](decision-questions.test.ts)
+
+### One measured pass per arm
+
+OpenRouter served `liquid/d1-ultra-20261015` for all 7,590 responses. The experiment made 7,605 attempts, including 15 timeouts at the 1,200 ms deadline. Up to three presentations ran concurrently, with one outstanding eval call or two pilot lookups per presentation. The pilot replayed both catalogs on all 1,950 natural and 24 challenge taps. Each arm produced 766 decision calls for the pilot inventory and nine for the seed. The other 3,173 catalog/tap combinations had no candidate. The pilot table pools the 775 attempted decisions. A negative binary answer or **None fits** counts as an abstention at any confidence. “Below .90” counts positive winners below the cutoff as a share of attempts. The latency percentiles use nearest rank over all attempts, including failures. Input tokens are provider-reported totals, with missing usage counted separately.
+
+The pilot scorer uses its frozen per-tap fit judgments. Across the nine arms, 15 additional tap/card pairs displayed a different span from the annotated word and needed a new review. A second Codex agent reviewed each pair with the full passage, displayed card and original subspan precedents. Its review file omitted the presentation and probability. Twelve fit and three were judged misleading. One close call was the singular English gloss for 她 in the plural 她们. Crediting that stem would remove the only pilot error for paragraph + inline and clause + inline. Each supplemental verdict is recorded with its reason. [Pilot scoring](../design/word-catalog-pilot/score.mjs) · [Supplemental subspan judgments](context-subspans.tsv)
+
+**Catalog pilot · 775 decisions per presentation**
+
+| Window/format | Right | Wrong | No/None | Below .90 | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| paragraph/fields | 240 | 1 | 75 | 459 (59.2%) | 0 / 0 | 195 / 270 | 227742 | — |
+| paragraph/named | 220 | 1 | 91 | 461 (59.5%) | 2 / 0 | 198 / 332 | 220338 (2 missing) | 375 |
+| paragraph/inline | 262 | 1 | 72 | 439 (56.6%) | 1 / 0 | 194 / 407 | 208080 (1 missing) | — |
+| sentence/fields | 235 | 0 | 68 | 466 (60.1%) | 6 / 0 | 204 / 321 | 198604 (6 missing) | — |
+| sentence/named | 230 | 2 | 86 | 454 (58.6%) | 3 / 0 | 195 / 286 | 189298 (3 missing) | 192 |
+| sentence/inline | 262 | 2 | 67 | 444 (57.3%) | 0 / 0 | 192 / 300 | 180683 | — |
+| clause/fields | 236 | 1 | 71 | 466 (60.1%) | 1 / 0 | 197 / 320 | 189411 (1 missing) | — |
+| clause/named | 216 | 1 | 76 | 481 (62.1%) | 1 / 0 | 202 / 297 | 177282 (1 missing) | 68 |
+| clause/inline | 261 | 1 | 69 | 443 (57.2%) | 1 / 0 | 184 / 272 | 169949 (1 missing) | — |
+
+**Original panel · 27 sense decisions per presentation, scored against the provisional labels**
+
+| Window/format | Right | Wrong | No/None | Below .90 | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| paragraph/fields | 16 | 0 | 7 | 4 (14.8%) | 0 / 0 | 194 / 412 | 6931 | — |
+| paragraph/named | 15 | 1 | 8 | 3 (11.1%) | 0 / 0 | 195 / 242 | 6537 | 2 |
+| paragraph/inline | 15 | 1 | 7 | 4 (14.8%) | 0 / 0 | 198 / 270 | 6254 | — |
+| sentence/fields | 15 | 0 | 7 | 5 (18.5%) | 0 / 0 | 204 / 246 | 6922 | — |
+| sentence/named | 16 | 1 | 8 | 2 (7.4%) | 0 / 0 | 199 / 245 | 6528 | 2 |
+| sentence/inline | 15 | 1 | 7 | 4 (14.8%) | 0 / 0 | 191 / 283 | 6245 | — |
+| clause/fields | 13 | 0 | 7 | 7 (25.9%) | 0 / 0 | 207 / 493 | 6804 | — |
+| clause/named | 13 | 1 | 8 | 5 (18.5%) | 0 / 0 | 199 / 757 | 6413 | 2 |
+| clause/inline | 14 | 1 | 7 | 5 (18.5%) | 0 / 0 | 182 / 221 | 6127 | — |
+
+**Missing-sense panel · 8 sense decisions per presentation**
+
+| Window/format | Right | Wrong | No/None | Below .90 | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| paragraph/fields | 4 | 0 | 4 | 0 (0.0%) | 0 / 0 | 190 / 243 | 1959 | — |
+| paragraph/named | 3 | 0 | 4 | 1 (12.5%) | 0 / 0 | 205 / 287 | 1823 | 0 |
+| paragraph/inline | 4 | 0 | 4 | 0 (0.0%) | 0 / 0 | 224 / 791 | 1759 | — |
+| sentence/fields | 4 | 0 | 4 | 0 (0.0%) | 0 / 0 | 196 / 225 | 1959 | — |
+| sentence/named | 3 | 0 | 4 | 1 (12.5%) | 0 / 0 | 177 / 392 | 1823 | 0 |
+| sentence/inline | 4 | 0 | 4 | 0 (0.0%) | 0 / 0 | 207 / 794 | 1759 | — |
+| clause/fields | 2 | 0 | 3 | 3 (37.5%) | 0 / 0 | 182 / 561 | 1903 | — |
+| clause/named | 2 | 0 | 3 | 3 (37.5%) | 0 / 0 | 193 / 227 | 1767 | 0 |
+| clause/inline | 2 | 0 | 4 | 2 (25.0%) | 0 / 0 | 198 / 700 | 1703 | — |
+
+<details>
+<summary>Standalone unit decisions on both panels</summary>
+
+Right and wrong count accepted lexical units. Each question uses only the passage.
+
+**original · 27 attempts per presentation**
+
+| Window/format | Right | Wrong | No/None | Below .90 | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| paragraph/fields | 12 | 0 | 8 | 7 (25.9%) | 0 / 0 | 193 / 359 | 4330 | — |
+| paragraph/named | 11 | 0 | 8 | 8 (29.6%) | 0 / 0 | 198 / 772 | 3936 | 2 |
+| paragraph/inline | 13 | 0 | 7 | 7 (25.9%) | 0 / 0 | 203 / 731 | 3653 | — |
+| sentence/fields | 11 | 0 | 9 | 7 (25.9%) | 0 / 0 | 201 / 756 | 4321 | — |
+| sentence/named | 10 | 0 | 9 | 8 (29.6%) | 0 / 0 | 191 / 303 | 3927 | 2 |
+| sentence/inline | 14 | 0 | 8 | 5 (18.5%) | 0 / 0 | 203 / 619 | 3644 | — |
+| clause/fields | 12 | 0 | 10 | 5 (18.5%) | 0 / 0 | 202 / 689 | 4203 | — |
+| clause/named | 11 | 0 | 9 | 7 (25.9%) | 0 / 0 | 196 / 778 | 3812 | 2 |
+| clause/inline | 12 | 0 | 7 | 8 (29.6%) | 0 / 0 | 183 / 257 | 3526 | — |
+
+**missing-senses · 8 attempts per presentation**
+
+| Window/format | Right | Wrong | No/None | Below .90 | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| paragraph/fields | 2 | 0 | 0 | 6 (75.0%) | 0 / 0 | 195 / 588 | 1298 | — |
+| paragraph/named | 2 | 0 | 0 | 6 (75.0%) | 0 / 0 | 193 / 767 | 1162 | 0 |
+| paragraph/inline | 2 | 0 | 0 | 6 (75.0%) | 0 / 0 | 200 / 271 | 1098 | — |
+| sentence/fields | 2 | 0 | 0 | 6 (75.0%) | 0 / 0 | 199 / 257 | 1298 | — |
+| sentence/named | 2 | 0 | 0 | 6 (75.0%) | 0 / 0 | 172 / 674 | 1162 | 0 |
+| sentence/inline | 3 | 0 | 0 | 5 (62.5%) | 0 / 0 | 222 / 264 | 1098 | — |
+| clause/fields | 0 | 0 | 2 | 6 (75.0%) | 0 / 0 | 192 / 249 | 1242 | — |
+| clause/named | 0 | 0 | 0 | 8 (100.0%) | 0 / 0 | 210 / 288 | 1106 | 0 |
+| clause/inline | 0 | 0 | 0 | 8 (100.0%) | 0 / 0 | 221 / 681 | 1042 | — |
+
+</details>
+
+### Reproduce the comparison
+
+From the journal directory, set `keyfile` to a file containing `OPENROUTER_API_KEY` and use a fresh output directory. Both harnesses accept either presentation flag. In the decision eval an explicit presentation selects the live-model protocol and defaults to one paired unit/sense pass. A run without presentation flags uses the historical model-comparison protocol. The pilot supports `--resume` on the same output and configuration. Individual failures are observations. The metrics command checks that each panel is complete.
+
+```sh
+keyfile=/path/to/keys.env
+out=.local/context-matrix
+for window in paragraph sentence clause; do
+  for format in fields named inline; do
+    dir="$out/$window-$format"
+    mkdir -p "$dir"
+    for panel in original missing-senses; do
+      node --env-file="$keyfile" lookup-experiment/decision-run.ts --panel "$panel" \
+        --window "$window" --format "$format" d1-ultra "$dir/$panel.jsonl" 1
+    done
+    node --env-file="$keyfile" lookup-experiment/catalog-pilot-run.ts "$dir/pilot.jsonl" \
+      --window "$window" --format "$format"
+    node --env-file="$keyfile" lookup-experiment/catalog-pilot-run.ts "$dir/pilot-extension.jsonl" \
+      --extension --window "$window" --format "$format"
+  done
+done
+node lookup-experiment/context-metrics.mjs --evidence "$out/pilot-decisions.tsv" "$out"/*/
+node lookup-experiment/export-decisions.ts --context-matrix "$out/context.js" "$out"
+```
+
+The metrics command also accepts a single complete arm directory. To inspect the original scorer’s per-cohort, per-inventory judgments, pass `--run "$dir/pilot.jsonl" --extension-run "$dir/pilot-extension.jsonl"` to `node design/word-catalog-pilot/score.mjs`. Open the checked-in replay and choose **Decision context** to inspect the published matrix.
+
 ## Original fixed-occurrence sense comparison
 
 The three reference cards in the [sense comparison](replay/index.html?senses) keep the underlined text identical. The instant reminder is an editorial, context-free label for the spelling. Gemini 3.5 Flash Lite selects from precomputed senses, and GPT-6.2 Sol writes a contextual gloss. Choose “Replay measured wait” to compare the recorded response times. A selector abstention has its own card. An eventual fallback to Sol would add a second call to the elapsed time.

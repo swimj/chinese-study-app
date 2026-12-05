@@ -2,16 +2,20 @@
   const panel = new URLSearchParams(location.search).get('decisions');
   if (panel === null) return;
   const missingSenses = panel === 'missing-senses';
+  const contextMatrix = panel === 'context';
 
   const get = id => document.getElementById(id);
   get('answer-replay').hidden = true;
   get('decision-replay').hidden = false;
-  get(missingSenses ? 'missing-mode' : 'decision-mode').setAttribute('aria-current', 'page');
-  document.querySelector('h1').textContent = document.title = missingSenses ? 'Missing-sense menus' : 'Reader lookup decision eval';
+  const [navId, title, filename] = contextMatrix ? ['context-mode', 'Decision context', 'context.js']
+    : missingSenses ? ['missing-mode', 'Missing-sense menus', 'missing-senses.js']
+    : ['decision-mode', 'Reader lookup decision eval', 'decisions.js'];
+  get(navId).setAttribute('aria-current', 'page');
+  document.querySelector('h1').textContent = document.title = title;
 
   // Only the decision view needs the export. A classic script also works from file://.
   const dataScript = document.createElement('script');
-  dataScript.src = missingSenses ? 'missing-senses.js' : 'decisions.js';
+  dataScript.src = filename;
   dataScript.onload = () => {
     const data = window.DECISION_EVAL;
     if (!data) showMessage('Decision results are unavailable. Check the replay export.');
@@ -72,12 +76,17 @@
     const threshold = get('decision-threshold');
     const passage = get('decision-case');
     const model = get('decision-model');
-    if (missingSenses) question.value = 'sense';
+    if (missingSenses || contextMatrix) question.value = 'sense';
 
     threshold.add(new Option('No cutoff', ''));
     for (const cutoff of thresholds) threshold.add(new Option(formatProbability(cutoff), cutoff));
+    if (contextMatrix) {
+      threshold.value = '0.9';
+      get('decision-overview').querySelector('summary').textContent = 'Presentation results';
+      get('decision-model-label').textContent = 'Presentation';
+    }
     for (const fixture of cases) passage.add(new Option(fixture.span + ' · ' + fixture.id, fixture.id));
-    model.add(new Option('All models', ''));
+    model.add(new Option(contextMatrix ? 'All presentations' : 'All models', ''));
     for (const name of models) model.add(new Option(name, name));
 
     const cutoff = () => threshold.value === '' ? null : Number(threshold.value);
@@ -114,12 +123,13 @@
 
     function renderSummary() {
       const acceptLabel = question.value === 'unit' ? 'a Yes prediction' : 'a catalog sense prediction';
-      const senseOnly = missingSenses && question.value === 'sense';
+      const senseOnly = (missingSenses || contextMatrix) && question.value === 'sense';
       get('decision-metrics').textContent =
         'Coverage is the share of all trials with ' + acceptLabel + ' that meets the cutoff. ' +
         'Precision is the share of accepted trials that were correct. ' +
         'Numeric cutoffs require a confidence score. Accuracy and time include all trials. ' +
-        (senseOnly ? 'The intended route defers when the sense is missing and shows the correct card when it is restored.' :
+        (senseOnly ? 'The intended route shows the correct card when a sense fits and defers otherwise.' :
+          contextMatrix ? 'The unit question independently checks each span.' :
           'The fast path requires a Yes and a catalog sense at the cutoff for the same passage and repeat.');
       const cards = [];
       for (const name of models) {
@@ -152,7 +162,7 @@
           const correctCards = accepted.filter(isCorrect).length;
           const deferrals = trials.filter(row => !row.error && row.gold === 'none' && !accepts(row)).length;
           outcomes.append(fact('Intended route with selector alone', available ? formatRatio(correctCards + deferrals, trials.length) : 'Unavailable'));
-        } else card.append(fastPathOutcomes(unitTrials, senseTrials));
+        } else if (!contextMatrix) card.append(fastPathOutcomes(unitTrials, senseTrials));
         cards.push(card);
       }
       if (!cards.length) cards.push(element('li', 'No trials for this question.'));
@@ -180,6 +190,16 @@
         fact('Accepted', accepts(row) ? 'Yes' : 'No'),
       );
       card.append(element('h4', 'Repeat ' + row.repeat), outcome, data);
+      if (row.sent) {
+        const sent = element('details');
+        sent.append(element('summary', 'Passage sent · ' + row.sent.window + '/' + row.sent.format));
+        const passage = element('p');
+        passage.lang = 'zh-Hans';
+        passage.append(fixture.context.slice(row.sent.start, fixture.start), element('mark', fixture.span),
+          fixture.context.slice(fixture.start + fixture.span.length, row.sent.end));
+        sent.append(passage);
+        card.append(sent);
+      }
       if (row.error) card.append(element('p', row.error, 'muted'));
       const probabilities = element('details');
       probabilities.append(element('summary', 'Option probabilities'));
