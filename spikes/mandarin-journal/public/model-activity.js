@@ -208,6 +208,143 @@ function traceButton(label, actionId, target, targetId) {
   button.setAttribute('aria-expanded', 'false');
   return button;
 }
+
+const recallJudgments = {
+  valid_alternative: 'Valid alternative',
+  ambiguous_cue: 'Ambiguous cue',
+  'valid_alternative + ambiguous_cue': 'Valid alternative and ambiguous cue',
+  none: 'No annotation',
+  tutor_unavailable: 'Tutor unavailable',
+};
+const binaryBands = { below70: '< 0.70', '70to80': '0.70–<0.80', '80to90': '0.80–<0.90', atLeast90: '≥ 0.90' };
+const fourWayLabels = { fits: 'Fits', typo: 'Likely typo', cue_mismatch: 'Cue mismatch', miss: 'Other miss' };
+const recallDisagreements = {
+  highWithoutEndorsement: ['P(yes) ≥ 0.90 without valid_alternative', 'High-probability answer'],
+  endorsedBelowThreshold: ['valid_alternative with P(yes) < 0.90', 'Endorsed answer below threshold'],
+};
+
+function shadowFields(values, className = 'shadow-fields') {
+  const fields = node('dl', undefined, className);
+  for (const [label, value] of values) {
+    const pair = node('div');
+    pair.append(node('dt', label), node('dd', value ?? '—'));
+    fields.append(pair);
+  }
+  return fields;
+}
+
+function shadowMatrix(title, columns, groups, key) {
+  const table = node('table', undefined, 'shadow-matrix');
+  table.setAttribute('role', 'table');
+  table.append(node('caption', title));
+  const head = node('thead');
+  const body = node('tbody');
+  head.setAttribute('role', 'rowgroup');
+  body.setAttribute('role', 'rowgroup');
+  const headers = node('tr');
+  headers.setAttribute('role', 'row');
+  for (const label of ['Tutor judgment', ...Object.values(columns)]) {
+    const heading = node('th', label);
+    heading.scope = 'col';
+    headers.append(heading);
+  }
+  head.append(headers);
+  for (const [judgment, label] of Object.entries(recallJudgments)) {
+    const row = node('tr');
+    row.setAttribute('role', 'row');
+    rowHeading(row, label);
+    const relevant = groups.filter(group => group.judgment === judgment);
+    for (const [value, column] of Object.entries(columns)) {
+      const group = relevant.find(entry => entry[key] === value);
+      const cell = node('td', count(group?.count ?? 0));
+      cell.dataset.label = column;
+      row.append(cell);
+    }
+    body.append(row);
+  }
+  table.append(head, body);
+  return table;
+}
+
+function shadowUsage(title, stats) {
+  const summary = node('div');
+  const errors = count(stats.errors) + (stats.errors === 1 ? ' error' : ' errors');
+  summary.append(node('h4', title), node('p', `${count(stats.calls)} completed · ${errors} · `
+    + `${count(stats.pending)} pending · ${count(stats.interrupted)} interrupted`));
+  const { latency } = stats;
+  summary.append(node('p', 'Median ' + duration(latency.median) + ' · p90 ' + duration(latency.p90)
+    + ' · ' + count(latency.count) + (latency.count === 1 ? ' sample' : ' samples'), 'context'));
+  return summary;
+}
+
+export function recallShadowVersion(group) {
+  const section = node('section', undefined, 'shadow-version');
+  const title = 'Version ' + group.version;
+  section.setAttribute('aria-label', title);
+  section.append(node('h3', title), node('p', count(group.answers) + (group.answers === 1 ? ' answer' : ' answers'), 'context'));
+  const usage = node('div', undefined, 'shadow-columns');
+  usage.append(shadowUsage('Binary calls', group.binary), shadowUsage('Four-way calls', group.fourWay));
+  section.append(usage, shadowFields(Object.entries(recallDisagreements).map(([key, [label]]) => [label, count(group[key])]), 'shadow-counts'));
+  const matrices = node('div', undefined, 'shadow-columns');
+  matrices.append(shadowMatrix('Binary P(yes)', binaryBands, group.probabilityBands, 'band'),
+    shadowMatrix('Four-way top label', fourWayLabels, group.topLabels, 'label'));
+  section.append(matrices);
+
+  if (group.examples.length) {
+    const details = node('details', undefined, 'shadow-examples');
+    const examples = node('ul');
+    const seen = {};
+    for (const example of group.examples) {
+      const item = node('li');
+      const target = node('div');
+      seen[example.kind] = (seen[example.kind] ?? 0) + 1;
+      const label = recallDisagreements[example.kind][1] + ' ' + seen[example.kind];
+      const trace = traceButton(label, example.actionId, target, ['shadow-trace', group.version, example.answerId].join('-'));
+      item.append(trace, target);
+      examples.append(item);
+    }
+    details.append(node('summary', 'Disagreement examples'), examples);
+    section.append(details);
+  }
+  return section;
+}
+
+function shadowCall(title, call, labels, interrupted) {
+  const detail = node('div');
+  detail.append(node('h4', title));
+  if (!call) {
+    detail.append(node('p', interrupted ? 'Interrupted' : 'Pending'));
+    return detail;
+  }
+  const values = [
+    ['Requested model', call.model],
+    ['Served model', call.servedModel],
+    ['Latency', duration(call.elapsedMs)],
+  ];
+  if (call.error) values.push(['Error', call.error]);
+  else {
+    values.push(['Selected', labels[call.selectedId] ?? call.selectedId]);
+    for (const [id, probability] of Object.entries(call.probabilities)) {
+      values.push(['P(' + (labels[id] ?? id).toLowerCase() + ')', String(probability)]);
+    }
+  }
+  detail.append(shadowFields(values));
+  return detail;
+}
+
+export function recallShadowAnswer(shadow) {
+  const detail = node('section', undefined, 'shadow-answer');
+  detail.setAttribute('aria-label', 'Typed recall shadow');
+  detail.append(node('h3', 'Typed recall shadow'), shadowFields([
+    ['Version', shadow.version], ['Answer ID', shadow.answerId], ['Tutor judgment', recallJudgments[shadow.judgment]],
+  ]), shadowFields([['Cue', shadow.cue], ['Submission', shadow.submission], ['Reference', shadow.reference]], 'shadow-inputs shadow-fields'));
+  const calls = node('div', undefined, 'shadow-columns');
+  calls.append(shadowCall('Binary', shadow.binary, { yes: 'Yes', no: 'No' }, shadow.interrupted),
+    shadowCall('Four-way', shadow.fourWay, fourWayLabels, shadow.interrupted));
+  detail.append(calls);
+  return detail;
+}
+
 function slowLookup(lookup) {
   const item = node('li', undefined, 'lookup-result');
   const started = node('time', utc(lookup.startedAt) + ' UTC');
@@ -351,6 +488,13 @@ function startPage() {
         + ' the exact sense linked by catalog growth. Winning probabilities are listed below.';
   }
 
+  function paintRecallShadow() {
+    const groups = data.typedRecallShadow ?? [];
+    byId('recall-shadow-empty').hidden = groups.length > 0;
+    byId('recall-shadow-data').hidden = groups.length === 0;
+    byId('recall-shadow-versions').replaceChildren(...groups.map(recallShadowVersion));
+  }
+
   function paintLookupStages() {
     const latency = data.lookupLatency;
     const selected = latency.routes.find(route => route.route === byId('lookup-route').value);
@@ -474,7 +618,7 @@ function startPage() {
     byId('more').hidden = visible >= rows.length;
   }
 
-  function paintTrace(content, { action, spans, lookup, lookupDecisionId }, callId) {
+  function paintTrace(content, { action, spans, lookup, lookupDecisionId, typedRecallShadow }, callId) {
     const { entries, throughMs } = traceLayout(action, spans);
     content.append(node('h2', action.label));
     const info = [action.reference, utc(action.startedAt) + ' UTC', outcome(action)];
@@ -493,6 +637,7 @@ function startPage() {
         content.append(receiptLink(label, lookupDecisionId));
       }
     }
+    if (typedRecallShadow) content.append(recallShadowAnswer(typedRecallShadow));
     const list = node('ol', undefined, 'trace-list');
     list.setAttribute('aria-label', 'Action timeline');
     for (const entry of entries) {
@@ -614,6 +759,7 @@ function startPage() {
       byId('activity-data').hidden = false;
       paintSummary(hours);
       paintReaderComparisons();
+      paintRecallShadow();
       paintLookup();
       setView(view);
     } catch (error) {
@@ -650,6 +796,7 @@ function startPage() {
   }
   byId('ledger').addEventListener('click', openTrace);
   byId('lookup-slowest-list').addEventListener('click', openTrace);
+  byId('recall-shadow-versions').addEventListener('click', openTrace);
   byId('lookup-route').addEventListener('change', paintLookupStages);
   void load();
 }
