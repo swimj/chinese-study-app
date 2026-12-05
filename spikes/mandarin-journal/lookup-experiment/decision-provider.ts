@@ -145,8 +145,9 @@ export async function runNativeDecision(
     const body = (await response.text()).replaceAll(key, '[redacted]');
     try { raw = JSON.parse(body); } catch { raw = body; }
     if (!response.ok) return result(trace(), noAnswer, `HTTP ${response.status}`);
-  } catch {
-    return result(trace(), noAnswer, signal.aborted ? 'Decision timed out' : 'Decision transport failed');
+  } catch (error) {
+    const timedOut = signal.aborted || (error instanceof Error && error.name === 'TimeoutError');
+    return result(trace(), noAnswer, timedOut ? 'Decision timed out' : 'Decision transport failed');
   }
   try {
     const answer = readNativeAnswer(raw, ids, binary);
