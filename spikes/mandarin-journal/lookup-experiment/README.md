@@ -4,6 +4,8 @@ Open the [offline replay](replay/index.html) from this checkout. Choose **Decisi
 
 For the earlier blind comparisons, choose **Lookup answers** or **Sense selection**, pick a passage, and choose **Show answers now** or **Replay measured wait**. The cards are shuffled for each passage. **Reveal models** shows the provider, effort and time beside each model answer. The [November 30 selector and explanation results](#november-30-2026--openrouter-on-both-stages) compare eight settings against the recorded references.
 
+The [typed-recall experiment](typed-recall/README.md) uses the same decision provider to judge learner-written cloze answers. It compares six arms and includes a replay that can be scored offline.
+
 ## Recommended reader fast path
 
 The journal uses **`liquid/d1-ultra` at ≥0.90** with at most one decision per lookup. It sends the sentence containing the matched characters and marks their exact occurrence inline with `**`. A focus crossing a sentence break uses the full passage.
