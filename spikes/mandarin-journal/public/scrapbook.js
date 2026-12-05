@@ -30,10 +30,23 @@ function visibleDocuments({ reading, board }) {
   return reading.documents.filter(doc => !hidden.has('read:' + doc.id));
 }
 
+function readingPercent(paragraphs, bookmarkNumber) {
+  let total = 0;
+  let read = 0;
+  for (const [index, paragraph] of paragraphs.entries()) {
+    for (const character of paragraph.text) {
+      if (/\S/u.test(character)) total++;
+    }
+    if (index + 1 === bookmarkNumber) read = total;
+  }
+  return total ? Math.max(1, Math.min(99, Math.round(100 * read / total))) : 1;
+}
+
 export function libraryReadings(state) {
   const inProgress = [], notStarted = [], finished = [];
   for (const doc of visibleDocuments(state).reverse()) {
     const place = readingPlace(state.reading, doc);
+    if (place.progress) place.progress.percent = readingPercent(doc.paragraphs, place.progress.at);
     const shelf = place.progress ? inProgress : place.finished ? finished : notStarted;
     shelf.push({ id: doc.id, title: doc.title, ...place });
   }
