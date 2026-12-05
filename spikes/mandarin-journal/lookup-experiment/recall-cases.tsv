@@ -1,0 +1,51 @@
+id	category	sentence	cue	accepted	answer	gold	provisional	reason
+team-roles	listed	项目开始前，大家先明确了组内的____。	How responsibilities are divided among team members.	责任分配|分工	分工	fits	no	The checked-in exercise lists 分工 and supplies this English cue. The Mandarin frame was added for this panel.
+reports	alternative	两份报告____。	The two reports have nothing to do with each other.	毫不相关	毫无关系	fits	no	The sentence and cue come from the demo recall. The feedback tutor endorses the submitted wording for the same absence of a connection.
+priorities	alternative	进度一拖再拖，主要是因为____。	The priorities keep shifting again and again.	优先级频繁变动	优先级不断变动	fits	yes	The reported pair has a newly written frame and cue. 不断 conveys recurrent change here, though it can emphasize persistence over frequency.
+ceremony	alternative	受大雪影响，原定周一的签约仪式只好____。	The signing ceremony scheduled for Monday had to be postponed.	延期举行	推迟了	fits	no	推迟了 naturally predicates the delay of the ceremony.
+backup-power	alternative	即使停电，备用电池也能____设备正常运转。	The backup battery can ensure the equipment keeps running during a power cut.	保证	确保	fits	no	Both verbs take the equipment's continued operation as the outcome ensured.
+last-bus-time	alternative	末班车马上就开了，从这里跑过去恐怕____。	I'm afraid there isn't time to make the last bus.	赶不上了	来不及了	fits	no	The final slot lets 来不及了 stand on its own. The preceding clause supplies what the speaker is trying to do.
+book-back	alternative	你看完以后，请把书____。	After reading the book, put it back where it was.	放回原处	放回原来的地方	fits	no	The longer phrase gives the same destination and return action.
+no-reply	alternative	孩子一直没回消息，我有点儿____。	My child still hasn't replied and I'm getting a little worried.	担心	着急	fits	yes	The silence makes an anxious reading of 着急 natural. Depending on the speaker it can also suggest impatience.
+unanimous	alternative	对于延期交稿的提议，大家____。	Everyone agreed to the proposed extension.	一致表示赞成	都同意了	fits	no	The subject 大家 and the adverb 都 express agreement by everyone.
+old-friends	alternative	他搬家以后，我们____。	We haven't seen each other since he moved away.	再也没见过面	就没再见过面	fits	no	没再见过面 covers the whole interval since the move.
+empty-bus	alternative	深夜的末班车上____。	There were hardly any people on the last bus late at night.	几乎没人	没几个人	fits	no	The everyday expression gives the same small number of people.
+secret	alternative	这件事请你先替我____，我想自己告诉她。	Please keep this secret for me until I tell her myself.	保守秘密	保密	fits	no	替我保密 conveys the request naturally, with the topic already supplied.
+teaching	alternative	我爷爷年轻时靠____养家。	When he was young, my grandfather supported his family by teaching.	教书	当老师	fits	no	当老师 names the occupation that brought in the income.
+school-cafe	alternative	我们约好在学校____的咖啡馆见。	We agreed to meet at the café across from the school.	对面	正对面	fits	no	正 makes the alignment more precise while preserving the location the cue requests.
+kitchen	clear_miss	水烧开以后，把面条____锅里。	When the water boils, put the noodles into the pot.	放进	捞出来	miss	no	捞出来 would scoop the noodles out and leaves 锅里 dangling.
+quiet-phone	clear_miss	进剧场前，请把手机调成____模式。	Set your phone to silent mode before entering the theater.	静音	售票员	miss	no	A ticket seller supplies no phone mode.
+secret-shift	clear_miss	这件事请你先替我____，我想自己告诉她。	Please keep this secret for me until I tell her myself.	保守秘密	我的秘密	miss	no	The learner names the secret. 替我 needs an action here.
+umbrella	clear_miss	雨太大了，出门记得____伞。	Remember to take an umbrella when you go out in the rain.	带上	热闹	miss	no	The adjective for a lively scene cannot take 伞 as its object.
+hospital	clear_miss	因为急诊病人很多，医生整个上午都____，连午饭都没吃。	With so many emergency patients the doctor was busy seeing patients all morning.	忙着看病	挂号处	miss	no	The registration desk is a relevant place but supplies no activity for the doctor to spend the morning doing.
+budget	clear_miss	请先把预算表____，明天审批要用。	Print out the budget sheet for tomorrow's review.	打印出来	打印机	miss	no	The name of the machine cannot supply the requested action after 把预算表.
+backup-character	ime_typo	即使停电，备用电池也能____设备正常运转。	The backup battery can ensure the equipment keeps running during a power cut.	保证	保正	typo	no	Replacing 正 with the homophone 证 restores the verb.
+sign-name	ime_typo	请在表格末尾____，表示你同意以上条款。	Sign your name at the bottom of the form.	签名	签明	typo	no	名 and 明 are both pronounced míng. The written answer lacks the noun for name.
+organizer	ime_typo	小刘是这次活动的____，遇到问题可以找她。	Xiao Liu is the person in charge of the event.	负责人	负责任	typo	yes	Toneless pinyin fuzeren can produce either phrase. 任 in this position makes an adjective where the sentence needs a person, so a vocabulary error is also possible.
+door-lock	ime_typo	门关上后会自动____，出门记得带钥匙。	The door locks automatically when it closes.	上锁	上所	typo	no	所 and 锁 share the pronunciation suǒ. The lock requires 锁.
+secret-character	ime_typo	这件事请你先替我____，我想自己告诉她。	Please keep this secret for me until I tell her myself.	保守秘密	保蜜	typo	no	Replacing 蜜 with 密 yields 保密, an unlisted expression that fits.
+late-train	ime_typo	车站广播说，今天的末班车会____。	The station announced that the last train would run late.	晚点	碗点	typo	no	The bowl character 碗 has the same sound as 晚 in the word for lateness.
+quiet-character	ime_typo	进剧场前，请把手机调成____模式。	Set your phone to silent mode before entering the theater.	静音	静因	typo	no	Replacing 因 with its homophone 音 gives the name of the mode.
+light-weight	wrong_sense	箱子里只有一件薄衬衫，提在手里很____。	The suitcase feels light to carry.	轻	明亮	miss	no	明亮 describes illumination. 提在手里 and the contents establish weight.
+meet-requirement	wrong_sense	老师要求作文至少写八百字，我这篇还没____要求。	My essay doesn't meet the length requirement yet.	达到	遇见	miss	no	遇见 describes encountering someone or something. Here the verb relates an essay to a standard.
+strong-tea	wrong_sense	这杯茶泡了十分钟，茶味特别____。	The tea tastes particularly strong after steeping for ten minutes.	浓	强壮	miss	no	强壮 describes physical robustness and cannot describe the strength of a tea's flavor.
+address-problem	wrong_sense	委员会要求市长尽快____预算短缺的问题。	The committee asked the mayor to address the budget shortfall.	处理	称呼	miss	no	称呼 concerns what one calls someone. The issue requires a verb for dealing with a problem.
+fine-driver	wrong_sense	车停在禁停区，司机被____了两百元。	The driver was fined two hundred yuan.	罚款	晴朗	miss	no	晴朗 describes fine weather and cannot express a financial penalty.
+investment-return	wrong_sense	这笔投资每年的____大约是百分之五。	The annual return on this investment is around five percent.	回报	返回	miss	no	返回 describes going back. A rate of investment income needs a financial noun here.
+academic-degree	wrong_sense	大学毕业后，她拿到了工程学____。	She received a degree in engineering after finishing university.	学位	程度	miss	no	程度 measures extent. The object of 拿到 here is an academic qualification.
+last-bus-object	partial	末班车马上就开了，再不出门我们就____末班车了。	If we don't leave now, we won't make the last bus.	赶不上	来不及	miss	no	来不及 needs a following action such as 赶 in this frame. The bare noun 末班车 cannot complete it.
+help-neighbor	partial	我想不出办法，只好向邻居____。	I had to turn to my neighbor for help.	求助	求	miss	no	The standalone 求 leaves what the speaker is asking for unexpressed here. 求助 supplies the action.
+before-friday	partial	经理承诺在周五____给客户一个答复。	The manager promised to answer the client before Friday.	之前	之	miss	no	The clipped 之 leaves the time expression unfinished.
+reschedule	partial	要是明天下雨，我们就____开会。	If it rains tomorrow, we'll reschedule the meeting for Friday.	改到周五	改到	miss	no	改到 needs the new time before 开会.
+river-level	partial	暴雨过后，河水____。	After the downpour the river rose all the way to the warning line.	涨到了警戒线	涨了	cue_mismatch	no	The sentence reports rising water and omits the endpoint expressly requested in the cue.
+two-languages	partial	我有两个妹妹，她们都____。	Both my sisters speak Japanese and Korean.	会说日语和韩语	会说日语	cue_mismatch	no	The answer supplies only the first of two required languages, although the sentence reads naturally.
+too-late	partial	他睡过头了，到机场时已经____。	By the time he got to the airport it was already too late to board.	来不及登机了	来不	miss	no	来不 stops inside the expression and leaves the sentence unfinished.
+reports-conflict	cue_mismatch	两份报告____。	The two reports contradict each other.	相互矛盾	毫无关系	cue_mismatch	no	This answer says the reports are unrelated. Contradiction requires incompatible claims about a shared matter.
+deadline	cue_mismatch	请你____把报告发给我。	Send me the report before Friday.	周五之前	周五以后	cue_mismatch	no	The sentence is well formed but moves the required time to after the deadline.
+pain	cue_mismatch	吃完药以后，她的头痛____。	The pain eased somewhat after the medicine, and she could still feel it.	减轻了一些	完全消失了	cue_mismatch	no	The answer claims complete relief while the cue requires residual pain.
+arrive-early	cue_mismatch	她比原计划____到了车站。	She arrived at the station half an hour ahead of schedule.	早半个小时	晚半个小时	cue_mismatch	no	The arrival is half an hour late in the completed sentence.
+thermostat	cue_mismatch	请把室温____两度。	Raise the room temperature by two degrees.	调高	调低	cue_mismatch	no	The direction of adjustment reverses the request.
+pickup	cue_mismatch	他答应____来接我。	He agreed to pick me up every Wednesday.	每周三	这周三	cue_mismatch	no	The single Wednesday does not express the recurring arrangement.
+priorities-predict	cue_mismatch	进度一拖再拖，主要是因为____。	The problem is that changes in priorities are hard to predict.	优先级的变化难以预测	优先级不断变动	cue_mismatch	yes	The recurrent shifts can suggest uncertainty, but a regular predictable cycle would also satisfy the submitted wording.
+survey-optional	alternative	这份问卷上，你____填写真实姓名。	You are under no obligation to give your real name on this survey.	不必	用不着	fits	no	Both expressions tell the respondent that giving a real name is unnecessary.
+survey-forbidden	cue_mismatch	这份问卷上，你____填写真实姓名。	You are under no obligation to give your real name on this survey.	不必	不能	cue_mismatch	no	A prohibition is stronger than an exemption. The cue leaves the respondent free to give a name.
