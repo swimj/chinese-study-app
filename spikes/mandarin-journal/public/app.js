@@ -207,7 +207,7 @@ function renderLibrary() {
     entry.id = 'library-reading-' + id;
     const name = node('span', title, 'library-name');
     if (/\p{Script=Han}/u.test(title)) name.lang = 'zh';
-    const place = progress ? 'In progress · paragraph ' + progress.at + ' of ' + progress.of
+    const place = progress ? 'In progress · ' + progress.percent + '%'
       : finished ? 'Finished' : 'Not started';
     entry.append(name, node('span', place, 'library-place'));
     row.append(entry);

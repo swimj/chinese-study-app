@@ -130,10 +130,35 @@ test('Library puts unfinished bookmarks first, then unopened readings, then fini
   state.reading.finished = { encore: true, postcard: true };
   const entries = libraryReadings(state);
   assert.deepEqual(entries.map(r => r.id), ['essay', 'kiosk', 'letter', 'poem', 'postcard', 'encore']);
-  assert.deepEqual(entries[0].progress, { at: 1, of: 3 });
-  assert.deepEqual(entries[1].progress, { at: 2, of: 3 });
+  assert.equal(entries[0].progress.percent, 53);
+  assert.equal(entries[1].progress.percent, 81);
   assert.deepEqual(entries.slice(2, 4), ['letter', 'poem'].map(id => ({ id, title: encore.title })));
   assert.ok(entries.slice(4).every(r => r.finished && !r.progress));
+});
+
+test('Library counts non-whitespace characters through the bookmarked paragraph for PDF and extension imports', () => {
+  const state = journal();
+  const paragraphs = [
+    { id: 'p1', text: '𠮷'.repeat(8) }, { id: 'p2', text: '　山\t\n' }, { id: 'p3', text: '水' },
+  ];
+  state.reading.documents = [
+    { ...kiosk, id: 'pdf', importMethod: 'pdf', paragraphs },
+    { ...kiosk, id: 'article', importMethod: 'extension', sourceUrl: 'https://example.org/river', paragraphs },
+  ];
+  state.reading.positions = { pdf: 'p1', article: 'p2' };
+  assert.deepEqual(libraryReadings(state).map(r => [r.id, r.progress.percent]), [['article', 90], ['pdf', 80]]);
+});
+
+test('Library keeps unfinished readings between 1% and 99%, including at the last paragraph', () => {
+  const state = journal();
+  const paragraphs = [
+    { id: 'p1', text: '山' }, { id: 'p2', text: '山'.repeat(300) }, { id: 'p3', text: '水' },
+  ];
+  state.reading.documents = [{ ...kiosk, paragraphs }];
+  for (const [id, percent] of [['p1', 1], ['p2', 99], ['p3', 99]]) {
+    state.reading.positions.kiosk = id;
+    assert.equal(libraryReadings(state)[0].progress.percent, percent);
+  }
 });
 
 test('Library follows archive and restore, and a missing bookmark leaves the reading available to start', () => {
