@@ -18,6 +18,7 @@ const base: TurnContext = {
 };
 const open = {
   kind: 'open' as const,
+  format: 'express' as const,
   prompt: 'Tell a friend you are just waiting.',
   accepted: [], choices: [],
   answer: '我只是在等。',
@@ -179,6 +180,23 @@ test('practice generation keeps to the forms its purpose allows', () => {
   const confused = { ...recallOnly, exerciseForms: ['recall' as const, 'choice' as const] };
   assert.equal(validateTurn('practiceGen', { reply: '', action: { ...practice, exercise: choice } }, confused).action?.exercise?.kind, 'choice');
   assert.equal(JSON.stringify(situationInput('practiceGen', confused).allowedForms), '["recall","choice"]');
+});
+
+test('a new open card needs a known format, chosen freely unless the comparison requests one', () => {
+  const ctx: TurnContext = { ...base, trigger: 'practice', exerciseForms: ['open'] };
+  for (const format of ['question', 'express', 'revise'] as const) {
+    const action = { ...practice, exercise: { ...open, format } };
+    const result = { action, reply: '' };
+    assert.deepEqual(validateTurn('practiceGen', situations.practiceGen.schema.parse(result), ctx).action, action);
+    const comparison = { ...ctx, requestedOpenFormat: format };
+    assert.equal(situations.practiceGen.buildInput(comparison).requestedOpenFormat, format);
+    assert.deepEqual(validateTurn('practiceGen', result, comparison).action, action);
+  }
+  for (const format of [undefined, null, 'translate']) {
+    const action = { ...practice, exercise: { ...open, format } };
+    assert.equal(situations.practiceGen.schema.safeParse({ action, reply: '' }).success, false);
+  }
+  assert.throws(() => validateTurn('practiceGen', { action: practice }, { ...ctx, requestedOpenFormat: 'revise' }), /revise/);
 });
 
 test('graded card explanations and miss feedback keep comparisons in the current encounter', () => {

@@ -265,7 +265,7 @@ test('practice prepared ahead follows the action that opened each card position 
       return activityStep('model', 'Generate exercise', async () => ({
         reply: 'Try a new exercise.',
         action: { kind: 'practice' as const, title: 'Exercise', detail: 'Review.',
-          exercise: { kind: 'open' as const, prompt: ++generated + '：周末你打算做什么？', choices: [],
+          exercise: { kind: 'open' as const, format: 'question' as const, prompt: ++generated + '：周末你打算做什么？', choices: [],
             answer: '我想去散步。', accepted: [], explanation: 'Reply about your plans.' } },
       }));
     },

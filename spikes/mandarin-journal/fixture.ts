@@ -83,6 +83,23 @@ export async function buildFixture(path: string) {
       await act({ type: 'answer', cardId: card.id, answer });
       await act({ type: 'next', cardId: card.id });
     }
+    await act({ type: 'practice', mode: 'Past mistakes' });
+
+    // Revisit three passages through the tutor, then write a reply to each queued card.
+    const writing = [
+      ['riverside-kiosk/opening', '那半杯茶让我觉得刚有人回来过。'],
+      ['riverside-kiosk/umbrellas', '下雨了就拿一把伞吧，哪天路过再还就行。'],
+      ['after-the-show/opening', '咱们晚点再走吧，我还想和大家唱一会儿。'],
+    ] as const;
+    for (const [referenceId] of writing)
+      await act({ type: 'tutor', message: 'Queue practice for this passage.', surface: 'read', referenceId, source: '' });
+    await act({ type: 'practice', mode: 'Daily mix' });
+    for (const [, answer] of writing) {
+      const card = j.get().practice.card;
+      if (card?.kind !== 'open') throw new Error('Expected a queued writing card for ' + answer);
+      await act({ type: 'answer', cardId: card.id, answer });
+      await act({ type: 'next', cardId: card.id });
+    }
     // Put this mix away so the week below opens its own session on the queued 只 exercise.
     await act({ type: 'practice', mode: 'Past mistakes' });
 

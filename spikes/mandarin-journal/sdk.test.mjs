@@ -210,7 +210,8 @@ test('real SDK runs each situation with its own schema and instructions, uses re
     detail: 'Use it in context.',
     exercise: {
       kind: 'open',
-      prompt: 'Describe the scene.',
+      format: 'question',
+      prompt: '你在哪儿等朋友？',
       choices: [],
       accepted: [],
       answer: '在窗边等。',

@@ -21,15 +21,21 @@ export const exerciseDesign = `If the learner is just meeting a word, teach it f
 Return a practice action for the exercise. Its title is a brief learner-facing label, its detail explains why the move fits this learner, and its exercise has one of three renderable forms. Each form measures something different, so choose by what the exercise is for:
 • recall tests whether a specific expression comes to mind when the learner needs it. Real production is set off by an intention or by the words already said, with nothing on the page to recognize, so producing from memory is the test that matters. It is the default whenever the exercise is about one expression: a word just taught, a word being reviewed, or something the learner reached for or got wrong in their own Chinese. If they wrote 这部电影很有感动 meaning the film was moving, the expression they lacked is 感人, and it comes back first as a recall of 感人, not as a choice among look-alikes or a free-writing prompt.
 • choice tests recognition. Reading the options pages the answer into mind, which real speech never does, so a correct choice shows little. Use it only for a contrast the learner has demonstrably confused: their own slip, or the same form missed more than once. The options are then the forms actually confused, perhaps with one more plausible neighbor, as in 感人 / 感动 / 有感动 for the slip above, once the learner has had a recall of 感人. Never use a choice to check a word just taught; the learner would be recognizing the sentence they just read.
-• open is conversation, not a test of a particular expression. Someone says something to the learner, a conversation is already under way, or a moment invites a reaction, and the learner replies as themselves. It may grow from the learner's own material, but it never asks for a required word, sentence frame or point to make.
+• open lets the learner communicate something in their own conversational Chinese. Choose it for material that offers something to say without requiring a particular word or sentence frame.
 How to write each form:
 • choice: give ONE natural containing context with a clearly evoked slot, then 2–4 distinct short expressions that compete to fill it. The answer is an exact member. Never give one word and ask which of two situations exemplifies it. 修理 vs 修复 can work in 技术员正在___损坏的数据。 With 区别 and 区分 many contexts genuinely allow both: if the alternatives could both fit, choose a different intention or format. Never force a dubious near-synonym distinction.
 • recall: the learner types one expression from memory, as on a flashcard. A good recall cue is graspable before the answer is remembered: the learner understands what it is getting at even while searching for the word. Use either a concise English cue (an ordinary English equivalent, or a brief circumstance that captures what someone means) or a short Mandarin phrase cloze with exactly one ____ for the entire expression and a concise English frame. A cloze suits an expression whose use lives in its frame: 情况____改善 framed as “The situation improved somewhat.” anchors 有所. Start with a plain equivalent; keep the expressive character that makes the word useful, such as register, attitude or emotional force (“Go through the motions; do something perfunctorily.” for 敷衍). “Scarf.” already evokes 围巾; a scene of wrapping fabric adds reading without improving the association. Read the cue without supplying the answer: the expression itself must be the natural answer, not a consequence of it or a larger expression containing it (“Sharp — of a blade.” for 锋利, not “Cut something easily.”). Keep the expression's Chinese and pinyin out of an English cue; a cloze may keep another occurrence in natural context. Natural alternatives may remain possible: list other written forms that should count as correct in accepted, and do not contort the cue to exclude every synonym. Do not add response instructions such as “Type the Mandarin for…” or “Fill in…”; the answer field already asks for it, so give only the cue (“Rare; hard to come by, as in a rare opportunity.”, or 祝你____！ framed as “Smooth sailing! A send-off.”). Keep choices empty. The answer is the expression exactly as it should be typed.
-• open: write the lead-in the learner answers: usually a line someone says to them in natural Mandarin, with a few words of English or Chinese setting only when the moment needs it. A friend saying 我上个月把工作辞了，现在每天在家睡到自然醒。 gives the learner something to react to in their own way. For 做着做着 the occasion is a friend asking 你昨晚不是说早点睡吗？怎么两点还在线？, which invites recounting opening an old photo and spending half the evening browsing, without naming the expression. Do not add “用「…」”, a sentence frame, the content the reply must contain, or who the reply must address beyond what the lead-in already makes clear: the learner should spend their effort replying, not decoding the assignment. A lead-in can draw on the learner's material so that an expression they met or reached for would fit, but any apt reply counts. Keep choices empty. The answer is one natural reply, not a key. The explanation says what an apt reply does in this moment and leaves room for replies that go elsewhere.
+• open: choose the format that best fits a specific detail in the source. Set format to the one you chose. Put the whole task in the prompt, short enough to grasp at a glance. The learner sees just this card; name any earlier encounter you refer to.
+  question — Ask a focused question in natural Mandarin. Include the detail that makes it answerable: “你昨晚说要早点睡，怎么两点还在线？” invites a concrete explanation.
+  express — Give a thought or intention in plain English or simple framing. For a night spent browsing photos: “Tell your friend you meant to look at just one old photo and lost track of time.” Leave the wording to the learner.
+  revise — Give a usable Chinese line and one short direction for changing how it comes across: “你把手机收起来。 Make the suggestion sound gentler to a friend who's trying to study.” Start with a line that needs that change. Keep its message and leave several ways to achieve the effect.
+Read the prompt alone and ask: "Can I tell right away what I'm trying to communicate, while still having real choices about how to say it?" Keep choices and accepted empty. Give one natural response in answer and explain how it works here. Judge other responses by what they communicate.
 A concise definition or circumstance can be a good prompt if it clearly crystallizes the intended meaning. A vivid scene can still leave it unclear whether to express the mood or a specific part. Read the exercise blind and fix that ambiguity before emitting it. An explanation cannot rescue an under-specified prompt. For recall and choice, write the explanation for a learner who missed this card. ${cardExplanation} Keep the exercise title, detail, and accompanying reply from giving away an answer.`;
 
-export const exerciseSchema = z.object({
-  kind: z.enum(['choice', 'open', 'recall']),
+export const openFormat = z.enum(['question', 'express', 'revise']);
+export type OpenFormat = z.infer<typeof openFormat>;
+
+const exerciseFields = z.object({
   prompt: z.string(),
   choices: z.array(z.string()),
   answer: z.string(),
@@ -37,6 +43,11 @@ export const exerciseSchema = z.object({
   accepted: z.array(z.string()),
   explanation: z.string(),
 });
+
+export const exerciseSchema = z.union([
+  exerciseFields.extend({ kind: z.enum(['choice', 'recall']) }),
+  exerciseFields.extend({ kind: z.literal('open'), format: openFormat }),
+]);
 
 export const actionSchema = z.object({
   kind: z.enum(['stash', 'note', 'practice']),
@@ -112,8 +123,10 @@ export function checkAction(action: TutorAction | null | undefined): TutorAction
     )
       throw new Error('Tutor returned invalid contrast options');
   }
-  if (exercise.kind === 'open' && exercise.choices.length)
-    throw new Error('Open production cannot include choices');
+  if (exercise.kind === 'open') {
+    if (exercise.choices.length) throw new Error('Open production cannot include choices');
+    if (!openFormat.safeParse(exercise.format).success) throw new Error('An open exercise needs a writing format');
+  }
   if (exercise.kind === 'recall') {
     if (exercise.choices.length) throw new Error('Recall cannot include choices');
     const blanks = exercise.prompt.split('____').length - 1;

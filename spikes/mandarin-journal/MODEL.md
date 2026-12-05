@@ -186,15 +186,16 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      reading is known. Reminders offer the same help. On a refresh, the
      sentence stands alone until the learner chooses **Refresh my memory**.
      Opening pinyin adds no practice evidence.
-   - **Open production is conversation, not a test.** Someone says something, a
-     conversation is under way, or a moment invites a reaction, and the learner
-     replies as themselves. The lead-in may draw on targeted material but never
-     specifies a required word, frame or content. It is judged holistically on
-     贴切 (aptness): it landed or it didn't, and the tutor decides the reaction.
-     A good answer that drifted from the material, or did without its
-     expression, is not flagged. Target use in an open answer is an optional
-     signal that feeds priority and never graduation, since the card steered the
-     learner toward it.
+   - **Open writing gives the learner something to communicate.** The tutor
+     picks the format that suits the source material. It asks a focused
+     question about a detail, gives a thought to express in conversational
+     Chinese, or offers a Chinese line to revise for a particular effect.
+     For example, a friend might appreciate a gentler way to suggest putting
+     their phone away. The card stands on its own and leaves word choice and
+     phrasing to the learner. Feedback considers how well the answer fits the
+     situation (贴切). The journal records the format and whether the answer
+     landed. The learner sees feedback without a grade. Using a target in an
+     open answer can inform priority. Graduation depends on typed recall.
 
    What matters is a good exercise in front of the learner, generated or
    reserved. Exercises start per-learner and disposable; quality improves

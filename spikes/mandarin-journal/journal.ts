@@ -398,6 +398,7 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
         ? {
             id: current.id,
             kind: current.kind,
+            ...(current.format && { format: current.format }),
             prompt: current.prompt,
             choices: current.choices,
             purpose: current.purpose,
@@ -856,7 +857,7 @@ function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false
 }
 // The form follows the purpose (formsFor): an expression being settled, reviewed or
 // repaired is tested by typed recall; a choice only for a contrast the learner has
-// demonstrably confused; open production is conversation drawn from material. A new
+// demonstrably confused; open writing draws its task from the material. A new
 // word is taught on a lesson card, which asks for no exercise.
 const purposeMessages: Record<Exclude<Purpose, 'teach' | 'remind'>, string> = {
   settle:
@@ -866,7 +867,7 @@ const purposeMessages: Record<Exclude<Purpose, 'teach' | 'remind'>, string> = {
   weakness:
     'The learner reached for or misused the expression named in the supplied source in their own Chinese. Test it with typed recall: a concise English cue or a short phrase cloze that evokes what they were trying to say, so that this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
   material:
-    'Offer a fresh, relevant exercise if the supplied source supports one. When the source itself is a word the learner saved, or shows them reaching for or misusing one expression, test that expression with typed recall. Otherwise offer an open lead-in drawn from what the source is about, one the learner can reply to as themselves. Other turns and history are context, not the material for this card.',
+    'Offer a fresh, relevant exercise if the supplied source supports one. When the source itself is a word the learner saved, or shows them reaching for or misusing one expression, test that expression with typed recall. Otherwise offer an open writing task grounded in a specific detail of this source. Choose the format that gives the learner a clear reason to speak. Other turns and history are context, not the material for this card.',
 };
 const contrastMessage =
   ' The learner has missed this expression more than once, or slipped on it in their own Chinese and has since had a recall. When the evidence shows exactly which forms they confused, as when they wrote one look-alike for another, a choice among those forms now fits: it shows whether they can tell them apart. When it shows no such confusion, use recall again.';
@@ -1417,6 +1418,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
     context: {
       kind: c.kind, prompt: c.prompt, reference: c.answer, explanation: c.explanation,
       ...(c.kind === 'choice' && { choices: c.choices }),
+      ...(c.format && { format: c.format }),
       ...(c.accepted?.length ? { accepted: c.accepted } : {}),
       correct: attempt.result.correct,
       ...(attempt.result.outcome === 'revealed' ? { outcome: 'revealed' } : !attempt.pendingFeedback && { tutorSaid: attempt.result.feedback }),
@@ -1442,6 +1444,7 @@ function choiceJudgment(eventId: string, correct: boolean, targets: string[], at
 function feedbackContext(s: State, card: QueuedCard, answer: string): TurnContext {
   const ctx = context(s, card.kind === 'open' ? 'answer' : 'miss', answer, 'practice', JSON.stringify({
     kind: card.kind, prompt: card.prompt, expected: card.answer,
+    ...(card.format && { format: card.format }),
     ...(card.kind !== 'open' && { accepted: card.accepted ?? [] }),
     explanation: card.explanation, source: card.source,
   }));

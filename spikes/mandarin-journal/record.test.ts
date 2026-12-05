@@ -494,7 +494,7 @@ test('a tutor-endorsed miss retains its feedback, priority signal and place in m
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
     kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: false,
-    model: 'demo', prompt: 'feedback-v2',
+    model: 'demo', prompt: 'feedback-v3',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
   assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'missed', 'recall']]);

@@ -105,6 +105,16 @@ test('the fixture is a realistic week that opens like any journal', async () => 
     assert.ok(state.practice.card, 'practice is underway');
     const db = new DatabaseSync(path, { readOnly: true });
     try {
+      const writing = state.attempts.filter(a => a.card.kind === 'open');
+      assert.deepEqual(writing.map(a => a.card.format).sort(), ['express', 'question', 'revise']);
+      for (const attempt of writing) {
+        assert.equal(attempt.result.correct, null);
+        assert.equal(attempt.result.landed, true);
+        assert.ok(attempt.result.feedback.trim());
+        const event = eventById(db, attempt.id);
+        assert.equal(event?.context.format, attempt.card.format);
+        assert.equal(event?.context.landed, true);
+      }
       const rows = judgments(db);
       const listed = state.attempts.find(a => a.answer === '分工');
       assert.ok(listed?.result.correct);
@@ -129,7 +139,7 @@ test('the fixture is a realistic week that opens like any journal', async () => 
         const row = bodies.find(body => body.kind === kind);
         assert.ok(row);
         assert.deepEqual([row.kind, row.text, row.reference, row.correct, row.model, row.prompt],
-          [kind, answer, reference, false, 'demo', 'feedback-v2']);
+          [kind, answer, reference, false, 'demo', 'feedback-v3']);
         assert.ok(row.reason);
         if (kind === 'ambiguous_cue') {
           assert.match(String(row.learnerReading), /steps into the scene/);
