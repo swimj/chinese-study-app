@@ -146,7 +146,7 @@ export function createLookupService(options: ServiceOptions = {}) {
     }
     const contextSuggestion = suggestion ? { start: suggestion.start, end: suggestion.end,
       form: input.text.slice(suggestion.start, suggestion.end) } : null;
-    const evidence = { policyVersion: 3, release: release.identity, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
+    const evidence = { policyVersion: 4, release: release.identity, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
       contextSuggestion,
       localSpan,
       candidates, selectedSenseId: null as string | null, steps, calls };

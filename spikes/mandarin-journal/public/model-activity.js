@@ -135,7 +135,7 @@ function lookupGesture({ target, lexMatch, localReason }) {
   }
   return list;
 }
-function lookupCallInputs({ options, context }) {
+function lookupCallInputs({ options, context, presentation }) {
   const inputs = node('div', undefined, 'lookup-call-inputs');
   if (options?.length) {
     inputs.append(node('strong', 'Sense options'));
@@ -151,8 +151,10 @@ function lookupCallInputs({ options, context }) {
   }
   const detail = node('details');
   const passage = node('p', undefined, 'lookup-text');
-  passage.append(context.before, node('mark', context.focus), context.after);
-  detail.append(node('summary', context.truncated ? 'Context sent (excerpt)' : 'Context sent'), passage);
+  const marker = presentation?.format === 'inline' ? '**' : '';
+  passage.append(context.before + marker, node('mark', context.focus), marker + context.after);
+  const summary = context.truncated ? 'Context sent (excerpt)' : 'Context sent';
+  detail.append(node('summary', presentation ? `${summary} · ${presentation.window} / ${presentation.format}` : summary), passage);
   if (context.suggestedSpan) note(detail, 'Suggested span · ' + context.suggestedSpan);
   inputs.append(detail);
   return inputs;

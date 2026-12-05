@@ -113,6 +113,7 @@ test('a checked catalog lookup and its separately scheduled growth retain the de
   });
   const [call, growth] = trace.spans;
   assert.deepEqual(call.lookupCall, {
+    presentation: { window: 'sentence', format: 'inline' },
     context: { before: '小小的', focus: '报刊亭', after: '。', truncated: false },
     options: [{ id: 'yes', label: 'Yes', senseId: 'stand', candidate: 'bàokāntíng — newsstand' },
       { id: 'no', label: 'No', senseId: null }],
@@ -143,10 +144,11 @@ test('fallback and recheck trace the actual request at each model call', async t
     contextAnswer(),
   ];
   const transport = stubDecision(t, () => { const next = responses.shift(); assert.ok(next); return next; });
-  const passage = { id: 'p', text: '肥皂泡沫。' };
+  const passage = { id: 'p', text: '水开了。肥皂泡沫。关水吧。' };
   const flow = readerWorkflow(readerLedger(join(dir, 'fixture.sqlite')), createLookupService(),
     () => [passage], () => {}, activity);
-  const tap = { documentId: 'doc', blockId: 'p', kind: 'tap', start: 3, end: 4 };
+  const start = passage.text.indexOf('沫');
+  const tap = { documentId: 'doc', blockId: 'p', kind: 'tap', start, end: start + 1 };
   const quick = await activity.action('Reader lookup', 'quick', () => flow.prepareLookup(tap).run());
   assert.equal(quick.route, 'catalog');
   await activity.action('Check lookup in context', 'recheck', () => flow.prepareLookup({ previousDecisionId: quick.id }).run());
@@ -158,7 +160,9 @@ test('fallback and recheck trace the actual request at each model call', async t
     .spans.filter(span => span.kind === 'model');
   const [catalog] = modelCalls('quick');
   const { state, questions } = JSON.parse(String(transport.mock.calls[0].arguments[1]?.body));
-  assert.deepEqual(catalog.lookupCall?.context, { ...state, truncated: false });
+  assert.deepEqual(state, { passage: '肥皂**泡沫**。' });
+  assert.deepEqual(catalog.lookupCall?.presentation, { window: 'sentence', format: 'inline' });
+  assert.deepEqual(catalog.lookupCall?.context, { before: '肥皂', focus: '泡沫', after: '。', truncated: false });
   const menu = catalog.lookupCall!.options!;
   assert.deepEqual(menu.map(option => [option.id, option.senseId]), [['A', '泡沫/0'], ['B', '泡沫/1'], ['C', null]]);
   assert.deepEqual(menu.map(option => option.label), Object.values(questions.selection.criteria));
@@ -173,6 +177,7 @@ test('fallback and recheck trace the actual request at each model call', async t
     const { input } = JSON.parse(String(transport.mock.calls[index].arguments[1]?.body));
     const { before, focus, after, suggestedSpan } = JSON.parse(input);
     assert.deepEqual(call.lookupCall, { context: { before, focus, after, suggestedSpan, truncated: false } });
+    assert.equal(before + focus + after, passage.text);
     assert.equal(focus, '沫');
     assert.equal(suggestedSpan, '泡沫');
   }
@@ -215,8 +220,8 @@ test('practice lookup, recheck and flag use the visible card part and leave prac
   const ledger = readerLedger(path);
   const catalog = openReaderCatalog(path);
   const source = { kind: 'practice' as const, cardId: 'lesson', part: 'beat-1' };
-  const input = { text: '小小的报刊亭。', kind: 'tap' as const, start: 4, end: 5 };
-  stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.95 }));
+  const input = { text: '小小的报刊亭。我常去那里。', kind: 'tap' as const, start: 4, end: 5 };
+  const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.95 }));
   const service = createLookupService({ contextEnabled: true, async context(_arm, received) {
     assert.deepEqual(received, input);
     return { provider: 'openai', model: 'test', elapsedMs: 1, raw: {}, request: { instructions: 'test' },
@@ -232,6 +237,7 @@ test('practice lookup, recheck and flag use the visible card part and leave prac
   };
   const quick = await run({ source, ...input });
   assert.equal(quick.route, 'catalog');
+  assert.equal(JSON.parse(String(http.mock.calls[0].arguments[1]?.body)).state.passage, '小小的**报刊亭**。');
   assert.equal(quick.canCheckContext, true);
   const checked = await run({ previousDecisionId: quick.id });
   assert.equal(checked.route, 'context');
@@ -247,7 +253,7 @@ test('practice lookup, recheck and flag use the visible card part and leave prac
     assert.ok(action);
     const gesture = activity.trace(action.id)?.lookup?.gesture;
     assert.deepEqual(gesture?.target, { kind: 'tap', text: '刊', start: 4, end: 5, source,
-      context: { before: '小小的报', focus: '刊', after: '亭。', truncated: false } });
+      context: { before: '小小的报', focus: '刊', after: '亭。我常去那里。', truncated: false } });
     assert.deepEqual(gesture?.lexMatch, { form: '报刊亭', start: 3, end: 6 });
   }
   assert.ok(actions.some(a => a.label === 'Flag practice lookup'));

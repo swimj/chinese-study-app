@@ -69,7 +69,7 @@ test('one clear dictionary card gets the singleton check; both acceptance and de
 test('a menu uses the exact pointed occurrence and displays the stored card at the cutoff', async t => {
   const probabilities = { A: 0.90, B: 0.05, C: 0.03, D: 0.02 };
   const http = stubDecision(t, () => decisionResponse({ type: 'choice', choice: 'A', probabilities, confidence: 0.45 }));
-  const input = target('selection', '借的伞还没【还】。');
+  const input = target('selection', '外面下雨了。借的伞还没【还】。明天再去。');
   const lookup = await createLookupService({ dictionaryPath, contextEnabled: false }).lookup(input);
   assert.equal(http.mock.callCount(), 1);
   const [url, init] = http.mock.calls[0].arguments;
@@ -78,7 +78,8 @@ test('a menu uses the exact pointed occurrence and displays the stored card at t
   assert.equal(request.model, 'liquid/d1-ultra');
   assert.deepEqual(Object.keys(request.questions), ['selection']);
   assert.equal(request.questions.selection.criteria.D, 'None fits');
-  assert.deepEqual(request.state, { before: '借的伞还没', focus: '还', after: '。' });
+  assert.deepEqual(request.state, { passage: '借的伞还没**还**。' });
+  assert.equal(lookup.evidence.policyVersion, 4);
   assert.equal(lookup.route, 'catalog');
   assert.equal(lookup.evidence.latency.route, 'Decision → Catalog');
   assert.deepEqual(lookup.answer, { span: '还', pinyin: 'huán', gloss: 'give something back' });
@@ -88,6 +89,8 @@ test('a menu uses the exact pointed occurrence and displays the stored card at t
   const [call] = lookup.evidence.calls;
   assert.equal(call.stage, 'decision');
   assert.equal(call.questionType, 'menu');
+  assert.equal(call.effectiveWindow, 'sentence');
+  assert.equal(call.effectiveFormat, 'inline');
   assert.deepEqual(call.probabilities, probabilities);
   assert.deepEqual(call.options.map(o => o.senseId), ['return', 'still', 'also', null]);
   assert.equal(call.selectedOption, 'A');
@@ -100,6 +103,20 @@ test('a menu uses the exact pointed occurrence and displays the stored card at t
   assert.equal(call.costUsd, 0.0001);
   assert.ok(!('request' in call) && !('raw' in call));
   assert.ok(!JSON.stringify(call).includes(request.questions.selection.instructions));
+});
+
+test('a selected catalog form crossing a sentence split records the paragraph it used', async t => {
+  const input = target('selection', '请看黑板。圆周率约为【3.14】。继续计算。');
+  const catalog = createReaderCatalog([{ wordId: 'pi', forms: ['3.14'], pinyin: 'sān diǎn yī sì',
+    senses: [{ senseId: 'pi-rounded', label: 'three point one four' }] }]);
+  const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 1 }));
+  const lookup = await createLookupService({ dictionaryPath, catalogSnapshot: () => catalog }).lookup(input);
+  const { state } = JSON.parse(String(http.mock.calls[0].arguments[1]?.body));
+  assert.equal(state.passage, '请看黑板。圆周率约为**3.14**。继续计算。');
+  const [call] = lookup.evidence.calls;
+  assert.equal(call.stage, 'decision');
+  assert.equal(call.effectiveWindow, 'paragraph');
+  assert.equal(call.effectiveFormat, 'inline');
 });
 
 test('the replay applies its window to the resolved decision span and sends the original tap to Sol', async t => {
@@ -345,7 +362,7 @@ test('an exact catalog selection inside a compound reaches one decision even whe
   } }).lookup(input);
   assert.equal(http.mock.callCount(), 1);
   assert.equal(lookup.route, 'context');
-  assert.equal(JSON.parse(String(http.mock.calls[0].arguments[1]?.body)).state.focus, '垂');
+  assert.equal(JSON.parse(String(http.mock.calls[0].arguments[1]?.body)).state.passage, '他已病**垂**危。');
   assert.equal(lookup.evidence.calls[0].outcome, 'no');
 });
 

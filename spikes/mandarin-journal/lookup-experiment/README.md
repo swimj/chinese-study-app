@@ -6,7 +6,7 @@ For the earlier blind comparisons, choose **Lookup answers** or **Sense selectio
 
 ## Recommended reader fast path
 
-The journal uses **`liquid/d1-ultra` at ≥0.90** with at most one decision per lookup. It supplies the exact matched characters and their surrounding passage.
+The journal uses **`liquid/d1-ultra` at ≥0.90** with at most one decision per lookup. It sends the sentence containing the matched characters and marks their exact occurrence inline with `**`. A focus crossing a sentence break uses the full passage.
 
 | Catalog senses for the matched span | Decision |
 | --- | --- |
@@ -20,7 +20,7 @@ Keep the standalone unit question for evaluation. On the four new passages, the 
 
 ## 2026-12-03 · How much context does the card decision need?
 
-**Use the tapped sentence with inline `**` markers for the follow-up.** Across all 775 pilot decisions, sentence + inline used **20.7% fewer input tokens** than the live paragraph + fields baseline (180,683 versus 227,742) and displayed 262 correct cards versus 240. The baseline’s one wrong card gave 会 in 学会 the standalone sense “know how to.” Sentence + inline showed that card and one further wrong card, “year” for 年 in 1920年代, where the passage refers to the decade. Median decision latency was 192 versus 195 ms, and p90 was 300 versus 270 ms. The gain over live was in tokens and correct cards. [Pilot decisions by tap](context-pilot.tsv)
+**Use the tapped sentence with inline `**` markers for the follow-up.** Across all 775 pilot decisions, sentence + inline used **20.7% fewer input tokens** than the paragraph + fields baseline in use at the time (180,683 versus 227,742) and displayed 262 correct cards versus 240. The baseline’s one wrong card gave 会 in 学会 the standalone sense “know how to.” Sentence + inline showed that card and one further wrong card, “year” for 年 in 1920年代, where the passage refers to the decade. Median decision latency was 192 versus 195 ms, and p90 was 300 versus 270 ms. [Pilot decisions by tap](context-pilot.tsv)
 
 **Why inline?** Holding the sentence fixed, inline used 9.7% fewer tokens than fields on 769 pilot calls with usage from both formats, and 4.9% fewer than named on 772 paired calls. It displayed 27 more correct cards than fields and 32 more than named. Its p50/p90 was 192/300 ms, compared with 204/321 ms for fields and 195/286 ms for named. Named had the shortest p90 at this width in the single pass.
 
@@ -34,7 +34,7 @@ Keep the standalone unit question for evaluation. On the four new passages, the 
 
 The window starts from the same supplied passage and exact UTF-16 offsets as the live lookup. Sentence splits immediately after a run of Chinese or Western sentence-final punctuation (`。！？.!?…`) and any adjacent closing quotes (`”’」』"'`). Clause also splits on `，；：、,;:`. Each delimiter stays with the text on its left. Whitespace is preserved. If a cut falls strictly inside the focus, clause widens to sentence and sentence widens to paragraph until the whole focus fits. No evaluated focus needed widening. The pilot’s median/p90 window lengths were 65/131 UTF-16 units for paragraph, 27/49 for sentence and 12/22 for clause.
 
-Fields sends verbatim `before`, `focus` and `after` pieces. Named sends the plain passage and the word in question, switching to fields if the literal spelling occurs more than once in that window. Inline brackets the occurrence with `**`. Only the passage instructions change with the effective format. The unit, singleton and menu judgments, choices and .90 cutoff come from the baseline at `7a12a2a6`. The live reader uses paragraph + fields, and Sol receives the original passage. [Question builder](decision-questions.ts) · [Pinned baseline hashes](decision-questions.test.ts)
+Fields sends verbatim `before`, `focus` and `after` pieces. Named sends the plain passage and the word in question, switching to fields if the literal spelling occurs more than once in that window. Inline brackets the occurrence with `**`. Only the passage instructions change with the effective format. The unit, singleton and menu judgments, choices and .90 cutoff come from the baseline at `7a12a2a6`. The experiment defaults to paragraph + fields for baseline comparisons. The live reader decision uses sentence + inline, and Sol receives the original passage. [Question builder](decision-questions.ts) · [Pinned baseline hashes](decision-questions.test.ts)
 
 ### One measured pass per arm
 

@@ -1,3 +1,4 @@
+import type { DecisionPresentation } from './lookup-experiment/decision-questions.ts';
 import type { LookupInput } from './reader-dictionary.ts';
 import type { PracticeLookupSource } from './reader-lookup-input.ts';
 
@@ -12,6 +13,7 @@ export type LookupGestureTrace = {
 export type LookupPassage = { before: string; focus: string; after: string; suggestedSpan?: string };
 export type LookupCallTrace = {
   context: LookupPassage & { truncated: boolean };
+  presentation?: DecisionPresentation;
   options?: { id: string; label: string; senseId: string | null; candidate?: string }[];
 };
 
