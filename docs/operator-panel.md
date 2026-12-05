@@ -128,10 +128,11 @@ completion day. These counts have a different day boundary from the learner's
 admission quota. A summary written after capture refreshes the affected
 new-word total. Replaying the same summary leaves that total unchanged.
 
-**Mean stash** retain
-their saved values.
-
 **Mean stash** averages all learners, including empty stashes, at capture time.
+If a missing daily snapshot is filled in later, its mean reflects the stash
+sizes at that later capture, not at the end of the reporting day. A late
+session summary can refresh the saved new-word total without resampling
+Mean stash.
 **Inactive learners** counts learners with zero completions in the seven days
 ending on the reporting day, excluding the configured smoke account.
 **Abandoned sessions** counts sessions started on the reporting day that have
