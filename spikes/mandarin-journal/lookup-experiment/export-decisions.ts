@@ -86,10 +86,10 @@ export function exportDecisions(paths: string[], fixtures = decisionCases) {
   }
   const cases = fixtures.map(c => {
     const { text, start, end } = c.occurrence;
-    return { id: c.id, context: text, span: text.slice(start, end), start,
+    return { id: c.id, category: c.category, context: text, span: text.slice(start, end), start,
       options: c.candidates.map(s => ({ id: s.senseId, label: candidateText(s) })),
       unitGold: c.expectedUnit, senseGold: c.expectedSenseId,
-      provenance: `Unit label: new. Sense label: ${c.provenance.senseLabel === 'retained' ? 'retained' : 'new'}. Passage: ${c.provenance.occurrence}${c.provenance.sourceCaseId ? '/' + c.provenance.sourceCaseId : ''}. Candidates: ${c.provenance.candidates}.`,
+      provenance: `Provisional labels. Unit label: new. Sense label: ${c.provenance.senseLabel === 'retained' ? 'retained' : 'new'}. Passage: ${c.provenance.occurrence}${c.provenance.sourceCaseId ? '/' + c.provenance.sourceCaseId : ''}. Candidates: ${c.provenance.candidates}.`,
       rationale: `Unit — ${c.unitRationale} Sense — ${c.senseRationale}` };
   });
   return { cases, rows, thresholds };

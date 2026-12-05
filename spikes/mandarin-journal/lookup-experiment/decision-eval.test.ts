@@ -6,7 +6,7 @@ import test from 'node:test';
 import { decisionCases } from './decision-cases.ts';
 import { decisionQuestion, questionTypes, type DecisionPresentation } from './decision-questions.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
-import { jointMetrics, questionMetrics, selectorRoutes } from './decision-metrics.ts';
+import { jointMetrics, questionMetrics, selectorByCategory, selectorRoutes } from './decision-metrics.ts';
 import { exportDecisions, type ReplayDecision } from './export-decisions.ts';
 
 test('replay maps binary and choice probabilities back to catalog IDs, keeps all repeats and omits provider traces', t => {
@@ -99,6 +99,16 @@ test('a one-call selector gets route credit for deferring on a missing sense or 
     trial('b', 'b', .90), trial('b', 'a', .95), trial('b', 'none', .99), trial('b', 'b', .89),
   ];
   assert.deepEqual(selectorRoutes(rows, .9), {
-    rawNoneOnMiss: 1, correctDeferrals: 2, wrongOnMiss: 1, rightCards: 1, wrongOnFit: 1, intended: 3, total: 8,
+    rawNoneOnMiss: 1, correctDeferrals: 2, wrongOnMiss: 1, rightCards: 1, wrongOnFit: 1,
+    missedFits: 2, errors: 1, intended: 3, total: 8,
   });
+  const misses = rows.slice(0, 4).map((r, i) => ({ ...r, caseId: 'missing-bubble', repeat: i + 1 }));
+  const fits = rows.slice(4).map((r, i) => ({ ...r, caseId: 'only-publications-inside-kiosk', repeat: i + 1 }));
+  const senses = [...misses, ...fits];
+  const withUnit = [...senses, { ...fits[0], question: 'unit' as const }];
+  assert.deepEqual(selectorByCategory(withUnit, decisionCases, .9), [
+    { category: 'overall', ...selectorRoutes(senses, .9) },
+    { category: 'missing-sense', ...selectorRoutes(misses, .9) },
+    { category: 'compound-component', ...selectorRoutes(fits, .9) },
+  ]);
 });

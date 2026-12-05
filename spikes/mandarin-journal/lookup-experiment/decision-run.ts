@@ -2,9 +2,11 @@ import { closeSync, mkdirSync, openSync, writeSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { setTimeout as delay } from 'node:timers/promises';
 import { readerDecisionPolicy } from '../reader-decision.ts';
+import { printSelectorReport } from './decision-metrics.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
 import { decisionArms, type DecisionArm, runDecision, runNativeDecision } from './decision-provider.ts';
 import { decisionQuestion, questionTypes } from './decision-questions.ts';
+import { exportDecisions } from './export-decisions.ts';
 
 const { fixtures, positionals, presentation } = decisionPanelArgs(process.argv.slice(2), true);
 const [arm, destination, count = presentation ? '1' : '5', ...extra] = positionals;
@@ -58,3 +60,6 @@ try {
 } finally {
   closeSync(out);
 }
+
+const { rows } = exportDecisions([destination], fixtures);
+printSelectorReport(rows, fixtures);
