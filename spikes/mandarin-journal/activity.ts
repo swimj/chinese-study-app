@@ -5,6 +5,7 @@ import { lookupBreakdown, lookupLatencyReport, lookupSample, type LookupTimingEv
 import type { LookupCallTrace, LookupGestureTrace } from './lookup-trace.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
 import { meterUsage } from './activity-pricing.ts';
+import { initializeRecallShadows, recallShadowSummary, recallShadowTrace } from './recall-shadow-activity.ts';
 import { comparisonsForActions, initializeReaderComparisons, summarizeReaderComparisons } from './reader-comparison-activity.ts';
 
 type Kind = 'action' | 'job' | 'run' | 'model' | 'tool';
@@ -126,6 +127,8 @@ export function createActivity(db: DatabaseSync) {
   db.exec('BEGIN IMMEDIATE');
   try {
     initializeReaderComparisons(db);
+    initializeRecallShadows(db);
+    db.exec("CREATE INDEX IF NOT EXISTS activity_answer_reference ON activity_spans(reference) WHERE kind='action' AND label='Answer practice card'");
     const columns = db.prepare('PRAGMA table_info(activity_spans)').all().map(column => column.name);
     for (const name of ['lookupLatency', 'providerMetadata', 'lookupInput']) {
       if (!columns.includes(name)) db.exec('ALTER TABLE activity_spans ADD COLUMN ' + name + ' TEXT');
@@ -218,6 +221,7 @@ export function createActivity(db: DatabaseSync) {
       const slowest = lookupLatency.slowest.map(row => ({ ...row, ...comparisons.get(row.actionId) }));
       const actions = actionRows.slice(0,limit).map(row => ({ ...row, ...comparisons.get(row.id) }));
       return { since, summary, behaviors, lookupLatency: { ...lookupLatency, slowest }, actions, calls: callRows.slice(0,limit),
+        typedRecallShadow: recallShadowSummary(db, since),
         readerComparisons: summarizeReaderComparisons(comparisons.values()),
         truncatedActions: actionRows.length > limit, truncatedCalls: callRows.length > limit };
     },
@@ -227,6 +231,7 @@ export function createActivity(db: DatabaseSync) {
       const timing = db.prepare(`SELECT lookupLatency, lookupInput, json_extract(lookupLatency, '$.decisionId') AS decisionId
         FROM activity_spans WHERE id=?`).get(id)!;
       return { action, spans: rows("s.kind<>'action' AND s.actionId=?", id, 's.startedAt,s.rowid', false, true),
+        typedRecallShadow: action.label === 'Answer practice card' && action.reference ? recallShadowTrace(db, action.reference) : null,
         lookupDecisionId: timing.decisionId,
         lookup: typeof timing.lookupLatency === 'string' ? { ...lookupBreakdown(timing.lookupLatency),
           ...comparisonsForActions(db, 's.id=?', id).get(id),
