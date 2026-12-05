@@ -5,7 +5,7 @@ import { lookupBreakdown, lookupLatencyReport, lookupSample, type LookupTimingEv
 import type { LookupCallTrace, LookupGestureTrace } from './lookup-trace.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
 import { meterUsage } from './activity-pricing.ts';
-import { initializeRecallShadows, recallShadowSummary, recallShadowTrace } from './recall-shadow-activity.ts';
+import { initializeRecallShadows, recallShadowJob, recallShadowSummary, recallShadowTrace } from './recall-shadow-activity.ts';
 import { comparisonsForActions, initializeReaderComparisons, summarizeReaderComparisons } from './reader-comparison-activity.ts';
 
 type Kind = 'action' | 'job' | 'run' | 'model' | 'tool';
@@ -41,7 +41,7 @@ export const activityOutcome = (label: string) => active.getStore()?.span.outcom
 // An observability write can fail after the journal has already committed or paid for work.
 // Keep that failure out of provider retries and learner action results.
 let warned = false;
-function observe<T>(operation: () => T): T | undefined {
+export function observeActivityWrite<T>(operation: () => T): T | undefined {
   try { return operation(); } catch (error) {
     if (!(error instanceof Error) || !('code' in error) || !String(error.code).startsWith('ERR_SQLITE')) throw error;
     if (!warned) {
@@ -60,7 +60,7 @@ function begin(db: DatabaseSync, kind: Kind, label: string, phase: Phase, meta: 
   const startedAt = new Date(Date.now() - Math.round(now - started)).toISOString();
   const id = randomUUID();
   const actionId = parent?.actionId ?? id;
-  const inserted = observe(() => db.prepare(`INSERT INTO activity_spans (id,actionId,parentId,kind,label,phase,reference,provider,model,startedAt,ownerPid,dependencies,lookupInput)
+  const inserted = observeActivityWrite(() => db.prepare(`INSERT INTO activity_spans (id,actionId,parentId,kind,label,phase,reference,provider,model,startedAt,ownerPid,dependencies,lookupInput)
     VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(id, actionId, parent?.id ?? null, kind, label, phase, meta.reference ?? null,
       meta.provider ?? null, meta.model ?? null, startedAt, process.pid, JSON.stringify(meta.dependsOn ?? []),
       meta.lookupCall ? JSON.stringify(meta.lookupCall) : null));
@@ -72,15 +72,15 @@ function begin(db: DatabaseSync, kind: Kind, label: string, phase: Phase, meta: 
       const tier = typeof response.service_tier === 'string' ? response.service_tier : undefined;
       const u = meterUsage(meta.provider ?? '', model, response.usage, tier);
       const routing = meta.provider === 'openrouter' ? JSON.stringify(readProviderMetadata(meta.provider, response)) : null;
-      observe(() => db.prepare(`UPDATE activity_spans SET model=?,inputTokens=?,outputTokens=?,cachedTokens=?,writeTokens=?,
+      observeActivityWrite(() => db.prepare(`UPDATE activity_spans SET model=?,inputTokens=?,outputTokens=?,cachedTokens=?,writeTokens=?,
         reasoningTokens=?,costUsd=?,costSource=?,pricingBasis=?,providerMetadata=? WHERE id=?`)
         .run(model, u.input, u.output, u.cached, u.write, u.reasoning, u.cost, u.source, u.basis, routing, id));
     },
-    outcome(value) { observe(() => db.prepare('UPDATE activity_spans SET outcome=? WHERE id=?').run(value, id)); },
+    outcome(value) { observeActivityWrite(() => db.prepare('UPDATE activity_spans SET outcome=? WHERE id=?').run(value, id)); },
     finish(status = 'ok') {
       // Finish the existing action span after its handler has handed the reply to HTTP.
       const timing = ctx.lookup ? JSON.stringify({ ...ctx.lookup, serverMs: performance.now() - started }) : null;
-      observe(() => db.prepare(`UPDATE activity_spans SET finishedAt=?, outcome=coalesce(outcome,?), ownerPid=NULL,
+      observeActivityWrite(() => db.prepare(`UPDATE activity_spans SET finishedAt=?, outcome=coalesce(outcome,?), ownerPid=NULL,
         lookupLatency=?, lookupInput=coalesce(?,lookupInput) WHERE id=? AND finishedAt IS NULL`)
         .run(new Date().toISOString(), status, timing, ctx.gesture ? JSON.stringify(ctx.gesture) : null, id));
     },
@@ -128,7 +128,6 @@ export function createActivity(db: DatabaseSync) {
   try {
     initializeReaderComparisons(db);
     initializeRecallShadows(db);
-    db.exec("CREATE INDEX IF NOT EXISTS activity_answer_reference ON activity_spans(reference) WHERE kind='action' AND label='Answer practice card'");
     const columns = db.prepare('PRAGMA table_info(activity_spans)').all().map(column => column.name);
     for (const name of ['lookupLatency', 'providerMetadata', 'lookupInput']) {
       if (!columns.includes(name)) db.exec('ALTER TABLE activity_spans ADD COLUMN ' + name + ' TEXT');
@@ -151,7 +150,7 @@ export function createActivity(db: DatabaseSync) {
     const ctx = active.getStore();
     if (!ctx) return;
     if (ctx.db !== db) throw new Error('Activity link belongs to another journal');
-    observe(() => db.prepare('INSERT OR IGNORE INTO activity_links VALUES (?,?,?)').run(kind, reference, ctx.id));
+    observeActivityWrite(() => db.prepare('INSERT OR IGNORE INTO activity_links VALUES (?,?,?)').run(kind, reference, ctx.id));
   }
   function rows(where: string, value: string, order: string, totals: boolean, includeCallInputs = false) {
     // Per-action totals cover all its calls, including work outside the selected start-time window.
@@ -178,7 +177,7 @@ export function createActivity(db: DatabaseSync) {
       ctx.gesture = gesture;
     },
     lookupShown(id: string, clientMs: number) {
-      observe(() => db.prepare(`UPDATE activity_spans SET lookupLatency=json_set(lookupLatency,'$.clientMs',?)
+      observeActivityWrite(() => db.prepare(`UPDATE activity_spans SET lookupLatency=json_set(lookupLatency,'$.clientMs',?)
         WHERE lookupLatency IS NOT NULL AND json_extract(lookupLatency,'$.decisionId')=?
         AND json_extract(lookupLatency,'$.clientMs') IS NULL`).run(clientMs, id));
     },
@@ -230,8 +229,9 @@ export function createActivity(db: DatabaseSync) {
       if (!action) return null;
       const timing = db.prepare(`SELECT lookupLatency, lookupInput, json_extract(lookupLatency, '$.decisionId') AS decisionId
         FROM activity_spans WHERE id=?`).get(id)!;
+      const isRecallAction = action.label === 'Answer practice card' || action.label === 'Previously queued · ' + recallShadowJob;
       return { action, spans: rows("s.kind<>'action' AND s.actionId=?", id, 's.startedAt,s.rowid', false, true),
-        typedRecallShadow: action.label === 'Answer practice card' && action.reference ? recallShadowTrace(db, action.reference) : null,
+        typedRecallShadow: isRecallAction && action.reference ? recallShadowTrace(db, action.reference) : null,
         lookupDecisionId: timing.decisionId,
         lookup: typeof timing.lookupLatency === 'string' ? { ...lookupBreakdown(timing.lookupLatency),
           ...comparisonsForActions(db, 's.id=?', id).get(id),

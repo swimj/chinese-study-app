@@ -2,7 +2,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
-import { activityOutcome, type ActivityStore } from './activity.ts';
+import { activityOutcome, observeActivityWrite, type ActivityStore } from './activity.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './import-validation.ts';
 import { extractArticle, ImportError } from './article.ts';
 import { judgeImport } from './import-judge.ts';
@@ -29,6 +29,9 @@ import {
 } from './annotations.ts';
 export { JournalConflict } from './annotations.ts';
 import { catalogue, demoFriend, demoTutor, type Card } from './practice.ts';
+import { runPracticeRecallShadow } from './practice-recall-shadow.ts';
+import { beginRecallShadow, initializeRecallShadows, interruptRecallShadow, recallShadowJob } from './recall-shadow-activity.ts';
+import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
 import { likelyRecallTypo, type RecallLexicon } from './recall-typo.ts';
 import { refreshNote } from './situations/refresh.ts';
 import { givesReading, repeatsRecall } from './situations/recall.ts';
@@ -315,6 +318,7 @@ const initial = (): State => ({
 const NOTICE_DAILY_LIMIT = 150;
 export const live = !!process.env.OPENAI_API_KEY && process.env.JOURNAL_DEMO !== '1';
 type Backend = {
+  recallShadow?: RecallShadowProvider;
   importReading?: (url: URL) => ReturnType<typeof importArticle>;
   tutor: (ctx: TurnContext) => Promise<TutorResult>;
   friend: typeof friendTurn;
@@ -2548,6 +2552,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   practiceReadings?: () => ReadingFor) {
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
   const db = activity?.db ?? new DatabaseSync(path);
+  const recallShadow = process.env.JOURNAL_TYPED_RECALL_SHADOW === '0' ? undefined
+    : backend.recallShadow ?? (backend.mode === 'live' ? runRecallShadow : undefined);
   const readEvidence = readingEvidence(path);
   function practiceInputs(): PracticeInputs {
     // A single card selection can consult priority, reminders and admission.
@@ -2602,6 +2608,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     for (const j of outbox.judgments) addJudgment(db, j);
   }
   createRecordTables(db);
+  if (!activity) initializeRecallShadows(db);
   const targetReading = db.prepare('SELECT pinyin FROM targets WHERE form=?');
   function view(s: State) {
     const catalog = practiceReadings?.();
@@ -3069,6 +3076,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   }
   // The grade and ordinary reservation commit before the tutor runs. A receipt
   // replay can join the same call, and reopening the journal resumes pending turns.
+  let shadowJobs = 0;
   const feedbackCalls = new Map<string, Promise<void>>();
   function finishMissFeedback(id: string): Promise<void> {
     const running = feedbackCalls.get(id);
@@ -3122,14 +3130,35 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         latest.notice = 'Your answer was recorded. Tutor feedback is unavailable for this turn.';
       }
       if (showingResult) latest.practice.result = current.result;
+      let shadowClaimed = false;
       db.exec('BEGIN IMMEDIATE');
       try {
         record(outbox);
         write(latest, revision);
+        if (recallShadow) {
+          // Claim once with the completed feedback, including feedback failures.
+          // Concurrent openers and receipt replays cannot double bill this miss.
+          shadowClaimed = observeActivityWrite(() => beginRecallShadow(db, id, recallShadowPolicy.version, !!response)) ?? false;
+        }
         db.exec('COMMIT');
       } catch (error) {
         db.exec('ROLLBACK');
         throw error;
+      }
+      if (shadowClaimed && recallShadow) {
+        shadowJobs++;
+        setImmediate(async () => {
+          try {
+            await background(recallShadowJob, id, () =>
+              runPracticeRecallShadow(db, recallShadow, id, current.card.prompt, recallForms(current.card), current.answer));
+          } catch {
+            if (db.isOpen) observeActivityWrite(() => interruptRecallShadow(db, id, recallShadowPolicy.version));
+            console.warn('Could not record a typed recall shadow result.');
+          } finally {
+            shadowJobs--;
+            if (closed && !activity && !shadowJobs) db.close();
+          }
+        });
       }
       if (latest.practice.wordLapses?.some(l => l.pending.length)) variants.wake();
       if (needsCard(latest.practice)) practice.wake();
@@ -3277,7 +3306,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       }
       if (activity) {
         if (a.type === 'practice' && s.practice.session?.lookupReviewPending) activity.link('Reading admission', s.practice.session.id);
-        if (a.type === 'answer' && s.attempts.at(-1)?.pendingFeedback) activity.link('Practice miss feedback', a.id);
+        if (a.type === 'answer' && s.attempts.at(-1)?.pendingFeedback) {
+          activity.link('Practice miss feedback', a.id);
+          if (recallShadow) activity.link(recallShadowJob, a.id);
+        }
         if (a.type === 'reveal' && s.practice.result?.hook?.status === 'pending') activity.link('Practice reveal hook', a.id);
         if (s.practice.wordLapses?.some(l => l.pending.includes(a.id))) activity.link('Prepare word retry', a.id);
         const intake = s.wordIntakes.find(item => item.requestId === a.id);
@@ -3360,7 +3392,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     busy() {
       const { s } = read();
       return (
-        feedbackCalls.size > 0 || feedbackRecovery.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() || needsCard(s.practice) ||
+        shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() || needsCard(s.practice) ||
         (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
         s.wordIntakes.some((item) => item.status === 'pending') ||
         (s.mediaJobs.some((job) => job.status === 'pending') && ranToday(s) < DAILY_LIMIT && s.settings.pictures !== 'off')
@@ -3380,7 +3412,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     priority: (now?: Date) => priorityOf(db, now),
     close() {
       closed = true;
-      if (!activity) db.close();
+      if (!activity && !shadowJobs) db.close();
     },
   };
 }

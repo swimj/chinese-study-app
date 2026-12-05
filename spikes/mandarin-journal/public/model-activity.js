@@ -220,7 +220,7 @@ const binaryBands = { below70: '< 0.70', '70to80': '0.70–<0.80', '80to90': '0.
 const fourWayLabels = { fits: 'Fits', typo: 'Likely typo', cue_mismatch: 'Cue mismatch', miss: 'Other miss' };
 const recallDisagreements = {
   highWithoutEndorsement: ['P(yes) ≥ 0.90 without valid_alternative', 'High-probability answer'],
-  endorsedBelowThreshold: ['valid_alternative with P(yes) < 0.90', 'Endorsed answer below threshold'],
+  endorsedBelowThreshold: ['valid_alternative with P(yes) < 0.90', 'Endorsed answer below 0.90'],
 };
 
 function shadowFields(values, className = 'shadow-fields') {
@@ -233,7 +233,7 @@ function shadowFields(values, className = 'shadow-fields') {
   return fields;
 }
 
-function shadowMatrix(title, columns, groups, key) {
+function shadowMatrix(title, columns, groups, key, judgments) {
   const table = node('table', undefined, 'shadow-matrix');
   table.setAttribute('role', 'table');
   table.append(node('caption', title));
@@ -249,7 +249,7 @@ function shadowMatrix(title, columns, groups, key) {
     headers.append(heading);
   }
   head.append(headers);
-  for (const [judgment, label] of Object.entries(recallJudgments)) {
+  for (const [judgment, label] of judgments) {
     const row = node('tr');
     row.setAttribute('role', 'row');
     rowHeading(row, label);
@@ -274,6 +274,7 @@ function shadowUsage(title, stats) {
   const { latency } = stats;
   summary.append(node('p', 'Median ' + duration(latency.median) + ' · p90 ' + duration(latency.p90)
     + ' · ' + count(latency.count) + (latency.count === 1 ? ' sample' : ' samples'), 'context'));
+  summary.append(node('p', 'Spend ' + actionSpend({ callCount: stats.calls, knownUsd: stats.knownUsd, unpriced: stats.unpriced }), 'context'));
   return summary;
 }
 
@@ -286,9 +287,13 @@ export function recallShadowVersion(group) {
   usage.append(shadowUsage('Binary calls', group.binary), shadowUsage('Four-way calls', group.fourWay));
   section.append(usage, shadowFields(Object.entries(recallDisagreements).map(([key, [label]]) => [label, count(group[key])]), 'shadow-counts'));
   const matrices = node('div', undefined, 'shadow-columns');
-  matrices.append(shadowMatrix('Binary P(yes)', binaryBands, group.probabilityBands, 'band'),
-    shadowMatrix('Four-way top label', fourWayLabels, group.topLabels, 'label'));
-  section.append(matrices);
+  const observed = new Set([...group.probabilityBands, ...group.topLabels].map(row => row.judgment));
+  const judgments = Object.entries(recallJudgments).filter(([judgment]) => observed.has(judgment));
+  if (judgments.length) {
+    matrices.append(shadowMatrix('Binary P(yes)', binaryBands, group.probabilityBands, 'band', judgments),
+      shadowMatrix('Four-way top label', fourWayLabels, group.topLabels, 'label', judgments));
+    section.append(matrices);
+  }
 
   if (group.examples.length) {
     const details = node('details', undefined, 'shadow-examples');

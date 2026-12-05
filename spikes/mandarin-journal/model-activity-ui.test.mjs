@@ -108,7 +108,7 @@ function elements(element, tag) {
 
 test('shadow version presents both disagreement counts, separate matrices and a trace opener', t => {
   useTestDocument(t);
-  const stats = { calls: 2, errors: 1, pending: 1, interrupted: 0, latency: { count: 2, median: 90, p90: 120 } };
+  const stats = { calls: 2, errors: 1, knownUsd: 0.000007, unpriced: 1, pending: 1, interrupted: 0, latency: { count: 2, median: 90, p90: 120 } };
   const section = recallShadowVersion({
     version: 'meaning-v1', answers: 3, binary: stats, fourWay: stats,
     highWithoutEndorsement: 0, endorsedBelowThreshold: 1,
@@ -119,6 +119,7 @@ test('shadow version presents both disagreement counts, separate matrices and a 
   assert.equal(elements(section, 'h3')[0].textContent, 'Version meaning-v1');
   assert.match(elements(section, 'p')[1].textContent, /2 completed · 1 error · 1 pending · 0 interrupted/);
   assert.match(elements(section, 'p')[2].textContent, /Median 90 ms · p90 120 ms · 2 samples/);
+  assert.match(elements(section, 'p')[3].textContent, /Spend \$0\.000007 \+ unknown/);
   assert.deepEqual(elements(section, 'dt').map(cell => cell.textContent), [
     'P(yes) ≥ 0.90 without valid_alternative', 'valid_alternative with P(yes) < 0.90',
   ]);

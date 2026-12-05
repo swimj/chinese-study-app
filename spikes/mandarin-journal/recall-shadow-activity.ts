@@ -2,6 +2,8 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { RecallShadowResult } from './recall-shadow-provider.ts';
 import { hasRecord } from './record.ts';
 
+export const recallShadowJob = 'Typed recall shadow';
+
 export function initializeRecallShadows(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS activity_recall_shadows (
     answerId TEXT PRIMARY KEY REFERENCES events(id), version TEXT NOT NULL,
@@ -23,6 +25,11 @@ export function hasRecallShadows(db: DatabaseSync) {
 export function beginRecallShadow(db: DatabaseSync, answerId: string, version: string, tutorAvailable: boolean) {
   return db.prepare(`INSERT INTO activity_recall_shadows (answerId,version,tutorAvailable,ownerPid)
     VALUES (?,?,?,?) ON CONFLICT(answerId) DO NOTHING`).run(answerId, version, Number(tutorAvailable), process.pid).changes === 1;
+}
+
+export function interruptRecallShadow(db: DatabaseSync, answerId: string, version: string) {
+  db.prepare('UPDATE activity_recall_shadows SET ownerPid=NULL WHERE answerId=? AND version=? AND ownerPid=?')
+    .run(answerId, version, process.pid);
 }
 
 export function finishRecallShadowCall(db: DatabaseSync, answerId: string, result: RecallShadowResult) {
@@ -73,6 +80,8 @@ function summarizeArm(shadows: Shadow[], arm: 'binary' | 'fourWay') {
   const count = times.length;
   return {
     calls: count, errors: calls.filter(call => call.error !== null).length,
+    knownUsd: calls.reduce((total, call) => total + (call.costUsd ?? 0), 0),
+    unpriced: calls.filter(call => call.costUsd === null).length,
     pending: shadows.filter(row => !row[arm] && !row.interrupted).length,
     interrupted: shadows.filter(row => !row[arm] && row.interrupted).length,
     latency: { count, median: count ? (times[Math.floor((count - 1) / 2)] + times[Math.floor(count / 2)]) / 2 : null,
@@ -121,9 +130,9 @@ function summarizeVersion(version: string, rows: (Shadow & { actionId: string | 
 export function recallShadowSummary(db: DatabaseSync, since: string) {
   if (!hasRecord(db)) return [];
   const rows = db.prepare(`SELECT ${selectEvidence},
-    (SELECT a.id FROM activity_spans a WHERE a.kind='action' AND a.label='Answer practice card'
-      AND a.reference=r.answerId ORDER BY a.rowid LIMIT 1) AS actionId
-    ${fromAnswer} WHERE e.at>=? ORDER BY e.at DESC,e.seq DESC`).all(since);
+    l.spanId AS actionId ${fromAnswer}
+    LEFT JOIN activity_links l ON l.kind=? AND l.reference=r.answerId
+    WHERE e.at>=? ORDER BY e.at DESC,e.seq DESC`).all(recallShadowJob, since);
   const versions = new Map<string, (Shadow & { actionId: string | null })[]>();
   for (const row of rows) {
     const answer = { ...decode(row), actionId: row.actionId === null ? null : String(row.actionId) };

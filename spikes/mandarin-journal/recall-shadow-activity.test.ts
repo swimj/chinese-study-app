@@ -71,7 +71,7 @@ test('Model activity compares both arms against tutor annotations and counts all
       id: sample.id + kind, eventId: sample.id, source: 'tutor', at, body: { kind },
     });
     addJudgment(db, { id: sample.id + '-rule', eventId: sample.id, source: 'rule', at, body: { kind: 'valid_alternative' } });
-    await activity.action('Answer practice card', sample.id, async () => {});
+    await activity.action('Answer practice card', sample.id, async () => activity.link('Typed recall shadow', sample.id));
     beginRecallShadow(db, sample.id, version, sample.id !== 'd');
     finishRecallShadowCall(db, sample.id, binary(sample.yes, (index + 1) * 10));
     finishRecallShadowCall(db, sample.id, index === 0
@@ -97,7 +97,8 @@ test('Model activity compares both arms against tutor annotations and counts all
   assert.equal(pending.version, 'shadow-test-v2');
   assert.equal(pending.binary.pending, 1);
   assert.equal(group.answers, 6);
-  assert.deepEqual(group.binary, { calls: 6, errors: 0, pending: 0, interrupted: 0, latency: { count: 6, median: 35, p90: 60 } });
+  assert.equal(group.binary.knownUsd.toFixed(6), '0.000060');
+  assert.deepEqual(group.binary, { calls: 6, errors: 0, knownUsd: group.binary.knownUsd, unpriced: 0, pending: 0, interrupted: 0, latency: { count: 6, median: 35, p90: 60 } });
   assert.equal(group.fourWay.errors, 1);
   assert.equal(group.fourWay.latency.p90, 1200);
   assert.equal(group.highWithoutEndorsement, 2);

@@ -4,7 +4,8 @@ import { meaningRecallArms, recallQuestion, type RecallQuestionInput } from './r
 export { type RecallQuestionInput } from './recall-decision-question.ts';
 export const recallShadowArms = meaningRecallArms;
 export type RecallShadowArm = typeof recallShadowArms[number];
-export const recallShadowPolicy = { version: 'recall-shadow-v1', model: 'liquid/d1-ultra', timeoutMs: 1_200, threshold: 0.90 } as const;
+// Bump the version when a live question, scale or card presentation changes.
+export const recallShadowPolicy = { version: 'recall-shadow-v1', model: 'liquid/d1-ultra', timeoutMs: 1_200 } as const;
 export type RecallShadowResult = { arm: RecallShadowArm; policyVersion: string } & Pick<DecisionResult,
   'model' | 'servedModel' | 'selectedId' | 'probabilities' | 'confidence' | 'elapsedMs' | 'error' |
   'inputTokens' | 'outputTokens' | 'costUsd'>;
