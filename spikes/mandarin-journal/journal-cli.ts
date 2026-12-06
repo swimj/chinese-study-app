@@ -41,7 +41,8 @@ async function main() {
         release.close();
       }
     } else if (command === 'answer-evidence') {
-      console.log(answerEvidenceReport(db));
+      const { values } = parseArgs({ args, options: { json: { type: 'boolean' } } });
+      console.log(answerEvidenceReport(db, values.json));
     } else for (const row of readerLedger(db).rows()) console.log(JSON.stringify(row));
     return;
   }
@@ -71,7 +72,7 @@ Live copy        ${copyPath(checkout)}${existsSync(copyPath(checkout)) ? '' : ' 
     console.log('Rebuilt ' + fixturePath(checkout));
     return;
   }
-  throw new Error('Usage: journal-cli.ts where | lookups | decision-outcomes [--samples N] | answer-evidence | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
+  throw new Error('Usage: journal-cli.ts where | lookups | decision-outcomes [--samples N] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
 }
 main().catch((err) => {
   console.error(err.message);

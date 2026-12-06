@@ -10,7 +10,7 @@ import { beginRecallShadow, finishRecallShadowCall, initializeRecallShadows } fr
 import { addJudgment, appendEvent, createRecordTables } from './record.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
-const run = (path: string) => execFileSync('npm', ['run', '--silent', 'journal:answer-evidence'], {
+const run = (path: string, ...args: string[]) => execFileSync('npm', ['run', '--silent', 'journal:answer-evidence', '--', ...args], {
   cwd: checkout, encoding: 'utf8', env: { ...process.env, JOURNAL_DB: path },
 });
 
@@ -73,11 +73,19 @@ test('the evidence command lists the latest answer judgments without writing', t
   assert.ok(report.indexOf('tutor-answer') < report.indexOf('rule-23'));
   assert.ok(report.indexOf('rule-23') < report.indexOf('rule-22'));
   assert.doesNotMatch(report, /Too old|rule:recall-v1|retry choice/);
+  assert.match(report, /Grade source unrecorded/);
+  const [legacy] = JSON.parse(run(path, '--json'));
+  assert.equal(legacy.answerId, 'tutor-answer');
+  assert.equal(legacy.correct, false);
+  assert.equal(legacy.gradeSource, null);
+  assert.equal(legacy.tutorVerdict, null);
+  assert.equal(legacy.evidence[0].body.kind, 'ambiguous_cue');
   assert.deepEqual(readFileSync(path), original);
 
   using empty = new DatabaseSync(path);
   empty.exec('DELETE FROM judgments');
   assert.equal(run(path).trim(), 'No recall answer evidence recorded.');
+  assert.deepEqual(JSON.parse(run(path, '--json')), []);
 });
 
 test('the evidence command groups a retry decision with answer interpretations and includes standalone decisions', t => {
@@ -161,5 +169,71 @@ test('shadow comparisons include misses with no annotation, preserve tutor conte
   assert.match(report, /Answer event plain · card card\n  Cue "fixture cue"\n  Answer "答" · reference "示例"\n  Shadow policy trial · tutor judgment tutor_unavailable/);
   assert.match(report, /Reason "Fits\."\n  Shadow policy trial · tutor judgment valid_alternative/);
   assert.match(report, /Binary yes · probabilities \{"yes":0\.95,"no":0\.05\} · 123 ms · revision\n  Four-way pending/);
+  assert.deepEqual(readFileSync(path), original);
+});
+
+test('the evidence command includes submitted grades with and without other evidence', t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-answer-evidence-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'fixture.sqlite');
+  const answers = [
+    { id: 'reference', text: '毫无关系', correct: true, gradeSource: 'rule' },
+    { id: 'listed', text: '没有关系', correct: true, gradeSource: 'rule' },
+    { id: 'accepted', text: '毫不相关', correct: true, gradeSource: 'tutor', tutorVerdict: 'valid_alternative' },
+    { id: 'ambiguous', text: '灯亮了', correct: false, gradeSource: 'tutor', tutorVerdict: 'ambiguous_cue' },
+    { id: 'missed', text: '有关', correct: false, gradeSource: 'tutor', tutorVerdict: 'miss' },
+    { id: 'fallback', text: '相同', correct: false, gradeSource: 'rule_fallback' },
+  ] as const;
+  {
+    using db = new DatabaseSync(path);
+    createRecordTables(db);
+    initializeRecallShadows(db);
+    for (const [i, answer] of answers.entries()) {
+      const { id, text, ...grade } = answer;
+      const at = `2026-12-05T15:00:0${i}.000Z`;
+      const reference = id === 'ambiguous' ? '她眼睛一亮' : '毫无关系';
+      const prompt = id === 'ambiguous' ? 'It lit up.' : 'completely unrelated';
+      appendEvent(db, { id, at, kind: 'answer', surface: 'practice', ref: 'card', text,
+        context: { kind: 'recall', prompt, reference, ...grade } });
+      if (id === 'listed' || id === 'accepted') {
+        addJudgment(db, { id: id + '-judgment', at, eventId: id, source: grade.gradeSource,
+          body: { kind: 'valid_alternative', text, reference, correct: grade.correct,
+            reason: 'Fits the complete cue.', ...(id === 'listed' && { matchedForm: text }) } });
+      }
+      if (id === 'ambiguous') {
+        addJudgment(db, { id: id + '-judgment', at, eventId: id, source: 'tutor',
+          body: { kind: 'ambiguous_cue', text, reference, correct: grade.correct,
+            reason: 'The referent was missing.', learnerReading: 'A light came on.',
+            intendedReading: 'Her eyes lit up.' } });
+      }
+    }
+    beginRecallShadow(db, 'accepted', 'trial', true);
+    beginRecallShadow(db, 'fallback', 'trial', false);
+    appendEvent(db, { id: 'choice', at: '2026-12-05T16:00:00.000Z', kind: 'answer', surface: 'practice',
+      ref: 'choice-card', text: '毫无关系', context: { kind: 'choice', correct: true } });
+    appendEvent(db, { id: 'reveal', at: '2026-12-05T16:00:00.000Z', kind: 'answer', surface: 'practice',
+      ref: 'reveal-card', text: '', context: { kind: 'recall', correct: false, outcome: 'revealed' } });
+  }
+
+  const original = readFileSync(path);
+  const report = run(path);
+  assert.match(report, /6 entries/);
+  assert.match(report, /recorded grade correct\n  Answer event reference · card card/);
+  assert.match(report, /recorded grade correct\n  Answer event accepted · card card/);
+  assert.match(report, /Grade source tutor · tutor verdict valid_alternative/);
+  assert.match(report, /Grade source tutor · tutor verdict ambiguous_cue/);
+  assert.match(report, /Grade source tutor · tutor verdict miss/);
+  assert.match(report, /Grade source rule_fallback/);
+  assert.doesNotMatch(report, /Answer event (choice|reveal) /);
+
+  const entries = JSON.parse(run(path, '--json'));
+  assert.deepEqual(entries.map(({ answerId, submission, correct, gradeSource, tutorVerdict }: {
+    answerId: string; submission: string; correct: boolean; gradeSource: string; tutorVerdict: string | null;
+  }) => ({ id: answerId, text: submission, correct, gradeSource, tutorVerdict })),
+    [...answers].reverse().map(answer => ({ tutorVerdict: null, ...answer })));
+  assert.equal(entries[0].shadow.judgment, 'tutor_unavailable');
+  assert.equal(entries[3].shadow.judgment, 'valid_alternative');
+  assert.equal(entries[4].evidence[0].body.matchedForm, '没有关系');
+  assert.equal(entries[5].reference, '毫无关系');
   assert.deepEqual(readFileSync(path), original);
 });

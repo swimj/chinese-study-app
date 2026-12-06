@@ -65,7 +65,7 @@ export type Signal = {
   exercise?: 'recall' | 'choice'; graduation?: Assignment; sentences?: string[]; readingSense?: ReadingSense;
 };
 
-/** A choice or typed recall answer's outcome, judged by rule with no model call. */
+/** The final binary grade for a bounded practice answer. */
 export type ChoiceJudgment = { correct: boolean; targets: string[] };
 
 /** Flattens judgments into per-form signals. Each judgment dates from its event. */
@@ -77,20 +77,22 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
   const latest = new Map<string, JudgmentRecord>();
   // Only bounded grades and language notices supply signals. An answer may also
   // have several interpretations in the ledger, independent of those grades.
-  judgmentList = judgmentList.filter(j => /^rule:(choice|recall)-v\d+$/.test(j.source) || /[:/]notice-v\d+$/.test(j.source));
+  const grade = /^(?:rule:choice|(?:rule|tutor|rule_fallback):recall)-v\d+$/;
+  const notice = /[:/]notice-v\d+$/;
   for (const j of judgmentList) {
-    if (j.source.startsWith('rule:') || (j.body as { failed?: string }).failed) continue;
+    if (!notice.test(j.source) || (j.body as { failed?: string }).failed) continue;
     const seen = latest.get(j.eventId);
     if (!seen || seen.at <= j.at) latest.set(j.eventId, j);
   }
   for (const j of judgmentList) {
-    if (!j.source.startsWith('rule:') && latest.get(j.eventId) !== j) continue;
+    const bounded = grade.test(j.source);
+    if (!bounded && latest.get(j.eventId) !== j) continue;
     const event = eventsById.get(j.eventId);
     if (!event || flagged.has(event.id)) continue;
     const at = event.at;
     const practice = event.kind === 'answer';
     if (practice && event.context.kind === 'read') continue;
-    if (j.source.startsWith('rule:')) {
+    if (bounded) {
       const body = j.body as ChoiceJudgment;
       const exercise = j.source.startsWith('rule:choice') ? 'choice' : 'recall';
       const right: Role = exercise === 'choice' ? 'recognized' : 'correct';

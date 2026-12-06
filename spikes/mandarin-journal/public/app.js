@@ -650,13 +650,15 @@ function attemptContent(attempt, card, result, next, skipItems = []) {
     }
   } else {
     // Older correct results stored the whole explanation in feedback.
-    const text = result.correct === true && attempt ? attempt.card.answer : result.feedback;
+    const tutorCredit = result.correct === true && attempt?.gradeSource === 'tutor';
+    const text = result.correct === true && attempt && !tutorCredit ? attempt.card.answer : result.feedback;
     if (attempt && (result.correct !== true || attempt.answer !== text))
       box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
-    box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'),
-      practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
+    box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'));
+    if (tutorCredit) box.append(node('p', 'The card’s answer', 'small'));
+    box.append(practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
     if (result.retryReleased)
-      box.append(node('p', 'That works too, so no need to repeat this one.', 'sub'));
+      box.append(node('p', attempt?.gradeSource === 'tutor' ? 'This cue won’t repeat.' : 'That works too, so no need to repeat this one.', 'sub'));
     if (result.correct === true && skipItems.length)
       box.append(node('p', 'One more correct answer closes this word.', 'small'));
   }
@@ -775,11 +777,12 @@ function renderPractice() {
     : result && state.attempts.findLast((a) => a.card.id === card?.id);
   const session = state.practice.session;
   const hook = (historical ? attempt?.result : card && result)?.hook;
-  schedulePracticePoll(!!attempt?.pendingFeedback || hook?.status === 'pending' || (!historical && session?.waiting));
+  const pendingRecall = state.practice.pendingRecall;
+  schedulePracticePoll(!!attempt?.pendingFeedback || hook?.status === 'pending' || (!historical && (pendingRecall || session?.waiting)));
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
   const content = historical ? [target.id, attempt]
-    : [mode, card, result, done, attempt, skipItems, currentPracticeDraft(card).pausedAnswer,
+    : [mode, card, result, done, attempt, pendingRecall, skipItems, currentPracticeDraft(card).pausedAnswer,
       session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
@@ -950,6 +953,15 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
   }
   if (result) {
     body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel), skipItems));
+    return body;
+  }
+  if (state.practice.pendingRecall) {
+    // This tab's own submission already has an inline progress message.
+    if (ui.pending?.id === state.practice.pendingRecall.id) return body;
+    body.append(node('p', 'Your answer', 'small'), node('p', state.practice.pendingRecall.answer, 'answer-text'));
+    const status = node('p', 'Waiting for tutor feedback…', 'sub');
+    status.setAttribute('role', 'status');
+    body.append(status);
     return body;
   }
   const draft = currentPracticeDraft(card);
@@ -1295,6 +1307,7 @@ function hasCommittedTurn(action) {
   if (action.type === 'chat') return state.chat.some(m => m.id === action.id);
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
+  if (action.type === 'answer' && state.practice.pendingRecall?.id === action.id) return true;
   if (action.type === 'answer' || action.type === 'reveal') return state.attempts.some(a => a.id === action.id);
   return false;
 }

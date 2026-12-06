@@ -60,7 +60,7 @@ async function until(check: () => boolean) {
   assert.ok(check());
 }
 
-test('a live rule miss returns the independent tutor feedback while both shadow requests are held', { timeout: 8000 }, async t => {
+test('a tutor-credited answer returns with feedback while both shadow requests are held', { timeout: 8000 }, async t => {
   routerKey(t);
   const requests: { state: unknown }[] = [];
   let release!: () => void;
@@ -78,7 +78,7 @@ test('a live rule miss returns the independent tutor feedback while both shadow 
   });
   const { answer, activity, tutorInputs, db } = await cardFixture(t, { mode: 'live' });
   const state = await answer('miss-1', submitted);
-  assert.equal(state.practice.result?.correct, false);
+  assert.equal(state.practice.result?.correct, true);
   assert.ok(state.practice.result.feedback.endsWith(tutorReply));
   assert.doesNotMatch(JSON.stringify(state), /recall-shadow|probabilities|meaning-graded|shadow-model/i);
   assert.equal(tutorInputs.length, 1);
