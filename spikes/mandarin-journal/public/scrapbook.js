@@ -21,7 +21,9 @@ function readingPlace(reading, doc) {
   const paragraphId = reading.positions[doc.id];
   if (paragraphId === undefined) return {};
   const index = doc.paragraphs.findIndex(p => p.id === paragraphId);
-  return index < 0 ? {} : { progress: { at: index + 1, of: doc.paragraphs.length } };
+  if (index < 0) return {};
+  const at = index + 1;
+  return { progress: { at, of: doc.paragraphs.length, percent: readingPercent(doc.paragraphs, at) } };
 }
 
 // Documents are the built-ins followed by imports in the order they arrived.
@@ -46,7 +48,6 @@ export function libraryReadings(state) {
   const inProgress = [], notStarted = [], finished = [];
   for (const doc of visibleDocuments(state).reverse()) {
     const place = readingPlace(state.reading, doc);
-    if (place.progress) place.progress.percent = readingPercent(doc.paragraphs, place.progress.at);
     const shelf = place.progress ? inProgress : place.finished ? finished : notStarted;
     shelf.push({ id: doc.id, title: doc.title, ...place });
   }
@@ -211,7 +212,7 @@ export function readingOffer(state) {
     const paragraph = doc.paragraphs[progress.at - 1];
     return {
       documentId: id, title: doc.title, excerpt: paragraph.text,
-      bookmark: '← left off at ¶ ' + progress.at + ' of ' + progress.of,
+      bookmark: '← left off at ' + progress.percent + '%',
       href: '#read/source/' + encodeURIComponent(id + '/' + paragraph.id),
     };
   }
@@ -553,9 +554,10 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
         head.append(mark);
       } else if (c.progress) {
         const bar = node('div', undefined, 'progress');
-        bar.style.setProperty('--done', (c.progress.at / c.progress.of * 100).toFixed(0) + '%');
+        const percent = c.progress.percent + '%';
+        bar.style.setProperty('--done', percent);
         bar.setAttribute('role', 'img');
-        bar.setAttribute('aria-label', 'Paragraph ' + c.progress.at + ' of ' + c.progress.of);
+        bar.setAttribute('aria-label', percent + ' read');
         head.append(bar);
       }
     }
