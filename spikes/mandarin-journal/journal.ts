@@ -1,5 +1,6 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
+import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
 import { activityOutcome, observeActivityWrite, type ActivityStore } from './activity.ts';
@@ -201,9 +202,12 @@ type Reflection = {
 /** flagged: when the learner marked the exercise as bad; it then counts for nothing. */
 type Attempt = {
   id: string; card: QueuedCard; answer: string; result: Result; flagged?: string;
-  /** Durable until feedback about this committed typed miss has been applied. */
+  gradeSource?: 'rule' | 'tutor' | 'rule_fallback';
+  tutorVerdict?: 'valid_alternative' | 'ambiguous_cue' | 'miss';
+  /** Older journals committed the rule miss before requesting feedback. */
   pendingFeedback?: { sessionId?: string; onRetry: boolean };
 };
+type PendingRecall = Pick<Attempt, 'id' | 'card' | 'answer'> & { at: string; grader?: { pid: number; until: number } };
 type SkipItem = { form: string; attemptId: string };
 type Activity = { id: string; at: string; text: string; source: string; reference?: Reference };
 // rationale is the tutor's reason for choosing this exercise. It stays with the
@@ -274,7 +278,8 @@ type Result =
   | { correct: boolean | null; feedback: string; landed?: boolean; retryReleased?: true; outcome?: undefined; hook?: undefined }
   | { correct: false; feedback: string; outcome: 'revealed'; hook: RevealHook; landed?: undefined };
 // cards holds the whole session in order; index is the card in front of the learner.
-type Practice = { started?: boolean; mode: string; cards: QueuedCard[]; index: number; result: Result | null; session?: Session; wordLapses?: WordLapse[] };
+type Practice = { started?: boolean; mode: string; cards: QueuedCard[]; index: number; result: Result | null;
+  pendingRecall?: PendingRecall; session?: Session; wordLapses?: WordLapse[] };
 type State = {
   board: Board;
   wordIntakes: WordIntake[];
@@ -404,6 +409,7 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
     notice: s.notice,
     practice: {
       mode: p.mode,
+      ...(p.pendingRecall && { pendingRecall: { id: p.pendingRecall.id, answer: p.pendingRecall.answer } }),
       canReviewMisses: missedExercises(s, skippedForms, retiredChoice).length > 0,
       skipItems: current ? skippableWork(p, current).map(({ form, attemptId }) => ({ form, attemptId })) : [],
       card: current
@@ -800,7 +806,7 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
         ? savedRefreshSource(s, saved)
         : { label: 'Your earlier practice', quote: event.context.kind === 'open' ? excerpt : prompt };
       const explanation = recordedText(event.context.explanation);
-      // Typed misses commit before their feedback. Completed feedback lives on the attempt.
+      // Older typed misses kept the completed feedback only on the attempt.
       const feedback = tutorSaid ?? (event.context.kind === 'recall' && event.context.outcome !== 'revealed'
         ? s.attempts.find(a => a.id === event.id)?.result.feedback : undefined);
       source.context = [source.context, prompt, explanation, feedback].filter(Boolean).join('\n');
@@ -1076,7 +1082,7 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
     if (currentCard(p) === outcome) session.shownAt = now.toISOString();
   }
   if (session.attempts >= MAX_ATTEMPTS && !session.stopped) session.stopped = 'exhausted';
-  scheduleReserved(p);
+  scheduleReserved(p, p.index + Number(!!p.pendingRecall));
   if (!session.shownAt && currentCard(p)) session.shownAt = now.toISOString();
   // A lesson's recall can fail to generate. A reserved follow-up can still be finished.
   if (session.stopped && wrappingUp(p) && !currentCard(p)) session.ended = true;
@@ -1466,6 +1472,8 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
       ...(c.format && { format: c.format }),
       ...(c.accepted?.length ? { accepted: c.accepted } : {}),
       correct: attempt.result.correct,
+      ...(attempt.gradeSource && { gradeSource: attempt.gradeSource }),
+      ...(attempt.tutorVerdict && { tutorVerdict: attempt.tutorVerdict }),
       ...(attempt.result.outcome === 'revealed' ? { outcome: 'revealed' } : !attempt.pendingFeedback && { tutorSaid: attempt.result.feedback }),
       ...(attempt.result.landed !== undefined ? { landed: attempt.result.landed } : {}),
       // A card that introduced its target taught it (in older history, an exercise card could).
@@ -1482,15 +1490,23 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
     targets: c.targets ?? [],
   };
 }
-function choiceJudgment(eventId: string, correct: boolean, targets: string[], at: string, kind: 'choice' | 'recall' = 'choice'): JudgmentRecord {
+function choiceJudgment(eventId: string, correct: boolean, targets: string[], at: string, kind: 'choice' | 'recall',
+  gradeSource: Attempt['gradeSource'] = 'rule'): JudgmentRecord {
   const body: ChoiceJudgment = { correct, targets };
-  return { id: randomUUID(), eventId, at, source: kind === 'recall' ? 'rule:recall-v1' : 'rule:choice-v1', body };
+  return { id: randomUUID(), eventId, at, source: gradeSource + ':' + kind + '-v1', body };
 }
 function feedbackContext(s: State, card: QueuedCard, answer: string): TurnContext {
+  // A retry can acquire a scheduling target even when its original cue only asked
+  // for a meaning. Grade a repeated cue against the same teaching objective.
+  const original = card.retryOf && s.attempts.find(a => a.card.id === card.retryOf && a.card.prompt === card.prompt);
+  const objective = original ? original.card : card;
   const ctx = context(s, card.kind === 'open' ? 'answer' : 'miss', answer, 'practice', JSON.stringify({
     kind: card.kind, prompt: card.prompt, expected: card.answer,
     ...(card.format && { format: card.format }),
     ...(card.kind !== 'open' && { accepted: card.accepted ?? [] }),
+    ...(card.kind === 'recall' && {
+      targets: objective.targets ?? (objective.expression ? [objective.expression] : []), rationale: objective.rationale,
+    }),
     explanation: card.explanation, source: card.source,
   }));
   ctx.callbackAvailable = !!s.practice.session;
@@ -1511,8 +1527,9 @@ function usableCallback(card: QueuedCard, callback: CorrectionCallback | null, i
 function applyFeedbackText(s: State, attempt: Attempt, response: SituationOutput<'feedback'>) {
   if (attempt.result.outcome === 'revealed') throw new Error('Unexpected feedback on a reveal');
   if (response.landed !== null) attempt.result.landed = response.landed;
-  if (!response.reply.trim()) return;
-  attempt.result.feedback = attempt.card.kind === 'open' ? response.reply : attempt.result.feedback + '\n' + response.reply;
+  const reply = response.reply.trim() ? response.reply : attempt.gradeSource === 'tutor' && response.valid_alternative?.reason;
+  if (!reply) return;
+  attempt.result.feedback = attempt.card.kind === 'open' ? reply : attempt.result.feedback + '\n' + reply;
   if (response.observation)
     s.tutor.push({
       role: 'assistant', id: randomUUID(), kind: 'observation', text: response.observation, source: attempt.card.source,
@@ -1522,7 +1539,7 @@ function applyFeedbackText(s: State, attempt: Attempt, response: SituationOutput
 
 function feedbackJudgments(attempt: Attempt, response: SituationOutput<'feedback'>, applied: RetryChoice, at: string,
   backend: Backend): JudgmentRecord[] {
-  const provenance = { reference: attempt.card.answer, text: attempt.answer, correct: false,
+  const provenance = { reference: attempt.card.answer, text: attempt.answer, correct: attempt.result.correct,
     model: backend.mode === 'live' ? TUTOR_MODEL : 'demo', prompt: FEEDBACK_PROMPT };
   const judgment = (body: Record<string, unknown>) =>
     ({ id: randomUUID(), eventId: attempt.id, at, source: 'tutor', body: { ...provenance, ...body } });
@@ -1535,11 +1552,70 @@ function feedbackJudgments(attempt: Attempt, response: SituationOutput<'feedback
     }
   }
   const retry = response.retry;
-  if (retry) rows.push(judgment({ kind: 'retry', ...retry, ...(applied !== retry.choice && { effectiveChoice: applied }) }));
+  if (retry && !attempt.result.correct) rows.push(judgment({ kind: 'retry', ...retry, ...(applied !== retry.choice && { effectiveChoice: applied }) }));
   return rows;
 }
 
-function recordAttempt(s: State, attempt: Attempt, at: string, outbox: Outbox,
+/** Apply a single tutor turn to the submitted recall, including its ordinary
+ * correct/miss effects. An old journal may owe feedback on an already graded miss. */
+function applyRecallFeedback(s: State, id: string, response: SituationOutput<'feedback'> | undefined,
+  backend: Backend, outbox: PracticeOutbox) {
+  const p = s.practice;
+  const submitted = p.pendingRecall;
+  const at = new Date().toISOString();
+  let attempt: Attempt;
+  let onRetry: boolean;
+  let canSchedule: boolean;
+  if (submitted?.id === id) {
+    const { card, answer } = submitted;
+    if (p.result || p.cards[p.index]?.id !== card.id) throw new Error('The submitted recall lost its place in practice');
+    const [previous] = skippableWork(p, card);
+    const correct = !!response?.valid_alternative;
+    const verdict = correct ? 'valid_alternative' : response?.ambiguous_cue ? 'ambiguous_cue' : 'miss';
+    let feedback = card.answer;
+    if (!response)
+      feedback = card.explanation.startsWith(card.answer) ? card.explanation : card.answer + ' · ' + card.explanation;
+    attempt = { id, card, answer, result: { correct, feedback }, gradeSource: response ? 'tutor' : 'rule_fallback',
+      ...(response && { tutorVerdict: verdict }) };
+    if (response) applyFeedbackText(s, attempt, response);
+    delete p.pendingRecall;
+    recordAttempt(s, attempt, submitted.at, outbox, previous);
+    onRetry = !!previous;
+    canSchedule = !!p.session && !correct;
+  } else {
+    const committed = s.attempts.find(a => a.id === id);
+    if (!committed?.pendingFeedback) return;
+    attempt = committed;
+    const { sessionId, onRetry: repeated } = committed.pendingFeedback;
+    canSchedule = !!sessionId && sessionId === p.session?.id && !submitted && !committed.flagged;
+    onRetry = repeated;
+    delete committed.pendingFeedback;
+    if (response) applyFeedbackText(s, attempt, response);
+  }
+  const showing = p.result && s.attempts.at(-1)?.id === id;
+  if (response) {
+    const choice = response.retry?.choice;
+    let applied: RetryChoice = 'keep';
+    if (canSchedule) {
+      // On a missed retry, only an explicit contrast may replace its prepared cue.
+      let callback = onRetry && choice !== 'contrast' ? null : response.callback;
+      if (choice === 'contrast' || p.mode === 'Daily mix')
+        callback = usableCallback(attempt.card, callback, outbox, choice === 'contrast');
+      if (callback && repeatsRecall(callback.form, callback.recall.prompt, recentPracticePrompts(s))) callback = null;
+      applied = applyRetryChoice(s, attempt, choice, callback, at, outbox);
+      if (applied === 'release' && attempt.result.outcome !== 'revealed') attempt.result.retryReleased = true;
+    }
+    outbox.judgments.push(...feedbackJudgments(attempt, response, applied, at, backend));
+  } else if (showing) {
+    s.notice = 'Your answer was recorded. Tutor feedback is unavailable for this turn.';
+  }
+  if (showing) p.result = attempt.result;
+  return attempt;
+}
+
+type PracticeOutbox = PracticeInputs & Pick<Outbox, 'events' | 'judgments'>;
+
+function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeOutbox,
   previous?: PracticeWork & SkipItem, callback: CorrectionCallback | null = null) {
   const { card, result } = attempt;
   s.practice.result = result;
@@ -1547,7 +1623,7 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: Outbox,
   const event = answerEvent(attempt, at);
   outbox.events.push(event);
   if ((card.kind === 'recall' || card.kind === 'choice') && card.targets?.length)
-    outbox.judgments.push(choiceJudgment(attempt.id, result.correct === true, card.targets, at, card.kind));
+    outbox.judgments.push(choiceJudgment(attempt.id, result.correct === true, card.targets, at, card.kind, attempt.gradeSource));
   const needsAnother = result.correct === true && lapseFor(s.practice, previous)?.remaining === 2;
   if (result.correct === false || callback || needsAnother) {
     const lapse = reinforceAttempt(s, attempt, callback, at, outbox, needsAnother, previous);
@@ -1702,7 +1778,7 @@ function callbackEvent(session: Session, attempt: Attempt, callback: CorrectionC
 }
 
 /** Leave the attempt untouched. Only the card in this session's deck opens more work. */
-function reinforceAttempt(s: State, attempt: Attempt, callback: CorrectionCallback | null, at: string, outbox: Outbox,
+function reinforceAttempt(s: State, attempt: Attempt, callback: CorrectionCallback | null, at: string, outbox: PracticeOutbox,
   needsAnother: boolean, previous?: PracticeWork & SkipItem) {
   const p = s.practice;
   const card = attempt.card;
@@ -1734,7 +1810,7 @@ function reinforceAttempt(s: State, attempt: Attempt, callback: CorrectionCallba
 }
 
 /** Track coverage on the work that was actually reserved, including a shared correction. */
-function updateWordLapse(p: Practice, attempt: Attempt, opener: QueuedCard, callback: CorrectionCallback | null, outbox: Outbox) {
+function updateWordLapse(p: Practice, attempt: Attempt, opener: QueuedCard, callback: CorrectionCallback | null, outbox: PracticeOutbox) {
   const card = attempt.card;
   if (p.mode !== 'Daily mix' || (card.kind !== 'recall' && card.kind !== 'choice') || (card.targets?.length ?? 0) > 1) return;
   const work = skippableWork(p, opener).find(w => matchesForms(card, new Set(workForms(w))));
@@ -1936,6 +2012,9 @@ async function mutate(
   onChatText?: (text: string) => void,
 ) {
   const now = new Date().toISOString();
+  if (s.practice.pendingRecall &&
+      ['practice', 'answer', 'reveal', 'next', 'skipForToday', 'flagExercise', 'refreshChoice'].includes(a.type))
+    throw new JournalConflict('Your submitted answer is waiting for tutor feedback.');
   // Older tabs can still retry a whole-reading save, including one with a receipt.
   if (a.type === 'saveReading') return;
   if (a.type === 'readingPosition') {
@@ -2253,8 +2332,12 @@ async function mutate(
       if (c.kind === 'choice' && !c.choices.includes(a.answer))
         throw new JournalConflict('Choose one of the offered expressions.');
       const match = c.kind === 'recall' ? matchedRecallForm(c, a.answer) : undefined;
-      const correct = c.kind === 'choice' ? a.answer === c.answer : c.kind === 'recall' ? match !== undefined : null;
-      const result: Result = { correct, feedback: c.answer };
+      if (c.kind === 'recall' && match === undefined) {
+        p.pendingRecall = { id: a.id, card: attemptedCard, answer: a.answer, at: now };
+        return;
+      }
+      const correct = c.kind === 'choice' ? a.answer === c.answer : c.kind === 'recall' ? true : null;
+      const result: Result = { correct, feedback: correct ? c.answer : c.explanation };
       if (match !== undefined && match !== c.answer) {
         outbox.judgments.push({
           id: randomUUID(), eventId: a.id, at: now, source: 'rule',
@@ -2262,14 +2345,9 @@ async function mutate(
             reason: 'Matched a listed alternative.' },
         });
       }
-      if (correct !== true) {
-        result.feedback = c.kind === 'recall' && !c.explanation.startsWith(c.answer) ? c.answer + ' · ' + c.explanation : c.explanation;
-      }
-      const attempt: Attempt = { id: a.id, card: attemptedCard, answer: a.answer, result };
+      const attempt: Attempt = { id: a.id, card: attemptedCard, answer: a.answer, result, ...(c.kind === 'recall' && { gradeSource: 'rule' }) };
       let callback: CorrectionCallback | null = null;
-      if (c.kind === 'recall' && correct === false) {
-        attempt.pendingFeedback = { sessionId: p.session?.id, onRetry: !!previous };
-      } else if (correct !== true && !previous) {
+      if (correct !== true && !previous) {
         try {
           const response = await consult(backend, 'feedback', feedbackContext(s, c, a.answer));
           callback = p.mode === 'Daily mix' && correct === false ? usableCallback(c, response.callback, outbox) : response.callback;
@@ -2421,7 +2499,7 @@ function convertHistory(s: State) {
     out.events.push(answerEvent(attempt, null));
     const kind = attempt.card.kind;
     if ((kind === 'choice' || kind === 'recall') && attempt.card.targets?.length)
-      out.judgments.push(choiceJudgment(attempt.id, attempt.result.correct === true, attempt.card.targets, new Date().toISOString(), kind));
+      out.judgments.push(choiceJudgment(attempt.id, attempt.result.correct === true, attempt.card.targets, new Date().toISOString(), kind, attempt.gradeSource));
   }
   for (const intake of s.wordIntakes)
     out.events.push({ id: 'history-word-' + intake.id, at: null, kind: 'addWord', surface: 'home', text: intake.text, context: { context: intake.context } });
@@ -3074,83 +3152,116 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       });
     }
   }
-  // The grade and ordinary reservation commit before the tutor runs. A receipt
-  // replay can join the same call, and reopening the journal resumes pending turns.
+  // A receipt reserves the submission. Replays join the same feedback call, and
+  // reopening the journal resumes a submission whose grade never committed.
   let shadowJobs = 0;
   const feedbackCalls = new Map<string, Promise<void>>();
   function finishMissFeedback(id: string): Promise<void> {
     const running = feedbackCalls.get(id);
     if (running) return running;
     const task = background('Practice miss feedback', id, () => prepareMissFeedback(id))
+      .catch(error => {
+        if (!closed && ownedRecall === id) releaseRecallClaim();
+        feedbackRecovery.wake();
+        throw error;
+      })
       .finally(() => feedbackCalls.delete(id));
     feedbackCalls.set(id, task);
     return task;
   }
 
+  // Multiple local servers may open the same journal. Claim only the pending
+  // submission, leaving SQLite and the action queue free during the tutor turn.
+  let ownedRecall: string | undefined;
+  function releaseRecallClaim() {
+    if (!ownedRecall) return;
+    db.prepare(`UPDATE journal SET body=json_remove(body,'$.practice.pendingRecall.grader'), revision=revision+1
+      WHERE json_extract(body,'$.practice.pendingRecall.id')=? AND json_extract(body,'$.practice.pendingRecall.grader.pid')=?`)
+      .run(ownedRecall, process.pid);
+    ownedRecall = undefined;
+  }
+  function claimRecall({ id, grader }: PendingRecall) {
+    if (grader) {
+      try {
+        process.kill(grader.pid, 0);
+        // A restored snapshot can retain the PID of a server working on a
+        // different copy. Allow the SDK's one-minute turn time plus commit time.
+        return Date.now() > grader.until ? 'timed out' : 'waiting';
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== 'ESRCH') throw err;
+      }
+    }
+    const claim = db.prepare(`UPDATE journal SET body=json_set(body,'$.practice.pendingRecall.grader',json_object('pid',?,'until',?)), revision=revision+1
+      WHERE json_extract(body,'$.practice.pendingRecall.id')=? AND json_extract(body,'$.practice.pendingRecall.grader.pid') IS ?`)
+      .run(process.pid, Date.now() + 90_000, id, grader?.pid ?? null);
+    if (claim.changes) ownedRecall = id;
+    return claim.changes ? 'claimed' : 'waiting';
+  }
+  async function feedbackInput(id: string) {
+    while (!closed) {
+      const { s } = read();
+      const pending = s.practice.pendingRecall;
+      if (pending?.id === id) {
+        const claim = await enqueue(() => closed ? undefined : claimRecall(pending));
+        if (!claim || claim === 'timed out') return claim;
+        if (claim === 'waiting') {
+          await delay(100);
+          continue;
+        }
+        const ctx = feedbackContext(s, pending.card, pending.answer);
+        ctx.retryTarget = pending.card.answer;
+        return ctx;
+      }
+      const legacy = s.attempts.find(a => a.id === id && a.pendingFeedback);
+      if (!legacy?.pendingFeedback) return;
+      const ctx = feedbackContext(s, legacy.card, legacy.answer);
+      ctx.retryTarget = legacy.card.answer;
+      ctx.callbackAvailable = !!legacy.pendingFeedback.sessionId && s.practice.session?.id === legacy.pendingFeedback.sessionId;
+      return ctx;
+    }
+  }
+
   async function prepareMissFeedback(id: string) {
-    const { s } = read();
-    const attempt = s.attempts.find(a => a.id === id);
-    if (!attempt?.pendingFeedback) return;
-    const ctx = feedbackContext(s, attempt.card, attempt.answer);
-    ctx.retryTarget = attempt.card.answer;
-    ctx.callbackAvailable = !!attempt.pendingFeedback.sessionId && s.practice.session?.id === attempt.pendingFeedback.sessionId;
+    const ctx = await feedbackInput(id);
+    if (!ctx) return;
     let response: SituationOutput<'feedback'> | undefined;
     try {
-      response = await consult(backend, 'feedback', ctx);
+      if (ctx === 'timed out') activityOutcome('Feedback unavailable');
+      else response = await consult(backend, 'feedback', ctx);
     } catch {
       activityOutcome('Feedback unavailable');
     }
     await enqueue(() => {
       if (closed) return;
-      const { s: latest, revision } = read();
-      const current = latest.attempts.find(a => a.id === id);
-      if (!current?.pendingFeedback) return;
-      const { sessionId, onRetry } = current.pendingFeedback;
-      delete current.pendingFeedback;
-      const showingResult = !!latest.practice.result && latest.attempts.at(-1)?.id === id;
-      const at = new Date().toISOString();
-      const outbox = { ...practiceInputs(), events: [] as NewEvent[], judgments: [] as JudgmentRecord[] };
-      if (response) {
-        applyFeedbackText(latest, current, response);
-        const retry = response.retry;
-        let applied: RetryChoice = 'keep';
-        if (sessionId && sessionId === latest.practice.session?.id && !current.flagged) {
-          // Repeated attempts used their prepared cue without opening another
-          // correction. Only an explicit contrast may replace that retry.
-          let callback = response.callback;
-          if (onRetry && retry?.choice !== 'contrast') callback = null;
-          if (retry?.choice === 'contrast' || latest.practice.mode === 'Daily mix')
-            callback = usableCallback(current.card, callback, outbox, retry?.choice === 'contrast');
-          if (callback && repeatsRecall(callback.form, callback.recall.prompt, recentPracticePrompts(latest))) callback = null;
-          applied = applyRetryChoice(latest, current, retry?.choice, callback, at, outbox);
-          if (applied === 'release' && current.result.outcome !== 'revealed') current.result.retryReleased = true;
-        }
-        outbox.judgments = feedbackJudgments(current, response, applied, at, backend);
-      } else if (showingResult) {
-        latest.notice = 'Your answer was recorded. Tutor feedback is unavailable for this turn.';
-      }
-      if (showingResult) latest.practice.result = current.result;
       let shadowClaimed = false;
+      let current: Attempt | undefined;
       db.exec('BEGIN IMMEDIATE');
       try {
-        record(outbox);
-        write(latest, revision);
-        if (recallShadow) {
-          // Claim once with the completed feedback, including feedback failures.
-          // Concurrent openers and receipt replays cannot double bill this miss.
-          shadowClaimed = observeActivityWrite(() => beginRecallShadow(db, id, recallShadowPolicy.version, !!response)) ?? false;
+        const { s: latest, revision } = read();
+        const outbox: PracticeOutbox = { ...practiceInputs(), events: [], judgments: [] };
+        current = applyRecallFeedback(latest, id, response, backend, outbox);
+        if (current) {
+          record(outbox);
+          write(latest, revision);
+          if (latest.practice.wordLapses?.some(l => l.pending.includes(id))) activity?.link('Prepare word retry', id);
+          if (recallShadow)
+            shadowClaimed = observeActivityWrite(() => beginRecallShadow(db, id, recallShadowPolicy.version, !!response)) ?? false;
         }
         db.exec('COMMIT');
+        if (ownedRecall === id) ownedRecall = undefined;
+        if (latest.practice.wordLapses?.some(l => l.pending.length)) variants.wake();
+        if (needsCard(latest.practice)) practice.wake();
       } catch (error) {
         db.exec('ROLLBACK');
         throw error;
       }
-      if (shadowClaimed && recallShadow) {
+      if (shadowClaimed && recallShadow && current) {
+        const { card, answer } = current;
         shadowJobs++;
         setImmediate(async () => {
           try {
             await background(recallShadowJob, id, () =>
-              runPracticeRecallShadow(db, recallShadow, id, current.card.prompt, recallForms(current.card), current.answer));
+              runPracticeRecallShadow(db, recallShadow, id, card.prompt, recallForms(card), answer));
           } catch {
             if (db.isOpen) observeActivityWrite(() => interruptRecallShadow(db, id, recallShadowPolicy.version));
             console.warn('Could not record a typed recall shadow result.');
@@ -3160,8 +3271,6 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           }
         });
       }
-      if (latest.practice.wordLapses?.some(l => l.pending.length)) variants.wake();
-      if (needsCard(latest.practice)) practice.wake();
     });
   }
 
@@ -3242,7 +3351,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   const reveals = worker(prepareRevealHooks);
   const feedbackRecovery = worker(async () => {
     while (!closed) {
-      const pending = read().s.attempts.find(a => a.pendingFeedback);
+      const { s } = read();
+      const pending = s.practice.pendingRecall ?? s.attempts.find(a => a.pendingFeedback);
       if (!pending) return;
       await finishMissFeedback(pending.id);
     }
@@ -3266,6 +3376,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (old) {
       if (old.fingerprint !== hash)
         throw new JournalConflict('This action ID already identifies a different request.');
+      s = read().s;
       activityOutcome('Receipt replay');
       if (a.type === 'importPdf') return result('pdf-' + a.fingerprint);
       if (a.type === 'importReading') {
@@ -3306,7 +3417,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       }
       if (activity) {
         if (a.type === 'practice' && s.practice.session?.lookupReviewPending) activity.link('Reading admission', s.practice.session.id);
-        if (a.type === 'answer' && s.attempts.at(-1)?.pendingFeedback) {
+        if (a.type === 'answer' && s.practice.pendingRecall?.id === a.id) {
           activity.link('Practice miss feedback', a.id);
           if (recallShadow) activity.link(recallShadowJob, a.id);
         }
@@ -3344,7 +3455,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   let pausedRecall: { cardId: string; shownAt?: string | null; requestId: string; answer: string } | undefined;
   function needsTypoPause(a: Answer, p: Practice) {
     const card = p.session ? currentCard(p) : p.cards[p.index];
-    if (!recallLexicon || card?.kind !== 'recall' || card.id !== a.cardId || p.result ||
+    if (!recallLexicon || card?.kind !== 'recall' || card.id !== a.cardId || p.result || p.pendingRecall ||
         db.prepare('SELECT 1 FROM receipts WHERE id=?').get(a.id)) return false;
     const shownAt = p.session?.shownAt;
     if (a.shownAt && a.shownAt !== shownAt) throw new JournalConflict('This exercise changed. Refresh the session.');
@@ -3377,7 +3488,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   practice.wake();
   variants.wake();
   reveals.wake();
-  if (read().s.attempts.some(a => a.pendingFeedback)) feedbackRecovery.wake();
+  const initialState = read().s;
+  if (initialState.practice.pendingRecall || initialState.attempts.some(a => a.pendingFeedback)) feedbackRecovery.wake();
   return {
     get: () => view(read().s),
     importFromExtension(input: ExtensionImport) {
@@ -3404,13 +3516,15 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     async act(a: Action, onChatText?: (text: string) => void): Promise<ActionResult> {
       if (a.type !== 'answer') return enqueue(() => perform(a, onChatText));
       const result = await enqueue(() => answer(a));
-      if (!result.attempts.some(attempt => attempt.id === a.id && attempt.pendingFeedback)) return result;
+      if (result.practice.pendingRecall?.id !== a.id && !result.attempts.some(attempt => attempt.id === a.id && attempt.pendingFeedback))
+        return result;
       await finishMissFeedback(a.id);
       return closed ? result : view(read().s);
     },
     /** What is worth practicing next, with reasons. */
     priority: (now?: Date) => priorityOf(db, now),
     close() {
+      releaseRecallClaim();
       closed = true;
       if (!activity && !shadowJobs) db.close();
     },

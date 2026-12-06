@@ -75,7 +75,7 @@ export async function buildFixture(path: string) {
   const j = openJournal(path, offline);
   const act = (a: Record<string, unknown>) => j.act({ id: randomUUID(), ...a } as Parameters<Journal['act']>[0]);
   try {
-    // An earlier session includes a listed alternative and two tutor-interpreted misses.
+    // An earlier session includes a listed alternative, a tutor credit and an ambiguous cue.
     const recalls = [['责任分配', '分工'], ['毫无关系', '毫不相关'], ['让人觉得', '让我感觉']] as const;
     for (const [form] of recalls)
       await act({ type: 'tutor', message: 'Can you queue some practice for ' + form + '?', surface: 'home', source: '' });

@@ -90,20 +90,68 @@ test('a callback is optional and must recall an expression the correction actual
   assert.throws(() => validateTurn('ask', corrected, { ...ctx, trigger: 'ask' }), /Only exercise feedback/);
 });
 
-function demoRecallMiss(expected: string, answer: string): TurnContext {
+function demoRecallMiss(expected: string, answer: string, targets: string[] = []): TurnContext {
   const queued = demoTutor({ ...base, message: 'Can you queue some practice for ' + expected + '?' });
   const card = queued.action?.exercise;
   assert.ok(card?.kind === 'recall' && card.answer === expected);
   return { ...base, trigger: 'miss', message: answer, retryTarget: expected, callbackAvailable: true,
-    source: JSON.stringify({ kind: card.kind, prompt: card.prompt, expected, explanation: card.explanation }) };
+    source: JSON.stringify({ kind: card.kind, prompt: card.prompt, expected, accepted: card.accepted,
+      explanation: card.explanation, source: queued.action?.detail, targets }) };
 }
 
-test('offline feedback can release equivalent wording or practise the difference in a new situation', () => {
+test('offline typed recall grades the construction used in the phone cue', () => {
+  const ctx = demoRecallMiss('把这个问题看得太绝对', ' 把事情看得太绝对 ', ['把…看得太绝对']);
+  assert.deepEqual(JSON.parse(ctx.source).accepted, ['把这事看得太绝对']);
+  assert.equal(JSON.parse(ctx.source).prompt, '孩子该不该用手机？我觉得不能____，还得看孩子多大。');
+  const valid = validateTurn('feedback', demoTutor(ctx), ctx);
+  assert.equal(valid.valid_alternative?.answer, ctx.message);
+  assert.match(valid.valid_alternative!.reason, /把…看得太绝对/);
+  assert.equal(valid.retry, null);
+
+  const paraphrase = { ...ctx, message: '一概而论' };
+  const miss = validateTurn('feedback', demoTutor(paraphrase), paraphrase);
+  assert.equal(miss.valid_alternative, null);
+  assert.match(miss.reply, /一概而论 works in the sentence.*把…看得太绝对/);
+  assert.match(miss.reply, /Put the issue after 把/);
+});
+
+test('a typed recall verdict must echo the submitted wording and never credits a choice or open answer', () => {
+  const ctx = demoRecallMiss('把这个问题看得太绝对', ' 把事情看得太绝对 ', ['把…看得太绝对']);
+  const proposal = demoTutor(ctx);
+  assert.ok(proposal.valid_alternative);
+  const edited = { ...proposal, valid_alternative: { ...proposal.valid_alternative, answer: ctx.message.trim() } };
+  assert.throws(() => validateTurn('feedback', edited, ctx), /did not echo the typed recall answer/);
+  const malformed = { ...proposal, valid_alternative: { answer: ctx.message, reason: ' ' } };
+  assert.throws(() => validateTurn('feedback', malformed, ctx));
+  assert.equal(validateTurn('feedback', { ...proposal, valid_alternative: null }, ctx).valid_alternative, null);
+  const choice = { ...ctx, source: JSON.stringify({ ...JSON.parse(ctx.source), kind: 'choice' }) };
+  assert.equal(validateTurn('feedback', edited, choice).valid_alternative, null);
+  const open = { ...ctx, trigger: 'answer' as const };
+  assert.equal(validateTurn('feedback', { ...malformed, landed: true }, open).valid_alternative, null);
+});
+
+test('an unscripted offline recall miss points back to the expression', () => {
+  const ctx: TurnContext = { ...base, trigger: 'miss', message: '烘干',
+    source: JSON.stringify({ kind: 'recall', prompt: 'Air-dry the laundry.', expected: '晾干',
+      accepted: [], explanation: '晾干 dries something by exposing it to the air.', source: '', targets: ['晾干'] }) };
+  const result = validateTurn('feedback', demoTutor(ctx), ctx);
+  assert.equal(result.valid_alternative, null);
+  assert.match(result.reply, /recalling “晾干”/);
+  const choice = { ...ctx, source: JSON.stringify({ ...JSON.parse(ctx.source), kind: 'choice' }) };
+  assert.equal(validateTurn('feedback', demoTutor(choice), choice).reply, '');
+});
+
+test('offline feedback credits equivalent wording or practises the difference in a new situation', () => {
   const equivalent = demoRecallMiss('毫无关系', '毫不相关');
-  const release = validateTurn('feedback', demoTutor(equivalent), equivalent);
-  assert.equal(release.valid_alternative?.answer, equivalent.message);
-  assert.equal(release.retry?.choice, 'release');
-  assert.equal(release.callback, null);
+  const credited = validateTurn('feedback', demoTutor(equivalent), equivalent);
+  assert.equal(credited.valid_alternative?.answer, equivalent.message);
+  assert.equal(credited.retry, null);
+  assert.equal(credited.callback, null);
+
+  const tracked = demoRecallMiss('毫无关系', '毫不相关', ['毫无关系']);
+  const trackedMiss = validateTurn('feedback', demoTutor(tracked), tracked);
+  assert.equal(trackedMiss.valid_alternative, null);
+  assert.match(trackedMiss.reply, /recalling “毫无关系”/);
 
   const ambiguous = demoRecallMiss('让人觉得', '让我感觉');
   const contrast = validateTurn('feedback', demoTutor(ambiguous), ambiguous);
@@ -131,7 +179,8 @@ test('a proposed contrast needs a usable fresh cue for the original target', () 
   }
   assert.equal(validateTurn('feedback', proposal, { ...ctx, previousPrompts: [callback.recall.prompt] }).callback, null);
   const keep = { choice: 'keep', reason: 'This cue already brings out the distinction.' } as const;
-  assert.deepEqual(validateTurn('feedback', { retry: keep }, ctx).retry, keep);
+  assert.throws(() => validateTurn('feedback', { retry: keep }, ctx), /miss needs tutor feedback/);
+  assert.deepEqual(validateTurn('feedback', { reply: proposal.reply, retry: keep }, ctx).retry, keep);
   assert.equal(validateTurn('feedback', { retry: keep }, { ...ctx, retryTarget: undefined }).retry, null);
   assert.equal(validateTurn('feedback', { retry: keep, landed: true }, { ...ctx, trigger: 'answer' }).retry, null);
 });

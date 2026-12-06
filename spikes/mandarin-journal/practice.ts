@@ -128,6 +128,12 @@ const emptyStation = recall(
   'You step inside an empty station after dark. “The empty station makes you feel a little uneasy.” 这座空荡荡的车站____有点不安。',
   '让人觉得', '让人觉得 describes the feeling the station gives people in general.',
 );
+const phoneUse = recall(
+  '孩子该不该用手机？我觉得不能____，还得看孩子多大。',
+  '把这个问题看得太绝对',
+  'In 把…看得太绝对, 把 introduces the issue and 看得太绝对 says you take too rigid a view of it.',
+  ['把这事看得太绝对'],
+);
 const series: Series[] = [
   {
     match: /窗台上搁着半杯茶/,
@@ -199,6 +205,10 @@ const series: Series[] = [
   {
     match: /让人觉得/, title: 'Describing an impression', introduction: 'Try describing the impression a place gives.',
     exercises: [emptyStation],
+  },
+  {
+    match: /看得太绝对/, title: 'Taking too rigid a view', introduction: 'Try giving your take on when children should use phones.',
+    exercises: [phoneUse],
   },
   {
     match: only,
@@ -581,6 +591,7 @@ const demoHooks: { answers: string[]; reply: string }[] = [
   { answers: ['分心', '容易分心', '本来在看书，手机一响，我就去刷消息了。'], reply: 'A phone lights up beside an open book, pulling one eye to the screen. That split is the 分 in 分心.' },
   { answers: ['鸟食'], reply: 'Hear the seeds rattle into a metal dish, then the tap of a sparrow’s beak. That little meal is 鸟食.' },
   { answers: ['过来吃'], reply: 'Watch the sparrow hop over (过来) and dip its beak into the millet (吃).' },
+  { answers: [phoneUse.answer], reply: 'Picture a parent changing their mind as soon as they hear the child’s age. The issue goes after 把, and 看得太绝对 describes the rigid take they just reconsidered.' },
   { answers: ['喂', '喂鸟'], reply: 'Picture a robin dropping a worm into a wide-open beak. 喂 is what the robin carrying the worm does.' },
   { answers: ['只是'], reply: 'Picture empty palms as someone explains, “我只是在等人。” Waiting is the whole story.' },
   { answers: ['只'], reply: 'One lonely feeder hangs from the balcony. Hold up a single finger as you say “我只挂了一个。”' },
@@ -685,16 +696,23 @@ function demoTurn(input: TurnContext): TutorResult {
       if (!input.reveal) throw new Error('A reveal needs its practice card');
       return { reply: demoReveal(input.reveal) };
     case 'miss': {
-      const { kind, prompt, expected }: { kind: string; prompt: string; expected: string } = JSON.parse(input.source);
-      if (kind === 'recall' && (
+      const { kind, prompt, expected, targets }: { kind: string; prompt: string; expected: string; targets?: string[] } = JSON.parse(input.source);
+      if (kind === 'recall' && prompt === phoneUse.prompt && expected === phoneUse.answer) {
+        if (text === '把事情看得太绝对') {
+          const reason = '把事情看得太绝对 fits the blank and uses 事情 as the object of 把…看得太绝对.';
+          return { reply: reason, valid_alternative: { answer: input.message, reason } };
+        }
+        const guidance = 'Put the issue after 把 and finish with 看得太绝对 to express taking too rigid a view.';
+        return response(text === '一概而论' ? '一概而论 works in the sentence. This cue practises 把…看得太绝对. ' + guidance : guidance);
+      }
+      if (kind === 'recall' && !targets?.length && (
         (prompt === unrelatedReports.prompt && expected === unrelatedReports.answer && text === '毫无关系') ||
         (prompt === unrelatedPowerCut.prompt && expected === unrelatedPowerCut.answer && text === '毫不相关')
       )) {
         const reason = text === '毫无关系'
           ? '两份报告毫无关系 naturally says that the two reports have no connection at all.'
           : '跟停电毫不相关 also rules out any connection with the power cut.';
-        return { reply: reason, valid_alternative: { answer: input.message, reason },
-          retry: { choice: 'release', reason: 'The learner expressed the complete lack of a connection that this cue asks for.' } };
+        return { reply: reason, valid_alternative: { answer: input.message, reason } };
       }
       if (kind === 'recall' && prompt === emptyStation.prompt && expected === emptyStation.answer && text === '让我感觉') {
         return {
@@ -738,6 +756,7 @@ function demoTurn(input: TurnContext): TutorResult {
         return response('放心 means you feel reassured. 分心 describes your attention being pulled away.');
       if (expected === '分心' || catalogueId === 'fen-xin')
         return response('Think of 分心 as your attention splitting between two things.');
+      if (kind === 'recall') return response('Try recalling “' + expected + '” from this cue.');
       return response('');
     }
     case 'ask':

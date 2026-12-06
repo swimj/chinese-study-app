@@ -6,6 +6,7 @@ import type { CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
+import { isTypedRecallFeedback, recallFeedbackSchema } from './situations/feedback.ts';
 import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { RawBeat } from './situations/teach.ts';
@@ -121,19 +122,20 @@ export const TUTOR_MODEL = process.env.JOURNAL_MODEL || 'gpt-6.2-sol';
 export const TEACH_MODEL = process.env.JOURNAL_TEACH_MODEL || 'gpt-6-luna';
 const modelFor = (name: SituationName) =>
   name === 'teach' ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
-const agents = new Map<SituationName, Agent<TurnContext, z.ZodObject>>();
-function agentFor(name: SituationName) {
-  let agent = agents.get(name);
+type AgentKey = SituationName | 'recallFeedback';
+const agents = new Map<AgentKey, Agent<TurnContext, z.ZodObject>>();
+function agentFor(name: SituationName, key: AgentKey, outputType: z.ZodObject) {
+  let agent = agents.get(key);
   if (!agent) {
     const situation: { tools?: Tool<TurnContext>[]; standalone?: boolean } = situations[name];
     agent = new Agent<TurnContext, z.ZodObject>({
       name: situation.standalone ? 'Journal back office' : 'Journal tutor',
       ...modelFor(name),
       tools: situation.tools ?? [recall],
-      outputType: situations[name].schema,
+      outputType,
       instructions: instructionsFor(name),
     });
-    agents.set(name, agent);
+    agents.set(key, agent);
   }
   return agent;
 }
@@ -141,15 +143,17 @@ function agentFor(name: SituationName) {
 /** Runs one tutor situation through the SDK. The caller validates the result. */
 export async function runSituation(name: SituationName, input: TurnContext): Promise<TutorResult> {
   const situation = situations[name];
+  const gradingRecall = name === 'feedback' && isTypedRecallFeedback(input);
+  const outputType = gradingRecall ? recallFeedbackSchema : situation.schema;
   return agentRun(name, modelFor(name).model, async () => {
-    const result = await journalRunner.run(agentFor(name), JSON.stringify(situation.buildInput(input)), {
+    const result = await journalRunner.run(agentFor(name, gradingRecall ? 'recallFeedback' : name, outputType), JSON.stringify(situation.buildInput(input)), {
       context: input,
       maxTurns: name === 'reveal' ? 1 : 5,
       // High-effort teaching can think for a while.
       signal: AbortSignal.timeout(name === 'teach' ? 120_000 : 60_000),
     });
     if (!result.finalOutput) throw new Error('Tutor returned no completed turn');
-    return situation.schema.parse(result.finalOutput);
+    return outputType.parse(result.finalOutput);
   });
 }
 

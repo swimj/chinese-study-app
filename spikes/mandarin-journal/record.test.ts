@@ -477,7 +477,7 @@ async function startTypoCheck(t: TestContext, missFeedback?: TutorResult) {
   return { j, practice, db, calls };
 }
 
-test('a tutor-endorsed miss retains its feedback, priority signal and place in missed exercises', async t => {
+test('a tutor-endorsed recall retains its feedback and earns the correct priority signal after a typo pause', async t => {
   const reply = '榔头 also names a hammer.';
   const { j, practice, db, calls } = await startTypoCheck(t, {
     reply, valid_alternative: { answer: '榔头', reason: reply },
@@ -487,19 +487,19 @@ test('a tutor-endorsed miss retains its feedback, priority signal and place in m
   assert.ok((await j.act(typed)).recallPaused, '榔头 is absent from the test lexicon');
   const action = { ...typed, id: randomUUID(), afterTypoPause: true } as const;
   const state = await j.act(action);
-  assert.equal(state.practice.result?.correct, false);
+  assert.equal(state.practice.result?.correct, true);
   assert.ok(state.practice.result.feedback.endsWith(reply));
   await j.act(action);
   assert.equal(calls.filter(trigger => trigger === 'miss').length, 1);
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
-    kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: false,
-    model: 'demo', prompt: 'feedback-v3',
+    kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: true,
+    model: 'demo', prompt: 'feedback-v4',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
-  assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'missed', 'recall']]);
+  assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);
   const retry = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
-  assert.equal(retry.practice.card?.id, action.cardId);
+  assert.equal(retry.practice.card, null);
 });
 
 for (const scenario of [
@@ -553,7 +553,7 @@ test('a missed card returning in Keep going gets its own typing pause', async t 
   assert.equal((await j.act({ ...first, id: randomUUID(), shownAt: again.practice.card!.shownAt! })).recallPaused, true);
 });
 
-test('an old-app review is typed from memory and graded by its forms, ignoring spacing and punctuation', async () => {
+test('an imported review accepts normalized forms immediately and sends an unlisted answer to the tutor', async () => {
   const box = sandbox();
   const db = new DatabaseSync(box.path);
   importHosted(db, {
@@ -585,7 +585,7 @@ test('an old-app review is typed from memory and graded by its forms, ignoring s
     assert.ok(s.practice.result?.feedback.startsWith(formFor(card.prompt)), 'a miss shows the expected form first');
     await settle(j);
     const sources = read(box.path, judgments).map((x) => x.source);
-    assert.deepEqual(sources, ['rule:recall-v1', 'rule:recall-v1'], 'graded by rule, with no model reading');
+    assert.deepEqual(sources, ['rule:recall-v1', 'tutor:recall-v1']);
   } finally {
     j.close();
     box.done();

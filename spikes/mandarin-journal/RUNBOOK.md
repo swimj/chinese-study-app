@@ -148,13 +148,40 @@ python3 language-assets/tools/fetch_release.py v1
 
 The tool verifies both the language bundle and the registry snapshot, including each extracted file, in the ignored `language-assets/.cache/v1/` directory. The databases are under `releases/v1/` inside that cache. Build tools use the allocation ledger under `registry/`. Running the fetch command on an existing v1 cache installs the additional snapshot. Repeat the command for an offline check. If it reports a missing or damaged file, add `--repair` to download and verify a replacement. The [language-assets guide](language-assets/README.md) covers rebuilding, attribution and release publication.
 
+## Inspect typed recall evidence
+
+From the journal directory, run the read-only report on the checkout’s fixture.
+
+```sh
+npm run journal:answer-evidence
+npm run --silent journal:answer-evidence -- --json
+```
+
+Set `JOURNAL_PROFILE=copy` to read the local live copy. The primary checkout
+can also use `JOURNAL_PROFILE=live`. The output quotes learner submissions,
+so treat evidence from a copy or the live journal as personal data.
+
+The latest 25 entries show the cue, submission, reference and recorded grade.
+`rule` covers a match to the reference or a listed alternative.
+`tutor` includes a verdict. A `valid_alternative` earns credit. Both
+`ambiguous_cue` and `miss` record a miss. `rule_fallback` records the rule
+miss when the tutor cannot return a usable verdict. Earlier entries keep their
+recorded grades and evidence and show unrecorded provenance when the answer
+event lacks it. The JSON output represents absent provenance with `null`.
+
+Read the judgment details for a matched alternative, the reason an unlisted
+answer fits, or the readings of an ambiguous cue. A tutor retry decision
+includes its reason and, when recorded, the model and prompt version. If a
+proposed contrast fails validation, the report shows that the retry was kept.
+Shadow results appear alongside the grade when available.
+
 ## Inspect model activity
 
 Open **Model activity** in the scrapbook menu, or visit `/operator/activity` on the running journal. Choose the last hour, 24 hours, or seven days. The summary counts actions and individual provider attempts by their start times in UTC. Actions include valid local operations and receipt replays. Saving a reading position updates the bookmark without adding an action to Model activity. After a restart, work queued before recording began can appear under **Previously queued**. Expand **Usage by app behavior** to compare action frequency, total calls, calls per action, and spend for actions started in the period. Use **Refresh** for new activity.
 
 **Reader decision comparisons** counts each fast decision once, by policy version, outcome and comparison category, using the original lookup’s start time. **Below-threshold decisions that matched** shows the winning probabilities for cards that d1-ultra deferred and growth later linked. Open a lookup’s trace for its selected sense ID, threshold and growth outcome. An accepted card shows **no stronger-model comparison answer** until a recheck supplies one. For lookups settled before live recording began, use the [historical decision report](#compare-reader-decisions-with-sol-and-catalog-growth).
 
-**Typed recall shadow** groups recorded misses by version and answer time. Compare the feedback tutor’s judgment with the binary P(yes) bands and the four-way winning labels. The disagreement counts show P(yes) ≥ 0.90 without a `valid_alternative` and `valid_alternative` with P(yes) < 0.90. Both counts require a recorded binary decision and available tutor feedback. **No annotation** means the tutor returned feedback without tagging the answer. Expand **Disagreement examples** or open the answer’s action trace to read the cue, submission, reference and each shadow call. The live tutor schedules two OpenRouter calls after feedback on each submitted rule miss. Supply `OPENROUTER_API_KEY` for the decisions. A missing key appears as a call error. To stop future calls, set `JOURNAL_TYPED_RECALL_SHADOW=0` in the journal’s `.env` and restart.
+**Typed recall shadow** groups submitted rule nonmatches by version and answer time, including correct answers credited by the tutor. Compare the feedback tutor’s judgment with the binary P(yes) bands and the four-way winning labels. The disagreement counts show P(yes) ≥ 0.90 without a `valid_alternative` and `valid_alternative` with P(yes) < 0.90. Both counts require a recorded binary decision and available tutor feedback. **No annotation** means the tutor returned feedback without tagging the answer. Expand **Disagreement examples** or open the answer’s action trace to read the cue, submission, reference and each shadow call. Live practice schedules two OpenRouter calls in the background. Each gets the cue, accepted forms and submission, with the tutor’s verdict held back. The results serve only as comparison evidence. Supply `OPENROUTER_API_KEY` for the decisions. A missing key appears as a call error. To stop future calls, set `JOURNAL_TYPED_RECALL_SHADOW=0` in the journal’s `.env` and restart.
 
 **Lookup latency** groups measured reader requests by route. Choose a route under **Stage timings** to compare the count, median and p90 for its dictionary stage (segmentation and local entry lookup), catalog load, decision and contextual call. Historical selector timings appear separately when present. Catalog time includes reading the journal overlay and fetching the exact spelling’s menu from the active catalog. A decision that defers to Sol contributes to both call stages and their sum. The median averages the middle two samples for an even count. The p90 is the observed sample at the 90th percentile by nearest rank. Each stage counts only requests that measured it.
 

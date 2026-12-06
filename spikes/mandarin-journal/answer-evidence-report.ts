@@ -31,20 +31,16 @@ const labels = {
 const limit = 25;
 const noEvidence = 'No recall answer evidence recorded.';
 
-export function answerEvidenceReport(path: string) {
+export function answerEvidenceReport(path: string, json = false) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
-    if (!hasRecord(db)) return noEvidence;
+    if (!hasRecord(db)) return json ? '[]' : noEvidence;
     const hasShadow = hasRecallShadows(db);
-    // Before the shadow trial only judgments produced entries. Include a trial
-    // with no annotation, while keeping the original grouping by judgment time.
-    const shadowOnly = hasShadow ? `UNION ALL
-      SELECT e.at, e.ref, e.id, json_extract(e.context_json, '$.prompt'), '[]', e.seq
-        FROM activity_recall_shadows r JOIN events e ON e.id=r.answerId
-       WHERE NOT EXISTS (SELECT 1 FROM evidence j WHERE j.answer_id=r.answerId)` : '';
+    const shadowEntry = hasShadow ? 'OR EXISTS (SELECT 1 FROM activity_recall_shadows r WHERE r.answerId = e.id)' : '';
+    // Preserve the recorded judgment groups and add submitted grades and shadow
+    // entries that have no such group.
     const rows = db.prepare(`WITH evidence AS (
-      SELECT j.at, e.ref AS card_id, e.id AS answer_id,
-             json_extract(e.context_json, '$.prompt') AS cue,
+      SELECT j.at, e.id AS answer_id,
              json_group_array(json_object('source', j.source, 'body', json(j.body_json))
                ORDER BY json_extract(j.body_json, '$.kind') = 'retry', j.rowid) AS evidence,
              MAX(j.rowid) AS ordinal
@@ -53,24 +49,56 @@ export function answerEvidenceReport(path: string) {
          AND (json_extract(j.body_json, '$.kind') IN ('valid_alternative', 'ambiguous_cue')
            OR (j.source = 'tutor' AND json_extract(j.body_json, '$.kind') = 'retry'))
        GROUP BY e.id, j.at
-    ) SELECT * FROM evidence ${shadowOnly} ORDER BY at DESC, ordinal DESC LIMIT ?`).all(limit);
-    if (!rows.length) return noEvidence;
+    ), entries AS (
+      SELECT * FROM evidence
+      UNION ALL
+      SELECT e.at, e.id, '[]', e.seq
+        FROM events e
+       WHERE e.kind = 'answer'
+         AND (json_extract(e.context_json, '$.gradeSource') IN ('rule', 'tutor', 'rule_fallback')
+           ${shadowEntry})
+         AND NOT EXISTS (SELECT 1 FROM evidence j WHERE j.answer_id = e.id)
+    ) SELECT entries.at, entries.answer_id, e.ref AS card_id, e.text AS submission,
+             json_extract(e.context_json, '$.prompt') AS cue,
+             json_extract(e.context_json, '$.reference') AS reference,
+             json_extract(e.context_json, '$.correct') AS correct,
+             json_extract(e.context_json, '$.gradeSource') AS grade_source,
+             json_extract(e.context_json, '$.tutorVerdict') AS tutor_verdict,
+             entries.evidence
+        FROM entries JOIN events e ON e.id = entries.answer_id
+       ORDER BY entries.at DESC, entries.ordinal DESC LIMIT ?`).all(limit);
 
-    const lines = [`Recent recall answer evidence · ${rows.length} ${rows.length === 1 ? 'entry' : 'entries'}`];
-    for (const row of rows) {
+    const entries = rows.map(row => {
       const evidence = JSON.parse(String(row.evidence)) as Evidence[];
       const [primary] = evidence;
-      const shadow = hasShadow ? recallShadowTrace(db, String(row.answer_id)) : null;
-      if (!primary && !shadow) throw new Error('Answer evidence entry has no evidence');
-      const headline = primary
-        ? `${labels[primary.body.kind]} · ${primary.source} · original grade ${primary.body.correct ? 'correct' : 'incorrect'}`
-        : 'Typed recall shadow · original grade incorrect';
+      const answerId = String(row.answer_id);
+      const shadow = hasShadow ? recallShadowTrace(db, answerId) : null;
+      const gradeSource = row.grade_source;
+      const tutorVerdict = row.tutor_verdict;
+      if (gradeSource !== null && row.correct !== 0 && row.correct !== 1)
+        throw new Error(`Missing recorded grade for answer ${answerId}`);
+      const correct = gradeSource === null ? primary?.body.correct ?? false : row.correct === 1;
+      return {
+        at: row.at, answerId, cardId: row.card_id, cue: row.cue,
+        submission: primary?.body.text ?? row.submission, reference: primary?.body.reference ?? row.reference,
+        correct, gradeSource, tutorVerdict, evidence, shadow,
+      };
+    });
+    if (json) return JSON.stringify(entries, null, 2);
+    if (!entries.length) return noEvidence;
+
+    const lines = [`Recent recall answer evidence · ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`];
+    for (const { at, answerId, cardId, cue, submission, reference, correct, gradeSource, tutorVerdict, evidence, shadow } of entries) {
+      const [primary] = evidence;
+      const label = primary ? `${labels[primary.body.kind]} · ${primary.source}`
+        : gradeSource === null && shadow ? 'Typed recall shadow' : 'Typed recall';
+      const gradeLabel = gradeSource === null ? 'original grade' : 'recorded grade';
       lines.push(
         '',
-        `${row.at} · ${headline}`,
-        `  Answer event ${row.answer_id} · card ${row.card_id}`,
-        `  Cue ${JSON.stringify(row.cue)}`,
-        `  Answer ${JSON.stringify(primary?.body.text ?? shadow?.submission)} · reference ${JSON.stringify(primary?.body.reference ?? shadow?.reference)}`,
+        `${at} · ${label} · ${gradeLabel} ${correct ? 'correct' : 'incorrect'}`,
+        `  Answer event ${answerId} · card ${cardId}`,
+        `  Cue ${JSON.stringify(cue)}`,
+        `  Answer ${JSON.stringify(submission)} · reference ${JSON.stringify(reference)}`,
       );
       for (const entry of evidence) {
         const { body, source } = entry;
@@ -104,6 +132,7 @@ export function answerEvidenceReport(path: string) {
           lines.push(`  ${label} ${outcome} · ${call.elapsedMs} ms · ${call.servedModel ?? call.model}`);
         }
       }
+      lines.push(`  Grade source ${gradeSource ?? 'unrecorded'}${tutorVerdict === null ? '' : ` · tutor verdict ${tutorVerdict}`}`);
     }
     return lines.join('\n');
   } finally {

@@ -118,23 +118,29 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    origin and a grader, and each form measures something different. Real
    production is set off by an intention or by the words already said, like
    predicting the next word; nothing on the page offers the answer.
-   - **Bounded exercises test targets.** Typed recall, judged by rule, is the
-     default for any target: a new word, a word being reviewed or settling, and
-     a weakness from the learner's own language. The slip 有意思的避开下乡
-     can lead to a recall of 有意. Other deterministically judged forms,
-     such as comprehension checks, are to be tried later.
-     Correct recall and choice answers show **Correct** and the expected form. A miss gets an explanation tied to the cue and the learner’s answer, with any reference to earlier practice named explicitly.
-     Typed recall can also leave evidence about the cue. A `valid_alternative`
-     records a listed alternative matched by rule or an unlisted answer the
-     feedback tutor judges fits. An `ambiguous_cue` records the tutor’s account
-     of how the learner appears to have read the cue, what the card intended,
-     and why the wording supports both. The original grade governs priority,
-     Past mistakes and the target’s lifecycle. Separately, the tutor decides
-     whether repeating a missed recall would teach anything. It can keep the
-     retry, release it when the learner showed the intended skill, or ask for
-     the target in a fresh situation where the difference matters. A release
-     closes the work from that miss, including a single-word lapse. Recalls
-     owed to another lesson, refresh or correction keep their place.
+   - **Bounded exercises test targets.** Typed recall is the default for a new
+     word, a word being reviewed or settling, and a weakness from the
+     learner’s own language. For example, the slip 有意思的避开下乡 can lead
+     to a recall of 有意. The main answer and listed alternatives are graded
+     by rule. For any other submission, on a first attempt or a retry, the
+     tutor judges whether the wording fits the full cue and demonstrates the
+     intended skill. On a card practising 把…看得太绝对, 把事情看得太绝对
+     supplies the construction with a different object. 一概而论 conveys a
+     similar opinion and leaves that construction to retrieve. A valid
+     alternative counts as a correct recall for open practice work, priority
+     and graduation. A correct answer shows **Correct** and the reference. When
+     the tutor credits an unlisted answer, its reply explains why it fits.
+   - **A genuine miss gets feedback and a chance to practise again.** The
+     explanation addresses the cue and the learner’s answer, with any
+     reference to earlier practice named explicitly. A cue that supports
+     another reading can leave evidence about both readings. The tutor can keep
+     the retry, release work from the miss, or ask for the target in a fresh
+     situation where the difference matters. A release closes work from that
+     miss, including a single-word lapse. Recalls owed to another lesson,
+     refresh or correction keep their place. If the tutor cannot return a
+     usable decision, the rule miss supplies the grade and the learner gets
+     the card’s prepared explanation and ordinary retry. The recorded grade
+     governs Past mistakes, priority and the target’s lifecycle.
    - **A possible typing slip gets one pause.** Before grading a typed recall,
      the journal can ask the learner to check what they entered. The answer
      stays hidden. Only the submission the learner keeps supplies evidence for
@@ -155,8 +161,9 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      recall supplies evidence for priority.
    - **Choice practises a specific contrast.** A repeated miss, or a slip in the
      learner’s own Chinese followed by a bounded exercise, can lead to a choice
-     between the target and the form they confused with it. Two correct choices
-     on separate learner-local days retire that comparison. The expression
+     between the target and the form they confused with it. A correct choice
+     shows **Correct** and the expected form. Two correct choices on separate
+     learner-local days retire that comparison. The expression
      stays in typed recall under its usual priority and graduation rules. A later
      miss or slip using the confused form reopens the comparison and starts its
      recognition count again. Each distractor has its own count. Only recall

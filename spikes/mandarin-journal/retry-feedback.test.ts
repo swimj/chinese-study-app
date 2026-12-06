@@ -3,22 +3,29 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
-import { setImmediate, setTimeout } from 'node:timers/promises';
+import test, { type TestContext } from 'node:test';
+import { setTimeout } from 'node:timers/promises';
 import { answerEvidenceReport } from './answer-evidence-report.ts';
 import { openJournal } from './journal.ts';
+import { GRADUATION_VERSION } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { priorityReport } from './priority-report.ts';
-import { eventById, events, judgments, upsertTarget } from './record.ts';
+import { signalsFrom } from './priority.ts';
+import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
+const construction = '把…看得太绝对';
+const expected = '把这个问题看得太绝对';
+const listed = '把这事看得太绝对';
+const unlisted = '把事情看得太绝对';
+const avoidsConstruction = '一概而论';
+const phoneCue = '孩子该不该用手机？我觉得不能____，还得看孩子多大。';
 const exercises = [
-  { answer: '修复', prompt: '把这张受损的照片＿＿。 (restore)' },
-  { answer: '晾干', prompt: '把刚洗的衣服＿＿。 (air-dry)' },
-  { answer: '归还', prompt: '今天要把借来的书＿＿。 (return)' },
+  { answer: expected, prompt: phoneCue, accepted: [listed], explanation: 'Use 把…看得太绝对 (to see something in overly absolute terms).' },
+  { answer: '晾干', prompt: '把刚洗的衣服＿＿。 (air-dry)', accepted: [], explanation: '晾干 means to air-dry.' },
+  { answer: '归还', prompt: '今天要把借来的书＿＿。 (return)', accepted: [], explanation: '归还 means to return something borrowed.' },
 ];
-const wrongAnswer = '修好';
-const reason = '修好 fits this sentence and conveys the intended repair.';
+const offline = { mode: 'demo' as const, friend: async (ctx: TurnContext) => demoFriend(ctx) };
 
 function deferred() {
   let resolve!: () => void;
@@ -26,155 +33,288 @@ function deferred() {
   return { promise, resolve };
 }
 
-for (const stage of ['scheduled', 'displayed', 'flagged'] as const) {
-  const choice = stage === 'flagged' ? 'contrast' : 'release';
-  test(`delayed ${choice} for a ${stage} retry preserves the recorded miss`, { timeout: 5000 }, async () => {
-    const dir = mkdtempSync(join(tmpdir(), 'journal-retry-feedback-'));
-    const path = join(dir, 'fixture.sqlite');
-    const started = deferred();
-    const held = deferred();
-    let calls = 0;
-    const tutor = async (ctx: TurnContext): Promise<TutorResult> => {
-      if (ctx.trigger === 'ask') {
-        const exercise = exercises.find(card => card.answer === ctx.message);
-        assert.ok(exercise);
-        return { reply: 'Queued.', action: { kind: 'practice', title: exercise.answer, detail: exercise.prompt,
-          exercise: { kind: 'recall', choices: [], accepted: [], explanation: exercise.prompt, ...exercise } } };
-      }
-      if (ctx.trigger === 'wordVariant') throw new Error('No fixture variant.');
-      if (ctx.trigger !== 'miss' || ctx.message !== wrongAnswer) return demoTutor(ctx);
-      calls++;
-      started.resolve();
-      await held.promise;
-      return {
-        reply: '修复 focuses on restoring the photograph.',
-        retry: { choice, reason },
-        ...(stage === 'flagged' && { callback: {
-          form: '修复', reason: 'Practise restoring missing material.',
-          recall: { prompt: '档案里的视频损坏了，技术员正在____文件。 (restore the original data)',
-            accepted: [], explanation: '修复 restores the damaged video file.' },
-        } }),
-        ...(stage === 'displayed' && { valid_alternative: { answer: wrongAnswer, reason } }),
-      };
-    };
-    const journal = openJournal(path, { mode: 'demo', tutor, friend: async ctx => demoFriend(ctx) });
-    const db = new DatabaseSync(path, { readOnly: true });
-    let submission: ReturnType<typeof journal.act> | undefined;
-    try {
-      for (const { answer } of exercises) {
-        await journal.act({ type: 'tutor', id: `queue-${answer}`, message: answer, surface: 'home', source: '' });
-      }
-      for (let i = 0; journal.busy() && i < 100; i++) await setTimeout(10);
-      assert.equal(journal.busy(), false, 'background work from the queue requests has settled');
+async function settle(journal: ReturnType<typeof openJournal>) {
+  for (let i = 0; journal.busy() && i < 100; i++) await setTimeout(10);
+  assert.equal(journal.busy(), false, 'background work settled');
+}
 
-      // A personal practice request has no tracked target by default. Seed a
-      // tracked word so this fixture also exercises the rule's priority signal.
-      {
-        using fixture = new DatabaseSync(path);
-        const row = fixture.prepare('SELECT body FROM journal WHERE id = 1').get();
-        const body = JSON.parse(String(row?.body)) as { pending: { targets?: string[] }[] };
-        body.pending[0].targets = [exercises[0].answer];
-        fixture.prepare('UPDATE journal SET body = ?, revision = revision + 1 WHERE id = 1').run(JSON.stringify(body));
-        upsertTarget(fixture, { form: exercises[0].answer, kind: 'word', origin: 'imported', at: new Date().toISOString() });
-      }
-      const original = (await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start' })).practice.card;
-      assert.equal(original?.prompt, exercises[0].prompt);
-      assert.equal(original.kind, 'recall');
-
-      const answer = { type: 'answer', id: 'miss', cardId: original.id, answer: wrongAnswer } as const;
-      submission = journal.act(answer);
-      await Promise.race([started, submission.then(() => {
-        assert.fail('The answer completed without calling the tutor.');
-      })]);
-      const event = eventById(db, answer.id);
-      assert.equal(event?.context.correct, false, 'the rule grade is durable while feedback waits');
-      assert.equal(journal.get().practice.result?.correct, false);
-      assert.equal(answerEvidenceReport(path), 'No recall answer evidence recorded.');
-      assert.deepEqual(journal.get().practice.skipItems, [{ form: exercises[0].answer, attemptId: answer.id }]);
-      const grades = () => judgments(db).filter(row => row.eventId === answer.id && row.source === 'rule:recall-v1');
-      const originalGrade = grades();
-      assert.equal(originalGrade.length, 1);
-
-      const next = (cardId: string) => journal.act({ type: 'next', id: `next-${cardId}`, cardId });
-      const advanceThroughOtherCards = async () => {
-        await next(original.id);
-        for (const exercise of exercises.slice(1)) {
-          const card = journal.get().practice.card;
-          assert.equal(card?.prompt, exercise.prompt);
-          await journal.act({ type: 'answer', id: `answer-${card.id}`, cardId: card.id, answer: exercise.answer });
-          await next(card.id);
-        }
-      };
-      if (stage === 'displayed') {
-        await advanceThroughOtherCards();
-        assert.equal(journal.get().practice.card?.prompt, original.prompt, 'the reserved retry is now visible');
-        assert.notEqual(journal.get().practice.card?.id, original.id);
-      } else if (stage === 'flagged') {
-        await journal.act({ type: 'flagExercise', id: 'flag', attemptId: answer.id });
-        assert.deepEqual(journal.get().practice.skipItems, []);
-        assert.equal(journal.get().practice.canReviewMisses, false);
-      }
-
-      const visible = journal.get().practice.card;
-      const now = new Date();
-      const before = priorityReport(path, now);
-      if (stage !== 'flagged')
-        assert.ok(before.ranked.find(row => row.target.form === exercises[0].answer)?.reasons.some(reason => reason.includes('missed')));
-      const replay = journal.act(answer);
-      await setImmediate();
-      assert.equal(calls, 1, 'replaying the submission joins the in-flight call');
-      held.resolve();
-      await Promise.all([submission, replay]);
-      await journal.act(answer);
-      assert.equal(calls, 1);
-      assert.equal(events(db).filter(row => row.id === answer.id).length, 1);
-      assert.deepEqual(eventById(db, answer.id), event);
-      assert.deepEqual(grades(), originalGrade);
-
-      const after = priorityReport(path, now);
-      assert.deepEqual(after.ranked, before.ranked);
-      assert.deepEqual(after.experiment, before.experiment);
-      if (stage === 'scheduled') assert.equal(after.text, before.text);
-
-      const report = answerEvidenceReport(path);
-      assert.match(report, /1 entry/);
-      assert.match(report, /original grade incorrect/);
-      assert.ok(report.includes('Tutor retry choice ' + choice));
-      assert.equal(judgments(db).filter(row => row.eventId === answer.id && (row.body as { kind?: string }).kind === 'retry').length, 1);
-      assert.ok(report.includes(reason));
-      const state = journal.get();
-      assert.deepEqual(state.practice.card, visible);
-      const attempt = state.attempts.find(item => item.id === answer.id);
-      assert.equal(attempt?.result.correct, false);
-      assert.ok(attempt.result.outcome !== 'revealed');
-      assert.deepEqual(state.practice.skipItems, []);
-      assert.equal(state.practice.canReviewMisses, stage !== 'flagged');
-
-      if (stage === 'displayed') {
-        assert.match(report, /Valid alternative · tutor/);
-        assert.ok(visible);
-        const retry = await journal.act({ type: 'answer', id: 'visible-retry', cardId: visible.id, answer: exercises[0].answer });
-        assert.equal(retry.practice.result?.correct, true);
-        assert.deepEqual(retry.practice.skipItems, [], 'there is no second retry after the visible one');
-        assert.notEqual((await next(visible.id)).practice.card?.prompt, original.prompt);
-      } else {
-        assert.equal(attempt?.result.retryReleased, stage === 'scheduled' ? true : undefined);
-        await advanceThroughOtherCards();
-        assert.notEqual(journal.get().practice.card?.prompt, original.prompt);
-        if (stage === 'flagged') {
-          assert.match(report, /Applied retry choice keep/);
-          assert.ok(!events(db).some(row => row.kind === 'callback' && row.ref === answer.id));
-        }
-      }
-    } finally {
-      held.resolve();
-      await submission?.catch(() => undefined);
-      db.close();
-      journal.close();
-      rmSync(dir, { recursive: true, force: true });
+async function phoneRecall(t: TestContext, grade: (ctx: TurnContext) => TutorResult | Promise<TutorResult> = demoTutor) {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-recall-grade-'));
+  const path = join(dir, 'fixture.sqlite');
+  const calls: TurnContext[] = [];
+  const journal = openJournal(path, { ...offline, tutor: async ctx => {
+    if (ctx.trigger === 'miss') {
+      calls.push(ctx);
+      return grade(ctx);
     }
+    if (ctx.trigger === 'ask') {
+      const exercise = exercises.find(card => card.answer === ctx.message);
+      assert.ok(exercise);
+      return { reply: 'Queued.', action: { kind: 'practice', title: exercise.answer, detail: exercise.explanation,
+        exercise: { kind: 'recall', choices: [], ...exercise } } };
+    }
+    return demoTutor(ctx);
+  } });
+  const db = new DatabaseSync(path, { readOnly: true });
+  t.after(() => { journal.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
+  for (const { answer } of exercises)
+    await journal.act({ type: 'tutor', id: 'queue-' + answer, message: answer, surface: 'home', source: '' });
+  await settle(journal);
+
+  // A queued practice request doesn't carry a tracked target. Set up a first
+  // recall whose grade can close the learning record for a taught construction.
+  {
+    using fixture = new DatabaseSync(path);
+    const row = fixture.prepare('SELECT body FROM journal WHERE id = 1').get();
+    const body = JSON.parse(String(row?.body)) as { pending: { targets?: string[]; purpose?: string; stage?: string }[] };
+    Object.assign(body.pending[0], { targets: [construction], purpose: 'settle', stage: 'first' });
+    fixture.prepare('UPDATE journal SET body = ?, revision = revision + 1 WHERE id = 1').run(JSON.stringify(body));
+    const at = new Date().toISOString();
+    upsertTarget(fixture, { form: construction, kind: 'construction', origin: 'imported', at });
+    appendEvent(fixture, { id: 'phone-lesson', kind: 'lesson', at, text: '', surface: 'practice', targets: [construction],
+      context: { graduation: { policy: 'A', version: GRADUATION_VERSION } } });
+  }
+
+  const card = (await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start' })).practice.card;
+  assert.equal(card?.prompt, phoneCue);
+  assert.equal(card.kind, 'recall');
+  const answer = (text: string) => ({ type: 'answer', id: 'phone-answer', cardId: card.id, answer: text } as const);
+  const next = (cardId: string) => journal.act({ type: 'next', id: 'next-' + cardId, cardId });
+  const signals = (id: string) => signalsFrom(judgments(db), new Map(events(db).map(event => [event.id, event])))
+    .filter(signal => signal.eventId === id)
+    .map(({ form, role, exercise }) => ({ form, role, exercise }));
+  const gradeState = () => priorityReport(path).experiment.rows.find(row => row.form === construction)?.under.A.state;
+  const advance = async () => {
+    await next(card.id);
+    for (const exercise of exercises.slice(1)) {
+      const filler = journal.get().practice.card;
+      assert.equal(filler?.prompt, exercise.prompt);
+      await journal.act({ type: 'answer', id: 'answer-' + filler.id, cardId: filler.id, answer: exercise.answer });
+      await next(filler.id);
+    }
+    return journal.get().practice.card;
+  };
+  return { path, journal, card, db, calls, answer, next, signals, gradeState, advance };
+}
+
+test('an unlisted rendering stays pending until the tutor accepts it and earns first recall credit', { timeout: 5000 }, async t => {
+  const started = deferred();
+  const held = deferred();
+  const { path, journal, card, db, calls, answer, next, signals, gradeState, advance } = await phoneRecall(t, async ctx => {
+    started.resolve();
+    await held.promise;
+    return demoTutor(ctx);
+  });
+  const at = new Date();
+  const before = priorityReport(path, at);
+  assert.equal(gradeState(), 'first');
+  const action = answer(unlisted);
+  const submission = journal.act(action);
+  let replay: typeof submission | undefined;
+  try {
+    await Promise.race([started.promise, submission.then(() => assert.fail('Submission finished before the tutor call.'))]);
+    const pending = journal.get();
+    assert.equal(pending.practice.card?.id, card.id);
+    assert.deepEqual(pending.practice.pendingRecall, { id: action.id, answer: unlisted });
+    assert.equal(pending.practice.result, null);
+    assert.deepEqual(pending.attempts, []);
+    assert.equal(eventById(db, action.id), undefined);
+    assert.deepEqual(judgments(db).filter(row => row.eventId === action.id), []);
+    assert.equal(events(db).some(row => row.kind === 'callback' && row.ref === action.id), false);
+    assert.equal(answerEvidenceReport(path), 'No recall answer evidence recorded.');
+    assert.deepEqual(pending.practice.skipItems, []);
+    assert.equal(pending.practice.canReviewMisses, false);
+    const row = db.prepare('SELECT body FROM journal WHERE id = 1').get();
+    const { practice } = JSON.parse(String(row?.body)) as {
+      practice: { index: number; cards: { retry?: unknown; followUp?: unknown }[]; wordLapses?: unknown[] };
+    };
+    assert.deepEqual(practice.wordLapses ?? [], []);
+    assert.equal(practice.cards[practice.index].retry, undefined);
+    assert.equal(practice.cards[practice.index].followUp, undefined);
+    assert.deepEqual(priorityReport(path, at), before);
+
+    assert.equal(calls[0].message, unlisted);
+    const cue = JSON.parse(calls[0].source);
+    assert.deepEqual({ prompt: cue.prompt, expected: cue.expected, accepted: cue.accepted, targets: cue.targets },
+      { prompt: phoneCue, expected, accepted: [listed], targets: [construction] });
+    replay = journal.act(action);
+    await assert.rejects(next(card.id));
+    await assert.rejects(journal.act({ ...action, id: 'another-answer', answer: expected }));
+    await assert.rejects(journal.act({ type: 'reveal', id: 'reveal', cardId: card.id }));
+    await assert.rejects(journal.act({ type: 'practice', mode: 'Past mistakes', id: 'change-mode' }));
+    assert.equal(calls.length, 1, 'replaying the submission joins the in-flight call');
+
+    held.resolve();
+    const [completed, joined] = await Promise.all([submission, replay]);
+    assert.equal(completed.practice.result?.correct, true);
+    assert.deepEqual(joined.practice.result, completed.practice.result);
+    assert.equal(completed.practice.pendingRecall, undefined);
+    assert.deepEqual(completed.practice.skipItems, []);
+    assert.equal(completed.practice.canReviewMisses, false);
+    const event = eventById(db, action.id);
+    assert.equal(event?.context.correct, true);
+    assert.equal(event.context.gradeSource, 'tutor');
+    assert.equal(event.context.tutorVerdict, 'valid_alternative');
+    assert.equal(event.context.stage, 'first');
+    assert.equal(event.text, unlisted);
+    assert.deepEqual(signals(action.id), [{ form: construction, role: 'correct', exercise: 'recall' }]);
+    assert.equal(gradeState(), 'settling');
+    assert.match(answerEvidenceReport(path), /Valid alternative · tutor/);
+    assert.notEqual((await advance())?.prompt, phoneCue, 'a valid first response does not queue a retry');
+    await journal.act(action);
+    assert.equal(calls.length, 1);
+    assert.equal(events(db).filter(row => row.id === action.id).length, 1);
+    assert.deepEqual(eventById(db, action.id), event);
+  } finally {
+    held.resolve();
+    await Promise.allSettled(replay ? [submission, replay] : [submission]);
+  }
+});
+
+test('a second opener joins the first tutor verdict and preserves concurrent journal updates', { timeout: 5000 }, async t => {
+  const started = deferred();
+  const held = deferred();
+  const { path, journal, calls, answer } = await phoneRecall(t, async ctx => {
+    started.resolve();
+    await held.promise;
+    return { reply: '', valid_alternative: { answer: ctx.message, reason: '事情 fills the object slot after 把.' } };
+  });
+  const action = answer(unlisted);
+  const first = journal.act(action);
+  await started.promise;
+  let otherCalls = 0;
+  const other = openJournal(path, { ...offline, tutor: async ctx => {
+    if (ctx.trigger === 'miss') {
+      otherCalls++;
+      throw new Error('The other tutor is unavailable');
+    }
+    return demoTutor(ctx);
+  } });
+  t.after(() => other.close());
+  const replay = other.act(action);
+  try {
+    await other.act({ type: 'settings', id: 'pictures', pictures: 'off' });
+    assert.equal(journal.get().practice.result, null);
+    held.resolve();
+    const [graded, joined] = await Promise.all([first, replay]);
+    assert.equal(calls.length, 1);
+    assert.equal(otherCalls, 0);
+    assert.equal(graded.practice.result?.correct, true);
+    assert.ok(graded.practice.result.feedback.includes('事情 fills the object slot'));
+    assert.equal(graded.settings.pictures, 'off');
+    assert.deepEqual(joined.attempts, graded.attempts);
+  } finally {
+    held.resolve();
+    await Promise.allSettled([first, replay]);
+  }
+});
+
+test('a snapshot with an expired tutor call records the fallback and unlocks practice', async t => {
+  const { path, db, card } = await phoneRecall(t);
+  const copyPath = path + '.snapshot';
+  db.prepare('VACUUM INTO ?').run(copyPath);
+  using copy = new DatabaseSync(copyPath);
+  const pending = { id: 'interrupted', at: new Date().toISOString(), answer: unlisted,
+    card: JSON.parse(String(copy.prepare("SELECT json_extract(body,'$.practice.cards[0]') card FROM journal").get()!.card)),
+    grader: { pid: process.pid, until: Date.now() - 1 } };
+  copy.prepare("UPDATE journal SET body=json_set(body,'$.practice.pendingRecall',json(?))").run(JSON.stringify(pending));
+  let calls = 0;
+  const reopened = openJournal(copyPath, { ...offline, tutor: async ctx => {
+    if (ctx.trigger === 'miss') calls++;
+    return demoTutor(ctx);
+  } });
+  t.after(() => reopened.close());
+  await settle(reopened);
+  assert.equal(calls, 0);
+  assert.equal(eventById(copy, pending.id)?.context.gradeSource, 'rule_fallback');
+  const state = await reopened.act({ type: 'next', id: 'after-timeout', cardId: card.id });
+  assert.notEqual(state.practice.card?.id, card.id);
+});
+
+for (const text of [expected, listed]) {
+  test('a rule match bypasses the tutor: ' + text, async t => {
+    const { journal, db, calls, answer, signals, gradeState } = await phoneRecall(t);
+    const action = answer(text);
+    const state = await journal.act(action);
+    assert.equal(calls.length, 0);
+    assert.equal(state.practice.result?.correct, true);
+    const event = eventById(db, action.id);
+    assert.equal(event?.context.gradeSource, 'rule');
+    assert.equal(event.context.tutorVerdict, undefined);
+    assert.deepEqual(signals(action.id), [{ form: construction, role: 'correct', exercise: 'recall' }]);
+    assert.equal(gradeState(), 'settling');
   });
 }
+
+test('fluent wording that avoids the construction misses, and an unlisted valid retry closes the work', async t => {
+  const { journal, db, calls, answer, next, signals, advance } = await phoneRecall(t);
+  const action = answer(avoidsConstruction);
+  const missed = await journal.act(action);
+  assert.equal(missed.practice.result?.correct, false);
+  assert.match(missed.practice.result.feedback, /一概而论/);
+  assert.match(missed.practice.result.feedback, /把.{1,20}看得太绝对/);
+  assert.deepEqual(missed.practice.skipItems, [{ form: construction, attemptId: action.id }]);
+  assert.equal(missed.practice.canReviewMisses, true);
+  const miss = eventById(db, action.id);
+  assert.equal(miss?.context.gradeSource, 'tutor');
+  assert.equal(miss.context.tutorVerdict, 'miss');
+  assert.deepEqual(signals(action.id), [{ form: construction, role: 'missed', exercise: 'recall' }]);
+
+  const retry = await advance();
+  assert.equal(retry?.prompt, phoneCue);
+  assert.notEqual(retry.id, action.cardId);
+  const recovery = await journal.act({ type: 'answer', id: 'recover', cardId: retry.id, answer: unlisted });
+  assert.equal(recovery.practice.result?.correct, true);
+  assert.deepEqual(recovery.practice.skipItems, []);
+  assert.equal(eventById(db, 'recover')?.context.tutorVerdict, 'valid_alternative');
+  assert.equal(eventById(db, 'recover')?.context.sourceAnswerId, action.id);
+  assert.deepEqual(signals('recover'), [{ form: construction, role: 'correct', exercise: 'recall' }]);
+  assert.notEqual((await next(retry.id)).practice.card?.prompt, phoneCue);
+  assert.deepEqual(calls.map(ctx => ctx.message), [avoidsConstruction, unlisted]);
+});
+
+for (const error of [new Error('Provider unavailable'), new DOMException('Provider deadline expired', 'TimeoutError')]) {
+  test('failed recall judgment commits the rule fallback once: ' + error.name, async t => {
+    const { journal, db, calls, answer, signals } = await phoneRecall(t, () => { throw error; });
+    const action = answer(unlisted);
+    const state = await journal.act(action);
+    assert.equal(state.practice.result?.correct, false);
+    assert.equal(state.practice.pendingRecall, undefined);
+    assert.match(state.notice, /Tutor feedback is unavailable/);
+    assert.ok(state.practice.result.feedback.includes(exercises[0].explanation));
+    assert.deepEqual(state.practice.skipItems, [{ form: construction, attemptId: action.id }]);
+    const event = eventById(db, action.id);
+    assert.equal(event?.context.correct, false);
+    assert.equal(event.context.gradeSource, 'rule_fallback');
+    assert.equal(event.context.tutorVerdict, undefined);
+    assert.deepEqual(signals(action.id), [{ form: construction, role: 'missed', exercise: 'recall' }]);
+    await journal.act(action);
+    assert.equal(calls.length, 1);
+    assert.equal(events(db).filter(row => row.id === action.id).length, 1);
+  });
+}
+
+test('an ambiguous cue records its interpretation and uses the requested retry disposition', async t => {
+  const { journal, db, answer, signals, advance, path } = await phoneRecall(t, ctx => ({
+    reply: '“一概而论” fits the general opinion. 把这个问题看得太绝对 expresses the intended construction.',
+    ambiguous_cue: {
+      answer: ctx.message,
+      learnerReading: 'Give an opinion about phone use for children.',
+      intendedReading: 'Use 把 to describe how the speaker views the issue.',
+      reason: 'The sentence frame alone never asks for a particular construction.',
+    },
+    retry: { choice: 'release', reason: 'The cue leaves the answer open to any natural expression of the opinion.' },
+  }));
+  const action = answer(avoidsConstruction);
+  const state = await journal.act(action);
+  assert.equal(state.practice.result?.correct, false);
+  assert.ok(state.practice.result.outcome !== 'revealed' && state.practice.result.retryReleased);
+  assert.equal(eventById(db, action.id)?.context.gradeSource, 'tutor');
+  assert.equal(eventById(db, action.id)?.context.tutorVerdict, 'ambiguous_cue');
+  assert.deepEqual(signals(action.id), [{ form: construction, role: 'missed', exercise: 'recall' }]);
+  assert.match(answerEvidenceReport(path), /Ambiguous cue · tutor/);
+  assert.notEqual((await advance())?.prompt, phoneCue);
+});
 
 for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as const) {
   test(`a same-target callback on a typed miss follows the retry decision: ${decision}`, async t => {
@@ -200,7 +340,8 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
     const opener = (await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start' })).practice.card!;
     await journal.act({ type: 'answer', cardId: opener.id, id: 'miss', answer: '让我感觉' });
     const callbacks = events(db).filter(e => e.kind === 'callback' && e.ref === 'miss');
-    const requested = judgments(db).filter(j => j.eventId === 'miss' && j.source === 'tutor').map(j => j.body);
+    const requested = judgments(db).filter(j => j.eventId === 'miss' && j.source === 'tutor' &&
+      (j.body as { kind?: string }).kind === 'retry').map(j => j.body);
     if (decision === 'omit' || decision === 'flag contrast') {
       assert.equal(callbacks.length, 1);
       assert.equal(callbacks[0].context.prompt, fresh);
@@ -219,39 +360,55 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
   });
 }
 
-test('reopening resumes feedback on the committed miss once', { timeout: 5000 }, async t => {
+test('reopening resumes the pending grade and commits exactly one answer', { timeout: 5000 }, async t => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-resume-feedback-'));
   const path = join(dir, 'fixture.sqlite');
-  t.after(() => rmSync(dir, { recursive: true, force: true }));
   const started = deferred();
   const held = deferred();
-  const offline = { mode: 'demo' as const, friend: async (ctx: TurnContext) => demoFriend(ctx) };
   const first = openJournal(path, { ...offline, tutor: async ctx => {
     if (ctx.trigger === 'miss') { started.resolve(); await held.promise; }
     return demoTutor(ctx);
   } });
+  const db = new DatabaseSync(path, { readOnly: true });
+  let closed = false;
+  let reopened: ReturnType<typeof openJournal> | undefined;
+  t.after(() => {
+    if (!closed) first.close();
+    reopened?.close();
+    db.close();
+    rmSync(dir, { recursive: true, force: true });
+  });
   await first.act({ type: 'tutor', id: 'queue', surface: 'home', source: '', message: 'Queue practice for 毫无关系' });
   const card = (await first.act({ type: 'practice', id: 'start', mode: 'Daily mix' })).practice.card!;
-  const answer = { type: 'answer' as const, id: 'miss', cardId: card.id, answer: '毫不相关' };
+  const answer = { type: 'answer' as const, id: 'resume-answer', cardId: card.id, answer: '毫不相关' };
   const oldResponse = first.act(answer);
-  await started.promise;
-  first.close();
-  let calls = 0;
-  const reopened = openJournal(path, { ...offline, tutor: async ctx => {
-    if (ctx.trigger === 'miss') calls++;
-    return demoTutor(ctx);
-  } });
-  t.after(() => reopened.close());
   try {
-    for (let i = 0; reopened.busy() && i < 100; i++) await setTimeout(10);
+    await Promise.race([started.promise, oldResponse.then(() => assert.fail('Submission finished before the tutor call.'))]);
+    assert.equal(eventById(db, answer.id), undefined);
+    first.close();
+    closed = true;
+    let calls = 0;
+    reopened = openJournal(path, { ...offline, tutor: async ctx => {
+      if (ctx.trigger === 'miss') calls++;
+      return demoTutor(ctx);
+    } });
+    await settle(reopened);
     const { practice, attempts } = await reopened.act(answer);
     assert.equal(calls, 1);
     assert.equal(attempts.length, 1);
-    assert.equal(practice.result?.correct, false);
-    assert.ok(practice.result?.outcome !== 'revealed' && practice.result?.retryReleased);
+    assert.equal(practice.result?.correct, true);
     assert.deepEqual(practice.skipItems, []);
+    const event = eventById(db, answer.id);
+    assert.equal(event?.context.correct, true);
+    assert.equal(event.context.gradeSource, 'tutor');
+    assert.equal(event.context.tutorVerdict, 'valid_alternative');
+
+    held.resolve();
+    await Promise.allSettled([oldResponse]);
+    assert.deepEqual(eventById(db, answer.id), event);
+    assert.equal(events(db).filter(row => row.id === answer.id).length, 1);
   } finally {
     held.resolve();
-    await oldResponse;
+    await Promise.allSettled([oldResponse]);
   }
 });
