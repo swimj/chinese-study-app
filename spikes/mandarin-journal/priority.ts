@@ -117,7 +117,7 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
     // Before lesson cards, teaching rode on the exercise card that checked it.
     if (event.kind === 'answer' && event.context.kind !== 'read' && event.context.taught && !flagged.has(event.id))
       for (const form of event.targets) out.push({ form, role: 'taught', at: event.at, eventId: event.id, practice: true });
-    if (event.kind === 'lesson') {
+    if (event.kind === 'lesson' && !event.context.correction) {
       const graduation = event.context.graduation as Assignment | undefined;
       const sentences = event.context.sentences as string[] | undefined;
       const readingSense = event.context.readingSense as ReadingSense | undefined;

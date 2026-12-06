@@ -426,6 +426,31 @@ test('offline teaching opens with a scene for the fixture words and falls back t
   assert.deepEqual(validateTurn('teach', demoTutor(ctx), ctx).beats.map((b) => b.parts[0].kind), ['text', 'chinese', 'translation', 'note']);
 });
 
+test('correction teaching quotes the actual slip and checks the concrete phrase in a different situation', () => {
+  const target = {
+    form: '把…看得太绝对', relatedForms: ['看待'], line: '下乡这个事情并不能看待得那么绝对。',
+    flawedForm: '看待得那么绝对', note: 'The speaker wanted room for nuance.', previousPrompts: [],
+  };
+  const ctx: TurnContext = { ...base, trigger: 'correctionLesson', correctionLesson: target };
+  assert.deepEqual(situations.correctionLesson.buildInput(ctx), { target });
+  const pair = demoTutor(ctx).correctionLesson!;
+  const validate = (changes: Partial<typeof pair>) =>
+    validateTurn('correctionLesson', { correctionLesson: { ...pair, ...changes } }, ctx);
+  const { beats, recall } = validate({});
+  assert.ok(beats[0].parts.some(part => part.text.includes(target.flawedForm)));
+  assert.ok(beats[1].parts.some(part => part.text === '我觉得不能把下乡这件事看得太绝对。'));
+  assert.ok(beats[1].parts.some(part => part.text === '你怎么看待下乡这件事？'));
+  assert.equal(recall.answer, '把这件事看得太绝对');
+  assert.match(recall.prompt, /孩子/);
+  for (const quote of ['下乡这件事不能看待得那么绝对', '下乡这个事情'])
+    assert.throws(() => validate({ quote }), /must quote/);
+  assert.throws(() => validate({ recall: { ...recall, answer: target.form } }), /actual words/);
+  assert.throws(() => validate({ recall: { ...recall, prompt: 'What would you tell the parents?' } }), /Mandarin cloze/);
+  const copied = { ...recall, answer: '把下乡这件事看得太绝对', prompt: '我觉得不能____。 “I think we need some nuance.”' };
+  assert.throws(() => validate({ recall: copied }), /fresh situation/);
+  assert.throws(() => validateTurn('ask', { reply: 'OK', correctionLesson: pair }, base), /Only correction teaching/);
+});
+
 test('refresh generates a self-contained pair, passes only its target material and owns no other effects', () => {
   const target = {
     form: '分心', pinyin: 'fēn xīn', gloss: 'Get distracted.', encounter: '今天我去图书馆学习，可是我老是 get distracted。',

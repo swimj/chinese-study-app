@@ -148,9 +148,23 @@ export function demoNotice(input: TurnContext): Notice {
     const evidence = text.match(pattern)?.[0];
     if (evidence && !text.includes(form)) needs.push({ form, kind: 'word', gloss, evidence, note: '' });
   }
+  const uses: Notice['uses'] = [];
+  const confusions: NonNullable<Notice['confusions']> = [];
+  if (text.includes('下乡这个事情并不能看待得那么绝对')) {
+    const form = '把…看得太绝对';
+    const evidence = '看待得那么绝对';
+    const note = 'The learner is qualifying a judgment about 下乡. 看待 asks how someone views the issue; 把…看得太绝对 describes the judgment as too absolute.';
+    needs.push({ form, kind: 'construction', gloss: 'take too absolute a view of something', evidence, note });
+    uses.push({ form: '看待', kind: 'word', quality: 'flawed', note });
+    confusions.push({ form, confusedForm: evidence, evidence });
+  }
+  for (const form of request.knownInText) {
+    if (!uses.some(use => use.form === form)) uses.push({ form, kind: 'word', quality: 'natural', note: '' });
+  }
   return {
     communicated: han.test(text) ? 'clear' : null,
-    uses: request.knownInText.slice(0, 6).map((form) => ({ form, kind: 'word', quality: 'natural', note: '' })),
+    uses: uses.slice(0, 6),
+    ...(confusions.length ? { confusions } : {}),
     needs,
     intended: request.intended.map((form) => ({ form, outcome: text.includes(form) ? 'natural' : 'avoided' })),
   };
