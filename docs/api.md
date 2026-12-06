@@ -1,3 +1,6 @@
+Warning: truncated output (original token count: 13560)
+Total output lines: 851
+
 # HTTP API index
 
 The [vocabulary product contract](../SPECS/vocabulary-learning.md) defines intended
@@ -358,112 +361,7 @@ accepts a client-selected learner; writes use the authenticated learner context.
 | GET | `/api/operator/model-invocations?from=YYYY-MM-DD&to=YYYY-MM-DD` | User-attributed model calls in an inclusive UTC date range |
 | GET | `/api/operator/word-preparation/failures` | Shared preparation failures and attempt history |
 | GET | `/api/operator/teaching-sets` | Shared teaching sets, retained package counts, and recorded preparation costs; unknown costs remain explicit |
-| POST | `/api/operator/word-preparation/:workId/retry` | Retry paused work; empty `{}` body and operator actor audit |
-| GET | `/api/operator/service-banner` | Current active banner |
-| PUT | `/api/operator/service-banner` | Set a custom banner with `{ message, expiresAt? }` or a planned update with `{ kickoffAt }` |
-| DELETE | `/api/operator/service-banner` | Clear the current banner |
-
-Operator routes require the caller’s Clerk user id (or trusted-local learner id /
-`trusted_local` sentinel) in `APP_OPERATOR_CLERK_USER_IDS`. An empty allowlist
-fails closed with `403 OPERATOR_FORBIDDEN`. See the
-[operator panel guide](operator-panel.md) for the bookmark-only UI and its
-workflows.
-
-`GET /api/operator/content-sharing` defaults to the current UTC week. Optional
-`weekStart` must be a valid Monday date key no later than the current week;
-malformed, repeated, or future values return `400`. The operator-only response
-contains weekly exact-content reuse metrics, learner-originated cue reuse,
-bounded examples, and current study-overlap context. It is read-only and
-reconstructs historical weeks from available evidence. See
-[sharing metric definitions](operator-panel.md#content-sharing) for counting
-rules and coverage limits.
-
-`GET /api/operator/usage-pulse` returns content-free cohort aggregates: live
-`today` plus the last 7 completed UTC-day snapshots (`dau`, sessions, new words,
-practice completed, review correct/wrong, mean stash, active session time,
-inactive learners over seven days, and abandoned sessions). The
-configured hosted smoke learner (`APP_SMOKE_CLERK_USER_ID`) is omitted from the
-inactive-7d count. See [usage metric definitions](operator-panel.md#usage-metrics)
-for units and historical availability.
-
-The repertoire quality routes accept `view=cues` or `view=repairs`. Lists
-require a one-based `page` and accept an optional `model=sol` or `model=luna`
-for cues. The response carries aggregate counts, the snapshot capture time,
-and up to 25 rows of the selected list. Details require the opaque `id` from a
-list row and return `404` when it is absent from the current snapshot. Invalid
-parameters return `400`. Both routes omit learner identifiers, responses, and
-feedback text.
-
-An operator request builds the initial snapshot in a worker with a read-only
-database connection. After ten minutes, the next request starts a single
-background refresh and serves the previous snapshot. Refresh failures retain
-the last usable snapshot and allow a retry after one minute. If no snapshot
-is available, the route returns `503`. See [repertoire quality metrics](operator-panel.md#repertoire-quality-metrics)
-for evidence and counting rules.
-
-`GET /api/operator/model-invocations` returns `{ rows }`: timestamp,
-provider/model identifier, invocation type, learner identity and display name,
-`initiator` (learner ID, `Operator`, or `Service`) and `initiatorDisplayName`,
-`latencyMs`, status, USD spend, and its reported/estimated/unknown basis. Optional
-dates are validated; omitting them returns the full ledger without silent
-truncation. Unknown costs remain unknown and are counted separately.
-The ledger records actual transport attempts, including failed attempts. Latency
-covers the provider request through response receipt, excluding later domain
-validation and persistence. A timeout records `timed_out` with the configured
-request timeout as its latency. Other transport failures record `failed` with
-measured latency. Invalid JSON, malformed responses,
-truncation, or rejected schema/domain output record `invalid_response`; validation
-may update an already `completed` call to this status without changing its cost or
-latency. Completed does not imply published model output. Older or unfinished
-rows can have null latency; elapsed times are never invented.
-
-The list response omits prompts, learner inputs, and provider response bodies.
-See the [model invocation ledger](server-db.md#model-invocation-ledger) for what
-SQLite and the prompt archive retain and how to read that evidence offline.
-
-OpenRouter `usage.cost` takes precedence over token-price estimates. Other
-current transports supply token usage rather than per-request USD charges;
-estimates use pinned pricing snapshots.
-Existing usage-pulse spend snapshots retain their reflection/intake scope. No
-historical invocation rows or missing user attribution are fabricated.
-
-Planned service updates accept `{ kickoffAt }`, an ISO timestamp with an explicit
-time zone, normalized to UTC. Kickoff must be after posting; expiry is 24 hours
-after kickoff. Do not combine kickoff with a custom message or expiry. The
-response includes `kickoffAt` for planned updates; clients format the standard
-notice in the viewer's browser zone. `message` supplies generic fallback text.
-Custom and pre-existing notices omit `kickoffAt` and render their authored text.
-Replacing a planned update with a custom notice clears its kickoff.
-
-Custom service-banner messages are single-line text up to 280 characters.
-Omitting `expiresAt` for a custom message uses the 24-hour default. `PUT` returns
-`{ serviceBanner: { message, postedAt, expiresAt, kickoffAt? } }`; `GET` returns that shape or
-`{ serviceBanner: null }`, and `DELETE` returns `{ status }` with `cleared` or
-`noop`. Invalid messages, kickoff timestamps, or expiry timestamps return `400`. Writes use the
-authenticated operator as the audit actor. Preparation retry preserves
-successful earlier stages; ordinary learner requests do not reset exhausted
-budgets.
-
-## Words and meanings
-
-| Method | Path | Handler domain |
-| --- | --- | --- |
-| GET | `/api/words/search` | `words` |
-| GET | `/api/words/:id/meanings` | `words` |
-| PATCH | `/api/words/:id/personal-notes` | `words` |
-| PATCH | `/api/words/:id/user-priority` | `priority` |
-| PATCH | `/api/words/:wordId/meanings/:meaningId` | `words` |
-
-## Priority / unstudied intake
-
-| Method | Path | Handler domain |
-| --- | --- | --- |
-| GET | `/api/priority/unstudied` | `priority` |
-| POST | `/api/priority/unstudied/add-by-hanzi` | `priority` |
-
-`GET /api/priority/unstudied` is the stash manage list: unstudied words with a
-user-priority overlay, ordered tops newest-first by overlay `updated_at`, then
-other stash by the same timestamp. Corpus frequency no longer ranks that list.
+| POST…1560 tokens truncated…requency no longer ranks that list.
 `bump_count` is still written on overlay updates and is treated as zero/nonzero
 stash membership; the payload no longer includes approximate rank, percentile
 baseline, or bump-boosted effective priority.
@@ -545,9 +443,10 @@ posts eligible, however old their publication dates are.
 ## Client incidents
 
 `POST /api/client-incidents` accepts an authenticated batch of 1–20 strictly
-bounded `client_transport_incident.v1` records. The current schema accepts only
-authentication or native-fetch failures from accepted-review and accepted-
-contrast commit routes. A valid batch returns `204`; malformed records return
+bounded `client_transport_incident.v1` records. The schema accepts authentication
+or native-fetch failures from three retired routes: accepted review, pure-cue
+assessment, and accepted contrast. Vocabulary-session requests do not produce
+these records. A valid batch returns `204`; malformed records return
 `400`. Upload is diagnostic-only and never retries or changes the associated
 study commit. See [error logging and diagnostics](./ops/error-diagnostics.md#client-transport-incidents).
 
