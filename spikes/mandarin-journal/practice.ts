@@ -1,6 +1,7 @@
 import { demoCapture, requestsCaptureNote } from './situations/capture.ts';
 import { demoIntake, demoStashGlosses, isDemoWord } from './word-intake-demo.ts';
 import { demoWordVariant } from './demo-word-variant.ts';
+import { demoCorrectionLesson } from './situations/correction-lesson.ts';
 import { demoRefresh } from './demo-refresh.ts';
 import { demoAdmission } from './situations/admit.ts';
 import { demoMedia } from './media/demo.ts';
@@ -635,6 +636,9 @@ function demoTurn(input: TurnContext): TutorResult {
       if (!input.wordVariant) throw new Error('Missing word retry target');
       return { wordVariant: demoWordVariant(input.wordVariant) };
     }
+    case 'correctionLesson':
+      if (!input.correctionLesson) throw new Error('Missing correction lesson target');
+      return { correctionLesson: demoCorrectionLesson(input.correctionLesson) };
     case 'refresh': {
       if (!input.refresh) throw new Error('Missing refresh target');
       const refresh = demoRefresh(input.refresh);

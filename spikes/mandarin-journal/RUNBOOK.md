@@ -111,6 +111,21 @@ loopback only.
 - Treat copies as personal data. Don't commit them or paste them into issues,
   and delete them when the branch is done (`rm .local/live-copy.sqlite`).
 
+## Try a noticed correction in practice
+
+From the journal directory, start an empty disposable fixture with the offline tutor. A fresh journal makes the example the first target in Daily mix.
+
+```sh
+fixture_dir=$(mktemp -d)
+JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4388 JOURNAL_DB="$fixture_dir/fixture.sqlite" npm start
+```
+
+1. Open the printed address. In **Talk**, send **下乡这个事情并不能看待得那么绝对。** and choose **Reflect with tutor**. The background **Language notice** records the slip.
+2. Open **Practice**. The first beat quotes your line and acknowledges the point you were making. Choose **Continue** to see **我觉得不能把下乡这件事看得太绝对。** alongside **你怎么看待下乡这件事？**
+3. Continue through two other cards. When asked about children using phones, type **把这件事看得太绝对** in the blank and choose **Check answer**. Reloading during the gap resumes the session.
+
+The automated fixture in `noticed-practice.test.ts` also checks that the lesson and graded answer identify the same source line. Run it with `node --test noticed-practice.test.ts`.
+
 ## Rejudge saved words
 
 From the journal directory, preview how the current tutor judges deliberate

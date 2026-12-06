@@ -9,6 +9,7 @@ import type { RevealCard } from './situations/reveal.ts';
 import { isTypedRecallFeedback, recallFeedbackSchema } from './situations/feedback.ts';
 import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
+import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
@@ -17,10 +18,11 @@ import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
 import { instructionsFor, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
-  trigger: 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'refresh' | 'wordVariant' | 'admit';
   captureFollowUp?: { text: string; question: string; previousReply?: string };
   wordIntake?: WordRequest;
   teach?: TeachRequest;
+  correctionLesson?: CorrectionLessonRequest;
   refresh?: RefreshRequest;
   wordVariant?: WordVariantRequest;
   reveal?: RevealCard;
@@ -75,6 +77,7 @@ export type TutorResult = {
   media?: MediaConsideration | null;
   notice?: Notice | null;
   beats?: RawBeat[] | null;
+  correctionLesson?: CorrectionLesson | null;
   refresh?: RefreshPair | null;
   wordVariant?: WordVariantExample | null;
   admission?: { decisions: AdmissionDecision[] } | null;
@@ -120,8 +123,9 @@ export const TUTOR_MODEL = process.env.JOURNAL_MODEL || 'gpt-6.2-sol';
  * JOURNAL_MODEL stays the model for every other situation.
  */
 export const TEACH_MODEL = process.env.JOURNAL_TEACH_MODEL || 'gpt-6-luna';
+const isTeaching = (name: SituationName) => name === 'teach' || name === 'correctionLesson';
 const modelFor = (name: SituationName) =>
-  name === 'teach' ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
+  isTeaching(name) ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
 type AgentKey = SituationName | 'recallFeedback';
 const agents = new Map<AgentKey, Agent<TurnContext, z.ZodObject>>();
 function agentFor(name: SituationName, key: AgentKey, outputType: z.ZodObject) {
@@ -150,7 +154,7 @@ export async function runSituation(name: SituationName, input: TurnContext): Pro
       context: input,
       maxTurns: name === 'reveal' ? 1 : 5,
       // High-effort teaching can think for a while.
-      signal: AbortSignal.timeout(name === 'teach' ? 120_000 : 60_000),
+      signal: AbortSignal.timeout(isTeaching(name) ? 120_000 : 60_000),
     });
     if (!result.finalOutput) throw new Error('Tutor returned no completed turn');
     return outputType.parse(result.finalOutput);

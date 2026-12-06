@@ -80,6 +80,8 @@ type CardLike = {
   id?: string; kind: CardKind | 'lesson' | 'reminder' | 'read' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
   followUp?: CardLike & { id: string }; followUpTo?: string;
   retry?: CardLike & { id: string };
+  /** A noticed lesson keeps its cue in the event record until two other cards have been completed. */
+  correctionRecall?: { id: string };
   skippedLessonForms?: string[];
 };
 type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
@@ -138,7 +140,7 @@ export function pendingWork<C extends CardLike>(cards: C[]): Work<C>[] {
   cards.forEach((opener, i) => {
     pending = pending.filter(work => !closesWork(work, opener));
     const ready = cards.length - 1 - i >= RECALL_GAP;
-    if (opener.kind === 'lesson') {
+    if (opener.kind === 'lesson' && !opener.correctionRecall) {
       for (const form of opener.targets ?? []) {
         if (!opener.followUp?.targets?.includes(form) && !opener.skippedLessonForms?.includes(form))
           pending.push({ opener, form, ready });

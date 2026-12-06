@@ -54,6 +54,15 @@ export type HostedSummary = {
   /** The learner's latest wrong answers, newest first: often a confusable word. */
   recentMistakes: string[];
 };
+/** One noticed slip, shared by the new targets it produced. form is the expression to recall. */
+export type NoticedCorrection = {
+  eventId: string;
+  line: string;
+  flawedForm: string;
+  form: string;
+  relatedForms: string[];
+  note: string;
+};
 export type Target = {
   id: number;
   form: string;
@@ -63,6 +72,7 @@ export type Target = {
   origin: TargetOrigin;
   createdAt: string;
   hosted: HostedSummary | null;
+  correction?: NoticedCorrection;
 };
 
 export type JudgmentRecord = { id: string; eventId: string; at: string; source: string; body: unknown };
@@ -98,8 +108,11 @@ export function createRecordTables(db: DatabaseSync) {
       pinyin TEXT,
       origin TEXT NOT NULL,
       created_at TEXT NOT NULL,
-      hosted_json TEXT
+      hosted_json TEXT,
+      correction_json TEXT
     );`);
+  if (!db.prepare('PRAGMA table_info(targets)').all().some(column => column.name === 'correction_json'))
+    db.exec('ALTER TABLE targets ADD COLUMN correction_json TEXT');
 }
 
 /** Whether a database file has the record tables yet (readers must not create them). */
@@ -219,6 +232,7 @@ function targetFrom(row: Record<string, unknown>): Target {
     pinyin: row.pinyin === null ? null : String(row.pinyin),
     origin: String(row.origin) as TargetOrigin,
     createdAt: String(row.created_at),
+    ...(row.correction_json ? { correction: JSON.parse(String(row.correction_json)) as NoticedCorrection } : {}),
     hosted: row.hosted_json ? (JSON.parse(String(row.hosted_json)) as HostedSummary) : null,
   };
 }
@@ -238,12 +252,12 @@ export function targetByForm(db: DatabaseSync, form: string): Target | undefined
  */
 export function upsertTarget(
   db: DatabaseSync,
-  t: { form: string; kind?: TargetKind; gloss?: string | null; pinyin?: string | null; origin: TargetOrigin; at: string; hosted?: HostedSummary },
+  t: { form: string; kind?: TargetKind; gloss?: string | null; pinyin?: string | null; origin: TargetOrigin; at: string; hosted?: HostedSummary; correction?: NoticedCorrection },
 ) {
   const form = t.form.trim();
   if (!form) throw new Error('A target needs a form');
   db.prepare(
-    `INSERT INTO targets(form,kind,gloss,pinyin,origin,created_at,hosted_json) VALUES (?,?,?,?,?,?,?)
+    `INSERT INTO targets(form,kind,gloss,pinyin,origin,created_at,hosted_json,correction_json) VALUES (?,?,?,?,?,?,?,?)
      ON CONFLICT(form) DO UPDATE SET
        origin = CASE WHEN excluded.origin = 'saved' THEN 'saved' ELSE targets.origin END,
        gloss = CASE WHEN targets.origin='lookup' AND excluded.origin='saved' THEN coalesce(excluded.gloss, targets.gloss)
@@ -251,7 +265,8 @@ export function upsertTarget(
        pinyin = CASE WHEN targets.origin='lookup' AND excluded.origin='saved' THEN coalesce(excluded.pinyin, targets.pinyin)
                      ELSE coalesce(targets.pinyin, excluded.pinyin) END,
        hosted_json = coalesce(excluded.hosted_json, targets.hosted_json)`,
-  ).run(form, t.kind ?? 'word', t.gloss ?? null, t.pinyin ?? null, t.origin, t.at, t.hosted ? JSON.stringify(t.hosted) : null);
+  ).run(form, t.kind ?? 'word', t.gloss ?? null, t.pinyin ?? null, t.origin, t.at, t.hosted ? JSON.stringify(t.hosted) : null,
+    t.correction ? JSON.stringify(t.correction) : null);
 }
 
 /** Forms of known targets that occur in a text, longest first. Single characters are too ambiguous to match. */

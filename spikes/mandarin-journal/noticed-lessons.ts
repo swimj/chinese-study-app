@@ -1,0 +1,54 @@
+import type { CorrectionLesson } from './situations/correction-lesson.ts';
+import type { Signal } from './priority.ts';
+import type { NoticedCorrection, RecordedEvent, Target } from './record.ts';
+import { RECALL_GAP } from './session.ts';
+
+/** The filled-in answer belongs to this cue; its target remains the reusable citation. */
+export type PreparedCorrectionRecall = CorrectionLesson['recall'] & { id: string };
+type NoticedRecall = PreparedCorrectionRecall & {
+  kind: 'recall'; purpose: 'weakness'; targets: [string]; choices: []; source: string;
+  correction: NoticedCorrection; followUpTo: string;
+};
+
+export type CorrectionPractice = {
+  introductions: Map<string, NoticedCorrection>;
+  heldForms: Set<string>;
+  waiting: { card: NoticedRecall; ready: boolean }[];
+};
+
+/** Completed lessons keep their prepared cue across sessions. Count actual practice cards
+ * since teaching, so a short session or a discarded spacer cannot collapse the gap. */
+export function correctionPractice(targets: Target[], events: RecordedEvent[], signals: Signal[]): CorrectionPractice {
+  const introduced = new Set<string>();
+  const answered = new Set<string>();
+  const heldForms = new Set<string>();
+  const waiting: CorrectionPractice['waiting'] = [];
+  let laterCards = 0;
+  for (let i = events.length - 1; i >= 0; i--) {
+    const event = events[i];
+    if (event.kind === 'answer' && event.ref && event.context.correction) answered.add(event.ref);
+    if (event.kind === 'lesson' && event.context.correction) {
+      const correction = event.context.correction as NoticedCorrection;
+      const recall = event.context.recall as PreparedCorrectionRecall | undefined;
+      if (!recall?.id || !event.ref) throw new Error('Missing recall for a noticed lesson');
+      introduced.add(correction.form);
+      if (!answered.has(recall.id)) {
+        for (const form of [correction.form, ...correction.relatedForms]) heldForms.add(form);
+        waiting.push({ ready: laterCards >= RECALL_GAP, card: {
+          ...recall, kind: 'recall', purpose: 'weakness', targets: [correction.form], choices: [],
+          source: correction.line, correction, followUpTo: event.ref,
+        } });
+      }
+    }
+    if (event.kind === 'answer' || event.kind === 'lesson' || event.kind === 'refresh' || event.kind === 'reminder') laterCards++;
+  }
+  const introductions = new Map<string, NoticedCorrection>();
+  const slips = new Set(signals.filter(s => s.role === 'needed' || s.role === 'flawed').map(s => s.eventId + '/' + s.form));
+  for (const target of targets) {
+    const correction = target.correction;
+    if (correction && !introduced.has(correction.form) && slips.has(correction.eventId + '/' + correction.form))
+      introductions.set(target.form, correction);
+  }
+  for (const form of introductions.keys()) heldForms.add(form);
+  return { introductions, heldForms, waiting: waiting.reverse() };
+}

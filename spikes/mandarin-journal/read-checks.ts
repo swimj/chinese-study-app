@@ -47,7 +47,7 @@ export function readCheckCandidates(db: DatabaseSync, encounters: LookupEncounte
   // A learner's local midnight may fall on the preceding UTC date.
   const lessons = db.prepare(`SELECT e.at, e.context_json, word.value AS form, t.gloss, t.pinyin
     FROM events e, json_each(e.targets_json) word LEFT JOIN targets t ON t.form = word.value
-    WHERE e.kind = 'lesson' AND e.at >= ? ORDER BY e.seq DESC`).all(addDays(oldestLesson, -1));
+    WHERE e.kind = 'lesson' AND json_type(e.context_json, '$.correction') IS NULL AND e.at >= ? ORDER BY e.seq DESC`).all(addDays(oldestLesson, -1));
   for (const row of lessons) {
     const at = String(row.at);
     if (learningDay(at, zone) < oldestLesson) continue;

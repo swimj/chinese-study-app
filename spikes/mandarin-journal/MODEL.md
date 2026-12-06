@@ -141,6 +141,13 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      usable decision, the rule miss supplies the grade and the learner gets
      the card’s prepared explanation and ordinary retry. The recorded grade
      governs Past mistakes, priority and the target’s lifecycle.
+   - **Teach a noticed correction from the learner’s words.** When the background
+     notice identifies a flawed use in the learner’s own writing and creates a
+     target for it, its first practice card quotes their wording, acknowledges
+     the point they were making and shows the change in context. One slip can
+     introduce both a construction and the word the learner used. After two
+     other cards, Daily mix asks them to use the construction or expression
+     from memory in a fresh situation. The gap carries across sessions.
    - **A possible typing slip gets one pause.** Before grading a typed recall,
      the journal can ask the learner to check what they entered. The answer
      stays hidden. Only the submission the learner keeps supplies evidence for
