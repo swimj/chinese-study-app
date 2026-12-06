@@ -31,9 +31,10 @@ test('loader rejects ambiguous blanks, duplicate IDs, malformed labels and accid
 test('all arms see the same inline completion, cue and references, with no gold evidence', () => {
   const fixture = loadRecallCases().find(c => c.answer === '毫无关系' && c.gold === 'fits')!;
   const state = { passage: '两份报告**毫无关系**。', cue: fixture.cue, accepted: fixture.accepted };
+  const changed = { ...fixture, gold: 'miss', reason: 'secret gold' };
   for (const arm of recallArms) {
     assert.deepEqual(recallQuestion(arm, fixture).state, state);
-    assert.deepEqual(recallQuestion(arm, { ...fixture, gold: 'miss', reason: 'secret gold' }), recallQuestion(arm, fixture));
+    assert.deepEqual(recallQuestion(arm, changed), recallQuestion(arm, fixture));
     assert.notEqual(trialHash(arm, fixture), trialHash(arm, { ...fixture, gold: 'miss' }));
   }
 });
