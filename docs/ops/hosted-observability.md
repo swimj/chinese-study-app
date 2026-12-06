@@ -94,15 +94,8 @@ learner, word, session, artifact, invocation, provider request, exception
 message, or arbitrary URL. New label dimensions require an explicit bounded
 cardinality and privacy review.
 
-That restriction applies to aggregate metrics, not to failure records whose
-purpose is reconstructing one broken write. A failed accepted-review attempt,
-contrast-selection attempt, or completed-session summary writes a private
-diagnostic record containing the exact parsed request body, server-derived
-learner id, session/action/event/word ids, response status, full error message,
-stack and cause chain, and runtime release identity. Those details are
-deliberately retained because omitting them makes deterministic commit failures
-impossible to diagnose after the browser session is gone. Authorization headers,
-credentials, cookies, and unrelated request headers are never recorded.
+Historical failed study-commit records are private evidence, not metrics; see
+[the retained sidecar](#diagnose-a-failed-study-commit).
 
 Slow-request log events are not metrics. A `request.slow` event records the
 route template, phase totals, statement count, transaction count, the five
@@ -120,24 +113,17 @@ error surfaces, see [error logging and diagnostics](./error-diagnostics.md).
 
 ## Diagnose a client `Failed to fetch`
 
-Accepted review and contrast commits capture rejected Clerk-token and native
-fetch promises as bounded client incidents. The visible error includes a client
-incident ID. After a later authenticated startup or browser `online` event, the
-frontend uploads pending records to `/data/client-transport-incidents.jsonl`.
+For a vocabulary-session save, use [vocabulary save diagnostics](./error-diagnostics.md#vocabulary-save-diagnostics)
+to distinguish a recorded action from a finalized session. Service metrics
+cannot resolve whether a specific write committed.
+
+If investigating an older report with a client incident ID, look up its
+[legacy transport record](./error-diagnostics.md#client-transport-incidents):
 
 ```bash
 fly ssh console --app <app-name> --command \
   'npm run --silent hosted:inspect-client-incidents -- --data-dir=/data --diagnostic-id=<id>'
 ```
-
-The record identifies the client phase and the affected session/action/event
-IDs without retaining the request body or answer. A `fetch` rejection remains
-ambiguous: correlate the event IDs with `study_commit.succeeded` logs. A match
-proves the backend committed before the response was lost; no match does not
-prove the request never reached the backend. If the browser never reconnects,
-site data is cleared, or local storage is unavailable, the record cannot reach
-the server. The full contract and limitations are documented in
-[error logging and diagnostics](./error-diagnostics.md#client-transport-incidents).
 
 ## Diagnose a failed study commit
 
