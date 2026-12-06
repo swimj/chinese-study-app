@@ -60,7 +60,7 @@ test('material clusters by what it is about, takeaways once, words where they ap
   assert.equal(c['read:encore'].title, '散场以后', 'unopened stories stay reachable from the table');
   const note = c['read:kiosk'].scraps.find((s) => s.kind === 'note');
   assert.deepEqual([note.quote, note.voice, note.replies], ['等什么人', 'yours', 1]);
-  assert.deepEqual(c['read:kiosk'].progress, { at: 2, of: 3 });
+  assert.deepEqual(c['read:kiosk'].progress, { at: 2, of: 3, percent: 81 });
   assert.equal(c['chat:library'].scraps.find((s) => s.title === '透透气')?.context, '图书馆太闷了');
   assert.deepEqual(c.loose.scraps.map((s) => s.title), ['报备']);
   // 等 shows up in a conversation takeaway and in the reading: one home, one link.
@@ -111,7 +111,7 @@ test('wall offers point to the current session, exact paragraph, conversation an
   assert.equal(wall.practiceTime, '≈ 8 min');
   assert.equal(wall.reading.href, '#read/source/kiosk%2Fp2');
   assert.equal(wall.reading.excerpt, kiosk.paragraphs[1].text);
-  assert.equal(wall.reading.bookmark, '← left off at ¶ 2 of 3');
+  assert.equal(wall.reading.bookmark, '← left off at 81%');
   assert.equal(wall.conversation.id, 'library');
   assert.equal(wall.piece.href, '#scrapbook/piece/annotation%3An1');
   state.saved.at(-1).savedAt = '2026-11-25T01:23:00Z';
