@@ -2,7 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { LookupEncounter } from './lookup-encounters.ts';
 import type { Notice } from './situations/notice.ts';
-import { meta, type JudgmentRecord, type RecordedEvent, type Target } from './record.ts';
+import { meta, targets as recordTargets, type JudgmentRecord, type RecordedEvent, type Target } from './record.ts';
 
 /** Historical unconditional saves, retained until the encounter is rejudged. */
 export const EXPLICIT_SOURCE = 'rule:admit-v1';
@@ -51,14 +51,16 @@ export type AdmissionBody = {
 export const LEGACY_REASON = 'saved before admission was judged';
 // Freeze this set when v2 first opens the journal. A much older noticed or
 // imported target can become a saved word for the first time after that point.
-export function legacySaves(db: DatabaseSync, targets: Target[]): Target[] {
+export function legacySaves(db: DatabaseSync, targets?: Target[]): Target[] {
   const ids = meta(db, 'legacy_admission_ids');
   if (ids) {
-    const legacy = new Set<number>(JSON.parse(ids));
+    const frozen: number[] = JSON.parse(ids);
+    if (!targets) return recordTargets(db, frozen);
+    const legacy = new Set(frozen);
     return targets.filter(t => legacy.has(t.id));
   }
   const from = meta(db, 'admit_from');
-  return targets.filter(t => t.origin === 'saved' && (!from || t.createdAt <= from));
+  return (targets ?? recordTargets(db)).filter(t => t.origin === 'saved' && (!from || t.createdAt <= from));
 }
 export const legacyAdmissionEvent = (t: Target) => 'legacy-admission-' + t.id;
 

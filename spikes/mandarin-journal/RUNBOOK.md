@@ -139,18 +139,22 @@ SQLite copy alone contains the saved words and earlier judgments.
 npm run journal:rejudge -- --copy
 ```
 
-The report lists forms that would lose or gain admission. For each lookup
-candidate it prints the encounter counts, decision and reason.
+Both the preview and the apply report list forms gaining or losing admission
+and identify those leaving practice with recorded practice history. For each
+lookup candidate the report prints the encounter counts, decision and reason.
 It can quote private journal material. Each run makes fresh model calls using
 the same environment files as `start:copy`. For a scripted fixture run, use
 `npm run journal:rejudge -- --demo`.
 
 To apply a fresh review to the copy, run `npm run journal:rejudge -- --copy --apply`.
 Each judgment is appended to the record. Legacy words get a stable event to
-identify their original save. Earlier decisions, lessons and answers remain
-available. A failed call is reported separately and preserves the previous
-decision. If the journal changes during review, apply stops before writing and
-the command can be run again. For a human operator using the primary checkout,
+identify their original save. Losing the last admission for a form retires
+it from all practice, including unattempted cards and owed follow-ups.
+Run `npm run journal:priority -- --copy` to see **Retired by rejudge** for that
+copy. A later admission returns the word to practice with its recorded
+lessons, answers and judgments. A failed call is reported separately and
+preserves the previous decision. If the journal changes during review, apply
+stops before writing and the command can be run again. For a human operator using the primary checkout,
 `--live` selects the live journal and also defaults to dry-run.
 
 ## Fetch the language assets

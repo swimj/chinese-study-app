@@ -4,13 +4,13 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { priorityReport } from './priority-report.ts';
 import { addJudgment, appendEvent, createRecordTables, nextUnjudged, upsertTarget } from './record.ts';
 
-test('the priority report shows Read responses and flags without crediting them as learning evidence', (t) => {
+function reportFixture(t: TestContext) {
   const dir = mkdtempSync(join(tmpdir(), 'journal-priority-'));
   const path = join(dir, 'journal.sqlite');
   const db = new DatabaseSync(path);
@@ -22,6 +22,11 @@ test('the priority report shows Read responses and flags without crediting them 
   db.exec(`CREATE TABLE journal (id INTEGER PRIMARY KEY, body TEXT NOT NULL);
     INSERT INTO journal VALUES (1, '{"settings":{"timeZone":"UTC"}}');`);
 
+  return { db, path };
+}
+
+test('the priority report shows Read responses and flags without crediting them as learning evidence', (t) => {
+  const { db, path } = reportFixture(t);
   const form = '挪开';
   const at = (day: number) => new Date(Date.UTC(2026, 0, day, 12)).toISOString();
   const now = new Date(at(5));
@@ -68,4 +73,42 @@ test('the priority report shows Read responses and flags without crediting them 
     encoding: 'utf8',
   });
   assert.deepEqual(JSON.parse(json).readChecks, after.readChecks);
+});
+
+test('a form that loses admission moves from the ranking to its recorded practice history, until readmission', t => {
+  const { db, path } = reportFixture(t);
+  const form = '大酱焖蚝';
+  const at = '2026-01-01T12:00:00.000Z';
+  const now = new Date('2026-01-05T12:00:00.000Z');
+  upsertTarget(db, { form, origin: 'noticed', at });
+  appendEvent(db, { id: 'save', at, kind: 'addWord', surface: 'home', text: form });
+  function judge(day: number, admit: boolean) {
+    addJudgment(db, { id: 'judge-' + day, eventId: 'save', at: `2026-01-0${day}T12:00:00.000Z`,
+      source: 'demo/admit-v3', body: { decisions: [{ form, admit, reason: admit ? 'admitted' : 'dish name' }] } });
+  }
+  judge(1, true);
+  appendEvent(db, { id: 'lesson', at, kind: 'lesson', surface: 'practice', text: '', targets: [form],
+    context: { graduation: { policy: 'A', version: GRADUATION_VERSION } } });
+  appendEvent(db, { id: 'miss', at, kind: 'answer', surface: 'practice', text: '生蚝', targets: [form],
+    context: { kind: 'recall', correct: false, reference: form } });
+  addJudgment(db, { id: 'grade', eventId: 'miss', at, source: 'rule:recall-v1', body: { correct: false, targets: [form] } });
+  const admitted = priorityReport(path, now);
+  assert.equal(admitted.ranked[0]?.target.form, form);
+
+  judge(2, false);
+  const retired = priorityReport(path, now);
+  assert.deepEqual(retired.ranked, []);
+  assert.deepEqual(retired.retired, [{ form, counts: { lesson: 1, answer: 1 },
+    lastAnswer: { eventId: 'miss', at, submission: '生蚝', correct: false, revealed: false } }]);
+  assert.match(retired.text, /Retired by rejudge\n  大酱焖蚝 · 1 lesson · 1 answer\n    Latest answer · "生蚝" · incorrect/);
+  assert.deepEqual(retired.experiment, admitted.experiment);
+  const json = execFileSync(process.execPath, [fileURLToPath(new URL('./priority-report.ts', import.meta.url)), '--json'], {
+    env: { ...process.env, JOURNAL_DB: path }, encoding: 'utf8',
+  });
+  assert.deepEqual(JSON.parse(json).retired, retired.retired);
+
+  judge(3, true);
+  const again = priorityReport(path, now);
+  assert.deepEqual(again.ranked, admitted.ranked);
+  assert.deepEqual(again.retired, []);
 });

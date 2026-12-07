@@ -8,6 +8,7 @@ import { CONTRAST_CORRECT_DAYS } from './contrast.ts';
 import { learningDay } from './day.ts';
 import { practicePriorities, storedZone, zoneOf } from './journal.ts';
 import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './lifecycle.ts';
+import { practiceHistoryByForm } from './practice.ts';
 import { signalsFrom, type Signal } from './priority.ts';
 import { events, hasRecord, judgments, meta, targets, type RecordedEvent } from './record.ts';
 import type { Notice } from './situations/notice.ts';
@@ -119,6 +120,28 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
     ];
     for (const r of ranked.slice(0, limit))
       lines.push(`  ${r.score.toFixed(2).padStart(5)}  ${r.target.form}${r.target.gloss ? ' · ' + r.target.gloss.slice(0, 40) : ''}  [${r.target.origin}] ${r.purpose}${r.stage ? ' · ' + r.stage : ''}${r.contrast ? ' · contrast' : ''}\n         ${r.reasons.join(' · ')}`);
+    const historyByForm = practiceHistoryByForm(allEvents);
+    const retired = [...priority.retired].sort().map(form => {
+      const history = historyByForm.get(form) ?? [];
+      const counts = new Map<string, number>();
+      for (const event of history) counts.set(event.kind, (counts.get(event.kind) ?? 0) + 1);
+      const last = history.findLast(event => event.kind === 'answer');
+      const lastAnswer = last ? { eventId: last.id, at: last.at, submission: last.text,
+        correct: typeof last.context.correct === 'boolean' ? last.context.correct : null,
+        revealed: last.context.outcome === 'revealed' } : null;
+      return { form, counts: Object.fromEntries(counts), lastAnswer };
+    });
+    lines.push('', 'Retired by rejudge');
+    if (!retired.length) lines.push('  None');
+    for (const { form, counts, lastAnswer } of retired) {
+      const history = Object.entries(counts).map(([kind, count]) => `${count} ${kind}${count === 1 ? '' : kind === 'refresh' ? 'es' : 's'}`);
+      lines.push(`  ${form} · ${history.join(' · ') || 'no recorded practice'}`);
+      if (lastAnswer) {
+        const answer = lastAnswer.revealed ? 'Show me' : JSON.stringify(lastAnswer.submission);
+        const grade = lastAnswer.correct === null ? '' : lastAnswer.correct ? ' · correct' : ' · incorrect';
+        lines.push(`    Latest answer · ${answer}${grade}`);
+      }
+    }
     lines.push('', 'Practised contrasts');
     if (!contrasts.size) lines.push('  None identified');
     for (const [target, pairs] of contrasts)
@@ -144,7 +167,7 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
     const byId = new Map(allEvents.map((e) => [e.id, e]));
     const experiment = graduationExperiment(signalsFrom(allJudgments, byId), zone);
     lines.push(...experimentText(experiment));
-    return { text: lines.join('\n'), ranked, contrasts: Object.fromEntries(contrasts), readChecks, experiment };
+    return { text: lines.join('\n'), ranked, retired, contrasts: Object.fromEntries(contrasts), readChecks, experiment };
   } finally {
     db.close();
   }
@@ -155,9 +178,9 @@ if (process.argv[1] === fileURLToPath(import.meta.url)) {
     const limit = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1]) || 25;
     const report = priorityReport(reportPath(), new Date(), limit);
     if (process.argv.includes('--json')) {
-      const { contrasts, readChecks, experiment } = report;
+      const { retired, contrasts, readChecks, experiment } = report;
       const ranked = report.ranked.slice(0, limit).map(({ life, ...r }) => r);
-      console.log(JSON.stringify({ ranked, contrasts, readChecks, experiment }, null, 2));
+      console.log(JSON.stringify({ ranked, retired, contrasts, readChecks, experiment }, null, 2));
     } else console.log(report.text);
   } catch (err) {
     console.error((err as Error).message);

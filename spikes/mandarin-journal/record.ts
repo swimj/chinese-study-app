@@ -196,9 +196,10 @@ export function nextUnjudged(db: DatabaseSync, sources: [string, ...string[]], s
   return row ? eventFrom(row) : undefined;
 }
 
-export function judgments(db: DatabaseSync): JudgmentRecord[] {
+export function judgments(db: DatabaseSync, scope: 'all' | 'admission' = 'all'): JudgmentRecord[] {
+  const where = scope === 'admission' ? "WHERE source LIKE '%admit-v%'" : '';
   return db
-    .prepare('SELECT * FROM judgments ORDER BY at,rowid')
+    .prepare(`SELECT * FROM judgments ${where} ORDER BY at,rowid`)
     .all()
     .map((row) => ({
       id: String(row.id),
@@ -237,8 +238,11 @@ function targetFrom(row: Record<string, unknown>): Target {
   };
 }
 
-export function targets(db: DatabaseSync): Target[] {
-  return db.prepare('SELECT * FROM targets ORDER BY id').all().map(targetFrom);
+export function targets(db: DatabaseSync, ids?: readonly number[]): Target[] {
+  if (!ids) return db.prepare('SELECT * FROM targets ORDER BY id').all().map(targetFrom);
+  if (!ids.length) return [];
+  return db.prepare('SELECT * FROM targets WHERE id IN (SELECT value FROM json_each(?)) ORDER BY id')
+    .all(JSON.stringify(ids)).map(targetFrom);
 }
 
 export function targetByForm(db: DatabaseSync, form: string): Target | undefined {

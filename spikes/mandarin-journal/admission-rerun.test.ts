@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { EXPLICIT_SOURCE, legacyAdmissionEvent, type AdmissionRequest } from './admission.ts';
+import { EXPLICIT_SOURCE, legacyAdmissionEvent, legacySaves, type AdmissionRequest } from './admission.ts';
 import { rejudgeAdmissions } from './admission-rerun.ts';
-import { lookupReviews } from './lookup-admission.ts';
+import { lookupReviews, retiredAdmissionForms } from './lookup-admission.ts';
 import { readerLedger } from './reader-ledger.ts';
-import { admittedOf, engine, openJournal, priorityOf } from './journal.ts';
+import { admittedOf, engine, openJournal } from './journal.ts';
 import {
   addJudgment, appendEvent, events, judgments, setMeta, targets, upsertTarget,
 } from './record.ts';
@@ -48,6 +48,10 @@ function sample() {
       context: { graduation: { policy: 'A', version: 'graduation-v1' }, sentences: ['这只是个花架子。'] },
     });
     upsertTarget(db, { form: '旧书摊', origin: 'imported', at: early });
+    appendEvent(db, {
+      id: 'old-miss', at: late, kind: 'answer', surface: 'practice', text: '红烧肉',
+      context: { kind: 'recall', reference: '回锅肉', correct: false },
+    });
     for (const { id, form, rule } of [
       { id: 'dish', form: '回锅肉', rule: true },
       { id: 'idiom', form: '放鸽子', rule: true },
@@ -81,8 +85,9 @@ function lookup(path: string, form: string, sentence: string, documentId: string
 function state(path: string) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
-    const lesson = priorityOf(db).find(row => row.target.form === '花架子');
-    return { admitted: admittedOf(db), events: events(db), judgments: judgments(db), targets: targets(db), lesson: lesson?.life };
+    const admitted = admittedOf(db), judgmentList = judgments(db), targetList = targets(db);
+    const retired = retiredAdmissionForms(judgmentList, legacySaves(db, targetList), lookupReviews(db), admitted);
+    return { admitted, retired, events: events(db), judgments: judgmentList, targets: targetList };
   } finally {
     db.close();
   }
@@ -112,6 +117,7 @@ test('dry run projects net removals, and apply appends decisions against rule an
   assert.equal(dry.reviewed, 5);
   assert.equal(dry.written, 0);
   assert.deepEqual(dry.removed.map(({ form }) => form).sort(), ['古色古香', '回锅肉', '花架子'].sort());
+  assert.deepEqual(Object.fromEntries(dry.removed.map(r => [r.form, r.practiceEvents])), { 古色古香: 0, 回锅肉: 1, 花架子: 1 });
   assert.ok(dry.removed.every(({ form, reasons }) => reasons[0] === 'Recognition is enough for ' + form));
   assert.deepEqual(dry.failures, [{ eventId: 'failed', forms: ['毛遂自荐'], reason: 'test provider unavailable' }]);
   assert.deepEqual(readFileSync(path), bytes);
@@ -137,8 +143,9 @@ test('dry run projects net removals, and apply appends decisions against rule an
   assert.deepEqual(after.events.slice(0, before.events.length), before.events);
   assert.deepEqual(after.judgments.slice(0, before.judgments.length), before.judgments);
   assert.deepEqual(after.targets, before.targets);
-  assert.equal(after.lesson?.policy, 'A');
-  assert.deepEqual(after.lesson, before.lesson);
+  assert.deepEqual(before.retired, new Set());
+  assert.deepEqual(after.retired, new Set(['古色古香', '花架子', '回锅肉']), 'prior practice, legacy grants, and duplicate encounters');
+  assert.deepEqual(after.events.find(e => e.kind === 'lesson')!.context.graduation, { policy: 'A', version: 'graduation-v1' });
   const legacy = before.targets.find(({ form }) => form === '花架子')!;
   const legacyEvent = after.events.find(({ id }) => id === legacyAdmissionEvent(legacy))!;
   assert.equal(legacyEvent.context.originalEventId, 'history-word-converted');
@@ -154,6 +161,7 @@ test('dry run projects net removals, and apply appends decisions against rule an
   assert.deepEqual(afterRepeat.events, after.events, 'legacy events are reused');
   assert.equal(afterRepeat.judgments.length, after.judgments.length + 5);
   assert.ok(afterRepeat.admitted.has('回锅肉'), 'a subsequent judgment on the same historical rule counts');
+  assert.deepEqual(afterRepeat.retired, new Set(['古色古香', '花架子']));
 });
 
 test('apply rejects a stale plan before appending anything', async (t) => {
@@ -300,9 +308,20 @@ test('review uses current lookup evidence for an ask and can admit a lookup with
 
   ledger.flag(lookupId);
   const again = await rejudgeAdmissions(path, { backend, apply: true });
-  assert.deepEqual(again.removed, [{ form: asked, reasons: ['Recognition only.'] }]);
+  assert.deepEqual(again.removed, [{ form: asked, reasons: ['Recognition only.'], practiceEvents: 0 }]);
   assert.deepEqual(again.gained, []);
   assert.deepEqual(again.lookupDecisions, dry.lookupDecisions, 'the report shows the unchanged lookup judgment');
+  assert.deepEqual(state(path).retired, new Set([asked]));
+  const declineLookup: typeof engine = {
+    ...backend, tutor: async ({ admission }) => ({ admission: { decisions: admission!.forms.map(({ form }) => ({
+      form, admit: false, reason: 'Recognition only.',
+    })) } }),
+  };
+  const removed = await rejudgeAdmissions(path, { backend: declineLookup, apply: true });
+  assert.deepEqual(removed.removed, [{ form: fromReading, reasons: ['Recognition only.'], practiceEvents: 0 }]);
+  assert.deepEqual(state(path).retired, new Set([asked, fromReading]), 'a former lookup grant retires the spelling too');
+  await rejudgeAdmissions(path, { backend, apply: true });
+  assert.deepEqual(state(path).retired, new Set([asked]));
   assert.deepEqual(events(db), originalEvents);
 });
 

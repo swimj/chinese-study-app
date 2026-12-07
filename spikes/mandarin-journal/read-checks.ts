@@ -28,14 +28,15 @@ export function coolingReadForms(db: DatabaseSync, now: Date, zone: string): Set
 /** A lookup must recur across independent sources in this sense. A completed
  * recent lesson already establishes relevance for the particular sense taught. */
 export function readCheckCandidates(db: DatabaseSync, encounters: LookupEncounter[], now: Date, zone: string,
-  savedForLesson: SavedLesson, cooling: ReadonlySet<string> = coolingReadForms(db, now, zone)): ReadCheck[] {
+  savedForLesson: SavedLesson, cooling: ReadonlySet<string> = coolingReadForms(db, now, zone),
+  retired: ReadonlySet<string> = new Set()): ReadCheck[] {
   const today = learningDay(now, zone);
   const oldestLesson = addDays(today, 1 - RECENT_LESSON_DAYS);
   const candidates: { at: number; check: ReadCheck; sense?: string | null }[] = [];
   function offer(at: string, form: string, gloss: string | null | undefined, pinyin: string | null | undefined,
     sources: ReadSource[], sense?: string | null) {
     const meaning = gloss?.trim();
-    if (!meaning || cooling.has(form) || !/\p{Script=Han}/u.test(form)) return;
+    if (!meaning || retired.has(form) || cooling.has(form) || !/\p{Script=Han}/u.test(form)) return;
     const context = sentenceFor(form, meaning, pinyin?.trim(), sources);
     candidates.push({ at: Date.parse(at), sense, check: { form, meaning, ...(pinyin?.trim() && { pinyin: pinyin.trim() }),
       ...context } });

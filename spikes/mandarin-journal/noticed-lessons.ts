@@ -18,7 +18,8 @@ export type CorrectionPractice = {
 
 /** Completed lessons keep their prepared cue across sessions. Count actual practice cards
  * since teaching, so a short session or a discarded spacer cannot collapse the gap. */
-export function correctionPractice(targets: Target[], events: RecordedEvent[], signals: Signal[]): CorrectionPractice {
+export function correctionPractice(targets: Target[], events: RecordedEvent[], signals: Signal[],
+  retired: ReadonlySet<string> = new Set()): CorrectionPractice {
   const introduced = new Set<string>();
   const answered = new Set<string>();
   const heldForms = new Set<string>();
@@ -32,7 +33,7 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
       const recall = event.context.recall as PreparedCorrectionRecall | undefined;
       if (!recall?.id || !event.ref) throw new Error('Missing recall for a noticed lesson');
       introduced.add(correction.form);
-      if (!answered.has(recall.id)) {
+      if (!retired.has(correction.form) && !retired.has(recall.answer) && !answered.has(recall.id)) {
         for (const form of [correction.form, ...correction.relatedForms]) heldForms.add(form);
         waiting.push({ ready: laterCards >= RECALL_GAP, card: {
           ...recall, kind: 'recall', purpose: 'weakness', targets: [correction.form], choices: [],
@@ -46,7 +47,9 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
   const slips = new Set(signals.filter(s => s.role === 'needed' || s.role === 'flawed').map(s => s.eventId + '/' + s.form));
   for (const target of targets) {
     const correction = target.correction;
-    if (correction && !introduced.has(correction.form) && slips.has(correction.eventId + '/' + correction.form))
+    // A group lesson teaches all of its members. Other members can still rank for individual practice.
+    if (correction && ![correction.form, ...correction.relatedForms].some(form => retired.has(form)) &&
+        !introduced.has(correction.form) && slips.has(correction.eventId + '/' + correction.form))
       introductions.set(target.form, correction);
   }
   for (const form of introductions.keys()) heldForms.add(form);

@@ -222,7 +222,15 @@ export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: 
   session.lastAt = now.toISOString();
   p.index++;
   scheduleReserved(p);
-  if (session.spent >= session.budget) {
+  settleBudget(p);
+  // An ended session shows its end, not the next prepared card; that card appears with Keep going.
+  session.shownAt = currentCard(p) ? now.toISOString() : null;
+}
+
+/** Revisit the end of the box after a finished card or a withdrawn obligation. */
+export function settleBudget<C extends CardLike>(p: PracticeLike<C>): void {
+  const session = p.session;
+  if (session && session.spent >= session.budget) {
     const open = openWork(p);
     if (!open.length) session.ended = true;
     else {
@@ -235,8 +243,6 @@ export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: 
       if (at < 0 && session.stopped) session.ended = true;
     }
   }
-  // An ended session shows its end, not the next prepared card; that card appears with Keep going.
-  session.shownAt = currentCard(p) ? now.toISOString() : null;
 }
 
 /** Whether finishing the card in front of the learner ends the session. */
