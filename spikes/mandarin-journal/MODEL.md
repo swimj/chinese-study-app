@@ -231,7 +231,9 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    does not cover every default sense. When the learner's own saved context
    carries a situation, that situation is the scene: the visible link between
    open-ended gathering and structured training. A saved example without a
-   situation is not shown verbatim just because it exists. Exercises are
+   situation is not shown verbatim just because it exists. When a Chinese
+   sentence has pinyin, the learner can hover over or activate its pinyin
+   control to reveal the reading, including when revisiting a lesson. Exercises are
    generated from where the word is in its lifecycle.
 9. **New words have backpressure and a bounded lifecycle.** Practice paces new
    lessons by how many words are still weak or settling, how many were taught

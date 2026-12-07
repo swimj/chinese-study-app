@@ -7,6 +7,7 @@ import { createReading, readingLabel, referenceForSource } from './reading.js';
 import { createScrapbook, libraryReadings, readingOffer, wallOffers } from './scrapbook.js';
 import { compose } from './media-policy.js';
 import { createTeaching } from './teaching.js';
+import { pinyinDisclosure } from './pinyin-disclosure.js';
 
 const get = (id) => document.getElementById(id);
 const labels = { home: 'Journal', library: 'Library', scrapbook: 'Scrapbook', read: 'Reading', chat: 'Conversation', practice: 'Practice', saved: 'List' };
@@ -551,32 +552,6 @@ function renderRevealHook(el, hook, card) {
   // A longer hook can push a visible, focused control behind the floating tutor.
   if (bounds && bounds.top >= 0 && bounds.top < innerHeight) focused.scrollIntoView({ block: 'nearest' });
 }
-let readingId = 0;
-function pinyinDisclosure({ form, pinyin }) {
-  const disclosure = node('span', undefined, 'practice-reading');
-  disclosure.dataset.lookupIgnore = '';
-  const reading = node('span', pinyin, 'practice-pinyin');
-  reading.id = 'practice-reading-' + ++readingId;
-  reading.lang = 'zh-Latn-pinyin';
-  const toggle = button('pinyin', () => show(reading.hidden), 'pinyin-toggle');
-  toggle.lang = 'en';
-  toggle.setAttribute('aria-label', 'Pinyin for ' + form);
-  toggle.setAttribute('aria-controls', reading.id);
-  function show(open) {
-    reading.hidden = !open;
-    toggle.setAttribute('aria-expanded', String(open));
-    if (open) toggle.setAttribute('aria-describedby', reading.id);
-    else toggle.removeAttribute('aria-describedby');
-  }
-  show(false);
-  disclosure.onpointerenter = event => { if (event.pointerType === 'mouse') show(true); };
-  disclosure.onpointerleave = event => { if (event.pointerType === 'mouse') show(false); };
-  toggle.onblur = () => show(false);
-  toggle.onkeydown = event => { if (event.key === 'Escape') show(false); };
-  disclosure.append(toggle, reading);
-  return disclosure;
-}
-
 function practiceAnswer(tag, text, cls, reading) {
   const el = node(tag, text, cls);
   if (!reading) return el;
