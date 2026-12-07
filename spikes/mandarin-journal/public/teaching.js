@@ -1,4 +1,5 @@
 // Teaching beats the learner advances one at a time. Earlier beats stay visible.
+import { pinyinDisclosure } from './pinyin-disclosure.js';
 
 function node(tag, text, cls) {
   const el = document.createElement(tag);
@@ -17,11 +18,7 @@ export function renderBeat(beat, beatIndex, markPart) {
       const sentence = node('div', undefined, 'beat-sentence');
       text.lang = 'zh-Hans';
       sentence.append(text);
-      if (part.pinyin) {
-        const pinyin = node('p', part.pinyin, 'beat-pinyin');
-        pinyin.lang = 'zh-Latn-pinyin';
-        sentence.append(pinyin);
-      }
+      if (part.pinyin) sentence.append(pinyinDisclosure({ form: part.text, pinyin: part.pinyin }));
       item.append(sentence);
     } else item.append(text);
   }

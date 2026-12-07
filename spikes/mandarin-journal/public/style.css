@@ -780,12 +780,8 @@ footer {
 .beat-chinese {
   font: clamp(1.25rem, 1rem + 0.8vw, 1.625rem) / 1.6 var(--han);
 }
-.beat-pinyin,
 .beat-translation {
   color: var(--quiet);
-}
-.beat .beat-pinyin {
-  margin-top: 0;
 }
 .beat-note {
   background: var(--tint);

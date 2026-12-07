@@ -56,6 +56,7 @@ const files = new Map([
   ['/chat-stream.js', ['chat-stream.js', 'text/javascript']],
   ['/capture.js', ['capture.js', 'text/javascript']],
   ['/teaching.js', ['teaching.js', 'text/javascript']],
+  ['/pinyin-disclosure.js', ['pinyin-disclosure.js', 'text/javascript']],
   ['/annotations.js', ['annotations.js', 'text/javascript']],
   ['/annotations.css', ['annotations.css', 'text/css']],
   ['/pdf-import.js', ['pdf-import.js', 'text/javascript']],

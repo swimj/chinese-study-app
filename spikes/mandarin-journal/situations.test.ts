@@ -421,9 +421,12 @@ test('offline teaching opens with a scene for the fixture words and falls back t
   const ctx: TurnContext = {
     ...base,
     trigger: 'teach',
-    teach: { form: '散场', pinyin: 'sànchǎng', gloss: 'An event ends.', savedExample: { text: '电影散场了。', translation: 'The movie let out.' } },
+    teach: { form: '蜘蛛', pinyin: 'zhīzhū', gloss: 'Spider.', savedExample: { text: '墙上有一只蜘蛛。', translation: 'There is a spider on the wall.' } },
   };
-  assert.deepEqual(validateTurn('teach', demoTutor(ctx), ctx).beats.map((b) => b.parts[0].kind), ['text', 'chinese', 'translation', 'note']);
+  const { beats } = validateTurn('teach', demoTutor(ctx), ctx);
+  assert.deepEqual(beats.map((b) => b.parts[0].kind), ['text', 'chinese', 'translation', 'note']);
+  // The saved example has no sentence reading. The headword's pinyin belongs to the word alone.
+  assert.deepEqual(beats[1].parts[0], { kind: 'chinese', text: '墙上有一只蜘蛛。' });
 });
 
 test('correction teaching quotes the actual slip and checks the concrete phrase in a different situation', () => {
