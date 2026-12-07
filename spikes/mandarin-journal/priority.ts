@@ -180,7 +180,7 @@ function hostedScore(t: Target, now: number): { score: number; reason?: string }
  * recall due days are the learner's local days in it (day.ts).
  */
 export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zone: string, admitted: ReadonlyMap<string, string> = new Map(),
-  contrasts = contrastsFrom(signals, zone)): Ranked[] {
+  contrasts = contrastsFrom(signals, zone), retired: ReadonlySet<string> = new Set()): Ranked[] {
   const now = nowDate.getTime();
   const day = (at: string | number) => learningDay(at, zone);
   const today = day(now);
@@ -195,7 +195,7 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
   let open = 0;
   const taughtToday = new Set(signals.filter((s) => s.role === 'taught' && s.at && day(s.at) === today).map((s) => s.form)).size;
   for (const t of targetList) {
-    if (t.hosted?.dismissed) continue;
+    if (t.hosted?.dismissed || retired.has(t.form)) continue;
     const own = (byForm.get(t.form) ?? []).slice().sort((a, b) => ageDays(b.at, now) - ageDays(a.at, now));
     const reasons: string[] = [];
     let score = 0;

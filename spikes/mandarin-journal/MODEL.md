@@ -285,8 +285,14 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
     independent lookups of the same form and sense make it eligible for a
     judgment of its own. Meeting it in distinct readings or on distinct cards strengthens
     the case for practice. The judge considers whether the learner is likely to produce
-    it. A recognition reminder can bring back a declined expression with the
-    sentence where the learner met it. The evidence stays in the reader ledger.
+    it. An expression judged recognition-only from its first encounter can
+    return in a read check or reminder. The evidence stays in the reader ledger.
+
+    When an expression loses its last admission, the journal retires that
+    exact form from all practice. It drops queued cards and owed follow-ups
+    for the form without recording a miss or spending session time. The
+    ledger keeps the lessons, answers and judgments. If a later judgment
+    admits the form again, practice uses that history.
 
 ## What the hosted app contributes
 

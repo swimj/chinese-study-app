@@ -1,4 +1,5 @@
 import { demoCapture, requestsCaptureNote } from './situations/capture.ts';
+import type { RecordedEvent } from './record.ts';
 import { demoIntake, demoStashGlosses, isDemoWord } from './word-intake-demo.ts';
 import { demoWordVariant } from './demo-word-variant.ts';
 import { demoCorrectionLesson } from './situations/correction-lesson.ts';
@@ -93,6 +94,27 @@ export const catalogue = [
       'The interruption draws the reader’s attention away. 分心 describes the shift in attention regardless of whether you get up or stay seated.',
   },
 ] satisfies Card[];
+
+/** The learner's completed practice, including recognition and cards issued without explicit targets. */
+export function practiceHistoryByForm(events: RecordedEvent[]) {
+  const byForm = new Map<string, RecordedEvent[]>();
+  for (const event of events) {
+    if (event.kind !== 'answer' && event.kind !== 'lesson' && event.kind !== 'refresh' && event.kind !== 'reminder') continue;
+    const forms = new Set(event.targets);
+    if (event.kind === 'reminder' && typeof event.context.form === 'string') forms.add(event.context.form);
+    if (event.kind === 'answer' && (event.context.kind === 'choice' || event.context.kind === 'recall')) {
+      if (typeof event.context.reference === 'string') forms.add(event.context.reference);
+      const starter = catalogue.find(card => card.expression && card.prompt === event.context.prompt);
+      if (starter?.expression) forms.add(starter.expression);
+    }
+    for (const form of forms) {
+      const history = byForm.get(form) ?? [];
+      history.push(event);
+      byForm.set(form, history);
+    }
+  }
+  return byForm;
+}
 
 const distraction = /分心|干别的去了|做着做着|distract|sidetrack|drift(?:ed|ing)? (?:off|away)/i;
 const freshAir = /透透气|透气|fresh air|breather/i;

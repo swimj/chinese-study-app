@@ -14,7 +14,7 @@ import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
 } from './lookup-admission.ts';
 import { describeLookupSources, lookupEncounters } from './lookup-encounters.ts';
-import { demoTutor } from './practice.ts';
+import { demoTutor, practiceHistoryByForm } from './practice.ts';
 import {
   addJudgment, appendEvent, events, hasRecord, judgments, meta, targets,
   type JudgmentRecord, type NewEvent, type RecordedEvent, type Target,
@@ -258,8 +258,9 @@ export async function rejudgeAdmissions(path: string, {
       rejected.set(decision.form, reasons);
     }
   }
+  const history = practiceHistoryByForm(eventList);
   const removed = [...before.keys()].filter((form) => !after.has(form)).map((form) => ({
-    form, reasons: [...(rejected.get(form) ?? [])],
+    form, reasons: [...(rejected.get(form) ?? [])], practiceEvents: history.get(form)?.length ?? 0,
   }));
   const gained = [...after].filter(([form]) => !before.has(form)).map(([form, reason]) => ({ form, reason }));
   const lookupDecisions = lookupPlan.flatMap(({ encounter, body }) => body.decisions.map(decision => ({
@@ -307,8 +308,11 @@ async function main() {
   const result = await rejudgeAdmissions(path, { apply: values.apply, backend, live: profile === 'live' });
   const mode = values.apply ? 'Applied' : 'Dry run';
   console.log(`${mode} (${admissionSource(backend.mode)}) · ${result.reviewed} reviewed · ${result.written} judgments written`);
-  console.log(`Losing admission · ${result.removed.length}`);
-  for (const { form, reasons } of result.removed) console.log(`  ${form} — ${reasons.join(' / ')}`);
+  console.log(`Losing admission and leaving all practice · ${result.removed.length}`);
+  for (const { form, reasons, practiceEvents } of result.removed) {
+    const history = practiceEvents ? ` · practice history (${practiceEvents} ${practiceEvents === 1 ? 'event' : 'events'})` : '';
+    console.log(`  ${form}${history} — ${reasons.join(' / ')}`);
+  }
   console.log(`Gaining admission · ${result.gained.length}`);
   for (const { form, reason } of result.gained) console.log(`  ${form} — ${reason}`);
   if (result.lookupDecisions.length) console.log(`Lookup decisions · ${result.lookupDecisions.length}`);

@@ -107,8 +107,7 @@ test('Daily mix retires a practised contrast across learner days and offers it a
     seedHistory(path);
 
     const opening = priorityReport(path);
-    assert.match(opening.text, /偶尔/);
-    assert.doesNotMatch(opening.text, /\bretired\b/i, 'two correct choices on one learner day leave the contrast open');
+    assert.match(opening.text, /偶尔 \/ 经常 · open · 1 correct choice day/, 'two correct choices on one learner day leave the contrast open');
     const fixedDate = new Date(laterPractice);
     const before = priorityReport(path, fixedDate).ranked.find(row => row.target.form === form);
     assert.ok(before?.pressing);

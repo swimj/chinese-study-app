@@ -1,9 +1,9 @@
 // Admission judgments for reader encounters have no corresponding learner event.
 import { isDeepStrictEqual } from 'node:util';
 import type { DatabaseSync } from 'node:sqlite';
-import { withEncounterEvidence, type AdmissionBody, type AdmissionDecision } from './admission.ts';
+import { isAdmission, withEncounterEvidence, type AdmissionBody, type AdmissionDecision } from './admission.ts';
 import { distinctLookupSources, type LookupEncounter } from './lookup-encounters.ts';
-import { upsertTarget, type JudgmentRecord, type RecordedEvent } from './record.ts';
+import { upsertTarget, type JudgmentRecord, type RecordedEvent, type Target } from './record.ts';
 
 export const MIN_LOOKUPS = 2;
 export const LOOKUP_REVIEWS_PER_PASS = 3;
@@ -78,4 +78,20 @@ export function admittedWithLookups(intakeGrants: ReadonlyMap<string, string>, o
   for (const { decision } of outcomes)
     if (decision.admit && !allowed.has(decision.form)) allowed.set(decision.form, decision.reason);
   return allowed;
+}
+
+/** Losing the last grant for a spelling retires it, however it first earned admission. */
+export function retiredAdmissionForms(
+  judgments: JudgmentRecord[], legacyTargets: Target[], reviews: LookupReview[], admittedNow: ReadonlyMap<string, string>,
+) {
+  const retired = new Set(legacyTargets.map(t => t.form));
+  function collect(body: AdmissionBody) {
+    if (body.failed) return;
+    for (const decision of body.decisions) if (decision.admit) retired.add(decision.form);
+  }
+  for (const judgment of judgments)
+    if (isAdmission(judgment.source)) collect(judgment.body as AdmissionBody);
+  for (const review of reviews) collect(review.body);
+  for (const form of admittedNow.keys()) retired.delete(form);
+  return retired;
 }
