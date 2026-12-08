@@ -12,7 +12,7 @@ import { learningDay } from './day.ts';
  * taught and the graduation policy assigned then. flag: the learner marked the
  * exercise answered in event `ref` as bad, so it counts for nothing.
  */
-export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag' | 'skip' | 'admissionWithdrawn' | 'admissionWithdrawalUndone';
+export type EventKind = 'externalLearningMoment' | 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag' | 'skip' | 'admissionWithdrawn' | 'admissionWithdrawalUndone';
 /**
  * Events the judgment reads: language the tutor has already responded to. Chat
  * lines are read through their reflection, which carries the learner's lines
@@ -101,6 +101,7 @@ export function createRecordTables(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS judgments_event ON judgments(event_id, source);
     CREATE INDEX IF NOT EXISTS events_withdrawals ON events(seq)
       WHERE kind IN ('admissionWithdrawn','admissionWithdrawalUndone');
+    CREATE INDEX IF NOT EXISTS events_external_moment_at ON events(at) WHERE kind='externalLearningMoment';
     CREATE INDEX IF NOT EXISTS events_skip_at ON events(at) WHERE kind='skip';
     CREATE TABLE IF NOT EXISTS targets(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -168,6 +169,11 @@ export function skippedPracticeForms(db: DatabaseSync, now: Date, zone: string):
     }
   }
   return forms;
+}
+
+export function recentExternalMoments(db: DatabaseSync, since: string, until: string) {
+  return db.prepare("SELECT * FROM events WHERE kind='externalLearningMoment' AND at BETWEEN ? AND ?")
+    .all(since, until).map(eventFrom);
 }
 
 export function recentRefreshSentences(db: DatabaseSync, form: string): string[] {

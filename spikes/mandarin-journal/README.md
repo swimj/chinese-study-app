@@ -22,6 +22,10 @@ To use the real agent, supply `OPENAI_API_KEY` in the environment or in an ignor
 
 Which journal opens is separate from the tutor mode. `npm start` opens this checkout's fixture, a realistic demo week built on first start. `npm run start:live` opens the real journal, which lives outside every checkout and only opens from the primary checkout. `npm run start:copy` opens a copy of it made with `npm run journal:copy-live`. The [runbook](RUNBOOK.md) covers paths, ports, updates, backups and restore.
 
+## Bring a moment from another tutor
+
+Select the Mandarin Journal plugin once in a ChatGPT tutoring chat. If a point matters, ask “please record this in my Mandarin journal.” ChatGPT can also save a moment when your own words show a specific difficulty. Each captured moment becomes a Scrapbook note labelled **External tutor · ChatGPT**, with your wording, what was difficult, and any explanation ChatGPT already gave. Repeated calls for the same moment within ten minutes keep one note. The [tutor MCP setup](RUNBOOK.md#bring-a-learning-moment-from-chatgpt) connects the plugin to a fixture journal through the Mini’s tunnel.
+
 ## Home
 
 Home is a cork wall with four entrances. Practice is a ticket, Read a dog-eared page, Talk a postcard, and Scrapbook a shoebox. The ticket opens the current session and the postcard opens the named conversation. **Just talk** starts a casual conversation. Select the piece on the shoebox label to find it on the table. The notepad on the wall accepts a word, a link, or a sentence. The [delivery slices](design/delivery.md) record the release scope.

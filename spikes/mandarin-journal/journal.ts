@@ -9,6 +9,7 @@ import { extractArticle, ImportError } from './article.ts';
 import { judgeImport } from './import-judge.ts';
 import { articleUrl, importArticle } from './import-reading.ts';
 import { importRenderedReading, type ExtensionImport } from './extension-import.ts';
+import { learningMomentFields, momentWindowMs, sameLearningMoment } from './external-learning-moment.ts';
 import {
   initialReading,
   documentsFor,
@@ -68,7 +69,7 @@ import type { NoticeRequest } from './situations/notice.ts';
 import { FEEDBACK_PROMPT, type CorrectionCallback, type RetryJudgment } from './situations/feedback.ts';
 import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
-  eventById, hasRecord, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
+  eventById, hasRecord, recentExternalMoments, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
 } from './record.ts';
 import { choiceForms, contrastsFrom, writtenForm, type Contrasts } from './contrast.ts';
 import { rank, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
@@ -92,6 +93,7 @@ const emptyBoard = (): Board => ({ archivedGroups: [], deletedGroups: [], delete
 
 export const actionSchema = z.discriminatedUnion('type', [
   addWordAction, clarifyWordAction, retryWordAction,
+  z.object({ id, type: z.literal('externalLearningMoment'), ...learningMomentFields }),
   z.object({
     id, type: z.literal('capture'), text: z.string().trim().min(1).max(2048),
     context: z.string().trim().max(2000).optional(),
@@ -278,6 +280,7 @@ type PracticeInputs = {
   skippedForms: () => Set<string>;
 };
 type Outbox = PracticeInputs & {
+  recentExternalMoments: (since: string, until: string) => RecordedEvent[];
   events: NewEvent[];
   judgments: JudgmentRecord[];
   hasLookupCandidates: () => boolean;
@@ -579,11 +582,14 @@ function context(
     saved: s.saved,
   };
 }
+function appendSaved(s: State, item: Item) {
+  s.saved.push(item);
+  logActivity(s, 'Saved ' + item.kind.toLowerCase() + ' · ' + item.title, item.reference?.label ?? item.source, item.reference);
+}
 function keep(s: State, kind: 'Word' | 'Note', title: string, detail: string, src: string, reference?: Reference) {
   const previous = s.saved.find(item => item.kind === kind && item.title === title && item.detail === detail && item.source === src);
   if (previous) return showSaved(s.board, [previous.id]);
-  s.saved.push({ id: randomUUID(), savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
-  logActivity(s, 'Saved ' + kind.toLowerCase() + ' · ' + title, reference?.label ?? src, reference);
+  appendSaved(s, { id: randomUUID(), savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
 }
 /** A stash records a deliberate save on the event that asked the tutor to keep it. */
 async function applyAction(
@@ -2238,6 +2244,21 @@ async function mutate(
     throw new JournalConflict('Your submitted answer is waiting for tutor feedback.');
   // Older tabs can still retry a whole-reading save, including one with a receipt.
   if (a.type === 'saveReading') return;
+  if (a.type === 'externalLearningMoment') {
+    const since = new Date(Date.parse(now) - momentWindowMs).toISOString();
+    if (outbox.recentExternalMoments(since, now).some(previous => sameLearningMoment(a, previous))) {
+      activityOutcome('Already saved');
+      return;
+    }
+    const detail = ['“' + a.learnerQuote + '”', a.difficulty];
+    if (a.tutorFeedback) detail.push('ChatGPT feedback · ' + a.tutorFeedback);
+    appendSaved(s, { id: a.id, savedAt: now, kind: 'Note', title: a.title, detail: detail.join('\n\n'), source: 'External tutor · ChatGPT' });
+    outbox.events.push({
+      id: a.id, at: now, kind: 'externalLearningMoment', surface: 'externalTutor', ref: a.id, text: a.learnerQuote,
+      context: { source: 'ChatGPT', forms: a.forms, difficulty: a.difficulty, explicitSave: a.explicitSave, tutorSaid: a.tutorFeedback },
+    });
+    return;
+  }
   if (a.type === 'readingPosition') {
     applyReadingPosition(s.reading, a.documentId, a.paragraphId, now, a.setBookmark);
     return;
@@ -3732,6 +3753,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const priorSlots = new Set(openSlots(s.practice));
     const formerlyShown = currentCard(s.practice)?.id;
     const outbox: Outbox = {
+      recentExternalMoments: (since, until) => recentExternalMoments(db, since, until),
       ...inputs, events: [], judgments: [], currentPracticeInputs: practiceInputs,
       judge: async (eventId, input) => {
         if (input.explicit) outbox.events.push(...reopenSavedForms(input.forms.map(w => w.form), a.id, false));

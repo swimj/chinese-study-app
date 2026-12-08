@@ -7,6 +7,8 @@
   },
   "scripts": {
     "start": "node --env-file-if-exists=.env server.ts",
+    "journal:tutor-mcp": "node tutor-mcp.ts",
+    "journal:tutor-tunnel": "zsh -f start-tutor-tunnel.zsh",
     "start:live": "JOURNAL_PROFILE=live node --env-file-if-exists=../../.env --env-file-if-exists=.env server.ts",
     "start:copy": "JOURNAL_PROFILE=copy node --env-file-if-exists=../../.env --env-file-if-exists=.env server.ts",
     "journal:dictionary": "node --env-file-if-exists=.env journal-cli.ts dictionary",

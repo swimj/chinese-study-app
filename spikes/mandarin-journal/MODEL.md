@@ -77,6 +77,13 @@ or deleting a board item changes what appears there. Deleting a margin note
 also removes it from the passage or conversation where the learner wrote it.
 Its recorded event, judgments, and any practice targets keep their own lifecycle.
 
+A ChatGPT tutoring chat can contribute an **External tutor** note to the
+scrapbook. The linked event keeps the relevant Mandarin forms, the learner’s
+own wording, the difficulty, whether the learner asked to save it, its ChatGPT
+source, and the time of capture. Feedback ChatGPT already gave has its own
+field. Capture ends with the note and its record. Deciding whether the moment
+belongs in word intake, teaching or practice is future work.
+
 ## Principles
 
 1. **The log is the source of truth.** Events are immutable; everything else is

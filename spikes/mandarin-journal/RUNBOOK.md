@@ -70,6 +70,89 @@ If discovery fails, startup reports loopback-only access. Check Tailscale and
 restart the journal to discover its name again. Copy and fixture profiles use
 loopback only.
 
+## Bring a learning moment from ChatGPT
+
+The Mac mini’s tunnel client launches the journal’s MCP server over stdio.
+Its single tool, `save_learning_moment`, writes to the running journal on
+`127.0.0.1`. The launcher targets port 4320 by default. Check the journal’s
+profile, database path and port on its startup line before connecting ChatGPT.
+
+### Start on the fixture
+
+1. On the Mini, open `spikes/mandarin-journal/` in the checkout you want to
+   test. Install dependencies and start the offline fixture with the bundled
+   language data. The startup line should name the fixture at
+   `.local/fixture.sqlite` in that checkout.
+
+   ```sh
+   npm ci
+   JOURNAL_PROFILE=fixture JOURNAL_DB= JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4320 npm start
+   ```
+
+   For an empty scratch journal, use a new directory and a separate port in
+   the same checkout. Its startup line should name the custom journal.
+
+   ```sh
+   scratch_dir=$(mktemp -d)
+   JOURNAL_DB="$scratch_dir/journal.sqlite" JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4321 npm start
+   ```
+
+2. If the [dummy MCP spike](design/chatgpt-mcp-tunnel-spike.md)
+   is running, stop it with Ctrl-C in its terminal and wait for it to exit.
+   Keep one active `tunnel-client` per tunnel ID so requests go to the intended
+   stdio server. In a second Mini terminal in the same journal directory,
+   reuse the existing tunnel client and tunnel from the
+   [transport setup](design/chatgpt-mcp-tunnel-spike.md#setup-and-observations).
+
+   ```sh
+   npm run journal:tutor-tunnel
+   ```
+
+   If `tunnel-client` is outside `PATH`, set `JOURNAL_TUNNEL_CLIENT_BIN` to the
+   absolute path of the existing executable. For a custom fixture port, set
+   `JOURNAL_PORT` to the same value in both terminal commands. The launcher
+   prompts locally for the tunnel ID and runtime key with input hidden. Use
+   the runtime key with Tunnels Read and Use. Both values are passed to
+   `tunnel-client` in its process environment. Keep the foreground process
+   running while you configure or use ChatGPT.
+
+3. In [ChatGPT Plugins](https://chatgpt.com/plugins) on the web, open the
+   existing private plugin and refresh its tools. If you need to configure the
+   plugin, choose **Add custom MCP server**, set **Connection** to **Tunnel**,
+   and select the same tunnel. Set the plugin description to this wording.
+
+   > Use Mandarin Journal during tutoring to save a learning moment when the learner asks you to record it or their own wording reveals a specific Mandarin difficulty worth revisiting. Quote the learner and include any feedback you have already given. Skip tutor-only examples, ordinary turns with no learner evidence, and revisits of a difficulty already saved in this chat.
+
+   After the refresh, start a fresh chat on ChatGPT web or iOS and select
+   the plugin once. Ask for a synthetic
+   save, for example, “I wrote 昨天再下雨了 for ‘Yesterday it rained again.’
+   Explain it and record this in my Mandarin journal.” An ordinary tutoring
+   turn can also prompt a save, though the
+   [iOS test](design/chatgpt-ios-learning-moments.md) observed a missed moment
+   even with the plugin selected.
+
+4. Open the fixture’s Scrapbook. Look for **External tutor · ChatGPT** on
+   the note and under **List → Journal activity**. The note contains the
+   learner’s wording, the difficulty, and any feedback ChatGPT already gave.
+   The tool confirms the save after the journal commits it.
+   Stop the tunnel with Ctrl-C when finished.
+   To restart, wait for that client to exit, check the intended journal is
+   running, then rerun the launcher and enter the credentials again. Refresh
+   the plugin’s tools after a change to the MCP server’s tool metadata.
+
+For a direct stdio MCP client, configure `node` with the absolute path to
+`tutor-mcp.ts` as its argument. The equivalent package command from the
+journal directory is `npm run --silent journal:tutor-mcp`.
+
+### Connect the live journal if Justin chooses
+
+After verifying the fixture, Justin can stop the fixture tunnel client and
+start the live journal from the [primary checkout on `main`](#run-the-real-journal-from-main).
+From that checkout’s journal directory, run
+`JOURNAL_PORT=4317 npm run journal:tutor-tunnel` after checking the startup
+line names the live journal on port 4317. Saves through the plugin then write
+to Justin’s real journal. Use the fixture for agent work and test saves.
+
 ## Send a reading from Chrome
 
 1. On the mini, generate a token with `openssl rand -hex 32`. Put the value in
