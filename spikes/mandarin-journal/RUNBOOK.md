@@ -82,12 +82,19 @@ profile, database path and port on its startup line before connecting ChatGPT.
 1. On the Mini, open `spikes/mandarin-journal/` in the checkout you want to
    test. Install dependencies and start the offline fixture with the bundled
    language data. The startup line should name the fixture at
-   `.local/fixture.sqlite` in that checkout. Use a separate checkout if you
-   need a fresh scratch fixture.
+   `.local/fixture.sqlite` in that checkout.
 
    ```sh
    npm ci
    JOURNAL_PROFILE=fixture JOURNAL_DB= JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4320 npm start
+   ```
+
+   For an empty scratch journal, use a new directory and a separate port in
+   the same checkout. Its startup line should name the custom journal.
+
+   ```sh
+   scratch_dir=$(mktemp -d)
+   JOURNAL_DB="$scratch_dir/journal.sqlite" JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4321 npm start
    ```
 
 2. If the [dummy MCP spike](design/chatgpt-mcp-tunnel-spike.md)
@@ -124,10 +131,11 @@ profile, database path and port on its startup line before connecting ChatGPT.
    [iOS test](design/chatgpt-ios-learning-moments.md) observed a missed moment
    even with the plugin selected.
 
-4. Open the fixture’s Scrapbook. Find the **External tutor** note with the
-   learner’s example and the tutor’s explanation. The tool confirms the save
-   after the journal commits it. The background language notice may later
-   identify material for practice. Stop the tunnel with Ctrl-C when finished.
+4. Open the fixture’s Scrapbook. Look for **External tutor · ChatGPT** on
+   the note and under **List → Journal activity**. The note contains the
+   learner’s wording, the difficulty, and any feedback ChatGPT already gave.
+   The tool confirms the save after the journal commits it.
+   Stop the tunnel with Ctrl-C when finished.
    To restart, wait for that client to exit, check the intended journal is
    running, then rerun the launcher and enter the credentials again. Refresh
    the plugin’s tools after a change to the MCP server’s tool metadata.
