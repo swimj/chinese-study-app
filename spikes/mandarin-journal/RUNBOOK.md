@@ -70,6 +70,22 @@ If discovery fails, startup reports loopback-only access. Check Tailscale and
 restart the journal to discover its name again. Copy and fixture profiles use
 loopback only.
 
+## Bring a learning moment from ChatGPT
+
+The tunnel client launches a Node stdio server on the Mini. Its only tool, `save_learning_moment`, submits one learning moment to the running journal at `127.0.0.1`. The default port is 4320, the checkout fixture. The adapter connects to whichever journal owns that port. Check the journal profile and port on its startup line before connecting an external tutor.
+
+1. From `spikes/mandarin-journal/`, start the fixture with `npm start`. For a direct stdio MCP client, configure `node` with the absolute path to `tutor-mcp.ts` as its argument. The equivalent package command from this directory is `npm run --silent journal:tutor-mcp`.
+2. For ChatGPT, use the Mini’s existing tunnel ID, runtime key and tunnel client from the [transport setup](design/chatgpt-mcp-tunnel-spike.md#setup-and-observations). Enter the credentials locally as in that setup. With the variables already exported and the tunnel client on the executable path, run the following in a second terminal from the same journal directory.
+
+   ```sh
+   tunnel-client run --mcp.command "command=$(command -v node) $PWD/tutor-mcp.ts" \
+     --health.listen-addr 127.0.0.1:0
+   ```
+
+   If the fixture runs on a custom port, set `JOURNAL_PORT` to that same port in both terminals. A live journal uses port 4317 by default and follows the [primary checkout procedure](#run-the-real-journal-from-main).
+3. Refresh the private MCP connection in ChatGPT Plugins and select it in a fresh chat. For an explicit transport check, give the tutor a synthetic example such as “I wrote 昨天再下雨了 for ‘Yesterday it rained again.’ Explain it and record this in my Mandarin journal.”
+4. Open the fixture’s Scrapbook. Find the **External tutor** note with the learner’s example and the tutor’s explanation. The tool confirms the save after the journal commits. The background language notice may later recognize material for practice. Stop the tunnel client with Ctrl-C when finished.
+
 ## Send a reading from Chrome
 
 1. On the mini, generate a token with `openssl rand -hex 32`. Put the value in

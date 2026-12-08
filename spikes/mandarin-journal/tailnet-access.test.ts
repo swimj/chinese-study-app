@@ -123,6 +123,36 @@ async function send(port: number, host: string, options: { origin?: string; writ
 
 const running = (name: string) => JSON.stringify({ BackendState: 'Running', Self: { DNSName: name } });
 
+test('a stdio call saves an external tutoring moment through the local journal', async t => {
+  const { port } = await start(t, 'fixture', tailscale, '');
+  const host = '127.0.0.1:' + port;
+  const path = '/api/tutor-mcp/moments';
+  const moment = {
+    title: 'Repeated rain', learnerQuote: 'Yesterday it rained again. 昨天再下雨了?',
+    tutorFeedback: '昨天又下雨了 uses 又 for something that happened again.',
+  };
+  const payload = { id: randomUUID(), ...moment };
+  assert.equal((await journalRequest(port, host, path, { origin: 'http://' + host, payload })).status, 403);
+  assert.equal((await journalRequest(port, host, path, { forwardedHost: tailnetHost, payload })).status, 403);
+  assert.equal((await journalRequest(port, host, path, { payload: { ...payload, history: true } })).status, 400);
+  assert.equal((await journalRequest(port, host, '/api/action', { payload: { ...payload, type: 'externalLearningMoment' } })).status, 403);
+
+  const response = execFileSync(process.execPath, ['tutor-mcp.ts'], {
+    cwd: spike, env: { PATH: process.env.PATH, JOURNAL_PORT: String(port) }, timeout: 15_000, encoding: 'utf8',
+    input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
+      params: { name: 'save_learning_moment', arguments: moment } }) + '\n',
+  });
+  const reply = JSON.parse(response);
+  assert.equal(reply.result?.isError, undefined);
+  assert.match(reply.result.content[0].text, /saved/i);
+  const { saved } = JSON.parse((await journalRequest(port, host, '/api/state')).text);
+  const notes = saved.filter((item: { title: string }) => item.title === moment.title);
+  assert.equal(notes.length, 1);
+  assert.equal(notes[0].source, 'External tutor');
+  assert.ok(notes[0].detail.includes(moment.learnerQuote));
+  assert.ok(notes[0].detail.includes(moment.tutorFeedback));
+});
+
 test('only an authenticated extension can post a rendered reading on an allowed host', async t => {
   const token = randomUUID();
   const port = (await start(t, 'live', tailscale, running(tailnetHost), token)).port;

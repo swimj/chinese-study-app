@@ -106,6 +106,11 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
    through its reflection, after the reflection completes, and only for points
    the takeaways addressed, so practice follows what the learner was shown.
    *Rules out:* drilling a point the learner was never taught.
+   An external tutor can contribute a moment it has taught. Each such save
+   keeps the learner’s quoted words and the tutor’s feedback together as a
+   scrapbook note. The record distinguishes the learner’s words from the
+   explanation they received. The usual language notice can identify a
+   practice need from that encounter.
    What the conversation partner shows also counts as shown: a term it
    explained, or its recast of what the learner meant when it checked its
    understanding. Practice gathers asynchronously, so the judgment can parse
