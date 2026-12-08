@@ -32,5 +32,5 @@ print -u2
 
 export CONTROL_PLANE_TUNNEL_ID="$tunnel_id" CONTROL_PLANE_API_KEY="$runtime_key"
 exec "$tunnel_client" run \
-  --mcp.command 'command=/usr/bin/env -u CONTROL_PLANE_TUNNEL_ID -u CONTROL_PLANE_API_KEY node tutor-mcp.ts' \
+  --mcp.command "command=/usr/bin/env -u CONTROL_PLANE_TUNNEL_ID -u CONTROL_PLANE_API_KEY JOURNAL_PORT=$JOURNAL_PORT node tutor-mcp.ts" \
   --health.listen-addr 127.0.0.1:0
