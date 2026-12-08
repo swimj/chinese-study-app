@@ -9,6 +9,7 @@ import { extractArticle, ImportError } from './article.ts';
 import { judgeImport } from './import-judge.ts';
 import { articleUrl, importArticle } from './import-reading.ts';
 import { importRenderedReading, type ExtensionImport } from './extension-import.ts';
+import { capturedMoment, routeExternalMoment, type NoteTriage } from './external-triage.ts';
 import { learningMomentFields, momentWindowMs, sameLearningMoment } from './external-learning-moment.ts';
 import {
   initialReading,
@@ -94,6 +95,7 @@ const emptyBoard = (): Board => ({ archivedGroups: [], deletedGroups: [], delete
 export const actionSchema = z.discriminatedUnion('type', [
   addWordAction, clarifyWordAction, retryWordAction,
   z.object({ id, type: z.literal('externalLearningMoment'), ...learningMomentFields }),
+  z.object({ id, type: z.literal('retryExternalTriage'), noteId: id }),
   z.object({
     id, type: z.literal('capture'), text: z.string().trim().min(1).max(2048),
     context: z.string().trim().max(2000).optional(),
@@ -228,6 +230,7 @@ type Activity = { id: string; at: string; text: string; source: string; referenc
 // on a later card. introduction appears only on cards in older history: the removed
 // Build vocabulary mode taught from material on the exercise card itself.
 type QueuedCard = Omit<Card, 'kind'> & {
+  externalNoteId?: string;
   correction?: NoticedCorrection;
   correctionRecall?: PreparedCorrectionRecall;
   refresher?: { note: string; callback: string };
@@ -289,7 +292,7 @@ type Outbox = PracticeInputs & {
   currentPracticeInputs: () => PracticeInputs;
   judge: (eventId: string, input: AdmissionInput) => Promise<JudgmentRecord>;
 };
-type Item = { savedAt?: string; word?: WordContent; id: string; kind: string; title: string; detail: string; source: string; reference?: Reference };
+type Item = { triage?: NoteTriage; savedAt?: string; word?: WordContent; id: string; kind: string; title: string; detail: string; source: string; reference?: Reference };
 /** landed: whether an open answer landed as an apt reply, judged by the feedback; not shown as a grade. */
 type RevealHook = { status: 'pending' | 'failed' } | { status: 'ready'; text: string };
 type Result =
@@ -390,6 +393,11 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
     const pinyin = encounterReading || saved?.word?.pinyin?.trim() || readingFor?.(form, targeted);
     if (pinyin) return { form, pinyin };
   }
+  function externalNoteId(card: QueuedCard) {
+    if (card.externalNoteId) return card.externalNoteId;
+    const eventId = card.correction?.eventId ?? card.refreshSource?.eventId;
+    if (eventId && s.saved.some(note => note.id === eventId && note.triage)) return eventId;
+  }
   const p = s.practice,
     session = p.session && !stale(p.session, now) ? p.session : undefined,
     // An ended session left for a while is put away; the next visit starts a fresh one.
@@ -414,7 +422,7 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
     chat: activeThread(s).turns,
     reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
     attempts: s.attempts.map(({ pendingFeedback, ...attempt }) => ({
-      ...attempt, ...(pendingFeedback && { pendingFeedback: true }), card: { ...attempt.card, answerReading: answerReading(attempt.card, true) },
+      ...attempt, ...(pendingFeedback && { pendingFeedback: true }), card: { ...attempt.card, externalNoteId: externalNoteId(attempt.card), answerReading: answerReading(attempt.card, true) },
     })),
     activity: s.activity,
     reading: {
@@ -445,6 +453,7 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
         ? {
             id: current.id,
             kind: current.kind,
+            externalNoteId: externalNoteId(current),
             ...(current.format && { format: current.format }),
             ...(current.kind === 'revision' && { instruction: current.instruction }),
             prompt: current.prompt,
@@ -627,7 +636,7 @@ function exerciseCard(a: TutorAction | null, ctx: TurnContext): QueuedCard | und
   return { ...a.exercise, id: randomUUID(), title: a.title, rationale: a.detail, source: ctx.source };
 }
 /** Recent material for exercises. The intake itself is represented by its word piece. */
-function practiceSources(s: State): string[] {
+function practiceSources(s: State): { source: string; externalNoteId?: string }[] {
   const turns = [activeThread(s), ...s.threads.filter((t) => t.id !== s.activeThreadId)].flatMap((t) =>
     t.turns
       .filter((m) => m.role === 'user')
@@ -652,13 +661,21 @@ function practiceSources(s: State): string[] {
     .slice(-4)
     .reverse()
     .map((m) => 'Asked the tutor · ' + m.text + (m.source ? ' · about: ' + m.source.slice(0, 600) : ''));
-  return [...new Set([...turns, ...discussions, ...readings, ...places, ...requests])];
+  const external = s.saved.flatMap(note => {
+    if (note.triage?.status !== 'done' || !note.triage.material) return [];
+    const routedForms = [...note.triage.words.map(word => word.form), ...note.triage.corrections];
+    const source = [note.source + ' · ' + note.title, note.detail, 'Tutor review · ' + note.triage.reason];
+    if (routedForms.length) source.push('Handled separately in word or correction practice · ' + routedForms.join('、'));
+    return [{ source: source.join('\n'), externalNoteId: note.id }];
+  }).slice(-4).reverse();
+  const local = [...new Set([...turns, ...discussions, ...readings, ...places, ...requests])];
+  return [...local.map(source => ({ source })), ...external];
 }
 /** What a card on a target needs to know about it. */
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 /** taughtWith: the sentences a settling word was taught with, so its recall can move to a fresh situation. */
 type PracticeSource = {
-  source: string; purpose: TutorPurpose; target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
+  source: string; externalNoteId?: string; purpose: TutorPurpose; target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
 } | { source: string; purpose: 'remind'; reminder: Reminder; stage?: never }
   | { source: string; purpose: 'read'; readCheck: ReadCheck; stage?: never };
 /** A review can commit while a lesson or follow-up is being generated. */
@@ -769,6 +786,10 @@ function prioritySources(s: State, ranked: Ranked[], corrections: CorrectionPrac
   }
   return sources;
 }
+function sourceIntake(s: State, saved: Item) {
+  return s.wordIntakes.find(intake => intake.savedIds?.includes(saved.id) && intake.context?.trim());
+}
+
 /** Where the learner met a saved word, in their own context: the passage around it, or what they wrote when saving it. */
 function encounterOf(s: State, saved: Item | undefined, forCard: 'tutor' | 'reminder' = 'tutor'): string | undefined {
   if (!saved) return;
@@ -792,7 +813,7 @@ function encounterOf(s: State, saved: Item | undefined, forCard: 'tutor' | 'remi
     const doc = documentsFor(s.reading).find(d => d.id === docId);
     return doc?.paragraphs.find(p => p.id === paragraphId)?.text ?? saved.reference.quote;
   }
-  const intake = s.wordIntakes.find((w) => w.savedIds?.includes(saved.id) && w.context?.trim());
+  const intake = sourceIntake(s, saved);
   if (forCard === 'reminder' && intake) {
     // Home combines the source and the learner's command for intake. Show the original source when available.
     const original = s.tutor.find(m => m.id === intake.id && m.role === 'user')?.source;
@@ -842,6 +863,9 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
     : undefined;
   let source: { label: string; quote?: string; context?: string; saved?: Item };
   switch (event.kind) {
+    case 'externalLearningMoment':
+      source = { label: 'External tutor · ChatGPT', quote: excerpt, context: tutorSaid };
+      break;
     case 'chat':
     case 'reflect': {
       const lines = event.text.split('\n');
@@ -976,13 +1000,14 @@ function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false
   if (empties >= MAX_EMPTIES) return nextReminder(s, reserved, inputs, now);
   const uses = p.session?.uses ?? {};
   const correctionLines = [...progress.introductions.values(), ...progress.waiting.map(w => w.card.correction)].map(c => c.line);
-  const source = practiceSources(s).filter(source => !skipped.has(source) && !correctionLines.some(line => source.includes(line)))
-    .sort((a, b) => (uses[a] ?? 0) - (uses[b] ?? 0))[0];
-  if (!source || uses[source] || empties) {
+  const material = practiceSources(s).filter(({ source, externalNoteId }) => !skipped.has(source) &&
+    (externalNoteId || !correctionLines.some(line => source.includes(line))))
+    .sort((a, b) => (uses[a.source] ?? 0) - (uses[b.source] ?? 0))[0];
+  if (!material || uses[material.source] || empties) {
     const reminder = nextReminder(s, reserved, inputs, now);
     if (reminder) return reminder;
   }
-  if (source) return { purpose: 'material', source };
+  if (material) return { purpose: 'material', ...material };
 }
 // The form follows the purpose (formsFor): an expression being settled, reviewed or
 // repaired is tested by typed recall; a choice only for a contrast the learner has
@@ -1035,6 +1060,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const sense = pick.readingSense;
   const target = pick.target;
   const savedWord = target && !sense ? s.saved.find(item => item.kind === 'Word' && item.title === target.form) : undefined;
+  const wordNoteId = savedWord && !savedWord.reference ? sourceIntake(s, savedWord)?.externalNoteId : undefined;
   if (pick.correction) {
     const correction = pick.correction;
     const ctx = context(s, 'correctionLesson', '', mode, correction.line);
@@ -1064,7 +1090,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
       id: randomUUID(), kind: 'lesson', title: target.form, prompt: target.form, choices: [], answer: target.form,
       explanation: target.gloss ?? '', source: pick.source, teaching: beats, targets: [target.form], purpose: 'teach',
       ...(sense ? { readingSense: sense } : {}),
-      ...(savedWord ? { savedWordId: savedWord.id } : {}),
+      ...(savedWord ? { savedWordId: savedWord.id, externalNoteId: wordNoteId } : {}),
     };
   }
   const previousPrompts = recentPracticePrompts(s);
@@ -1094,7 +1120,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
         const common = {
           purpose: pick.purpose, stage: pick.stage, targets: [target.form], source: origin.callback,
           choices: [], answer: target.form, refreshSource: basis,
-          ...(sense && { readingSense: sense }), ...(origin.saved && { savedWordId: origin.saved.id }),
+          ...(sense && { readingSense: sense }), ...(origin.saved && { savedWordId: origin.saved.id, externalNoteId: sourceIntake(s, origin.saved)?.externalNoteId }),
         };
         return {
           ...common, id, kind: 'refresh', prompt: refresh.sentence, explanation: '',
@@ -1105,8 +1131,11 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
       }
     }
   }
-  const forms = formsFor(pick.purpose, pick.contrast);
-  const ctx = context(s, 'practice', purposeMessage(pick.purpose, forms), mode, pick.source);
+  const forms: CardKind[] = pick.externalNoteId ? ['open'] : formsFor(pick.purpose, pick.contrast);
+  const message = pick.externalNoteId
+    ? 'Create an open writing task grounded in the broader difficulty described in this note. Expressions marked as handled separately already have their own practice.'
+    : purposeMessage(pick.purpose, forms);
+  const ctx = context(s, 'practice', message, mode, pick.source);
   ctx.exerciseForms = forms;
   if (forms.includes('choice') && target && pick.openForms?.length)
     ctx.choiceContrast = { target: target.form, confusedForms: pick.openForms };
@@ -1129,6 +1158,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
           inputs.lookupOutcomes().some(({ decision }) => decision.form === answer)) && !inputs.admitted().has(answer))) return null;
   }
   card.purpose = pick.purpose;
+  if (pick.externalNoteId || wordNoteId) card.externalNoteId = pick.externalNoteId ?? wordNoteId;
   if (pick.stage) card.stage = pick.stage;
   if (target) card.targets = [target.form];
   if (sense) card.readingSense = sense;
@@ -1605,6 +1635,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
       ...(c.retryOf ? { retryOf: c.retryOf } : {}),
       ...(c.wordVariant ? { wordVariant: true } : {}),
       ...(c.sourceAnswerId ? { sourceAnswerId: c.sourceAnswerId } : {}),
+      ...(c.externalNoteId && { externalNoteId: c.externalNoteId }),
       ...(c.refreshSource ? { refreshSource: c.refreshSource } : {}),
       ...(c.correction && { correction: c.correction }),
       ...(c.savedWordId ? { savedWordId: c.savedWordId } : {}),
@@ -2278,11 +2309,18 @@ async function mutate(
     }
     const detail = ['“' + a.learnerQuote + '”', a.difficulty];
     if (a.tutorFeedback) detail.push('ChatGPT feedback · ' + a.tutorFeedback);
-    appendSaved(s, { id: a.id, savedAt: now, kind: 'Note', title: a.title, detail: detail.join('\n\n'), source: 'External tutor · ChatGPT' });
+    appendSaved(s, { id: a.id, savedAt: now, kind: 'Note', title: a.title, detail: detail.join('\n\n'), source: 'External tutor · ChatGPT',
+      triage: { status: 'pending', requestId: a.id } });
     outbox.events.push({
       id: a.id, at: now, kind: 'externalLearningMoment', surface: 'externalTutor', ref: a.id, text: a.learnerQuote,
       context: { source: 'ChatGPT', forms: a.forms, difficulty: a.difficulty, explicitSave: a.explicitSave, tutorSaid: a.tutorFeedback },
     });
+    return;
+  }
+  if (a.type === 'retryExternalTriage') {
+    const note = s.saved.find(item => item.id === a.noteId);
+    if (!note?.triage) throw new JournalConflict('This note has no tutor review.');
+    if (note.triage.status === 'failed') note.triage = { status: 'pending', requestId: a.id };
     return;
   }
   if (a.type === 'readingPosition') {
@@ -2582,6 +2620,7 @@ async function mutate(
             purpose: c.purpose ?? null, sentences: taughtSentences(c.teaching ?? []),
             ...(c.correction ? { correction: c.correction, recall: c.correctionRecall } : { graduation: assignPolicy() }),
             ...(c.savedWordId ? { savedWordId: c.savedWordId } : {}),
+            ...(c.externalNoteId && { externalNoteId: c.externalNoteId }),
             ...(c.readingSense ? { readingSense: c.readingSense } : {}),
           },
           targets: c.targets ?? [],
@@ -3126,9 +3165,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     });
   }
   const judgeFrom = meta(db, 'judge_from')!;
-  const noticeModel = 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol');
+  const modelSource = 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol');
   const noticeSources: [string, ...string[]] = backend.mode === 'live'
-    ? [noticeModel + '/notice-v2', noticeModel + '/notice-v1']
+    ? [modelSource + '/notice-v2', modelSource + '/notice-v1']
     : ['demo:notice-v2', 'demo:notice-v1'];
   let tail: Promise<unknown> = Promise.resolve();
   function enqueue<T>(operation: () => T | Promise<T>): Promise<T> {
@@ -3166,6 +3205,51 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   let closed = false;
   // Model work runs outside the user action queue. Only its short commit joins
   // the queue, so it sees intervening actions and cannot overwrite a user turn.
+  async function triageExternalNotes() {
+    while (!closed) {
+      const note = read().s.saved.find(item => item.triage?.status === 'pending');
+      if (note?.triage?.status !== 'pending') return;
+      const { requestId } = note.triage;
+      const event = eventById(db, note.id);
+      if (!event) throw new Error('Missing external tutor event for note ' + note.id);
+      const moment = capturedMoment(note.title, event);
+      await background('External tutor review', requestId, async () => {
+        let decision: SituationOutput<'externalTriage'> | undefined;
+        try {
+          decision = await consult(backend, 'externalTriage', {
+            trigger: 'externalTriage', externalMoment: moment, message: moment.learnerQuote, surface: 'externalTutor',
+            source: '', tutorHistory: [], chatHistory: [], saved: [],
+          });
+        } catch {
+          // Capture is already committed. A failed review can be retried from the note.
+        }
+        await enqueue(() => {
+          if (closed) return;
+          db.exec('BEGIN IMMEDIATE');
+          try {
+            const { s, revision } = read();
+            const current = s.saved.find(item => item.id === note.id);
+            if (current?.triage?.status === 'pending' && current.triage.requestId === requestId) {
+              const at = new Date().toISOString();
+              current.triage = decision ? routeExternalMoment(db, s, event, moment, decision, at) : { status: 'failed' };
+              addJudgment(db, { id: randomUUID(), eventId: event.id, at,
+                source: (backend.mode === 'live' ? modelSource : 'demo') + '/external-triage-v1',
+                body: decision ?? { failed: 'External tutor review failed' } });
+              if (current.triage.status === 'done')
+                for (const word of current.triage.words) activity?.link('Word intake', word.intakeId);
+              write(s, revision);
+              activityOutcome(decision ? 'Applied' : 'Failed');
+            } else activityOutcome('Discarded');
+            db.exec('COMMIT');
+          } catch (error) {
+            db.exec('ROLLBACK');
+            throw error;
+          }
+        });
+        if (decision?.words.length) wakeWords();
+      });
+    }
+  }
   async function prepareWords() {
     while (!closed) {
       const { s } = read();
@@ -3245,13 +3329,14 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
                   // A retry only prepares the earlier request. The model identifies a
                   // save in the clarification history as a whole, so its first reply
                   // must postdate the withdrawal to establish a new learner decision.
+                  const originalSave = intake.externalNoteId ?? intake.id;
                   const saveId = decision?.kind === 'ready' && decision.saveRequested
-                    ? intake.firstClarificationId ?? intake.id : intake.id;
+                    ? intake.firstClarificationId ?? originalSave : originalSave;
                   for (const event of reopenSavedForms(titles, saveId, true)) appendEvent(db, event);
                   // Both actions have committed receipts. A later deletion wins even across a restart.
                   showSaved(latest.board, items.map(item => item.id), deleted => Boolean(db.prepare(
                     'SELECT 1 FROM receipts d, receipts s WHERE d.id=? AND s.id=? AND d.rowid < s.rowid',
-                  ).get(deleted, intake.requestId)));
+                  ).get(deleted, intake.requestId === intake.id ? originalSave : intake.requestId)));
                 }
                 // The practice line names what is admitted now, by this judgment or before.
                 const admittedNow = admittedOf(db);
@@ -3730,6 +3815,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     };
     return { wake, busy: () => running };
   }
+  const triage = worker(triageExternalNotes);
   const words = worker(prepareWords);
   const media = worker(prepareMedia);
   const notices = worker(prepareNotices);
@@ -3815,6 +3901,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         }
         if (a.type === 'reveal' && s.practice.result?.hook?.status === 'pending') activity.link('Practice reveal hook', a.id);
         if (s.practice.wordLapses?.some(l => l.pending.includes(a.id))) activity.link('Prepare word retry', a.id);
+        if ((a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') &&
+            s.saved.some(item => item.triage?.status === 'pending' && item.triage.requestId === a.id))
+          activity.link('External tutor review', a.id);
         const intake = s.wordIntakes.find(item => item.requestId === a.id);
         if (intake?.status === 'pending') activity.link('Word intake', intake.requestId);
         if (intake?.status === 'ready') activityOutcome('Reused');
@@ -3832,6 +3921,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       db.exec('ROLLBACK');
       throw error;
     }
+    if (a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') triage.wake();
     if (s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
     if (s.mediaJobs.some((job) => job.status === 'pending')) wakeMedia();
     if (outbox.events.length) notices.wake();
@@ -3879,6 +3969,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const grade = () => perform(a, undefined, snapshot);
     return activity ? activity.action('Answer practice card', a.id, grade) : grade();
   }
+  triage.wake();
   wakeWords();
   wakeMedia();
   notices.wake();
@@ -3901,9 +3992,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     busy() {
       const { s } = read();
       return (
-        shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() || needsCard(s.practice) ||
+        shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || triage.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() || needsCard(s.practice) ||
         (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
-        s.wordIntakes.some((item) => item.status === 'pending') ||
+        s.saved.some(item => item.triage?.status === 'pending') || s.wordIntakes.some((item) => item.status === 'pending') ||
         (s.mediaJobs.some((job) => job.status === 'pending') && ranToday(s) < DAILY_LIMIT && s.settings.pictures !== 'off')
       );
     },

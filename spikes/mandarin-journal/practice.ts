@@ -1,3 +1,4 @@
+import { demoConditional, demoExternalTriage } from './situations/external-triage.ts';
 import { demoCapture, requestsCaptureNote } from './situations/capture.ts';
 import type { NoticedCorrection, RecordedEvent } from './record.ts';
 import { choiceForms } from './contrast.ts';
@@ -172,6 +173,12 @@ const phoneUse = recall(
 const questionPoint = '可不可以 already asks a yes/no question, so the final 吗 is redundant.';
 const tomorrowRequest = '我可不可以明天再交吗？';
 const series: Series[] = [
+  {
+    match: demoConditional,
+    title: 'Making a backup plan', introduction: 'A friend has two plans for meeting up.',
+    exercises: [open('question', '朋友说：“要是雨停了，咱们就在公园见，不然就去图书馆。” 现在外面还在下雨。你会去哪儿找朋友？为什么？',
+      '我去图书馆，因为雨还没停。', 'The park plan depends on the rain stopping. The library is the backup plan.')],
+  },
   {
     match: /ask(?:ing)? permission|请求许可/i,
     title: 'Asking permission', introduction: 'You want to explain an idea to your Mandarin tutor.',
@@ -670,6 +677,8 @@ function demoTurn(input: TurnContext): TutorResult {
   const text = input.message.trim();
   const described = text + '\n' + input.source;
   switch (input.trigger) {
+    case 'externalTriage':
+      return { externalTriage: demoExternalTriage(input) };
     case 'capture':
       return { capture: demoCapture(input) };
     case 'mediaConsider':

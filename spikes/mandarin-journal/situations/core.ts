@@ -78,6 +78,7 @@ export type Situation<Schema extends z.ZodObject, Output> = {
 type StructuredField = Exclude<keyof TutorResult, 'reply'>;
 const unexpected: Record<StructuredField, string> = {
   capture: 'Only Home capture can choose a route',
+  externalTriage: 'Only external triage can route a captured moment',
   action: 'This tutor turn cannot change the journal',
   wordDecision: 'Unexpected word intake decision',
   reflection: 'Only reflection turns can return takeaways',

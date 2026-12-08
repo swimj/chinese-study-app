@@ -76,6 +76,33 @@ test('word intake after restart and its media work belong to the original action
   }
 });
 
+test('a pending external review resumes under its capture, with word intake and admission linked to it', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'activity-external-review-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'journal.sqlite');
+  const activity = createActivity(new DatabaseSync(path));
+  t.after(() => activity.db.close());
+  const capture = {
+    type: 'externalLearningMoment' as const, id: randomUUID(), title: 'Meaning of 报备', forms: ['报备'],
+    learnerQuote: 'What does 报备 mean?', difficulty: 'Understanding a word in a notice.', explicitSave: false,
+  };
+  const original = openJournal(path, backend, activity);
+  await activity.action('Save tutoring moment from ChatGPT', capture.id, () => original.act(capture));
+  original.close();
+  const journal = openJournal(path, backend, activity);
+  t.after(() => journal.close());
+  await settled(() => !journal.busy());
+  const [action] = activity.report(24).actions;
+  const { spans } = activity.trace(action.id)!;
+  const review = spans.find(span => span.kind === 'job' && span.label === 'External tutor review')!;
+  const intake = spans.find(span => span.kind === 'job' && span.label === 'Word intake')!;
+  assert.equal(review.parentId, action.id);
+  assert.equal(review.reference, capture.id);
+  assert.equal(intake.parentId, review.id);
+  assert.equal(spans.find(span => span.label === 'externalTriage')?.parentId, review.id);
+  assert.equal(spans.find(span => span.label === 'admit')?.parentId, intake.id);
+});
+
 test('a checked catalog lookup and its separately scheduled growth retain the decision reference', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'activity-reader-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));

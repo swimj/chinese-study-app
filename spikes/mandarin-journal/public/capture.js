@@ -34,7 +34,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   const error = get('word-refresh-error');
   let pollTimer;
   let polling = false;
-  let hasPendingWords = false;
+  let hasPendingProgress = false;
 
   input.value = ui.wordDraft || '';
   context.value = ui.wordContext || '';
@@ -175,7 +175,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   renderHandoffs();
   function schedule() {
     clearTimeout(pollTimer);
-    if (hasPendingWords && !polling) pollTimer = setTimeout(poll, error.hidden ? 1250 : 5000);
+    if (hasPendingProgress && !polling) pollTimer = setTimeout(poll, error.hidden ? 1250 : 5000);
   }
   async function poll() {
     polling = true;
@@ -185,16 +185,16 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
         error.hidden = true;
       }
     } catch {
-      error.textContent = 'Could not refresh word progress. Trying again…';
+      error.textContent = 'Could not refresh journal progress. Trying again…';
       error.hidden = false;
     } finally {
       polling = false;
       schedule();
     }
   }
-  function watch(words) {
-    hasPendingWords = words.some(item => item.status === 'pending');
-    if (!hasPendingWords) error.hidden = true;
+  function watch(words, saved = []) {
+    hasPendingProgress = words.some(item => item.status === 'pending') || saved.some(item => item.triage?.status === 'pending');
+    if (!hasPendingProgress) error.hidden = true;
     schedule();
   }
   return { activeField, offerReading, restore, watch };

@@ -8,6 +8,10 @@ const LOOSE = 'loose';
 const pieceKinds = { note: 'annotation', takeaway: 'annotation', word: 'saved', saved: 'saved', line: 'line', observation: 'observation', media: 'media' };
 const pieceLabels = { note: 'note', takeaway: 'takeaway', word: 'word', saved: 'saved item', line: 'chat line', observation: 'observation', media: 'clipping' };
 
+export function savedPieceHref(id) {
+  return '#scrapbook/piece/' + encodeURIComponent('saved:' + id);
+}
+
 function pieceTarget(scrap) {
   return { kind: pieceKinds[scrap.kind], pieceId: scrap.kind === 'media' ? scrap.item.id : scrap.id };
 }
@@ -148,6 +152,7 @@ export function buildScrapbook(state, { readingLabel, media }) {
       pinyin: item.word?.pinyin, meaning: item.word?.meaning || (!isWord ? item.detail : ''),
       example: item.word?.example, translation: item.word?.translation,
       context: item.source && item.source !== term ? item.source : '',
+      triage: item.triage,
       also: homes.slice(1).map((c) => ({ key: c.key, title: c.title })),
     });
     for (const other of homes.slice(1)) other.also.add(home.key);
@@ -194,6 +199,30 @@ export function buildScrapbook(state, { readingLabel, media }) {
         return [scrap, ...placed];
       });
     }
+  }
+
+  const visibleSaved = new Map(visible.flatMap(group => group.scraps
+    .filter(scrap => pieceKinds[scrap.kind] === 'saved')
+    .map(scrap => [scrap.id, scrap])));
+  const intakes = new Map((state.wordIntakes || []).map(intake => [intake.id, intake]));
+  const externalNotesByWord = new Map();
+  for (const intake of intakes.values()) {
+    const note = visibleSaved.get(intake.externalNoteId);
+    if (!note) continue;
+    for (const id of intake.savedIds || []) {
+      if (!externalNotesByWord.has(id)) externalNotesByWord.set(id, new Set());
+      externalNotesByWord.get(id).add(note);
+    }
+  }
+  for (const scrap of visibleSaved.values()) {
+    const notes = externalNotesByWord.get(scrap.id);
+    if (notes) scrap.externalNotes = [...notes].map(({ id, title }) => ({ id, title }));
+    if (scrap.triage?.status !== 'done') continue;
+    scrap.wordDestinations = scrap.triage.words.map(({ form, intakeId }) => {
+      const intake = intakes.get(intakeId);
+      return { form, intakeId, status: intake?.status,
+        words: (intake?.savedIds || []).map(id => visibleSaved.get(id)).filter(Boolean).map(({ id, title }) => ({ id, title })) };
+    });
   }
 
   return visible
@@ -458,7 +487,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
     }
   }
 
-  function scrapNode(scrap, state, list = false) {
+  function scrapNode(scrap, list = false) {
     const holder = node('div', undefined, 'scrap-holder holder-' + scrap.kind);
     holder.dataset.piece = pieceKey(scrap);
     if (scrap.kind === 'media') {
@@ -474,13 +503,102 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
       }
       holder.append(el);
     } else {
-      holder.append(scrapElement(scrap, state, list));
+      holder.append(scrapElement(scrap, list));
       if (scrap.latent) latentCue(scrap, holder, list);
     }
     holder.append(moreButton(scrap.title || scrap.quote || scrap.text || scrap.item?.caption || 'Tutor note', scrap));
     return holder;
   }
-  function scrapElement(scrap, state, list) {
+  function retryControl(label, action, scrap) {
+    const retry = control(label, async () => {
+      const surface = retry.closest('.scrap-world, .scrap-list');
+      const restoreFocus = document.activeElement === retry;
+      await submit(action);
+      if (restoreFocus && document.activeElement === document.body && surface.checkVisibility()) {
+        const current = surface.querySelector('[data-piece="' + CSS.escape(pieceKey(scrap)) + '"] .external-triage');
+        current?.focus({ preventScroll: true });
+      }
+    });
+    return retry;
+  }
+
+  function wordDestination({ form, intakeId, status, words }, scrap) {
+    const entry = node('li', 'Word intake · ');
+    const formLabel = node('span', form);
+    formLabel.lang = 'zh';
+    if (words.length === 1 && words[0].title === form) {
+      const word = link(form, savedPieceHref(words[0].id));
+      word.lang = 'zh';
+      entry.append(word);
+      return entry;
+    }
+    entry.append(formLabel);
+    if (status === 'pending') entry.append(node('span', 'Preparing…', 'external-intake-status'));
+    if (status === 'clarify') {
+      entry.append(link('Reply to tutor', '#home/words/' + encodeURIComponent(intakeId), 'external-intake-status'));
+    }
+    if (status === 'failed') {
+      entry.append(node('span', 'Couldn’t prepare this word.', 'external-intake-status'),
+        retryControl('Retry word intake', { type: 'retryWord', intakeId }, scrap));
+    }
+    if (status === 'ready') {
+      if (!words.length) entry.append(node('span', 'Saved word is off the board.', 'external-intake-status'));
+      for (const word of words) {
+        const destination = link(word.title, savedPieceHref(word.id), 'external-intake-status');
+        destination.lang = 'zh';
+        entry.append(destination);
+      }
+    }
+    return entry;
+  }
+
+  function triageDetails(scrap) {
+    const triage = scrap.triage;
+    const details = node('div', undefined, 'external-triage');
+    details.tabIndex = -1;
+    if (triage.status === 'pending') {
+      details.append(node('p', 'Checking where this note fits…'));
+    } else if (triage.status === 'failed') {
+      details.append(node('p', 'Couldn’t review this note.'),
+        retryControl('Retry note review', { type: 'retryExternalTriage', noteId: scrap.id }, scrap));
+    } else {
+      const choices = node('ul');
+      for (const intake of scrap.wordDestinations) choices.append(wordDestination(intake, scrap));
+      for (const form of triage.corrections) {
+        const entry = node('li', 'Noticed correction · ');
+        const label = node('span', form);
+        label.lang = 'zh';
+        entry.append(label);
+        choices.append(entry);
+      }
+      if (triage.material) choices.append(node('li', 'Practice material'));
+      if (!choices.childElementCount) choices.append(node('li', 'Scrapbook note'));
+      details.append(choices);
+      if (triage.reason) details.append(node('p', triage.reason));
+    }
+    return details;
+  }
+
+  function appendOriginalNotes(el, notes) {
+    if (notes.length === 1) {
+      el.append(link('Original tutor note ↗', savedPieceHref(notes[0].id), 'text-button'));
+      return;
+    }
+    const choices = node('ul', undefined, 'external-notes');
+    const seen = new Map();
+    for (const note of notes) {
+      const occurrence = (seen.get(note.title) || 0) + 1;
+      seen.set(note.title, occurrence);
+      const duplicateTitle = notes.some(other => other.id !== note.id && other.title === note.title);
+      const label = duplicateTitle ? note.title + ' (' + occurrence + ')' : note.title;
+      const entry = node('li');
+      entry.append(link(label + ' ↗', savedPieceHref(note.id), 'text-button'));
+      choices.append(entry);
+    }
+    el.append(node('p', 'Original tutor notes', 'small'), choices);
+  }
+
+  function scrapElement(scrap, list) {
     const tag = scrap.href ? 'a' : 'article';
     const el = node(tag, undefined, 'scrap scrap-' + scrap.kind);
     if (scrap.href) el.href = scrap.href;
@@ -502,7 +620,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
       head.append(term);
       if (scrap.pinyin) head.append(node('span', scrap.pinyin, 'pinyin'));
       el.append(head);
-      if (scrap.meaning) el.append(node('p', scrap.meaning, 'gloss'));
+      if (scrap.meaning) el.append(node('p', scrap.meaning, 'gloss' + (scrap.triage ? ' external-quote' : '')));
       if (list && scrap.example) {
         const ex = node('p', scrap.example, 'example');
         ex.lang = 'zh';
@@ -514,6 +632,8 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
         if (hanzi.test(scrap.context)) ctx.lang = 'zh';
         el.append(ctx);
       }
+      if (scrap.triage) el.append(triageDetails(scrap));
+      if (scrap.externalNotes) appendOriginalNotes(el, scrap.externalNotes);
       if (scrap.also.length) el.append(node('small', 'also in ' + scrap.also.map((a) => a.title).join(', '), 'also'));
     } else if (scrap.kind === 'observation') {
       if (scrap.quote) el.append(node('mark', scrap.quote, 'zh-line'));
@@ -635,7 +755,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
     section.dataset.key = c.key;
     section.append(header(c, state));
     const pieces = node('div', undefined, 'pieces');
-    pieces.append(...c.scraps.map((s) => scrapNode(s, state, list)));
+    pieces.append(...c.scraps.map((s) => scrapNode(s, list)));
     if (c.scraps.length) section.append(pieces);
     return section;
   }
@@ -646,7 +766,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
       if (!state) return;
       // A final bookmark write can refresh the board just after returning to the story title.
       const focused = document.activeElement;
-      const restorePiece = world.contains(focused) && focused.matches('.scrap') && focused.closest('[data-piece]')?.dataset.piece;
+      const restorePiece = world.contains(focused) && focused.matches('.scrap, .external-triage') && focused.closest('[data-piece]')?.dataset.piece;
       const restoreTitle = world.contains(focused) && focused.matches('.cluster-title')
         ? focused.closest('.cluster').dataset.key : undefined;
       const clusters = buildScrapbook(state, { readingLabel, media: compose(state, Date.now()) });
@@ -667,6 +787,14 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
       layout();
       if (!narrow.matches) {
         view.s = Math.max(view.s, .92);
+        apply();
+        const bounds = piece.getBoundingClientRect();
+        const region = viewport.getBoundingClientRect();
+        const top = Math.max(region.top, host.querySelector('.dock').getBoundingClientRect().bottom) + 24;
+        if (bounds.left < region.left || bounds.right > region.right)
+          view.x += region.left + (region.width - bounds.width) / 2 - bounds.left;
+        if (bounds.top < top || bounds.bottom > region.bottom)
+          view.y += Math.max(top, top + (region.bottom - top - bounds.height) / 2) - bounds.top;
         apply();
       }
       piece.focus({ preventScroll: true });

@@ -5,7 +5,7 @@ import { appendPracticeFormActions } from './practice-form-actions.js';
 import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, referenceForSource } from './reading.js';
-import { createScrapbook, libraryReadings, readingOffer, wallOffers } from './scrapbook.js';
+import { createScrapbook, libraryReadings, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
 import { compose } from './media-policy.js';
 import { createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
@@ -70,6 +70,10 @@ function sourceHref(ref) {
   if (ref.kind === 'reflection') return href('chat', 'reflection', ref.id);
   if (ref.kind === 'reading') return href('read', 'source', ref.id);
 }
+function originalTutorNoteHref(noteId) {
+  if (noteId && !state.board?.deletedPieces?.some(piece => piece.kind === 'saved' && piece.pieceId === noteId))
+    return savedPieceHref(noteId);
+}
 function thread() {
   return state.threads.find((item) => item.id === state.activeThreadId);
 }
@@ -129,22 +133,27 @@ const capture = createCapture({
   get, submit, ui, persist,
   openReading(url) { importUrl = url; location.hash = 'home/import'; },
   canSubmit: () => Boolean(state && !busy && !ui.pending),
-  refresh: async () => {
-    const revision = requestRevision;
-    const updated = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
-    if (revision !== requestRevision || busy || ui.pending) return;
-    if (JSON.stringify(state.wordIntakes) === JSON.stringify(updated.wordIntakes)) return;
-    state.wordIntakes = updated.wordIntakes;
-    state.saved = updated.saved;
-    state.board = updated.board;
-    state.activity = updated.activity;
-    state.tutor = updated.tutor;
-    renderTutor();
-    capture.watch(state.wordIntakes);
-    if (page === 'saved') renderSaved();
-    renderWall(scrapbook.render());
-  },
+  refresh: refreshScrapbookProgress,
 });
+function watchScrapbookProgress() {
+  capture.watch(state.wordIntakes, state.saved);
+}
+async function refreshScrapbookProgress() {
+  const revision = requestRevision;
+  const updated = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
+  if (revision !== requestRevision || busy || ui.pending) return;
+  if (['saved', 'wordIntakes', 'board', 'activity', 'tutor']
+    .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
+  state.wordIntakes = updated.wordIntakes;
+  state.saved = updated.saved;
+  state.board = updated.board;
+  state.activity = updated.activity;
+  state.tutor = updated.tutor;
+  renderTutor();
+  watchScrapbookProgress();
+  renderSaved();
+  renderWall(scrapbook.render());
+}
 const reader = createReading({
   getPending, retryPending,
   openAnnotation: id => annotations.open(id),
@@ -286,6 +295,8 @@ get('tutor').addEventListener('keydown', (e) => {
 function defaultReply() {
   if (page !== 'home' || ui.pending?.type === 'tutor' || ui.tutorContext || !state || importDialog.open) return;
   const reply = replyTarget(state, state.tutor.at(-1));
+  const target = route();
+  if (target.kind === 'words' && target.id && reply?.wordReplyTo?.intakeId !== target.id) return;
   if (reply && (reply.captureQuestionId || reply.wordReplyTo.requestId) !== ui.dismissedQuestion) return reply;
 }
 function activeReply() {
@@ -316,7 +327,7 @@ function chooseReply(reply) {
   ui.tutorReply = reply;
   const legacyDraft = ui.wordReplies?.[reply.wordReplyTo?.intakeId];
   const item = state.wordIntakes.find(i => i.id === reply.wordReplyTo?.intakeId);
-  if (item && !tutorDraft.value && legacyDraft?.question === item.question) {
+  if (item && !tutorDraft.value && legacyDraft && legacyDraft.question === item.question) {
     ui.tutorDraft = tutorDraft.value = legacyDraft.text;
   }
   renderTutorContext();
@@ -455,9 +466,11 @@ function renderTutor() {
   const existing = [...log.querySelectorAll('[data-turn]')];
   state.tutor.forEach((message, i) => {
     const item = wordForTurn(state, message);
-    const stamp = JSON.stringify([message, item?.status, message.reference && sourceHref(message.reference)]);
+    const originalNote = originalTutorNoteHref(item?.externalNoteId);
+    const stamp = JSON.stringify([message, item?.status, originalNote, message.reference && sourceHref(message.reference)]);
     if (existing[i]?.dataset.turn === stamp) return;
     const el = messageNode(message);
+    if (originalNote) el.append(link('Original tutor note ↗', originalNote, 'text-button'));
     const reply = replyTarget(state, message);
     if (reply || item?.status === 'failed') {
       const actions = node('div', undefined, 'options word-choices');
@@ -760,8 +773,9 @@ function renderPractice() {
   schedulePracticePoll(!!attempt?.pendingFeedback || hook?.status === 'pending' || (!historical && (pendingRecall || session?.waiting)));
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
-  const content = historical ? [target.id, attempt]
-    : [mode, card, result, done, attempt, pendingRecall, skipItems, removalForms, currentPracticeDraft(card).pausedAnswer,
+  const originalNote = originalTutorNoteHref((historical ? attempt?.card : card)?.externalNoteId);
+  const content = historical ? [target.id, attempt, originalNote]
+    : [mode, card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, currentPracticeDraft(card).pausedAnswer,
       session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
@@ -780,6 +794,7 @@ function renderPractice() {
           : attempt.card.kind === 'read' ? readCheckContent(attempt.card, 'h2')
           : practiceText(attempt.card, 'prompt', 'h2', attempt.card.prompt, 'prompt'),
         attemptContent(attempt, attempt.card, attempt.result));
+      if (originalNote) record.append(link('Original tutor note ↗', originalNote, 'text-button'));
     } else record.append(node('p', 'This practice answer could not be found.'));
     record.append(link('Return to current practice →', '#practice', 'text-button'));
     return;
@@ -803,6 +818,7 @@ function renderPractice() {
     return;
   }
   renderPracticeCard(body, card, result, attempt, session, skipItems, hadFocus, settleFocus);
+  if (originalNote) body.append(link('Original tutor note ↗', originalNote, 'text-button'));
   if (!pendingRecall) appendPracticeFormActions(body, {
     card, skipItems: result ? skipItems : skipItems.slice(0, 1), removalForms, answered: !!result,
   }, submit);
@@ -1050,7 +1066,7 @@ function renderState() {
   renderChat();
   renderPractice();
   renderSaved();
-  capture.watch(state.wordIntakes);
+  watchScrapbookProgress();
   reader.render(state);
   renderWall(scrapbook.render());
   if (page === 'library') renderLibrary();
@@ -1126,6 +1142,11 @@ async function navigate(initial = false) {
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
   }
   if (!state) return;
+  if (!initial && previous !== page && (page === 'scrapbook' || page === 'saved') && !busy && !ui.pending) {
+    const hash = location.hash;
+    try { await refreshScrapbookProgress(); } catch { /* The last loaded scrapbook is still available. */ }
+    if (location.hash !== hash) return;
+  }
   if (page === 'scrapbook' && target.kind === 'piece' && !scrapbook.showPiece(target.id)) {
     focusTarget(document.querySelector('#scrapbook h1'));
     showError('This piece is no longer in the scrapbook.');
@@ -1151,9 +1172,18 @@ async function navigate(initial = false) {
     }
   }
   if (page === 'home' && target.kind === 'words') {
-    const waiting = state.tutor.findLast(turn => replyTarget(state, turn));
+    const waiting = state.tutor.findLast(turn => {
+      const reply = replyTarget(state, turn);
+      return target.id ? reply?.wordReplyTo?.intakeId === target.id : reply;
+    });
     if (waiting) chooseReply(replyTarget(state, waiting));
-    else setTutor(true, true);
+    else {
+      if (target.id) {
+        delete ui.tutorReply;
+        renderTutorContext();
+      }
+      setTutor(true, true);
+    }
   }
   const note = target.kind === 'annotation' && state.annotationThreads.find(t => t.id === target.id && t.anchor.surface === page);
   if (target.kind === 'annotation' && !note) {

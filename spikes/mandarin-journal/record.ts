@@ -228,7 +228,7 @@ export function judgedToday(db: DatabaseSync, zone: string, now = new Date()) {
   // The learner's day began at most 25 hours ago (a DST day is 25 hours long).
   const since = new Date(now.getTime() - 27 * 3_600_000).toISOString();
   return db
-    .prepare("SELECT at FROM judgments WHERE source LIKE 'model:%' AND source NOT LIKE '%/admit-v%' AND at >= ?")
+    .prepare("SELECT at FROM judgments WHERE source LIKE 'model:%notice-v%' AND at >= ?")
     .all(since)
     .filter((row) => learningDay(String(row.at), zone) === today).length;
 }
@@ -277,6 +277,7 @@ export function upsertTarget(
                     ELSE coalesce(targets.gloss, excluded.gloss) END,
        pinyin = CASE WHEN targets.origin='lookup' AND excluded.origin='saved' THEN coalesce(excluded.pinyin, targets.pinyin)
                      ELSE coalesce(targets.pinyin, excluded.pinyin) END,
+       correction_json = coalesce(targets.correction_json, excluded.correction_json),
        hosted_json = coalesce(excluded.hosted_json, targets.hosted_json)`,
   ).run(form, t.kind ?? 'word', t.gloss ?? null, t.pinyin ?? null, t.origin, t.at, t.hosted ? JSON.stringify(t.hosted) : null,
     t.correction ? JSON.stringify(t.correction) : null);

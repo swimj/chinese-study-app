@@ -84,6 +84,7 @@ test('the daily read limit counts judgments on the learner’s day', () => {
   judge('2026-11-24T14:00:00.000Z'); // 09:00 EST on the 24th
   judge('2026-11-25T02:00:00.000Z'); // 21:00 EST on the 24th, already the 25th in UTC
   judge('2026-11-25T03:00:00.000Z', 'model:x/admit-v1'); // admission is not limited
+  judge('2026-11-25T03:00:00.000Z', 'model:x/external-triage-v1'); // separate review of a captured note
   judge('2026-11-23T14:00:00.000Z'); // the day before
   const evening = new Date('2026-11-25T03:30:00.000Z');
   assert.equal(judgedToday(db, NY, evening), 2);

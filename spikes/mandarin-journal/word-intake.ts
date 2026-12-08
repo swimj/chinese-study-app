@@ -43,12 +43,14 @@ export type WordContent = Omit<z.infer<typeof wordSchema>, 'title' | 'reuseId'>;
  * whether it is also taught. save: they explicitly asked to keep or learn it. Both intents go to admission. Intakes from before this distinction are saves.
  */
 export type IntakeIntent = 'ask' | 'save';
-type Saved = { savedAt?: string; id: string; kind: string; title: string; detail: string; source: string; word?: WordContent };
+export type SavedWordItem = { savedAt?: string; id: string; kind: string; title: string; detail: string; source: string; word?: WordContent };
 type Exchange = { question: string; suggestions: string[]; reply: string };
 export type WordIntake = {
   id: string;
   text: string;
   context?: string;
+  /** The original capture also identifies the learner action for withdrawal ordering. */
+  externalNoteId?: string;
   status: 'pending' | 'ready' | 'clarify' | 'failed';
   intent?: IntakeIntent;
   history: Exchange[];
@@ -65,11 +67,11 @@ export type WordRequest = Pick<WordIntake, 'text' | 'context' | 'history'> & {
   localWords: { id: string; title: string; detail: string }[];
 };
 
-function matchingWords(saved: Saved[], title: string) {
+function matchingWords(saved: SavedWordItem[], title: string) {
   return saved.filter((item) => item.kind === 'Word' && item.title === title && item.detail.trim());
 }
 
-export function reusableWord(saved: Saved[], text: string, context?: string) {
+export function reusableWord(saved: SavedWordItem[], text: string, context?: string) {
   const existing = matchingWords(saved, text);
   if (existing.length === 1 && existing[0].word && (!context || context === existing[0].source))
     return existing[0];
@@ -80,15 +82,17 @@ export function reusableWord(saved: Saved[], text: string, context?: string) {
  * an ask always goes to the tutor, which explains it first.
  */
 export function addWord(
-  intakes: WordIntake[], saved: Saved[], action: z.infer<typeof addWordAction>, intent: IntakeIntent = 'save',
+  intakes: WordIntake[], saved: SavedWordItem[], action: z.infer<typeof addWordAction>, intent: IntakeIntent = 'save', externalNoteId?: string,
 ) {
   const { id, text, context } = action;
-  const reusable = intent === 'save' && reusableWord(saved, text, context);
+  // Routed words finish in the worker, including admission for reused words.
+  const reusable = !externalNoteId && intent === 'save' && reusableWord(saved, text, context);
   intakes.push({
     id,
     text,
     context,
     intent,
+    ...(externalNoteId && { externalNoteId }),
     status: reusable ? 'ready' : 'pending',
     savedIds: reusable ? [reusable.id] : undefined,
     history: [],
@@ -117,7 +121,7 @@ export function resumeWord(
   item.requestId = action.id;
 }
 
-export function wordRequest(intake: WordIntake, saved: Saved[]): WordRequest {
+export function wordRequest(intake: WordIntake, saved: SavedWordItem[]): WordRequest {
   const { text, context, history } = intake;
   const evidence = [
     text,
@@ -141,7 +145,7 @@ export function isExplicitSave(intake: Pick<WordIntake, 'intent' | 'history'>, d
 }
 
 /** A reused word's explanation, from what was prepared when it was first saved. */
-export function describeSaved(item: Saved) {
+export function describeSaved(item: SavedWordItem) {
   const w = item.word;
   return w ? `${item.title} (${w.pinyin}): ${w.meaning}\n${w.example} ${w.translation}` : `${item.title}: ${item.detail}`;
 }
@@ -153,7 +157,7 @@ export function intakeReply(explanation: string, admittedTitles: string[]) {
   return admittedTitles.length ? text + '\n\nI’ll also bring ' + admittedTitles.join('、') + ' into practice.' : text;
 }
 
-export function finishWord(intake: WordIntake, saved: Saved[], decision: WordDecision) {
+export function finishWord(intake: WordIntake, saved: SavedWordItem[], decision: WordDecision) {
   if (decision.kind === 'clarify') {
     if (
       !decision.question.trim() ||

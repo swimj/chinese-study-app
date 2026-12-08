@@ -98,8 +98,9 @@ test('ChatGPT capture preserves the original evidence once across concurrent cal
     await Promise.all([journal.act(capture), journal.act(capture), journal.act(repeat)]);
     await settle(journal);
     const after = journal.get();
-    assert.equal(after.saved.length, 1);
-    const [note] = after.saved;
+    const notes = after.saved.filter(item => item.kind === 'Note');
+    assert.equal(notes.length, 1);
+    const [note] = notes;
     assert.equal(note.kind, 'Note');
     assert.equal(note.title, capture.title);
     assert.equal(note.source, 'External tutor · ChatGPT');
@@ -109,8 +110,9 @@ test('ChatGPT capture preserves the original evidence once across concurrent cal
     assert.ok(note.detail.includes(capture.learnerQuote) && note.detail.includes(capture.difficulty));
     assert.ok(note.detail.includes(capture.tutorFeedback));
     const recorded = read(box.path, events);
-    assert.equal(recorded.length, 1);
-    const [event] = recorded;
+    assert.deepEqual(recorded.map(event => event.kind), ['externalLearningMoment', 'addWord']);
+    const [event, intake] = recorded;
+    assert.equal(intake.ref, note.id);
     assert.equal(event.id, capture.id);
     assert.equal(event.kind, 'externalLearningMoment');
     assert.equal(event.surface, 'externalTutor');
@@ -119,27 +121,26 @@ test('ChatGPT capture preserves the original evidence once across concurrent cal
     assert.equal(event.text, capture.learnerQuote);
     assert.deepEqual(event.context, { forms: capture.forms, difficulty: capture.difficulty,
       tutorSaid: capture.tutorFeedback, explicitSave: false, source: 'ChatGPT' });
-    assert.deepEqual(after.wordIntakes, before.wordIntakes);
+    assert.deepEqual(after.wordIntakes.map(word => [word.id, word.intent]), [[intake.id, 'ask']]);
     assert.deepEqual(after.practice, before.practice);
-    assert.deepEqual(after.tutor, before.tutor);
+    assert.equal(after.tutor.at(-1)?.wordIntakeId, intake.id);
     assert.deepEqual(after.chat, before.chat);
-    assert.deepEqual(read(box.path, judgments), []);
-    assert.deepEqual(read(box.path, targets), []);
-    assert.deepEqual(journal.priority(), []);
+    assert.deepEqual(read(box.path, targets).map(target => target.form), ['分心']);
+    assert.equal(note.triage?.status, 'done');
 
     journal.close();
     journal = openJournal(box.path, demo);
     t.mock.timers.setTime(start + 10 * 60_000);
     await journal.act({ ...repeat, id: randomUUID() });
-    assert.equal(journal.get().saved.length, 1);
+    assert.equal(journal.get().saved.filter(item => item.kind === 'Note').length, 1);
     t.mock.timers.setTime(start + 10 * 60_000 + 1);
     await journal.act(capture);
     await journal.act(repeat); // A suppressed call also has a durable receipt.
-    assert.equal(journal.get().saved.length, 1);
+    assert.equal(journal.get().saved.filter(item => item.kind === 'Note').length, 1);
     await assert.rejects(journal.act({ ...capture, title: 'A different request' }), /already identifies a different request/);
     await journal.act({ ...capture, id: randomUUID() });
-    assert.equal(journal.get().saved.length, 2);
-    assert.equal(read(box.path, events).length, 2);
+    assert.equal(journal.get().saved.filter(item => item.kind === 'Note').length, 2);
+    assert.equal(read(box.path, events).filter(event => event.kind === 'externalLearningMoment').length, 2);
   } finally {
     journal.close();
     box.done();
