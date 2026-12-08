@@ -25,7 +25,8 @@ export function citedSpan(line: string, form: string): string | undefined {
   return line.slice(start, end);
 }
 
-export function recordNoticedTargets(db: DatabaseSync, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string) {
+export function recordNoticedTargets(db: DatabaseSync, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string,
+  options: { teachAttributedSlips?: boolean } = {}) {
   const flaws = notice.uses.filter(use => use.quality === 'flawed');
   const entries = [...notice.needs, ...flaws];
   const lines = [...new Set(event.text.split(/\r?\n/).filter(line => line.trim()))];
@@ -59,14 +60,18 @@ export function recordNoticedTargets(db: DatabaseSync, event: Pick<RecordedEvent
     }
   }
 
-  // Only targets born of this notice share its introduction. Look up the
-  // members before inserting any of them, inside the notice's transaction.
-  const newForms = [...new Set(entries.map(entry => entry.form))].filter(form => !targetByForm(db, form));
+  // A general notice introduces newly noticed forms. External review can
+  // specifically request the first correction lesson for an existing word.
+  // Retain any lesson already attributed to that form.
+  const introductions = [...new Set(entries.map(entry => entry.form))].filter(form => {
+    const prior = targetByForm(db, form);
+    return !prior || (options.teachAttributedSlips && slips.has(form) && !prior.correction);
+  });
   for (const entry of entries) {
     let correction: NoticedCorrection | undefined;
     const slip = slips.get(entry.form);
-    if (slip && newForms.includes(entry.form)) {
-      const [form, ...relatedForms] = newForms.filter(form => {
+    if (slip && introductions.includes(entry.form)) {
+      const [form, ...relatedForms] = introductions.filter(form => {
         const other = slips.get(form);
         return other?.line === slip.line && other.flawedForm === slip.flawedForm;
       });

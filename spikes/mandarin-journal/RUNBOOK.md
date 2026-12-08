@@ -134,7 +134,10 @@ profile, database path and port on its startup line before connecting ChatGPT.
 4. Open the fixture’s Scrapbook. Look for **External tutor · ChatGPT** on
    the note and under **List → Journal activity**. The note contains the
    learner’s wording, the difficulty, and any feedback ChatGPT already gave.
-   The tool confirms the save after the journal commits it.
+   The tool confirms the save after the journal commits it. The journal then
+   reviews the new note. For the rain example, look for **Noticed correction · 又**
+   and an explanation on the note. Daily mix can teach the corrected wording
+   and ask for 又 in a new sentence after two intervening cards.
    Stop the tunnel with Ctrl-C when finished.
    To restart, wait for that client to exit, check the intended journal is
    running, then rerun the launcher and enter the credentials again. Refresh
@@ -143,6 +146,35 @@ profile, database path and port on its startup line before connecting ChatGPT.
 For a direct stdio MCP client, configure `node` with the absolute path to
 `tutor-mcp.ts` as its argument. The equivalent package command from the
 journal directory is `npm run --silent journal:tutor-mcp`.
+
+### Check the routes on the fixture
+
+Use the offline fixture above and send separate moments through the ChatGPT
+plugin. These learner quotations match the scripted journal tutor.
+
+| Learner quote | What to look for |
+| --- | --- |
+| “What does 报备 mean?” | **Word intake · 报备** on the note. Once prepared, the word links back to the note and admission can put it into Daily mix. |
+| “I wrote 昨天再下雨了 for ‘it rained again yesterday’. What does 报备 mean?” | **Noticed correction · 又** and a separate word intake on the same note. |
+| “I know the words but lose track of which branch of a conditional applies.” | **Practice material**. The scripted open card asks where to meet a friend if it’s still raining. |
+| “Please remember that my aunt sent me handwritten postcards.” | **Scrapbook note** with a reason. |
+
+If the learner asked to record the moment, its word intakes use `save`.
+Otherwise they use `ask`. Both go to admission. After **Not worth studying**,
+a model-initiated capture leaves the spelling out of practice. A later
+explicit save of the spelling can bring it back. The fixture week already has
+practice in progress, so newly routed work may appear later in Daily mix.
+
+In **Model activity**, open **Save tutoring moment from ChatGPT** and look for
+**External tutor review**. A live review includes its model call. A scripted
+review shows the job. For a routed word, **Word intake** and its admission
+belong to the same action. A failed review keeps the capture and offers
+**Retry note review**. A restart resumes pending reviews. Notes saved before
+this feature stay as they were.
+
+For a repeatable check without a tunnel, run
+`node --test external-triage.test.ts external-triage-situation.test.ts external-triage-ui.test.mjs`
+in the journal directory. These checks use disposable fixtures.
 
 ### Connect the live journal if Justin chooses
 

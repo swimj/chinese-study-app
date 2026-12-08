@@ -24,7 +24,11 @@ Which journal opens is separate from the tutor mode. `npm start` opens this chec
 
 ## Bring a moment from another tutor
 
-Select the Mandarin Journal plugin once in a ChatGPT tutoring chat. If a point matters, ask “please record this in my Mandarin journal.” ChatGPT can also save a moment when your own words show a specific difficulty. Each captured moment becomes a Scrapbook note labelled **External tutor · ChatGPT**, with your wording, what was difficult, and any explanation ChatGPT already gave. Repeated calls for the same moment within ten minutes keep one note. The [tutor MCP setup](RUNBOOK.md#bring-a-learning-moment-from-chatgpt) connects the plugin to a fixture journal through the Mini’s tunnel.
+Select the Mandarin Journal plugin once in a ChatGPT tutoring chat. If a point matters, ask “please record this in my Mandarin journal.” ChatGPT can also save a moment when your own words show a specific difficulty. Each captured moment becomes a Scrapbook note labelled **External tutor · ChatGPT**, with your wording, what was difficult, and any explanation ChatGPT already gave.
+
+Open the note to see where the journal tutor sent each learning point and why. A word or expression goes through word intake and admission. A slip such as 昨天再下雨了 can lead to a correction lesson on 又 and a later typed recall. A broader difficulty can supply an open-writing exercise. One note can take several routes, and a personal memory can stay in the Scrapbook on its own. Intake and practice links take you back to the original note.
+
+The capture receipt confirms that the note is saved. Review runs in the background and resumes when the journal reopens. If it fails, choose **Retry note review** on the note. Repeated calls for the same moment within ten minutes keep one note. The [tutor MCP setup](RUNBOOK.md#bring-a-learning-moment-from-chatgpt) includes examples to try on the fixture.
 
 ## Home
 

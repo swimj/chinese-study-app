@@ -17,6 +17,8 @@
 // flagged as bad counts for nothing either way.
 //
 // A saved word waits to be taught once a relevance judgment admits it (admission.ts).
+import { correctionNotice } from './external-triage.ts';
+import type { ExternalTriage } from './situations/external-triage.ts';
 import type { ReadingSense } from './lookup-encounters.ts';
 import { answerContrast, competingForm, contrastsFrom, type Contrast } from './contrast.ts';
 import { learningDay } from './day.ts';
@@ -79,8 +81,9 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
   // have several interpretations in the ledger, independent of those grades.
   const grade = /^(?:rule:choice|(?:rule|tutor|rule_fallback):recall)-v\d+$/;
   const notice = /[:/]notice-v\d+$/;
+  const externalTriage = /\/external-triage-v1$/;
   for (const j of judgmentList) {
-    if (!notice.test(j.source) || (j.body as { failed?: string }).failed) continue;
+    if ((!notice.test(j.source) && !externalTriage.test(j.source)) || (j.body as { failed?: string }).failed) continue;
     const seen = latest.get(j.eventId);
     if (!seen || seen.at <= j.at) latest.set(j.eventId, j);
   }
@@ -103,7 +106,7 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
       }
       continue;
     }
-    const n = j.body as Notice;
+    const n = externalTriage.test(j.source) ? correctionNotice(j.body as ExternalTriage) : j.body as Notice;
     const push = (form: string, role: Role, evidence?: string, gloss?: string) => {
       const confusedForms = n.confusions?.filter(c => c.form === form).flatMap(c => competingForm(form, c.confusedForm) ?? []);
       out.push({ form, role, at, seq: event.seq, eventId: event.id, evidence, practice,

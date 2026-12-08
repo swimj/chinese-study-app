@@ -211,6 +211,20 @@ a.scrap:focus-visible {
 .word-head strong:lang(zh) { font-family: var(--han); }
 .pinyin { color: var(--quiet); font-size: .92rem; }
 .gloss { margin: .25rem 0 0; font-size: .92rem; line-height: 1.45; }
+.external-quote { white-space: pre-wrap; }
+.external-triage {
+  border-top: 1px solid var(--line);
+  margin-top: .65rem;
+  padding-top: .55rem;
+  font-size: .85rem;
+  line-height: 1.45;
+}
+.external-triage ul { margin: 0; padding-inline-start: 1rem; }
+.external-triage p { margin: 0; }
+.external-triage ul + p { margin-top: .35rem; }
+.external-triage button { margin-top: .35rem; }
+.external-intake-status { display: block; }
+.external-notes { list-style: none; margin: 0; padding: 0; }
 .also {
   color: var(--solid);
   font-size: .8rem;

@@ -81,8 +81,26 @@ A ChatGPT tutoring chat can contribute an **External tutor** note to the
 scrapbook. The linked event keeps the relevant Mandarin forms, the learner’s
 own wording, the difficulty, whether the learner asked to save it, its ChatGPT
 source, and the time of capture. Feedback ChatGPT already gave has its own
-field. Capture ends with the note and its record. Deciding whether the moment
-belongs in word intake, teaching or practice is future work.
+field. The journal tutor reviews each new note, using the learner’s quotation
+as evidence and the outside tutor’s explanation as context. The note retains
+its original text and gains the destinations and a reason the learner can read.
+
+- A word or expression goes through intake and admission. A learner-requested
+  capture supplies save intent for its routed words. A capture initiated by
+  ChatGPT supplies ask intent. Both receive an admission judgment. A later
+  explicit save of a spelling can reopen a learner withdrawal. A model-initiated
+  capture preserves that withdrawal, even when admission judges the word useful.
+- A specific slip needs flawed Mandarin in an identifiable line of the learner’s
+  own wording. Its first attributed correction can introduce a new target or
+  teach the correction for an existing word. An existing correction keeps its
+  lesson and recall history. Each new observation retains its own source.
+- A broader difficulty can supply material for open writing. A memory or a
+  point with too little evidence stays a note. Independent learning points in
+  one capture can take different routes.
+
+Routed intakes, correction evidence and material identify the original note.
+A word piece can be shared by several intakes. Reopening the journal or
+retrying the same capture preserves the destinations already recorded.
 
 ## Principles
 

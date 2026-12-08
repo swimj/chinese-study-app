@@ -78,6 +78,17 @@ export const correctionLesson: Situation<typeof schema, { beats: Beat[]; recall:
 export class OfflineCorrectionUnavailable extends Error {}
 
 export function demoCorrectionLesson(target: CorrectionLessonRequest): CorrectionLesson {
+  if (target.form === '又' && target.line.includes('昨天再下雨了')) return {
+    quote: '昨天再下雨了',
+    meaning: 'You were telling someone it rained again yesterday.',
+    change: 'Use 又 before 下雨 to say the rain had already returned.',
+    corrected: '昨天又下雨了。',
+    contrast: { sentence: '要是明天再下雨，我们就待在家里。', meaning: 'Here 再 looks ahead to another possible shower.' },
+    recall: {
+      prompt: '昨天修好了，今天早上它____坏了。 “It broke again this morning.”',
+      answer: '又', accepted: [], explanation: '又 marks another breakdown that has already happened.',
+    },
+  };
   if (target.form !== '把…看得太绝对' || !target.line.includes('下乡这个事情并不能看待得那么绝对'))
     throw new OfflineCorrectionUnavailable('No scripted lesson for this noticed correction');
   return {

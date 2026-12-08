@@ -1,0 +1,183 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import test from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Window } from 'happy-dom';
+import { initialReading } from './reading.ts';
+
+const noteId = 'external-note';
+const wordId = 'saved-word';
+const noteHref = '#scrapbook/piece/saved%3A' + noteId;
+const detail = '“我刚才再去了。”\n\n又 came up in our chat.\n\nChatGPT feedback · Use 又 for an action that already happened.';
+
+async function until(check) {
+  for (let i = 0; i < 160; i++) {
+    const result = check();
+    if (result) return result;
+    await delay(20);
+  }
+  assert.fail('Journal UI did not reach the expected state at ' + location.hash);
+}
+
+test('the saved note updates in place through retry and links its destinations and original wording', async t => {
+  const window = new Window({ url: 'http://localhost/' + noteHref, settings: { disableCSSFileLoading: true } });
+  const { document } = window;
+  const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
+  document.write(html);
+  const globals = {
+    window, document, location: window.location, history: window.history, sessionStorage: window.sessionStorage,
+    matchMedia: window.matchMedia.bind(window), requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window),
+    ResizeObserver: window.ResizeObserver, CSS: window.CSS, Event: window.Event, Node: window.Node, NodeFilter: window.NodeFilter,
+    Option: function (text, value) {
+      const option = document.createElement('option');
+      option.text = text;
+      option.value = value;
+      return option;
+    },
+  };
+  const card = { id: 'card', externalNoteId: noteId, kind: 'open', format: 'express', prompt: 'Tell a friend what happened again.' };
+  const note = { id: noteId, kind: 'Note', title: 'Repeat visits', source: 'External tutor · ChatGPT', detail, triage: { status: 'pending' } };
+  const state = {
+    mode: 'demo', settings: { pictures: 'off', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, notice: '',
+    activeThreadId: 'first', threads: [{ id: 'first', title: 'Conversation' }], chat: [], tutor: [],
+    activity: [], annotationThreads: [], reflections: [],
+    board: { deletedPieces: [] }, reading: initialReading(), saved: [note], wordIntakes: [],
+    practice: { mode: 'Daily mix', card, result: null, done: false },
+    // Public state resolves the note ID for historical cards as well as newly prepared ones.
+    attempts: [
+      { id: 'correction', card: { ...card, id: 'recall', kind: 'recall', format: undefined, correction: { eventId: noteId } },
+        answer: '我刚才又去了。', result: { correct: null, feedback: '' } },
+      { id: 'word', card: { ...card, id: 'word-recall', kind: 'recall', format: undefined, savedWordId: wordId },
+        answer: '又', result: { correct: null, feedback: '' } },
+    ],
+  };
+  state.reading.documents = [];
+  state.reading.recentIds = [];
+  const actions = [];
+  globals.fetch = async (path, options) => {
+    if (path === '/api/action') {
+      const action = JSON.parse(options.body);
+      actions.push(action);
+      if (action.type === 'retryExternalTriage') note.triage = { status: 'pending' };
+      if (action.type === 'retryWord') state.wordIntakes.find(item => item.id === action.intakeId).status = 'pending';
+    }
+    return { ok: true, json: async () => structuredClone(state) };
+  };
+  const savedGlobals = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
+  for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  t.after(() => {
+    for (const [key, descriptor] of Object.entries(savedGlobals)) {
+      if (descriptor) Object.defineProperty(globalThis, key, descriptor);
+      else delete globalThis[key];
+    }
+    return window.happyDOM.close();
+  });
+
+  await import('./public/app.js');
+  const noteCard = () => document.querySelector('#scrap-world [data-piece="saved:' + noteId + '"] .scrap');
+  const outcome = () => noteCard()?.querySelector('.external-triage');
+  await until(() => outcome()?.textContent.includes('Checking where this note fits'));
+  assert.equal(noteCard().querySelector('.gloss').textContent, detail);
+  note.triage = { status: 'failed' };
+  const retry = await until(() => outcome()?.querySelector('button:not(:disabled)'));
+  assert.equal(retry.textContent, 'Retry note review');
+  retry.click();
+  await until(() => outcome()?.textContent.includes('Checking where this note fits'));
+  assert.deepEqual(actions.map(({ type, noteId }) => ({ type, noteId })), [{ type: 'retryExternalTriage', noteId }]);
+
+  note.triage = {
+    status: 'done', words: [{ form: '又', intakeId: 'intake' }], corrections: ['再 → 又'], material: true,
+    reason: 'There is a word and a contrast worth revisiting.',
+  };
+  state.saved.push({ id: wordId, kind: 'Word', title: '又', word: { meaning: 'again' } });
+  state.wordIntakes.push({ id: 'intake', requestId: 'request', externalNoteId: noteId, status: 'ready', savedIds: [wordId] });
+  state.tutor.push({ role: 'assistant', wordIntakeId: 'intake', wordRequestId: 'request', text: 'Again.' });
+  await until(() => outcome()?.querySelector('ul'));
+  assert.equal(noteCard().querySelector('.gloss').textContent, detail);
+  assert.deepEqual([...outcome().querySelectorAll('li')].map(li => li.textContent), ['Word intake · 又', 'Noticed correction · 再 → 又', 'Practice material']);
+  assert.equal(outcome().querySelector('p').textContent, note.triage.reason);
+  assert.equal(outcome().querySelector('a').hash, '#scrapbook/piece/saved%3A' + wordId);
+  assert.equal(document.querySelector('#scrap-world [data-piece="saved:' + wordId + '"] a').hash, noteHref);
+  assert.equal(document.querySelector('#tutor-history a').hash, noteHref);
+
+  for (const [route, selector] of [
+    ['#practice', '#practice-body'], ['#practice/attempt/correction', '#attempt-detail'], ['#practice/attempt/word', '#attempt-detail'],
+  ]) {
+    window.location.hash = route;
+    const back = await until(() => [...document.querySelectorAll(selector + ' a')].find(a => a.hash === noteHref));
+    assert.equal(back.textContent, 'Original tutor note ↗');
+    back.click();
+    await until(() => window.location.hash === noteHref && document.activeElement === noteCard());
+  }
+
+  for (const material of [false, true]) {
+    note.triage = { status: 'done', words: [], corrections: [], material, reason: 'A place for this moment.' };
+    window.location.hash = '#saved';
+    const listOutcome = () => document.querySelector('#saved-items [data-piece="saved:' + noteId + '"] .external-triage');
+    await until(() => document.body.dataset.view === 'saved' &&
+      listOutcome()?.querySelector('li')?.textContent === (material ? 'Practice material' : 'Scrapbook note'));
+    assert.equal(listOutcome().querySelectorAll('li').length, 1);
+    window.location.hash = noteHref;
+    await until(() => document.body.dataset.view === 'scrapbook');
+  }
+
+  const intake = state.wordIntakes[0];
+  Object.assign(intake, { text: '行', status: 'pending', savedIds: [] });
+  note.triage = { status: 'done', words: [{ form: '行', intakeId: intake.id }], corrections: [],
+    material: false, reason: 'The learner asked about 行.' };
+  const listNote = () => document.querySelector('#saved-items [data-piece="saved:' + noteId + '"] .external-triage');
+  window.location.hash = '#saved';
+  await until(() => listNote()?.textContent.includes('Preparing…'));
+
+  intake.status = 'failed';
+  const retryIntake = await until(() => listNote()?.querySelector('button'));
+  assert.equal(retryIntake.textContent, 'Retry word intake');
+  retryIntake.click();
+  await until(() => listNote()?.textContent.includes('Preparing…'));
+  assert.equal(actions.at(-1).type, 'retryWord');
+  assert.equal(actions.at(-1).intakeId, intake.id);
+
+  Object.assign(intake, { status: 'clarify', question: 'Which sense of 行?' });
+  state.wordIntakes.push({ id: 'other-intake', requestId: 'other-request', text: '场', status: 'clarify' });
+  state.tutor.push(
+    { role: 'assistant', wordIntakeId: intake.id, wordRequestId: intake.requestId, text: 'Which sense of 行?' },
+    { role: 'assistant', wordIntakeId: 'other-intake', wordRequestId: 'other-request', text: 'Which sense of 场?' },
+  );
+  const reply = await until(() => [...listNote().querySelectorAll('a')].find(a => a.textContent === 'Reply to tutor'));
+  assert.equal(reply.hash, '#home/words/intake');
+  reply.click();
+  const draft = document.getElementById('tutor-draft');
+  await until(() => draft.placeholder === 'Reply about 行…');
+  draft.value = '银行和行业。';
+  document.getElementById('tutor-form').dispatchEvent(new Event('submit', { cancelable: true }));
+  await until(() => actions.at(-1)?.type === 'tutor');
+  assert.deepEqual(actions.at(-1).wordReplyTo, { intakeId: intake.id, requestId: intake.requestId });
+
+  const secondNoteId = 'second-note';
+  const bankId = 'word-bank';
+  const industryId = 'word-industry';
+  Object.assign(intake, { status: 'ready', savedIds: [bankId, industryId] });
+  state.wordIntakes.push(
+    { id: 'same-note', requestId: 'another-request', status: 'ready', savedIds: [bankId], externalNoteId: noteId },
+    { id: 'second-note-intake', requestId: 'second-note-request', status: 'ready', savedIds: [bankId], externalNoteId: secondNoteId },
+  );
+  state.saved.push(
+    { ...note, id: secondNoteId },
+    { id: bankId, kind: 'Word', title: '银行', word: { meaning: 'bank' } },
+    { id: industryId, kind: 'Word', title: '行业', word: { meaning: 'industry' } },
+  );
+  window.location.hash = '#saved';
+  const forward = () => [...listNote().querySelectorAll('a')];
+  const backToNotes = () => [...document.querySelectorAll('#saved-items [data-piece="saved:' + bankId + '"] a')];
+  await until(() => forward().some(a => a.textContent === '银行'));
+  assert.deepEqual(forward().map(a => a.textContent), ['银行', '行业']);
+  assert.deepEqual(backToNotes().map(a => a.hash), [noteHref, '#scrapbook/piece/saved%3A' + secondNoteId]);
+  assert.deepEqual(backToNotes().map(a => a.textContent), ['Repeat visits (1) ↗', 'Repeat visits (2) ↗']);
+
+  state.board.deletedPieces.push({ kind: 'saved', pieceId: secondNoteId }, { kind: 'saved', pieceId: industryId });
+  window.location.hash = noteHref;
+  await until(() => window.location.hash === noteHref && document.activeElement === noteCard());
+  assert.deepEqual(forward().map(a => a.textContent), ['银行']);
+  assert.deepEqual(backToNotes().map(a => a.textContent), ['Original tutor note ↗']);
+});
