@@ -8,7 +8,7 @@ Use the tunnel for the next ChatGPT tutor prototype. On December 5, 2026, a mark
 | ChatGPT web | `web-first` | 2026-12-06T02:32:27.684Z |
 | ChatGPT iOS test | `ios-first` | 2026-12-06T02:34:00.495Z |
 
-The web response also returned the exact timestamp found on disk. Both test messages explicitly requested an append. The next experiment is whether ChatGPT calls an available tool when a learner shows a recognizable pattern in ordinary conversation. Automatic plugin selection in a fresh chat is another open question.
+The web response also returned the exact timestamp found on disk. Both test messages explicitly requested an append. The next experiment is whether ChatGPT calls an available tool when a learner shows a recognizable pattern in ordinary conversation. Automatic plugin selection in a fresh chat is another open question. The [follow-up iOS tutoring test](chatgpt-ios-learning-moments.md) records the results with and without plugin selection.
 
 ## Setup and observations
 
