@@ -15,6 +15,7 @@ import { buildFixture } from './fixture.ts';
 import { resolveStorage } from './storage.ts';
 import { journalRequestOrigins } from './tailnet-access.ts';
 import { extensionAuthorized, extensionImport } from './extension-import.ts';
+import { learningMomentRequest } from './external-learning-moment.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { dictionaryPage } from './reader-catalog-report.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
@@ -93,6 +94,7 @@ for (const [folder, extensions] of [
 
 const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer' | 'readingPosition' | 'saveReading'>, string> = {
   capture: 'Home capture', tutor: 'Ask the tutor', chat: 'Send chat message', reflect: 'Reflect on chat',
+  externalLearningMoment: 'Save external tutoring moment',
   practice: 'Prepare practice', next: 'Next practice card',
   reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help', skipForToday: 'Skip practice expression',
   withdrawAdmission: 'Remove expression from practice', undoAdmissionWithdrawal: 'Undo practice removal',
@@ -157,6 +159,20 @@ const server = createServer(async (req, res) => {
   try {
     const origin = requestOrigins.get(req.headers.host ?? '');
     if (!origin) throw new RequestError(403, 'Unexpected request host.');
+    if (req.method === 'POST' && req.url === '/api/tutor-mcp/moments') {
+      // The tunnel's stdio adapter calls the local journal directly.
+      if (origin !== `http://127.0.0.1:${port}` || req.headers.origin !== undefined ||
+          Object.keys(req.headers).some(name => name === 'forwarded' || name.startsWith('x-forwarded-')))
+        throw new RequestError(403, 'Tutor intake requires a direct loopback request.');
+      if (req.headers['content-type']?.split(';')[0] !== 'application/json')
+        throw new RequestError(415, 'Expected JSON.');
+      const moment = learningMomentRequest.parse(await body(req));
+      await activity.action(actionLabels.externalLearningMoment, moment.id, async () => {
+        await journal.act({ type: 'externalLearningMoment', ...moment });
+      });
+      json(200, { id: moment.id });
+      return;
+    }
     if (req.method === 'POST' && req.url === '/api/extension/import') {
       if (!extensionAuthorized(req.headers.origin, req.headers.authorization))
         throw new RequestError(403, 'Extension import denied. Check the pairing token.');
@@ -217,6 +233,7 @@ const server = createServer(async (req, res) => {
         return;
       }
       const action = actionSchema.parse(payload);
+      if (action.type === 'externalLearningMoment') throw new RequestError(403, 'Use the tutor intake endpoint.');
       // The journal opens an answer activity only once the submission goes to grading.
       if (action.type === 'answer' || action.type === 'readingPosition' || action.type === 'saveReading') {
         json(200, await journal.act(action));
