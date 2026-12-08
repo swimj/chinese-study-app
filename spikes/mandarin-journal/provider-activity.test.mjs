@@ -10,6 +10,7 @@ process.env.LOOKUP_FAST_PROVIDER = 'openrouter';
 process.env.OPENROUTER_API_KEY = 'offline-router-test';
 
 const { tutorTurn, friendTurn } = await import('./tutor.ts');
+const { FEEDBACK_PROMPT } = await import('./situations/feedback.ts');
 const { runReaderModel } = await import('./reader-model.ts');
 const input = {
   trigger: 'ask', message: 'private request content', source: '', surface: 'home',
@@ -34,6 +35,18 @@ function message(text) {
 function trace(store) {
   return store.trace(store.report(24).actions[0].id).spans;
 }
+
+test('Model activity identifies the prompt used for open-answer feedback', async t => {
+  const store = fixture(t);
+  const result = { reply: 'Your request is clear.', landed: true, observation: null, callback: null,
+    retry: null, valid_alternative: null, ambiguous_cue: null };
+  t.mock.method(globalThis, 'fetch', async () => Response.json(completed([message(JSON.stringify(result))], 100)));
+  await store.action('Answer practice card', 'answer-1', () => tutorTurn({
+    ...input, trigger: 'answer', surface: 'practice', message: '我可以先用英文说吗？',
+    source: JSON.stringify({ kind: 'open', format: 'express', prompt: 'Ask to explain your idea in English first.' }),
+  }));
+  assert.equal(trace(store).find(row => row.kind === 'model')?.label, FEEDBACK_PROMPT);
+});
 
 test('one retry and a recall round trip retain each HTTP attempt and the tool dependencies', async t => {
   const store = fixture(t);

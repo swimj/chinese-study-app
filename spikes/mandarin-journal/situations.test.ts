@@ -65,11 +65,28 @@ test('feedback may be silent, may carry one nonempty observation, and rejects qu
   assert.throws(() => validateTurn('feedback', { reply: 'Clear.', action: practice, landed: true }, answer), /cannot change the journal/);
 });
 
+test('open feedback explains a redundant question marker and edits only that marker', () => {
+  const ctx: TurnContext = { ...base, trigger: 'answer', surface: 'practice',
+    source: JSON.stringify({ kind: 'open', format: 'express', prompt: 'Ask to explain your idea in English first.',
+      expected: '我可以先用英文说吗？' }),
+    message: '我可不可以先用英文说吗？' };
+  const result = validateTurn('feedback', demoTutor(ctx), ctx);
+  assert.equal(result.landed, true);
+  assert.match(result.reply, /可不可以 already asks a yes\/no question, so the final 吗 is redundant/);
+  assert.ok(result.reply.endsWith('我可不可以先用英文说吗？ → 我可不可以先用英文说？'));
+
+  const apt = { ...ctx, message: '我能先用英语讲一遍吗？' };
+  const clean = validateTurn('feedback', demoTutor(apt), apt);
+  assert.equal(clean.landed, true);
+  assert.equal(clean.reply, 'Thanks for your answer.');
+});
+
 test('a callback is optional and must recall an expression the correction actually supplied', () => {
   const ctx: TurnContext = { ...base, trigger: 'answer', surface: 'practice', callbackAvailable: true,
     source: JSON.stringify({ prompt: '朋友：“你一直盯着阳台干什么呢？”', expected: '我在等麻雀过来吃鸟食。' }),
     message: '我在等鸟来喂。' };
   const corrected = { ...demoTutor(ctx), observation: 'The birds come to eat the food.' };
+  assert.match(corrected.reply!, /我在等鸟来喂。 → 我在等鸟来吃。/);
   const callback = validateTurn('feedback', corrected, ctx).callback!;
   assert.equal(callback.form, '过来吃');
   const standalone = { ...corrected, callback: null };

@@ -140,7 +140,7 @@ test('the fixture is a realistic week that opens like any journal', async () => 
         const row = bodies.find(body => body.kind === kind);
         assert.ok(row);
         assert.deepEqual([row.kind, row.text, row.reference, row.correct, row.model, row.prompt],
-          [kind, answer, reference, correct, 'demo', 'feedback-v4']);
+          [kind, answer, reference, correct, 'demo', 'feedback-v5']);
         assert.ok(row.reason);
         if (kind === 'ambiguous_cue') {
           assert.match(String(row.learnerReading), /steps into the scene/);
