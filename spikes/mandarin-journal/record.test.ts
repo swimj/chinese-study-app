@@ -81,6 +81,68 @@ test('chat is read through its reflection, so a reach the learner was shown link
   }
 });
 
+test('an external moment keeps its source note and judges only the quoted learner language', async () => {
+  const box = sandbox();
+  const notices: TurnContext[] = [];
+  const backend = { ...demo, tutor: async (ctx: TurnContext) => {
+    if (ctx.trigger === 'notice') notices.push(ctx);
+    return demoTutor(ctx);
+  } };
+  let journal = openJournal(box.path, backend);
+  const capture = {
+    type: 'externalLearningMoment' as const, id: randomUUID(), title: 'Getting distracted',
+    learnerQuote: '我在图书馆老是 get distracted。',
+    tutorFeedback: 'Use 分心 for losing focus. You could also go outside for fresh air.',
+  };
+  try {
+    const before = journal.get();
+    await Promise.all([journal.act(capture), journal.act(capture)]);
+    await settle(journal);
+    const after = journal.get();
+    const [note] = after.saved;
+    assert.equal(after.saved.length, 1);
+    assert.equal(note.kind, 'Note');
+    assert.equal(note.title, capture.title);
+    assert.equal(note.source, 'External tutor');
+    assert.ok(note.detail.includes(capture.learnerQuote) && note.detail.includes(capture.tutorFeedback));
+    assert.deepEqual(after.tutor, before.tutor);
+    assert.deepEqual(after.chat, before.chat);
+    const [event] = read(box.path, events);
+    assert.equal(event.id, capture.id);
+    assert.equal(event.kind, 'externalLearningMoment');
+    assert.equal(event.surface, 'externalTutor');
+    assert.equal(event.ref, note.id);
+    assert.equal(event.text, capture.learnerQuote);
+    assert.equal(event.context.tutorSaid, capture.tutorFeedback);
+    assert.equal(notices.length, 1);
+    assert.equal(notices[0].notice?.text, capture.learnerQuote);
+    assert.equal(notices[0].notice?.tutorSaid, capture.tutorFeedback);
+
+    // The demo notices “get distracted” in the learner quote. “Fresh air” in
+    // the external tutor’s feedback would produce another need if misattributed.
+    assert.deepEqual(read(box.path, targets).map(t => [t.form, t.origin]), [['分心', 'noticed']]);
+    assert.deepEqual(read(box.path, judgments).map(j => j.eventId), [capture.id]);
+    assert.equal(journal.priority()[0]?.target.form, '分心');
+
+    journal.close();
+    journal = openJournal(box.path, backend);
+    const replay = await journal.act(capture);
+    assert.deepEqual(replay.saved, after.saved);
+    assert.equal(read(box.path, events).length, 1);
+    await assert.rejects(journal.act({ ...capture, title: 'A different request' }), /already identifies a different request/);
+
+    // A later encounter of the same difficulty retains its own words and feedback.
+    await journal.act({ ...capture, id: randomUUID(), learnerQuote: '开会的时候我也会 get distracted。' });
+    await settle(journal);
+    assert.equal(journal.get().saved.length, 2);
+    assert.equal(read(box.path, events).length, 2);
+    assert.equal(notices.length, 2);
+  } finally {
+    journal.close();
+    box.done();
+  }
+});
+
 test('converted history becomes events without times, and the model never reads it', async () => {
   const box = sandbox();
   const seed = new DatabaseSync(box.path);

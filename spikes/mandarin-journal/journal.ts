@@ -9,6 +9,7 @@ import { extractArticle, ImportError } from './article.ts';
 import { judgeImport } from './import-judge.ts';
 import { articleUrl, importArticle } from './import-reading.ts';
 import { importRenderedReading, type ExtensionImport } from './extension-import.ts';
+import { learningMomentFields } from './external-learning-moment.ts';
 import {
   initialReading,
   documentsFor,
@@ -92,6 +93,7 @@ const emptyBoard = (): Board => ({ archivedGroups: [], deletedGroups: [], delete
 
 export const actionSchema = z.discriminatedUnion('type', [
   addWordAction, clarifyWordAction, retryWordAction,
+  z.object({ id, type: z.literal('externalLearningMoment'), ...learningMomentFields }),
   z.object({
     id, type: z.literal('capture'), text: z.string().trim().min(1).max(2048),
     context: z.string().trim().max(2000).optional(),
@@ -581,9 +583,14 @@ function context(
 }
 function keep(s: State, kind: 'Word' | 'Note', title: string, detail: string, src: string, reference?: Reference) {
   const previous = s.saved.find(item => item.kind === kind && item.title === title && item.detail === detail && item.source === src);
-  if (previous) return showSaved(s.board, [previous.id]);
-  s.saved.push({ id: randomUUID(), savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
+  if (previous) {
+    showSaved(s.board, [previous.id]);
+    return previous.id;
+  }
+  const pieceId = randomUUID();
+  s.saved.push({ id: pieceId, savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
   logActivity(s, 'Saved ' + kind.toLowerCase() + ' · ' + title, reference?.label ?? src, reference);
+  return pieceId;
 }
 /** A stash records a deliberate save on the event that asked the tutor to keep it. */
 async function applyAction(
@@ -832,6 +839,9 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
     : undefined;
   let source: { label: string; quote?: string; context?: string; saved?: Item };
   switch (event.kind) {
+    case 'externalLearningMoment':
+      source = { label: 'External tutor', quote: excerpt, context: tutorSaid };
+      break;
     case 'chat':
     case 'reflect': {
       const lines = event.text.split('\n');
@@ -2238,6 +2248,15 @@ async function mutate(
     throw new JournalConflict('Your submitted answer is waiting for tutor feedback.');
   // Older tabs can still retry a whole-reading save, including one with a receipt.
   if (a.type === 'saveReading') return;
+  if (a.type === 'externalLearningMoment') {
+    const detail = '“' + a.learnerQuote + '”\n\n' + a.tutorFeedback;
+    const pieceId = keep(s, 'Note', a.title, detail, 'External tutor');
+    outbox.events.push({
+      id: a.id, at: now, kind: 'externalLearningMoment', surface: 'externalTutor', ref: pieceId,
+      text: a.learnerQuote, context: { tutorSaid: a.tutorFeedback },
+    });
+    return;
+  }
   if (a.type === 'readingPosition') {
     applyReadingPosition(s.reading, a.documentId, a.paragraphId, now, a.setBookmark);
     return;
@@ -2835,7 +2854,7 @@ function prioritiesFrom(db: DatabaseSync, now: Date, zone: string, admission: Re
     // meaning of a quiet piece cannot put it back in recall via this route.
     const event = byId.get(signal.eventId)!;
     return !(quiet.has(signal.form) && signal.role === 'needed' &&
-      (event.kind === 'ask' || event.kind === 'annotation') &&
+      (event.kind === 'ask' || event.kind === 'annotation' || event.kind === 'externalLearningMoment') &&
       (event.text.includes(signal.form) || String(event.context.respondingTo ?? '').includes(signal.form)));
   });
   const contrasts = contrastsFrom(signals, zone, [...byId.values()]);
@@ -3291,7 +3310,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         const forms = recordTargets(db).map((t) => t.form);
         const c = event.context as { respondingTo?: string; tutorSaid?: string; kind?: string; prompt?: string; reference?: string; explanation?: string };
         const request: NoticeRequest = {
-          kind: event.kind as NoticeRequest['kind'],
+          // A takeaway from an outside tutor has the same evidence as a reflected
+          // exchange: the learner’s own words and the teaching they already saw.
+          kind: event.kind === 'externalLearningMoment' ? 'reflect' : event.kind as NoticeRequest['kind'],
           text: event.text,
           respondingTo: c.respondingTo,
           tutorSaid: c.tutorSaid || undefined,
