@@ -241,7 +241,16 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   min-height: 2.75rem;
   color: var(--quiet);
 }
-.exercise.answer-submitted > .practice-skip-actions { display: none; }
+.practice-removal-choices summary {
+  padding-block: .7rem;
+  color: var(--quiet);
+  font-size: .92rem;
+  text-decoration: underline;
+  text-underline-offset: .22em;
+  cursor: pointer;
+}
+.practice-paper:has(.answer-submitted) > .practice-skip-actions { display: none; }
+#undo-removal { min-height: 2.75rem; }
 .practice-next {
   margin-inline-start: auto;
   max-inline-size: 100%;

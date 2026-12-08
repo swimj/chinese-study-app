@@ -4,9 +4,10 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { EXPLICIT_SOURCE, legacyAdmissionEvent, legacySaves, type AdmissionRequest } from './admission.ts';
+import { activeWithdrawals, EXPLICIT_SOURCE, legacyAdmissionEvent, legacySaves, type AdmissionBody, type AdmissionRequest } from './admission.ts';
 import { rejudgeAdmissions } from './admission-rerun.ts';
 import { lookupReviews, retiredAdmissionForms } from './lookup-admission.ts';
+import { priorityReport } from './priority-report.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { admittedOf, engine, openJournal } from './journal.ts';
 import {
@@ -86,7 +87,7 @@ function state(path: string) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const admitted = admittedOf(db), judgmentList = judgments(db), targetList = targets(db);
-    const retired = retiredAdmissionForms(judgmentList, legacySaves(db, targetList), lookupReviews(db), admitted);
+    const retired = retiredAdmissionForms(judgmentList, legacySaves(db, targetList), lookupReviews(db), admitted, activeWithdrawals(events(db)));
     return { admitted, retired, events: events(db), judgments: judgmentList, targets: targetList };
   } finally {
     db.close();
@@ -342,4 +343,51 @@ test('flagging a lookup during review invalidates the plan before either kind of
   assert.deepEqual(state(path), before);
   const db = new DatabaseSync(path, { readOnly: true });
   try { assert.deepEqual(lookupReviews(db), []); } finally { db.close(); }
+});
+
+test('a learner withdrawal overrides intake and lookup grants through a rejudge and reports their history', async t => {
+  const { path, cleanup } = sample();
+  t.after(cleanup);
+  const form = '回锅肉', component = '锅';
+  const db = new DatabaseSync(path);
+  t.after(() => db.close());
+  const backend: typeof engine = {
+    ...engine, mode: 'demo',
+    tutor: async ({ admission }) => ({ admission: { decisions: admission!.forms.map(({ form }) => ({
+      form, admit: true, reason: 'Worth practising.',
+    })) } }),
+  };
+  for (const doc of ['menu', 'story']) {
+    lookup(path, form, '我喜欢回锅肉。', doc);
+    lookup(path, component, '锅里有什么？', doc);
+  }
+  for (const text of [form, '先试试'])
+    appendEvent(db, { id: 'withdraw-' + text, at: late, kind: 'admissionWithdrawn', surface: 'practice',
+      text: '', targets: [text], context: { cardId: 'lesson', attemptId: null } });
+  // One encounter named two words. Reviewing the sibling still produces an
+  // affirmative model judgment for the removed spelling.
+  addJudgment(db, { id: 'multi', eventId: 'dish', at: late, source: EXPLICIT_SOURCE,
+    body: { explicit: true, decisions: [form, component].map(form => ({ form, admit: true, reason: 'Original save.' })) } });
+  const before = state(path);
+  assert.deepEqual(before.retired, new Set([form, '先试试']), 'also retires a starter with no prior admission');
+  const result = await rejudgeAdmissions(path, { backend, apply: true });
+  assert.deepEqual(result.learnerRemoved, [form, '先试试'].sort());
+  assert.equal(result.gained.some(row => row.form === form), false);
+  assert.deepEqual(result.lookupDecisions.map(d => d.form), [component]);
+  assert.equal(state(path).admitted.has(form), false);
+  assert.equal(state(path).admitted.has(component), true);
+  assert.deepEqual(events(db).slice(0, before.events.length), before.events);
+  assert.deepEqual(judgments(db).slice(0, before.judgments.length), before.judgments);
+  assert.ok(judgments(db).slice(before.judgments.length).some(j => j.eventId === 'dish' &&
+    (j.body as AdmissionBody).decisions.some(d => d.admit && d.form === form)));
+
+  const report = priorityReport(path);
+  assert.match(report.text, /回锅肉 · removed in practice · 1 answer\n    Answer · "红烧肉" · incorrect/);
+  assert.match(report.text, /demo\/admit-v3 · admit · Worth practising/);
+  assert.equal(report.retired.find(r => r.form === form)?.reason, 'removed in practice');
+
+  appendEvent(db, { id: 'undo-dish', at: late, kind: 'admissionWithdrawalUndone', ref: 'withdraw-' + form,
+    surface: 'practice', text: '', targets: [form] });
+  assert.ok(state(path).admitted.has(form));
+  assert.deepEqual(state(path).retired, new Set(['先试试']));
 });

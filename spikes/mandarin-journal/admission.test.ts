@@ -8,7 +8,7 @@ import test from 'node:test';
 import { admitted, type AdmissionBody } from './admission.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
-import { judgments, type JudgmentRecord } from './record.ts';
+import { appendEvent, events, judgments, type JudgmentRecord } from './record.ts';
 import type { TurnContext } from './tutor.ts';
 
 const demo = {
@@ -274,4 +274,102 @@ test('a new judgment can read a selection and a separately noticed reach in the 
     .flatMap(j => (j.body as AdmissionBody).request!.forms);
   assert.equal(forms.find(w => w.form === '报刊亭')?.encounters?.selectedInReading, true);
   assert.match(forms.find(w => w.form === '分心')?.encounters?.productionNeed ?? '', /get distracted/i);
+});
+
+test('asking again preserves a withdrawal; a fresh explicit save reopens the exact form with a ledger event', async t => {
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  t.after(() => { j.close(); db.close(); box.done(); });
+  const form = '值得';
+  await j.act(capture(form));
+  await settle(j);
+  const id = randomUUID(), at = new Date().toISOString();
+  appendEvent(db, { id, at, kind: 'admissionWithdrawn', surface: 'practice', text: '', targets: [form] });
+  db.prepare('INSERT INTO receipts VALUES (?,?)').run(id, 'fixture withdrawal');
+  await j.act(capture(form));
+  await settle(j);
+  assert.deepEqual(teachable(j), []);
+  assert.doesNotMatch(lastReply(j), /into practice/);
+  const save = capture('save ' + form);
+  await j.act(save);
+  await settle(j);
+  assert.deepEqual(teachable(j), [form]);
+  assert.match(lastReply(j), /I’ll also bring 值得 into practice/);
+  const restored = events(db).filter(e => e.kind === 'admissionWithdrawalUndone');
+  assert.equal(restored.length, 1);
+  assert.equal(restored[0].ref, id);
+  assert.equal(restored[0].context.requestId, save.id);
+});
+
+test('a withdrawn form stays out when a previous explicit save finishes preparation late', async t => {
+  const box = sandbox();
+  let release!: () => void, start!: () => void;
+  const wait = new Promise<void>(resolve => { release = resolve; });
+  const started = new Promise<void>(resolve => { start = resolve; });
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.trigger === 'admit') { start(); await wait; }
+    return demoTutor(ctx);
+  } });
+  const db = new DatabaseSync(box.path);
+  t.after(() => { j.close(); db.close(); box.done(); });
+  const form = '值得';
+  await j.act({ id: randomUUID(), type: 'addWord', text: form });
+  await started;
+  try {
+    const id = randomUUID(), at = new Date().toISOString();
+    appendEvent(db, { id, at, kind: 'admissionWithdrawn', surface: 'practice', text: '', targets: [form] });
+    db.prepare('INSERT INTO receipts VALUES (?,?)').run(id, 'fixture withdrawal');
+  } finally { release(); }
+  await settle(j);
+  assert.deepEqual(teachable(j), []);
+  assert.doesNotMatch(lastReply(j), /into practice/);
+  assert.ok(!events(db).some(e => e.kind === 'admissionWithdrawalUndone'));
+});
+
+test('retrying an earlier failed save cannot reverse a later withdrawal', async t => {
+  const box = sandbox();
+  let failed = false;
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (!failed && ctx.trigger === 'wordIntake') {
+      failed = true;
+      throw new Error('Fixture word preparation failure');
+    }
+    return demoTutor(ctx);
+  } });
+  const db = new DatabaseSync(box.path);
+  t.after(() => { j.close(); db.close(); box.done(); });
+  const form = '值得', intakeId = randomUUID();
+  await j.act({ type: 'addWord', id: intakeId, text: form });
+  await settle(j);
+  assert.equal(j.get().wordIntakes[0].status, 'failed');
+  const id = randomUUID();
+  appendEvent(db, { id, at: new Date().toISOString(), kind: 'admissionWithdrawn', surface: 'practice', text: '', targets: [form] });
+  db.prepare('INSERT INTO receipts VALUES (?,?)').run(id, 'fixture withdrawal');
+
+  await j.act({ type: 'retryWord', id: randomUUID(), intakeId });
+  await settle(j);
+  assert.equal(j.get().wordIntakes[0].status, 'ready');
+  assert.ok(judgments(db).some(j => (j.body as AdmissionBody).decisions?.some(d => d.form === form && d.admit)));
+  assert.deepEqual(teachable(j), []);
+  assert.ok(!events(db).some(e => e.kind === 'admissionWithdrawalUndone'));
+});
+
+test('a clarification explicitly saving a word after withdrawal reopens it', async t => {
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  t.after(() => { j.close(); db.close(); box.done(); });
+  const ask = capture('蜘');
+  await j.act(ask);
+  await settle(j);
+  const id = randomUUID(), form = '蜘蛛';
+  appendEvent(db, { id, at: new Date().toISOString(), kind: 'admissionWithdrawn', surface: 'practice', text: '', targets: [form] });
+  db.prepare('INSERT INTO receipts VALUES (?,?)').run(id, 'fixture withdrawal');
+  const saveId = randomUUID();
+  await j.act({ type: 'clarifyWord', id: saveId, intakeId: ask.id, reply: '蜘蛛, and save it' });
+  await settle(j);
+  assert.deepEqual(teachable(j), [form]);
+  const undo = events(db).find(e => e.kind === 'admissionWithdrawalUndone');
+  assert.equal(undo?.context.requestId, saveId);
 });

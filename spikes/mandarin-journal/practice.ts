@@ -1,5 +1,7 @@
 import { demoCapture, requestsCaptureNote } from './situations/capture.ts';
-import type { RecordedEvent } from './record.ts';
+import type { NoticedCorrection, RecordedEvent } from './record.ts';
+import { choiceForms } from './contrast.ts';
+import { correctionForms } from './noticed-lessons.ts';
 import { demoIntake, demoStashGlosses, isDemoWord } from './word-intake-demo.ts';
 import { demoWordVariant } from './demo-word-variant.ts';
 import { demoCorrectionLesson } from './situations/correction-lesson.ts';
@@ -101,10 +103,20 @@ export function practiceHistoryByForm(events: RecordedEvent[]) {
   for (const event of events) {
     if (event.kind !== 'answer' && event.kind !== 'lesson' && event.kind !== 'refresh' && event.kind !== 'reminder') continue;
     const forms = new Set(event.targets);
+    if (event.kind === 'lesson' && event.context.correction)
+      for (const form of correctionForms(event.context.correction as NoticedCorrection)) forms.add(form);
     if (event.kind === 'reminder' && typeof event.context.form === 'string') forms.add(event.context.form);
     if (event.kind === 'answer' && (event.context.kind === 'choice' || event.context.kind === 'recall')) {
-      if (typeof event.context.reference === 'string') forms.add(event.context.reference);
-      const starter = catalogue.find(card => card.expression && card.prompt === event.context.prompt);
+      const starter = catalogue.find(card => card.kind === 'choice' &&
+        (card.id === event.ref || card.prompt === event.context.prompt));
+      if (typeof event.context.reference === 'string') {
+        const reference = event.context.reference;
+        forms.add(reference);
+        const choices = event.context.choices ?? starter?.choices;
+        if (event.context.kind === 'choice' && Array.isArray(choices) &&
+            choiceForms(event.targets[0] ?? reference, reference, choices).length)
+          for (const option of choices) forms.add(option.trim());
+      }
       if (starter?.expression) forms.add(starter.expression);
     }
     for (const form of forms) {

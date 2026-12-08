@@ -7,8 +7,8 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { EXPLICIT_SOURCE } from './admission.ts';
 import { rejudgeAdmissions } from './admission-rerun.ts';
-import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { openJournal, removablePracticeForms } from './journal.ts';
+import { catalogue, demoFriend, demoTutor, practiceHistoryByForm } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, events, judgments, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
@@ -140,6 +140,114 @@ for (const source of ['lesson', 'refresh', 'callback'] as const) {
   });
 }
 
+test('removal uses the expressions being studied, including the members of a comparison or correction lesson', () => {
+  assert.deepEqual(removablePracticeForms(catalogue[0]), ['修理', '修复'], 'both forms in displayed order');
+  assert.deepEqual(removablePracticeForms({ ...catalogue[1], expression: undefined }), ['透透气'], 'old gloss choice');
+  assert.deepEqual(removablePracticeForms(catalogue[2]), ['散场'], 'Chinese caption choices are examples');
+  assert.deepEqual(removablePracticeForms(catalogue[3]), [], 'open writing has a sample reply');
+  const recall = { ...catalogue[0], kind: 'recall' as const, choices: [], answer: ' 修复 ', accepted: ['恢复'] };
+  assert.deepEqual(removablePracticeForms(recall), ['修复'], 'a synonym accepted in this cue is still its own target');
+  assert.deepEqual(removablePracticeForms({ ...recall, targets: ['修复', '修理'] }), ['修复', '修理']);
+  const correction = { form: '把…看得太绝对', relatedForms: ['看待'], eventId: 'e', line: '', flawedForm: '', note: '' };
+  assert.deepEqual(removablePracticeForms({ ...recall, kind: 'lesson', correction }), [correction.form, '看待']);
+});
+
+test('retiring a competitor drops a queued choice, its retry and missed replay, while its partner can practise alone', async t => {
+  const { db, journal, start, settle, earlierGrant, rejudge } = fixture(t);
+  const choice = await start();
+  assert.equal(choice?.id, 'restore-data');
+  await journal.act({ id: randomUUID(), type: 'reveal', cardId: choice!.id });
+  await settle();
+  assert.ok(journal.get().practice.canReviewMisses);
+  const history = practiceHistoryByForm(events(db));
+  assert.equal(history.get('修理')?.length, 1, 'the choice is part of both expressions’ history');
+  const legacy = events(db).filter(e => e.kind === 'answer').map(e => ({ ...e, context: { ...e.context, choices: undefined } }));
+  assert.equal(practiceHistoryByForm(legacy).get('修理')?.length, 1, 'older starter answers kept the known card identity');
+  earlierGrant('修理');
+  await rejudge();
+  const next = await journal.act({ id: randomUUID(), type: 'next', cardId: choice!.id });
+  assert.equal(next.practice.card?.id, 'step-out');
+  assert.deepEqual(next.practice.skipItems, [], 'the contrast retry no longer opens work');
+  assert.equal(await start('Past mistakes'), null);
+  const recall = { ...choice, kind: 'recall', id: 'independent', targets: ['修复'], answer: '修复', choices: [] };
+  db.prepare("UPDATE journal SET body=json_set(body, '$.pending', json(?)), revision=revision+1 WHERE id=1")
+    .run(JSON.stringify([catalogue[0], recall]));
+  assert.equal((await start())?.id, recall.id);
+  assert.equal(journal.get().attempts.length, 1, 'only the original reveal was recorded');
+});
+
+for (const timing of ['before feedback', 'after feedback'] as const) {
+  test(`retiring the competing answer ${timing} leaves the ordinary recall eligible and drops the tailored contrast`, async t => {
+    const target = '修复';
+    const competitor = '修理';
+    const cue = 'Restore the damaged data.';
+    const contrast = 'The deleted file still has a backup: 小张帮我____了文件。 (“restored”)';
+    const { db, journal, earlierGrant, rejudge, settle, start } = fixture(t, ctx => {
+      if (ctx.trigger === 'miss') return {
+        reply: '修复 can restore damaged data.',
+        retry: { choice: 'contrast', reason: 'Distinguish restoration from fixing a machine.' },
+        callback: { form: target, reason: 'Words for restoring files.', recall: {
+          prompt: contrast, accepted: [], explanation: '修复 restores the file.',
+        } },
+      };
+      if (ctx.trigger === 'wordVariant' || ctx.trigger === 'practice') return { action: null };
+    });
+    const original = { id: 'original', kind: 'recall', prompt: cue, answer: target, targets: [target],
+      choices: [], source: '', explanation: 'Restoring data.' };
+    const open = { id: 'open', kind: 'open', prompt: 'Tell a friend what you do for work.', answer: competitor,
+      choices: [], source: '', explanation: '' };
+    db.prepare("UPDATE journal SET body=json_set(body, '$.pending', json(?)), revision=revision+1 WHERE id=1")
+      .run(JSON.stringify([original, open]));
+    assert.equal((await start())?.id, original.id);
+    earlierGrant(competitor);
+    if (timing === 'before feedback') await rejudge();
+    await journal.act({ type: 'answer', id: 'miss', cardId: original.id, answer: competitor });
+    await settle();
+    const callbacks = events(db).filter(e => e.kind === 'callback' && e.ref === 'miss');
+    if (timing === 'before feedback') {
+      assert.deepEqual(callbacks, [], 'a new contrast cannot replace the ordinary retry');
+      assert.ok(judgments(db).some(j => j.eventId === 'miss' && (j.body as { effectiveChoice?: string }).effectiveChoice === 'keep'));
+    } else {
+      assert.equal(callbacks[0]?.context.prompt, contrast);
+      await rejudge();
+      journal.get(); // Present the retired set to the saved session.
+      const row = db.prepare("SELECT body -> '$.practice' practice FROM journal").get()!;
+      const p: { cards: { prompt: string; followUp?: { prompt: string } }[]; wordLapses: { variants: { prompt: string }[] }[] } =
+        JSON.parse(String(row.practice));
+      assert.ok(!p.cards.some(card => card.prompt === contrast || card.followUp?.prompt === contrast));
+      assert.ok(!p.wordLapses.some(lapse => lapse.variants.some(v => v.prompt === contrast)));
+    }
+    const next = await journal.act({ type: 'next', id: 'next', cardId: original.id });
+    assert.equal(next.practice.card?.id, open.id, 'open writing survives even with the retired word as its sample reply');
+    assert.equal((await start('Past mistakes'))?.prompt, cue, 'the original recall remains available');
+  });
+}
+
+test('retiring a related form releases a correction group after its lesson and before its prepared recall', async t => {
+  const { db, journal, earlierGrant, rejudge } = fixture(t);
+  const at = new Date().toISOString();
+  const primary = '把…看得太绝对';
+  const member = '看待';
+  const correction = { form: primary, relatedForms: [member], eventId: 'original', line: '看待得那么绝对',
+    flawedForm: '看待得那么绝对', note: '' };
+  const recall = { id: 'group-recall', prompt: 'A nuanced view.', answer: '把这件事看得太绝对', accepted: [], explanation: '' };
+  appendEvent(db, { id: 'lesson', kind: 'lesson', at, surface: 'practice', ref: 'lesson-card', text: '',
+    targets: [primary], context: { correction, recall } });
+  for (const id of ['one', 'two'])
+    appendEvent(db, { id, kind: 'answer', at, surface: 'practice', ref: id, text: '', context: { kind: 'open' } });
+  const group = { ...recall, correction, kind: 'recall', targets: [primary], followUpTo: 'lesson-card', choices: [], source: '' };
+  const solo = { ...recall, id: 'solo', kind: 'recall', targets: [primary], choices: [], source: '' };
+  const session = { ...newSession(new Date()), stopped: 'exhausted' };
+  db.prepare("UPDATE journal SET body=json_set(body, '$.practice', json(?)), revision=revision+1 WHERE id=1")
+    .run(JSON.stringify({ started: true, mode: 'Daily mix', cards: [group, solo], index: 0, result: null, session }));
+  assert.equal(journal.get().practice.card?.id, group.id);
+  earlierGrant(member);
+  await rejudge();
+  assert.equal(journal.get().practice.card?.id, solo.id,
+    'the queued group recall and its ledger reservation are both gone, and the partner is eligible');
+  assert.deepEqual(practiceHistoryByForm(events(db)).get(member)?.map(e => e.id), ['lesson']);
+});
+
 test('retirement excludes catalogue cards even when the starter asks for an English gloss', async t => {
   const { start, rejudge, earlierGrant, settle } = fixture(t);
   for (const form of ['修复', '透透气']) earlierGrant(form);
@@ -147,6 +255,83 @@ test('retirement excludes catalogue cards even when the starter asks for an Engl
   await rejudge();
   const card = await start();
   assert.equal(card?.id, 'san-chang', 'first eligible starter follows the two retired entries');
+});
+
+test('removing one starter choice skips it without grading and Undo expires after the next card', async t => {
+  const { journal, db, start } = fixture(t);
+  const card = await start();
+  assert.equal(card?.id, 'restore-data');
+  assert.deepEqual(journal.get().practice.removalForms, ['修理', '修复']);
+  const remove = { id: randomUUID(), type: 'withdrawAdmission' as const, cardId: card.id, form: '修理' };
+  await assert.rejects(journal.act({ ...remove, form: '理' }), /current card/);
+  await assert.rejects(journal.act({ ...remove, form: undefined }), /current card/);
+  const next = await journal.act(remove);
+  assert.equal(next.practice.card?.id, 'step-out');
+  assert.equal(next.practice.session?.finished, 0);
+  assert.deepEqual(next.attempts, []);
+  const undo = { withdrawalId: remove.id, form: '修理' };
+  assert.deepEqual((await journal.act(remove)).practice.undoRemoval, undo, 'receipt replay keeps a single removal');
+  const [withdrawn] = events(db);
+  assert.equal(withdrawn.kind, 'admissionWithdrawn');
+  assert.equal(withdrawn.context.cardId, card.id);
+  assert.equal(withdrawn.context.attemptId, null);
+  assert.deepEqual(withdrawn.targets, ['修理']);
+  assert.ok(withdrawn.at);
+  const result = await journal.act({ id: randomUUID(), type: 'answer', cardId: 'step-out', answer: 'Step out for some air.' });
+  assert.deepEqual(result.practice.undoRemoval, undo, 'answering is still on the next card');
+  const later = await journal.act({ id: randomUUID(), type: 'next', cardId: 'step-out' });
+  assert.equal(later.practice.undoRemoval, null);
+  await assert.rejects(journal.act({ id: randomUUID(), type: 'undoAdmissionWithdrawal', withdrawalId: remove.id }), /no longer/);
+  await start('Past mistakes');
+  assert.notEqual((await start())?.id, card.id, 'a fresh deck omits the comparison including its removed choice');
+});
+
+test('removal from feedback cancels the lapse and Undo restores the original lesson and miss', async t => {
+  const { journal, db, start, settle, rejudge } = fixture(t);
+  const form = '散场';
+  await journal.act({ id: randomUUID(), type: 'addWord', text: form });
+  await settle();
+  const lesson = await start();
+  assert.ok(lesson?.kind === 'lesson' && lesson.prompt === form);
+  await journal.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
+  await start('Past mistakes');
+  const recall = await start();
+  assert.ok(recall?.kind === 'recall');
+  assert.deepEqual(journal.get().practice.removalForms, [null], 'the control withholds the recall answer');
+  const attemptId = randomUUID();
+  await journal.act({ id: attemptId, type: 'reveal', cardId: recall.id });
+  await settle();
+  const due = new Date(Date.now() + 2 * 86400_000);
+  const history = journal.priority(due).find(row => row.target.form === form)?.life;
+  assert.equal(history?.recalls, 1);
+  const priorEvents = events(db);
+  const priorJudgments = judgments(db);
+  const remove = { id: randomUUID(), type: 'withdrawAdmission' as const, cardId: recall.id, form };
+  const next = await journal.act(remove);
+  assert.notEqual(next.practice.card?.id, recall.id);
+  assert.equal(next.practice.result, null);
+  assert.deepEqual(next.practice.skipItems, []);
+  assert.equal(next.practice.canReviewMisses, false);
+  assert.equal(next.attempts.length, 1);
+  assert.equal(events(db).at(-1)?.context.attemptId, attemptId);
+  const stored = db.prepare("SELECT body -> '$.practice.wordLapses' AS lapses FROM journal WHERE id=1").get();
+  assert.deepEqual(JSON.parse(String(stored?.lapses)), []);
+  await settle();
+  assert.deepEqual((await rejudge([form])).gained, []);
+  assert.ok(!journal.priority(due).some(row => row.target.form === form));
+  assert.deepEqual(events(db).slice(0, priorEvents.length), priorEvents);
+  assert.deepEqual(judgments(db).slice(0, priorJudgments.length), priorJudgments);
+  const undo = { id: randomUUID(), type: 'undoAdmissionWithdrawal' as const, withdrawalId: remove.id };
+  const restored = await journal.act(undo);
+  assert.equal(restored.practice.undoRemoval, null);
+  assert.equal(restored.practice.canReviewMisses, true);
+  assert.deepEqual(journal.priority(due).find(row => row.target.form === form)?.life, history);
+  await journal.act(undo);
+  const undos = events(db).filter(event => event.kind === 'admissionWithdrawalUndone');
+  assert.equal(undos.length, 1);
+  assert.equal(undos[0].ref, remove.id);
+  assert.deepEqual(undos[0].targets, [form]);
+  assert.equal((await start('Past mistakes'))?.prompt, recall.prompt, 'the original miss can be practised again');
 });
 
 test('a queued recall and a new feedback callback cannot serve the retired form', async t => {

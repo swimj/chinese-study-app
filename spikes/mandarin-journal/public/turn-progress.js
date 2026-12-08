@@ -70,9 +70,14 @@ export function createTurnProgress({ get, retryPending }) {
       case 'practice':
         show(practice, { label: 'Preparing practice…' }, pending);
         return;
+      case 'undoAdmissionWithdrawal':
+        show(practice, { label: 'Restoring to practice…' }, pending);
+        return;
+      case 'withdrawAdmission':
       case 'skipForToday':
         if (onCard) {
-          show(exercise || practice, { label: 'Skipping for today…' }, pending);
+          const label = action.type === 'withdrawAdmission' ? 'Removing from practice…' : 'Skipping for today…';
+          show(practice, { label }, pending);
           return;
         }
         break;

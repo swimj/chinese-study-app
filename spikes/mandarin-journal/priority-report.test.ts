@@ -112,3 +112,15 @@ test('a form that loses admission moves from the ranking to its recorded practic
   assert.deepEqual(again.ranked, admitted.ranked);
   assert.deepEqual(again.retired, []);
 });
+
+test('removed starter cards show their answer judgments without an intake or admission record', t => {
+  const { db, path } = reportFixture(t);
+  const form = '修复', at = '2026-12-05T12:00:00.000Z';
+  appendEvent(db, { id: 'answer', at, kind: 'answer', surface: 'practice', ref: 'restore-data',
+    text: '恢复', targets: [form], context: { kind: 'recall', correct: false, reference: form } });
+  addJudgment(db, { id: 'grade', at, eventId: 'answer', source: 'rule:recall-v1', body: { correct: false, targets: [form] } });
+  appendEvent(db, { id: 'remove', at, kind: 'admissionWithdrawn', surface: 'practice', text: '', targets: [form] });
+  const report = priorityReport(path);
+  assert.deepEqual(report.retired[0]?.answers?.[0].judgments.map(j => j.id), ['grade']);
+  assert.match(report.text, /修复 · removed in practice · 1 answer\n    Answer · "恢复" · incorrect\n      rule:recall-v1 · incorrect/);
+});

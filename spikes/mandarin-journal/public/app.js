@@ -1,6 +1,7 @@
 import { withIcon } from './icons.js';
 import { readChatStream } from './chat-stream.js';
 import { createTurnProgress } from './turn-progress.js';
+import { appendPracticeFormActions } from './practice-form-actions.js';
 import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, referenceForSource } from './reading.js';
@@ -637,7 +638,6 @@ function attemptContent(attempt, card, result, next, skipItems = []) {
     if (result.correct === true && skipItems.length)
       box.append(node('p', 'One more correct answer closes this word.', 'small'));
   }
-  appendPracticeSkips(box, card, skipItems);
   if (!attempt) {
     if (next) box.append(next);
     return box;
@@ -723,8 +723,6 @@ function schedulePracticePoll(waiting) {
       state.practice = updated.practice;
       state.attempts = updated.attempts;
       state.notice = updated.notice;
-      get('session-notice').textContent = state.notice || '';
-      get('session-notice').hidden = !state.notice;
       renderPractice();
     } catch {
       if (timer === practicePoll && location.hash === hash) schedulePracticePoll(waiting);
@@ -738,7 +736,12 @@ function currentPracticeDraft(card) {
   return card && draft?.id === card.id && (!draft.shownAt || draft.shownAt === card.shownAt) ? draft : {};
 }
 function renderPractice() {
-  const { mode, card, result, done, skipItems = [] } = state.practice;
+  const { mode, card, result, done, skipItems = [], removalForms = [], undoRemoval } = state.practice;
+  const notice = get('session-notice');
+  const message = [state.notice, undoRemoval && `Removed ${undoRemoval.form} from practice.`].filter(Boolean).join(' ');
+  if (get('session-message').textContent !== message) get('session-message').textContent = message;
+  notice.hidden = !message;
+  get('undo-removal').hidden = !undoRemoval;
   const target = route();
   const historical = target.page === 'practice' && target.kind === 'attempt';
   const record = get('attempt-detail');
@@ -757,7 +760,7 @@ function renderPractice() {
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
   const content = historical ? [target.id, attempt]
-    : [mode, card, result, done, attempt, pendingRecall, skipItems, currentPracticeDraft(card).pausedAnswer,
+    : [mode, card, result, done, attempt, pendingRecall, skipItems, removalForms, currentPracticeDraft(card).pausedAnswer,
       session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
@@ -796,6 +799,13 @@ function renderPractice() {
     settleFocus(renderSessionEnd(body, mode, done, session));
     return;
   }
+  renderPracticeCard(body, card, result, attempt, session, skipItems, hadFocus, settleFocus);
+  if (!pendingRecall) appendPracticeFormActions(body, {
+    card, skipItems: result ? skipItems : skipItems.slice(0, 1), removalForms, answered: !!result,
+  }, submit);
+}
+
+function renderPracticeCard(body, card, result, attempt, session, skipItems, hadFocus, settleFocus) {
   if (card.kind === 'lesson') {
     renderLesson(body, card, hadFocus);
     return;
@@ -830,7 +840,7 @@ function renderPractice() {
     onDone() {
       ui.teaching = { id: card.id, shown: beats.length, done: true };
       persist();
-      body.append(exercise);
+      teaching.element.after(exercise);
       const first = exercise.querySelector('.options button, textarea, input');
       first?.focus({ preventScroll: true });
       exercise.scrollIntoView({ block: 'nearest' });
@@ -901,20 +911,9 @@ function renderRefresh(card, continueLabel) {
   body.append(details, actions);
   return body;
 }
-function appendPracticeSkips(container, card, items) {
-  if (!items.length) return;
-  const actions = node('div', undefined, 'practice-skip-actions');
-  for (const { form, attemptId } of items) {
-    const skip = button('Skip for today', () => submit({ type: 'skipForToday', cardId: card.id, attemptId, form }), 'text-button', true);
-    if (items.length > 1) {
-      const expression = node('span', form);
-      expression.lang = 'zh';
-      skip.replaceChildren('Skip ', expression, ' for today');
-    }
-    actions.append(skip);
-  }
-  container.append(actions);
-}
+get('undo-removal').onclick = () => submit({
+  type: 'undoAdmissionWithdrawal', withdrawalId: state.practice.undoRemoval.withdrawalId,
+});
 function renderExercise(card, result, attempt, continueLabel, skipItems) {
   const body = node('div', undefined, 'exercise');
   const reminder = card.kind === 'reminder';
@@ -1010,8 +1009,6 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
     form.onsubmit = (e) => { e.preventDefault(); answer(field.value); };
     body.append(form);
   }
-  // An unanswered retry has one target, which belongs in the request only.
-  appendPracticeSkips(body, card, skipItems.slice(0, 1));
   return body;
 }
 function renderSaved() {
@@ -1046,8 +1043,6 @@ function renderPictures() {
 function renderState() {
   get('demo-footer').hidden = state.mode !== 'demo';
   renderPictures();
-  get('session-notice').textContent = state.notice || '';
-  get('session-notice').hidden = !state.notice;
   renderTutor();
   renderChat();
   renderPractice();
@@ -1282,6 +1277,7 @@ function hasCommittedTurn(action) {
   if (action.type === 'chat') return state.chat.some(m => m.id === action.id);
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
+  if (action.type === 'withdrawAdmission' && state.practice.undoRemoval?.withdrawalId === action.id) return true;
   if (action.type === 'answer' && state.practice.pendingRecall?.id === action.id) return true;
   if (action.type === 'answer' || action.type === 'reveal') return state.attempts.some(a => a.id === action.id);
   return false;
@@ -1350,12 +1346,17 @@ async function runAction(action) {
     if (action.type === 'answer' && recallPaused) {
       ui.practiceDraft = { id: action.cardId, shownAt: state.practice.card.shownAt, text: action.answer, pausedAnswer: action.answer };
     } else if (action.type === 'answer' || action.type === 'reveal' ||
-        (action.type === 'skipForToday' && ui.practiceDraft?.id === action.cardId)) {
+        (['skipForToday', 'withdrawAdmission'].includes(action.type) && ui.practiceDraft?.id === action.cardId)) {
       delete ui.practiceDraft;
     }
     delete ui.pending;
     persist();
     renderState();
+    if (page === 'practice' && !get('active-practice').hidden) {
+      if (action.type === 'withdrawAdmission') queueMicrotask(() => get('undo-removal').focus());
+      if (action.type === 'undoAdmissionWithdrawal')
+        queueMicrotask(() => focusTarget(get('practice-body').querySelector('.prompt, .teaching-next, h2, p')));
+    }
     if (follow) followConversation(action.type);
     if (currentImport()) reader.imported(documentId);
     if (action.type === 'readingPosition' && action.setBookmark && page === 'read' &&

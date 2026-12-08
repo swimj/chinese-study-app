@@ -2,7 +2,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { LookupEncounter } from './lookup-encounters.ts';
 import type { Notice } from './situations/notice.ts';
-import { meta, targets as recordTargets, type JudgmentRecord, type RecordedEvent, type Target } from './record.ts';
+import { meta, targets as recordTargets, type JudgmentRecord, type NewEvent, type RecordedEvent, type Target } from './record.ts';
 
 /** Historical unconditional saves, retained until the encounter is rejudged. */
 export const EXPLICIT_SOURCE = 'rule:admit-v1';
@@ -72,6 +72,21 @@ function latestCompleted(judgments: JudgmentRecord[], matches: (source: string) 
     if (!seen || seen.at <= j.at) latest.set(j.eventId, j);
   }
   return latest;
+}
+
+/** The learner's latest withdrawal of each exact spelling, in ledger order.
+ * Undo identifies the withdrawal it reverses, including when a later explicit save reopens practice. */
+export function activeWithdrawals(events: readonly (NewEvent | RecordedEvent)[]) {
+  const active = new Map<string, string>();
+  for (const e of events) {
+    if (e.kind !== 'admissionWithdrawn' && e.kind !== 'admissionWithdrawalUndone') continue;
+    const form = e.targets?.[0];
+    if (!form || e.targets?.length !== 1) throw new Error('A practice withdrawal requires one exact form');
+    if (e.kind === 'admissionWithdrawn') active.set(form, e.id);
+    else if (!e.ref) throw new Error('Undo requires the original withdrawal');
+    else if (e.ref === active.get(form)) active.delete(form);
+  }
+  return active;
 }
 
 /** Which forms were assessed in each encounter, including unsuccessful attempts.

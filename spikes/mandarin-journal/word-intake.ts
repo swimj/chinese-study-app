@@ -52,6 +52,8 @@ export type WordIntake = {
   status: 'pending' | 'ready' | 'clarify' | 'failed';
   intent?: IntakeIntent;
   history: Exchange[];
+  /** The earliest reply that could have explicitly asked to save the clarified form. */
+  firstClarificationId?: string;
   question?: string;
   suggestions?: string[];
   savedIds?: string[];
@@ -103,6 +105,7 @@ export function resumeWord(
   if (action.type === 'clarifyWord') {
     if (item.status !== 'clarify' || !item.question)
       throw new JournalConflict('This word no longer needs a reply.');
+    if (!item.history.length) item.firstClarificationId = action.id;
     item.history.push({ question: item.question, suggestions: item.suggestions ?? [], reply: action.reply });
   } else if (item.status !== 'failed') {
     throw new JournalConflict('This word is no longer waiting for a retry.');

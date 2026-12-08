@@ -12,7 +12,7 @@ import { learningDay } from './day.ts';
  * taught and the graduation policy assigned then. flag: the learner marked the
  * exercise answered in event `ref` as bad, so it counts for nothing.
  */
-export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag' | 'skip';
+export type EventKind = 'chat' | 'ask' | 'annotation' | 'answer' | 'addWord' | 'capture' | 'reflect' | 'lesson' | 'refresh' | 'reminder' | 'callback' | 'flag' | 'skip' | 'admissionWithdrawn' | 'admissionWithdrawalUndone';
 /**
  * Events the judgment reads: language the tutor has already responded to. Chat
  * lines are read through their reflection, which carries the learner's lines
@@ -99,6 +99,8 @@ export function createRecordTables(db: DatabaseSync) {
       body_json TEXT NOT NULL
     );
     CREATE INDEX IF NOT EXISTS judgments_event ON judgments(event_id, source);
+    CREATE INDEX IF NOT EXISTS events_withdrawals ON events(seq)
+      WHERE kind IN ('admissionWithdrawn','admissionWithdrawalUndone');
     CREATE INDEX IF NOT EXISTS events_skip_at ON events(at) WHERE kind='skip';
     CREATE TABLE IF NOT EXISTS targets(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -174,8 +176,9 @@ export function recentRefreshSentences(db: DatabaseSync, form: string): string[]
     .all(form).map(row => String(row.sentence));
 }
 
-export function events(db: DatabaseSync): RecordedEvent[] {
-  return db.prepare('SELECT * FROM events ORDER BY seq').all().map(eventFrom);
+export function events(db: DatabaseSync, scope: 'all' | 'withdrawals' = 'all'): RecordedEvent[] {
+  const where = scope === 'withdrawals' ? "WHERE kind IN ('admissionWithdrawn','admissionWithdrawalUndone')" : '';
+  return db.prepare(`SELECT * FROM events ${where} ORDER BY seq`).all().map(eventFrom);
 }
 
 /**

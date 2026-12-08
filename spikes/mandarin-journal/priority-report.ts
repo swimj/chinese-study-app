@@ -4,13 +4,15 @@
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { reportPath } from './media-report.ts';
+import { isAdmission, type AdmissionBody } from './admission.ts';
+import { lookupReviews } from './lookup-admission.ts';
 import { CONTRAST_CORRECT_DAYS } from './contrast.ts';
 import { learningDay } from './day.ts';
 import { practicePriorities, storedZone, zoneOf } from './journal.ts';
 import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './lifecycle.ts';
 import { practiceHistoryByForm } from './practice.ts';
 import { signalsFrom, type Signal } from './priority.ts';
-import { events, hasRecord, judgments, meta, targets, type RecordedEvent } from './record.ts';
+import { events, hasRecord, judgments, meta, targets, type JudgmentRecord, type RecordedEvent } from './record.ts';
 import type { Notice } from './situations/notice.ts';
 
 /** One newly taught word in the graduation experiment, replayed under every policy. */
@@ -92,6 +94,12 @@ function recentReadChecks(events: RecordedEvent[], limit: number): ReadCheck[] {
   }).reverse().slice(0, limit);
 }
 
+function describeAnswerJudgment({ source, body }: JudgmentRecord) {
+  const { kind, correct, reason } = body as { kind?: unknown; correct?: unknown; reason?: unknown };
+  return [source, typeof kind === 'string' && kind, typeof correct === 'boolean' && (correct ? 'correct' : 'incorrect'),
+    typeof reason === 'string' && reason].filter(Boolean).join(' · ');
+}
+
 export function priorityReport(path: string, now = new Date(), limit = 25) {
   const db = new DatabaseSync(path, { readOnly: true });
   try {
@@ -121,25 +129,47 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
     for (const r of ranked.slice(0, limit))
       lines.push(`  ${r.score.toFixed(2).padStart(5)}  ${r.target.form}${r.target.gloss ? ' · ' + r.target.gloss.slice(0, 40) : ''}  [${r.target.origin}] ${r.purpose}${r.stage ? ' · ' + r.stage : ''}${r.contrast ? ' · contrast' : ''}\n         ${r.reasons.join(' · ')}`);
     const historyByForm = practiceHistoryByForm(allEvents);
+    const admissionHistory = priority.learnerWithdrawals.size ? [
+      ...allJudgments.filter(j => isAdmission(j.source)).map(j => ({ ...j, body: j.body as AdmissionBody })),
+      ...lookupReviews(db),
+    ].flatMap(({ at, source, body }) => body.decisions.map(d => ({ ...d, at, source }))) : [];
+    const byEvent = new Map<string, JudgmentRecord[]>();
+    if (priority.learnerWithdrawals.size) for (const judgment of allJudgments) {
+      if (isAdmission(judgment.source)) continue;
+      const rows = byEvent.get(judgment.eventId) ?? [];
+      rows.push(judgment);
+      byEvent.set(judgment.eventId, rows);
+    }
     const retired = [...priority.retired].sort().map(form => {
       const history = historyByForm.get(form) ?? [];
       const counts = new Map<string, number>();
       for (const event of history) counts.set(event.kind, (counts.get(event.kind) ?? 0) + 1);
-      const last = history.findLast(event => event.kind === 'answer');
-      const lastAnswer = last ? { eventId: last.id, at: last.at, submission: last.text,
-        correct: typeof last.context.correct === 'boolean' ? last.context.correct : null,
-        revealed: last.context.outcome === 'revealed' } : null;
-      return { form, counts: Object.fromEntries(counts), lastAnswer };
+      const answers = history.filter(e => e.kind === 'answer').map(e => ({
+        eventId: e.id, at: e.at, submission: e.text,
+        correct: typeof e.context.correct === 'boolean' ? e.context.correct : null,
+        revealed: e.context.outcome === 'revealed',
+      }));
+      return { form, counts: Object.fromEntries(counts), lastAnswer: answers.at(-1) ?? null,
+        ...(priority.learnerWithdrawals.has(form) && { reason: 'removed in practice',
+          answers: answers.map(answer => ({ ...answer, judgments: byEvent.get(answer.eventId) ?? [] })),
+          admissions: admissionHistory.filter(d => d.form === form) }) };
     });
-    lines.push('', 'Retired by rejudge');
-    if (!retired.length) lines.push('  None');
-    for (const { form, counts, lastAnswer } of retired) {
-      const history = Object.entries(counts).map(([kind, count]) => `${count} ${kind}${count === 1 ? '' : kind === 'refresh' ? 'es' : 's'}`);
-      lines.push(`  ${form} · ${history.join(' · ') || 'no recorded practice'}`);
-      if (lastAnswer) {
-        const answer = lastAnswer.revealed ? 'Show me' : JSON.stringify(lastAnswer.submission);
-        const grade = lastAnswer.correct === null ? '' : lastAnswer.correct ? ' · correct' : ' · incorrect';
-        lines.push(`    Latest answer · ${answer}${grade}`);
+    for (const learnerRemoved of [false, true]) {
+      lines.push('', learnerRemoved ? 'Removed by the learner' : 'Retired by rejudge');
+      const group = retired.filter(row => Boolean(row.reason) === learnerRemoved);
+      if (!group.length) lines.push('  None');
+      for (const { form, counts, lastAnswer, reason, answers, admissions } of group) {
+        const history = Object.entries(counts).map(([kind, count]) => `${count} ${kind}${count === 1 ? '' : kind === 'refresh' ? 'es' : 's'}`);
+        lines.push(`  ${form} · ${reason ? reason + ' · ' : ''}${history.join(' · ') || 'no recorded practice'}`);
+        for (const entry of answers ?? (lastAnswer ? [lastAnswer] : [])) {
+          const answer = entry.revealed ? 'Show me' : JSON.stringify(entry.submission);
+          const grade = entry.correct === null ? '' : entry.correct ? ' · correct' : ' · incorrect';
+          lines.push(`    ${answers ? 'Answer' : 'Latest answer'} · ${answer}${grade}`);
+          if (answers) for (const judgment of byEvent.get(entry.eventId) ?? [])
+            lines.push('      ' + describeAnswerJudgment(judgment));
+        }
+        for (const decision of admissions ?? [])
+          lines.push(`    ${decision.source} · ${decision.admit ? 'admit' : 'decline'} · ${decision.reason}`);
       }
     }
     lines.push('', 'Practised contrasts');

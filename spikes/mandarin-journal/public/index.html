@@ -158,7 +158,10 @@
                   <progress id="session-meter" aria-labelledby="session-time"></progress>
                 </div>
               </div>
-              <p id="session-notice" class="notice" role="status" hidden></p>
+              <p id="session-notice" class="notice" hidden>
+                <span id="session-message" role="status"></span>
+                <button id="undo-removal" type="button" class="text-button" aria-describedby="session-message" data-mutation hidden>Undo</button>
+              </p>
               <div id="practice-body" class="practice-paper"></div>
               <button type="button" id="practice-switch" class="text-button" data-mutation hidden></button>
             </div>

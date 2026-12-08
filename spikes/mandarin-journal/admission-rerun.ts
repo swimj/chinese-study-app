@@ -6,7 +6,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import {
-  admitted, admissionSource, EXPLICIT_SOURCE, isAdmission, legacyAdmissionEvent, legacySaves, withEncounterEvidence,
+  activeWithdrawals, admitted, admissionSource, EXPLICIT_SOURCE, isAdmission, legacyAdmissionEvent, legacySaves, withEncounterEvidence,
   type AdmissionBody, type AdmissionInput,
 } from './admission.ts';
 import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
@@ -221,9 +221,13 @@ export async function rejudgeAdmissions(path: string, {
   const snapshot = readSnapshot(database);
   const { eventList, judgmentList, legacyTargets, fingerprint, lookups, reviews } = snapshot;
   const source = admissionSource(backend.mode);
-  const before = admittedWithLookups(admitted(judgmentList, legacyTargets), lookupOutcomes(lookups, reviews));
+  const withdrawn = activeWithdrawals(eventList);
+  const before = admittedWithLookups(admitted(judgmentList, legacyTargets), lookupOutcomes(lookups, reviews), withdrawn);
   const plan: Planned[] = [];
   for (const candidate of candidates(snapshot)) {
+    // A multi-form encounter has one replacement judgment. Preserve its full
+    // evidence when reviewing a sibling; the withdrawal still overrides it.
+    if (candidate.input.forms.every(w => withdrawn.has(w.form))) continue;
     const request = withEncounterEvidence(candidate.input, eventList, judgmentList, candidate.excludeIds, lookups);
     const body = await judgeAdmission(request, backend);
     const previousAt = judgmentList.findLast((entry) => entry.eventId === candidate.eventId)?.at;
@@ -232,12 +236,12 @@ export async function rejudgeAdmissions(path: string, {
     plan.push({ candidate, judgment });
   }
   const lookupPlan: LookupReview[] = [];
-  for (const encounter of lookupCandidates(lookups, reviews, source, true)) {
+  for (const encounter of lookupCandidates(lookups.filter(e => !withdrawn.has(e.form)), reviews, source, true)) {
     const body = await judgeAdmission(lookupRequest(encounter, eventList, judgmentList), backend);
     lookupPlan.push({ encounter, source, body, at: new Date().toISOString() });
   }
   const afterEvents = admitted([...judgmentList, ...plan.map(({ judgment }) => judgment)], legacyTargets);
-  const after = admittedWithLookups(afterEvents, lookupOutcomes(lookups, [...reviews, ...lookupPlan]));
+  const after = admittedWithLookups(afterEvents, lookupOutcomes(lookups, [...reviews, ...lookupPlan]), withdrawn);
   const rejected = new Map<string, Set<string>>();
   const failures = [];
   const results = [
@@ -268,7 +272,7 @@ export async function rejudgeAdmissions(path: string, {
     ...(encounter.practiceCardCount && { practiceCardCount: encounter.practiceCardCount }),
   })));
   if (apply && results.length) appendPlan(database, fingerprint, plan, lookupPlan);
-  return { reviewed: results.length, written: apply ? results.length : 0, gained, removed, failures, lookupDecisions };
+  return { reviewed: results.length, written: apply ? results.length : 0, gained, removed, learnerRemoved: [...withdrawn.keys()].sort(), failures, lookupDecisions };
 }
 
 const usage = 'Usage: npm run journal:rejudge -- [--copy | --live] [--apply] [--demo]';
@@ -313,6 +317,8 @@ async function main() {
     const history = practiceEvents ? ` · practice history (${practiceEvents} ${practiceEvents === 1 ? 'event' : 'events'})` : '';
     console.log(`  ${form}${history} — ${reasons.join(' / ')}`);
   }
+  console.log(`Removed by the learner · ${result.learnerRemoved.length}`);
+  for (const form of result.learnerRemoved) console.log(`  ${form} · removed in practice`);
   console.log(`Gaining admission · ${result.gained.length}`);
   for (const { form, reason } of result.gained) console.log(`  ${form} — ${reason}`);
   if (result.lookupDecisions.length) console.log(`Lookup decisions · ${result.lookupDecisions.length}`);
