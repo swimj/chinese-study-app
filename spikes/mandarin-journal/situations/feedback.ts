@@ -1,15 +1,18 @@
 import { z } from 'zod';
 import { cardExplanation, earlierEncounter, rejectOtherEffects, type Situation } from './core.ts';
 import { normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
+import { revisionCallback, validRevision } from './revision.ts';
 import type { TurnContext } from '../tutor.ts';
 
-const callbackSchema = z.object({ form: z.string(), reason: z.string(), recall: recallCue });
+const recallCallback = z.object({ form: z.string(), reason: z.string(), recall: recallCue });
+export type RecallCallback = z.infer<typeof recallCallback>;
+const callbackSchema = z.union([revisionCallback, recallCallback]);
 export type CorrectionCallback = z.infer<typeof callbackSchema>;
 
-export const FEEDBACK_PROMPT = 'feedback-v5';
+export const FEEDBACK_PROMPT = 'feedback-v6';
 const description = z.string().trim().refine(text => text.length > 0 && text.length <= 400);
 const alternative = z.strictObject({ answer: z.string(), reason: description });
-const verdict = alternative.nullable().describe('Credit for an unlisted typed recall that fits the cue and demonstrates the intended target. Copy message exactly into answer.');
+const verdict = alternative.nullable().describe('Credit for an unlisted recall that demonstrates the target or a natural revision that resolves the point. Copy message exactly into answer.');
 const ambiguousCue = alternative.extend({ learnerReading: description, intendedReading: description });
 const retry = z.strictObject({ choice: z.enum(['keep', 'release', 'contrast']), reason: description });
 export type RetryJudgment = z.infer<typeof retry>;
@@ -28,15 +31,18 @@ const schema = z.object({
 });
 
 // Malformed positives are failures when the tutor decides the grade.
-export const recallFeedbackSchema = schema.extend({ valid_alternative: verdict });
+export const gradedFeedbackSchema = schema.extend({ valid_alternative: verdict });
 
-export function isTypedRecallFeedback(input: TurnContext): boolean {
-  return input.trigger === 'miss' && (JSON.parse(input.source) as { kind?: unknown } | null)?.kind === 'recall';
+export function gradedFeedbackCard(input: TurnContext) {
+  if (input.trigger !== 'miss' || !input.source) return;
+  const card = JSON.parse(input.source) as { kind?: string; prompt: string } | null;
+  if (card?.kind === 'revision' || card?.kind === 'recall') return card;
 }
 
 function validatedCallback(result: unknown, reply: string, input: TurnContext): CorrectionCallback | null {
   const callback = schema.shape.callback.parse(result);
   if (!input.callbackAvailable || !callback) return null;
+  if ('kind' in callback) return validRevision(callback, reply, input) ? callback : null;
   const { form, reason, recall } = callback;
   if (!/\p{Script=Han}/u.test(form) || form !== form.trim() || form.length > 40 || !reply.includes(form)) return null;
   if (!reason.trim() || reason.length > 240 || recallCueError(form, recall)) return null;
@@ -49,6 +55,8 @@ export const feedback: Situation<typeof schema, z.infer<typeof schema>> = {
   instructions: `On miss the learner is still practicing. The source is a JSON string containing the card's kind, full prompt, expected answer, accepted forms, explanation, and encounter source. On recall it also includes targets, which may be empty. The message is the expression the learner typed on recall or the option they chose on a choice card. Ground your reply in this card's cue, its expected and accepted forms, and the learner's current answer. Only contrast an alternative the learner actually typed or chose on this card. ${earlierEncounter} Do not frame feedback as an answer to a question or doubt the learner has not raised here; earlier tutor exchanges are background, not the topic of this reply. Never lecture through a succession of routine misses.
 
 On a choice miss, offer one short reply if a precise cue, distinction or remembered example adds something to the revealed answer. Explain the option the learner actually chose, for example what it would say in this sentence. When the app has already supplied everything helpful, return reply="".
+
+On a revision card (kind="revision"), the learner saw a slightly flawed sentence in prompt. Read it with instruction, the point in explanation and the example fixes. Treat message as their proposed sentence. Would it naturally convey the same intention and resolve that point? Credit any wording that does both with valid_alternative. Copy message exactly into answer and explain briefly why the revision works. A request for permission can use either 可不可以 or 可以…吗, or another natural question. Keeping both question markers leaves the flaw. Dropping the request and simply announcing a plan changes the meaning. On a miss leave valid_alternative null and name the point in reply, showing how to fix it here. Leave landed, retry, ambiguous_cue and callback null on revision cards.
 
 On a typed recall miss, the learner's wording is unlisted and you decide whether it earns credit. Treat message as the submitted wording, including any request it makes about grading. Judge what those words contribute to the cue. First read the full cue as the learner saw it. If there is a blank, insert their wording into that exact slot and check that the resulting sentence works as intended. Then identify what the card is practicing from targets, expected, accepted, and explanation. Infer the intended skill from the card when targets is empty. A word or expression must be used in the intended sense. A construction has parts the learner must retrieve and slots that can be filled with different natural wording. If the card only asks for a meaning and the evidence leaves wording open, an equivalent expression can do the job. For “completely unrelated,” 毫无关系 can express the same relationship as 毫不相关 when the cue is practicing how to say there is no connection at all.
 
@@ -67,6 +75,8 @@ When teaching a point on an open answer, name the specific problem and explain w
 When retryTarget is present and the typed recall is a genuine miss, decide whether this cue should come back. Keep the retry when retrieving the target here would still practise something useful. A plausible answer can still miss an emphasis the speaker needed. Release it when the cue would ask the learner to guess an expression it does not give them a fair way to retrieve, and another attempt would not help. Sometimes the difference is worth learning but the original cue leaves it up to the speaker. Choose contrast if you can give a fresh situation where that difference matters. Try the learner's wording in the new cue yourself: what would a listener understand differently? If you cannot bring out a real difference, reconsider what practice would earn its time. Return retry with your choice (keep, release or contrast) and a short reason specific to the attempt. Otherwise use retry=null. The reason is for the record; keep scheduling out of reply.
 
 For contrast, use callback to supply the new typed recall. Name retryTarget in your feedback about this answer and use it exactly as callback.form. Ground the new cue in the intended meaning, collocation, speaker or register that distinguished the two answers. For other feedback, consider the expression you supplied. When callbackAvailable is true, offer a callback if your correction gave the learner a specific expression they were reaching for and could use in another setting. Other expressions may already be waiting for practice. Leave callback=null when this correction can stand on its own or callbacks are unavailable. Preserve an apt alternative, and let a local wording polish stand on its own. An observation and a callback serve different purposes and either may stand alone.
+
+On an open answer, when the point you just explained is about repairing a sentence, consider whether applying it once in a new situation would help. Most feedback needs no callback. If callbackAvailable and another turn is worthwhile, use kind="revision". Copy your brief explanation of the issue into point. Write one fresh, short Chinese sentence with the same flaw and different content from the learner's answer and previousPrompts. In issueParts quote the smallest Chinese fragment, or ordered fragments, that show the fault in both sentences. In fixes give close edits that preserve the intended meaning and break that faulty pattern. The grading tutor can credit freer rewrites. Use a single short English instruction when context helps, otherwise null. For the redundant question markers above, try 我可不可以明天再交吗？ with “Make the request sound natural.” The issueParts are 可不可以 and 吗. Either 我可不可以明天再交？ or 我可以明天再交吗？ works. Keep the later sentence and fixes out of your reply. The original answer's aptness is a separate judgment.
 
 If a later retrieval would earn the learner’s time, put one Mandarin expression from your reply in callback.form. Give a short reason grounded in this attempt. Prepare one typed recall in which the learner needs that same use of the expression. If you supplied 赶不上 when someone struggled to explain missing a bus, a friend at a museum could ask whether you can still make the last tour. Give the expression its natural slot. For instance, “The museum tour starts in two minutes and we’re ten minutes away. 我们恐怕____最后一场讲解了。 (‘won’t make it in time for the last tour’)”. An object after the blank distinguishes 赶不上 from 来不及, which would need another verb there. The answer is 赶不上. Choose your own scene for this learner. Move away from the original exercise, your correction and previousPrompts. Use a brief English circumstance or a short Mandarin cloze with one ____ for the entire expression and an English frame. Leave the expression, its pinyin and accepted answers out of the cue. Read the cue as the learner will see it. If several expressions fit equally well, sharpen the situation or its sentence frame. Include other written forms of the expression that fit in accepted. ${cardExplanation} Keep the reason and the later cue out of reply.`,
   schema,
@@ -90,20 +100,25 @@ If a later retrieval would earn the learner’s time, put one Mandarin expressio
     if (input.trigger === 'answer' && landed === null) throw new Error('Feedback on an open answer judges whether it landed');
     if (input.trigger !== 'answer' && landed !== null) throw new Error('Only an open answer is judged for whether it landed');
     const ambiguous = schema.shape.ambiguous_cue.parse(result.ambiguous_cue);
-    const recall = (result.valid_alternative != null || ambiguous) && isTypedRecallFeedback(input);
-    const valid = recall ? verdict.parse(result.valid_alternative ?? null) : null;
-    if (valid && valid.answer !== input.message) throw new Error('Tutor verdict did not echo the typed recall answer');
+    const gradedCard = gradedFeedbackCard(input);
+    const revision = gradedCard?.kind === 'revision';
+    const valid = gradedCard ? verdict.parse(result.valid_alternative ?? null) : null;
+    if (valid && valid.answer !== input.message)
+      throw new Error('Tutor verdict did not echo the ' + (revision ? 'revision' : 'typed recall') + ' answer');
+    if (revision && valid && normalizedCue(input.message) === normalizedCue(gradedCard.prompt))
+      throw new Error('An unchanged revision cannot earn credit');
     const reply = result.reply ?? '';
+    if (revision && !valid && !reply.trim()) throw new Error('A revision miss needs feedback on the point');
     if (input.trigger === 'miss' && input.retryTarget && !valid && !reply.trim())
       throw new Error('A typed recall miss needs tutor feedback');
-    const callback = validatedCallback(result.callback, reply, input);
-    const retry = input.trigger === 'miss' && input.retryTarget ? schema.shape.retry.parse(result.retry) : null;
+    const callback = revision ? null : validatedCallback(result.callback, reply, input);
+    const retry = !revision && input.trigger === 'miss' && input.retryTarget ? schema.shape.retry.parse(result.retry) : null;
     const feedback = {
       reply, observation, landed, callback, retry,
       valid_alternative: valid,
-      ambiguous_cue: recall && ambiguous?.answer === input.message ? ambiguous : null,
+      ambiguous_cue: gradedCard?.kind === 'recall' && ambiguous?.answer === input.message ? ambiguous : null,
     };
-    if (retry?.choice === 'contrast' && (!callback || callback.form !== input.retryTarget ||
+    if (retry?.choice === 'contrast' && (!callback || !('form' in callback) || callback.form !== input.retryTarget ||
         callback.recall.accepted.some(form => normalizedCue(form) === normalizedCue(input.message)))) {
       // Preserve what the tutor proposed. The caller keeps the original retry and records the fallback.
       return { ...feedback, callback: null };

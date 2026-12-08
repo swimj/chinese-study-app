@@ -88,6 +88,7 @@ test('a callback is optional and must recall an expression the correction actual
   const corrected = { ...demoTutor(ctx), observation: 'The birds come to eat the food.' };
   assert.match(corrected.reply!, /我在等鸟来喂。 → 我在等鸟来吃。/);
   const callback = validateTurn('feedback', corrected, ctx).callback!;
+  assert.ok('recall' in callback);
   assert.equal(callback.form, '过来吃');
   const standalone = { ...corrected, callback: null };
   assert.equal(validateTurn('feedback', standalone, ctx).callback, null);
@@ -174,7 +175,8 @@ test('offline feedback credits equivalent wording or practises the difference in
   const contrast = validateTurn('feedback', demoTutor(ambiguous), ambiguous);
   assert.equal(contrast.ambiguous_cue?.answer, ambiguous.message);
   assert.equal(contrast.retry?.choice, 'contrast');
-  assert.equal(contrast.callback?.form, ambiguous.retryTarget);
+  assert.ok(contrast.callback && 'recall' in contrast.callback);
+  assert.equal(contrast.callback.form, ambiguous.retryTarget);
   assert.match(contrast.callback!.recall.prompt, /never visited the courtyard/);
 
   const changed = { ...ambiguous, message: '不知道' };
@@ -185,6 +187,7 @@ test('a proposed contrast needs a usable fresh cue for the original target', () 
   const ctx = demoRecallMiss('让人觉得', '让我感觉');
   const proposal = demoTutor(ctx);
   const callback = proposal.callback!;
+  assert.ok('recall' in callback);
   for (const invalid of [
     null, { ...callback, reason: ' ' }, { ...callback, form: '让我感觉' },
     { ...callback, recall: { ...callback.recall, prompt: '让人觉得轻松。 A relaxing sight.' } },

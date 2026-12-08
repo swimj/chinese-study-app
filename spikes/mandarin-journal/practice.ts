@@ -169,7 +169,15 @@ const phoneUse = recall(
   'In 把…看得太绝对, 把 introduces the issue and 看得太绝对 says you take too rigid a view of it.',
   ['把这事看得太绝对'],
 );
+const questionPoint = '可不可以 already asks a yes/no question, so the final 吗 is redundant.';
+const tomorrowRequest = '我可不可以明天再交吗？';
 const series: Series[] = [
+  {
+    match: /ask(?:ing)? permission|请求许可/i,
+    title: 'Asking permission', introduction: 'You want to explain an idea to your Mandarin tutor.',
+    exercises: [open('express', 'Ask your tutor if you can explain your idea in English first.',
+      '我可以先用英文说吗？', 'Ask permission to switch languages before explaining your idea.')],
+  },
   {
     match: /窗台上搁着半杯茶/,
     title: 'Signs of life at the kiosk', introduction: 'Picture the shuttered kiosk on the morning its window opens.',
@@ -696,8 +704,13 @@ function demoTurn(input: TurnContext): TutorResult {
       return practice(input);
     case 'answer': {
       if (text === '我可不可以先用英文说吗？')
-        return response('可不可以 already asks a yes/no question, so the final 吗 is redundant.\n' +
-          text + ' → 我可不可以先用英文说？');
+        return {
+          ...response(questionPoint + '\n' + text + ' → 我可不可以先用英文说？'),
+          callback: input.callbackAvailable ? {
+            kind: 'revision', sentence: tomorrowRequest, instruction: 'Make the request sound natural.',
+            point: questionPoint, issueParts: ['可不可以', '吗'], fixes: ['我可不可以明天再交？', '我可以明天再交吗？'],
+          } : null,
+        };
       if (only.test(input.source) && text.includes('只在等'))
         return {
           ...response(
@@ -742,6 +755,13 @@ function demoTurn(input: TurnContext): TutorResult {
       return { reply: demoReveal(input.reveal) };
     case 'miss': {
       const { kind, prompt, expected, targets }: { kind: string; prompt: string; expected: string; targets?: string[] } = JSON.parse(input.source);
+      if (kind === 'revision' && prompt === tomorrowRequest) {
+        if (/^(?:我可不可以明天再交|我(?:可以|能)明天再交吗|我明天再交(?:可以吗|行不行))[？?]?$/.test(text)) {
+          const reason = 'That naturally asks permission to hand it in tomorrow using one question form.';
+          return { reply: reason, valid_alternative: { answer: input.message, reason } };
+        }
+        return response(questionPoint + ' Ask whether handing it in tomorrow is OK.');
+      }
       if (kind === 'recall' && prompt === phoneUse.prompt && expected === phoneUse.answer) {
         if (text === '把事情看得太绝对') {
           const reason = '把事情看得太绝对 fits the blank and uses 事情 as the object of 把…看得太绝对.';

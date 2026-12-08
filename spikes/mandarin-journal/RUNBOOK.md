@@ -209,6 +209,16 @@ JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4388 JOURNAL_DB="$fixt
 
 The automated fixture in `noticed-practice.test.ts` also checks that the lesson and graded answer identify the same source line. Run it with `node --test noticed-practice.test.ts`.
 
+## Try a revision card
+
+Start an empty disposable journal with the [offline fixture command](#try-a-noticed-correction-in-practice). Before opening **Practice**, send the tutor three separate requests so two other cards are ready to fill the gap.
+
+1. Send **Queue practice for asking permission**, then **Queue practice for 责任分配**, then **Queue practice for 毫无关系**.
+2. Open **Practice**. When asked for permission to explain in English, enter **我可不可以先用英文说吗？**. The feedback explains that 可不可以 already marks the question. Continue and answer the two recalls with **责任分配** and **毫无关系**.
+3. The next card asks you to make **我可不可以明天再交吗？** sound natural. Either **我可不可以明天再交？** or **我可以明天再交吗？** earns rule credit. The offline tutor also credits **我明天再交行不行？**. Copying the flawed sentence earns a miss and feedback about the redundant 吗.
+
+Run `node --test revision-callback.test.ts` from the journal directory to replay these outcomes and check their links to the original answer.
+
 ## Remove a word during practice
 
 Choose **Not worth studying** on the card. If it offers several expressions,

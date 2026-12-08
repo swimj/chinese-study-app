@@ -66,6 +66,7 @@ export function answerEvidenceReport(path: string, json = false) {
              json_extract(e.context_json, '$.tutorVerdict') AS tutor_verdict,
              entries.evidence
         FROM entries JOIN events e ON e.id = entries.answer_id
+       WHERE json_extract(e.context_json, '$.kind') IS NOT 'revision'
        ORDER BY entries.at DESC, entries.ordinal DESC LIMIT ?`).all(limit);
 
     const entries = rows.map(row => {

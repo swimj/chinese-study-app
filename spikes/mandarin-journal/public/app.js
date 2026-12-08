@@ -627,11 +627,12 @@ function attemptContent(attempt, card, result, next, skipItems = []) {
   } else {
     // Older correct results stored the whole explanation in feedback.
     const tutorCredit = result.correct === true && attempt?.gradeSource === 'tutor';
-    const text = result.correct === true && attempt && !tutorCredit ? attempt.card.answer : result.feedback;
+    const ruleAnswer = card.kind === 'revision' ? attempt?.answer : attempt?.card.answer;
+    const text = result.correct === true && attempt && !tutorCredit ? ruleAnswer : result.feedback;
     if (attempt && (result.correct !== true || attempt.answer !== text))
       box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
     box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'));
-    if (tutorCredit) box.append(node('p', 'The card’s answer', 'small'));
+    if (tutorCredit) box.append(node('p', card.kind === 'revision' ? 'One possible revision' : 'The card’s answer', 'small'));
     box.append(practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
     if (result.retryReleased)
       box.append(node('p', attempt?.gradeSource === 'tutor' ? 'This cue won’t repeat.' : 'That works too, so no need to repeat this one.', 'sub'));
@@ -772,7 +773,9 @@ function renderPractice() {
   if (historical) {
     record.replaceChildren();
     if (attempt) {
-      record.append(node('p', 'Earlier attempt', 'small'),
+      record.append(node('p', 'Earlier attempt', 'small'));
+      if (attempt.card.kind === 'revision') record.append(node('p', attempt.card.instruction, 'sub'));
+      record.append(
         attempt.card.kind === 'reminder' ? reminderContent(attempt.card, 'h2')
           : attempt.card.kind === 'read' ? readCheckContent(attempt.card, 'h2')
           : practiceText(attempt.card, 'prompt', 'h2', attempt.card.prompt, 'prompt'),
@@ -921,7 +924,7 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
   if (reminder) body.append(reminderContent(card, 'p'));
   else if (read) body.append(readCheckContent(card, 'p'));
   else {
-    const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation',
+    const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation', revision: card.instruction,
       question: 'Answer a question', express: 'Express a thought', revise: 'Revise a line' };
     body.append(node('p', formName[card.format ?? card.kind], 'small card-type'), practiceText(card, 'prompt', 'p', card.prompt, 'prompt'));
   }
@@ -959,7 +962,7 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
   } else {
     const recall = card.kind === 'recall';
     const form = node('form', undefined, 'practice-response');
-    const label = node('label', recall ? 'Your answer' : 'Your reply');
+    const label = node('label', recall ? 'Your answer' : card.kind === 'revision' ? 'Your revision' : 'Your reply');
     const field = node(recall ? 'input' : 'textarea');
     field.lang = 'zh';
     field.required = true;
@@ -970,7 +973,7 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
       field.spellcheck = false;
     }
     field.value = draft.text ?? '';
-    const send = node('button', recall ? 'Check answer' : 'Send reply', 'primary');
+    const send = node('button', recall || card.kind === 'revision' ? 'Check answer' : 'Send reply', 'primary');
     const note = recall && draft.pausedAnswer ? node('p', 'Did you mean to type that?', 'recall-typo-note') : null;
     function updatePause() {
       if (!note) return;

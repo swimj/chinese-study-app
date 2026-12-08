@@ -6,7 +6,7 @@ import type { CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
-import { FEEDBACK_PROMPT, isTypedRecallFeedback, recallFeedbackSchema } from './situations/feedback.ts';
+import { FEEDBACK_PROMPT, gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
 import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
@@ -46,7 +46,7 @@ export interface TurnContext {
     active: { title: string; prompt: string }[];
   };
   previousPrompts?: string[];
-  /** The current practice session can reinforce an expression from this feedback. */
+  /** The current practice session can reserve a follow-up from this feedback. */
   callbackAvailable?: boolean;
   /** The target of a missed typed recall whose retry the tutor can reconsider. */
   retryTarget?: string;
@@ -126,7 +126,7 @@ export const TEACH_MODEL = process.env.JOURNAL_TEACH_MODEL || 'gpt-6-luna';
 const isTeaching = (name: SituationName) => name === 'teach' || name === 'correctionLesson';
 const modelFor = (name: SituationName) =>
   isTeaching(name) ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
-type AgentKey = SituationName | 'recallFeedback';
+type AgentKey = SituationName | 'gradedFeedback';
 const agents = new Map<AgentKey, Agent<TurnContext, z.ZodObject>>();
 function agentFor(name: SituationName, key: AgentKey, outputType: z.ZodObject) {
   let agent = agents.get(key);
@@ -147,10 +147,10 @@ function agentFor(name: SituationName, key: AgentKey, outputType: z.ZodObject) {
 /** Runs one tutor situation through the SDK. The caller validates the result. */
 export async function runSituation(name: SituationName, input: TurnContext): Promise<TutorResult> {
   const situation = situations[name];
-  const gradingRecall = name === 'feedback' && isTypedRecallFeedback(input);
-  const outputType = gradingRecall ? recallFeedbackSchema : situation.schema;
+  const gradingAnswer = name === 'feedback' && !!gradedFeedbackCard(input);
+  const outputType = gradingAnswer ? gradedFeedbackSchema : situation.schema;
   return agentRun(name === 'feedback' ? FEEDBACK_PROMPT : name, modelFor(name).model, async () => {
-    const result = await journalRunner.run(agentFor(name, gradingRecall ? 'recallFeedback' : name, outputType), JSON.stringify(situation.buildInput(input)), {
+    const result = await journalRunner.run(agentFor(name, gradingAnswer ? 'gradedFeedback' : name, outputType), JSON.stringify(situation.buildInput(input)), {
       context: input,
       maxTurns: name === 'reveal' ? 1 : 5,
       // High-effort teaching can think for a while.

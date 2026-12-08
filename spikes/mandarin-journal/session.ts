@@ -79,7 +79,7 @@ export type Session = {
 
 /** A card can reserve a specific follow-up. Existing lesson cards generate theirs later. */
 type CardLike = {
-  id?: string; kind: CardKind | 'lesson' | 'reminder' | 'read' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
+  id?: string; kind: CardKind | 'revision' | 'lesson' | 'reminder' | 'read' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
   followUp?: CardLike & { id: string }; followUpTo?: string;
   retry?: CardLike & { id: string };
   /** A noticed lesson keeps its cue in the event record until two other cards have been completed. */
@@ -97,7 +97,8 @@ export function newSession(now: Date, budget = SESSION_SECONDS): Session {
 export function cardSeconds(c: CardLike): number {
   if (c.kind === 'read' || c.kind === 'reminder') return 15;
   if (c.kind === 'lesson') return 60;
-  return c.kind === 'choice' || c.kind === 'refresh' ? 20 : c.kind === 'recall' ? 25 : 90;
+  if (c.kind === 'choice' || c.kind === 'refresh') return 20;
+  return c.kind === 'recall' || c.kind === 'revision' ? 25 : 90;
 }
 
 /** Real seconds a finished card took, capped at three times its estimate. */
@@ -127,7 +128,10 @@ export function projectedSeconds<C extends CardLike>(p: PracticeLike<C>): number
 }
 
 /** Work opened in this prefix of the session, with its closer still outside the prefix. */
-type Work<C extends CardLike> = { opener: C; form: string; ready: boolean; reservation?: 'followUp' | 'retry' };
+type Work<C extends CardLike> = { opener: C; ready: boolean } & (
+  | { form: string; reservation?: 'followUp' | 'retry' }
+  | { form: null; reservation: 'followUp' }
+);
 
 export function closesWork(work: Work<CardLike>, card: CardLike | undefined): boolean {
   if (!card) return false;
@@ -151,6 +155,12 @@ export function pendingWork<C extends CardLike>(cards: C[]): Work<C>[] {
     for (const reservation of ['followUp', 'retry'] as const) {
       const closer = opener[reservation];
       if (!closer) continue;
+      if (closer.kind === 'revision') {
+        if (reservation !== 'followUp' || opener.kind !== 'open' || closer.targets?.length)
+          throw new Error('A revision is a sentence follow-up to open writing');
+        pending.push({ opener, form: null, ready, reservation });
+        continue;
+      }
       if (closer.targets?.length !== 1) throw new Error('A reserved follow-up needs one target');
       pending.push({ opener, form: closer.targets[0], ready, reservation });
     }
