@@ -7,7 +7,7 @@ import { learningDay } from './day.ts';
 
 /**
  * Kinds of journal activity. Production kinds carry the learner's own language.
- * callback: feedback on the answer in `ref` reserved a later recall in the same session.
+ * callback: feedback on the answer in `ref` reserved a later recall or revision in the same session.
  * lesson: the learner stepped through a lesson card; its context keeps the sentences
  * taught and the graduation policy assigned then. flag: the learner marked the
  * exercise answered in event `ref` as bad, so it counts for nothing.
@@ -198,7 +198,7 @@ export function nextUnjudged(db: DatabaseSync, sources: [string, ...string[]], s
     .prepare(
       `SELECT * FROM events e WHERE kind IN (${marks}) AND at >= ?
          AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.event_id = e.id AND j.source IN (${sourceMarks}))
-         AND NOT (kind = 'answer' AND json_extract(context_json, '$.kind') IN ('choice', 'recall', 'read'))
+         AND NOT (kind = 'answer' AND json_extract(context_json, '$.kind') IN ('choice', 'recall', 'read', 'revision'))
        ORDER BY seq DESC LIMIT 1`,
     )
     .get(...productionKinds, since, ...sources);

@@ -173,6 +173,14 @@ belongs in word intake, teaching or practice is future work.
      on their own. A corrected expression chosen for practice stays open until
      the learner recalls it in an accepted form or skips it for the day. Each
      recall supplies evidence for priority.
+   - **A writing correction can return as a sentence to revise.** When a
+     language point merits another turn, the tutor can give the learner a
+     fresh sentence with the same flaw after two intervening cards. A natural
+     edit earns credit when it keeps the intended meaning and fixes the point.
+     For 我可不可以明天再交吗？, either dropping 吗 or changing 可不可以 to 可以
+     works. A miss gets a brief explanation. Each revision belongs to one
+     session and records its own grade alongside the original answer's aptness.
+     Word priority and graduation continue to use their existing evidence.
    - **Choice practises a specific contrast.** A repeated miss, or a slip in the
      learner’s own Chinese followed by a bounded exercise, can lead to a choice
      between the target and the form they confused with it. A correct choice
