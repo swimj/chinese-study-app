@@ -650,10 +650,12 @@ function demoReveal(card: RevealCard): string {
   return hook.reply;
 }
 
+const writtenInChinese = /\p{Script=Han}/u;
+
 export function demoTutor(input: TurnContext): TutorResult {
   const result = demoTurn(input);
   // Offline, an open answer lands when it is written in Chinese.
-  return input.trigger === 'answer' ? { ...result, landed: /\p{Script=Han}/u.test(input.message) } : result;
+  return input.trigger === 'answer' ? { ...result, landed: writtenInChinese.test(input.message) } : result;
 }
 
 function demoTurn(input: TurnContext): TutorResult {
@@ -693,17 +695,23 @@ function demoTurn(input: TurnContext): TutorResult {
     case 'practice':
       return practice(input);
     case 'answer': {
+      if (text === '我可不可以先用英文说吗？')
+        return response('可不可以 already asks a yes/no question, so the final 吗 is redundant.\n' +
+          text + ' → 我可不可以先用英文说？');
       if (only.test(input.source) && text.includes('只在等'))
         return {
           ...response(
-            'If you mean “I’m just waiting,” 我只是在等 makes the whole activity the focus. For “I wait only here,” say 我只在这儿等.',
+            'If you mean “just waiting,” 只在等 can leave the scope of 只 unclear, while 只是 explicitly limits the whole activity.\n' +
+            text + ' → ' + text.replace('只在等', '只是在等'),
           ),
           observation:
             'With 只在等, consider what “only” limits: 只在这儿等 singles out a place, while 只是在等 frames waiting as all you are doing.',
         };
       if (birds.test(input.source) && /鸟来喂/.test(text))
         return {
-          ...response('鸟来喂 makes the bird the one doing the feeding. For the bird to arrive and eat, you could say 鸟过来吃鸟食。'),
+          ...response('喂 makes the bird the one doing the feeding, so use 吃 for what it comes to do.\n' +
+            text + ' → ' + text.replace('鸟来喂', '鸟来吃') +
+            '\nYou could also say 鸟过来吃鸟食 to name what the bird comes over to eat.'),
           callback: input.callbackAvailable ? {
             form: '过来吃', reason: 'The learner wanted the birds to come and eat. The same invitation works at the dinner table.',
             recall: {
@@ -720,14 +728,13 @@ function demoTurn(input: TurnContext): TutorResult {
           '本来 sets up your original intention and 结果 introduces what actually happened. That sequence makes the change easy to follow.',
         );
       if (only.test(input.source) && /只[在是认]/.test(text))
-        return response(
-          'Read the words right after 只 aloud. They carry the restriction: 只在星期天 limits the day, while 只是在等 limits the activity.',
-        );
+        return response('The words after 只 tell the listener what “only” applies to.');
       const exercise = series
         .flatMap((item) => item.exercises)
         .find((item) => input.source.includes(item.prompt));
-      if (exercise)
-        return response('One possible phrasing is “' + exercise.answer + '” ' + exercise.explanation);
+      if (exercise && exercise.answer === text) return response(exercise.explanation);
+      if (writtenInChinese.test(text)) return response('Thanks for your answer.');
+      if (exercise) return response('One possible phrasing is “' + exercise.answer + '” ' + exercise.explanation);
       return response('Which part of your wording would you like to revisit?');
     }
     case 'reveal':

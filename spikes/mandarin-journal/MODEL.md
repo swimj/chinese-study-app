@@ -227,9 +227,13 @@ belongs in word intake, teaching or practice is future work.
      For example, a friend might appreciate a gentler way to suggest putting
      their phone away. The card stands on its own and leaves word choice and
      phrasing to the learner. Feedback considers how well the answer fits the
-     situation (贴切). The journal records the format and whether the answer
-     landed. The learner sees feedback without a grade. Using a target in an
-     open answer can inform priority. Graduation depends on typed recall.
+     situation (贴切). A reply that lands gets a brief acknowledgment and at
+     most one teaching point. When the tutor raises a point, it explains why
+     the wording needs a change and shows the learner’s sentence with the
+     smallest edit that fixes it (original → fixed). The journal records the
+     format and whether the answer landed. The learner sees feedback without
+     a grade. Using a target in an open answer can inform priority.
+     Graduation depends on typed recall.
 
    What matters is a good exercise in front of the learner, generated or
    reserved. Exercises start per-learner and disposable; quality improves

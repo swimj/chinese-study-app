@@ -6,7 +6,7 @@ import type { CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
-import { isTypedRecallFeedback, recallFeedbackSchema } from './situations/feedback.ts';
+import { FEEDBACK_PROMPT, isTypedRecallFeedback, recallFeedbackSchema } from './situations/feedback.ts';
 import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
@@ -149,7 +149,7 @@ export async function runSituation(name: SituationName, input: TurnContext): Pro
   const situation = situations[name];
   const gradingRecall = name === 'feedback' && isTypedRecallFeedback(input);
   const outputType = gradingRecall ? recallFeedbackSchema : situation.schema;
-  return agentRun(name, modelFor(name).model, async () => {
+  return agentRun(name === 'feedback' ? FEEDBACK_PROMPT : name, modelFor(name).model, async () => {
     const result = await journalRunner.run(agentFor(name, gradingRecall ? 'recallFeedback' : name, outputType), JSON.stringify(situation.buildInput(input)), {
       context: input,
       maxTurns: name === 'reveal' ? 1 : 5,
