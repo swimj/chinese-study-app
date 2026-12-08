@@ -7,6 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
+import { lookupReviews } from './lookup-admission.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { eventById, events, judgments } from './record.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -170,6 +171,38 @@ test('reveal can supply a missing pronunciation from the local practice catalog'
   assert.ok(card?.readCheck);
   assert.equal(card.readCheck.pinyin, undefined);
   assert.equal((await reveal(card.id)).practice.card?.readCheck?.pinyin, 'luò');
+});
+
+test('removing a read check also retires its reminder after new reading evidence earns admission', async t => {
+  const form = '屠龙之技';
+  let admit = false;
+  const { j, db, tap, settle, start, freshDailyMix, next, reveal } = setup(t, ctx => {
+    if (admit && ctx.admission?.forms[0]?.form === form)
+      return { admission: { decisions: [{ form, admit: true, reason: 'Useful beyond this reading.' }] } };
+  });
+  for (const word of [form, '蜘蛛']) {
+    await j.act({ id: randomUUID(), type: 'addWord', text: word });
+    await settle();
+  }
+  for (const source of ['first', 'second']) tap(form, source);
+  const read = await start();
+  assert.ok(read?.readCheck?.form === form);
+  const removed = await j.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: read.id });
+  assert.deepEqual(removed.attempts, []);
+  assert.equal(removed.practice.card?.reminder?.form, '蜘蛛', 'the other reminder stays in the session');
+  admit = true;
+  tap(form, 'third');
+  for (const source of ['first', 'second']) tap('屠龙', source);
+  const component = await freshDailyMix();
+  assert.ok(lookupReviews(db).some(r => r.encounter.form === form && r.body.decisions[0]?.admit));
+  assert.ok(!j.priority().some(row => row.target.form === form));
+  assert.ok(component?.readCheck?.form === '屠龙');
+  await reveal(component.id);
+  await j.act({ id: randomUUID(), type: 'answer', cardId: component.id, answer: known });
+  const reminder = await next(component.id);
+  assert.ok(reminder?.reminder?.form === '蜘蛛');
+  await j.act({ id: randomUUID(), type: 'answer', cardId: reminder.id, answer: 'Good reminder' });
+  assert.equal(await next(reminder.id), null, 'no read check, lesson or reminder for the removed spelling');
 });
 
 test('Read cards share forms with reminders and Keep going preserves the session cap', async t => {

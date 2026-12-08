@@ -9,7 +9,7 @@ import { openJournal } from './journal.ts';
 import { LOOKUP_REVIEWS_PER_PASS, lookupReviews } from './lookup-admission.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
-import { events } from './record.ts';
+import { appendEvent, events } from './record.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
 function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demoTutor(ctx)) {
@@ -183,4 +183,19 @@ test('a later wrong flag withdraws a lookup grant and its unfinished lesson from
   assert.equal(j.priority().length, 0);
   await start('Past mistakes');
   assert.equal((await start())?.kind, 'choice');
+});
+
+
+test('a fresh positive lookup review cannot readmit a learner-removed spelling', async t => {
+  const { j, db, tap, start } = setup(t);
+  const form = '散场';
+  appendEvent(db, { id: 'removed', at: new Date().toISOString(), kind: 'admissionWithdrawn', surface: 'practice',
+    text: '', targets: [form], context: { cardId: 'starter', attemptId: null } });
+  for (const doc of ['article', 'essay']) tap(form, doc, '散场以后，我们一起回家。');
+  const shown = await start();
+  assert.deepEqual(lookupReviews(db).map(r => [r.encounter.form, r.body.decisions[0].admit]), [[form, true]]);
+  assert.ok(!j.priority().some(r => r.target.form === form));
+  assert.notEqual(shown?.prompt, form);
+  assert.notEqual(shown?.readCheck?.form, form);
+  assert.deepEqual(events(db).map(e => e.kind), ['admissionWithdrawn']);
 });

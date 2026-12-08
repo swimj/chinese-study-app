@@ -126,6 +126,21 @@ JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4388 JOURNAL_DB="$fixt
 
 The automated fixture in `noticed-practice.test.ts` also checks that the lesson and graded answer identify the same source line. Run it with `node --test noticed-practice.test.ts`.
 
+## Remove a word during practice
+
+Choose **Not worth studying** on the card. If it offers several expressions,
+select the spelling you want to remove. The next card appears, and that form
+leaves practice across sessions. Choose **Undo** before moving past the next
+card to restore eligibility with the word’s history. **Skip for today** on a
+retry or its feedback sets the expression aside only until the next learner day.
+
+Run `npm run journal:priority` for the fixture (or add `-- --copy` for a
+copy). The **Removed by the learner** section lists each form alongside its
+recorded practice and judgments.
+`journal:rejudge` lists learner removals in both preview and apply. Rejudging
+cannot bring those words back. Explicitly saving the spelling again lets
+the journal consider it for practice.
+
 ## Rejudge saved words
 
 From the journal directory, preview how the current tutor judges deliberate

@@ -203,7 +203,7 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
     let fresh = false;
     let purpose: Ranked['purpose'] = 'review';
     let contrast = false;
-    const pairs = contrasts.get(t.form);
+    const pairs = contrasts.get(t.form)?.filter(pair => !retired.has(pair.confusedForm));
     let stage: Ranked['stage'];
     let settleScore = 0;
     let refreshSource: Signal | undefined;

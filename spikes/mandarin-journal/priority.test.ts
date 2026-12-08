@@ -90,6 +90,17 @@ test('a clean recall or independent use closes the refresh opportunity, and cont
   }
 });
 
+test('a demonstrated contrast with a retired form returns to individual recall', () => {
+  const signals = [signal('missed', 17), signal('missed', 18)];
+  const pairs = new Map([[form, [{ confusedForm: '挪动', state: 'open' as const, correctDays: 0 }]]]);
+  const score = (retired: Set<string>) => rank([target()], signals, now, 'UTC', new Map(), pairs, retired)[0];
+  assert.ok(score(new Set()).contrast);
+  const withoutPair = score(new Set(['挪动']));
+  assert.equal(withoutPair.target.form, form);
+  assert.equal(withoutPair.contrast, undefined);
+  assert.deepEqual(withoutPair.contrasts, []);
+});
+
 test('refresh offers the original lesson only when scheduled strengthening is due with zero clean recalls', () => {
   const lesson = signal('taught', 1, {
     practice: true, graduation: { policy: 'B', version: GRADUATION_VERSION }, sentences: ['把桌子挪开。'],

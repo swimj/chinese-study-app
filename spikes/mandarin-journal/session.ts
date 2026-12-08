@@ -46,6 +46,8 @@ export const STALE_MS = 60 * 60_000;
 
 export type Session = {
   id: string;
+  /** The most recent removal can be undone until the learner passes the following card. */
+  undoRemoval?: { withdrawalId: string; form: string };
   startedAt: string;
   /** A new Daily mix has eligible reading lookups to review before preparing more cards. */
   lookupReviewPending?: boolean;
@@ -220,6 +222,7 @@ export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: 
   session.spent += cardTime(card, session.shownAt, now);
   session.estimated += cardSeconds(card);
   session.lastAt = now.toISOString();
+  delete session.undoRemoval;
   p.index++;
   scheduleReserved(p);
   settleBudget(p);

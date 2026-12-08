@@ -73,16 +73,19 @@ export function lookupOutcomes(encounters: LookupEncounter[], reviews: LookupRev
   });
 }
 
-export function admittedWithLookups(intakeGrants: ReadonlyMap<string, string>, outcomes: LookupOutcome[]) {
+export function admittedWithLookups(intakeGrants: ReadonlyMap<string, string>, outcomes: LookupOutcome[],
+  withdrawals: ReadonlyMap<string, string>) {
   const allowed = new Map(intakeGrants);
   for (const { decision } of outcomes)
     if (decision.admit && !allowed.has(decision.form)) allowed.set(decision.form, decision.reason);
+  for (const form of withdrawals.keys()) allowed.delete(form);
   return allowed;
 }
 
 /** Losing the last grant for a spelling retires it, however it first earned admission. */
 export function retiredAdmissionForms(
   judgments: JudgmentRecord[], legacyTargets: Target[], reviews: LookupReview[], admittedNow: ReadonlyMap<string, string>,
+  withdrawals: ReadonlyMap<string, string>,
 ) {
   const retired = new Set(legacyTargets.map(t => t.form));
   function collect(body: AdmissionBody) {
@@ -93,5 +96,6 @@ export function retiredAdmissionForms(
     if (isAdmission(judgment.source)) collect(judgment.body as AdmissionBody);
   for (const review of reviews) collect(review.body);
   for (const form of admittedNow.keys()) retired.delete(form);
+  for (const form of withdrawals.keys()) retired.add(form);
   return retired;
 }

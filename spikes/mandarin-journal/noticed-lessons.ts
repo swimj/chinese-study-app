@@ -16,6 +16,8 @@ export type CorrectionPractice = {
   waiting: { card: NoticedRecall; ready: boolean }[];
 };
 
+export const correctionForms = (correction: NoticedCorrection) => [correction.form, ...correction.relatedForms];
+
 /** Completed lessons keep their prepared cue across sessions. Count actual practice cards
  * since teaching, so a short session or a discarded spacer cannot collapse the gap. */
 export function correctionPractice(targets: Target[], events: RecordedEvent[], signals: Signal[],
@@ -33,8 +35,9 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
       const recall = event.context.recall as PreparedCorrectionRecall | undefined;
       if (!recall?.id || !event.ref) throw new Error('Missing recall for a noticed lesson');
       introduced.add(correction.form);
-      if (!retired.has(correction.form) && !retired.has(recall.answer) && !answered.has(recall.id)) {
-        for (const form of [correction.form, ...correction.relatedForms]) heldForms.add(form);
+      const group = correctionForms(correction);
+      if (!group.some(form => retired.has(form)) && !retired.has(recall.answer) && !answered.has(recall.id)) {
+        for (const form of group) heldForms.add(form);
         waiting.push({ ready: laterCards >= RECALL_GAP, card: {
           ...recall, kind: 'recall', purpose: 'weakness', targets: [correction.form], choices: [],
           source: correction.line, correction, followUpTo: event.ref,
@@ -48,7 +51,7 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
   for (const target of targets) {
     const correction = target.correction;
     // A group lesson teaches all of its members. Other members can still rank for individual practice.
-    if (correction && ![correction.form, ...correction.relatedForms].some(form => retired.has(form)) &&
+    if (correction && !correctionForms(correction).some(form => retired.has(form)) &&
         !introduced.has(correction.form) && slips.has(correction.eventId + '/' + correction.form))
       introductions.set(target.form, correction);
   }

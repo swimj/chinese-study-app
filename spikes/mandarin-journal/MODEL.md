@@ -202,6 +202,12 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
      Expressions and constructions need one success on the retry the learner receives.
      A correction on the same target can serve as its retry. **Skip for today**
      keeps the original attempt and sets the target aside until the next learner day.
+   - **The learner decides when an expression is worth studying.** On a word
+     card, **Not worth studying** skips the current card and withdraws the
+     chosen spelling from all practice, including comparisons and correction
+     lessons built around it. Other words that share its characters stay
+     eligible. The learner can choose **Undo** until they move past the next
+     card. Both choices are events in the ledger. Neither adds a grade or a miss.
    - **Pronunciation help follows the answer.** Once practice shows the expected
      expression, the learner can hover or tap to check its pinyin when the
      reading is known. Reminders offer the same help. On a refresh, the
@@ -291,8 +297,11 @@ Its recorded event, judgments, and any practice targets keep their own lifecycle
     When an expression loses its last admission, the journal retires that
     exact form from all practice. It drops queued cards and owed follow-ups
     for the form without recording a miss or spending session time. The
-    ledger keeps the lessons, answers and judgments. If a later judgment
-    admits the form again, practice uses that history.
+    ledger keeps the lessons, answers and judgments. For a rejudged word, a
+    later admission restores eligibility with that history. A learner removal
+    also applies to words that never needed admission, such as a read check
+    from a lookup. Automatic judgments respect the removal. Undo or another
+    explicit save of that spelling lets the journal use its evidence again.
 
 ## What the hosted app contributes
 
