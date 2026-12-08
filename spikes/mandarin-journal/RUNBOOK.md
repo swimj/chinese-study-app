@@ -123,8 +123,8 @@ profile, database path and port on its startup line before connecting ChatGPT.
 
    > Use Mandarin Journal during tutoring to save a learning moment when the learner asks you to record it or their own wording reveals a specific Mandarin difficulty worth revisiting. Quote the learner and include any feedback you have already given. Skip tutor-only examples, ordinary turns with no learner evidence, and revisits of a difficulty already saved in this chat.
 
-   Look for `save_learning_moment` in the refreshed tool list. Start a fresh
-   chat on ChatGPT web or iOS and select the plugin once. Ask for a synthetic
+   After the refresh, start a fresh chat on ChatGPT web or iOS and select
+   the plugin once. Ask for a synthetic
    save, for example, “I wrote 昨天再下雨了 for ‘Yesterday it rained again.’
    Explain it and record this in my Mandarin journal.” An ordinary tutoring
    turn can also prompt a save, though the
