@@ -9,6 +9,9 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { after, before, test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import type { z } from 'zod';
+import type { learningMomentSchema } from './external-learning-moment.ts';
+import type { openJournal } from './journal.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
@@ -123,34 +126,71 @@ async function send(port: number, host: string, options: { origin?: string; writ
 
 const running = (name: string) => JSON.stringify({ BackendState: 'Running', Self: { DNSName: name } });
 
-test('a stdio call saves an external tutoring moment through the local journal', async t => {
+test('stdio saves distinct tutoring examples and keeps one note and activity entry per example', async t => {
   const { port } = await start(t, 'fixture', tailscale, '');
   const host = '127.0.0.1:' + port;
   const path = '/api/tutor-mcp/moments';
   const moment = {
-    title: 'Repeated rain', learnerQuote: 'Yesterday it rained again. 昨天再下雨了?',
+    title: 'Repeated rain',
+    forms: ['又', '再'],
+    learnerQuote: 'Yesterday it rained again. 昨天再下雨了?',
+    difficulty: 'Choosing 又 for a repeat that already happened.',
+    explicitSave: false,
     tutorFeedback: '昨天又下雨了 uses 又 for something that happened again.',
-  };
+  } satisfies z.input<typeof learningMomentSchema>;
   const payload = { id: randomUUID(), ...moment };
   assert.equal((await journalRequest(port, host, path, { origin: 'http://' + host, payload })).status, 403);
   assert.equal((await journalRequest(port, host, path, { forwardedHost: tailnetHost, payload })).status, 403);
   assert.equal((await journalRequest(port, host, path, { payload: { ...payload, history: true } })).status, 400);
   assert.equal((await journalRequest(port, host, '/api/action', { payload: { ...payload, type: 'externalLearningMoment' } })).status, 403);
 
+  type JournalView = ReturnType<ReturnType<typeof openJournal>['get']>;
+  async function readState(): Promise<Pick<JournalView, 'activity' | 'saved' | 'wordIntakes'>> {
+    const response = await journalRequest(port, host, '/api/state');
+    assert.equal(response.status, 200);
+    return JSON.parse(response.text);
+  }
+  const before = await readState();
+  const source = 'External tutor · ChatGPT';
+  const duplicate = {
+    ...moment,
+    title: 'Another title for the rain example',
+    forms: ['再', '又'],
+    learnerQuote: 'Yesterday it rained again。昨天再下雨了？',
+    tutorFeedback: 'The rain had already happened, so use 又.',
+  };
+  const distinct = {
+    title: 'Repeated missed bus',
+    forms: moment.forms,
+    learnerQuote: 'She missed the bus again. 她再错过公交车了?',
+    difficulty: moment.difficulty,
+    explicitSave: moment.explicitSave,
+  } satisfies z.input<typeof learningMomentSchema>;
+  const ids = ['rain', 'rain-retry', 'bus'];
+  const input = [moment, duplicate, distinct].map((args, index) => JSON.stringify({
+    jsonrpc: '2.0', id: ids[index], method: 'tools/call',
+    params: { name: 'save_learning_moment', arguments: args },
+  }) + '\n').join('');
   const response = execFileSync(process.execPath, ['tutor-mcp.ts'], {
-    cwd: spike, env: { PATH: process.env.PATH, JOURNAL_PORT: String(port) }, timeout: 15_000, encoding: 'utf8',
-    input: JSON.stringify({ jsonrpc: '2.0', id: 1, method: 'tools/call',
-      params: { name: 'save_learning_moment', arguments: moment } }) + '\n',
+    cwd: spike, env: { PATH: process.env.PATH, JOURNAL_PORT: String(port) }, timeout: 15_000, encoding: 'utf8', input,
   });
-  const reply = JSON.parse(response);
-  assert.equal(reply.result?.isError, undefined);
-  assert.match(reply.result.content[0].text, /saved/i);
-  const { saved } = JSON.parse((await journalRequest(port, host, '/api/state')).text);
-  const notes = saved.filter((item: { title: string }) => item.title === moment.title);
-  assert.equal(notes.length, 1);
-  assert.equal(notes[0].source, 'External tutor');
-  assert.ok(notes[0].detail.includes(moment.learnerQuote));
-  assert.ok(notes[0].detail.includes(moment.tutorFeedback));
+  assert.deepEqual(response.trimEnd().split('\n').map(line => JSON.parse(line)), ids.map(id => ({
+    jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'Saved to Mandarin Journal.' }] },
+  })));
+  const { saved, activity, wordIntakes } = await readState();
+  const notes = saved.filter(note => note.source === source);
+  assert.deepEqual(notes.map(({ kind, title }) => ({ kind, title })), [
+    { kind: 'Note', title: moment.title }, { kind: 'Note', title: distinct.title },
+  ]);
+  for (const [note, example] of [[notes[0], moment], [notes[1], distinct]] as const) {
+    assert.ok(note.detail.includes(example.learnerQuote));
+    assert.ok(note.detail.includes(example.difficulty));
+    if ('tutorFeedback' in example) assert.ok(note.detail.includes(example.tutorFeedback));
+  }
+  assert.deepEqual(activity.filter(entry => entry.source === source).map(entry => entry.text), [
+    'Saved note · ' + moment.title, 'Saved note · ' + distinct.title,
+  ]);
+  assert.deepEqual(wordIntakes, before.wordIntakes);
 });
 
 test('only an authenticated extension can post a rendered reading on an allowed host', async t => {

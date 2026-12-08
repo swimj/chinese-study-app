@@ -3,19 +3,47 @@ import { spawnSync } from 'node:child_process';
 import { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import test from 'node:test';
+import type { z } from 'zod';
+import type { learningMomentSchema } from './external-learning-moment.ts';
 import { runTutorMcp } from './tutor-mcp.ts';
 
 const moment = {
   title: 'Choosing 又 or 再',
+  forms: ['又', '再'],
   learnerQuote: 'Yesterday it rained again. Is that 昨天再下雨了?',
+  difficulty: 'Distinguishing a repeated event that already happened from a future repetition.',
+  explicitSave: false,
   tutorFeedback: 'Use 又 here because it already rained again.',
+} satisfies z.input<typeof learningMomentSchema>;
+const explicitMoment = {
+  title: 'Explaining when something happened',
+  forms: [],
+  learnerQuote: 'Please save that I keep getting the time order mixed up.',
+  difficulty: 'Placing events in time when describing what happened.',
+  explicitSave: true,
+} satisfies z.input<typeof learningMomentSchema>;
+
+type ToolReply = {
+  id: number | null;
+  error?: { code: number };
+  result?: { isError?: boolean; content: { type: string; text: string }[] };
+};
+
+type ToolListing = {
+  name: string;
+  annotations: { readOnlyHint: boolean };
+  inputSchema: {
+    additionalProperties: boolean;
+    required: string[];
+    properties: Record<string, { type: string; maxLength?: number; items?: { type: string } }>;
+  };
 };
 const call = (id: number, args: unknown) => ({
   jsonrpc: '2.0', id, method: 'tools/call', params: { name: 'save_learning_moment', arguments: args },
 });
 const lines = (requests: unknown[]) => requests.map(r => JSON.stringify(r) + '\n').join('');
 
-async function exchange(input: string, send: typeof fetch) {
+async function exchange(input: string, send: typeof fetch): Promise<ToolReply[]> {
   let stdout = '';
   const output = new Writable({ write(chunk, _encoding, done) { stdout += chunk.toString(); done(); } });
   await runTutorMcp(Readable.from([input]), output, '4396', send);
@@ -37,34 +65,50 @@ test('the tunnel command negotiates its protocol and lists one documented write 
   assert.equal(result.status, 0, result.stderr);
   const replies = result.stdout.trimEnd().split('\n').map(line => JSON.parse(line));
   assert.deepEqual(replies.map(r => r.id), ['init', 1, 2]);
-  assert.equal(replies[0].result.protocolVersion, '2025-06-18');
-  assert.deepEqual(replies[0].result.capabilities, { tools: {} });
+  const initialized: { protocolVersion: string; capabilities: unknown; instructions: string } = replies[0].result;
+  assert.equal(initialized.protocolVersion, '2025-06-18');
+  assert.deepEqual(initialized.capabilities, { tools: {} });
+  assert.match(initialized.instructions, /Use Mandarin Journal during tutoring/);
+  assert.match(initialized.instructions, /the learner asks.*their own wording reveals/);
   assert.deepEqual(replies[1].result, {});
-  const tools = replies[2].result.tools;
+  const { tools }: { tools: ToolListing[] } = replies[2].result;
   assert.equal(tools.length, 1);
   assert.equal(tools[0].name, 'save_learning_moment');
   assert.equal(tools[0].annotations.readOnlyHint, false);
   assert.equal(tools[0].inputSchema.additionalProperties, false);
-  assert.deepEqual(tools[0].inputSchema.required.sort(), ['learnerQuote', 'title', 'tutorFeedback']);
-  assert.equal(tools[0].inputSchema.properties.learnerQuote.maxLength, 2000);
+  assert.deepEqual(tools[0].inputSchema.required.sort(), ['difficulty', 'explicitSave', 'forms', 'learnerQuote', 'title']);
+  const { properties } = tools[0].inputSchema;
+  assert.equal(properties.learnerQuote.maxLength, 2000);
+  assert.equal(properties.forms.type, 'array');
+  assert.equal(properties.forms.items?.type, 'string');
+  assert.equal(properties.difficulty.type, 'string');
+  assert.equal(properties.explicitSave.type, 'boolean');
+  assert.equal(properties.tutorFeedback.type, 'string');
 });
 
-test('one valid call sends only the learning moment and a new receipt ID to the local journal', async () => {
+test('valid calls send only the learning moments and fresh receipt IDs to the local journal', async () => {
   const sent: Request[] = [];
-  const replies = await exchange(lines([call(1, moment)]), async (url, init) => {
+  const replies = await exchange(lines([call(1, moment), call(2, explicitMoment)]), async (url, init) => {
     const req = new Request(url, init);
     sent.push(req);
     const { id } = await req.clone().json();
     return Response.json({ id });
   });
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0].url, 'http://127.0.0.1:4396/api/tutor-mcp/moments');
-  assert.equal(sent[0].method, 'POST');
-  assert.equal(sent[0].redirect, 'error');
-  const { id, ...saved } = await sent[0].json();
-  assert.match(id, /^[a-f0-9-]{36}$/);
-  assert.deepEqual(saved, moment);
-  assert.deepEqual(replies, [{ jsonrpc: '2.0', id: 1, result: { content: [{ type: 'text', text: 'Saved to Mandarin Journal.' }] } }]);
+  assert.equal(sent.length, 2);
+  const ids = new Set<string>();
+  for (const [request, expected] of [[sent[0], moment], [sent[1], explicitMoment]] as const) {
+    assert.equal(request.url, 'http://127.0.0.1:4396/api/tutor-mcp/moments');
+    assert.equal(request.method, 'POST');
+    assert.equal(request.redirect, 'error');
+    const { id, ...saved }: { id: string } & Record<string, unknown> = await request.json();
+    assert.match(id, /^[a-f0-9-]{36}$/);
+    assert.deepEqual(saved, expected);
+    ids.add(id);
+  }
+  assert.equal(ids.size, 2);
+  assert.deepEqual(replies, [1, 2].map(id => ({
+    jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'Saved to Mandarin Journal.' }] },
+  })));
 });
 
 test('malformed input, notifications and unknown or invalid calls never reach the journal', async () => {
@@ -78,10 +122,15 @@ test('malformed input, notifications and unknown or invalid calls never reach th
     call(15, { ...moment, url: 'https://example.org' }),
     { jsonrpc: '2.0', id: 16, method: 'resources/list' },
     { jsonrpc: '2.0', id: 17, method: 'tools/list' },
+    call(18, { ...moment, forms: '又' }),
+    call(19, { ...moment, forms: [17] }),
+    call(20, { ...moment, difficulty: '  ' }),
+    call(21, { ...moment, explicitSave: 'true' }),
   ]), async () => { writes++; throw new Error('Unexpected request'); });
   assert.equal(writes, 0);
   assert.deepEqual(replies.map(r => [r.id, r.error?.code]), [
     [null, -32700], [null, -32600], [12, -32602], [13, -32602], [14, -32602], [15, -32602], [16, -32601], [17, undefined],
+    [18, -32602], [19, -32602], [20, -32602], [21, -32602],
   ]);
 });
 
@@ -90,10 +139,15 @@ test('a failed request or invalid receipt never reports success or echoes upstre
     async () => { throw new Error('private failure'); },
     async () => new Response('private body', { status: 403 }),
     async () => Response.json({ id: 'private unrelated id' }),
+    async (_url, init) => {
+      const { id } = JSON.parse(String(init?.body));
+      return Response.json({ id, unexpected: 'private receipt metadata' });
+    },
     async () => new Response('private malformed receipt'),
   ];
   for (const fail of failures) {
     const [reply] = await exchange(lines([call(1, moment)]), fail);
+    assert.ok(reply.result);
     assert.equal(reply.result.isError, true);
     assert.match(reply.result.content[0].text, /could not confirm/i);
     assert.doesNotMatch(JSON.stringify(reply), /private/);
