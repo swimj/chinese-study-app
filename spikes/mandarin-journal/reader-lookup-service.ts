@@ -13,7 +13,7 @@ import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
 import { openLanguageRelease, type LanguageRelease } from './reader-language-release.ts';
 import type { RecallLexicon } from './recall-typo.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
-import type { PracticeLookupSource } from './reader-lookup-input.ts';
+import type { TextLookupSource } from './reader-lookup-input.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
 import { decideReaderCard, type ReaderCardCall } from './reader-decision.ts';
 
@@ -40,8 +40,7 @@ function modelEvidence(trace: Trace, outcome: 'answered' | 'error') {
     error: trace instanceof LookupModelError ? trace.message.slice(0, 500) : null };
 }
 
-export type { PracticeLookupSource } from './reader-lookup-input.ts';
-export type LookupSource = { documentId: string; blockId: string } | PracticeLookupSource;
+export type LookupSource = { documentId: string; blockId: string } | TextLookupSource;
 type Route = 'catalog' | 'dictionary' | 'context' | 'authored' | 'unavailable';
 const contextModelLabel = (model: string) => model === 'gpt-6.2-sol' ? 'Sol' : model;
 

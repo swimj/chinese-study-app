@@ -15,6 +15,11 @@ const requestSchema = z.union([recheckRequest, lookupRequest]);
 type LookupRequest = z.infer<typeof lookupRequest>;
 type Paragraphs = (documentId: string) => readonly { id: string; text: string }[] | undefined;
 
+const lookupSurface = { practice: 'Practice', chat: 'Talk', tutor: 'Tutor' } as const;
+function surfaceLabel(location: LookupRequest | ReaderDecisionRow) {
+  return 'source' in location ? lookupSurface[location.source.kind] : 'Reader';
+}
+
 function originalRequest(row: ReaderDecisionRow): LookupRequest {
   if ('source' in row) return { source: row.source, ...row.input };
   return { documentId: row.documentId, blockId: row.blockId, endBlockId: row.endBlockId,
@@ -24,8 +29,7 @@ function originalRequest(row: ReaderDecisionRow): LookupRequest {
 function occurrence(request: LookupRequest, paragraphs: Paragraphs) {
   const { kind, start, end } = request;
   if ('source' in request) {
-    // The browser carries the single rendered part. Later rechecks replay exactly
-    // this text, even after the card has been answered or left the table.
+    // Replay the displayed card part or message even after the learner leaves it.
     const input = { kind, start, end, text: request.text };
     if (!validFocus(input)) throw new ReaderRequestError(400, 'Invalid lookup range.');
     const context = traceContext({ before: input.text.slice(0, start), focus: input.text.slice(start, end), after: input.text.slice(end) });
@@ -79,15 +83,15 @@ export function readerWorkflow(ledger: ReturnType<typeof readerLedger>, service:
         if (!parent.result.answer || parent.result.route === 'context') {
           throw new ReaderRequestError(409, 'Only a quick answer can be checked in context.');
         }
-        return { label: 'source' in parent ? 'Check practice lookup in context' : 'Check lookup in context',
+        return { label: 'source' in parent ? `Check ${surfaceLabel(parent).toLowerCase()} lookup in context` : 'Check lookup in context',
           run: () => lookup(originalRequest(parent), parent) };
       }
-      return { label: 'source' in parsed ? 'Practice lookup' : 'Reader lookup', run: () => lookup(parsed, null) };
+      return { label: surfaceLabel(parsed) + ' lookup', run: () => lookup(parsed, null) };
     },
     prepareFlag(id: string) {
       const row = decision(id);
       if (row.result.route !== 'context' || !row.result.answer) throw new ReaderRequestError(409, 'Only a contextual answer can be marked wrong.');
-      return { label: 'source' in row ? 'Flag practice lookup' : 'Flag reader lookup', run() {
+      return { label: `Flag ${surfaceLabel(row).toLowerCase()} lookup`, run() {
         // A flag may arrive while the original growth pass is running. Its
         // withdrawal has its own cause and must survive a worker restart.
         if (!row.feedback) activity?.link('Dictionary feedback', id);

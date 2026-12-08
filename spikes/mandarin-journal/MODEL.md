@@ -322,11 +322,11 @@ retrying the same capture preserves the destinations already recorded.
     its case. A curiosity can stay in the scrapbook and return as a reminder.
 
     A lookup shows that the learner needed help understanding a particular
-    passage in Read or a line on a practice card. Looking up text on a card
+    passage in Read, a line on a practice card, a message in Talk, or a tutor reply. Looking up text on a card
     leaves the exercise open and records no practice attempt. Even one lookup
     can inform the judgment on a save or an ask. Two
     independent lookups of the same form and sense make it eligible for a
-    judgment of its own. Meeting it in distinct readings or on distinct cards strengthens
+    judgment of its own. Meeting it in distinct readings, cards, or messages strengthens
     the case for practice. The judge considers whether the learner is likely to produce
     it. An expression judged recognition-only from its first encounter can
     return in a read check or reminder. The evidence stays in the reader ledger.

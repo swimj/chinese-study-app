@@ -3,9 +3,10 @@ import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
-import { lookupEncounters, readingEvidence } from './lookup-encounters.ts';
+import { describeLookupSources, distinctLookupSources, lookupEncounters, readingEvidence } from './lookup-encounters.ts';
 import { lookupCandidates, lookupOutcomes, type LookupReview } from './lookup-admission.ts';
 import { readerLedger, type Decision } from './reader-ledger.ts';
+import type { TextLookupSource } from './reader-lookup-input.ts';
 
 function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'lookup-encounters-'));
@@ -129,4 +130,39 @@ test('parts of a card share one source, and a reading with the same ID is a diff
     source: { kind: 'practice', cardId: 'second-card', part: 'prompt' }, sentence: '明天就还。', pinyin: 'pīnyīn', gloss: 'return',
   });
   assert.deepEqual([still.count, still.readingCount, still.practiceCardCount], [1, 0, 1]);
+});
+
+test('each message is a distinct source across conversations and Tutor, even when IDs overlap', t => {
+  const { path, ledger } = setup(t);
+  const messageId = 'shared-id';
+  const chat = { kind: 'chat', threadId: 'first', messageId } as const;
+  const tutor = { kind: 'tutor', messageId } as const;
+  function record(source: TextLookupSource, text: string, day: number) {
+    const { input, startedAt, result } = lookup('', text, '还', 'return', day);
+    return ledger.record({ source, input, startedAt, result });
+  }
+  ledger.record(lookup(messageId, '借的钱要还。', '还', 'return'));
+  record({ kind: 'practice', cardId: messageId, part: 'prompt' }, '车要还。', 2);
+  record(chat, '记得还书。', 3);
+  record(chat, '记得还书。', 4);
+  record({ ...chat, messageId: 'another-turn' }, '这本也要还。', 5);
+  record({ ...chat, threadId: 'second' }, '明天就还。', 6);
+  const latest = record(tutor, '她借了伞。有空再还。', 7);
+  const [encounter] = lookupEncounters(path);
+  assert.deepEqual(encounter, {
+    form: '还', acceptedSenseId: 'return', count: 7, readingCount: 1, practiceCardCount: 1, messageCount: 4,
+    firstAt: '2026-12-01T11:00:00.000Z', lastAt: '2026-12-07T11:00:00.000Z',
+    source: tutor, sentence: '有空再还。', pinyin: 'pīnyīn', gloss: 'return',
+  });
+  assert.equal(distinctLookupSources(encounter), 6);
+  assert.equal(describeLookupSources(encounter), 'one reading, one practice card, and 4 messages');
+  assert.equal(describeLookupSources({ readingCount: 0, messageCount: 1 }), 'one message');
+  const evidence = readingEvidence(path);
+  assert.deepEqual(evidence('read'), [encounter]);
+
+  ledger.flag(latest);
+  const [afterFlag] = evidence('read');
+  assert.equal(afterFlag.messageCount, 3);
+  assert.ok('source' in afterFlag);
+  assert.deepEqual(afterFlag.source, { ...chat, threadId: 'second' });
 });

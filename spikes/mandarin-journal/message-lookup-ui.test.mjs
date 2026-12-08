@@ -1,0 +1,188 @@
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+import test from 'node:test';
+import { Window } from 'happy-dom';
+import { initialReading } from './reading.ts';
+
+async function until(check, description) {
+  for (let i = 0; i < 150; i++) {
+    const result = check();
+    if (result) return result;
+    await delay(20);
+  }
+  assert.fail('Journal did not reach the expected state: ' + description);
+}
+
+async function journal(t, { page, initial, onAction }) {
+  const window = new Window({
+    url: 'http://localhost/#' + page,
+    settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
+  });
+  const { document } = window;
+  document.write(readFileSync(new URL('./public/index.html', import.meta.url), 'utf8'));
+
+  // happy-dom has no layout. Give visible source text room for the lookup popover.
+  const rect = new window.DOMRect(20, 80, 100, 30);
+  window.HTMLElement.prototype.getBoundingClientRect = () => rect;
+  window.HTMLElement.prototype.getClientRects = function () {
+    return this.isConnected && !this.closest('[hidden], [inert]') ? [rect] : [];
+  };
+  window.Range.prototype.getClientRects = function () {
+    return this.startContainer.parentElement.getClientRects();
+  };
+
+  const reading = initialReading();
+  reading.documents = [];
+  reading.recentIds = [];
+  const state = {
+    mode: 'demo', settings: { pictures: 'off', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    activeThreadId: 'first', threads: [{ id: 'first', title: 'First' }], chat: [], tutor: [],
+    activity: [], annotationThreads: [], reflections: [], board: { deletedPieces: [] }, reading,
+    saved: [], wordIntakes: [], practice: { mode: 'Daily mix', done: false }, attempts: [],
+    ...initial,
+  };
+  const lookups = [];
+  const globals = {
+    window, document, location: window.location, history: window.history, sessionStorage: window.sessionStorage,
+    matchMedia: window.matchMedia.bind(window), requestAnimationFrame: window.requestAnimationFrame.bind(window),
+    setTimeout: window.setTimeout.bind(window), clearTimeout: window.clearTimeout.bind(window),
+    ResizeObserver: window.ResizeObserver, Event: window.Event, Node: window.Node, NodeFilter: window.NodeFilter,
+    innerWidth: window.innerWidth, innerHeight: window.innerHeight,
+    Option: function (text, value) {
+      const option = document.createElement('option');
+      option.text = text;
+      option.value = value;
+      return option;
+    },
+    fetch: async (path, options) => {
+      if (path === '/api/reader-lookup') {
+        const response = Promise.withResolvers();
+        lookups.push({
+          body: JSON.parse(options.body),
+          answer: result => response.resolve(Response.json(result)),
+          fail: () => response.resolve(Response.json({ error: 'Unavailable' }, { status: 503 })),
+        });
+        return response.promise;
+      }
+      if (path === '/api/action') onAction(JSON.parse(options.body), state);
+      else assert.equal(path, '/api/state');
+      return Response.json(state);
+    },
+  };
+  const previous = Object.getOwnPropertyDescriptors(globalThis);
+  for (const [key, value] of Object.entries(globals)) {
+    Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });
+  }
+  t.after(async () => {
+    await window.happyDOM.close();
+    for (const key of Object.keys(globals)) {
+      if (previous[key]) Object.defineProperty(globalThis, key, previous[key]);
+      else delete globalThis[key];
+    }
+  });
+
+  await import('./public/app.js?' + page);
+  await until(() => document.body.dataset.view === page && !document.querySelector('#thread-picker').disabled, page);
+  const query = selector => document.querySelector(selector);
+  const gloss = () => query('.an-gloss').textContent;
+  const control = name => [...document.querySelectorAll('.an-quote-action button')]
+    .find(el => el.textContent === name && !el.closest('[hidden]'));
+  const key = (target, label) => target.dispatchEvent(new window.KeyboardEvent('keydown', { key: label, bubbles: true }));
+  return { window, state, query, lookups, gloss, control, key };
+}
+
+test('a tutor lookup survives replacing its message controls and keeps the text offsets through retry and context', async t => {
+  const text = 'Try 𠀀银行。';
+  const initial = {
+    tutor: [
+      { id: 'my-question', role: 'user', text: '怎么说？' },
+      { id: 'tutor-reply', role: 'assistant', text, wordIntakeId: 'intake', wordRequestId: 'request',
+        reference: { kind: 'reading', id: 'source', label: '读物', quote: '借钱' } },
+      { id: 'english-only', role: 'assistant', text: 'Try another example.' },
+    ],
+    wordIntakes: [
+      { id: 'intake', requestId: 'request', text: '行', status: 'clarify', suggestions: ['行业'] },
+      { id: 'pending', status: 'pending', text: '另一个' },
+    ],
+  };
+  const { state, query, lookups, gloss, control, key } = await journal(t, { page: 'home', initial });
+  query('#tutor-toggle').click();
+  const words = () => query('#tutor-history [data-annotation-block="tutor-reply"]');
+  const row = words().parentElement;
+  assert.equal(row.querySelector('.source-link').textContent, '读物 ↗借钱');
+  assert.equal(row.querySelector('.word-choices').textContent, '行业Reply');
+  assert.equal(query('#tutor-history').querySelectorAll('.an-shortcut').length, 1);
+  const shortcut = row.querySelector('.an-shortcut');
+  assert.equal(shortcut.textContent, 'Look up 𠀀');
+  shortcut.focus();
+  key(shortcut, 'ArrowRight');
+  assert.equal(shortcut.textContent, 'Look up 银');
+  shortcut.click();
+  const request = { source: { kind: 'tutor', messageId: 'tutor-reply' }, text, kind: 'tap', start: 6, end: 7 };
+  assert.deepEqual(lookups.map(lookup => lookup.body), [request]);
+
+  lookups[0].fail();
+  const retry = await until(() => control('Retry lookup'), 'lookup retry');
+  retry.click();
+  assert.deepEqual(lookups[1].body, request);
+
+  state.wordIntakes[0].status = 'failed';
+  state.wordIntakes[1].status = 'ready';
+  const replaced = await until(() => words().parentElement !== row && words().parentElement, 'updated tutor turn');
+  assert.equal(replaced.querySelector('.word-choices button').textContent, 'Retry');
+  assert.equal(replaced.querySelectorAll('.an-shortcut').length, 1);
+  lookups[1].answer({ id: 'quick-answer', start: 6, end: 8, route: 'quick',
+    canCheckContext: true, answer: { gloss: 'bank' } });
+  await until(() => gloss() === 'bank', 'bank gloss');
+  assert.equal(query('.an-term').textContent, '银行');
+  assert.equal(control('Quote'), undefined);
+  control('Check in context').click();
+  assert.deepEqual(lookups[2].body, { previousDecisionId: 'quick-answer' });
+  lookups[2].answer({ id: 'context-answer', start: 6, end: 8, route: 'context', answer: { gloss: 'a financial institution' } });
+  await until(() => gloss() === 'a financial institution', 'contextual bank gloss');
+
+  key(query('[aria-label="Close lookup"]'), 'Escape');
+  assert.equal(query('.an-quote-action').hidden, true);
+  assert.equal(document.activeElement, replaced.querySelector('.an-shortcut'));
+});
+
+test('Talk clears an in-flight lookup on thread change even when the new thread shares the message ID', async t => {
+  const initial = {
+    threads: [{ id: 'first', title: 'First' }, { id: 'second', title: 'Second' }],
+    chat: [{ id: 'shared-id', role: 'assistant', text: '银行。' }],
+  };
+  const { window, query, lookups, gloss, control } = await journal(t, {
+    page: 'chat', initial,
+    onAction(action, state) {
+      assert.equal(action.type, 'selectThread');
+      assert.equal(action.threadId, 'second');
+      state.activeThreadId = action.threadId;
+      state.chat = [{ id: 'shared-id', role: 'user', text: '我们去学校。' }];
+    },
+  });
+  query('#chat-history .an-shortcut').click();
+  assert.deepEqual(lookups[0].body, { source: { kind: 'chat', threadId: 'first', messageId: 'shared-id' },
+    text: '银行。', kind: 'tap', start: 0, end: 1 });
+
+  const picker = query('#thread-picker');
+  picker.value = 'second';
+  picker.dispatchEvent(new window.Event('change'));
+  const message = await until(() => query('#chat-history [data-annotation-owner="second"]'), 'second conversation');
+  lookups[0].answer({ id: 'late-answer', start: 0, end: 2, answer: { gloss: 'bank' } });
+  await new Promise(resolve => setImmediate(resolve));
+  assert.equal(query('.an-quote-action').hidden, true);
+  assert.notEqual(gloss(), 'bank');
+
+  query('#chat-draft').focus();
+  const range = document.createRange();
+  range.setStart(message.firstChild, 3);
+  range.setEnd(message.firstChild, 5);
+  window.getSelection().addRange(range);
+  document.dispatchEvent(new window.Event('selectionchange'));
+  assert.ok(control('Look up'));
+  control('Quote').click();
+  assert.equal(query('#annotation-panel').hidden, false);
+  assert.equal(query('#annotation-panel blockquote').textContent, '学校');
+  assert.equal(lookups.length, 1);
+});

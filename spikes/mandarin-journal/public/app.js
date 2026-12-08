@@ -150,6 +150,7 @@ async function refreshScrapbookProgress() {
   state.activity = updated.activity;
   state.tutor = updated.tutor;
   renderTutor();
+  annotations.render();
   watchScrapbookProgress();
   renderSaved();
   renderWall(scrapbook.render());
@@ -384,6 +385,7 @@ function messageNode(message, casual = false) {
   const ref = message.reference;
   if (ref && sourceHref(ref)) {
     const a = link(ref.label + ' ↗', sourceHref(ref), 'source-link');
+    a.dataset.lookupIgnore = '';
     if (ref.quote) a.append(node('span', ref.quote, 'source-quote'));
     el.append(a);
   } else if (message.sourceLabel) el.append(node('span', message.sourceLabel, 'message-source'));
@@ -393,6 +395,8 @@ function messageNode(message, casual = false) {
       words.dataset.annotationSurface = 'chat';
       words.dataset.annotationOwner = state.activeThreadId;
       words.dataset.annotationBlock = message.id;
+    } else if (message.role === 'assistant' && message.id) {
+      annotations.tutorReply(words, message.id);
     }
     el.append(words);
   }
@@ -422,6 +426,7 @@ function renderConversationTurn() {
       failure.append(node('span'), button('Retry', retryPending, 'text-button'));
       failure.firstChild.setAttribute('role', 'status');
       failure.lastChild.dataset.turnRetry = '';
+      failure.lastChild.dataset.lookupIgnore = '';
       box.replaceChildren(outgoing, incoming, failure);
       if (kind === 'tutor' && !state.tutor.length) get('tutor-history').replaceChildren();
     }
@@ -470,10 +475,15 @@ function renderTutor() {
     const stamp = JSON.stringify([message, item?.status, originalNote, message.reference && sourceHref(message.reference)]);
     if (existing[i]?.dataset.turn === stamp) return;
     const el = messageNode(message);
-    if (originalNote) el.append(link('Original tutor note ↗', originalNote, 'text-button'));
+    if (originalNote) {
+      const original = link('Original tutor note ↗', originalNote, 'text-button');
+      original.dataset.lookupIgnore = '';
+      el.append(original);
+    }
     const reply = replyTarget(state, message);
     if (reply || item?.status === 'failed') {
       const actions = node('div', undefined, 'options word-choices');
+      actions.dataset.lookupIgnore = '';
       if (reply) {
         for (const choice of item?.suggestions || []) {
           actions.append(button(choice, () => submit({ type: 'tutor', message: choice, surface: 'home', source: item.text, wordReplyTo: reply.wordReplyTo }), '', true));

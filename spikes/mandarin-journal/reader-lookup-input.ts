@@ -5,12 +5,17 @@ export const lookupShownRequest = z.strictObject({ id: z.uuid(), clientMs: z.num
 
 const identifier = z.string().min(1).max(256);
 const practiceSource = z.strictObject({ kind: z.literal('practice'), cardId: identifier, part: identifier });
-export type PracticeLookupSource = z.infer<typeof practiceSource>;
+const textSource = z.discriminatedUnion('kind', [
+  practiceSource,
+  z.strictObject({ kind: z.literal('chat'), threadId: identifier, messageId: identifier }),
+  z.strictObject({ kind: z.literal('tutor'), messageId: identifier }),
+]);
+export type TextLookupSource = z.infer<typeof textSource>;
 
 const gesture = { kind: z.enum(['tap', 'selection']), start: z.number().int().nonnegative(), end: z.number().int().nonnegative() };
 const readingRequest = z.strictObject({ documentId: identifier, blockId: identifier, endBlockId: identifier.optional(), ...gesture });
-const practiceRequest = z.strictObject({ source: practiceSource, text: z.string().min(1), ...gesture });
-export const lookupRequest = z.union([readingRequest, practiceRequest]);
+const textRequest = z.strictObject({ source: textSource, text: z.string().min(1), ...gesture });
+export const lookupRequest = z.union([readingRequest, textRequest]);
 
 export function validFocus(input: LookupInput) {
   const focus = input.text.slice(input.start,input.end);

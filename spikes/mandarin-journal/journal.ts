@@ -901,7 +901,9 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
     case 'lesson': {
       const readingSense = event.context.readingSense as ReadingSense | undefined;
       if (readingSense) {
-        source = { label: readingSense.source?.kind === 'practice' ? 'Your earlier practice' : 'Your reading', quote: readingSense.sentence };
+        const labels = { practice: 'Your earlier practice', chat: 'Your conversation', tutor: 'Your tutor conversation' };
+        const label = readingSense.source ? labels[readingSense.source.kind] : 'Your reading';
+        source = { label, quote: readingSense.sentence };
         break;
       }
       const sentences = Array.isArray(event.context.sentences)
@@ -2779,6 +2781,7 @@ function upgrade(body: string): State {
   // Older board observations had only their text, which can repeat across distinct turns.
   parsed.tutor.forEach((message, index) => {
     if (message.kind === 'observation' && message.reference?.kind !== 'reflection') message.id ??= 'legacy-observation-' + index;
+    else if (message.role === 'assistant') message.id ??= 'legacy-tutor-' + index;
   });
   if ('documentId' in parsed.reading) delete parsed.reading.documentId;
   parsed.reading.bookmarkedAt ??= {};
@@ -3069,6 +3072,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return { revision: Number(row.revision), s: upgrade(String(row.body)) };
   }
   function write(s: State, revision: number) {
+    // New replies need a durable lookup anchor before this revision reaches the browser.
+    for (const message of s.tutor) {
+      if (message.role === 'assistant') message.id ??= randomUUID();
+    }
     const result = db.prepare('UPDATE journal SET body=?,revision=revision+1 WHERE id=1 AND revision=?')
       .run(JSON.stringify(s), revision);
     if (!result.changes) throw new JournalConflict('Another session updated the journal. Please retry.');

@@ -3,13 +3,13 @@ import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, unlinkSync,
 import { join } from 'node:path';
 import { z } from 'zod';
 import type { LookupInput, LookupAnswer } from './reader-dictionary.ts';
-import type { PracticeLookupSource } from './reader-lookup-input.ts';
+import type { TextLookupSource } from './reader-lookup-input.ts';
 
 export const feedbackRequest = z.strictObject({ id: z.string().uuid() });
 
 // Version 1 readings retain the exact location fields already stored on disk.
 type DecisionLocation = { documentId: string; blockId: string; endBlockId: string; sourceEnd: number }
-  | { source: PracticeLookupSource };
+  | { source: TextLookupSource };
 
 export type Decision = DecisionLocation & {
   trigger?: 'gesture' | 'check_in_context';
