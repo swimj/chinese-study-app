@@ -9,7 +9,7 @@ import { extractArticle, ImportError } from './article.ts';
 import { judgeImport } from './import-judge.ts';
 import { articleUrl, importArticle } from './import-reading.ts';
 import { importRenderedReading, type ExtensionImport } from './extension-import.ts';
-import { learningMomentFields } from './external-learning-moment.ts';
+import { learningMomentFields, momentWindowMs, sameLearningMoment } from './external-learning-moment.ts';
 import {
   initialReading,
   documentsFor,
@@ -69,7 +69,7 @@ import type { NoticeRequest } from './situations/notice.ts';
 import { FEEDBACK_PROMPT, type CorrectionCallback, type RetryJudgment } from './situations/feedback.ts';
 import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
-  eventById, hasRecord, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
+  eventById, hasRecord, recentExternalMoments, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
 } from './record.ts';
 import { choiceForms, contrastsFrom, writtenForm, type Contrasts } from './contrast.ts';
 import { rank, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
@@ -280,6 +280,7 @@ type PracticeInputs = {
   skippedForms: () => Set<string>;
 };
 type Outbox = PracticeInputs & {
+  recentExternalMoments: (since: string, until: string) => RecordedEvent[];
   events: NewEvent[];
   judgments: JudgmentRecord[];
   hasLookupCandidates: () => boolean;
@@ -581,16 +582,14 @@ function context(
     saved: s.saved,
   };
 }
+function appendSaved(s: State, item: Item) {
+  s.saved.push(item);
+  logActivity(s, 'Saved ' + item.kind.toLowerCase() + ' · ' + item.title, item.reference?.label ?? item.source, item.reference);
+}
 function keep(s: State, kind: 'Word' | 'Note', title: string, detail: string, src: string, reference?: Reference) {
   const previous = s.saved.find(item => item.kind === kind && item.title === title && item.detail === detail && item.source === src);
-  if (previous) {
-    showSaved(s.board, [previous.id]);
-    return previous.id;
-  }
-  const pieceId = randomUUID();
-  s.saved.push({ id: pieceId, savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
-  logActivity(s, 'Saved ' + kind.toLowerCase() + ' · ' + title, reference?.label ?? src, reference);
-  return pieceId;
+  if (previous) return showSaved(s.board, [previous.id]);
+  appendSaved(s, { id: randomUUID(), savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
 }
 /** A stash records a deliberate save on the event that asked the tutor to keep it. */
 async function applyAction(
@@ -839,9 +838,6 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
     : undefined;
   let source: { label: string; quote?: string; context?: string; saved?: Item };
   switch (event.kind) {
-    case 'externalLearningMoment':
-      source = { label: 'External tutor', quote: excerpt, context: tutorSaid };
-      break;
     case 'chat':
     case 'reflect': {
       const lines = event.text.split('\n');
@@ -2249,11 +2245,17 @@ async function mutate(
   // Older tabs can still retry a whole-reading save, including one with a receipt.
   if (a.type === 'saveReading') return;
   if (a.type === 'externalLearningMoment') {
-    const detail = '“' + a.learnerQuote + '”\n\n' + a.tutorFeedback;
-    const pieceId = keep(s, 'Note', a.title, detail, 'External tutor');
+    const since = new Date(Date.parse(now) - momentWindowMs).toISOString();
+    if (outbox.recentExternalMoments(since, now).some(previous => sameLearningMoment(a, previous))) {
+      activityOutcome('Already saved');
+      return;
+    }
+    const detail = ['“' + a.learnerQuote + '”', a.difficulty];
+    if (a.tutorFeedback) detail.push('ChatGPT feedback · ' + a.tutorFeedback);
+    appendSaved(s, { id: a.id, savedAt: now, kind: 'Note', title: a.title, detail: detail.join('\n\n'), source: 'External tutor · ChatGPT' });
     outbox.events.push({
-      id: a.id, at: now, kind: 'externalLearningMoment', surface: 'externalTutor', ref: pieceId,
-      text: a.learnerQuote, context: { tutorSaid: a.tutorFeedback },
+      id: a.id, at: now, kind: 'externalLearningMoment', surface: 'externalTutor', ref: a.id, text: a.learnerQuote,
+      context: { source: 'ChatGPT', forms: a.forms, difficulty: a.difficulty, explicitSave: a.explicitSave, tutorSaid: a.tutorFeedback },
     });
     return;
   }
@@ -2854,7 +2856,7 @@ function prioritiesFrom(db: DatabaseSync, now: Date, zone: string, admission: Re
     // meaning of a quiet piece cannot put it back in recall via this route.
     const event = byId.get(signal.eventId)!;
     return !(quiet.has(signal.form) && signal.role === 'needed' &&
-      (event.kind === 'ask' || event.kind === 'annotation' || event.kind === 'externalLearningMoment') &&
+      (event.kind === 'ask' || event.kind === 'annotation') &&
       (event.text.includes(signal.form) || String(event.context.respondingTo ?? '').includes(signal.form)));
   });
   const contrasts = contrastsFrom(signals, zone, [...byId.values()]);
@@ -3310,9 +3312,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         const forms = recordTargets(db).map((t) => t.form);
         const c = event.context as { respondingTo?: string; tutorSaid?: string; kind?: string; prompt?: string; reference?: string; explanation?: string };
         const request: NoticeRequest = {
-          // A takeaway from an outside tutor has the same evidence as a reflected
-          // exchange: the learner’s own words and the teaching they already saw.
-          kind: event.kind === 'externalLearningMoment' ? 'reflect' : event.kind as NoticeRequest['kind'],
+          kind: event.kind as NoticeRequest['kind'],
           text: event.text,
           respondingTo: c.respondingTo,
           tutorSaid: c.tutorSaid || undefined,
@@ -3753,6 +3753,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const priorSlots = new Set(openSlots(s.practice));
     const formerlyShown = currentCard(s.practice)?.id;
     const outbox: Outbox = {
+      recentExternalMoments: (since, until) => recentExternalMoments(db, since, until),
       ...inputs, events: [], judgments: [], currentPracticeInputs: practiceInputs,
       judge: async (eventId, input) => {
         if (input.explicit) outbox.events.push(...reopenSavedForms(input.forms.map(w => w.form), a.id, false));

@@ -94,7 +94,7 @@ for (const [folder, extensions] of [
 
 const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer' | 'readingPosition' | 'saveReading'>, string> = {
   capture: 'Home capture', tutor: 'Ask the tutor', chat: 'Send chat message', reflect: 'Reflect on chat',
-  externalLearningMoment: 'Save external tutoring moment',
+  externalLearningMoment: 'Save tutoring moment from ChatGPT',
   practice: 'Prepare practice', next: 'Next practice card',
   reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help', skipForToday: 'Skip practice expression',
   withdrawAdmission: 'Remove expression from practice', undoAdmissionWithdrawal: 'Undo practice removal',

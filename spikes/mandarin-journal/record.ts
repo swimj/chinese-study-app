@@ -18,7 +18,7 @@ export type EventKind = 'externalLearningMoment' | 'chat' | 'ask' | 'annotation'
  * lines are read through their reflection, which carries the learner's lines
  * from that stretch and the takeaways they were shown.
  */
-export const productionKinds: readonly EventKind[] = ['reflect', 'ask', 'annotation', 'answer', 'externalLearningMoment'];
+export const productionKinds: readonly EventKind[] = ['reflect', 'ask', 'annotation', 'answer'];
 
 export type NewEvent = {
   id: string;
@@ -101,6 +101,7 @@ export function createRecordTables(db: DatabaseSync) {
     CREATE INDEX IF NOT EXISTS judgments_event ON judgments(event_id, source);
     CREATE INDEX IF NOT EXISTS events_withdrawals ON events(seq)
       WHERE kind IN ('admissionWithdrawn','admissionWithdrawalUndone');
+    CREATE INDEX IF NOT EXISTS events_external_moment_at ON events(at) WHERE kind='externalLearningMoment';
     CREATE INDEX IF NOT EXISTS events_skip_at ON events(at) WHERE kind='skip';
     CREATE TABLE IF NOT EXISTS targets(
       id INTEGER PRIMARY KEY AUTOINCREMENT,
@@ -168,6 +169,11 @@ export function skippedPracticeForms(db: DatabaseSync, now: Date, zone: string):
     }
   }
   return forms;
+}
+
+export function recentExternalMoments(db: DatabaseSync, since: string, until: string) {
+  return db.prepare("SELECT * FROM events WHERE kind='externalLearningMoment' AND at BETWEEN ? AND ?")
+    .all(since, until).map(eventFrom);
 }
 
 export function recentRefreshSentences(db: DatabaseSync, form: string): string[] {

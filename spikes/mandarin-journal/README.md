@@ -24,7 +24,7 @@ Which journal opens is separate from the tutor mode. `npm start` opens this chec
 
 ## Bring a moment from another tutor
 
-An external tutor can use `save_learning_moment` to send a short title, the learner’s own words and the feedback it gave. The journal keeps a scrapbook note labelled **External tutor** and processes the encounter through its ordinary language notice. The tool confirms the save after the journal commits it. The tutor uses the current conversation to decide whether it has already sent a moment. It has no tool to read journal history. To connect ChatGPT to the fixture through the Mini’s private tunnel, follow the [tutor MCP setup](RUNBOOK.md#bring-a-learning-moment-from-chatgpt).
+Select the Mandarin Journal plugin once in a ChatGPT tutoring chat. If a point matters, ask “please record this in my Mandarin journal.” ChatGPT can also save a moment when your own words show a specific difficulty. Each captured moment becomes a Scrapbook note labelled **External tutor · ChatGPT**, with your wording, what was difficult, and any explanation ChatGPT already gave. Repeated calls for the same moment within ten minutes keep one note. The [tutor MCP setup](RUNBOOK.md#bring-a-learning-moment-from-chatgpt) connects the plugin to a fixture journal through the Mini’s tunnel.
 
 ## Home
 

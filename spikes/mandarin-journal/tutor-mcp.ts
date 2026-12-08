@@ -7,7 +7,7 @@ import { learningMomentSchema } from './external-learning-moment.ts';
 
 const tool = {
   name: 'save_learning_moment',
-  description: "During Mandarin tutoring, use this tool when the learner's own words reveal a specific recurring difficulty worth revisiting. Capture it when it comes up, even without a request to save. Give the moment a short title. Quote the learner's wording verbatim and record the explanation or correction you gave them separately. A word appearing in a tutor example supplies no new learner evidence. If an earlier call in this conversation already captured the same difficulty and the learner is just discussing it further, skip another save. Continue answering the tutoring question naturally.",
+  description: "Save once when the learner describes a specific Mandarin difficulty in their own words or explicitly asks to record a point. Quote their wording and identify what they wanted to learn. Include feedback only if you already gave it. Skip tutor-only examples, turns without learner evidence or a save request, and revisits of a moment already saved in this chat. Continue the tutoring conversation naturally.",
   inputSchema: z.toJSONSchema(learningMomentSchema, { io: 'input' }),
   annotations: { readOnlyHint: false, destructiveHint: false, idempotentHint: false, openWorldHint: false },
 };
@@ -69,6 +69,7 @@ async function reply(line: string, endpoint: string, send: typeof fetch) {
       return result({
         protocolVersion: '2025-06-18',
         capabilities: { tools: {} },
+        instructions: "Use Mandarin Journal during tutoring to save a learning moment when the learner asks you to record it or their own wording reveals a specific Mandarin difficulty worth revisiting. Quote the learner and include any feedback you have already given. Skip tutor-only examples, ordinary turns with no learner evidence, and revisits of a difficulty already saved in this chat.",
         serverInfo: { name: 'mandarin-journal', version: '1.0.0' },
       });
     case 'ping':
@@ -78,7 +79,7 @@ async function reply(line: string, endpoint: string, send: typeof fetch) {
     case 'tools/call': {
       if (params?.name !== tool.name) return rpcError(id, -32602, 'Unknown tool');
       const moment = learningMomentSchema.safeParse(params.arguments);
-      if (!moment.success) return rpcError(id, -32602, 'Expected a short title, a learner quote and the feedback given.');
+      if (!moment.success) return rpcError(id, -32602, 'Expected a title, forms, learner quote, difficulty and explicit-save flag. Feedback is optional.');
       return result(await save(moment.data, endpoint, send));
     }
     default:
