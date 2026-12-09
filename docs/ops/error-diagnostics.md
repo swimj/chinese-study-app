@@ -9,31 +9,40 @@ can and cannot prove. Deployment and Grafana setup remain in the
 
 | What the learner saw | First place to look | What it establishes |
 | --- | --- | --- |
-| `Failed to fetch` with a client incident ID during a review or contrast commit | `hosted:inspect-client-incidents` | The browser's auth-token or fetch promise rejected. A matching backend success proves the commit completed; no matching success does not prove it never arrived. |
+| `Failed to fetch` while saving vocabulary work | [Vocabulary save diagnostics](#vocabulary-save-diagnostics) | A browser error alone cannot tell whether the server saved the action or closed the session. |
 | An HTTP error without an ID | Service metrics, `fly logs`, then the relevant domain store | The browser received an HTTP response. Existing route-specific logging varies. |
 | A shared introduction or teaching-exercise preparation failure | Operator view's [Preparation failures tab](#shared-word-preparation-failures) | The shared word/stage status, last error, and recorded attempt history. |
 | General-practice preparation fails after teaching | Content improvement → Needs attention | The failed preparation's source, attempt count, retained invocation, and whether operator retry is available; see [preparation retries](../vocabulary-learning.md#preparation-retries). |
 | A generic aborted request in Grafana | Prometheus route/method/outcome metrics | A response closed before completion. It is aggregate telemetry, not a per-request log, and `GET /api/*` may be unresolved to a specific route. |
 
+## Vocabulary save diagnostics
+
+A fetch rejection can happen before the request reaches the app, or after a
+write commits but before the browser receives a response. Vocabulary session
+requests for the next exercise, a command, or completion do not attach a
+client incident ID. When you can identify the write, use a
+[bounded, read-only check](./cloud-production-observation.md) of the learner's
+stored session state:
+
+- **Did the interaction save?** For a request that records a session action,
+  match the learner, session, and request's `clientActionId` in
+  `session_actions.client_action_id`. A matching action establishes that the
+  interaction was recorded, not that the session's learning effects were applied.
+  An absent row does not establish that the request never reached the app.
+- **Did the session finalize?** Check `vocabulary_session_completions` for the
+  same learner, session, and completion ID (when known). Verify that the
+  intended `through_sequence` has a `closed` completion. The close transaction
+  applies learning effects at that boundary; a `pending` completion only
+  establishes that finalization was staged.
+
 ## Client transport incidents
 
-Client transport incidents cover only these durable commit requests:
-
-- accepted review-attempt batches; and
-- accepted contrast-selection attempts.
-
-The frontend records an incident when either the Clerk token provider rejects
-(`phase: authentication`) or native `fetch()` rejects (`phase: fetch`). HTTP
-responses, including 4xx and 5xx responses, resolve the fetch promise and keep
-using the existing API error contract. The error shown in the application adds
-`Client incident ID: <uuid>`.
-
-A fetch rejection is intentionally treated as ambiguous. It can happen before
-the request reaches the application, while a request or response is in flight,
-or after the backend has committed but before the browser receives the
-response. The incident therefore does not trigger a commit retry and does not
-claim that the commit failed. Correlate its event IDs with
-`study_commit.succeeded` logs and durable attempt state.
+Client incident IDs describe retired review, pure-cue assessment, and contrast
+commit routes, not vocabulary-session writes. The incident API can still accept
+bounded records for those legacy routes. A historical record distinguishes
+an authentication rejection from a fetch rejection. If a matching historical
+`study_commit.succeeded` log is still available, it confirms the legacy commit
+completed. Missing records or logs do not prove the server never received it.
 
 The bounded incident contains:
 
@@ -47,11 +56,11 @@ It excludes the request body, answers, raw URL, auth token, headers, cookies,
 stack, learner content, and arbitrary browser state. The server reconstructs an
 allowlisted record rather than persisting extra client-supplied fields.
 
-Pending incidents are stored in browser local storage under a Clerk-user-scoped
-key (or the single trusted-local scope). The queue is capped at 20 records and
+Legacy incident capture stored pending records in browser local storage under a
+Clerk-user-scoped key (or the single trusted-local scope). The queue is capped at 20 records and
 records older than 30 days are excluded when the queue is accessed. The
-frontend tries to upload the queue after authenticated app startup and whenever
-the browser emits `online`. A failed upload leaves the queue intact; successful
+frontend can still upload queued records at authenticated startup or when the
+browser emits `online`. A failed upload leaves the queue intact; successful
 uploads are deduplicated by diagnostic ID on the server and removed locally.
 
 Uploaded incidents produce a compact `client_transport.received` stderr event
@@ -162,8 +171,7 @@ fixed message, error name, and status. Aggregate metrics count a completed 5xx,
 but there is no universal request ID, route/error stack record, or global
 uncaught-exception ledger.
 
-Outside the two accepted-commit routes covered by client incidents, the API
-client has no timeout, retry, request ID, or remote frontend telemetry. HTTP
+The generic API client does not add a timeout, retry, or request ID. HTTP
 errors show the server's safe message; native fetch and token errors surface
 their browser error string. There is no global `window.onerror` or
 `unhandledrejection` collection. Expand diagnostics only around an observed,

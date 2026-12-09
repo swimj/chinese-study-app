@@ -545,9 +545,10 @@ posts eligible, however old their publication dates are.
 ## Client incidents
 
 `POST /api/client-incidents` accepts an authenticated batch of 1–20 strictly
-bounded `client_transport_incident.v1` records. The current schema accepts only
-authentication or native-fetch failures from accepted-review and accepted-
-contrast commit routes. A valid batch returns `204`; malformed records return
+bounded `client_transport_incident.v1` records. The schema accepts authentication
+or native-fetch failures from three retired routes: accepted review, pure-cue
+assessment, and accepted contrast. Vocabulary-session requests do not produce
+these records. A valid batch returns `204`; malformed records return
 `400`. Upload is diagnostic-only and never retries or changes the associated
 study commit. See [error logging and diagnostics](./ops/error-diagnostics.md#client-transport-incidents).
 
