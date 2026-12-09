@@ -1,3 +1,4 @@
+import { setComposerValue, watchComposer } from './composers.js';
 import { passageLookups } from './reader-lookup.js';
 
 const sourceSelector = '[data-annotation-surface][data-annotation-owner][data-annotation-block]';
@@ -191,7 +192,8 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   progress.append(progressText, retry);
   const form = element('form', 'an-form');
   const input = element('textarea', 'an-input');
-  input.rows = 2;
+  input.rows = 1;
+  watchComposer(input);
   input.maxLength = 1600;
   const actions = element('div', 'an-actions');
   const save = button('an-save', 'Save note');
@@ -450,7 +452,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     clearCandidate();
     current = { anchor, id, trigger, preview: mode === 'hover', mode };
     form.classList.toggle('an-asking', mode === 'ask');
-    input.value = drafts.get(keyFor(current)) || '';
+    setComposerValue(input, drafts.get(keyFor(current)) || '');
     panel.hidden = false;
     displayThread();
     for (const [el, { marker }] of controls) marker.setAttribute('aria-expanded', String(Boolean(id && el === block)));
@@ -866,7 +868,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   chooser.onchange = () => open(chooser.value);
   input.oninput = () => { if (current) setDraft(keyFor(current), input.value); updateButtons(); };
   input.onkeydown = e => {
-    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && !save.disabled) {
+    if (e.key === 'Enter' && (e.metaKey || e.ctrlKey) && !e.isComposing && e.keyCode !== 229 && !save.disabled) {
       e.preventDefault();
       form.requestSubmit(current?.mode === 'ask' ? ask : save);
     }
@@ -884,7 +886,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     if (askTutor) {
       // The pending action owns this question. A follow-up draft belongs to
       // the new thread ID, which is also used by its margin marker.
-      input.value = '';
+      setComposerValue(input, '');
       setDraft(key, '');
       input.focus({ preventScroll: true });
       await submit(action);
@@ -953,6 +955,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     }
     if (current && !current.preview && !panel.contains(e.target) && !e.target.closest('.an-rail')) close();
   });
+  new ResizeObserver(schedulePosition).observe(panel);
   window.addEventListener('resize', schedulePosition);
   window.addEventListener('scroll', schedulePosition, true);
   window.visualViewport?.addEventListener('resize', schedulePosition);
@@ -965,7 +968,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     setDraft(key, draft);
     if (current?.id === id && current.mode !== 'capture') {
       current.id = action.annotationId;
-      input.value = draft;
+      setComposerValue(input, draft);
     }
   }
   return { render, close, open, restore, practicePart, tutorReply };

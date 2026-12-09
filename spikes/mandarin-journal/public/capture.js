@@ -1,3 +1,4 @@
+import { setComposerValue } from './composers.js';
 export function replyTarget(state, message) {
   if (message?.role !== 'assistant') return;
   if (message.captureQuestionId && !message.captureResolved) {
@@ -36,8 +37,8 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   let polling = false;
   let hasPendingProgress = false;
 
-  input.value = ui.wordDraft || '';
-  context.value = ui.wordContext || '';
+  setComposerValue(input, ui.wordDraft || '');
+  setComposerValue(context, ui.wordContext || '');
   function renderComposer() {
     const eligible = offersContext(input.value);
     const takingNote = eligible && ui.wordStep === 'context';
@@ -102,8 +103,8 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     }
   };
   function setDraft(text, source) {
-    input.value = text;
-    context.value = source;
+    setComposerValue(input, text);
+    setComposerValue(context, source);
     ui.wordDraft = text;
     ui.wordContext = source;
     if (source && offersContext(text)) ui.wordStep = 'context';

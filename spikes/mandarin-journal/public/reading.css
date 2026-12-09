@@ -109,10 +109,15 @@ body:is([data-view='read'], [data-view='library'], [data-view='chat'], [data-vie
   inset: auto 1rem max(1rem, env(safe-area-inset-bottom)) auto;
   margin: 0;
 }
+@media (max-width: 860px) {
+  body:is([data-view='read'], [data-view='library'], [data-view='chat'], [data-view='practice']) .with-tutor #tutor {
+    bottom: calc(var(--covered-bottom, 0px) + max(1rem, env(safe-area-inset-bottom)));
+  }
+}
 @media (min-width: 861px) {
   body[data-view='read'] .with-tutor .article { right: min(27rem, 35vw); }
   body:is([data-view='read'], [data-view='library'], [data-view='chat'], [data-view='practice']) .with-tutor #tutor {
-    inset: 0 0 0 auto;
+    inset: var(--visible-top, 0px) 0 var(--covered-bottom, 0px) auto;
     width: min(27rem, 35vw);
     display: flex;
     flex-direction: column;
@@ -194,6 +199,7 @@ body[data-view='home'] .home-import-panel #notice {
 .reader-import { margin-block: .8rem; }
 .reader-import label { display: block; margin-bottom: .4rem; }
 .reader-import .notice { margin-bottom: 0; }
+#reader-pasted-text { --composer-cap: 12lh; --composer-share: .4; }
 .reader-import-paste, .reader-import .notice + button, .reader-import-paste button { margin-top: .75rem; }
 .reader-import-preview {
   margin-top: .75rem;

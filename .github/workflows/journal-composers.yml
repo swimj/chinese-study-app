@@ -1,0 +1,33 @@
+name: Journal composer browser tests
+on:
+  pull_request:
+    paths:
+      - 'spikes/mandarin-journal/public/**'
+      - 'spikes/mandarin-journal/browser-tests/**'
+      - 'spikes/mandarin-journal/playwright.config.mjs'
+      - 'spikes/mandarin-journal/package*.json'
+      - 'spikes/mandarin-journal/server.ts'
+      - '.github/workflows/journal-composers.yml'
+jobs:
+  composers:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: spikes/mandarin-journal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: spikes/mandarin-journal/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox webkit
+      - run: npm run test:browser
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: journal-composers
+          path: spikes/mandarin-journal/.local/browser-results
+          include-hidden-files: true
+          retention-days: 7

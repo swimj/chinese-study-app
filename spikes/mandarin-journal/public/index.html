@@ -67,9 +67,9 @@
                 <p id="word-refresh-error" class="sub" hidden></p>
                 <form id="word-form">
                   <textarea id="word-text" aria-label="A word, a link, or a sentence" maxlength="2048"
-                    rows="2" required placeholder="A word, a link, a sentence…"></textarea>
+                    rows="1" required placeholder="A word, a link, a sentence…"></textarea>
                   <textarea id="word-context" aria-labelledby="word-heading" aria-describedby="word-back"
-                    maxlength="2000" rows="2" placeholder="Optional" hidden></textarea>
+                    maxlength="2000" rows="1" placeholder="Optional" hidden></textarea>
                   <div class="capture-actions">
                     <button type="button" id="word-back" hidden></button>
                     <button type="submit" id="word-next" class="capture-action" hidden>Continue <span aria-hidden="true">↵</span></button>
@@ -140,7 +140,7 @@
               </div>
               <form id="chat-form">
                 <label class="sr" for="chat-draft">Your message to your conversation partner</label>
-                <textarea name="message" id="chat-draft" rows="2" required maxlength="1600" placeholder="写点什么……"></textarea>
+                <textarea name="message" id="chat-draft" rows="1" required maxlength="1600" placeholder="写点什么……"></textarea>
                 <div class="tools">
                   <button class="primary">Send</button><button id="reflect" type="button">Reflect with tutor</button>
                 </div>
@@ -199,14 +199,15 @@
           </div>
           <form id="tutor-form" class="composer">
             <label id="tutor-draft-label" for="tutor-draft" class="sr">Message tutor</label>
-            <input
+            <textarea
               id="tutor-draft"
+              rows="1"
               name="message"
               placeholder="Message tutor…"
               required
               maxlength="1600"
               autocomplete="off"
-            />
+            ></textarea>
             <button id="clear-reply" class="clear-reply" type="button" hidden>×</button>
             <button type="submit" aria-label="Send message to tutor">↑</button>
           </form>

@@ -188,7 +188,6 @@
   padding: 6px 0;
   border: 0;
   border-radius: 0;
-  resize: vertical;
   background: transparent;
   color: var(--ink);
 }

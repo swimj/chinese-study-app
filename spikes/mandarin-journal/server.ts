@@ -53,6 +53,7 @@ const files = new Map([
   ['/model-activity.js', ['model-activity.js', 'text/javascript']],
   ['/model-activity.css', ['model-activity.css', 'text/css']],
   ['/app.js', ['app.js', 'text/javascript']],
+  ['/composers.js', ['composers.js', 'text/javascript']],
   ['/practice-form-actions.js', ['practice-form-actions.js', 'text/javascript']],
   ['/turn-progress.js', ['turn-progress.js', 'text/javascript']],
   ['/chat-stream.js', ['chat-stream.js', 'text/javascript']],
