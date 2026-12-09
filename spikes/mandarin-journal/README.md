@@ -50,6 +50,8 @@ After a word is saved or a note is made on a reading, the journal may find a cre
 
 ## Try a learner journey
 
+Multiline drafts grow as you write, then scroll inside the field. In Talk and Tutor, press **Enter** to send or **Shift+Enter** to start a new line. When choosing a Chinese IME candidate, Enter confirms the candidate.
+
 Talk, Tutor and margin questions show your submitted words immediately and leave room to draft a follow-up. Live Talk fills in the partner’s reply as it arrives. Tutor exchanges appear when the journal has checked the reply and saved any requested action. You can close a margin question and reopen its marker while the tutor works. If a reply is interrupted, **Retry** recovers the same turn and keeps your next draft.
 
 1. Open **Talk** and start a thread about birdwatching. Describe putting out seeds or waiting to see the birds. Reflect on the exchange, follow a quoted takeaway to the original message, and ask the tutor about it. Opening the same reflection again retrieves the saved review. More messages in this thread start a new stretch.
@@ -157,7 +159,16 @@ Day-based learning rules use the learner's local day, not the UTC day: recall du
 
 `npm run journal:priority` (with `--copy` or `--live` for those journals) ends with the experiment. Each word taught on a lesson card has one line with its taught day (the learner's) and assigned policy, then where every policy would place it on the same evidence: `first recall`, `1/2 clean, due 2026-11-26`, `graduated, check-up 2026-12-10`, or `checked pass` / `checked miss`. The assigned policy carries a `*`. Two summaries follow. **Assigned** scores each policy over its own words; this is the experiment's result. **Shadow** replays every word under each policy; it is counterfactual, because the recalls actually asked for followed the assigned schedule, so a shorter policy in shadow sees only the recalls a longer one happened to ask for. Each summary gives words, how many graduated, check-ups passed of those taken, and the mean typed recalls from teaching to the first graduation, including the recall in the lesson's session. Compare policies by check-up pass rate against recalls spent; with a handful of words, read the rows rather than the rates. `--json` prints the same data.
 
+## Checks
+
 ```sh
 npm run check
 npm test
+```
+
+The composer browser tests use a temporary offline journal. With Google Chrome installed, run these commands from the journal directory to check Chrome, Firefox and mobile WebKit.
+
+```sh
+npx playwright install --with-deps firefox webkit
+npm run test:browser
 ```

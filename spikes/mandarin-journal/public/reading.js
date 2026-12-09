@@ -1,3 +1,4 @@
+import { setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
 
 function node(tag, text, className) {
@@ -198,13 +199,14 @@ export function createReading({
   const pastedText = node('textarea');
   pastedText.id = 'reader-pasted-text';
   pasteLabel.htmlFor = pastedText.id;
-  pastedText.rows = 8;
+  pastedText.rows = 1;
+  watchComposer(pastedText);
   const pasteSave = node('button', 'Import pasted text', 'primary');
   pasteSave.type = 'submit';
   pasteSave.dataset.mutation = '';
   pasteBox.append(pasteLabel, pastedText, pasteSave);
   function openPaste(source) {
-    if (pasteUrl !== source) pastedText.value = '';
+    if (pasteUrl !== source) setComposerValue(pastedText, '');
     pasteUrl = source;
     url.value = source;
     pasteBox.hidden = false;
@@ -222,7 +224,7 @@ export function createReading({
     pasteUrl = undefined;
     pasteBox.hidden = true;
     pasteToggle.hidden = true;
-    pastedText.value = '';
+    setComposerValue(pastedText, '');
     pastedText.required = false;
     pastedText.setCustomValidity('');
     importButton.hidden = false;
@@ -518,7 +520,7 @@ export function createReading({
           url.value = action.url;
           if (action.pastedText !== undefined) {
             openPaste(action.url);
-            pastedText.value = action.pastedText;
+            setComposerValue(pastedText, action.pastedText);
           }
         }
         (preview ? previewTitle : pasteBox.hidden ? url : pastedText).focus();
@@ -544,7 +546,7 @@ export function createReading({
     importError(submittedUrl, message, candidate, canPaste, submittedText) {
       if (submittedText !== undefined) {
         openPaste(submittedUrl);
-        pastedText.value = submittedText;
+        setComposerValue(pastedText, submittedText);
         importError.textContent = message;
         importError.hidden = false;
         return;

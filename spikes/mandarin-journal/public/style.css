@@ -211,7 +211,12 @@ select {
 textarea {
   display: block;
   width: 100%;
-  resize: vertical;
+  min-width: 0;
+  field-sizing: content;
+  max-height: min(var(--composer-cap, 7lh), calc(var(--visible-height, 100dvh) * var(--composer-share, .25)));
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+  resize: none;
 }
 .mode-label {
   color: var(--quiet);
@@ -450,9 +455,9 @@ textarea {
   padding: 4px 5px 4px 12px;
   border: 1px solid var(--line);
   border-radius: 22px;
-  align-items: center;
+  align-items: flex-end;
 }
-.composer input {
+.composer textarea {
   background: transparent;
   flex: 1;
   min-width: 0;
@@ -476,7 +481,12 @@ textarea {
   background: transparent;
   color: var(--quiet);
 }
-#tutor-draft:placeholder-shown { text-overflow: ellipsis; }
+#tutor-draft:placeholder-shown {
+  max-height: calc(1lh + 12px);
+  overflow: hidden;
+  white-space: nowrap;
+  text-overflow: ellipsis;
+}
 footer {
   justify-content: space-between;
   gap: 12px;
@@ -514,8 +524,21 @@ footer {
     z-index: 10;
     transition: width var(--tutor-duration) var(--tutor-ease), border-radius var(--tutor-duration);
   }
-  .with-tutor #tutor { width: min(34rem, calc(100% - 1.4rem)); }
-  .thread { height: clamp(5rem, calc(72dvh - 9rem), 29rem); }
+  .with-tutor #tutor {
+    --tutor-gap: max(.7rem, env(safe-area-inset-bottom));
+    bottom: calc(var(--covered-bottom, 0px) + var(--tutor-gap));
+    width: min(34rem, calc(100% - 1.4rem));
+    max-height: calc(var(--visible-height, 100dvh) - var(--tutor-gap) - .5rem);
+    display: flex;
+    flex-direction: column;
+  }
+  .with-tutor .tutor-fold { min-height: 0; }
+  .with-tutor #tutor-body { display: flex; flex-direction: column; }
+  .thread {
+    min-height: 0;
+    height: clamp(5rem, calc(72dvh - 9rem), 29rem);
+    padding-block: min(15px, calc(var(--visible-height, 100dvh) * .02));
+  }
 }
 @media (prefers-reduced-motion: reduce) {
   .layout, #tutor { transition: none; }
@@ -712,7 +735,7 @@ footer {
   font-size: .85rem;
   overflow-wrap: anywhere;
 }
-.tutor-context span { max-height: 4.5em; overflow: auto; }
+.tutor-context span { max-height: min(4.5em, calc(var(--visible-height, 100dvh) * .12)); overflow: auto; }
 .tutor-context button {
   margin-inline-start: auto;
   padding: 3px 6px;
@@ -806,7 +829,7 @@ footer {
   outline: 2px solid var(--solid);
   outline-offset: 1px;
 }
-.composer input:focus-visible { outline: none; }
+.composer textarea:focus-visible { outline: none; }
 
 .intake-line {
   display: flex;

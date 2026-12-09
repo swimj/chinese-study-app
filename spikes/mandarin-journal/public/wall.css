@@ -145,12 +145,9 @@ body[data-view="home"] {
 #word-form textarea {
   display: block;
   width: 100%;
-  field-sizing: content;
   min-height: 3.5rem;
-  max-height: 10rem;
   margin: 0;
   padding: .15rem 0 .45rem;
-  resize: none;
   border: 0;
   border-bottom: 1px solid #d5ddd4;
   border-radius: 0;

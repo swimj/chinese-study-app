@@ -1,3 +1,4 @@
+import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
 import { readChatStream } from './chat-stream.js';
 import { createTurnProgress } from './turn-progress.js';
@@ -94,7 +95,11 @@ let renderedThread;
 let renderedPractice;
 const chatDraft = get('chat-draft');
 const tutorDraft = get('tutor-draft');
-tutorDraft.value = ui.tutorDraft || '';
+for (const field of document.querySelectorAll('textarea')) watchComposer(field);
+followKeyboardViewport();
+chatDraft.addEventListener('keydown', sendOnEnter);
+tutorDraft.addEventListener('keydown', sendOnEnter);
+setComposerValue(tutorDraft, ui.tutorDraft || '');
 tutorDraft.oninput = () => {
   if (!ui.tutorDraft && !ui.tutorContext && !ui.tutorReply) ui.tutorReply = defaultReply();
   ui.tutorDraft = tutorDraft.value;
@@ -329,7 +334,8 @@ function chooseReply(reply) {
   const legacyDraft = ui.wordReplies?.[reply.wordReplyTo?.intakeId];
   const item = state.wordIntakes.find(i => i.id === reply.wordReplyTo?.intakeId);
   if (item && !tutorDraft.value && legacyDraft && legacyDraft.question === item.question) {
-    ui.tutorDraft = tutorDraft.value = legacyDraft.text;
+    ui.tutorDraft = legacyDraft.text;
+    setComposerValue(tutorDraft, legacyDraft.text);
   }
   renderTutorContext();
   setTutor(true, true);
@@ -563,7 +569,7 @@ function renderChat() {
     if (existing) existing.replaceWith(el);
     else log.append(el);
   });
-  chatDraft.value = ui.chatDrafts?.[state.activeThreadId] || '';
+  setComposerValue(chatDraft, ui.chatDrafts?.[state.activeThreadId] || '');
 }
 function renderRevealHook(el, hook, card) {
   if (el.dataset.status === hook.status) return;
@@ -997,6 +1003,9 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
       field.type = 'text';
       field.autocomplete = 'off';
       field.spellcheck = false;
+    } else {
+      field.rows = 1;
+      watchComposer(field);
     }
     field.value = draft.text ?? '';
     const send = node('button', recall || card.kind === 'revision' ? 'Check answer' : 'Send reply', 'primary');
@@ -1357,12 +1366,12 @@ async function runAction(action) {
   const currentImport = () => tracksImport && tracksImport() && location.hash === startingHash;
   const isRetry = ui.pending?.id === action.id;
   if (!isRetry && action.type === 'chat' && chatDraft.value.trim() === action.message) {
-    chatDraft.value = '';
+    setComposerValue(chatDraft, '');
     if (ui.chatDrafts) delete ui.chatDrafts[action.threadId || state.activeThreadId];
   }
   if (!isRetry && action.type === 'tutor') {
     if (tutorDraft.value.trim() === action.message) {
-      tutorDraft.value = '';
+      setComposerValue(tutorDraft, '');
       delete ui.tutorDraft;
     }
     if (action.wordReplyTo || action.captureQuestionId) delete ui.tutorReply;
