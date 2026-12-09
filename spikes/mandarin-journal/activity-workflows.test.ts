@@ -236,7 +236,11 @@ test('local-only traces preserve cross-block selections and explain a disputed t
   });
 });
 
-test('practice lookup, recheck and flag use the visible card part and leave practice evidence alone', async t => {
+for (const [label, source] of [
+  ['Practice', { kind: 'practice', cardId: 'lesson', part: 'beat-1' }],
+  ['Tutor', { kind: 'tutor', messageId: 'reply' }],
+  ['Talk', { kind: 'chat', threadId: 'conversation', messageId: 'turn' }],
+] as const) test(label + ' lookup passes the source sentence to the decision and preserves it through recheck and flag', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'practice-lookup-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, 'practice.sqlite');
@@ -246,7 +250,6 @@ test('practice lookup, recheck and flag use the visible card part and leave prac
   t.after(() => journal.close());
   const ledger = readerLedger(path);
   const catalog = openReaderCatalog(path);
-  const source = { kind: 'practice' as const, cardId: 'lesson', part: 'beat-1' };
   const input = { text: '小小的报刊亭。我常去那里。', kind: 'tap' as const, start: 4, end: 5 };
   const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.95 }));
   const service = createLookupService({ contextEnabled: true, async context(_arm, received) {
@@ -254,7 +257,7 @@ test('practice lookup, recheck and flag use the visible card part and leave prac
     return { provider: 'openai', model: 'test', elapsedMs: 1, raw: {}, request: { instructions: 'test' },
       answer: { span: '报刊亭', gloss: 'the little newsstand', pinyin: 'bàokāntíng', chunks: [] } };
   } });
-  const flow = readerWorkflow(ledger, service, () => assert.fail('practice has no reading paragraphs'),
+  const flow = readerWorkflow(ledger, service, () => assert.fail('unexpected reading document request'),
     startReaderGrowth(ledger, catalog, activity), activity);
   const actionsBefore = events(activity.db);
   const attemptsBefore = journal.get().attempts;
@@ -272,18 +275,23 @@ test('practice lookup, recheck and flag use the visible card part and leave prac
   await activity.action(flag.label, checked.id, async () => flag.run());
   await settled(() => Boolean(catalog.receipt(quick.id)) && Boolean(catalog.receipt(checked.id)?.flagged));
   assert.equal(catalog.receipt(quick.id)?.outcome, 'linked');
-  assert.deepEqual(readerLedger(path).get(checked.id)?.input, input);
+  for (const id of [quick.id, checked.id]) {
+    const row = ledger.get(id);
+    assert.ok(row && 'source' in row);
+    assert.deepEqual(row.source, source);
+    assert.deepEqual(row.input, input);
+  }
   assert.equal(ledger.get(checked.id)?.feedback?.type, 'marked_wrong');
   const actions = activity.report(1).actions;
-  for (const label of ['Practice lookup', 'Check practice lookup in context']) {
-    const action = actions.find(a => a.label === label);
+  for (const actionLabel of [label + ' lookup', 'Check ' + label.toLowerCase() + ' lookup in context']) {
+    const action = actions.find(a => a.label === actionLabel);
     assert.ok(action);
     const gesture = activity.trace(action.id)?.lookup?.gesture;
     assert.deepEqual(gesture?.target, { kind: 'tap', text: '刊', start: 4, end: 5, source,
       context: { before: '小小的报', focus: '刊', after: '亭。我常去那里。', truncated: false } });
     assert.deepEqual(gesture?.lexMatch, { form: '报刊亭', start: 3, end: 6 });
   }
-  assert.ok(actions.some(a => a.label === 'Flag practice lookup'));
+  assert.ok(actions.some(a => a.label === 'Flag ' + label.toLowerCase() + ' lookup'));
   assert.deepEqual(events(activity.db), actionsBefore);
   assert.deepEqual(journal.get().attempts, attemptsBefore);
 });

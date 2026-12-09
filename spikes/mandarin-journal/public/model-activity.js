@@ -153,7 +153,11 @@ function lookupGesture({ target, lexMatch, localReason }) {
     list.append(pair);
   }
   function offsets(start, end) {
-    if (target.source) return 'Practice · ' + target.source.part + ' · UTF-16 [' + start + ', ' + end + ')';
+    if (target.source) {
+      const source = target.source;
+      const label = source.kind === 'practice' ? 'Practice · ' + source.part : source.kind === 'chat' ? 'Talk' : 'Tutor';
+      return label + ' · UTF-16 [' + start + ', ' + end + ')';
+    }
     return target.blockId === target.endBlockId
       ? 'Block ' + target.blockId + ' · UTF-16 [' + start + ', ' + end + ')'
       : 'UTF-16 from ' + target.blockId + ' at ' + start + ' to ' + target.endBlockId + ' at ' + end + ' (exclusive)';
@@ -170,7 +174,11 @@ function lookupGesture({ target, lexMatch, localReason }) {
   }
   if (target.source) {
     const { before, focus, after, truncated } = target.context;
-    field(truncated ? 'Card text (excerpt)' : 'Card text', before + focus + after, 'Card · ' + target.source.cardId);
+    const source = target.source;
+    const label = source.kind === 'practice' ? 'Card text' : 'Message text';
+    const detail = source.kind === 'practice' ? 'Card · ' + source.cardId : 'Message · ' + source.messageId;
+    field(truncated ? label + ' (excerpt)' : label, before + focus + after,
+      source.kind === 'chat' ? 'Thread · ' + source.threadId + ' · ' + detail : detail);
   }
   return list;
 }

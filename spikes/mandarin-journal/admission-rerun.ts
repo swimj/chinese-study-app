@@ -270,6 +270,7 @@ export async function rejudgeAdmissions(path: string, {
   const lookupDecisions = lookupPlan.flatMap(({ encounter, body }) => body.decisions.map(decision => ({
     ...decision, acceptedSenseId: encounter.acceptedSenseId, lookupCount: encounter.count, readingCount: encounter.readingCount,
     ...(encounter.practiceCardCount && { practiceCardCount: encounter.practiceCardCount }),
+    ...(encounter.messageCount && { messageCount: encounter.messageCount }),
   })));
   if (apply && results.length) appendPlan(database, fingerprint, plan, lookupPlan);
   return { reviewed: results.length, written: apply ? results.length : 0, gained, removed, learnerRemoved: [...withdrawn.keys()].sort(), failures, lookupDecisions };
@@ -322,9 +323,10 @@ async function main() {
   console.log(`Gaining admission · ${result.gained.length}`);
   for (const { form, reason } of result.gained) console.log(`  ${form} — ${reason}`);
   if (result.lookupDecisions.length) console.log(`Lookup decisions · ${result.lookupDecisions.length}`);
-  for (const { form, acceptedSenseId, lookupCount, readingCount, practiceCardCount, admit, reason } of result.lookupDecisions) {
+  for (const decision of result.lookupDecisions) {
+    const { form, acceptedSenseId, lookupCount, admit, reason } = decision;
     const label = acceptedSenseId ? `${form} (${acceptedSenseId})` : form;
-    console.log(`  ${label} · ${lookupCount} lookups in ${describeLookupSources({ readingCount, practiceCardCount })} · ${admit ? 'teach' : 'recognition'} — ${reason}`);
+    console.log(`  ${label} · ${lookupCount} lookups in ${describeLookupSources(decision)} · ${admit ? 'teach' : 'recognition'} — ${reason}`);
   }
   for (const { eventId, forms, reason } of result.failures)
     console.error(`Review failed for ${forms.join('、')} (${eventId ?? 'lookup'}) — ${reason}`);

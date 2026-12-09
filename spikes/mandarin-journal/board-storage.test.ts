@@ -134,7 +134,7 @@ test('a slower explicit save can reuse a hidden word, but a subsequent deletion 
   }
 });
 
-test('old journals give separate, stable board identities to observations with the same text', async () => {
+test('old journals keep distinct, stable IDs for duplicate observations and tutor replies', async () => {
   const directory = mkdtempSync(join(tmpdir(), 'journal-board-upgrade-'));
   const path = join(directory, 'journal.sqlite');
   try {
@@ -142,7 +142,9 @@ test('old journals give separate, stable board identities to observations with t
     const db = new DatabaseSync(path);
     try {
       const message = { role: 'assistant', kind: 'observation', text: 'Worth another look.' };
-      db.prepare("UPDATE journal SET body=json_set(json_remove(body, '$.board'), '$.tutor', json(?))").run(JSON.stringify([message, message]));
+      const reply = { role: 'assistant', text: '再试一次。' };
+      db.prepare("UPDATE journal SET body=json_set(json_remove(body, '$.board'), '$.tutor', json(?))")
+        .run(JSON.stringify([message, message, reply, reply]));
     } finally {
       db.close();
     }
@@ -150,7 +152,7 @@ test('old journals give separate, stable board identities to observations with t
     try {
       const ids = journal.get().tutor.map(m => m.id!);
       assert(ids.every(Boolean));
-      assert.notEqual(ids[0], ids[1]);
+      assert.equal(new Set(ids).size, 4);
       assert.deepEqual(journal.get().board, { archivedGroups: [], deletedGroups: [], deletedPieces: [] });
       await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'observation', pieceId: ids[0] });
       assert.deepEqual(journal.get().tutor.map(m => m.id), ids);

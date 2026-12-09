@@ -1,30 +1,36 @@
 // Derived from the reader's immutable decisions and their current feedback.
 import { statSync } from 'node:fs';
 import { readerLedger, type ReaderDecisionRow } from './reader-ledger.ts';
-import type { PracticeLookupSource } from './reader-lookup-input.ts';
+import type { TextLookupSource } from './reader-lookup-input.ts';
+
+type EncounterSource = { documentId: string } | { source: TextLookupSource };
 
 export type LookupEncounter = {
   form: string; acceptedSenseId: string | null; count: number; readingCount: number; practiceCardCount?: number;
+  messageCount?: number;
   firstAt: string; lastAt: string; sentence: string; pinyin: string; gloss: string;
   /** UTF-16 start in the sentence when the spelling occurs more than once. */
   contextStart?: number;
-} & ({ documentId: string } | { source: PracticeLookupSource });
+} & EncounterSource;
 
-type SourceCounts = Pick<LookupEncounter, 'readingCount' | 'practiceCardCount'>;
+type SourceCounts = Pick<LookupEncounter, 'readingCount' | 'practiceCardCount' | 'messageCount'>;
 
-export function distinctLookupSources({ readingCount, practiceCardCount = 0 }: SourceCounts) {
-  return readingCount + practiceCardCount;
+export function distinctLookupSources({ readingCount, practiceCardCount = 0, messageCount = 0 }: SourceCounts) {
+  return readingCount + practiceCardCount + messageCount;
 }
 
-export function describeLookupSources({ readingCount, practiceCardCount = 0 }: SourceCounts) {
-  return [
-    readingCount && (readingCount === 1 ? 'one reading' : readingCount + ' readings'),
-    practiceCardCount && (practiceCardCount === 1 ? 'one practice card' : practiceCardCount + ' practice cards'),
-  ].filter(Boolean).join(' and ');
+const sourceList = new Intl.ListFormat('en');
+
+export function describeLookupSources({ readingCount, practiceCardCount = 0, messageCount = 0 }: SourceCounts) {
+  const sources = [];
+  if (readingCount) sources.push(readingCount === 1 ? 'one reading' : readingCount + ' readings');
+  if (practiceCardCount) sources.push(practiceCardCount === 1 ? 'one practice card' : practiceCardCount + ' practice cards');
+  if (messageCount) sources.push(messageCount === 1 ? 'one message' : messageCount + ' messages');
+  return sourceList.format(sources);
 }
 
 /** The sense and source a lesson teaches. Its later recalls keep that meaning. */
-export type ReadingSense = Pick<LookupEncounter, 'acceptedSenseId' | 'pinyin' | 'gloss' | 'sentence' | 'contextStart'> & { source?: PracticeLookupSource };
+export type ReadingSense = Pick<LookupEncounter, 'acceptedSenseId' | 'pinyin' | 'gloss' | 'sentence' | 'contextStart'> & { source?: TextLookupSource };
 
 const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
 
@@ -71,23 +77,30 @@ function encounteredSentence(row: ReaderDecisionRow, form: string) {
 }
 
 type Occurrence = { form: string; acceptedSenseId: string | null; at: string; sentence: string; contextStart?: number;
-  pinyin: string; gloss: string } & ({ documentId: string } | { source: PracticeLookupSource });
-type Group = { readings: Set<string>; cards: Set<string>; evidence: LookupEncounter; hasSentence: boolean };
+  pinyin: string; gloss: string } & EncounterSource;
+type Group = { readings: Set<string>; cards: Set<string>; messages: Set<string>; evidence: LookupEncounter; hasSentence: boolean };
 
 function collect(groups: Map<string, Group>, key: string, hit: Occurrence, retainSentence = false) {
   const prior = groups.get(key);
   const readings = prior?.readings ?? new Set<string>();
   const cards = prior?.cards ?? new Set<string>();
-  if ('source' in hit) cards.add(hit.source.cardId);
-  else readings.add(hit.documentId);
+  const messages = prior?.messages ?? new Set<string>();
+  if ('documentId' in hit) readings.add(hit.documentId);
+  else if (hit.source.kind === 'practice') cards.add(hit.source.cardId);
+  else {
+    const source = hit.source;
+    const identity = source.kind === 'chat' ? [source.kind, source.threadId, source.messageId] : [source.kind, source.messageId];
+    messages.add(JSON.stringify(identity));
+  }
   const { at, ...sample } = hit;
   // For recognition the last tap supplies recency; a bare-word tap can keep
   // the previous usable sample of this sense, including its original source.
   const usable = retainSentence && !!sentenceFor(hit.form, hit.gloss, hit.pinyin, [{ text: hit.sentence, start: hit.contextStart }]);
   const keepPrior = !usable && prior?.hasSentence;
-  groups.set(key, { readings, cards, hasSentence: usable || !!keepPrior, evidence: { ...(keepPrior ? prior.evidence : sample),
+  groups.set(key, { readings, cards, messages, hasSentence: usable || !!keepPrior, evidence: { ...(keepPrior ? prior.evidence : sample),
     count: (prior?.evidence.count ?? 0) + 1, readingCount: readings.size,
     ...(cards.size > 0 && { practiceCardCount: cards.size }),
+    ...(messages.size > 0 && { messageCount: messages.size }),
     firstAt: prior?.evidence.firstAt ?? at, lastAt: at,
   } });
 }
