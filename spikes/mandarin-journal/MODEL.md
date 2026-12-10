@@ -21,6 +21,19 @@ covers how the learner sees all of this.
 The [December practice note](design/practice-from-encounters.md) records how
 to weigh encounters and the rationale for a sentence-first refresh.
 
+## Daily practice
+
+Practice has a target of ten active minutes per waking day. Time on cards
+accumulates across short sittings in Daily mix and Past mistakes. The learner
+can keep practising as long as useful work is available, including after
+reaching the target. In Daily mix, **Wrap up** finishes the work already
+opened by lessons, refreshes, corrections and misses. Each open expression
+keeps its own follow-up.
+
+When the available evidence yields no eligible work, the tutor says “That’s
+enough for today” and points the learner toward reading or other time with
+Mandarin. This can happen before the daily target.
+
 ## Where this is going
 
 The scrapbook journal is a new app, not a port of the hosted study app. It will
@@ -56,13 +69,12 @@ show up in open answers, not only from exercises aimed at one target.
 - **Targets**: what the learner trains: words with their uses (senses),
   expressions and constructions (patterns with slots, such as 本来想…结果…),
   all first-class.
-- **Days**: a learning day is the learner's local calendar day. Every
-  day-based rule (when a recall is due, a schedule's intervals, the check-up,
-  clean days, the new-word allowance, practiced today) counts in the
-  learner's time zone, so a recall due tomorrow does not arrive this evening
-  because UTC has flipped. Times are stored as UTC instants and days are
-  derived from them, so a change of zone or a DST shift moves day boundaries
-  without rewriting history.
+- **Days**. The **waking day** starts at 4 a.m. in the learner’s time zone
+  and governs daily practice progress and the new-word allowance. Practice
+  at 1 a.m. counts toward the preceding waking day. Recall schedules, clean
+  days and other day-based learning rules use the learner’s local calendar
+  day, which starts at midnight. The journal stores times as UTC instants and
+  derives both day keys in the learner’s time zone.
 
 Targets are distinct from the reader's **dictionary** (`reader-catalog.ts`): a
 shared lexical catalog of readings and senses that grows from lookups. The
@@ -227,7 +239,7 @@ retrying the same capture preserves the destinations already recorded.
      short memory hook for the expression. The record distinguishes a reveal
      from a wrong answer. Both raise priority, reset a taught word’s schedule,
      and qualify the exercise for missed-exercise practice. Daily mix returns
-     to the target after two other cards when time and material allow. A
+     to the target after two other cards when material allows. A
      single word stays open for two correct answers after its latest lapse.
      Fresh clozes ask for the same sense in different situations. The original
      exercise stays available throughout, including when the tutor is offline.
@@ -279,18 +291,12 @@ retrying the same capture preserves the destinations already recorded.
    control to reveal the reading, including when revisiting a lesson. Exercises are
    generated from where the word is in its lifecycle.
 9. **New words have backpressure and a bounded lifecycle.** Practice paces new
-   lessons by how many words are still weak or settling, how many were taught
-   today and how much session time remains. A new word is
-   checked lightly, but not immediately after teaching: it returns as typed
-   recall later in the same session, after a few other cards. The session's
-   time box allows the session to finish open work. When time runs out, the
-   session finishes its set of open expressions before serving new material.
-   Lesson recalls, refresh follow-ups and several corrected expressions can
-   all be waiting at once. Finishing one leaves the others in the session.
-   New lessons start while there is still time for their recalls. A newly
-   taught word whose first recall was missed by leaving is first in line
-   next session. The word then
-   settles on a bounded recall schedule and graduates,
+   lessons by how many words are weak or settling and how many were taught on
+   the current waking day. It offers at most one new lesson every few cards.
+   A new word returns in typed recall after two other cards. Practice completes
+   that recall before opening another new-word lesson. If the learner leaves
+   before a newly taught word's first recall, it is first in line when they
+   return. The word then settles on a bounded recall schedule and graduates,
    as the hosted app's Solidify did. Graduation is an experiment: each newly
    taught word is randomly assigned one policy, recorded with its version, and
    all policies are also scored in shadow. Only bounded evidence counts: no
@@ -333,8 +339,8 @@ retrying the same capture preserves the destinations already recorded.
 
     When an expression loses its last admission, the journal retires that
     exact form from all practice. It drops queued cards and owed follow-ups
-    for the form without recording a miss or spending session time. The
-    ledger keeps the lessons, answers and judgments. For a rejudged word, a
+    for the form without recording a miss. The ledger keeps the lessons,
+    answers and judgments. For a rejudged word, a
     later admission restores eligibility with that history. A learner removal
     also applies to words that never needed admission, such as a read check
     from a lookup. Automatic judgments respect the removal. Undo or another
