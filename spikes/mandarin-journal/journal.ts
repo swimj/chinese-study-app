@@ -16,6 +16,7 @@ import {
   documentsFor,
   applyReadingPosition,
   recentReadingIds,
+  readingSummary,
   recentReadingSources,
   resolveReadingReference,
   readingSource,
@@ -487,10 +488,10 @@ function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode
       finished: s.reading.finished,
       recentIds: recentReadingIds(s.reading),
       annotations: readingNotes(annotationThreads),
-      documents: documentsFor(s.reading).map(doc => {
-        const importWarning = legacyImportWarning(doc);
-        return importWarning ? { ...doc, ...importWarning } : doc;
-      }),
+      documents: documentsFor(s.reading).map(doc => ({
+        ...readingSummary(doc, s.reading.positions[doc.id], s.saved),
+        ...legacyImportWarning(doc),
+      })),
     },
     annotationThreads,
     saved: s.saved,

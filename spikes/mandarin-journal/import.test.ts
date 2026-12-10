@@ -138,11 +138,12 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
   const other = openJournal(':memory:', backend);
   try {
     const seed = journal.get().reading.documents[0];
+    const seedParagraphs = journal.readingParagraphs(seed.id)!;
     await journal.act({
       id: randomUUID(),
       type: 'readingPosition',
       documentId: seed.id,
-      paragraphId: seed.paragraphs.at(-1)!.id,
+      paragraphId: seedParagraphs.at(-1)!.id,
     });
     // Reopen a journal saved before URL imports existed.
     journal.close();
@@ -154,7 +155,7 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
     journal = openJournal(file, backend);
     assert.ok(!Object.hasOwn(journal.get().reading, 'documentId'));
     assert.deepEqual(journal.get().reading.finished, { [seed.id]: true });
-    await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: seed.id, paragraphId: seed.paragraphs[1].id, setBookmark: true });
+    await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: seed.id, paragraphId: seedParagraphs[1].id, setBookmark: true });
     const request = { id: randomUUID(), type: 'importReading' as const, url: address.href };
     const added = await journal.act(request);
     const doc = added.reading.documents.at(-1)!;
@@ -172,10 +173,10 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
     journal = openJournal(file, backend);
     const again = await journal.act({ ...request, id: randomUUID(), url: address.href + '#second' });
     assert.equal(downloads, 1);
-    assert.deepEqual(again.reading.positions, { [seed.id]: seed.paragraphs[1].id, [doc.id]: 'p1' });
+    assert.deepEqual(again.reading.positions, { [seed.id]: seedParagraphs[1].id, [doc.id]: 'p1' });
     assert.deepEqual(again.reading.finished, { [seed.id]: true });
     assert.deepEqual(again.saved, [oldPiece]);
-    assert.deepEqual(again.reading.documents.at(-1), doc);
+    assert.deepEqual(again.reading.documents.at(-1), { ...doc, progress: { at: 1, of: 4, percent: 39 } });
     assert.equal(again.reading.documents.length, 3);
     await journal.act({
       id: randomUUID(),
@@ -206,7 +207,7 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
     });
     assert.match(context!.readingContext!, /第二天/);
     assert.deepEqual(context!.recentReadings, [
-      doc.title + ' · ' + doc.paragraphs[0].text, seed.title + ' · ' + seed.paragraphs[0].text,
+      doc.title + ' · ' + journal.readingParagraphs(doc.id)![0].text, seed.title + ' · ' + seedParagraphs[0].text,
     ]);
     const beforeFailure = journal.get();
     await assert.rejects(

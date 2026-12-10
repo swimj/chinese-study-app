@@ -211,6 +211,22 @@ const server = createServer(async (req, res) => {
       else await json(200, view);
       return;
     }
+    if (req.method === 'GET' && req.url?.startsWith('/api/reading/')) {
+      const url = new URL(req.url, 'http://localhost');
+      const paragraphs = journal.readingParagraphs(url.pathname.slice('/api/reading/'.length));
+      if (!paragraphs) throw new RequestError(404, 'This reading is unavailable.');
+      const preview = url.searchParams.get('preview');
+      if (preview !== null) {
+        // Home shows the bookmark and the scrapbook shows the opening lines.
+        const passage = preview ? paragraphs.find(p => p.id === preview) : paragraphs[0];
+        if (!passage) throw new RequestError(404, 'This passage is unavailable.');
+        const limit = preview ? 140 : 70;
+        const characters = Array.from(passage.text.slice(0, limit * 2 + 2));
+        const excerpt = characters.length > limit ? characters.slice(0, limit).join('') + '…' : passage.text;
+        await json(200, { excerpt });
+      } else await json(200, { paragraphs });
+      return;
+    }
     if (req.method === 'GET' && req.url === '/api/state') {
       await json(200, journal.get());
       return;

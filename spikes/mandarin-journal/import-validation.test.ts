@@ -138,7 +138,7 @@ test('a learner can paste plain text after verification and reuse that reading a
     const doc = added.reading.documents.at(-1)!;
     assert.equal(doc.title, '河岸');
     assert.equal(doc.sourceUrl, url.href);
-    assert.deepEqual(doc.paragraphs, [
+    assert.deepEqual(journal.readingParagraphs(doc.id), [
       { id: 'p1', text: '河岸' }, { id: 'p2', text: '春雨落下。' }, { id: 'p3', text: '<b>第二段</b>' },
     ]);
     assert.equal(added.documentId, doc.id);

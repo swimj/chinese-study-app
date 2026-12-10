@@ -299,6 +299,18 @@ test('only an authenticated extension can post a rendered reading on an allowed 
   assert.equal(typeof documentId, 'string');
   assert.deepEqual(JSON.parse(imported.text), { documentId });
   assert.deepEqual(await post(valid), imported);
+  const state = await journalRequest(port, tailnetHost, '/api/state');
+  assert.equal(state.status, 200);
+  const documents = JSON.parse(state.text).reading.documents;
+  assert.equal(documents.find((doc: { id: string }) => doc.id === documentId).title, payload.title);
+  assert.ok(documents.every((doc: object) => !('paragraphs' in doc)));
+  assert.ok(!state.text.includes(payload.paragraphs[0].text));
+  const detail = await journalRequest(port, tailnetHost, '/api/reading/' + documentId);
+  assert.equal(detail.status, 200);
+  assert.deepEqual(JSON.parse(detail.text), { paragraphs: [{ id: 'p1', text: payload.paragraphs[0].text }] });
+  const preview = await journalRequest(port, tailnetHost, '/api/reading/' + documentId + '?preview=p1');
+  assert.equal(JSON.parse(preview.text).excerpt, payload.paragraphs[0].text);
+  assert.equal((await journalRequest(port, tailnetHost, '/api/reading/missing')).status, 404);
   assert.equal(await send(port, tailnetHost, { origin: tailnetOrigin, write: true }), 200);
 
   const disabled = await start(t, 'fixture', tailscale, '');

@@ -562,8 +562,8 @@ test('the offline week serves a read check in the sentence of its latest lookup'
   assert.ok(card?.kind === 'read');
   assert.equal(card.readCheck?.form, '一群');
   const { context } = card.readCheck;
-  const source = j.get().reading.documents.find(doc => doc.id === 'after-the-show');
-  assert.ok(context && source?.paragraphs.some(p => p.text.includes(context)));
+  const source = j.readingParagraphs('after-the-show');
+  assert.ok(context && source?.some(p => p.text.includes(context)));
   assert.equal(card.readCheck.meaning, undefined);
   assert.equal(card.readCheck.pinyin, undefined);
   const revealed = await j.act({ id: randomUUID(), type: 'reveal', cardId: card.id });

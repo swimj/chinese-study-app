@@ -5,7 +5,7 @@ import { createTurnProgress } from './turn-progress.js';
 import { appendPracticeFormActions } from './practice-form-actions.js';
 import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
-import { createReading, readingLabel, referenceForSource } from './reading.js';
+import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
 import { createScrapbook, libraryReadings, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
 import { compose } from './media-policy.js';
 import { createTeaching } from './teaching.js';
@@ -151,6 +151,7 @@ async function refreshScrapbookProgress() {
     .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
   state.wordIntakes = updated.wordIntakes;
   state.saved = updated.saved;
+  state.reading = updated.reading;
   state.board = updated.board;
   state.activity = updated.activity;
   state.tutor = updated.tutor;
@@ -159,6 +160,7 @@ async function refreshScrapbookProgress() {
   watchScrapbookProgress();
   renderSaved();
   renderWall(scrapbook.render());
+  loadReadingPreviews();
 }
 const reader = createReading({
   getPending, retryPending,
@@ -168,6 +170,10 @@ const reader = createReading({
   importPanel: get('home-import'),
   canSubmit: () => Boolean(state && !busy && !ui.pending),
   submit, chatAboutReading,
+  async loadParagraphs(id, signal) {
+    const response = await fetch('/api/reading/' + encodeURIComponent(id), { signal });
+    return (await responseJson(response)).paragraphs;
+  },
   setRoomActions: (...actions) => get('room-actions').replaceChildren(...actions),
   openImported: id => { location.hash = href('read', page === 'library' ? 'library' : 'source', id); },
 });
@@ -232,6 +238,24 @@ function renderLibrary() {
   }));
   if (focused) get(focused)?.focus({ preventScroll: true });
 }
+// Reading snapshots are immutable. Fetch the short excerpts for the visible room once.
+const readingPreviews = new Map();
+function loadReadingPreviews() {
+  if (!['home', 'scrapbook', 'saved'].includes(page)) return;
+  const elements = document.querySelectorAll('[data-page="' + page + '"] [data-reading-preview]');
+  for (const element of elements) {
+    const url = element.dataset.readingPreview;
+    if (!url || element.textContent) continue;
+    if (!readingPreviews.has(url)) {
+      readingPreviews.set(url, fetch(url).then(responseJson).then(body => body.excerpt).catch(() => {
+        readingPreviews.delete(url);
+      }));
+    }
+    readingPreviews.get(url).then(excerpt => {
+      if (excerpt && element.dataset.readingPreview === url) element.textContent = excerpt;
+    });
+  }
+}
 function renderWall(clusters) {
   const { practice, practiceTime, reading, conversation, piece, pieceCount } = wallOffers(state, clusters);
   const ticket = get('wall-practice');
@@ -240,7 +264,12 @@ function renderWall(clusters) {
   const book = get('wall-read');
   book.href = reading?.href || '#home/import';
   book.querySelector('.offer').textContent = reading?.title || 'Bring a reading';
-  book.querySelector('.offer-detail').textContent = reading?.excerpt || '';
+  const detail = book.querySelector('.offer-detail');
+  const preview = reading?.paragraphId ? readingPreviewUrl(reading.documentId, reading.paragraphId) : '';
+  if (detail.dataset.readingPreview !== preview) {
+    detail.textContent = '';
+    detail.dataset.readingPreview = preview;
+  }
   book.querySelector('.bookmark-note').textContent = reading?.bookmark || '';
   const talk = get('wall-talk');
   talk.href = conversation ? href('chat', 'thread', conversation.id) : '#chat';
@@ -1090,6 +1119,7 @@ function renderState() {
   renderWall(scrapbook.render());
   if (page === 'library') renderLibrary();
   markBusy(busy);
+  loadReadingPreviews();
 }
 function focusTarget(el) {
   if (!el) return;
@@ -1221,7 +1251,15 @@ async function navigate(initial = false) {
   if (page === 'read') {
     const requested = note ? note.anchor.ownerId + '/' + note.anchor.startId
       : (target.kind === 'source' || target.kind === 'library') ? target.id : '';
-    if (!reader.enter(requested, target.kind === 'library')) showError('This reading location could not be found.');
+    const hash = location.hash;
+    try {
+      const opened = await reader.enter(requested, target.kind === 'library');
+      if (location.hash !== hash) return;
+      if (!opened) { showError('This reading location could not be found.'); return; }
+    } catch (err) {
+      if (location.hash === hash) showError(err.message);
+      return;
+    }
   }
   if (note) {
     if (page === 'chat' && note.anchor.ownerId !== state.activeThreadId) {
@@ -1253,6 +1291,7 @@ async function navigate(initial = false) {
     if (el) focusTarget(el);
     else showError('This message could not be found.');
   }
+  loadReadingPreviews();
   annotations.render();
   if (page === 'practice') {
     renderPractice();

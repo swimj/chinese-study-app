@@ -171,7 +171,7 @@ test('a saved margin expression keeps the original Chinese passage and its own g
     return demoTutor(ctx);
   });
   const doc = j.get().reading.documents.find(d => d.id === 'riverside-kiosk')!;
-  const block = doc.paragraphs[0];
+  const block = j.readingParagraphs(doc.id)![0];
   const quote = '旧报刊亭';
   const start = block.text.indexOf(quote);
   await j.act({ id: randomUUID(), type: 'annotationPost', message: 'Save 旧报刊亭', askTutor: true,

@@ -1,7 +1,7 @@
 // Home as a scrapbook: the learner's material, clustered by what it is about.
 // Everything here is derived from journal state; nothing is invented or stored.
 
-import { importedDocument } from './reading.js';
+import { importedDocument, readingPreviewUrl } from './reading.js';
 
 const hanzi = /[㐀-鿿]/;
 const LOOSE = 'loose';
@@ -22,30 +22,13 @@ function hiddenGroups(board) {
 
 function readingPlace(reading, doc) {
   if (reading.finished[doc.id]) return { finished: true };
-  const paragraphId = reading.positions[doc.id];
-  if (paragraphId === undefined) return {};
-  const index = doc.paragraphs.findIndex(p => p.id === paragraphId);
-  if (index < 0) return {};
-  const at = index + 1;
-  return { progress: { at, of: doc.paragraphs.length, percent: readingPercent(doc.paragraphs, at) } };
+  return doc.progress ? { progress: doc.progress } : {};
 }
 
 // Documents are the built-ins followed by imports in the order they arrived.
 function visibleDocuments({ reading, board }) {
   const hidden = hiddenGroups(board);
   return reading.documents.filter(doc => !hidden.has('read:' + doc.id));
-}
-
-function readingPercent(paragraphs, bookmarkNumber) {
-  let total = 0;
-  let read = 0;
-  for (const [index, paragraph] of paragraphs.entries()) {
-    for (const character of paragraph.text) {
-      if (/\S/u.test(character)) total++;
-    }
-    if (index + 1 === bookmarkNumber) read = total;
-  }
-  return total ? Math.max(1, Math.min(99, Math.round(100 * read / total))) : 1;
 }
 
 export function libraryReadings(state) {
@@ -135,13 +118,12 @@ export function buildScrapbook(state, { readingLabel, media }) {
     c.title, c.overview,
     ...c.scraps.map((s) => (s.quote || '') + '\n' + (s.text || '')),
     c.kind === 'chat' && c.id === state.activeThreadId ? activeTurns : '',
-    c.kind === 'read' ? c.doc.paragraphs.map((p) => p.text).join('\n') : '',
   ].join('\n');
   const existing = [...clusters.values()];
   for (const item of state.saved || []) {
     const isWord = item.kind === 'Word' && item.word;
     const term = item.title;
-    const homes = hanzi.test(term) ? existing.filter((c) => textOf(c).includes(term)) : [];
+    const homes = hanzi.test(term) ? existing.filter((c) => textOf(c).includes(term) || c.doc?.matchingSavedIds.includes(item.id)) : [];
     if (!homes.length && item.reference?.kind === 'reading') {
       const r = readingCluster(item.reference.id);
       if (r) homes.push(r);
@@ -238,11 +220,11 @@ export function readingOffer(state) {
     const doc = documents.get(id);
     const progress = doc && readingPlace(reading, doc).progress;
     if (!progress) continue;
-    const paragraph = doc.paragraphs[progress.at - 1];
+    const paragraphId = reading.positions[id];
     return {
-      documentId: id, title: doc.title, excerpt: paragraph.text,
+      documentId: id, title: doc.title, paragraphId,
       bookmark: '← left off at ' + progress.percent + '%',
-      href: '#read/source/' + encodeURIComponent(id + '/' + paragraph.id),
+      href: '#read/source/' + encodeURIComponent(id + '/' + paragraphId),
     };
   }
   const latest = visible.findLast(importedDocument);
@@ -665,8 +647,12 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
     head.append(h);
     if (c.kind !== LOOSE) head.append(moreButton(c.title));
     if (c.kind === 'read') {
-      const lead = c.doc.paragraphs[0]?.text || '';
-      if (!c.scraps.length) head.append(Object.assign(node('p', lead.slice(0, 70) + (lead.length > 70 ? '…' : ''), 'excerpt'), { lang: 'zh' }));
+      if (!c.scraps.length) {
+        const excerpt = node('p', '', 'excerpt');
+        excerpt.lang = 'zh';
+        excerpt.dataset.readingPreview = readingPreviewUrl(c.id);
+        head.append(excerpt);
+      }
       if (c.finished) {
         const mark = node('span', '✓', 'reading-finished');
         mark.setAttribute('role', 'img');

@@ -106,7 +106,7 @@ test('a reading note queues a consideration; abstract words are decided without 
   const j = openJournal(':memory:', demo);
   try {
     const doc = j.get().reading.documents.find((d: { title: string }) => d.title === '河边的报刊亭')!;
-    const p = doc.paragraphs[0];
+    const p = j.readingParagraphs(doc.id)![0];
     const quote = '旧报刊亭';
     const start = p.text.indexOf(quote);
     await j.act({
@@ -135,7 +135,7 @@ test('considerations stop at the daily limit', async () => {
   try {
     // A note with no tutor turn is the cheapest way to create anchor pieces.
     const doc = j.get().reading.documents[0];
-    const p = doc.paragraphs[0];
+    const p = j.readingParagraphs(doc.id)![0];
     for (let i = 0; i < DAILY_LIMIT + 2; i++) {
       const quote = Array.from(p.text)[i];
       const start = p.text.indexOf(quote);

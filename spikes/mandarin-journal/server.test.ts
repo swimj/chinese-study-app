@@ -503,7 +503,7 @@ test('reading ranges preserve paragraph boundaries and the source of a repeated 
   const journal = openJournal(':memory:', demo);
   try {
     const doc = journal.get().reading.documents[0];
-    const [a, b, c] = doc.paragraphs;
+    const [a, b, c] = journal.readingParagraphs(doc.id)!;
     const anchor = {
       surface: 'read' as const,
       ownerId: doc.id,
@@ -607,7 +607,7 @@ test('saving a passage with a freeform note retains its context for later practi
   let journal = openJournal(path, backend);
   try {
     const doc = journal.get().reading.documents.find(doc => doc.id === 'after-the-show')!;
-    const [opening, street] = doc.paragraphs;
+    const [opening, street] = journal.readingParagraphs(doc.id)!;
     const startOffset = opening.text.indexOf('旁边');
     const endOffset = street.text.indexOf('唱了起来') + '唱了起来'.length;
     const anchor = {
@@ -697,7 +697,7 @@ test('old reading notes and reflection takeaways become stable, replyable thread
     );
     assert.equal(
       loaded.annotationThreads.find((t) => t.id === 'old-note')?.anchor.quote,
-      loaded.reading.documents[1].paragraphs[1].text,
+      journal.readingParagraphs(loaded.reading.documents[1].id)![1].text,
     );
     assert.deepEqual(loaded.activity.at(-1), oldActivity);
     assert.equal(loaded.activity.length, reflected.activity.length + 1);

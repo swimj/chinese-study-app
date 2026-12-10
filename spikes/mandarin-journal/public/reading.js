@@ -20,15 +20,13 @@ function lookup(state, ref) {
   const [documentId, paragraphId, annotationId, ...rest] = ref.split('/');
   const document = state?.reading?.documents.find((entry) => entry.id === documentId);
   if (!document || rest.length) return null;
-  const paragraph = document.paragraphs.find((entry) => entry.id === paragraphId);
-  if (paragraphId !== undefined && !paragraph) return null;
   const annotation = annotationId === undefined
     ? undefined
     : state.reading.annotations.find(
         (entry) => entry.documentId === documentId && entry.paragraphId === paragraphId && entry.id === annotationId,
       );
   if (annotationId !== undefined && !annotation) return null;
-  return { document, paragraph, annotation };
+  return { document, paragraphId, annotation };
 }
 
 export function readingLabel(state, referenceId) {
@@ -39,6 +37,10 @@ export function referenceForSource(state, source) {
   if (!source) return '';
   if (lookup(state, source)) return source;
   return state?.reading?.documents.find((entry) => source.includes(entry.title))?.id || '';
+}
+
+export function readingPreviewUrl(documentId, paragraphId = '') {
+  return '/api/reading/' + encodeURIComponent(documentId) + '?preview=' + encodeURIComponent(paragraphId);
 }
 
 export function importedDocument(document) {
@@ -82,10 +84,11 @@ export function paragraphAtScroll(scroller, rows, currentParagraphId) {
 }
 
 export function createReading({
-  host, importPanel, submit, canSubmit, getPending, retryPending, chatAboutReading, setRoomActions, openImported, openAnnotation, refreshAnnotations,
+  host, importPanel, loadParagraphs, submit, canSubmit, getPending, retryPending, chatAboutReading, setRoomActions, openImported, openAnnotation, refreshAnnotations,
 }) {
   let state;
   let documentView;
+  let documentRequest;
   let rows = new Map();
   let active = false;
   let busy = true;
@@ -377,7 +380,8 @@ export function createReading({
     prose.scrollIntoView({ block: 'start' });
   }
 
-  function enter(reference, fromLibrary) {
+  async function enter(reference, fromLibrary) {
+    documentRequest?.abort();
     active = true;
     scrollIntent = 0;
     backLabel.textContent = fromLibrary ? 'Library' : 'Home';
@@ -392,17 +396,44 @@ export function createReading({
       flushPosition();
       return false;
     }
-    mount(source.document);
+    if (documentView?.id !== source.document.id) {
+      documentView = undefined;
+      rows.clear();
+      setRoomActions();
+      title.textContent = source.document.title;
+      renderReadingFolio(folio, source.document);
+      importWarning.hidden = pasteHistorical.hidden = true;
+      passage.replaceChildren(node('p', 'Loading reading…', 'small'));
+      const controller = new AbortController();
+      documentRequest = controller;
+      const hash = location.hash;
+      try {
+        const paragraphs = await loadParagraphs(source.document.id, controller.signal);
+        if (controller.signal.aborted || location.hash !== hash) return false;
+        mount({ ...source.document, paragraphs });
+      } catch (err) {
+        if (controller.signal.aborted || location.hash !== hash) return false;
+        passage.replaceChildren();
+        throw err;
+      } finally {
+        if (documentRequest === controller) documentRequest = undefined;
+      }
+    }
+    if (source.paragraphId !== undefined && !rows.has(source.paragraphId)) {
+      setRoomActions();
+      scroller.hidden = progress.hidden = true;
+      return false;
+    }
     setRoomActions(bookmarkButton, resume, chat, bookmarkStatus);
     update();
     refreshAnnotations();
     const bookmark = bookmarkFor(documentView);
     const firstParagraphId = documentView.paragraphs[0].id;
     const position = rows.has(bookmark) ? bookmark : firstParagraphId;
-    const paragraphId = source.paragraph?.id || position;
+    const paragraphId = source.paragraphId || position;
     currentParagraphId = paragraphId;
     scroller.scrollTop = 0;
-    if (source.paragraph || paragraphId !== firstParagraphId) focusPassage(paragraphId);
+    if (source.paragraphId || paragraphId !== firstParagraphId) focusPassage(paragraphId);
     else title.focus({ preventScroll: true });
     updateProgress();
     if (source.annotation) openAnnotation(source.annotation.id);
@@ -578,11 +609,12 @@ export function createReading({
       feedbackTimer = setTimeout(() => { bookmarkStatus.textContent = ''; }, 1600);
     },
     source: () => {
-      const current = documentView && lookup(state, documentView.id + '/' + currentParagraphId);
-      return current ? sourceFor(current.document, current.paragraph).slice(0, 12000) : 'Reading';
+      const paragraph = documentView?.paragraphs.find(p => p.id === currentParagraphId);
+      return paragraph ? sourceFor(documentView, paragraph).slice(0, 12000) : 'Reading';
     },
     enter,
     leave() {
+      documentRequest?.abort();
       setRoomActions();
       active = false;
       scrollIntent = 0;

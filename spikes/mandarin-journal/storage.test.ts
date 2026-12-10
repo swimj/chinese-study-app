@@ -156,11 +156,14 @@ test('the fixture is a realistic week that opens like any journal', async () => 
     assert.deepEqual(lookups.map(row => row.result.answer?.span).sort(),
       ['散场', '散场', '氍毹', '氍毹', '樟木箱', '一群', '一群'].sort());
     assert.equal(new Set(lookups.filter(row => row.result.answer?.span === '散场').map(row => row.documentId)).size, 2);
-    for (const row of lookups) {
-      const doc = state.reading.documents.find(doc => doc.id === row.documentId);
-      assert.equal(doc?.paragraphs.find(p => p.id === row.blockId)?.text, row.input.text);
-      assert.equal(row.input.text.slice(row.result.start, row.result.end), row.result.answer?.span);
-    }
+    const journal = openJournal(path);
+    try {
+      for (const row of lookups) {
+        const paragraphs = journal.readingParagraphs(row.documentId);
+        assert.equal(paragraphs?.find(p => p.id === row.blockId)?.text, row.input.text);
+        assert.equal(row.input.text.slice(row.result.start, row.result.end), row.result.answer?.span);
+      }
+    } finally { journal.close(); }
     // A rebuild preserves both feedback and lookups made after the fixture was built.
     const { result, documentId, blockId, endBlockId, sourceEnd, input, startedAt } = lookups[0];
     const contextual = ledger.record({

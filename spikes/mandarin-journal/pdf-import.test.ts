@@ -38,12 +38,12 @@ test('a PDF and its anchors survive restart, renaming the file, and another PDF 
     assert.equal(doc.id, state.documentId);
     assert.equal(doc.importMethod, 'pdf');
     assert.equal('sourceUrl' in doc, false);
-    assert.deepEqual(doc.paragraphs.slice(0, 2), [
+    assert.deepEqual(journal.readingParagraphs(doc.id)!.slice(0, 2), [
       { id: 'p1', text: '我走到河边。' }, { id: 'p2', text: '风吹过来了。' },
     ]);
     assert.deepEqual(await journal.act(request), state);
 
-    const last = doc.paragraphs.at(-1)!;
+    const last = journal.readingParagraphs(doc.id)!.at(-1)!;
     const place = { documentId: doc.id, paragraphId: last.id };
     await journal.act({ type: 'readingPosition', id: randomUUID(), ...place });
     const note = randomUUID();
@@ -63,7 +63,8 @@ test('a PDF and its anchors survive restart, renaming the file, and another PDF 
     const again = await journal.act({ ...request, id: randomUUID(), title: '新文件名' });
     assert.equal(again.documentId, doc.id);
     assert.equal(again.reading.documents.length, state.reading.documents.length + 1);
-    assert.deepEqual(again.reading.documents.find(d => d.id === doc.id), doc);
+    assert.equal(again.reading.documents.find(d => d.id === doc.id)?.title, doc.title);
+    assert.deepEqual(journal.readingParagraphs(doc.id)!.at(-1), last);
     assert.equal(again.reading.positions[doc.id], last.id);
     assert.equal(again.reading.annotations[0].documentId, doc.id);
     await journal.act({
@@ -111,7 +112,7 @@ test('PDF imports validate the fingerprint, title, text and paragraph limits bef
       ...request, title: ' 标题 ', paragraphs: Array<string>(2000).fill('字'.repeat(60)),
     }));
     assert.equal(boundary.reading.documents.at(-1)!.title, '标题');
-    assert.equal(boundary.reading.documents.at(-1)!.paragraphs.length, 2000);
+    assert.equal(journal.readingParagraphs(boundary.documentId!)!.length, 2000);
   } finally {
     journal.close();
   }
