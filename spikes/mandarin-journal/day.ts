@@ -1,9 +1,5 @@
-// Learning days are the learner's local calendar days. Instants stay UTC ISO
-// strings in storage; every day-based learning rule (recall due days and
-// intervals, the check-up, clean days, the new-word allowance, practiced today,
-// the daily read limit) derives its day key here from the stored instant and the
-// learner's IANA time zone. Because keys are recomputed from instants, a zone
-// change or a DST shift moves day boundaries without rewriting any history.
+// Journal timestamps are UTC instants. Schedules and clean days use the learner's
+// local calendar date; daily practice time and new-word intake use their waking day.
 
 /** Whether the runtime knows this IANA zone name. */
 export function validZone(zone: string): boolean {
@@ -45,4 +41,20 @@ export function learningDay(at: string | number | Date, zone: string): string {
 export function addDays(day: string, days: number): string {
   if (!/^\d{4}-\d{2}-\d{2}$/.test(day)) throw new Error('Not a day key: ' + day);
   return new Date(Date.parse(day + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Daily practice and new-word intake roll over during the learner's early morning. */
+export const PRACTICE_ROLLOVER_HOUR = 4;
+const localHours = new Map<string, Intl.DateTimeFormat>();
+
+export function practiceDay(at: string | Date, zone: string): string {
+  const instant = new Date(at);
+  const day = learningDay(instant, zone);
+  let hours = localHours.get(zone);
+  if (!hours) {
+    hours = new Intl.DateTimeFormat('en-US', { timeZone: zone, hour: '2-digit', hourCycle: 'h23' });
+    localHours.set(zone, hours);
+  }
+  // Compare wall-clock hours. Subtracting four elapsed hours shifts the boundary on DST days.
+  return Number(hours.format(instant)) < PRACTICE_ROLLOVER_HOUR ? addDays(day, -1) : day;
 }

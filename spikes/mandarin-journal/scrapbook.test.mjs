@@ -110,12 +110,12 @@ function offers(state) {
 
 test('wall offers point to the current session, exact paragraph, conversation and visible piece', () => {
   const state = journal({
-    practice: { card: { id: 'c1' }, done: false, session: { spentMinutes: 2, budgetMinutes: 10 } },
+    practice: { card: { id: 'c1' }, done: false, daily: { spentSeconds: 128, targetSeconds: 600 } },
     activity: [{ text: 'Queued practice · An older exercise' }],
   });
   const wall = offers(state);
   assert.equal(wall.practice, 'Resume practice');
-  assert.equal(wall.practiceTime, '≈ 8 min');
+  assert.equal(wall.practiceTime, '8 min to target');
   assert.equal(wall.reading.href, '#read/source/kiosk%2Fp2');
   assert.equal(wall.reading.paragraphId, 'p2');
   assert.equal(wall.reading.bookmark, '← left off at 81%');

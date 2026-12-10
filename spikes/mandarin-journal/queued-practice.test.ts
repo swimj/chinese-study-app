@@ -1,0 +1,51 @@
+import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { setTimeout as delay } from 'node:timers/promises';
+import test from 'node:test';
+import { openJournal } from './journal.ts';
+import { demoFriend, demoTutor } from './practice.ts';
+
+test('Daily mix refills the lookahead from prepared personal cards before declaring exhaustion', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'journal-queued-practice-'));
+  const path = join(directory, 'fixture.sqlite');
+  const journal = openJournal(path, {
+    mode: 'demo',
+    tutor: async ctx => ctx.trigger === 'practice' ? { reply: '', action: null } : demoTutor(ctx),
+    friend: async ctx => demoFriend(ctx),
+  });
+  const db = new DatabaseSync(path, { readOnly: true });
+  t.after(() => {
+    journal.close();
+    db.close();
+    rmSync(directory, { force: true, recursive: true });
+  });
+
+  const answers = ['责任分配', '毫不相关', '毫无关系', '让人觉得'];
+  for (const [i, answer] of answers.entries()) {
+    await journal.act({ id: 'queue-' + i, type: 'tutor', message: 'Queue practice for ' + answer, source: '', surface: 'home' });
+  }
+  function savedDeck() {
+    const row = db.prepare('SELECT body FROM journal WHERE id=1').get();
+    return JSON.parse(String(row?.body)) as { pending: { id: string }[]; practice: { cards: { id: string }[] } };
+  }
+  const ids = savedDeck().pending.map(card => card.id);
+  assert.equal(ids.length, answers.length);
+  await journal.act({ id: 'start', type: 'practice', mode: 'Daily mix' });
+  assert.deepEqual(savedDeck().practice.cards.map(card => card.id), ids.slice(0, 3));
+  assert.equal(savedDeck().pending[0]?.id, ids[3]);
+
+  for (const [i, answer] of answers.entries()) {
+    const card = journal.get().practice.card;
+    assert.equal(card?.id, ids[i], 'The original queued exercise should appear once, in order');
+    assert.ok(card);
+    await journal.act({ id: 'answer-' + i, type: 'answer', cardId: card.id, answer });
+    await journal.act({ id: 'next-' + i, type: 'next', cardId: card.id });
+    for (let poll = 0; journal.busy() && poll < 100; poll++) await delay(10);
+    assert.equal(journal.busy(), false);
+  }
+  assert.deepEqual(savedDeck().pending, []);
+  assert.equal(journal.get().practice.session?.stopped, 'exhausted');
+});

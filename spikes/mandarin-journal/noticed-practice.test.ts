@@ -74,7 +74,10 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
       assert.equal(other.kind, 'open', 'unrelated journal material fills this slot');
       assert.doesNotMatch(other.prompt, /看待|绝对/);
       await journal.act({ id: randomUUID(), type: 'answer', cardId: other.id, answer: '我觉得这挺有意思的。' });
-      await journal.act({ id: randomUUID(), type: 'next', cardId: other.id });
+      if (i === RECALL_GAP - 1) {
+        const wrap = await journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId: opened.practice.session!.id });
+        assert.equal(wrap.practice.session?.wrappingUp, true, 'the newly due correction keeps its place in wrap-up');
+      } else await journal.act({ id: randomUUID(), type: 'next', cardId: other.id });
     }
     await settle(journal);
     const recall = journal.get().practice.card!;
@@ -89,6 +92,8 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
     assert.deepEqual(answer.context.correction, correction);
     assert.equal(answer.context.followUpTo, lesson.id);
     assert.equal(events(db).filter(event => event.kind === 'lesson').length, 1);
+    const end = await journal.act({ id: randomUUID(), type: 'next', cardId: recall.id });
+    assert.ok(end.practice.session?.ended);
   } finally {
     db.close();
     journal.close();

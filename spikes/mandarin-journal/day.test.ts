@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { addDays, learnerZone, learningDay, serverZone } from './day.ts';
+import { addDays, learnerZone, learningDay, practiceDay, serverZone } from './day.ts';
 import { actionSchema, openJournal, priorityOf, storedZone, zoneOf } from './journal.ts';
 import { GRADUATION_VERSION, isDue, lifecycle, type Outcome } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
@@ -30,6 +30,13 @@ test('a learning day is the learner’s calendar day, across DST changes', () =>
   assert.equal(addDays('2026-03-07', 1), '2026-03-08', 'day arithmetic counts calendar days');
   assert.equal(addDays('2026-10-31', 14), '2026-11-14');
   assert.throws(() => addDays('2026-11-24T00:00:00Z', 1), /Not a day key/);
+});
+
+test('daily practice rolls at 4 a.m. wall time on both DST transition days', () => {
+  assert.equal(practiceDay('2026-03-08T07:59:59Z', NY), '2026-03-07');
+  assert.equal(practiceDay('2026-03-08T08:00:00Z', NY), '2026-03-08');
+  assert.equal(practiceDay('2026-11-01T08:59:59Z', NY), '2026-10-31');
+  assert.equal(practiceDay('2026-11-01T09:00:00Z', NY), '2026-11-01');
 });
 
 test('an evening recall due tomorrow is not due the same evening in New York', () => {

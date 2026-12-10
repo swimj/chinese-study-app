@@ -12,7 +12,7 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   full.revision = settledRevision - 1;
   full.practice = { mode: 'Daily mix', card, result };
   full.attempts = [attempt];
-  const next = { revision: settledRevision, practice: { mode: 'Daily mix', card: null, session: { waiting: true, budgetMinutes: 5, spentMinutes: 1 } },
+  const next = { revision: settledRevision, practice: { mode: 'Daily mix', card: null, session: { waiting: true, spentMinutes: 1 } },
     attempts: [attempt], notice: '', observations: [] };
   const ready = { ...next, revision: settledRevision + 1, practice: { ...next.practice,
     card: { ...card, id: 'next', prompt: 'How do you say yesterday?' }, session: { ...next.practice.session, waiting: false } } };

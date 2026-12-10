@@ -9,10 +9,10 @@ import { buildFixture } from './fixture.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { eventById, events, judgments, upsertTarget } from './record.ts';
+import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import {
-  AHEAD, cardSeconds, cardTime, CHUNK_SECONDS, currentCard, extend, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
-  newSession, noteFailure, openWork, pendingWork, resume, NO_NEW_WITHIN, SESSION_SECONDS, stale,
+  AHEAD, cardsInPracticeDay, cardSeconds, cardTime, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
+  newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, stale,
   type Purpose, type Session,
 } from './session.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -87,29 +87,22 @@ test('cards are estimated by form, and real time counts up to a cap', () => {
   assert.equal(cardTime(card('open'), null, now), 90);
 });
 
-test('a session ends when its time is spent, prepares ahead within the budget, and Keep going extends it', () => {
+test('the next card appears and preparation refills the two-card look-ahead even after the target', () => {
   const now = new Date('2026-11-24T12:00:00Z');
   const p = { mode: 'Daily mix', cards: [card('open')], index: 0, result: null, session: newSession(now) };
   assert.equal(needsCard(p), true);
   p.cards.push(card('choice'), card('choice'));
   assert.equal(p.cards.length - 1, AHEAD);
   assert.equal(needsCard(p), false, 'two ready ahead is enough');
-  p.session.spent = SESSION_SECONDS - 100;
+  p.session.spent = DAILY_TARGET_SECONDS - 100;
   p.session.shownAt = new Date(now.getTime() - 200_000).toISOString();
   finishCard(p, now);
-  assert.equal(p.session.ended, true, 'the open card took the last of the time');
+  assert.equal(p.session.spent, DAILY_TARGET_SECONDS + 100);
   assert.equal(p.index, 1);
-  assert.equal(p.session.shownAt, null, 'the learner sees the end, not the prepared card behind it');
-  assert.equal(needsCard(p), false, 'an ended session prepares nothing');
-  extend(p.session, now);
-  assert.equal(p.session.ended, false);
-  assert.equal(p.session.budget, p.session.spent + CHUNK_SECONDS);
+  assert.equal(currentCard(p), p.cards[1]);
+  assert.equal(p.session.shownAt, now.toISOString());
   assert.equal(needsCard(p), true);
-  // Prepared cards that already fill the budget stop the worker.
-  p.session.spent = p.session.budget - 30;
-  assert.equal(needsCard(p), false);
-  // Past mistakes replays what exists and prepares nothing.
-  assert.equal(needsCard({ ...p, mode: 'Past mistakes', session: newSession(now) }), false);
+  assert.equal(needsCard({ ...p, mode: 'Past mistakes' }), false, 'replays draw on existing cards');
 });
 
 test('finishing a card needs its session, and Try again resumes a paused session without adding time', () => {
@@ -120,7 +113,7 @@ test('finishing a card needs its session, and Try again resumes a paused session
   session.stopped = 'failed';
   session.failures = 2;
   resume(session, now);
-  assert.equal(session.budget, SESSION_SECONDS);
+  assert.equal(session.spent, 300);
   assert.equal(session.stopped, undefined);
   assert.equal(session.failures, 0);
   assert.throws(() => resume(session, now), /Only a session paused/);
@@ -131,28 +124,32 @@ test('finishing a card needs its session, and Try again resumes a paused session
   assert.equal(session.errors![4].at, now.toISOString());
 });
 
-test('time promised to two refresh recalls counts before either enters the deck', () => {
+test('two reserved refresh recalls can remain open while the worker prepares a gap card', () => {
   const now = new Date('2026-11-24T12:00:00Z');
   const refresh = (form: string) => ({
     id: form, kind: 'refresh' as const,
     followUp: { id: form + '-recall', kind: 'recall' as const, targets: [form] },
   });
-  const p = { mode: 'Daily mix', cards: [refresh('分心'), refresh('透透气')], index: 0, result: null, session: newSession(now, 90) };
-  assert.equal(needsCard(p), false, 'two 20-second openings and two 25-second recalls fill the box');
-  p.session.budget++;
-  assert.equal(needsCard(p), true, 'the number of open pairs does not prevent another opening');
+  const p = { mode: 'Daily mix', cards: [refresh('分心'), refresh('透透气')], index: 0, result: null, session: newSession(now) };
+  assert.deepEqual(pendingWork(p.cards).map(work => work.form), ['分心', '透透气']);
+  assert.equal(needsCard(p), true);
 });
 
-test('one new word per four session cards, and none near the end of the box', () => {
+test('new words keep their spacing on either side of the daily target', () => {
   const at = new Date('2026-11-24T12:00:00Z');
-  const deck = (cards: ReturnType<typeof card>[]) => ({ mode: 'Daily mix', cards, index: 0, result: null, session: newSession(at) });
-  assert.equal(freshAllowed(deck([card('open', 'material')])), 1);
-  assert.equal(freshAllowed(deck([card('choice', 'teach'), card('open', 'weakness')])), 0);
-  assert.equal(freshAllowed(deck([card('choice', 'teach'), card('open'), card('open'), card('open')])), 1);
-  const late = deck([card('open', 'material')]);
-  late.session.spent = SESSION_SECONDS - NO_NEW_WITHIN + 1;
-  late.index = 1;
-  assert.equal(freshAllowed(late), 0, 'a lesson this late would leave its recall past the box');
+  const p = { mode: 'Daily mix', cards: [] as Lesson[], index: 0, result: null, session: newSession(at) };
+  const material: Lesson = { kind: 'open', purpose: 'material' };
+  const lesson: Lesson = { kind: 'lesson', purpose: 'teach', targets: ['透透气'] };
+  const recall: Lesson = { kind: 'recall', purpose: 'settle', stage: 'first', targets: ['透透气'] };
+  assert.equal(freshAllowed(p), 1);
+  p.cards.push(lesson, recall);
+  assert.equal(freshAllowed(p), 0, 'the last lesson is too recent');
+  p.cards.push(material, material);
+  assert.equal(freshAllowed(p), 1);
+  p.session.spent = DAILY_TARGET_SECONDS + 180;
+  assert.equal(freshAllowed(p), 1, 'a learner who has met the target can still see a new word');
+  p.cards = [lesson, material, material, material];
+  assert.equal(freshAllowed(p), 0, 'another new word waits until the first word’s recall is placed');
 });
 
 test('the purpose decides the forms: recall for any target, a choice only for a confused contrast and never after teaching', () => {
@@ -165,15 +162,41 @@ test('the purpose decides the forms: recall for any target, a choice only for a 
   assert.deepEqual(formsFor('material'), ['recall', 'open'], 'open production comes from material, not from a target');
 });
 
-test('an ended session is put away after an hour', () => {
-  const now = new Date('2026-11-24T12:00:00Z');
-  const s = newSession(new Date('2026-11-24T10:00:00Z'));
-  assert.equal(stale(s, now), false, 'an open session is never put away');
-  s.ended = true;
-  assert.equal(stale(s, now), true);
+test('a closed deck stays available through the waking day and open work survives overnight', () => {
+  const zone = 'America/New_York';
+  const evening = new Date('2026-11-24T23:00:00Z');
+  const p = { mode: 'Daily mix', cards: [card('choice')], index: 0, result: null, session: newSession(evening) };
+  const oneAM = new Date('2026-11-25T06:00:00Z');
+  const fourAM = new Date('2026-11-25T09:00:00Z');
+  assert.equal(stale(p, fourAM, zone), false, 'an active card remains available');
+  p.session.ended = true;
+  assert.equal(stale(p, oneAM, zone), false);
+  assert.equal(stale(p, fourAM, zone), true);
 });
 
-test('the first card arrives in the action, the rest are prepared ahead, and the session ends with Keep going', async () => {
+test('prior-day openers keep their targets in play until their closing cards are finished', () => {
+  const evening = new Date('2026-11-24T23:00:00Z');
+  const morning = new Date('2026-11-25T09:00:00Z');
+  const old: Lesson = { kind: 'open', purpose: 'material' };
+  const lesson: Lesson = { kind: 'lesson', purpose: 'teach', targets: ['透透气'] };
+  const current: Lesson = { kind: 'open', purpose: 'material' };
+  const recall: Lesson = { kind: 'recall', purpose: 'settle', stage: 'first', targets: ['透透气'] };
+  const p = { mode: 'Daily mix', cards: [old, lesson, current, recall], index: 2, result: null, session: newSession(evening) };
+  assert.equal(rollPracticeDay(p, morning, 'America/New_York'), true);
+  assert.equal(currentCard(p), current);
+  assert.deepEqual(cardsInPracticeDay(p), [lesson, current, recall]);
+  finishCard(p, morning);
+  finishCard(p, morning);
+  assert.deepEqual(cardsInPracticeDay(p), [current, recall]);
+});
+
+function wrapPractice(j: Journal) {
+  const session = j.get().practice.session;
+  assert.ok(session);
+  return j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: session.id });
+}
+
+test('the first card arrives in the action and cards prepared ahead survive a voluntary wrap-up', async () => {
   const box = sandbox();
   let calls = 0;
   const j = openJournal(box.path, {
@@ -191,33 +214,24 @@ test('the first card arrives in the action, the rest are prepared ahead, and the
     assert.equal(calls, 3);
     const first = s.practice.card!;
     await j.act({ id: randomUUID(), type: 'answer', cardId: first.id, answer: '也' });
-    // Nearly all the session's time is spent, and this card has been up for half a minute.
-    body(box.path, (b) => {
-      b.practice.session.spent = SESSION_SECONDS - 20;
-      b.practice.session.shownAt = new Date(Date.now() - 30_000).toISOString();
-    });
-    assert.equal(j.get().practice.session?.last, true, 'the learner can see this card finishes the session');
-    s = await j.act({ id: randomUUID(), type: 'next', cardId: first.id });
+    s = await wrapPractice(j);
     assert.equal(s.practice.done, true);
     assert.equal(s.practice.card, null);
     assert.equal(s.practice.session?.ended, true);
     assert.equal(s.practice.session?.finished, 1);
     await settle(j);
-    assert.equal(calls, 3, 'an ended session prepares nothing more');
-    assert.equal(s.practice.session?.ready, 2, 'the cards already prepared wait for Keep going');
-    // Practice without continue starts a fresh session, taking the cards already prepared.
+    assert.equal(calls, 3, 'ending the session stops preparation');
+    assert.equal(s.practice.session?.ready, 2, 'unanswered cards stay ready for later');
+    const parked = body(box.path).practice.cards[1].id;
     s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-    assert.equal(s.practice.session?.ended, false, 'without continue, a finished session starts afresh');
-    assert.equal(s.practice.session?.finished, 0);
-    body(box.path, (b) => (b.practice.session.spent = SESSION_SECONDS + 20));
-    const current = j.get().practice.card!;
-    await j.act({ id: randomUUID(), type: 'answer', cardId: current.id, answer: '也' });
-    s = await j.act({ id: randomUUID(), type: 'next', cardId: current.id });
-    assert.equal(s.practice.session?.ended, true);
-    s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix', continue: true });
     assert.equal(s.practice.session?.ended, false);
-    assert.equal(s.practice.session?.budgetMinutes, 15, 'Keep going adds five minutes past what was spent');
-    assert.ok(s.practice.card, 'a card prepared earlier is in front of the learner at once');
+    assert.equal(s.practice.session?.finished, 1);
+    assert.equal(s.practice.card?.id, parked, 'a card prepared earlier appears immediately');
+    s = await wrapPractice(j);
+    assert.equal(s.practice.done, true);
+    assert.equal(s.practice.session?.finished, 1, 'leaving an unanswered card records no completion');
+    s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    assert.equal(s.practice.card?.id, parked, 'the unanswered card returns on the next visit');
     await settle(j);
     assert.equal(j.get().practice.session?.ready, 2);
   } finally {
@@ -283,7 +297,7 @@ test('a card prepared in the background never overwrites an answer given meanwhi
   }
 });
 
-test('failing generation stops the session instead of trapping it, and Keep going tries again', async () => {
+test('failing generation pauses the session and Try again resumes its work', async () => {
   const box = sandbox();
   let failing = false;
   const j = openJournal(box.path, {
@@ -311,7 +325,7 @@ test('failing generation stops the session instead of trapping it, and Keep goin
     s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix', continue: true });
     assert.ok(s.practice.card);
     assert.equal(s.practice.session?.stopped, null);
-    assert.equal(body(box.path).practice.session.budget, SESSION_SECONDS, 'Try again resumes without adding time');
+    assert.equal(body(box.path).practice.session.spent, stopped.spent, 'Try again preserves time already spent');
     assert.equal(body(box.path).practice.session.id, stopped.id, 'the same session continues');
   } finally {
     j.close();
@@ -514,12 +528,8 @@ for (const choice of ['remembered', 'refreshed'] as const) {
         [[correct ? 'rule:recall-v1' : 'tutor:recall-v1', { correct, targets: ['分心'] }]]);
       assert.equal(body(box.path).practice.cards.filter(c => (c as { followUpTo?: string }).followUpTo === opening.id).length, 1);
       if (!correct) {
-        body(box.path, b => {
-          b.practice.session.spent = SESSION_SECONDS - 1;
-          b.practice.session.shownAt = new Date(Date.now() - 5000).toISOString();
-        });
-        await j.act({ id: randomUUID(), type: 'next', cardId: recall.id });
-        // Other outstanding fixture work can also finish while the box is spent.
+        await wrapPractice(j);
+        // Other outstanding fixture work can also finish during wrap-up.
         for (let i = 0; i < 8 && !j.get().practice.skipItems.some(item => item.attemptId === id); i++)
           await finishFixtureCard(j, box.path);
         const retry = j.get().practice.card!;
@@ -635,8 +645,8 @@ test('a revealed fixture word rotates through fresh clozes, survives reopening, 
       assert.deepEqual(judgments(db).filter(x => x.eventId === eventId).map(x => [x.source, x.body]),
         [[correct ? 'rule:recall-v1' : 'tutor:recall-v1', { correct, targets: ['分心'] }]]);
       await settle(j);
-      if (index === answers.length - 1) body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-      await j.act({ type: 'next', id: randomUUID(), cardId: card.id });
+      if (index === answers.length - 1) await wrapPractice(j);
+      else await j.act({ type: 'next', id: randomUUID(), cardId: card.id });
     }
     for (let i = 0; i < 8 && !j.get().practice.session?.ended; i++) {
       assert.ok(!j.get().practice.skipItems.some(it => it.attemptId === reveal.id));
@@ -692,11 +702,7 @@ for (const [action, source] of [['release', 'lesson'], ['release', 'refresh'], [
       if (action === 'flag') assert.ok(result.attempts.find(attempt => attempt.id === miss)?.flagged);
       await settle(j);
       assert.deepEqual(result.practice.skipItems, [], 'the miss has released its interest in the other recall');
-      body(box.path, b => {
-        b.practice.session.spent = SESSION_SECONDS - 1;
-        b.practice.session.shownAt = new Date(Date.now() - 2000).toISOString();
-      });
-      const next = await j.act({ type: 'next', id: randomUUID(), cardId: exercise.id });
+      const next = await wrapPractice(j);
       assert.deepEqual([next.practice.card?.id, next.practice.card?.prompt], [closer.id, closer.prompt]);
       const end = await answerAndNext(j, form);
       assert.ok(end.practice.session?.ended, 'the surviving recall carries no extra word-lapse retrieval');
@@ -735,8 +741,7 @@ test('a contrast serves as the first word variant and a later release closes the
     const miss = randomUUID();
     await j.act({ type: 'answer', id: miss, cardId: original.id, answer: '修理' });
     await settle(j);
-    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-    const contrast = (await j.act({ type: 'next', id: randomUUID(), cardId: original.id })).practice.card!;
+    const contrast = (await wrapPractice(j)).practice.card!;
     assert.deepEqual([contrast.kind, contrast.prompt], ['recall', fresh]);
     assert.deepEqual(events(db).filter(e => e.kind === 'callback').map(e => [e.ref, e.context.cardId]), [[miss, contrast.id]]);
     const correct = randomUUID();
@@ -956,8 +961,7 @@ test('flagging the miss during variant preparation withdraws the open work', { t
     assert.deepEqual(flagged.practice.skipItems, []);
     held.release();
     await settle(j);
-    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-    const end = await j.act({ type: 'next', id: randomUUID(), cardId: card.id });
+    const end = await wrapPractice(j);
     assert.ok(end.practice.session?.ended, 'a late variant cannot reopen a flagged miss');
     assert.equal(end.practice.canReviewMisses, false);
   } finally {
@@ -990,8 +994,7 @@ for (const [kind, form, cue, successes] of [
       await j.act({ type: 'reveal', id: attemptId, cardId: original.id });
       await settle(j);
       assert.equal(calls, kind === 'word' ? 1 : 0);
-      body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-      await j.act({ type: 'next', id: randomUUID(), cardId: original.id });
+      await wrapPractice(j);
       for (let i = 0; i < successes; i++) {
         assert.equal(j.get().practice.card?.prompt, cue);
         assert.deepEqual(j.get().practice.skipItems, [{ form, attemptId }]);
@@ -1072,8 +1075,7 @@ for (const contrast of [false, true]) {
       const miss = randomUUID();
       await j.act({ type: 'answer', id: miss, cardId: first.id, answer: '登记' });
       await settle(j);
-      body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-      const callback = (await j.act({ type: 'next', id: randomUUID(), cardId: first.id })).practice.card!;
+      const callback = (await wrapPractice(j)).practice.card!;
       assert.equal(callback.prompt, correction);
       if (contrast) {
         const corrected = (await answerAndNext(j, '通知')).practice.card!;
@@ -1139,8 +1141,7 @@ for (const answer of [marriageCard.answer, ...marriageCard.accepted]) {
         assert.deepEqual([event.kind, event.text, event.context.sourceAnswerId, event.context.accepted],
           ['answer', typed, origin, marriageCard.accepted]);
       }
-      body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-      const end = await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
+      const end = await wrapPractice(j);
       assert.equal(end.practice.session?.ended, true, 'an accepted recall clears the final open expression');
       assert.equal(end.practice.card, null);
     } finally {
@@ -1188,8 +1189,7 @@ test('skipping on a result preserves the reveal and suppresses the expression un
     const next = await j.act({ type: 'next', cardId: card.id, id: randomUUID() });
     assert.ok(next.practice.card);
     assert.notEqual(next.practice.card.prompt, otherCue, 'a different exercise on the skipped expression is also withheld');
-    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-    await finishFixtureCard(j, box.path);
+    await wrapPractice(j);
     assert.equal(j.get().practice.session?.ended, true, 'the skipped retry cannot hold the session open');
     const today = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
     assert.equal(today.practice.card, null, 'today’s skip also applies to replaying the choice');
@@ -1310,15 +1310,11 @@ test('an offline fixture correction returns in a new setting and its recall link
     assert.deepEqual(reveal.practice.skipItems, [{ form: '过来吃', attemptId: answer.id }]);
     await settle(j);
     assert.deepEqual(calls, ['miss'], 'only the typed miss asks the tutor about its retry');
-    body(box.path, b => {
-      b.practice.session.spent = SESSION_SECONDS - 1;
-      b.practice.session.shownAt = new Date(Date.now() - 5000).toISOString();
-    });
-    await j.act({ id: randomUUID(), type: 'next', cardId: repeated.id });
+    await wrapPractice(j);
     for (let i = 0; i < 8 && j.get().practice.card?.prompt !== recall.prompt; i++)
       await finishFixtureCard(j, box.path);
     const last = j.get().practice.card!;
-    assert.equal(last.prompt, recall.prompt, 'the revealed callback remains open past the box');
+    assert.equal(last.prompt, recall.prompt, 'the revealed callback remains open during wrap-up');
     const correct = randomUUID();
     const completed = await j.act({ id: correct, type: 'answer', cardId: last.id, answer: '過來吃' });
     assert.equal(completed.practice.result?.correct, true);
@@ -1339,7 +1335,7 @@ test('an offline fixture correction returns in a new setting and its recall link
 });
 
 for (const firstCloser of ['retry', 'callback'] as const) {
-  test(`a choice ${firstCloser}, a refresh and a second miss with a correction all survive reload and finish past the box`, async () => {
+  test(`a choice ${firstCloser}, a refresh and a second miss with a correction all survive reload and finish during wrap-up`, async () => {
     const box = sandbox();
     let release!: () => void;
     let started!: () => void;
@@ -1403,13 +1399,8 @@ for (const firstCloser of ['retry', 'callback'] as const) {
       j.close();
       j = openJournal(box.path, backend);
       assert.deepEqual(j.get().practice.skipItems, result.practice.skipItems);
-      // Advancing from this result spends the rest of the budget.
-      body(box.path, b => {
-        b.practice.session.spent = SESSION_SECONDS - 1;
-        b.practice.session.shownAt = new Date(Date.now() - 5000).toISOString();
-      });
       const prepared = [practiceCalls, refreshCalls];
-      await j.act({ id: randomUUID(), type: 'next', cardId: material.id });
+      await wrapPractice(j);
       // Both missed words owe two correct answers. The refresh and unrelated correction owe one each.
       const owed = ['只是', '分心', '也', '又', '只是', '也'];
       while (owed.length) {
@@ -1423,7 +1414,7 @@ for (const firstCloser of ['retry', 'callback'] as const) {
           assert.equal(card.kind, 'choice');
           assert.equal(card.prompt, opener.prompt);
           assert.deepEqual(card.choices, opener.choices);
-        } else assert.equal(card.kind, 'recall', 'no opening or unrelated material past the budget');
+        } else assert.equal(card.kind, 'recall', 'no opening or unrelated material during wrap-up');
         if (form === '只是' && firstCloser === 'callback' && firstAnswer)
           assert.match(card.prompt, /just browsing/, 'the callback serves as the retry of the missed choice');
         if (form === '也') assert.equal(card.prompt, material.prompt, 'the other correction leaves the original retry open');
@@ -1490,8 +1481,7 @@ test('a second corrected reply can skip the original callback through an accepte
     assert.deepEqual(events(db).filter(e => e.kind === 'callback').map(e => e.ref), [first]);
     await j.act({ type: 'skipForToday', id: randomUUID(), cardId: other.id, ...item });
     assert.deepEqual(events(db).filter(e => e.kind === 'skip').map(e => e.ref), [first]);
-    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-    const ended = await j.act({ type: 'next', id: randomUUID(), cardId: other.id });
+    const ended = await wrapPractice(j);
     assert.equal(ended.practice.session?.ended, true);
   } finally {
     db.close();
@@ -1573,7 +1563,7 @@ test('a second refresh opens while the first still needs its recall', async () =
   }
 });
 
-test('an expiring box delivers the reserved recall even when other card generation has stopped', async () => {
+test('wrapping up delivers the reserved recall even when other card generation has stopped', async () => {
   const box = sandbox();
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
     if (ctx.trigger === 'practice') throw new Error('no more material');
@@ -1588,8 +1578,8 @@ test('an expiring box delivers the reserved recall even when other card generati
     const opening = j.get().practice.card!;
     assert.equal(opening.kind, 'refresh');
     assert.equal(j.get().practice.session?.stopped, 'failed');
-    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-    const closing = await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: opening.id, choice: 'remembered' });
+    await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: opening.id, choice: 'remembered' });
+    const closing = await wrapPractice(j);
     assert.equal(closing.practice.done, false);
     assert.equal(closing.practice.card?.kind, 'recall');
     assert.equal(closing.practice.session?.last, true);
@@ -1601,7 +1591,7 @@ test('an expiring box delivers the reserved recall even when other card generati
   }
 });
 
-test('a session that keeps getting nothing new stops after a few tries and says nothing is left', async () => {
+test('several empty preparations reach enough for today', async () => {
   const box = sandbox();
   let practiceCalls = 0;
   const j = openJournal(box.path, {
@@ -1619,6 +1609,7 @@ test('a session that keeps getting nothing new stops after a few tries and says 
     await settle(j);
     const session = j.get().practice.session!;
     assert.equal(session.stopped, 'exhausted');
+    assert.equal(j.get().practice.done, true);
     assert.ok(practiceCalls <= 3, `stopped after ${practiceCalls} empty generations`);
   } finally {
     j.close();
@@ -1654,14 +1645,15 @@ test('a deck saved before sessions existed is put away, and the next visit start
   }
 });
 
-test('an ended session left past the stale window shows no card, and its prepared card returns in the next session', async () => {
+test('a legacy session ended two hours ago keeps its prepared card for a later sitting that day', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-24T20:00:00Z') });
   const box = sandbox();
   const tutor = async (ctx: TurnContext) => (ctx.trigger === 'practice' ? recallCard() : demoTutor(ctx));
   const j0 = openJournal(box.path, { ...demo, tutor });
   await j0.act({ id: randomUUID(), type: 'chat', message: '我想去外面透透气。', source: '' });
   await settle(j0);
   j0.close();
-  // The live journal on 2026-11-24: the time ran out after card 10 while card 11 was already prepared.
+  // A legacy session reached its old budget with another card already prepared.
   const prepared = { id: 'prepared-1', kind: 'open', source: 'Reading', prompt: '用「况且」说一句。', accepted: [], choices: [], answer: 'a', explanation: 'e', purpose: 'material' };
   const done = { ...prepared, id: 'done-1', prompt: '做完的。' };
   const lastAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
@@ -1674,8 +1666,8 @@ test('an ended session left past the stale window shows no card, and its prepare
   const j = openJournal(box.path, { ...demo, tutor });
   try {
     let s = j.get();
-    assert.equal(s.practice.card, null, 'the put-away session serves no card the server would reject');
-    assert.equal(s.practice.done, false, 'the practice page starts a fresh session on its own');
+    assert.equal(s.practice.card, null);
+    assert.equal(s.practice.done, true, 'the finished session is still available later that day');
     s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(s.practice.card?.id, prepared.id, 'the prepared card comes back first');
     s = await j.act({ id: randomUUID(), type: 'answer', cardId: prepared.id, answer: '周二人少，况且便宜。' });
@@ -1720,7 +1712,7 @@ test('a stored Build vocabulary session is put away on open, and its cards that 
 });
 
 type Lesson = { kind: 'lesson' | 'recall' | 'open'; purpose?: Purpose; stage?: 'first'; targets?: string[] };
-test('a lesson’s recall waits two other cards, and past the box the session finishes it before ending', () => {
+test('a lesson’s recall waits two other cards, and during wrap-up the session finishes it before ending', () => {
   const now = new Date('2026-11-24T12:00:00Z');
   const lesson: Lesson = { kind: 'lesson', purpose: 'teach', targets: ['透透气'] };
   const other: Lesson = { kind: 'open', purpose: 'material' };
@@ -1730,23 +1722,23 @@ test('a lesson’s recall waits two other cards, and past the box the session fi
   assert.deepEqual(pendingWork([lesson, other, other, recall]), []);
   const p = { mode: 'Daily mix', cards: [lesson, other, other, recall], index: 1, result: null, session: newSession(now) };
   assert.deepEqual(openWork(p).map(w => w.form), ['透透气']);
-  p.session.spent = SESSION_SECONDS - 1;
-  assert.equal(finishesSession(p, now), false, 'finishing this card leaves the recall open');
+  p.session.wrapRequested = true;
+  assert.equal(finishesSession(p), false, 'finishing this card leaves the recall open');
   finishCard(p, now);
-  assert.equal(p.session.ended, undefined, 'the box is spent, but open work keeps the session going');
+  assert.equal(p.session.ended, undefined, 'open work keeps the session going');
   assert.equal(currentCard(p), recall, 'the recall comes next, ahead of the other prepared card');
   assert.equal(needsCard(p), false);
-  assert.equal(finishesSession(p, now), true);
+  assert.equal(finishesSession(p), true);
   finishCard(p, now);
   assert.equal(p.session.ended, true);
-  assert.equal(p.cards[p.index], other, 'the other card waits for Keep going');
+  assert.equal(p.cards[p.index], other, 'the other card waits for the next sitting');
   // With no recall prepared yet, the session waits for it and shows nothing else.
   const q = { mode: 'Daily mix', cards: [lesson, other, other], index: 1, result: null, session: newSession(now) };
-  q.session.spent = SESSION_SECONDS;
+  q.session.wrapRequested = true;
   finishCard(q, now);
   assert.equal(currentCard(q), undefined);
   assert.equal(q.session.shownAt, null);
-  assert.equal(needsCard(q), true, 'past the box, only the closing recall is still prepared');
+  assert.equal(needsCard(q), true, 'during wrap-up, only the closing recall is still prepared');
 });
 
 /** A tutor whose material cards are fresh recalls and whose recall of 透透气 can be held back. */
@@ -1807,7 +1799,65 @@ test('a taught word is never checked right after its lesson: it returns as typed
   }
 });
 
-test('past the box the session waits for a taught word’s recall and ends after it; Keep going serves the rest', async () => {
+test('returning to active feedback on a new waking day keeps the card and serves yesterday’s word when due', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T16:00:00Z') });
+  const box = sandbox();
+  const j = openJournal(box.path, lessonTutor());
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ type: 'timeZone', timeZone: 'America/New_York', id: randomUUID() });
+  const lesson = await startWithLesson(j);
+  await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
+  await settle(j);
+  for (let i = 0; i < 2; i++) {
+    await answerAndNext(j);
+    await settle(j);
+  }
+  assert.equal(j.get().practice.card?.purpose, 'settle');
+  await answerAndNext(j, '透透气');
+  await settle(j);
+
+  const later = j.priority(new Date('2026-12-30T16:00:00Z')).find(row => row.target.form === '透透气');
+  assert.ok(later?.life);
+  const current = j.get().practice.card!;
+  const answered = await j.act({ type: 'answer', cardId: current.id, answer: '也', id: randomUUID() });
+  t.mock.timers.setTime(Date.parse(later.life.due + 'T16:00:00Z'));
+  assert.equal(j.priority().find(row => row.target.form === '透透气')?.stage, 'scheduled');
+  const resumed = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  assert.equal(resumed.practice.card?.id, current.id);
+  assert.deepEqual(resumed.practice.result, answered.practice.result);
+  await j.act({ type: 'next', cardId: current.id, id: randomUUID() });
+  await settle(j);
+  for (let i = 0; i < AHEAD && j.get().practice.card?.purpose === 'material'; i++) {
+    await answerAndNext(j);
+    await settle(j);
+  }
+  assert.equal(j.get().practice.card?.purpose, 'settle', 'the previous lesson and first recall no longer block its scheduled recall');
+});
+
+test('yesterday’s exhausted search expires even when a prepared starter still awaits its answer', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T06:00:00Z') });
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ type: 'timeZone', timeZone: 'America/New_York', id: randomUUID() });
+  await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
+  await finishFixtureCard(j, box.path);
+  await finishFixtureCard(j, box.path);
+  const lastStarter = j.get().practice.card!;
+  assert.equal(j.get().practice.session?.stopped, 'exhausted');
+  await j.act({ type: 'addWord', text: '透透气', id: randomUUID() });
+  await settle(j);
+
+  t.mock.timers.setTime(Date.parse('2026-12-10T09:00:00Z'));
+  const returned = j.get().practice;
+  assert.equal(returned.card?.id, lastStarter.id);
+  assert.equal(returned.session?.stopped, null);
+  await finishFixtureCard(j, box.path);
+  assert.equal(j.get().practice.card?.kind, 'lesson');
+  assert.equal(j.get().practice.card?.prompt, '透透气');
+});
+
+test('wrapping up waits for a taught word’s recall and ends after it; the next sitting serves the rest', async () => {
   const box = sandbox();
   let release!: () => void;
   let gate: Promise<void> = new Promise((r) => (release = r));
@@ -1817,10 +1867,8 @@ test('past the box the session waits for a taught word’s recall and ends after
     await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
     // The worker is now preparing the recall behind a closed gate.
     await new Promise((r) => setTimeout(r, 50));
-    // A moment before the box is spent: finishing the card in front crosses it.
-    body(box.path, (b) => (b.practice.session.spent = SESSION_SECONDS - 0.01));
-    assert.equal(j.get().practice.session?.last, false, 'this card does not end the session while the recall is open');
-    let s = await answerAndNext(j);
+    let s = await wrapPractice(j);
+    assert.equal(s.practice.session?.last, false, 'the lesson recall is still open');
     assert.equal(s.practice.session?.ended, false);
     assert.equal(s.practice.card, null, 'no other card is shown while wrapping up');
     assert.equal(s.practice.session?.waiting, true);
@@ -1832,8 +1880,8 @@ test('past the box the session waits for a taught word’s recall and ends after
     s = await answerAndNext(j, '透透气');
     assert.equal(s.practice.session?.ended, true);
     assert.equal(s.practice.done, true);
-    assert.ok((s.practice.session?.ready ?? 0) >= 1, 'the card prepared earlier waits for Keep going');
-    s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix', continue: true });
+    assert.ok((s.practice.session?.ready ?? 0) >= 1, 'the card prepared earlier waits for the next sitting');
+    s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(s.practice.card?.purpose, 'material');
   } finally {
     j.close();
@@ -1876,11 +1924,7 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
     assert.deepEqual(corrected.practice.skipItems, [{ form, attemptId: original }]);
     release();
     await settle(j);
-    body(box.path, b => {
-      b.practice.session.spent = SESSION_SECONDS - 1;
-      b.practice.session.shownAt = new Date(Date.now() - 5000).toISOString();
-    });
-    const recall = (await j.act({ type: 'next', id: randomUUID(), cardId: opener.id })).practice.card!;
+    const recall = (await wrapPractice(j)).practice.card!;
     assert.deepEqual([recall.kind, recall.purpose, recall.prompt], ['recall', 'settle', cue]);
     const id = randomUUID();
     await j.act({ type: 'answer', id, cardId: recall.id, answer: form });
@@ -1963,8 +2007,7 @@ test('flagging a missed retry withdraws that exercise without skipping the expre
     assert.ok(flagged.attempts.find(a => a.id === miss)?.flagged);
     assert.equal(flagged.attempts.find(a => a.id === first)?.flagged, undefined);
     assert.deepEqual(events(db).filter(e => e.kind === 'flag' || e.kind === 'skip').map(e => [e.kind, e.ref]), [['flag', miss]]);
-    body(box.path, b => { b.practice.session.spent = SESSION_SECONDS; });
-    const end = await j.act({ type: 'next', id: randomUUID(), cardId: retry.id });
+    const end = await wrapPractice(j);
     assert.equal(end.practice.session?.ended, true);
   } finally {
     db.close();
@@ -1993,7 +2036,7 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
     assert.equal(j.get().practice.card?.purpose, 'settle');
     assert.equal(priority()?.stage, 'first');
     t.mock.timers.setTime(Date.parse('2026-11-26T12:00:00Z'));
-    body(box.path, (b) => (b.practice.session.spent = SESSION_SECONDS));
+    await wrapPractice(j);
     await answerAndNext(j, target);
     await settle(j);
 
@@ -2013,7 +2056,6 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
     await settle(j);
     const card = j.get().practice.card!;
     assert.equal(card.purpose, 'settle');
-    body(box.path, (b) => (b.practice.session.spent = SESSION_SECONDS));
     const id = randomUUID();
     const revealed = await j.act({ id, type: 'reveal', cardId: card.id });
     assert.deepEqual([revealed.practice.result?.correct, revealed.practice.result?.outcome], [false, 'revealed']);
@@ -2030,9 +2072,9 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
     const reset = priority(afterMissAt);
     assert.equal(reset?.stage, 'scheduled');
     assert.equal(reset?.life?.clean, 0);
-    const finished = await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
+    const finished = await wrapPractice(j);
     assert.equal(finished.practice.session?.ended, false);
-    assert.equal(finished.practice.card?.prompt, card.prompt, 'the revealed scheduled recall is still owed past the box');
+    assert.equal(finished.practice.card?.prompt, card.prompt, 'the revealed scheduled recall is still owed during wrap-up');
     const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
     assert.equal(replay.practice.card?.id, card.id);
     assert.equal(replay.practice.result, null);
@@ -2050,6 +2092,112 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
   } finally {
     record.close();
     j.close();
+    box.done();
+  }
+});
+
+test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waking day', async t => {
+  const setClock = (at: string) => t.mock.timers.setTime(Date.parse(at));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T00:00:00Z') });
+  const box = sandbox();
+  let j = openJournal(box.path, demo);
+  try {
+    await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
+    const first = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
+    setClock('2026-11-25T00:00:30Z');
+    await j.act({ id: randomUUID(), type: 'answer', cardId: first.id, answer: catalogue[0].answer });
+    const wrap = { id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id } as const;
+    assert.equal((await j.act(wrap)).practice.daily.spentSeconds, 30);
+    assert.equal((await j.act(wrap)).practice.daily.spentSeconds, 30, 'replaying a receipt gives no extra time');
+    j.close();
+
+    setClock('2026-11-25T06:00:00Z'); // 1 a.m. in New York
+    j = openJournal(box.path, demo);
+    const later = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    assert.equal(later.practice.daily.spentSeconds, 30);
+    setClock('2026-11-25T06:00:20Z');
+    await j.act({ id: randomUUID(), type: 'answer', cardId: later.practice.card!.id, answer: catalogue[1].choices[1] });
+    const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+    assert.equal(replay.practice.daily.spentSeconds, 50, 'switching from answered feedback credits that card');
+    assert.equal(replay.practice.card?.id, later.practice.card!.id);
+    setClock('2026-11-25T06:00:35Z');
+    await answerAndNext(j, catalogue[1].answer);
+    setClock('2026-11-25T08:59:59Z');
+    assert.equal(j.get().practice.daily.spentSeconds, 65);
+    setClock('2026-11-25T09:00:00Z');
+    assert.equal(j.get().practice.daily.spentSeconds, 0);
+    await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    setClock('2026-11-25T09:00:12Z');
+    const card = j.get().practice.card!;
+    await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: body(box.path).practice.cards[0].answer });
+    await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
+    assert.equal(j.get().practice.daily.spentSeconds, 12);
+  } finally {
+    j.close();
+    box.done();
+  }
+});
+
+test('an in-flight timed session carries its saved total forward once and keeps serving after ten minutes', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T18:00:00Z') });
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  try {
+    await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
+    const first = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
+    db.exec(`UPDATE journal SET body=json_set(json_remove(body, '$.practiceTime'),
+      '$.practice.session.budget',600,'$.practice.session.spent',580,'$.practice.session.estimated',570)`);
+    assert.equal(j.get().practice.daily.spentSeconds, 580);
+    assert.equal(j.get().practice.card?.id, first.id);
+    t.mock.timers.tick(30_000);
+    const next = await answerAndNext(j, catalogue[0].answer);
+    assert.deepEqual(next.practice.daily, { spentSeconds: 610, targetSeconds: DAILY_TARGET_SECONDS });
+    assert.equal(next.practice.card?.id, catalogue[1].id);
+    const wrapped = await wrapPractice(j);
+    assert.equal(wrapped.practice.session?.ended, true);
+    assert.equal(wrapped.practice.daily.spentSeconds, 610);
+  } finally {
+    j.close();
+    db.close();
+    box.done();
+  }
+});
+
+test('a post-target lesson uses the final new-word slot and drains its recall in a sparse journal', async t => {
+  const evening = '2026-11-25T02:00:00.000Z';
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T06:00:00Z') }); // 1 a.m. local
+  const box = sandbox();
+  const db = new DatabaseSync(box.path);
+  importHosted(db, { exportedAt: evening, learner: 'fixture',
+    words: ['透透气', '鸟食'].map(hanzi => hosted({ hanzi, mode: 'unstudied' })) });
+  const j = openJournal(box.path, lessonTutor());
+  try {
+    await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
+    db.prepare("UPDATE journal SET body=json_set(body, '$.practiceTime', json(?))")
+      .run(JSON.stringify([{ at: evening, seconds: DAILY_TARGET_SECONDS + 30 }]));
+    for (const form of ['甲', '乙', '丙', '丁']) {
+      appendEvent(db, { id: randomUUID(), kind: 'lesson', at: evening, surface: 'practice', text: '', targets: [form] });
+    }
+    let state = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    assert.equal(state.practice.daily.spentSeconds, DAILY_TARGET_SECONDS + 30);
+    assert.equal(state.practice.card?.kind, 'lesson');
+    assert.equal(state.practice.card.prompt, '透透气');
+    await j.act({ id: randomUUID(), type: 'next', cardId: state.practice.card.id });
+    assert.ok(!j.priority().some(row => row.fresh), 'the fifth word takes the last slot');
+    await settle(j);
+    assert.equal(j.get().practice.card?.purpose, 'settle', 'even without a spacer the first recall is served');
+    await answerAndNext(j, '透透气');
+    await settle(j);
+    state = j.get();
+    assert.ok(state.practice.done);
+    assert.equal(state.practice.session?.stopped, 'exhausted');
+    assert.equal(events(db).filter(event => event.kind === 'lesson').length, 5);
+    t.mock.timers.setTime(Date.parse('2026-11-25T09:00:00Z')); // 4 a.m.
+    assert.equal(j.priority().find(row => row.fresh)?.target.form, '鸟食');
+  } finally {
+    j.close();
+    db.close();
     box.done();
   }
 });

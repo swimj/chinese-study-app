@@ -57,8 +57,8 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
     for (let i = 0; i < 100 && j.busy(); i++) await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(j.busy(), false, 'background work should finish');
   }
-  async function start(mode: 'Daily mix' | 'Past mistakes' = 'Daily mix', keepGoing = false) {
-    await j.act({ id: randomUUID(), type: 'practice', mode, ...(keepGoing && { continue: true }) });
+  async function start(mode: 'Daily mix' | 'Past mistakes' = 'Daily mix') {
+    await j.act({ id: randomUUID(), type: 'practice', mode });
     await settle();
     return j.get().practice.card;
   }
@@ -205,7 +205,7 @@ test('removing a read check also retires its reminder after new reading evidence
   assert.equal(await next(reminder.id), null, 'no read check, lesson or reminder for the removed spelling');
 });
 
-test('Read cards share forms with reminders and Keep going preserves the session cap', async t => {
+test('Read cards share forms with reminders and a resumed sitting keeps the same session cap', async t => {
   const { j, tap, settle, start, freshDailyMix, reveal, next } = setup(t);
   const shared = '屠龙之技';
   const reads = [shared, '氍毹', '糖葫芦'];
@@ -234,13 +234,13 @@ test('Read cards share forms with reminders and Keep going preserves the session
   assert.ok(card?.kind === 'reminder');
   assert.equal(card.reminder?.form, ordinaryReminder, 'a Read form does not also appear as a reminder');
   await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: 'Good reminder' });
-  assert.equal(await next(card.id), null);
-  assert.equal(j.get().practice.done, true);
+  const wrapped = await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id });
+  assert.equal(wrapped.practice.done, true);
 
   const added = '砂锅';
   tap(added, 'one');
   tap(added, 'two');
-  assert.notEqual((await start('Daily mix', true))?.kind, 'read', 'Keep going retains the three Reads already served');
+  assert.notEqual((await start())?.kind, 'read', 'resuming retains the three Reads already served');
   const fresh = await freshDailyMix();
   assert.ok(fresh?.kind === 'read');
   assert.equal(fresh.readCheck?.form, added);

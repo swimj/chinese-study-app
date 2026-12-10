@@ -247,6 +247,28 @@ to Justin’s real journal. Use the fixture for agent work and test saves.
 - Treat copies as personal data. Don't commit them or paste them into issues,
   and delete them when the branch is done (`rm .local/live-copy.sqlite`).
 
+## Check daily practice
+
+Use a [disposable journal with the offline tutor](#try-a-noticed-correction-in-practice)
+or the branch’s [default fixture](#agents-and-branches). Start a fresh fixture
+to check a new day’s progress from zero.
+
+1. Open **Practice** and finish a few cards. Note the progress mark. Go Home and
+   return to Practice. The mark carries over, and an unfinished card stays in
+   place.
+2. Miss or reveal a typed recall, then open **Review missed exercises**. Finish
+   a card in Past mistakes and return to Daily mix. Both views use the same
+   progress toward the daily target.
+3. On a recall with a pending retry, choose **Wrap up** in Daily mix. Finish
+   the outstanding work. Check that the session closes after the follow-ups.
+4. With useful work available beyond ten minutes, verify that reaching the
+   target leaves another card available. On a fresh fixture, exhaust the
+   eligible material before the target to check **That’s enough for today**
+   and the reading suggestion.
+
+Practice completed before 4 a.m. local time counts toward the previous
+waking day. A finished card is credited to the waking day when it finishes.
+
 ## Try a noticed correction in practice
 
 From the journal directory, start an empty disposable fixture with the offline tutor. A fresh journal makes the example the first target in Daily mix.

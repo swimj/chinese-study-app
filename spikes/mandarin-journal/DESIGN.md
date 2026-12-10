@@ -47,7 +47,7 @@ what's inside them changes.
 
 | Landmark | Leads to | Today's offer, for example |
 | --- | --- | --- |
-| **Practice** | A practice session | "10 minutes · 2 words waiting for recall" |
+| **Practice** | Daily practice | "2 words waiting for recall" |
 | **Read** | The reader, with a separate door to the Library | The reading underway, or bringing in a new one |
 | **Talk** | The root chat and projects | Pick up a project, or just talk |
 | **Scrapbook** | Everything the learner has kept, as a room | What was added recently |
@@ -91,8 +91,14 @@ differently, but they are built from the same materials: the same paper, the
 same tutor, the same way back, and no form chrome.
 
 - **The Library** behind Read has a browse view of the learner’s readings and a reader for one piece. The wall keeps one offer and a door to browse. The [reading index](design/library/browse.png) also offers import.
-- **Practice** keeps its focus: it is the one place where Typeform-style
-  focus, one thing at a time, is the reference.
+- **Practice** shows one card at a time. A quiet progress mark with an
+  accessible name shows how much of the [daily target](MODEL.md#daily-practice)
+  the learner has reached. It reflects progress across short visits,
+  including Past mistakes. Reaching the mark leaves the next card available
+  when there is useful work. The learner can wrap up open work when ready to
+  leave. When the tutor runs out of useful cards, **That’s enough for today**
+  offers the Library and a way home. [Before the target](design/practice/before-target-phone.png)
+  · [Target met](design/practice/target-met-phone.png) · [End of the day](design/practice/enough-today-phone.png)
 - **The Scrapbook** is what today's Home table becomes: the collection of
   pieces, behind its own door. Later, as the town matures, highlights from it
   can surface on the main canvas.
@@ -216,7 +222,7 @@ These are ordered by how often they decide something.
    - *gym*: Practice;
    - *journey*: Talk, projects and the Scrapbook.
 8. **Voices.** Learner surfaces speak in a companion voice (warm, in the
-   moment) or an instrument voice (orientation, such as how much is left).
+   moment) or an instrument voice (orientation, such as today’s progress).
    The workshop voice (machinery and queues) belongs only in operator views
    such as Model activity.
 9. **Words are promises; hide the mechanics.** A label must be true. Always
@@ -245,12 +251,12 @@ North-star sketches are tagged exists, cheap, or far.
 
 ## Where the build is (observed Nov 24, 2026)
 
-This was observed on the fixture and on a copy of Justin's dogfooded journal.
+This snapshot predates daily practice. It was observed on the fixture and on
+a copy of Justin’s dogfooded journal.
 
 **Works:**
 - **Read** is full-bleed paper with a small way back and a tucked-away tutor.
 - **Practice** opens with a scene in large type and shows how much is left.
-  It ends with *Keep going* or *Back home*.
 - **Home's today card** offers one next step. It is the seed of a landmark
   offer.
 - **The scrapbook table** has the right materials for the Scrapbook room:

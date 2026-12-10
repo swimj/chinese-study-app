@@ -94,8 +94,7 @@ test('a rejudged lesson and miss stay in history, leave practice, and return whe
   assert.deepEqual(events(db), priorEvents);
   assert.deepEqual(judgments(db).slice(0, priorJudgments.length), priorJudgments);
   assert.ok(!journal.priority(due).some(row => row.target.form === form));
-  db.prepare("UPDATE journal SET body=json_set(body, '$.practice.session.spent', 600), revision=revision+1 WHERE id=1").run();
-  const ended = await journal.act({ id: randomUUID(), type: 'next', cardId: recall.id });
+  const ended = await journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId: revealed.practice.session!.id });
   assert.ok(ended.practice.session?.ended, 'the original miss and its word lapse owe no more practice');
   await settle();
   assert.equal(journal.get().practice.canReviewMisses, false);
@@ -125,14 +124,14 @@ for (const source of ['lesson', 'refresh', 'callback'] as const) {
     const followUp = { id: 'reserved', kind: 'recall', prompt: 'Restore a disk.', answer: form, choices: [],
       targets: [form], followUpTo: opener.id, source: '', explanation: '' };
     const other = { id: 'other', kind: 'recall', prompt: 'A disk.', answer: '磁盘', choices: [], source: '', explanation: '' };
-    const session = { ...newSession(new Date(), 1), shownAt: new Date(Date.now() - 2000).toISOString() };
+    const session = newSession(new Date());
     const cards = [source === 'lesson' ? opener : { ...opener, followUp }, other];
     db.prepare("UPDATE journal SET body=json_set(body, '$.practice', json(?)), revision=revision+1 WHERE id=1").run(JSON.stringify({
       started: true, mode: 'Daily mix', cards, index: 1, result: null, session,
     }));
     assert.deepEqual((await rejudge()).removed.map(r => r.form), [form]);
     await journal.act({ id: randomUUID(), type: 'answer', cardId: other.id, answer: other.answer });
-    const end = await journal.act({ id: randomUUID(), type: 'next', cardId: other.id });
+    const end = await journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId: session.id });
     assert.equal(end.practice.card, null);
     assert.equal(end.practice.session?.ended, true, 'the retired obligation cannot extend the session');
     assert.equal(end.practice.session?.finished, 2);
