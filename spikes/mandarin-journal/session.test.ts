@@ -1706,6 +1706,36 @@ test('several empty preparations reach enough for today', async () => {
   }
 });
 
+test('an answer and its tutor observation roll back together and can be retried', async t => {
+  const box = sandbox();
+  const j = openJournal(box.path, {
+    ...demo,
+    tutor: async ctx => ctx.trigger === 'answer'
+      ? { reply: 'Use either question form.', landed: true, observation: '可不可以 already asks a question.' }
+      : demoTutor(ctx),
+  });
+  using db = new DatabaseSync(box.path);
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ type: 'tutor', id: 'queue', message: 'Queue practice for asking permission.', surface: 'home', source: '' });
+  const start = await j.act({ type: 'practice', id: 'start', mode: 'Daily mix' });
+  assert.equal(start.practice.card?.kind, 'open');
+  await settle(j);
+  const before = j.get();
+  const answer = { type: 'answer', id: 'submission', cardId: start.practice.card.id, answer: '我可不可以先用英文说吗？' } as const;
+
+  db.exec(`CREATE TRIGGER interrupt_answer BEFORE INSERT ON receipts WHEN NEW.id='submission'
+    BEGIN SELECT RAISE(ABORT, 'interrupted commit'); END`);
+  await assert.rejects(j.actPractice(answer), /interrupted commit/);
+  assert.deepEqual(j.get(), before);
+  assert.equal(eventById(db, answer.id), undefined);
+  db.exec('DROP TRIGGER interrupt_answer');
+
+  const submitted = await j.actPractice(answer);
+  assert.equal(submitted.observations.filter(m => m.reference?.id === answer.id).length, 1);
+  assert.equal(submitted.attempts.filter(a => a.id === answer.id).length, 1);
+  assert.equal(eventById(db, answer.id)?.kind, 'answer');
+});
+
 test('practice migrates once with its in-flight deck, queued cards, daily credit and ordered feedback intact', async t => {
   const box = sandbox();
   t.after(box.done);
