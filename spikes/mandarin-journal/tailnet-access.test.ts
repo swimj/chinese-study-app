@@ -7,6 +7,7 @@ import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import { after, before, test, type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
@@ -199,6 +200,28 @@ test('practice actions and revision polls return only the displayed exercise and
   assert.deepEqual(historical.attempts.map(attempt => attempt.id), [reveal.id, answer.id]);
   assert.equal(historical.attempts[0].result.hook?.status, 'ready');
   assert.deepEqual(historical.practice, JSON.parse((await request('/api/state')).text).practice);
+
+  const db = new DatabaseSync(join(spike, '.local', 'live-copy.sqlite'), { readOnly: true });
+  t.after(() => db.close());
+  const evidence = () => db.prepare(`SELECT revision, body, (SELECT count(*) FROM events) AS events,
+    (SELECT count(*) FROM judgments) AS judgments FROM journal`).get();
+  const beforePaging = evidence();
+  const shell = JSON.parse((await request('/api/state?view=attempt')).text);
+  assert.deepEqual(shell.practice, historical.practice);
+  assert.equal(answered.practice.latestFeedbackId, answer.id);
+  const page = async (id: string) => {
+    const response = await request('/api/practice/attempt?attemptId=' + id);
+    assert.equal(response.status, 200);
+    return JSON.parse(response.text);
+  };
+  const older = await page(reveal.id);
+  assert.deepEqual(older, { revision: shell.revision, attempt: historical.attempts[0], olderId: null, newerId: answer.id });
+  const newer = await page(older.newerId);
+  assert.deepEqual(newer, { revision: shell.revision, attempt: historical.attempts[1], olderId: reveal.id, newerId: null });
+  assert.deepEqual(await page(newer.olderId), older);
+  assert.equal((await request('/api/practice/attempt')).status, 400);
+  assert.equal((await request('/api/practice/attempt?attemptId=missing')).status, 404);
+  assert.deepEqual(evidence(), beforePaging, 'paging preserves the journal, session, Past mistakes evidence and judgments');
 });
 
 test('stdio saves distinct tutoring examples and keeps one note and activity entry per example', async t => {

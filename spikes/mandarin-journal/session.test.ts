@@ -77,6 +77,69 @@ function recallCard(label = 'Pick'): TutorResult {
 }
 const card = (kind: 'choice' | 'open', purpose?: Purpose) => ({ kind, purpose });
 
+test('feedback follows the last seven learner days, with a one-hour offer for the session that produced it', async t => {
+  const finishedAt = '2026-11-03T05:30:00.000Z';
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(finishedAt) });
+  const box = sandbox();
+  const journal = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  try {
+    await settle(journal);
+    const attempts = ([
+      ['legacy', null],
+      ['outside', '2026-10-28T03:59:59.999Z'], // Oct 27 in New York
+      ['first', '2026-10-28T04:00:00.000Z'],
+      ['middle', '2026-10-31T12:00:00.000Z'],
+      ['latest', '2026-11-03T05:15:00.000Z'], // Nov 3, after the DST transition
+      ['self-report', '2026-11-03T05:20:00.000Z'],
+    ] as const).map(([id, at]) => {
+      const selfReport = id === 'self-report';
+      const card = selfReport ? { ...catalogue[0], kind: 'read' } : catalogue[0];
+      const answer = selfReport ? 'Knew it' : card.answer;
+      appendEvent(db, { id, at, kind: 'answer', surface: 'practice', ref: card.id, text: answer });
+      return { id, card, answer, result: { correct: selfReport ? null : true, feedback: selfReport ? '' : card.answer } };
+    });
+    const session = { ...newSession(new Date('2026-11-03T05:10:00.000Z')), lastAt: finishedAt, ended: true };
+    const practice = { started: true, mode: 'Daily mix', cards: attempts.slice(-2).map(a => a.card), index: 2, session, result: null };
+    db.prepare("UPDATE journal SET body=json_set(body, '$.practice', json(?), '$.attempts', json(?), '$.settings.timeZone', ?)")
+      .run(JSON.stringify(practice), JSON.stringify(attempts), 'America/New_York');
+    const until = Date.parse(finishedAt) + 60 * 60_000;
+    assert.equal(journal.get().practice.reviewFeedbackUntil, until);
+    assert.equal(journal.getPractice()!.practice.latestFeedbackId, 'latest', 'the last self-report has no feedback');
+    const neighbors = (id: string) => {
+      const page = journal.getAttempt(id)!;
+      assert.equal(page.attempt.id, id);
+      return [page.olderId, page.newerId];
+    };
+    assert.deepEqual(neighbors('latest'), ['middle', null]);
+    assert.deepEqual(neighbors('middle'), ['first', 'latest']);
+    assert.deepEqual(neighbors('first'), [null, 'middle']);
+    for (const id of ['outside', 'legacy', 'self-report']) assert.deepEqual(neighbors(id), [null, null]);
+
+    t.mock.timers.setTime(until + 1);
+    assert.equal(journal.get().practice.session, null, 'the ended session has expired');
+    assert.equal(journal.get().practice.reviewFeedbackUntil, until, 'a cached ticket can recognize the same expiry');
+    assert.deepEqual(neighbors('latest'), ['middle', null], 'a break from practice keeps the last week browsable');
+
+    body(box.path, s => {
+      s.practice.session.ended = false;
+      s.practice.session.stopped = 'exhausted';
+    });
+    assert.equal(journal.get().practice.reviewFeedbackUntil, until, 'finishing all prepared work also offers review');
+    body(box.path, s => { s.practice.session.stopped = 'failed'; });
+    assert.equal(journal.get().practice.reviewFeedbackUntil, null, 'a paused session takes precedence');
+    body(box.path, s => { s.practice.session = { ...newSession(new Date(until)), ended: true }; });
+    assert.equal(journal.get().practice.reviewFeedbackUntil, null, 'a later session with no own feedback cannot recommend the previous one');
+    db.prepare("UPDATE journal SET body=json_set(body, '$.attempts', json(?))").run(JSON.stringify(attempts.slice(0, 1)));
+    assert.equal(journal.get().practice.latestFeedbackId, 'legacy', 'an undated legacy journal can still open its latest attempt');
+    assert.deepEqual(neighbors('legacy'), [null, null]);
+  } finally {
+    db.close();
+    journal.close();
+    box.done();
+  }
+});
+
 test('cards are estimated by form, and real time counts up to a cap', () => {
   assert.equal(cardSeconds(card('choice')), 20);
   assert.equal(cardSeconds(card('open')), 90);

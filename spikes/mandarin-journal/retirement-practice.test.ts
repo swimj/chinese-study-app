@@ -209,7 +209,14 @@ for (const timing of ['before feedback', 'after feedback'] as const) {
     } else {
       assert.equal(callbacks[0]?.context.prompt, contrast);
       await rejudge();
+      // Reading an attempt, including a bookmarked page's full shell, must not reconcile practice.
+      const stored = () => db.prepare('SELECT body, revision FROM journal').get();
+      const beforePaging = stored();
+      assert.equal(journal.getForAttempt().practice.latestFeedbackId, 'miss');
+      assert.equal(journal.getAttempt('miss')?.attempt.card.prompt, cue);
+      assert.deepEqual(stored(), beforePaging);
       journal.get(); // Present the retired set to the saved session.
+      assert.notDeepEqual(stored(), beforePaging);
       const row = db.prepare("SELECT body -> '$.practice' practice FROM journal").get()!;
       const p: { cards: { prompt: string; followUp?: { prompt: string } }[]; wordLapses: { variants: { prompt: string }[] }[] } =
         JSON.parse(String(row.practice));
