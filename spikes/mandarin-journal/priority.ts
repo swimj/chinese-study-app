@@ -21,7 +21,7 @@ import { correctionNotice } from './external-triage.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { ReadingSense } from './lookup-encounters.ts';
 import { answerContrast, competingForm, contrastsFrom, type Contrast } from './contrast.ts';
-import { learningDay } from './day.ts';
+import { learningDay, practiceDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
 import type { Notice } from './situations/notice.ts';
 import type { JudgmentRecord, RecordedEvent, Target } from './record.ts';
@@ -196,7 +196,8 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
   const ranked: Ranked[] = [];
   // Open work for backpressure, counted whether or not it is due now.
   let open = 0;
-  const taughtToday = new Set(signals.filter((s) => s.role === 'taught' && s.at && day(s.at) === today).map((s) => s.form)).size;
+  const intakeDay = practiceDay(nowDate, zone);
+  const taughtToday = new Set(signals.filter(s => s.role === 'taught' && s.at && practiceDay(s.at, zone) === intakeDay).map(s => s.form)).size;
   for (const t of targetList) {
     if (t.hosted?.dismissed || retired.has(t.form)) continue;
     const own = (byForm.get(t.form) ?? []).slice().sort((a, b) => ageDays(b.at, now) - ageDays(a.at, now));

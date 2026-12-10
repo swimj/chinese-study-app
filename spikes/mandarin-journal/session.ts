@@ -1,6 +1,6 @@
-// A practice session: a time budget the learner spends on cards, with cards
-// prepared ahead in the background. Pure rules here; journal.ts applies them.
+// Practice keeps a small deck ready and can finish outstanding work on request.
 import { randomUUID } from 'node:crypto';
+import { practiceDay } from './day.ts';
 
 /**
  * Why a card was asked for, which steers its form. teach: a lesson card that teaches a
@@ -26,24 +26,16 @@ export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
   return contrast && purpose !== 'teach' && purpose !== 'settle' ? ['recall', 'choice'] : ['recall'];
 }
 
-/** A session's default length, and how much Keep going adds. */
-export const SESSION_SECONDS = 10 * 60;
-export const CHUNK_SECONDS = 5 * 60;
+/** A floor shared by all practice on the learner’s waking day. */
+export const DAILY_TARGET_SECONDS = 10 * 60;
 /** Cards kept ready beyond the one in front of the learner. */
 export const AHEAD = 2;
 /** At most one new word is taught in any run of this many session cards. */
 export const NEW_EVERY = 4;
 /** Other cards between an opening card and its follow-up. */
 export const RECALL_GAP = 2;
-/** No lesson starts with less than this many seconds left in the session's box. */
-export const NO_NEW_WITHIN = 3 * 60;
 /** Consecutive failed generations before the session stops asking. */
 export const MAX_FAILURES = 2;
-/** Generation attempts per session, so empty replies cannot loop forever. */
-export const MAX_ATTEMPTS = 40;
-/** An ended session left this long is put away; the next visit starts a fresh one. */
-export const STALE_MS = 60 * 60_000;
-
 export type Session = {
   id: string;
   /** The most recent removal can be undone until the learner passes the following card. */
@@ -51,12 +43,10 @@ export type Session = {
   startedAt: string;
   /** A new Daily mix has eligible reading lookups to review before preparing more cards. */
   lookupReviewPending?: boolean;
-  /** Seconds the session may take; Keep going extends it. */
-  budget: number;
+  /** The learner asked to finish only the work already opened. */
+  wrapRequested?: boolean;
   /** Real seconds spent on finished cards, each capped so a walk away does not count. */
   spent: number;
-  /** Estimated seconds of those same finished cards, to learn the learner's pace. */
-  estimated: number;
   /** When the card in front of the learner appeared; null while waiting for one. */
   shownAt: string | null;
   /** A visible retry can finish even if late feedback retires its reservation during wrap-up. */
@@ -88,9 +78,9 @@ type CardLike = {
 };
 type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
 
-export function newSession(now: Date, budget = SESSION_SECONDS): Session {
+export function newSession(now: Date): Session {
   const at = now.toISOString();
-  return { id: randomUUID(), startedAt: at, budget, spent: 0, estimated: 0, shownAt: null, lastAt: at, failures: 0, attempts: 0, skipped: [], uses: {} };
+  return { id: randomUUID(), startedAt: at, spent: 0, shownAt: null, lastAt: at, failures: 0, attempts: 0, skipped: [], uses: {} };
 }
 
 /** Expected seconds for a card: a choice is quick, open production slower, a lesson is a read. */
@@ -107,24 +97,6 @@ export function cardTime(c: CardLike, shownAt: string | null, now: Date): number
   if (!shownAt) return estimate;
   const seconds = (now.getTime() - Date.parse(shownAt)) / 1000;
   return Math.min(3 * estimate, Math.max(0, seconds));
-}
-
-/** The learner's pace against the estimates, once two cards are finished. */
-function pace(session: Session, finished: number): number {
-  if (finished < 2 || !session.estimated) return 1;
-  return Math.min(2, Math.max(0.5, session.spent / session.estimated));
-}
-
-/** Seconds the session will have taken once the cards already prepared are done. */
-export function projectedSeconds<C extends CardLike>(p: PracticeLike<C>): number {
-  const session = p.session;
-  if (!session) return 0;
-  let remaining = p.cards.slice(p.index).reduce((sum, c) => sum + cardSeconds(c), 0);
-  // A prepared refresh or correction also commits time before its recall is placed in the deck.
-  for (const { opener, reservation } of pendingWork(p.cards)) {
-    if (reservation) remaining += cardSeconds(opener[reservation]!);
-  }
-  return session.spent + pace(session, p.index) * remaining;
 }
 
 /** Work opened in this prefix of the session, with its closer still outside the prefix. */
@@ -176,7 +148,7 @@ export function openWork<C extends CardLike>(p: PracticeLike<C>): Work<C>[] {
 const closesAny = (work: Work<CardLike>[], card: CardLike | undefined) =>
   work.some(item => closesWork(item, card));
 
-/** Place a reserved card once the gap is filled, or sooner if time or material runs out. */
+/** Place a reserved card once the gap is filled, or sooner during wrap-up or when material runs out. */
 export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C }>(p: PracticeLike<C>, earliest = p.index): void {
   const session = p.session;
   if (!session || session.ended) return;
@@ -186,20 +158,20 @@ export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C 
     if (!closer) throw new Error('Missing reserved practice card');
     const start = p.cards.indexOf(opener);
     if (start >= p.index) continue;
-    if (ready || projectedSeconds(p) >= session.budget || session.stopped || p.mode === 'Past mistakes') {
+    if (ready || session.wrapRequested || session.stopped || p.mode === 'Past mistakes') {
       const next = Math.max(earliest, start + 1 + RECALL_GAP);
       p.cards.splice(next, 0, closer);
     }
   }
 }
 
-/** The box is spent, but the session is finishing open work before it ends. */
+/** Only obligations from completed cards are served during wrap-up. */
 export function wrappingUp<C extends CardLike>(p: PracticeLike<C>): boolean {
   const s = p.session;
-  return !!s && !s.ended && s.spent >= s.budget && openWork(p).length > 0;
+  return !!s && !s.ended && !!s.wrapRequested;
 }
 
-/** While wrapping up, other prepared cards wait for Keep going. */
+/** While wrapping up, other prepared cards stay parked. */
 export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefined {
   if (p.session?.ended) return undefined;
   const card = p.cards[p.index];
@@ -211,39 +183,35 @@ export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefin
 export function needsCard<C extends CardLike>(p: PracticeLike<C>): boolean {
   const s = p.session;
   if (!s || s.ended || s.stopped || p.mode === 'Past mistakes') return false;
-  // Past the box, only the recall that closes open work is still prepared.
+  // During wrap-up only an outstanding lesson recall may need generation.
   if (wrappingUp(p)) {
     const prepared = p.cards.slice(p.index);
     return openWork(p).some(work => !work.reservation && !prepared.some(c => closesWork(work, c)));
   }
-  return p.cards.length - (p.index + 1) < AHEAD && projectedSeconds(p) < s.budget;
+  return p.cards.length - (p.index + 1) < AHEAD;
 }
 
-/**
- * Finishes the card in front of the learner and advances. When the box is spent the
- * session ends, unless an opening card still waits for its follow-up.
- * That follow-up comes next, ahead of other prepared cards.
- */
-export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: PracticeLike<C>, now: Date): void {
+/** Advance the deck and return the active time to credit on this card's completion day. */
+export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: PracticeLike<C>, now: Date): number {
   const session = p.session;
   if (!session) throw new Error('No practice session for this card');
   const card = p.cards[p.index];
   if (!card) throw new Error('No card to finish');
-  session.spent += cardTime(card, session.shownAt, now);
-  session.estimated += cardSeconds(card);
+  const seconds = cardTime(card, session.shownAt, now);
+  session.spent += seconds;
   session.lastAt = now.toISOString();
   delete session.undoRemoval;
   p.index++;
   scheduleReserved(p);
-  settleBudget(p);
-  // An ended session shows its end, not the next prepared card; that card appears with Keep going.
+  settleWrap(p);
   session.shownAt = currentCard(p) ? now.toISOString() : null;
+  return seconds;
 }
 
-/** Revisit the end of the box after a finished card or a withdrawn obligation. */
-export function settleBudget<C extends CardLike>(p: PracticeLike<C>): void {
+/** Present the oldest available closer, or finish once the open work is drained. */
+export function settleWrap<C extends CardLike>(p: PracticeLike<C>): void {
   const session = p.session;
-  if (session && session.spent >= session.budget) {
+  if (session?.wrapRequested) {
     const open = openWork(p);
     if (!open.length) session.ended = true;
     else {
@@ -251,19 +219,15 @@ export function settleBudget<C extends CardLike>(p: PracticeLike<C>): void {
       const at = open.map(work => p.cards.findIndex((c, i) => i >= p.index && closesWork(work, c)))
         .find(i => i >= p.index) ?? -1;
       if (at > p.index) p.cards.splice(p.index, 0, ...p.cards.splice(at, 1));
-      // Reserved work is already in the deck. Only a failed or exhausted lesson
-      // preparation can leave the box without a deliverable follow-up.
-      if (at < 0 && session.stopped) session.ended = true;
+      // Failed preparation stays retryable, even with parked cards behind it.
+      if (at < 0 && session.stopped === 'exhausted') session.ended = true;
     }
   }
 }
 
 /** Whether finishing the card in front of the learner ends the session. */
-export function finishesSession<C extends CardLike>(p: PracticeLike<C>, now: Date): boolean {
-  const s = p.session;
-  const card = p.cards[p.index];
-  if (!s || !card) return false;
-  return s.spent + cardTime(card, s.shownAt, now) >= s.budget && !openWork({ ...p, index: p.index + 1 }).length;
+export function finishesSession<C extends CardLike>(p: PracticeLike<C>): boolean {
+  return wrappingUp(p) && !!p.cards[p.index] && !openWork({ ...p, index: p.index + 1 }).length;
 }
 
 /** Errors kept per session: enough to see why it stopped. */
@@ -283,22 +247,10 @@ export function resume(session: Session, now: Date): void {
   session.lastAt = now.toISOString();
 }
 
-/** Keep going: another chunk of time, counted from what has been spent. */
-export function extend(session: Session, now: Date): void {
-  session.budget = Math.max(session.budget, session.spent) + CHUNK_SECONDS;
-  session.ended = false;
-  session.stopped = undefined;
-  session.failures = 0;
-  session.lastAt = now.toISOString();
-}
-
-/**
- * One new word per NEW_EVERY cards: none while a lesson is among the last few, and none
- * near the end of the box, where its recall would run the session over.
- */
+/** Space introductions throughout practice and allow only one outstanding new word at a time. */
 export function freshAllowed<C extends CardLike>(p: PracticeLike<C>): number {
-  if (p.session && p.session.budget - projectedSeconds(p) < NO_NEW_WITHIN) return 0;
-  return p.cards.slice(-(NEW_EVERY - 1)).some((c) => c.purpose === 'teach') ? 0 : 1;
+  if (pendingWork(p.cards).some(w => w.opener.kind === 'lesson')) return 0;
+  return p.cards.slice(-(NEW_EVERY - 1)).some(c => c.purpose === 'teach') ? 0 : 1;
 }
 
 /** Scheduled recalls compete by priority, but a backlog never takes more than about half the session. */
@@ -307,7 +259,9 @@ export function dueAllowed<C extends CardLike>(cards: C[]): number {
   return Math.max(0, 1 + Math.floor(cards.length / 2) - scheduled);
 }
 
-/** Whether an ended session is old enough that the next visit starts a fresh one. */
-export function stale(session: Session, now: Date): boolean {
-  return !!session.ended && now.getTime() - Date.parse(session.lastAt) > STALE_MS;
+/** A finished day's end screen gives way to a new mix on the next waking day. */
+export function stale<C extends CardLike>(p: PracticeLike<C>, now: Date, zone: string): boolean {
+  const s = p.session;
+  return !!s && (s.ended || (s.stopped === 'exhausted' && p.index >= p.cards.length)) === true &&
+    practiceDay(s.lastAt, zone) !== practiceDay(now, zone);
 }
