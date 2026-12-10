@@ -7,6 +7,7 @@ import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
 import { z } from 'zod';
+import { hasPracticeSlice, invalidatePractice } from './practice-storage.ts';
 import { createRecordTables, setMeta, upsertTarget } from './record.ts';
 import { copyPath, fixturePath, isPrimaryCheckout, livePath } from './storage.ts';
 
@@ -63,6 +64,7 @@ export function importHosted(db: DatabaseSync, data: HostedExport) {
         },
       });
     setMeta(db, 'hosted_import', JSON.stringify({ exportedAt: data.exportedAt, learner: data.learner, words: words.length }));
+    if (words.length && hasPracticeSlice(db)) invalidatePractice(db);
     db.exec('COMMIT');
   } catch (error) {
     db.exec('ROLLBACK');

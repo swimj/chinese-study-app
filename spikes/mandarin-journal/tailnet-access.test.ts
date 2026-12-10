@@ -164,6 +164,7 @@ test('practice actions and revision polls return only the displayed exercise and
     return view;
   }
   const full = JSON.parse((await request('/api/state')).text);
+  assert.deepEqual(full.pending, []);
   assert.equal(typeof full.practiceRevision, 'number');
   const thread = await request('/api/action', { id: randomUUID(), type: 'newThread', title: 'Afternoon chat' });
   assert.equal(thread.status, 200);
@@ -204,7 +205,11 @@ test('practice actions and revision polls return only the displayed exercise and
   const historical = await compact('/api/practice?attemptId=' + reveal.id);
   assert.deepEqual(historical.attempts.map(attempt => attempt.id), [reveal.id, answer.id]);
   assert.equal(historical.attempts[0].result.hook?.status, 'ready');
-  assert.deepEqual(historical.practice, JSON.parse((await request('/api/state')).text).practice);
+  const final = JSON.parse((await request('/api/state')).text);
+  assert.deepEqual(historical.practice, final.practice);
+  assert.deepEqual(historical.attempts, final.attempts);
+  assert.equal(final.revision - final.practiceRevision, afterThread.revision - afterThread.practiceRevision,
+    'the practice session, reveal hook, skip and rule answer all left the journal blob alone');
 
   const db = new DatabaseSync(join(spike, '.local', 'live-copy.sqlite'), { readOnly: true });
   t.after(() => db.close());

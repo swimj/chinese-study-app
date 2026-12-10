@@ -14,13 +14,13 @@ On first open, a single transaction upgrades the old state, inserts the practice
 
 Practice actions and workers fetch the journal fields they need, such as saved material for a hint. They can grade or prepare a card outside the write transaction. At commit, a stale exercise or mismatched practice revision still causes a conflict. A reading bookmark can advance the journal revision independently.
 
-Some features span both owners. Feedback that yields a tutor observation appends it to the current tutor conversation in the same transaction as the attempt update. Conversely, a tutor reply that queues an exercise writes the reply to the journal and the prepared card to practice together. Changing the learner’s time zone updates settings and invalidates practice’s daily progress view. Non-practice actions that clear the current notice or change the eligible deck also commit those practice changes with the action.
+Some features span both owners. Feedback that yields a tutor observation appends it to the current tutor conversation in the same transaction as the attempt update. Conversely, a tutor reply that queues an exercise writes the reply to the journal and the prepared card to practice together. Changing the learner’s time zone updates settings and invalidates practice’s daily progress view. Admission decisions and changes to target readings also invalidate practice. Language notices can change which historical misses are eligible for review. Non-practice actions that clear the current notice or change the eligible deck also commit those practice changes with the action.
 
 ## Reading a surface
 
 `GET /api/practice?revision=P` reconciles the active deck, including a waking-day rollover or a retired card, before comparing its practice revision with `P`. An equal revision returns 304. A changed revision returns the compact card, relevant attempts and their tutor observations. A bookmark in another tab leaves that comparison unchanged.
 
-`GET /api/state` assembles the journal body, session state, prepared queue and ordered attempts into the existing full view. The queue stays internal to the projection. The response exposes the original practice and attempt shapes, a separate `practiceRevision`, and a full `revision` equal to the sum of the two monotonic revisions. The browser polls with `practiceRevision` and refreshes the full state when leaving Practice so it can pick up another tab’s edits.
+`GET /api/state` assembles the journal body, session state, prepared queue and ordered attempts into the existing full view. The full response lists pending cards using the same title and prompt summaries that identify queued work for the tutor. The response exposes the original practice and attempt shapes, a separate `practiceRevision`, and a full `revision` equal to the sum of the two monotonic revisions. The browser polls with `practiceRevision` and refreshes the full state when leaving Practice so it can pick up another tab’s edits.
 
 ## Proposed next slices
 

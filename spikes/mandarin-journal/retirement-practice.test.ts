@@ -108,10 +108,21 @@ test('a rejudged lesson and miss stay in history, leave practice, and return whe
   await settle();
   assert.equal(journal.get().practice.card, null, 'the retired word supplies neither read check nor reminder');
   assert.equal(journal.get().attempts.filter(a => a.card.answer === form).length, 1);
+  const previous = journal.getPractice()!.revision;
   assert.deepEqual((await rejudge([form])).gained.map(r => r.form), [form]);
+  assert.equal(journal.getPractice(previous)?.practice.canReviewMisses, true);
   assert.deepEqual(journal.priority(due).find(row => row.target.form === form)?.life, before.life);
   assert.ok(journal.get().practice.canReviewMisses);
   assert.equal((await start('Past mistakes'))?.prompt, recall.prompt, 'the original missed exercise returns');
+  const removedAgain = await journal.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: journal.get().practice.card!.id, form });
+  await settle();
+  const prior = journal.getPractice()!.revision;
+  assert.equal(removedAgain.practice.canReviewMisses, false);
+  await journal.act({ id: randomUUID(), type: 'addWord', text: form });
+  await settle();
+  const readmitted = journal.getPractice(prior);
+  assert.equal(readmitted?.practice.canReviewMisses, true);
+  assert.equal(readmitted?.practice.undoRemoval, null);
 });
 
 for (const source of ['lesson', 'refresh', 'callback'] as const) {

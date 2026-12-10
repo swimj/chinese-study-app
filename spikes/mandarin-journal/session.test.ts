@@ -115,6 +115,7 @@ test('a Talk reply and a practice answer on separate connections commit while th
   await settle(practice);
   const card = practice.get().practice.card!;
   const expected = catalogue.find(seed => seed.id === card.id)!.answer;
+  db.exec("UPDATE practice_state SET notice='Skipped for today.',revision=revision+1 WHERE id=1");
   const chat = talk.act({ type: 'chat', id: randomUUID(), message: '我们聊聊周末吧。', source: '' });
   await thinking;
   const blob = () => db.prepare('SELECT body,revision FROM journal WHERE id=1').get();

@@ -9,6 +9,7 @@ import {
   activeWithdrawals, admitted, admissionSource, EXPLICIT_SOURCE, isAdmission, legacyAdmissionEvent, legacySaves, withEncounterEvidence,
   type AdmissionBody, type AdmissionInput,
 } from './admission.ts';
+import { hasPracticeSlice, invalidatePractice } from './practice-storage.ts';
 import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
 import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
@@ -203,6 +204,7 @@ function appendPlan(
       }
       for (const review of lookupPlan)
         storeLookupReview(db, review.encounter, review.source, review.body, review.at);
+      if (hasPracticeSlice(db)) invalidatePractice(db);
       db.exec('COMMIT');
     } catch (error) {
       db.exec('ROLLBACK');
