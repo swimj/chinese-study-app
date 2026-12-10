@@ -14,7 +14,7 @@ async function until(check, description) {
   assert.fail('Journal did not reach the expected state: ' + description);
 }
 
-async function journal(t, { page, initial, onAction }) {
+async function journal(t, { page, initial, onAction, onReading }) {
   const window = new Window({
     url: 'http://localhost/#' + page,
     settings: { disableJavaScriptFileLoading: true, disableCSSFileLoading: true },
@@ -56,6 +56,7 @@ async function journal(t, { page, initial, onAction }) {
       return option;
     },
     fetch: async (path, options) => {
+      if (path.startsWith('/api/reading/')) return onReading(path, options.signal);
       if (path === '/api/reader-lookup') {
         const response = Promise.withResolvers();
         lookups.push({
@@ -185,4 +186,48 @@ test('Talk clears an in-flight lookup on thread change even when the new thread 
   assert.equal(query('#annotation-panel').hidden, false);
   assert.equal(query('#annotation-panel blockquote').textContent, '学校');
   assert.equal(lookups.length, 1);
+});
+
+test('the tutor follows the selected reading while document loads overlap, then uses the visible paragraph', async t => {
+  const requests = new Map();
+  const questions = [];
+  const reading = { ...initialReading(), recentIds: [], documents: ['First', 'Second'].map(title => ({
+    id: title.toLowerCase(), title, kind: 'Story', matchingSavedIds: [],
+  })) };
+  const { window, query } = await journal(t, {
+    page: 'library', initial: { reading },
+    onReading(path, signal) {
+      const deferred = Promise.withResolvers();
+      requests.set(path, { ...deferred, signal });
+      return deferred.promise;
+    },
+    onAction(action) { if (action.type === 'tutor') questions.push(action); },
+  });
+  query('#tutor-toggle').click();
+  async function ask() {
+    const count = questions.length;
+    await until(() => !query('#tutor-form button[type="submit"]').disabled, 'tutor enabled');
+    query('#tutor-draft').value = 'What am I reading?';
+    query('#tutor-form').requestSubmit();
+    await until(() => questions.length > count, 'tutor question');
+    return questions.at(-1);
+  }
+  window.location.hash = 'read/library/first';
+  const first = await until(() => requests.get('/api/reading/first'), 'first document request');
+  window.location.hash = 'read/library/second%2Fp2';
+  const second = await until(() => requests.get('/api/reading/second'), 'second document request');
+  assert.equal(first.signal.aborted, true);
+  first.resolve(Response.json({ paragraphs: [{ id: 'p1', text: 'Earlier reading.' }] }));
+  const loading = await ask();
+  assert.deepEqual([loading.referenceId, loading.sourceLabel, loading.source], ['second', 'Second', 'Second']);
+
+  second.resolve(Response.json({ paragraphs: [{ id: 'p1', text: 'Opening.' }, { id: 'p2', text: 'Selected passage.' }] }));
+  await until(() => query('[data-annotation-block="p2"]'), 'selected passage');
+  const landed = await ask();
+  assert.deepEqual([landed.referenceId, landed.sourceLabel, landed.source], ['second/p2', 'Second', 'Second\nSelected passage.']);
+  window.location.hash = 'read/library/second%2Fmissing';
+  await until(() => query('#error-message').textContent.includes('could not be found'), 'missing passage');
+  const missing = await ask();
+  assert.equal(missing.referenceId, undefined);
+  assert.equal(missing.sourceLabel, 'Reading');
 });

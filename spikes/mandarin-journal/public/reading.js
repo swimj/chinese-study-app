@@ -409,10 +409,10 @@ export function createReading({
       const hash = location.hash;
       try {
         const paragraphs = await loadParagraphs(source.document.id, controller.signal);
-        if (controller.signal.aborted || location.hash !== hash) return false;
+        if (controller.signal.aborted || location.hash !== hash) return;
         mount({ ...source.document, paragraphs });
       } catch (err) {
-        if (controller.signal.aborted || location.hash !== hash) return false;
+        if (controller.signal.aborted || location.hash !== hash) return;
         passage.replaceChildren();
         throw err;
       } finally {
@@ -601,16 +601,23 @@ export function createReading({
       openImported(documentId);
     },
     documentId: () => documentView?.id,
-    title: () => documentView?.title || 'Reading',
-    currentReference: () => documentView ? documentView.id + '/' + currentParagraphId : '',
+    tutorContext(reference) {
+      const target = lookup(state, reference);
+      if (!target) return { source: 'Reading', title: 'Reading' };
+      // The document link is usable while its paragraphs are still crossing the wire.
+      const { document, paragraphId } = target;
+      if (documentView?.id !== document.id) return { source: document.title, title: document.title, referenceId: document.id };
+      if (paragraphId !== undefined && !rows.has(paragraphId)) return { source: 'Reading', title: 'Reading' };
+      const paragraph = documentView.paragraphs.find(p => p.id === currentParagraphId);
+      return {
+        source: sourceFor(documentView, paragraph).slice(0, 12000),
+        title: document.title, referenceId: document.id + '/' + paragraph.id,
+      };
+    },
     bookmarkSaved() {
       clearTimeout(feedbackTimer);
       bookmarkStatus.textContent = 'Bookmark set';
       feedbackTimer = setTimeout(() => { bookmarkStatus.textContent = ''; }, 1600);
-    },
-    source: () => {
-      const paragraph = documentView?.paragraphs.find(p => p.id === currentParagraphId);
-      return paragraph ? sourceFor(documentView, paragraph).slice(0, 12000) : 'Reading';
     },
     enter,
     leave() {

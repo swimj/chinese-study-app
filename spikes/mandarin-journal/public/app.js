@@ -1162,6 +1162,14 @@ function focusTarget(el) {
   el.focus({ preventScroll: true });
   el.scrollIntoView({ block: 'center' });
 }
+function routeAnnotation(target) {
+  return target.kind === 'annotation' && state.annotationThreads.find(note => note.id === target.id && note.anchor.surface === target.page);
+}
+function readingReference(target, note) {
+  if (target.page !== 'read') return;
+  if (note) return note.anchor.ownerId + '/' + note.anchor.startId;
+  if (target.kind === 'source' || target.kind === 'library') return target.id;
+}
 async function navigate(initial = false) {
   const previous = page;
   cancelPracticePoll();
@@ -1277,7 +1285,7 @@ async function navigate(initial = false) {
       setTutor(true, true);
     }
   }
-  const note = target.kind === 'annotation' && state.annotationThreads.find(t => t.id === target.id && t.anchor.surface === page);
+  const note = routeAnnotation(target);
   if (target.kind === 'annotation' && !note) {
     if (page === 'read') reader.enter('', false);
     showError('This annotation could not be found.');
@@ -1292,12 +1300,11 @@ async function navigate(initial = false) {
   }
   if (page === 'chat' && target.kind === 'thread') chatDraft.focus({ preventScroll: true });
   if (page === 'read') {
-    const requested = note ? note.anchor.ownerId + '/' + note.anchor.startId
-      : (target.kind === 'source' || target.kind === 'library') ? target.id : '';
+    const requested = readingReference(target, note);
     const hash = location.hash;
     try {
       const opened = await reader.enter(requested, target.kind === 'library');
-      if (location.hash !== hash) return;
+      if (location.hash !== hash || opened === undefined) return;
       if (!opened) { showError('This reading location could not be found.'); return; }
     } catch (err) {
       if (location.hash === hash) showError(err.message);
@@ -1650,13 +1657,14 @@ get('tutor-form').onsubmit = (e) => {
   const message = tutorDraft.value.trim();
   if (!message || busy) return;
   tutorDraft.focus({ preventScroll: true });
-  let source = labels[page];
-  let referenceId;
-  if (page === 'read') { source = reader.source(); referenceId = reader.currentReference(); }
+  const target = route();
+  const reading = page === 'read' ? reader.tutorContext(readingReference(target, routeAnnotation(target))) : undefined;
+  let source = reading?.source ?? labels[page];
+  let referenceId = reading?.referenceId;
   if (page === 'chat') source = [thread().title, ...state.chat.slice(-2).map((m) => m.text)].join('\n');
   if (page === 'practice') {
-    if (route().kind === 'attempt') {
-      const attempt = state.attempts.find((a) => a.id === route().id);
+    if (target.kind === 'attempt') {
+      const attempt = state.attempts.find((a) => a.id === target.id);
       if (attempt) { source = attempt.card.prompt; referenceId = attempt.id; }
     } else source = state.practice.card?.prompt || 'Practice';
   }
@@ -1667,7 +1675,7 @@ get('tutor-form').onsubmit = (e) => {
     return;
   }
   const context = ui.tutorContext || { surface: page === 'scrapbook' || page === 'library' ? 'home' : page, source, referenceId };
-  const sourceLabel = context.label || (page === 'chat' ? thread().title : page === 'read' ? reader.title() : undefined);
+  const sourceLabel = context.label || (page === 'chat' ? thread().title : reading?.title);
   submit({ type: 'tutor', message, source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel });
 };
 navigate(true);
