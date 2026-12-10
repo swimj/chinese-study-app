@@ -283,7 +283,7 @@ for (const [startLabel, session, retry] of [
       const action = route.request().postDataJSON();
       expect(action).toMatchObject({ type: 'practice', mode: 'Daily mix' });
       expect(Boolean(action.continue)).toBe(retry);
-      await route.fulfill({ json: { ...state, revision: state.revision + 1, practice: { mode: 'Daily mix', card: recall } } });
+      await route.fulfill({ json: { ...state, practiceRevision: state.practiceRevision + 1, practice: { mode: 'Daily mix', card: recall } } });
     });
     await page.goto('/#practice');
     await expect(page.getByRole('button', { name: startLabel })).toHaveAttribute('aria-keyshortcuts', 'P');
@@ -305,13 +305,13 @@ for (const [index, judgment] of ['Good reminder', "I've got this"].entries()) {
       const practice = { mode: 'Daily mix', card: reminder };
       if (action.type === 'refreshChoice') {
         expect(action).toMatchObject({ cardId: refresh.id, choice: 'remembered' });
-        await route.fulfill({ json: { ...state, revision: state.revision + 1, practice } });
+        await route.fulfill({ json: { ...state, practiceRevision: state.practiceRevision + 1, practice } });
       } else {
         expect(action).toMatchObject({ type: 'answer', cardId: reminder.id, answer: judgment });
         const result = { correct: null, feedback: '' };
         const attempts = [{ id: action.id, card: reminder, answer: action.answer, result }];
         await route.fulfill({ json: {
-          revision: state.revision + 2, practice: { ...practice, result }, attempts, notice: '', observations: [],
+          revision: state.practiceRevision + 2, practice: { ...practice, result }, attempts, notice: '', observations: [],
         } });
       }
     });
@@ -343,7 +343,7 @@ test('ignores composition, modifier and repeated keystrokes, and waits for pendi
     await finishHook.promise;
     const ready = { ...result, hook: { status: 'ready', text: 'Picture tomorrow’s sunrise.' } };
     await route.fulfill({ json: {
-      revision: state.revision + 1, practice: { ...state.practice, result: ready },
+      revision: state.practiceRevision + 1, practice: { ...state.practice, result: ready },
       attempts: [{ ...attempt, result: ready }], notice: '', observations: [],
     } });
   });
@@ -359,7 +359,7 @@ test('ignores composition, modifier and repeated keystrokes, and waits for pendi
     } else {
       expect(action).toEqual(actions[0]);
       await route.fulfill({ json: {
-        revision: state.revision + 2, attempts: [], notice: '', observations: [],
+        revision: state.practiceRevision + 2, attempts: [], notice: '', observations: [],
         practice: { mode: 'Daily mix', done: true, session: { ...session, ended: true } },
       } });
     }

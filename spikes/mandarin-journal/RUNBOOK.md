@@ -42,7 +42,9 @@ snapshot it just took.
 **After a merge:** stop the server, pull, run `npm ci`, and start it again.
 The snapshot taken at startup is the restore point from just before the new
 code opened the journal. Older journal shapes are upgraded when they are
-opened.
+opened. The journal uses SQLite write-ahead logging (WAL). The backup and
+copy-live commands use SQLite’s backup API, which includes committed changes
+still in the WAL. Each command produces a standalone database file.
 
 The live journal refuses to open from a worktree. `JOURNAL_ALLOW_LIVE=1`
 overrides that refusal. Use it only on purpose, and never from an agent.
@@ -535,9 +537,17 @@ without opening the journal for work.
 ## Restore the live journal
 
 1. Stop the live server.
-2. Keep the current file just in case:
-   `cp live.sqlite live-before-restore.sqlite` in the journal home.
-3. Copy the chosen backup over it:
+2. In the journal home, preserve the current database and any WAL sidecars
+   together. Moving them also clears the live paths for the restored snapshot.
+
+   ```sh
+   saved_dir=$(mktemp -d "./before-restore.XXXXXXXX")
+   for file in live.sqlite live.sqlite-wal live.sqlite-shm; do
+     if [ -e "$file" ]; then mv "$file" "$saved_dir/"; fi
+   done
+   ```
+
+3. Copy the chosen backup into place:
    `cp backups/live-<time>.sqlite live.sqlite`.
 4. Run `npm run start:live` and check what you see.
 

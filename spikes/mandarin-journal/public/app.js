@@ -87,11 +87,13 @@ function threadReflections() {
   return state.reflections.filter((r) => r.threadId === state.activeThreadId);
 }
 let state;
-let fullStateRevision;
+let fullPracticeRevision;
+let refreshAfterPractice = false;
 let historyBootstrap = false;
 function setFullState(updated, fromHistory = false) {
   state = updated;
-  fullStateRevision = updated.revision;
+  fullPracticeRevision = updated.practiceRevision;
+  refreshAfterPractice = false;
   historyBootstrap = fromHistory;
 }
 let page;
@@ -824,7 +826,7 @@ function readAttempt(id, signal) {
 function displayedAttempt(id) {
   if (attemptPage?.attempt?.id !== id) return;
   // A full action response (for example, Flag) may have updated this attempt since its page loaded.
-  if (fullStateRevision > attemptPage.revision) return state.attempts.find(a => a.id === id);
+  if (fullPracticeRevision > attemptPage.revision) return state.attempts.find(a => a.id === id);
   return attemptPage.attempt;
 }
 
@@ -862,7 +864,7 @@ function mergePracticeView({ revision, practice, attempts, notice, observations 
   // Activity and scrapbook links can still open an older attempt during this visit.
   const history = new Map(state.attempts.map(attempt => [attempt.id, attempt]));
   for (const attempt of attempts) history.set(attempt.id, attempt);
-  state = { ...state, revision, practice, notice, attempts: [...history.values()] };
+  state = { ...state, practiceRevision: revision, practice, notice, attempts: [...history.values()] };
   renderPracticeTicket();
   const latest = observations.filter(note => !state.tutor.some(turn => turn.id === note.id));
   if (latest.length) {
@@ -877,7 +879,7 @@ function schedulePracticePoll() {
     return;
   }
   const hash = location.hash;
-  const revision = state.revision;
+  const revision = state.practiceRevision;
   if (practicePoll?.hash === hash && practicePoll.revision === revision) return;
   cancelPracticePoll();
   const controller = new AbortController();
@@ -1293,13 +1295,13 @@ async function navigate(initial = false) {
   // A waking day can roll over while the learner is elsewhere in the journal.
   const revisitPractice = state && !historyBootstrap && (previous !== 'practice' || previousAttempt) && target.page === 'practice' &&
     (!target.kind || target.kind === 'session') && !initial && !busy && !ui.pending;
-  // Practice responses leave the rest of the journal at the last full revision.
-  // Historical pages have their own read. Refresh the rest of the journal when leaving Practice.
+  // Another tab's journal edits are invisible to practice polls, including a 304.
+  // Remember the exit if an in-flight action postpones this read.
+  if (previous === 'practice' && target.page !== 'practice') refreshAfterPractice = true;
   const historical = target.page === 'practice' && target.kind === 'attempt';
-  const newestRevision = Math.max(state?.revision ?? 0, attemptPage?.revision ?? 0);
   let refreshed = false;
   if (checkReading || revisitPractice || (state && !busy && !historical && (historyBootstrap ||
-      (target.page !== 'practice' && fullStateRevision < newestRevision) || state.revision < newestRevision))) {
+      (target.page !== 'practice' && refreshAfterPractice) || (attemptPage && state.practiceRevision < attemptPage.revision)))) {
     const hash = location.hash;
     const before = state;
     try {
@@ -1696,7 +1698,7 @@ async function runAction(action) {
     markBusy(false);
     // The learner may have left the card before its small response arrived.
     const target = route();
-    if (state.revision !== fullStateRevision && target.page !== 'practice') await navigate();
+    if (refreshAfterPractice && target.page !== 'practice') await navigate();
   }
 }
 function submit(fields) {
@@ -1726,7 +1728,7 @@ async function resumeFromFeedback() {
   try {
     const updated = await responseJson(await fetch('/api/practice', { cache: 'no-store' }));
     if (location.hash !== hash) return;
-    if (updated.revision >= state.revision) mergePracticeView(updated);
+    if (updated.revision >= state.practiceRevision) mergePracticeView(updated);
   } catch (err) {
     if (location.hash === hash) showError(err.message);
     return;

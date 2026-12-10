@@ -138,7 +138,8 @@ test('replacing the session during the gap leaves the revision behind', async t 
   await journal.act({ type: 'practice', id: 'replace', mode: 'Past mistakes' });
   await journal.act({ type: 'practice', id: 'restart', mode: 'Daily mix' });
   const [reservation] = events(db).filter(e => e.kind === 'callback');
-  const saved = JSON.parse(String(db.prepare('SELECT body FROM journal').get()?.body));
-  assert.notEqual(saved.practice.session.id, reservation.context.sessionId);
-  assert.ok(!JSON.stringify([saved.pending, saved.practice.cards]).includes(String(reservation.context.cardId)));
+  const row = db.prepare('SELECT practice, pending FROM practice_state').get()!;
+  const practice = JSON.parse(String(row.practice));
+  assert.notEqual(practice.session.id, reservation.context.sessionId);
+  assert.ok(!JSON.stringify([JSON.parse(String(row.pending)), practice.cards]).includes(String(reservation.context.cardId)));
 });

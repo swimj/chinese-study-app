@@ -46,8 +46,9 @@ function seedHistory(path: string, historicalChoices = choices) {
       });
     }
     // Before answer events included the options, they lived on retained attempt cards.
-    db.prepare("UPDATE journal SET body=json_set(body,'$.attempts',json(?)),revision=revision+1 WHERE id=1")
-      .run(JSON.stringify(kept));
+    const insert = db.prepare('INSERT INTO practice_attempts (id, body) VALUES (?, ?)');
+    for (const attempt of kept) insert.run(attempt.id, JSON.stringify(attempt));
+    db.exec('UPDATE practice_state SET revision=revision+1 WHERE id=1');
   } finally {
     db.close();
   }
@@ -61,7 +62,7 @@ function prepareAnotherChoice(path: string) {
       id, kind: 'choice', purpose: 'review', choices, answer: form, explanation, source: '',
       targets: [form], prompt: '我很少去游泳，只____去一次。',
     };
-    db.prepare("UPDATE journal SET body=json_insert(body,'$.practice.cards[#]',json(?)),revision=revision+1 WHERE id=1")
+    db.prepare("UPDATE practice_state SET practice=json_insert(practice,'$.cards[#]',json(?)),revision=revision+1 WHERE id=1")
       .run(JSON.stringify(card));
     return id;
   } finally {

@@ -213,7 +213,7 @@ const server = createServer(async (req, res) => {
       const params = new URL(req.url, 'http://localhost').searchParams;
       const revision = params.get('revision');
       if (revision !== null && (!/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision))))
-        throw new RequestError(400, 'Invalid journal revision.');
+        throw new RequestError(400, 'Invalid practice revision.');
       const view = journal.getPractice(revision === null ? undefined : Number(revision), params.get('attemptId') ?? undefined);
       if (view === null) res.writeHead(304, { 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' }).end();
       else await json(200, view);

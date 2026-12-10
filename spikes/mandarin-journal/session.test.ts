@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { buildFixture } from './fixture.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
-import { openJournal } from './journal.ts';
+import { openJournal, readJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import {
@@ -31,7 +31,7 @@ function sandbox() {
   const folder = mkdtempSync(join(tmpdir(), 'journal-session-'));
   return { path: join(folder, 'journal.db'), done: () => rmSync(folder, { recursive: true, force: true }) };
 }
-/** Reads or rewrites the stored journal body between actions. */
+/** The persisted practice fields that session fixtures inspect and change between actions. */
 type Stored = {
   practice: {
     mode: string;
@@ -39,28 +39,49 @@ type Stored = {
     session: Session;
     wordLapses?: { variants: { prompt: string }[] }[];
   };
-  attempts: { id: string; pendingFeedback?: { sessionId: string; onRetry: boolean } }[];
+  pending: unknown[];
 };
 function body(path: string, change?: (b: Stored) => void): Stored {
   const db = new DatabaseSync(path);
   try {
-    const parsed = JSON.parse(String(db.prepare('SELECT body FROM journal WHERE id=1').get()!.body));
+    const row = db.prepare('SELECT practice, pending FROM practice_state WHERE id=1').get()!;
+    const parsed: Stored = { practice: JSON.parse(String(row.practice)), pending: JSON.parse(String(row.pending)) };
     if (change) {
       change(parsed);
-      db.prepare('UPDATE journal SET body=?,revision=revision+1 WHERE id=1').run(JSON.stringify(parsed));
+      db.prepare('UPDATE practice_state SET practice=?, pending=?, revision=revision+1 WHERE id=1')
+        .run(JSON.stringify(parsed.practice), JSON.stringify(parsed.pending));
     }
     return parsed;
   } finally {
     db.close();
   }
 }
+// Recreate the persisted format used before practice had tables. Tests can
+// start with real journal actions and vary only the historical fields at issue.
+function legacyBody(path: string, change?: (state: Stored & { practiceTime?: unknown }) => void) {
+  using db = new DatabaseSync(path);
+  const journal = db.prepare('SELECT body FROM journal WHERE id=1').get()!;
+  const row = db.prepare('SELECT practice, pending, practice_time, notice FROM practice_state WHERE id=1').get()!;
+  const legacy = {
+    ...JSON.parse(String(journal.body)),
+    practice: JSON.parse(String(row.practice)),
+    pending: JSON.parse(String(row.pending)),
+    practiceTime: JSON.parse(String(row.practice_time)),
+    notice: row.notice,
+    attempts: db.prepare('SELECT body FROM practice_attempts ORDER BY rowid').all().map(a => JSON.parse(String(a.body))),
+  };
+  change?.(legacy);
+  db.prepare('UPDATE journal SET body=? WHERE id=1').run(JSON.stringify(legacy));
+  db.exec('DROP TABLE practice_attempts; DROP TABLE practice_state');
+}
+
 // Older journals could have a committed miss with a retry while its tutor feedback was still pending.
 function markLegacyFeedbackPending(path: string, id: string) {
-  body(path, b => {
-    const attempt = b.attempts.find(item => item.id === id);
-    assert.ok(attempt);
-    attempt.pendingFeedback = { sessionId: b.practice.session.id, onRetry: false };
-  });
+  using db = new DatabaseSync(path);
+  const pending = { sessionId: body(path).practice.session.id, onRetry: false };
+  const update = db.prepare("UPDATE practice_attempts SET body=json_set(body, '$.pendingFeedback', json(?)) WHERE id=?");
+  assert.equal(update.run(JSON.stringify(pending), id).changes, 1);
+  db.exec('UPDATE practice_state SET revision=revision+1 WHERE id=1');
 }
 let made = 0;
 /** A practice card the tutor would return, a typed recall that any purpose allows; each prompt is new. */
@@ -76,6 +97,39 @@ function recallCard(label = 'Pick'): TutorResult {
   };
 }
 const card = (kind: 'choice' | 'open', purpose?: Purpose) => ({ kind, purpose });
+
+test('a Talk reply and a practice answer on separate connections commit while the friend is thinking', async t => {
+  const box = sandbox();
+  let started!: () => void, finish!: (reply: string) => void;
+  const thinking = new Promise<void>(resolve => { started = resolve; });
+  const reply = new Promise<string>(resolve => { finish = resolve; });
+  const talk = openJournal(box.path, {
+    ...demo,
+    friend: async () => { started(); return reply; },
+  });
+  const practice = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  t.after(() => { talk.close(); practice.close(); db.close(); box.done(); });
+
+  await practice.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
+  await settle(practice);
+  const card = practice.get().practice.card!;
+  const expected = catalogue.find(seed => seed.id === card.id)!.answer;
+  db.exec("UPDATE practice_state SET notice='Skipped for today.',revision=revision+1 WHERE id=1");
+  const chat = talk.act({ type: 'chat', id: randomUUID(), message: '我们聊聊周末吧。', source: '' });
+  await thinking;
+  const blob = () => db.prepare('SELECT body,revision FROM journal WHERE id=1').get();
+  const before = blob();
+  const answerId = randomUUID();
+  const answered = await practice.actPractice({ type: 'answer', id: answerId, cardId: card.id, answer: expected });
+  assert.equal(answered.practice.result?.correct, true);
+  assert.deepEqual(blob(), before);
+  finish('好啊！');
+  const state = await chat;
+  assert.equal(state.chat.at(-1)?.text, '好啊！');
+  assert.equal(state.attempts.at(-1)?.id, answerId);
+  assert.equal(practice.getPractice(answered.revision), null);
+});
 
 test('feedback follows the last seven learner days, with a one-hour offer for the session that produced it', async t => {
   const finishedAt = '2026-11-03T05:30:00.000Z';
@@ -101,8 +155,10 @@ test('feedback follows the last seven learner days, with a one-hour offer for th
     });
     const session = { ...newSession(new Date('2026-11-03T05:10:00.000Z')), lastAt: finishedAt, ended: true };
     const practice = { started: true, mode: 'Daily mix', cards: attempts.slice(-2).map(a => a.card), index: 2, session, result: null };
-    db.prepare("UPDATE journal SET body=json_set(body, '$.practice', json(?), '$.attempts', json(?), '$.settings.timeZone', ?)")
-      .run(JSON.stringify(practice), JSON.stringify(attempts), 'America/New_York');
+    db.prepare("UPDATE journal SET body=json_set(body, '$.settings.timeZone', ?), revision=revision+1").run('America/New_York');
+    db.prepare('UPDATE practice_state SET practice=?, revision=revision+1').run(JSON.stringify(practice));
+    const insert = db.prepare('INSERT INTO practice_attempts (id, body) VALUES (?, ?)');
+    for (const attempt of attempts) insert.run(attempt.id, JSON.stringify(attempt));
     const until = Date.parse(finishedAt) + 60 * 60_000;
     assert.equal(journal.get().practice.reviewFeedbackUntil, until);
     assert.equal(journal.getPractice()!.practice.latestFeedbackId, 'latest', 'the last self-report has no feedback');
@@ -132,7 +188,8 @@ test('feedback follows the last seven learner days, with a one-hour offer for th
     assert.equal(journal.get().practice.reviewFeedbackUntil, null, 'a paused session takes precedence');
     body(box.path, s => { s.practice.session = { ...newSession(new Date(until)), ended: true }; });
     assert.equal(journal.get().practice.reviewFeedbackUntil, null, 'a later session with no own feedback cannot recommend the previous one');
-    db.prepare("UPDATE journal SET body=json_set(body, '$.attempts', json(?))").run(JSON.stringify(attempts.slice(0, 1)));
+    db.prepare('DELETE FROM practice_attempts WHERE id<>?').run(attempts[0].id);
+    db.exec('UPDATE practice_state SET revision=revision+1');
     assert.equal(journal.get().practice.latestFeedbackId, 'legacy', 'an undated legacy journal can still open its latest attempt');
     assert.deepEqual(neighbors('legacy'), [null, null]);
   } finally {
@@ -1682,6 +1739,82 @@ test('several empty preparations reach enough for today', async () => {
   }
 });
 
+test('an answer and its tutor observation roll back together and can be retried', async t => {
+  const box = sandbox();
+  const j = openJournal(box.path, {
+    ...demo,
+    tutor: async ctx => ctx.trigger === 'answer'
+      ? { reply: 'Use either question form.', landed: true, observation: '可不可以 already asks a question.' }
+      : demoTutor(ctx),
+  });
+  using db = new DatabaseSync(box.path);
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ type: 'tutor', id: 'queue', message: 'Queue practice for asking permission.', surface: 'home', source: '' });
+  const start = await j.act({ type: 'practice', id: 'start', mode: 'Daily mix' });
+  assert.equal(start.practice.card?.kind, 'open');
+  await settle(j);
+  const before = j.get();
+  const answer = { type: 'answer', id: 'submission', cardId: start.practice.card.id, answer: '我可不可以先用英文说吗？' } as const;
+
+  db.exec(`CREATE TRIGGER interrupt_answer BEFORE INSERT ON receipts WHEN NEW.id='submission'
+    BEGIN SELECT RAISE(ABORT, 'interrupted commit'); END`);
+  await assert.rejects(j.actPractice(answer), /interrupted commit/);
+  assert.deepEqual(j.get(), before);
+  assert.equal(eventById(db, answer.id), undefined);
+  db.exec('DROP TRIGGER interrupt_answer');
+
+  const submitted = await j.actPractice(answer);
+  assert.equal(submitted.observations.filter(m => m.reference?.id === answer.id).length, 1);
+  assert.equal(submitted.attempts.filter(a => a.id === answer.id).length, 1);
+  assert.equal(eventById(db, answer.id)?.kind, 'answer');
+});
+
+test('practice migrates once with its in-flight deck, queued cards, daily credit and ordered feedback intact', async t => {
+  const box = sandbox();
+  t.after(box.done);
+  const original = await buildFixture(box.path);
+  using db = new DatabaseSync(box.path);
+  const blob = () => JSON.parse(String(db.prepare('SELECT body FROM journal WHERE id=1').get()!.body));
+  const state = () => db.prepare('SELECT * FROM practice_state WHERE id=1').get()!;
+  const attempts = () => db.prepare('SELECT body FROM practice_attempts ORDER BY rowid').all().map(row => JSON.parse(String(row.body)));
+  const carvedKeys = ['practice', 'pending', 'attempts', 'practiceTime', 'notice'];
+  assert.ok(carvedKeys.every(key => !(key in blob())), 'fresh fixture uses the carved tables');
+  assert.equal(db.prepare('PRAGMA journal_mode').get()!.journal_mode, 'wal');
+  assert.ok(original.practice.session && original.practice.card);
+  assert.ok(original.attempts.length > 1);
+
+  legacyBody(box.path, s => { s.pending = [{ ...catalogue[0], id: 'queued' }]; });
+  const legacy = blob();
+  const before = readJournal(box.path).view; // Reporting on the old format leaves the copy alone.
+  assert.ok('practice' in blob());
+  assert.deepEqual(before.practice, original.practice);
+  const migrated = openJournal(box.path, demo);
+  try {
+    const full = migrated.get();
+    assert.deepEqual(full.practice, original.practice);
+    assert.deepEqual(full.attempts, original.attempts);
+    assert.deepEqual(full.tutor, original.tutor);
+    await settle(migrated);
+  } finally { migrated.close(); }
+  const after = state();
+  assert.deepEqual(JSON.parse(String(after.practice)), legacy.practice);
+  assert.deepEqual(JSON.parse(String(after.pending)), legacy.pending);
+  assert.deepEqual(JSON.parse(String(after.practice_time)), legacy.practiceTime);
+  assert.equal(after.notice, legacy.notice);
+  assert.deepEqual(attempts(), legacy.attempts);
+  assert.deepEqual(blob(), Object.fromEntries(Object.entries(legacy).filter(([key]) => !carvedKeys.includes(key))));
+  assert.deepEqual(readJournal(box.path).view, before);
+
+  const row = () => db.prepare('SELECT revision, body FROM journal WHERE id=1').get();
+  const firstOpen = row();
+  const second = openJournal(box.path, demo);
+  try { await settle(second); }
+  finally { second.close(); }
+  assert.deepEqual(row(), firstOpen);
+  assert.deepEqual(state(), after);
+  assert.deepEqual(attempts(), legacy.attempts);
+});
+
 test('a deck saved before sessions existed is put away, and the next visit starts a session from current material', async () => {
   const box = sandbox();
   const j0 = openJournal(box.path, { ...demo, tutor: async (ctx) => (ctx.trigger === 'practice' ? recallCard() : demoTutor(ctx)) });
@@ -1690,7 +1823,7 @@ test('a deck saved before sessions existed is put away, and the next visit start
   j0.close();
   // The shape practice had before #624: starter cards and one personal card, no session.
   const personal = { id: 'personal-1', kind: 'choice', source: 'Chat', prompt: '他＿＿去了。', accepted: [], choices: ['也', '又'], answer: '也', explanation: 'e' };
-  body(box.path, (b) => {
+  legacyBody(box.path, (b) => {
     b.practice = { started: true, mode: 'Daily mix', cards: [...catalogue.slice(0, 3), personal], index: 0, result: null } as unknown as Stored['practice'];
   });
   const j = openJournal(box.path, { ...demo, tutor: async (ctx) => (ctx.trigger === 'practice' ? recallCard() : demoTutor(ctx)) });
@@ -1722,7 +1855,7 @@ test('a legacy session ended two hours ago keeps its prepared card for a later s
   const prepared = { id: 'prepared-1', kind: 'open', source: 'Reading', prompt: '用「况且」说一句。', accepted: [], choices: [], answer: 'a', explanation: 'e', purpose: 'material' };
   const done = { ...prepared, id: 'done-1', prompt: '做完的。' };
   const lastAt = new Date(Date.now() - 2 * 60 * 60_000).toISOString();
-  body(box.path, (b) => {
+  legacyBody(box.path, (b) => {
     b.practice = {
       started: true, mode: 'Daily mix', cards: [done, prepared], index: 1, result: null,
       session: { ...newSession(new Date(lastAt)), spent: 640, budget: 600, ended: true, lastAt, shownAt: null },
@@ -1756,10 +1889,10 @@ test('a stored Build vocabulary session is put away on open, and its cards that 
     introduction: '透透气 is a short break outside.', purpose: 'material',
   });
   const queued = { id: 'queued', kind: 'recall', source: 'Chat', prompt: 'Also, too.', accepted: [], choices: [], answer: '也', explanation: 'e' };
-  body(box.path, (b) => {
+  legacyBody(box.path, (b) => {
     const session = { id: 'old', startedAt: new Date().toISOString(), budget: 600, spent: 0, estimated: 0, shownAt: null, lastAt: new Date().toISOString(), failures: 0, attempts: 0, skipped: [], uses: {} };
     b.practice = { mode: 'Build vocabulary', cards: [taughtOnCard('front'), taughtOnCard('next')], index: 0, result: null, session } as unknown as Stored['practice'];
-    (b as unknown as { pending: unknown[] }).pending = [taughtOnCard('pending'), queued];
+    b.pending = [taughtOnCard('pending'), queued];
   });
   const j = openJournal(box.path, { ...demo, tutor });
   try {
@@ -2015,7 +2148,7 @@ test('a learner who leaves before a taught word’s recall finds it first in lin
     // The session is left behind before the recall; its unanswered cards are gone with it.
     body(box.path, (b) => {
       b.practice = { mode: 'Daily mix', cards: [], index: 0, result: null } as unknown as Stored['practice'];
-      (b as unknown as { pending: unknown[] }).pending = [];
+      b.pending = [];
     });
     const s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(s.practice.card?.purpose, 'settle');
@@ -2206,13 +2339,17 @@ test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waki
 test('an in-flight timed session carries its saved total forward once and keeps serving after ten minutes', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T18:00:00Z') });
   const box = sandbox();
-  const j = openJournal(box.path, demo);
-  const db = new DatabaseSync(box.path);
+  let j = openJournal(box.path, demo);
   try {
     await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
     const first = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
-    db.exec(`UPDATE journal SET body=json_set(json_remove(body, '$.practiceTime'),
-      '$.practice.session.budget',600,'$.practice.session.spent',580,'$.practice.session.estimated',570)`);
+    await settle(j);
+    j.close();
+    legacyBody(box.path, s => {
+      delete s.practiceTime;
+      Object.assign(s.practice.session, { budget: 600, spent: 580, estimated: 570 });
+    });
+    j = openJournal(box.path, demo);
     assert.equal(j.get().practice.daily.spentSeconds, 580);
     assert.equal(j.get().practice.card?.id, first.id);
     t.mock.timers.tick(30_000);
@@ -2224,7 +2361,6 @@ test('an in-flight timed session carries its saved total forward once and keeps 
     assert.equal(wrapped.practice.daily.spentSeconds, 610);
   } finally {
     j.close();
-    db.close();
     box.done();
   }
 });
@@ -2239,7 +2375,7 @@ test('a post-target lesson uses the final new-word slot and drains its recall in
   const j = openJournal(box.path, lessonTutor());
   try {
     await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
-    db.prepare("UPDATE journal SET body=json_set(body, '$.practiceTime', json(?))")
+    db.prepare('UPDATE practice_state SET practice_time=?, revision=revision+1')
       .run(JSON.stringify([{ at: evening, seconds: DAILY_TARGET_SECONDS + 30 }]));
     for (const form of ['甲', '乙', '丙', '丁']) {
       appendEvent(db, { id: randomUUID(), kind: 'lesson', at: evening, surface: 'practice', text: '', targets: [form] });
