@@ -82,6 +82,11 @@ function threadReflections() {
   return state.reflections.filter((r) => r.threadId === state.activeThreadId);
 }
 let state;
+let fullStateRevision;
+function setFullState(updated) {
+  state = updated;
+  fullStateRevision = updated.revision;
+}
 let page;
 let busy = false;
 let pendingError = '';
@@ -141,7 +146,8 @@ const capture = createCapture({
   refresh: refreshScrapbookProgress,
 });
 function watchScrapbookProgress() {
-  capture.watch(state.wordIntakes, state.saved);
+  const hiddenInPractice = page === 'practice' && !ui.tutorOpen;
+  capture.watch(hiddenInPractice ? [] : state.wordIntakes, hiddenInPractice ? [] : state.saved);
 }
 async function refreshScrapbookProgress() {
   const revision = requestRevision;
@@ -310,6 +316,7 @@ function setTutor(open, focus = false, remember = true, opener = document.active
   get('layout').classList.toggle('with-tutor', open);
   tutorToggle.setAttribute('aria-expanded', String(open));
   labelTutorToggle();
+  if (state) watchScrapbookProgress();
   body.inert = !open;
   body.setAttribute('aria-hidden', String(!open));
   displayPendingError();
@@ -395,6 +402,7 @@ function renderPending() {
 }
 function markBusy(value) {
   busy = value;
+  schedulePracticePoll();
   const waiting = value || !state || Boolean(ui.pending);
   const chatting = value && (ui.pending?.type === 'chat' || ui.pending?.type === 'tutor');
   get('pending').textContent = chatting ? 'Waiting for a reply…' : '';
@@ -768,26 +776,52 @@ document.addEventListener('focusin', (e) => {
 });
 // Cards and reveal hooks can finish after the action returns.
 let practicePoll;
-function schedulePracticePoll(waiting) {
-  clearTimeout(practicePoll);
+let practiceWaiting = false;
+let actionRequests = 0;
+function cancelPracticePoll() {
+  if (!practicePoll) return;
+  clearTimeout(practicePoll.timer);
+  practicePoll.controller.abort();
   practicePoll = undefined;
-  if (page !== 'practice' || !waiting) return;
+}
+function mergePracticeView({ revision, practice, attempts, notice, observations }) {
+  // Activity and scrapbook links can still open an older attempt during this visit.
+  const history = new Map(state.attempts.map(attempt => [attempt.id, attempt]));
+  for (const attempt of attempts) history.set(attempt.id, attempt);
+  state = { ...state, revision, practice, notice, attempts: [...history.values()] };
+  const latest = observations.filter(note => !state.tutor.some(turn => turn.id === note.id));
+  if (latest.length) {
+    state.tutor = [...state.tutor, ...latest];
+    renderTutor();
+  }
+}
+function schedulePracticePoll() {
+  const target = route();
+  if (!practiceWaiting || page !== 'practice' || target.page !== 'practice' || busy || ui.pending || actionRequests) {
+    cancelPracticePoll();
+    return;
+  }
   const hash = location.hash;
+  const revision = state.revision;
+  if (practicePoll?.hash === hash && practicePoll.revision === revision) return;
+  cancelPracticePoll();
+  const controller = new AbortController();
   const timer = setTimeout(async () => {
-    const revision = requestRevision;
+    const params = new URLSearchParams({ revision: String(revision) });
+    if (target.kind === 'attempt') params.set('attemptId', target.id);
+    let updated;
     try {
-      const updated = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
-      if (timer !== practicePoll || location.hash !== hash) return;
-      if (revision !== requestRevision || busy || ui.pending) return schedulePracticePoll(waiting);
-      state.practice = updated.practice;
-      state.attempts = updated.attempts;
-      state.notice = updated.notice;
+      const response = await fetch('/api/practice?' + params, { cache: 'no-store', signal: controller.signal });
+      if (response.status !== 304) updated = await responseJson(response);
+    } catch { /* Retry while this card still needs a result. */ }
+    if (controller.signal.aborted || location.hash !== hash) return;
+    practicePoll = undefined;
+    if (updated) {
+      mergePracticeView(updated);
       renderPractice();
-    } catch {
-      if (timer === practicePoll && location.hash === hash) schedulePracticePoll(waiting);
-    }
+    } else schedulePracticePoll();
   }, 900);
-  practicePoll = timer;
+  practicePoll = { hash, revision, timer, controller };
 }
 // A missed exercise can return with the same card ID in a later review.
 function currentPracticeDraft(card) {
@@ -815,7 +849,8 @@ function renderPractice() {
   const session = state.practice.session;
   const hook = (historical ? attempt?.result : card && result)?.hook;
   const pendingRecall = state.practice.pendingRecall;
-  schedulePracticePoll(!!attempt?.pendingFeedback || hook?.status === 'pending' || (!historical && (pendingRecall || session?.waiting)));
+  practiceWaiting = Boolean(attempt?.pendingFeedback || hook?.status === 'pending' || (!historical && (pendingRecall || session?.waiting)));
+  schedulePracticePoll();
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
   const originalNote = originalTutorNoteHref((historical ? attempt?.card : card)?.externalNoteId);
@@ -1129,32 +1164,40 @@ function focusTarget(el) {
 }
 async function navigate(initial = false) {
   const previous = page;
+  cancelPracticePoll();
+  practiceWaiting = false;
   if (previous === 'read' && !ui.pending && !loadFailed) showError('');
   if (get('board-actions').open) get('board-actions').close();
   if (location.hash === '#read/import' || location.hash === '#read/import/') {
     history.replaceState(null, '', '#home/import');
   }
   let target = route();
-  if (state && target.page === 'read') {
-    // Another tab may have bookmarked a reading or imported a source since this tab loaded.
-    const documentLink = target.kind === 'source' || target.kind === 'library';
-    const bare = !target.kind || (documentLink && target.id === '');
-    const missing = (documentLink && !readingLabel(state, target.id)) ||
-      (target.kind === 'annotation' && !state.annotationThreads.some(note => note.id === target.id));
-    if (!initial && (bare || missing)) {
-      const hash = location.hash;
-      const before = state;
-      try {
-        const fresh = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
-        if (location.hash !== hash) return;
-        if (state !== before) return navigate();
-        state = fresh;
-        renderState();
-      } catch (err) {
-        if (location.hash !== hash) return;
-        showError(err.message);
-      }
+  const documentLink = target.kind === 'source' || target.kind === 'library';
+  const bare = !target.kind || (documentLink && target.id === '');
+  // Another tab may have bookmarked a reading or imported a source since this tab loaded.
+  const checkReading = state && target.page === 'read' && !initial && (bare ||
+    (documentLink && !readingLabel(state, target.id)) ||
+    (target.kind === 'annotation' && !state.annotationThreads.some(note => note.id === target.id)));
+  // Practice responses leave the rest of the journal at the last full revision.
+  // Refresh once when following a link out, including a link to older history.
+  const leavingCurrentCard = target.page !== 'practice' || target.kind === 'attempt';
+  let refreshed = false;
+  if (checkReading || (state && fullStateRevision !== state.revision && leavingCurrentCard && !busy)) {
+    const hash = location.hash;
+    const before = state;
+    try {
+      const fresh = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
+      if (location.hash !== hash) return;
+      if (state !== before) return navigate();
+      setFullState(fresh);
+      renderState();
+      refreshed = true;
+    } catch (err) {
+      if (location.hash !== hash) return;
+      showError(err.message);
     }
+  }
+  if (state && target.page === 'read') {
     if (bare) {
       const offer = readingOffer(state);
       const kind = target.kind === 'library' ? 'library' : 'source';
@@ -1191,7 +1234,7 @@ async function navigate(initial = false) {
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
   }
   if (!state) return;
-  if (!initial && previous !== page && (page === 'scrapbook' || page === 'saved') && !busy && !ui.pending) {
+  if (!refreshed && !initial && previous !== page && (page === 'scrapbook' || page === 'saved') && !busy && !ui.pending) {
     const hash = location.hash;
     try { await refreshScrapbookProgress(); } catch { /* The last loaded scrapbook is still available. */ }
     if (location.hash !== hash) return;
@@ -1329,7 +1372,7 @@ async function load() {
   markBusy(true);
   showError('');
   try {
-    state = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
+    setFullState(await responseJson(await fetch('/api/state', { cache: 'no-store' })));
     if (ui.chatDraft) {
       ui.chatDrafts ??= {};
       ui.chatDrafts[state.activeThreadId] ??= ui.chatDraft;
@@ -1386,15 +1429,22 @@ function displayPendingError() {
   if (get('error-message').textContent !== message) showError(message);
 }
 async function sendAction(action) {
-  const chat = action.type === 'chat';
-  const response = await fetch('/api/action', {
-    method: 'POST',
-    headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}) },
-    body: JSON.stringify(action),
-  });
-  if (chat && response.ok && response.headers.get('content-type')?.startsWith('application/x-ndjson'))
-    return readChatStream(response, appendChatText);
-  return responseJson(response);
+  actionRequests++;
+  cancelPracticePoll();
+  try {
+    const chat = action.type === 'chat';
+    const response = await fetch('/api/action', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}) },
+      body: JSON.stringify(action),
+    });
+    if (chat && response.ok && response.headers.get('content-type')?.startsWith('application/x-ndjson'))
+      return await readChatStream(response, appendChatText);
+    return await responseJson(response);
+  } finally {
+    actionRequests--;
+    schedulePracticePoll();
+  }
 }
 async function runAction(action) {
   if (busy || !state) return false;
@@ -1429,7 +1479,9 @@ async function runAction(action) {
     const { documentId, recallPaused, ...updated } = await sendAction(request);
     const follow = (action.type === 'chat' || action.type === 'tutor') && followsConversation(action.type);
     if (isImport && !documentId) throw new Error('The journal did not return a reading link.');
-    state = updated;
+    const practiceOnly = ['answer', 'reveal', 'next', 'skipForToday'].includes(action.type);
+    if (practiceOnly) mergePracticeView(updated);
+    else setFullState(updated);
     if (action.type === 'capture' && state.captureResult?.id !== action.id) {
       throw new Error('The journal did not return a result for this input.');
     }
@@ -1442,7 +1494,8 @@ async function runAction(action) {
     }
     delete ui.pending;
     persist();
-    renderState();
+    if (practiceOnly) renderPractice();
+    else renderState();
     if (page === 'practice' && !get('active-practice').hidden) {
       if (action.type === 'withdrawAdmission') queueMicrotask(() => get('undo-removal').focus());
       if (action.type === 'undoAdmissionWithdrawal')
@@ -1501,6 +1554,9 @@ async function runAction(action) {
     return false;
   } finally {
     markBusy(false);
+    // The learner may have left the card before its small response arrived.
+    const target = route();
+    if (state.revision !== fullStateRevision && (target.page !== 'practice' || target.kind === 'attempt')) await navigate();
   }
 }
 function submit(fields) {
