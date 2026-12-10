@@ -13,7 +13,7 @@ for (const oneCorrectLeft of [true, false]) {
       const result = { correct: true, feedback: '分心' };
       const attempt = { id, answer, card: { ...card, answer }, result };
       const skipItems = oneCorrectLeft ? [{ form: answer, attemptId: 'original-miss' }] : [];
-      return route.fulfill({ json: { revision: state.revision + 1, notice: '', observations: [], attempts: [attempt],
+      return route.fulfill({ json: { revision: state.practiceRevision + 1, notice: '', observations: [], attempts: [attempt],
         practice: { ...state.practice, skipItems, result: { ...result, ...(oneCorrectLeft && { oneCorrectLeft }) } } } });
     });
 

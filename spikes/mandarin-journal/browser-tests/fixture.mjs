@@ -22,8 +22,8 @@ if (process.argv[2] === 'daily-target') {
   const db = new DatabaseSync(process.env.JOURNAL_DB);
   try {
     const now = new Date();
-    db.prepare(`UPDATE journal SET body = json_set(body,
-      '$.practiceTime', json(?), '$.practice.session.shownAt', ?), revision = revision + 1 WHERE id=1`)
+    db.prepare(`UPDATE practice_state SET practice_time = ?,
+      practice = json_set(practice, '$.session.shownAt', ?), revision = revision + 1 WHERE id=1`)
       .run(JSON.stringify([{ at: now.toISOString(), seconds: 540 }]), new Date(now.getTime() - 65_000).toISOString());
   } finally {
     db.close();

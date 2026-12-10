@@ -8,8 +8,8 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   const attempt = { id: 'reveal', card, answer: '', result };
   // Make the pending-card response match the settled server revision, so the
   // browser can poll the actual endpoint for its unchanged response.
-  const settledRevision = full.revision;
-  full.revision = settledRevision - 1;
+  const settledRevision = full.practiceRevision;
+  full.practiceRevision = settledRevision - 1;
   full.practice = { mode: 'Daily mix', card, result };
   full.attempts = [attempt];
   const next = { revision: settledRevision, practice: { mode: 'Daily mix', card: null, session: { waiting: true, spentMinutes: 1 } },
@@ -57,7 +57,7 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   await page.clock.install();
   await page.goto('/#practice');
   await expect(page.locator('.reveal-hook .practice-wait .sr')).toHaveText('Preparing a memory hook…');
-  await expect.poll(() => revisions).toEqual([String(full.revision)]);
+  await expect.poll(() => revisions).toEqual([String(full.practiceRevision)]);
   await page.locator('.practice-next').click();
   await expect(page.locator('.turn-working')).toBeVisible();
   releaseStale.resolve();
@@ -70,14 +70,31 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   await expect(page.locator('.session-waiting .practice-wait .sr')).toHaveText('Preparing the next exercise…');
   expect((await unchanged).status()).toBe(304);
   await expect(page.locator('#practice-body .prompt')).toHaveText(ready.practice.card.prompt);
-  expect(revisions).toEqual([full.revision, next.revision, next.revision].map(String));
+  expect(revisions).toEqual([full.practiceRevision, next.revision, next.revision].map(String));
   expect(fullReads).toBe(1);
 
-  Object.assign(full, { revision: ready.revision, practice: ready.practice });
+  Object.assign(full, { practiceRevision: ready.revision, practice: ready.practice });
   full.activity.push({ at: new Date().toISOString(), text: 'Finished the fixture exercise.' });
   await page.evaluate(() => { location.hash = 'saved'; });
   await expect(page.locator('#activity-list')).toContainText('Finished the fixture exercise.');
   expect(fullReads).toBe(2);
+});
+
+test('leaving unchanged practice picks up an unrelated journal edit', async ({ page, request }) => {
+  const full = await (await request.get('/api/state')).json();
+  full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  full.practice = { mode: 'Daily mix', card: null, session: { waiting: true, spentMinutes: 1 } };
+  await page.route('**/api/state', route => route.fulfill({ json: full }));
+  const unchanged = page.waitForResponse(response => new URL(response.url()).pathname === '/api/practice');
+  await page.goto('/#practice');
+  await expect(page.locator('.session-waiting')).toBeVisible();
+  full.revision++;
+  full.activity.push({ at: new Date().toISOString(), text: 'Added elsewhere while practicing.' });
+  const poll = await unchanged;
+  expect(poll.status()).toBe(304);
+  expect(new URL(poll.url()).searchParams.get('revision')).toBe(String(full.practiceRevision));
+  await page.evaluate(() => { location.hash = 'saved'; });
+  await expect(page.locator('#activity-list')).toContainText('Added elsewhere while practicing.');
 });
 
 test('leaving during an answer restores the full journal for the destination and its historical links', async ({ page, request }) => {
@@ -86,7 +103,7 @@ test('leaving during an answer restores the full journal for the destination and
   const card = { id: 'recall', kind: 'recall', prompt: 'How do you say tomorrow?' };
   const older = { id: 'older', card: { ...card, id: 'yesterday', prompt: 'How do you say yesterday?', answer: '昨天' },
     answer: '昨天', result: { correct: true, feedback: '昨天' } };
-  full.revision = 20;
+  full.practiceRevision = 20;
   full.practice = { mode: 'Daily mix', card };
   full.attempts = [];
   await page.route('**/api/state', route => route.fulfill({ json: full }));
@@ -94,7 +111,7 @@ test('leaving during an answer restores the full journal for the destination and
   await page.route('**/api/practice/attempt?*', route => {
     historicalReads++;
     expect(new URL(route.request().url()).searchParams.get('attemptId')).toBe(older.id);
-    return route.fulfill({ json: { revision: full.revision, attempt: older, olderId: null, newerId: full.attempts.at(-1).id } });
+    return route.fulfill({ json: { revision: full.practiceRevision, attempt: older, olderId: null, newerId: full.attempts.at(-1).id } });
   });
   const finishAction = Promise.withResolvers();
   await page.route('**/api/action', async route => {
@@ -103,12 +120,12 @@ test('leaving during an answer restores the full journal for the destination and
     await finishAction.promise;
     const result = { correct: true, feedback: '明天' };
     const attempt = { id: answer.id, card, result, answer: '明天' };
-    full.revision++;
+    full.practiceRevision++;
     full.practice.result = result;
     full.attempts.push(attempt);
     full.activity.push({ at: new Date().toISOString(), text: 'Review yesterday.',
       reference: { kind: 'attempt', id: older.id, label: 'Earlier answer' } });
-    await route.fulfill({ json: { revision: full.revision, practice: full.practice, attempts: [attempt], notice: '', observations: [] } });
+    await route.fulfill({ json: { revision: full.practiceRevision, practice: full.practice, attempts: [attempt], notice: '', observations: [] } });
   });
   await page.goto('/#practice');
   await page.getByRole('textbox', { name: 'Your answer' }).fill('明天');

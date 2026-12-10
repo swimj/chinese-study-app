@@ -164,12 +164,17 @@ test('practice actions and revision polls return only the displayed exercise and
     return view;
   }
   const full = JSON.parse((await request('/api/state')).text);
-  assert.equal(typeof full.revision, 'number');
-  assert.deepEqual(await request('/api/practice?revision=' + full.revision), { status: 304, text: '' });
+  assert.equal(typeof full.practiceRevision, 'number');
+  const thread = await request('/api/action', { id: randomUUID(), type: 'newThread', title: 'Afternoon chat' });
+  assert.equal(thread.status, 200);
+  const afterThread = JSON.parse(thread.text);
+  assert.ok(afterThread.revision > full.revision);
+  assert.equal(afterThread.practiceRevision, full.practiceRevision);
+  assert.deepEqual(await request('/api/practice?revision=' + full.practiceRevision), { status: 304, text: '' });
   assert.equal((await request('/api/practice?revision=bad')).status, 400);
   const startSession = await request('/api/action', { id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.ok(JSON.parse(startSession.text).reading);
-  const before = await compact('/api/practice?revision=' + full.revision);
+  const before = await compact('/api/practice?revision=' + full.practiceRevision);
   const card = before.practice.card!;
   const reveal = { id: randomUUID(), type: 'reveal', cardId: card.id };
   const shown = await compact('/api/action', reveal);
@@ -203,7 +208,8 @@ test('practice actions and revision polls return only the displayed exercise and
 
   const db = new DatabaseSync(join(spike, '.local', 'live-copy.sqlite'), { readOnly: true });
   t.after(() => db.close());
-  const evidence = () => db.prepare(`SELECT revision, body, (SELECT count(*) FROM events) AS events,
+  const evidence = () => db.prepare(`SELECT revision, body, (SELECT revision FROM practice_state) AS practiceRevision,
+    (SELECT count(*) FROM events) AS events,
     (SELECT count(*) FROM judgments) AS judgments FROM journal`).get();
   const beforePaging = evidence();
   const shell = JSON.parse((await request('/api/state?view=attempt')).text);
@@ -216,9 +222,9 @@ test('practice actions and revision polls return only the displayed exercise and
     return JSON.parse(response.text);
   };
   const older = await page(reveal.id);
-  assert.deepEqual(older, { revision: shell.revision, attempt: historical.attempts[0], olderId: null, newerId: answer.id });
+  assert.deepEqual(older, { revision: shell.practiceRevision, attempt: historical.attempts[0], olderId: null, newerId: answer.id });
   const newer = await page(older.newerId);
-  assert.deepEqual(newer, { revision: shell.revision, attempt: historical.attempts[1], olderId: reveal.id, newerId: null });
+  assert.deepEqual(newer, { revision: shell.practiceRevision, attempt: historical.attempts[1], olderId: reveal.id, newerId: null });
   assert.deepEqual(await page(newer.olderId), older);
   assert.equal((await request('/api/practice/attempt')).status, 400);
   assert.equal((await request('/api/practice/attempt?attemptId=missing')).status, 404);

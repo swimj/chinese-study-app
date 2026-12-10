@@ -122,7 +122,7 @@ test('wall, context, margin, open practice and pasted articles grow inside their
   await page.route('**/api/state', route => route.fulfill({ json: state }));
   // Re-entering Practice refreshes its daily total and current card together.
   await page.route('**/api/practice', route => route.fulfill({ json: {
-    revision: state.revision, practice: state.practice, attempts: state.attempts, observations: [], notice: state.notice,
+    revision: state.practiceRevision, practice: state.practice, attempts: state.attempts, observations: [], notice: state.notice,
   } }));
   // A reader bookmark acknowledgement also returns a full journal snapshot.
   await page.route('**/api/action', route => route.fulfill({ json: state }));

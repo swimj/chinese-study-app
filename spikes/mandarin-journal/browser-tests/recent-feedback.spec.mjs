@@ -13,7 +13,7 @@ const correctAttempt = (card, id = `answered-${card.id}`) => ({
 async function journalFixture(page, request, practice) {
   const full = await (await request.get('/api/state')).json();
   full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
-  full.revision = 40;
+  full.practiceRevision = 40;
   full.practice = { mode: 'Daily mix', daily: { targetSeconds: 600, spentSeconds: 60 }, card: null, done: false, session: null, latestFeedbackId: null, reviewFeedbackUntil: null, ...practice };
   full.attempts = [];
   const fullReads = [];
@@ -21,7 +21,7 @@ async function journalFixture(page, request, practice) {
     fullReads.push(new URL(route.request().url()).search);
     return route.fulfill({ json: full });
   });
-  const compact = { revision: full.revision, practice: full.practice, attempts: [], notice: '', observations: [] };
+  const compact = { revision: full.practiceRevision, practice: full.practice, attempts: [], notice: '', observations: [] };
   await page.route(url => url.pathname === '/api/practice', route => route.fulfill({ json: compact }));
   return { full, fullReads, compact };
 }
@@ -187,13 +187,13 @@ test('offers finished feedback on Home and starts more practice when explicitly 
     done: true, session: { ...activeSession, ended: true, spentMinutes: 5, exercises: 2 },
     latestFeedbackId: latest.id, reviewFeedbackUntil: expiry,
   });
-  const reads = await feedbackReads(page, [latest], full.revision);
+  const reads = await feedbackReads(page, [latest], full.practiceRevision);
   const writes = [];
   await page.route('**/api/action', route => {
     writes.push(route.request().postDataJSON());
     const practice = { ...full.practice, card: morning, done: false, session: activeSession, reviewFeedbackUntil: null };
     Object.assign(compact, { revision: 43, practice });
-    return route.fulfill({ json: { ...full, revision: 43, practice } });
+    return route.fulfill({ json: { ...full, practiceRevision: 43, practice } });
   });
 
   await page.goto('/#home');
@@ -216,11 +216,11 @@ test('offers finished feedback on Home and starts more practice when explicitly 
   await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
   expect(writes).toMatchObject([{ type: 'practice', mode: 'Daily mix' }]);
   expect(writes[0]).not.toHaveProperty('continue');
-  expect(fullReads).toEqual(['']);
+  expect(fullReads).toEqual(['', '']);
 
   // Leave a freshly loaded Home ticket open across the one-hour boundary.
   const reviewReads = reads.length;
-  Object.assign(compact, { revision: full.revision, practice: full.practice });
+  Object.assign(compact, { revision: full.practiceRevision, practice: full.practice });
   await page.goto('/#home');
   await page.reload();
   await expect(ticket).toContainText('Review feedback');
@@ -243,13 +243,13 @@ test('Back restores the session summary even when its feedback offer expires dur
     card: tomorrow, result: latest.result, latestFeedbackId: latest.id, session: activeSession,
   });
   full.attempts.push(latest);
-  await feedbackReads(page, [latest], full.revision + 1);
+  await feedbackReads(page, [latest], full.practiceRevision + 1);
   const writes = [];
   await page.route('**/api/action', route => {
     writes.push(route.request().postDataJSON().type);
     const session = { ...activeSession, ended: true, exercises: 1 };
     const practice = { ...full.practice, done: true, card: null, result: null, session, reviewFeedbackUntil: finished + 3_600_000 };
-    return route.fulfill({ json: Object.assign(compact, { revision: full.revision + 1, practice, attempts: [latest] }) });
+    return route.fulfill({ json: Object.assign(compact, { revision: full.practiceRevision + 1, practice, attempts: [latest] }) });
   });
   await page.goto('/#practice');
   await page.locator('.practice-next').click();
