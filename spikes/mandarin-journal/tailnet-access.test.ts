@@ -126,6 +126,58 @@ async function send(port: number, host: string, options: { origin?: string; writ
 
 const running = (name: string) => JSON.stringify({ BackendState: 'Running', Self: { DNSName: name } });
 
+test('practice actions and revision polls return only the displayed exercise and relevant attempts', async t => {
+  const { port } = await start(t, 'copy', tailscale, '');
+  const host = '127.0.0.1:' + port;
+  type Journal = ReturnType<typeof openJournal>;
+  type View = NonNullable<ReturnType<Journal['getPractice']>>;
+  const request = (path: string, payload?: unknown) => journalRequest(port, host, path, { payload });
+  async function compact(path: string, payload?: unknown): Promise<View> {
+    const response = await request(path, payload);
+    assert.equal(response.status, 200, response.text);
+    const view: View = JSON.parse(response.text);
+    assert.deepEqual(Object.keys(view).sort(), ['attempts', 'notice', 'observations', 'practice', 'revision']);
+    return view;
+  }
+  const full = JSON.parse((await request('/api/state')).text);
+  assert.equal(typeof full.revision, 'number');
+  assert.deepEqual(await request('/api/practice?revision=' + full.revision), { status: 304, text: '' });
+  assert.equal((await request('/api/practice?revision=bad')).status, 400);
+  const startSession = await request('/api/action', { id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  assert.ok(JSON.parse(startSession.text).reading);
+  const before = await compact('/api/practice?revision=' + full.revision);
+  const card = before.practice.card!;
+  const reveal = { id: randomUUID(), type: 'reveal', cardId: card.id };
+  const shown = await compact('/api/action', reveal);
+  assert.ok(shown.revision > before.revision);
+  assert.equal(shown.practice.result?.hook?.status, 'pending');
+  assert.deepEqual(shown.attempts.map(attempt => attempt.id), [reveal.id]);
+
+  let updated = shown;
+  for (let i = 0; i < 100 && updated.practice.result?.hook?.status === 'pending'; i++) {
+    await new Promise(resolve => setTimeout(resolve, 10));
+    const response = await request('/api/practice?revision=' + updated.revision);
+    if (response.status === 304) continue;
+    assert.equal(response.status, 200);
+    updated = JSON.parse(response.text);
+  }
+  assert.equal(updated.practice.result?.hook?.status, 'ready');
+  assert.ok(updated.revision > shown.revision);
+
+  const skipped = await compact('/api/action', { id: randomUUID(), type: 'skipForToday', cardId: card.id, ...updated.practice.skipItems[0] });
+  assert.equal(skipped.notice, 'Skipped for today.');
+  const next = await compact('/api/action', { id: randomUUID(), type: 'next', cardId: card.id });
+  const second = next.practice.card!;
+  assert.notEqual(second.id, card.id);
+  const answer = { id: randomUUID(), type: 'answer', cardId: second.id, answer: second.choices[0] };
+  const answered = await compact('/api/action', answer);
+  assert.deepEqual(answered.attempts.map(attempt => attempt.id), [answer.id]);
+  const historical = await compact('/api/practice?attemptId=' + reveal.id);
+  assert.deepEqual(historical.attempts.map(attempt => attempt.id), [reveal.id, answer.id]);
+  assert.equal(historical.attempts[0].result.hook?.status, 'ready');
+  assert.deepEqual(historical.practice, JSON.parse((await request('/api/state')).text).practice);
+});
+
 test('stdio saves distinct tutoring examples and keeps one note and activity entry per example', async t => {
   const { port } = await start(t, 'fixture', tailscale, '');
   const host = '127.0.0.1:' + port;

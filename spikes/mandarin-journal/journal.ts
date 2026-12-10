@@ -373,7 +373,7 @@ function availableUndo(session: Session | undefined, withdrawals: () => Readonly
   return undo && withdrawals().get(undo.form) === undo.withdrawalId ? undo : null;
 }
 
-function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>, unavailableMiss: (card: QueuedCard) => boolean,
+function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>, unavailableMiss: (card: QueuedCard) => boolean,
   withdrawals: () => ReadonlyMap<string, string>, readingFor?: (form: string, targeted: boolean) => string | undefined) {
   const now = new Date();
   function answerReading(card: QueuedCard, answered: boolean) {
@@ -408,38 +408,12 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
     current = session ? currentCard(p) : putAway ? undefined : p.cards[p.index],
     // A generating session with nothing in front of the learner is waiting for its next card.
     waiting = !!session && !ended && !session.stopped && !current && p.mode !== 'Past mistakes';
-  const hiddenNotes = new Set(s.board.deletedPieces.filter(p => p.kind === 'annotation').map(p => p.pieceId));
-  const annotationThreads = s.annotationThreads.filter(t => !hiddenNotes.has(t.id));
   const skipItems = current ? skippableWork(p, current).map(({ form, attemptId }) => ({ form, attemptId })) : [];
   const forms = current && !p.pendingRecall ? removalForms(current, p.result ? skipItems : []) : [];
   return {
-    mode,
-    board: s.board,
-    wordIntakes: s.wordIntakes,
-    tutor: s.tutor,
-    activeThreadId: s.activeThreadId,
-    threads: s.threads.map(({ turns, ...thread }) => ({ ...thread, hasTurns: turns.length > 0 })),
-    chat: activeThread(s).turns,
-    reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
-    attempts: s.attempts.map(({ pendingFeedback, ...attempt }) => ({
+    attempts: attempts.map(({ pendingFeedback, ...attempt }) => ({
       ...attempt, ...(pendingFeedback && { pendingFeedback: true }), card: { ...attempt.card, externalNoteId: externalNoteId(attempt.card), answerReading: answerReading(attempt.card, true) },
     })),
-    activity: s.activity,
-    reading: {
-      bookmarkedAt: s.reading.bookmarkedAt,
-      positions: s.reading.positions,
-      finished: s.reading.finished,
-      recentIds: recentReadingIds(s.reading),
-      annotations: readingNotes(annotationThreads),
-      documents: documentsFor(s.reading).map(doc => {
-        const importWarning = legacyImportWarning(doc);
-        return importWarning ? { ...doc, ...importWarning } : doc;
-      }),
-    },
-    annotationThreads,
-    saved: s.saved,
-    media: s.media,
-    settings: s.settings,
     notice: s.notice,
     practice: {
       mode: p.mode,
@@ -494,6 +468,38 @@ function publicState(s: State, mode: Backend['mode'], skippedForms: Set<string>,
     },
   };
 }
+function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode: Backend['mode'], practice: V) {
+  const hiddenNotes = new Set(s.board.deletedPieces.filter(p => p.kind === 'annotation').map(p => p.pieceId));
+  const annotationThreads = s.annotationThreads.filter(t => !hiddenNotes.has(t.id));
+  return {
+    mode,
+    board: s.board,
+    wordIntakes: s.wordIntakes,
+    tutor: s.tutor,
+    activeThreadId: s.activeThreadId,
+    threads: s.threads.map(({ turns, ...thread }) => ({ ...thread, hasTurns: turns.length > 0 })),
+    chat: activeThread(s).turns,
+    reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
+    activity: s.activity,
+    reading: {
+      bookmarkedAt: s.reading.bookmarkedAt,
+      positions: s.reading.positions,
+      finished: s.reading.finished,
+      recentIds: recentReadingIds(s.reading),
+      annotations: readingNotes(annotationThreads),
+      documents: documentsFor(s.reading).map(doc => {
+        const importWarning = legacyImportWarning(doc);
+        return importWarning ? { ...doc, ...importWarning } : doc;
+      }),
+    },
+    annotationThreads,
+    saved: s.saved,
+    media: s.media,
+    settings: s.settings,
+    ...practice,
+  };
+}
+
 function deletedPiece(board: Board, kind: PieceKind, id: string) {
   return board.deletedPieces.some(p => p.kind === kind && p.pieceId === id);
 }
@@ -3013,13 +3019,16 @@ export function readJournal(path: string) {
       retiredChoice: retiredChoices(() => priorities().contrasts),
       corrections: () => progress ??= priorities().corrections(),
     }) : () => false;
-    return { view: publicState(s, engine.mode, skipped, unavailable, () => priorities().learnerWithdrawals), mediaDecisions: s.mediaDecisions, mediaJobs: s.mediaJobs };
+    const practice = publicPractice(s, s.attempts, skipped, unavailable, () => priorities().learnerWithdrawals);
+    return { view: publicState(s, engine.mode, practice), mediaDecisions: s.mediaDecisions, mediaJobs: s.mediaJobs };
   } finally {
     db.close();
   }
 }
 
-type ActionResult = ReturnType<typeof publicState> & {
+type Snapshot = { s: State; revision: number; inputs?: PracticeInputs };
+type PracticeView = ReturnType<typeof publicPractice> & { revision: number };
+type ActionResult<V> = V & {
   captureResult?: CaptureResult; documentId?: string; recallPaused?: true;
 };
 
@@ -3109,10 +3118,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     }
     return { ...snapshot, inputs };
   }
-  function view(s: State, inputs = practiceInputs()) {
+  function practiceView({ s, revision, inputs = practiceInputs() }: Snapshot, attempts: Attempt[]): PracticeView {
     const catalog = practiceReadings?.();
     const readings = new Map<string, string | undefined>();
-    return publicState(s, backend.mode, inputs.skippedForms(), unavailableCard(inputs), inputs.learnerWithdrawals, (form, targeted) => {
+    const practice = publicPractice(s, attempts, inputs.skippedForms(), unavailableCard(inputs), inputs.learnerWithdrawals, (form, targeted) => {
       if (targeted) {
         const target = targetReading.get(form)?.pinyin;
         if (typeof target === 'string' && target.trim()) return target.trim();
@@ -3120,6 +3129,25 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       if (!readings.has(form)) readings.set(form, catalog?.(form));
       return readings.get(form);
     });
+    return { revision, ...practice };
+  }
+
+  function fullView(snapshot: Snapshot) {
+    const practice = practiceView(snapshot, snapshot.s.attempts);
+    return publicState(snapshot.s, backend.mode, practice);
+  }
+
+  function recentPracticeView(snapshot: Snapshot, attemptId?: string) {
+    const { attempts, practice } = snapshot.s;
+    const card = practice.result && practice.cards[practice.index];
+    const current = card && attempts.findLast(attempt => attempt.card.id === card.id);
+    // Preserve chronological order and include a historical attempt being watched for feedback.
+    const recent = attempts.filter((attempt, index) =>
+      index === attempts.length - 1 || attempt === current || attempt.id === attemptId);
+    const ids = new Set(recent.map(attempt => attempt.id));
+    const observations = snapshot.s.tutor.filter(message => message.kind === 'observation' &&
+      message.reference?.kind === 'attempt' && ids.has(message.reference.id));
+    return { ...practiceView(snapshot, recent), observations };
   }
   // The first open with a record converts earlier activity. Only events from
   // then on are read by the model.
@@ -3840,11 +3868,12 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   const wakeWords = words.wake;
   const wakeMedia = media.wake;
 
-  async function perform(a: Action, onChatText?: (text: string) => void, { s, revision, inputs } = readPractice()) {
+  async function perform<V extends PracticeView>(a: Action, render: (snapshot: Snapshot) => V,
+    onChatText?: (text: string) => void, { s, revision, inputs } = readPractice()) {
     const hash = createHash('sha256').update(JSON.stringify(a)).digest('hex');
     const old = db.prepare('SELECT fingerprint FROM receipts WHERE id=?').get(a.id);
-    const result = (documentId?: string): ActionResult => {
-      const state = view(s);
+    const result = (documentId?: string): ActionResult<V> => {
+      const state = render({ s, revision });
       if (documentId) return { ...state, documentId };
       if (a.type !== 'capture') return state;
       // Immutable intake IDs also identify the capture result on a receipt replay.
@@ -3896,6 +3925,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       discardRetiredPractice(s, currentInputs);
       presentPracticeCard(s, formerlyShown, currentInputs);
       write(s, revision);
+      revision++;
       db.prepare('INSERT INTO receipts VALUES (?,?)').run(a.id, hash);
       if (a.type === 'importReading' && imported) {
         db.prepare('INSERT INTO reading_import_receipts VALUES (?,?)').run(a.id, imported.documentId);
@@ -3965,17 +3995,21 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return true;
   }
 
-  function currentView() {
-    const { s, inputs } = readPractice();
-    return view(s, inputs);
-  }
-
-  function answer(a: Answer): ActionResult | Promise<ActionResult> {
+  function answer<V extends PracticeView>(a: Answer, render: (snapshot: Snapshot) => V): ActionResult<V> | Promise<ActionResult<V>> {
     const snapshot = readPractice();
-    if (needsTypoPause(a, snapshot.s.practice)) return { ...view(snapshot.s, snapshot.inputs), recallPaused: true };
-    const grade = () => perform(a, undefined, snapshot);
+    if (needsTypoPause(a, snapshot.s.practice)) return { ...render(snapshot), recallPaused: true };
+    const grade = () => perform(a, render, undefined, snapshot);
     return activity ? activity.action('Answer practice card', a.id, grade) : grade();
   }
+  async function act<V extends PracticeView>(a: Action, render: (snapshot: Snapshot) => V, onChatText?: (text: string) => void): Promise<ActionResult<V>> {
+    if (a.type !== 'answer') return enqueue(() => perform(a, render, onChatText));
+    const result = await enqueue(() => answer(a, render));
+    if (result.practice.pendingRecall?.id !== a.id && !result.attempts.some(attempt => attempt.id === a.id && attempt.pendingFeedback))
+      return result;
+    await finishMissFeedback(a.id);
+    return closed ? result : render(readPractice());
+  }
+
   triage.wake();
   wakeWords();
   wakeMedia();
@@ -3986,7 +4020,12 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   const initialState = read().s;
   if (initialState.practice.pendingRecall || initialState.attempts.some(a => a.pendingFeedback)) feedbackRecovery.wake();
   return {
-    get: currentView,
+    get: () => fullView(readPractice()),
+    getPractice(knownRevision?: number, attemptId?: string) {
+      // Retirement can change the current card on read. Compare the revision after that reconciliation.
+      const snapshot = readPractice();
+      return knownRevision === snapshot.revision ? null : recentPracticeView(snapshot, attemptId);
+    },
     importFromExtension(input: ExtensionImport) {
       return enqueue(() => {
         const { s, revision } = read();
@@ -4008,14 +4047,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     readingParagraphs(documentId: string) {
       return documentsFor(read().s.reading).find(doc => doc.id === documentId)?.paragraphs;
     },
-    async act(a: Action, onChatText?: (text: string) => void): Promise<ActionResult> {
-      if (a.type !== 'answer') return enqueue(() => perform(a, onChatText));
-      const result = await enqueue(() => answer(a));
-      if (result.practice.pendingRecall?.id !== a.id && !result.attempts.some(attempt => attempt.id === a.id && attempt.pendingFeedback))
-        return result;
-      await finishMissFeedback(a.id);
-      return closed ? result : currentView();
-    },
+    act: (a: Action, onChatText?: (text: string) => void) => act(a, fullView, onChatText),
+    actPractice: (a: Extract<Action, { type: 'answer' | 'reveal' | 'next' | 'skipForToday' }>) =>
+      act(a, snapshot => recentPracticeView(snapshot, a.id)),
     /** What is worth practicing next, with reasons. */
     priority: (now?: Date) => priorityOf(db, now),
     close() {

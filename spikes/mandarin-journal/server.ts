@@ -208,6 +208,16 @@ const server = createServer(async (req, res) => {
       json(200, trace);
       return;
     }
+    if (req.method === 'GET' && req.url?.split('?')[0] === '/api/practice') {
+      const params = new URL(req.url, 'http://localhost').searchParams;
+      const revision = params.get('revision');
+      if (revision !== null && (!/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision))))
+        throw new RequestError(400, 'Invalid journal revision.');
+      const view = journal.getPractice(revision === null ? undefined : Number(revision), params.get('attemptId') ?? undefined);
+      if (view === null) res.writeHead(304, { 'Cache-Control': 'no-store' }).end();
+      else json(200, view);
+      return;
+    }
     if (req.method === 'GET' && req.url === '/api/state') {
       json(200, journal.get());
       return;
@@ -236,7 +246,11 @@ const server = createServer(async (req, res) => {
       const action = actionSchema.parse(payload);
       if (action.type === 'externalLearningMoment') throw new RequestError(403, 'Use the tutor intake endpoint.');
       // The journal opens an answer activity only once the submission goes to grading.
-      if (action.type === 'answer' || action.type === 'readingPosition' || action.type === 'saveReading') {
+      if (action.type === 'answer') {
+        json(200, await journal.actPractice(action));
+        return;
+      }
+      if (action.type === 'readingPosition' || action.type === 'saveReading') {
         json(200, await journal.act(action));
         return;
       }
@@ -247,6 +261,8 @@ const server = createServer(async (req, res) => {
           const state = await journal.act(action, text => line({ type: 'delta', text }));
           line({ type: 'done', state });
           res.end();
+        } else if (action.type === 'reveal' || action.type === 'next' || action.type === 'skipForToday') {
+          json(200, await journal.actPractice(action));
         } else json(200, await journal.act(action));
       });
       return;
