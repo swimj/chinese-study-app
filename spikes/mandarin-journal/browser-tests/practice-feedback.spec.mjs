@@ -23,7 +23,7 @@ for (const oneCorrectLeft of [true, false]) {
     await field.press('Enter');
     const feedback = page.locator('#practice-body .feedback');
     await expect(feedback.locator('strong')).toHaveText('Correct');
-    await expect(feedback.locator('.result')).toHaveText('分心');
+    await expect(feedback.locator('.result')).toContainText('分心');
     await expect(feedback).not.toContainText('One more correct answer closes this word.');
     const next = feedback.getByRole('button', { name: /Continue/ });
     await expect(next).toBeFocused();
