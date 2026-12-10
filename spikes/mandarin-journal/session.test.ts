@@ -11,8 +11,8 @@ import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import {
-  AHEAD, cardSeconds, cardTime, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
-  newSession, noteFailure, openWork, pendingWork, resume, stale,
+  AHEAD, cardsInPracticeDay, cardSeconds, cardTime, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
+  newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, stale,
   type Purpose, type Session,
 } from './session.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -172,6 +172,22 @@ test('a closed deck stays available through the waking day and open work survive
   p.session.ended = true;
   assert.equal(stale(p, oneAM, zone), false);
   assert.equal(stale(p, fourAM, zone), true);
+});
+
+test('prior-day openers keep their targets in play until their closing cards are finished', () => {
+  const evening = new Date('2026-11-24T23:00:00Z');
+  const morning = new Date('2026-11-25T09:00:00Z');
+  const old: Lesson = { kind: 'open', purpose: 'material' };
+  const lesson: Lesson = { kind: 'lesson', purpose: 'teach', targets: ['透透气'] };
+  const current: Lesson = { kind: 'open', purpose: 'material' };
+  const recall: Lesson = { kind: 'recall', purpose: 'settle', stage: 'first', targets: ['透透气'] };
+  const p = { mode: 'Daily mix', cards: [old, lesson, current, recall], index: 2, result: null, session: newSession(evening) };
+  assert.equal(rollPracticeDay(p, morning, 'America/New_York'), true);
+  assert.equal(currentCard(p), current);
+  assert.deepEqual(cardsInPracticeDay(p), [lesson, current, recall]);
+  finishCard(p, morning);
+  finishCard(p, morning);
+  assert.deepEqual(cardsInPracticeDay(p), [current, recall]);
 });
 
 function wrapPractice(j: Journal) {
@@ -1781,6 +1797,64 @@ test('a taught word is never checked right after its lesson: it returns as typed
     j.close();
     box.done();
   }
+});
+
+test('returning to active feedback on a new waking day keeps the card and serves yesterday’s word when due', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T16:00:00Z') });
+  const box = sandbox();
+  const j = openJournal(box.path, lessonTutor());
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ type: 'timeZone', timeZone: 'America/New_York', id: randomUUID() });
+  const lesson = await startWithLesson(j);
+  await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
+  await settle(j);
+  for (let i = 0; i < 2; i++) {
+    await answerAndNext(j);
+    await settle(j);
+  }
+  assert.equal(j.get().practice.card?.purpose, 'settle');
+  await answerAndNext(j, '透透气');
+  await settle(j);
+
+  const later = j.priority(new Date('2026-12-30T16:00:00Z')).find(row => row.target.form === '透透气');
+  assert.ok(later?.life);
+  const current = j.get().practice.card!;
+  const answered = await j.act({ type: 'answer', cardId: current.id, answer: '也', id: randomUUID() });
+  t.mock.timers.setTime(Date.parse(later.life.due + 'T16:00:00Z'));
+  assert.equal(j.priority().find(row => row.target.form === '透透气')?.stage, 'scheduled');
+  const resumed = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  assert.equal(resumed.practice.card?.id, current.id);
+  assert.deepEqual(resumed.practice.result, answered.practice.result);
+  await j.act({ type: 'next', cardId: current.id, id: randomUUID() });
+  await settle(j);
+  for (let i = 0; i < AHEAD && j.get().practice.card?.purpose === 'material'; i++) {
+    await answerAndNext(j);
+    await settle(j);
+  }
+  assert.equal(j.get().practice.card?.purpose, 'settle', 'the previous lesson and first recall no longer block its scheduled recall');
+});
+
+test('yesterday’s exhausted search expires even when a prepared starter still awaits its answer', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T06:00:00Z') });
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ type: 'timeZone', timeZone: 'America/New_York', id: randomUUID() });
+  await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
+  await finishFixtureCard(j, box.path);
+  await finishFixtureCard(j, box.path);
+  const lastStarter = j.get().practice.card!;
+  assert.equal(j.get().practice.session?.stopped, 'exhausted');
+  await j.act({ type: 'addWord', text: '透透气', id: randomUUID() });
+  await settle(j);
+
+  t.mock.timers.setTime(Date.parse('2026-12-10T09:00:00Z'));
+  const returned = j.get().practice;
+  assert.equal(returned.card?.id, lastStarter.id);
+  assert.equal(returned.session?.stopped, null);
+  await finishFixtureCard(j, box.path);
+  assert.equal(j.get().practice.card?.kind, 'lesson');
+  assert.equal(j.get().practice.card?.prompt, '透透气');
 });
 
 test('wrapping up waits for a taught word’s recall and ends after it; the next sitting serves the rest', async () => {

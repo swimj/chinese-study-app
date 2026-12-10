@@ -76,8 +76,9 @@ import {
 import { choiceForms, contrastsFrom, writtenForm, type Contrasts } from './contrast.ts';
 import { rank, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
 import {
-  AHEAD, DAILY_TARGET_SECONDS, finishCard, freshAllowed, MAX_FAILURES, MISSED_REVIEW_SECONDS, MORE_MISSED_SECONDS, needsCard, newSession, noteFailure, RECALL_GAP, resume, stale,
-  cardSeconds, currentCard, dueAllowed, finishesSession, formsFor, openWork, pendingWork, closesWork, scheduleReserved, settleWrap, wrappingUp,
+  AHEAD, DAILY_TARGET_SECONDS, MAX_FAILURES, MISSED_REVIEW_SECONDS, MORE_MISSED_SECONDS, RECALL_GAP,
+  cardSeconds, cardsInPracticeDay, closesWork, currentCard, dueAllowed, finishCard, finishesSession, formsFor, freshAllowed,
+  needsCard, newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduleReserved, settleWrap, stale, wrappingUp,
   type CardKind, type Purpose, type TutorPurpose, type Session, type Stage,
 } from './session.ts';
 
@@ -754,7 +755,7 @@ const matchesForms = (card: QueuedCard, forms: ReadonlySet<string>) => expressio
 const cardForms = (card: QueuedCard) => card.kind === 'reminder' ? [card.reminder.form]
   : [...(card.targets ?? []), ...(card.kind === 'lesson' ? card.correction?.relatedForms ?? [] : []), ...(card.followUp?.targets ?? []), ...(card.retry?.targets ?? [])];
 function formsInDeck(s: State) {
-  return new Set([...s.pending, ...s.practice.cards].flatMap(c => [...cardForms(c).map(normalized), ...expressionForms(c)]));
+  return new Set([...s.pending, ...cardsInPracticeDay(s.practice)].flatMap(c => [...cardForms(c).map(normalized), ...expressionForms(c)]));
 }
 function blockedByCorrection(card: QueuedCard, progress: CorrectionPractice): boolean {
   if (!progress.heldForms.size && !card.correction) return false;
@@ -776,7 +777,7 @@ function blockedByCorrection(card: QueuedCard, progress: CorrectionPractice): bo
  */
 function prioritySources(s: State, ranked: Ranked[], corrections: CorrectionPractice, allowed = 1, due = Infinity): PracticeSource[] {
   // An ordinary queued exercise cannot reserve a correction that still needs its introduction.
-  const inPlay = new Set([...s.pending, ...s.practice.cards].filter(c => !blockedByCorrection(c, corrections)).flatMap(cardForms));
+  const inPlay = new Set([...s.pending, ...cardsInPracticeDay(s.practice)].filter(c => !blockedByCorrection(c, corrections)).flatMap(cardForms));
   let fresh = 0;
   let scheduled = 0;
   const first = (r: Ranked) => Number(r.stage === 'first');
@@ -1004,8 +1005,9 @@ function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false
   const ranked = inputs.priority();
   const progress = inputs.corrections();
   const empties = p.session?.empties ?? 0;
+  const dayCards = cardsInPracticeDay(p);
   if (empties < MAX_EMPTIES) {
-    const prioritized = prioritySources(s, ranked, progress, freshAllowed(p), dueAllowed(p.cards)).filter(x => !skipped.has(x.source));
+    const prioritized = prioritySources(s, ranked, progress, freshAllowed(p), dueAllowed(dayCards)).filter(x => !skipped.has(x.source));
     // A lesson is slower to prepare. Another priority target can open the session first.
     if (prioritized.length) return opening ? prioritized.find(x => x.purpose !== 'teach') ?? prioritized[0] : prioritized[0];
   }
@@ -1013,7 +1015,7 @@ function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false
   const zone = learnerZone(s.settings);
   const cooling = inputs.coolingReadForms(now, zone);
   const reserved = new Set([...formsInDeck(s), ...inputs.skippedForms(), ...ranked.map(r => normalized(r.target.form)), ...[...progress.heldForms].map(normalized)]);
-  if (p.mode === 'Daily mix' && p.cards.filter(c => c.kind === 'read').length < READ_CHECKS_PER_SESSION) {
+  if (p.mode === 'Daily mix' && dayCards.filter(c => c.kind === 'read').length < READ_CHECKS_PER_SESSION) {
     const check = inputs.readChecks(s, now, zone, cooling).find(c => !reserved.has(normalized(c.form)));
     if (check) return { purpose: 'read', source: check.form, readCheck: check };
   }
@@ -1060,7 +1062,7 @@ const taughtSentences = (beats: Beat[]) =>
 function recentPracticePrompts(s: State): string[] {
   return [...new Set([
     ...s.attempts.filter(a => a.card.kind !== 'reminder' && a.card.kind !== 'read').slice(-24).map(a => a.card.prompt),
-    ...s.practice.cards.filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [c.prompt, ...[c.followUp, c.retry, c.correctionRecall].flatMap(next => next ? [next.prompt] : [])]),
+    ...cardsInPracticeDay(s.practice).filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [c.prompt, ...[c.followUp, c.retry, c.correctionRecall].flatMap(next => next ? [next.prompt] : [])]),
     ...(s.practice.wordLapses ?? []).flatMap(lapse => lapse.variants.map(cue => cue.prompt)),
     ...s.pending.map(c => c.prompt),
   ])];
@@ -1177,7 +1179,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   // can draw a scene from it, but cannot turn that word into a recall answer.
   if (pick.purpose === 'material' && card.kind === 'recall') {
     const answer = card.answer.trim();
-    if (s.practice.cards.some(c => c.reminder?.form === answer || c.readCheck?.form === answer) ||
+    if (cardsInPracticeDay(s.practice).some(c => c.reminder?.form === answer || c.readCheck?.form === answer) ||
         ((s.saved.some(item => item.kind === 'Word' && item.title === answer) ||
           inputs.lookupOutcomes().some(({ decision }) => decision.form === answer)) && !inputs.admitted().has(answer))) return null;
   }
@@ -1193,14 +1195,14 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
 type Generated = QueuedCard | null | { failed: unknown };
 function duplicateCard(s: State, card: QueuedCard) {
   if (card.kind === 'read') return formsInDeck(s).has(normalized(card.readCheck.form));
-  if (card.kind === 'reminder') return s.practice.cards.some(c => cardForms(c).includes(card.reminder.form));
+  if (card.kind === 'reminder') return cardsInPracticeDay(s.practice).some(c => cardForms(c).includes(card.reminder.form));
   // Ordinary generation can finish after a word variant. Reserve its Mandarin
   // sentence too, even if the two calls supplied different English frames.
   const prompts = card.followUp ? [card.prompt, card.followUp.prompt] : [card.prompt];
   if (s.practice.wordLapses?.some(l => l.variants.some(cue => repeatsRecall(l.form, cue.prompt, prompts)))) return true;
   // Even untargeted material can produce a new cue for an expression already reinforced here.
   const forms = new Set(expressionForms(card));
-  if (forms.size && s.practice.cards.some(c =>
+  if (forms.size && cardsInPracticeDay(s.practice).some(c =>
     (c.kind === 'lesson' && card.stage !== 'first' && matchesForms(c, forms)) ||
     [c.retry, c.followUp].some(closer => closer && matchesForms(closer, forms)))) return true;
   return recentPracticePrompts(s).some(prompt => prompt === card.prompt || prompt === card.followUp?.prompt);
@@ -1228,7 +1230,7 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
   } else if (!outcome || retiredCard(outcome, inputs) || duplicateCard(s, outcome) ||
       matchesForms(outcome, inputs.skippedForms()) || blockedByCorrection(outcome, inputs.corrections()) ||
       // A target already in play may return for the first recall after teaching.
-      outcome.targets?.some(form => p.cards.some(c => outcome.kind === 'lesson' && outcome.correction
+      outcome.targets?.some(form => cardsInPracticeDay(p).some(c => outcome.kind === 'lesson' && outcome.correction
         ? c.kind === 'lesson' && c.correction?.form === outcome.correction.form
         : outcome.stage === 'first'
         ? c.kind === 'recall' && c.purpose === 'settle' && c.targets?.includes(form)
@@ -3205,7 +3207,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const snapshot = read();
     const inputs = practiceInputs();
     const shown = currentCard(snapshot.s.practice)?.id;
-    if (discardRetiredPractice(snapshot.s, inputs)) {
+    const newDay = rollPracticeDay(snapshot.s.practice, new Date(), learnerZone(snapshot.s.settings));
+    if (discardRetiredPractice(snapshot.s, inputs) || newDay) {
       presentPracticeCard(snapshot.s, shown, inputs);
       write(snapshot.s, snapshot.revision);
       snapshot.revision++;
@@ -3651,6 +3654,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         continue;
       }
       if (!needsCard(s.practice)) return;
+      const day = practiceDay(new Date(), learnerZone(s.settings));
       await background('Prepare practice card', practiceSlot(session, s.practice.cards.length), async () => {
         const queued = nextQueued(s, inputs);
         const pick = queued ? undefined : nextSource(s, inputs, new Date());
@@ -3672,6 +3676,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
             const closingLesson = pick?.purpose === 'settle' && pick.stage === 'first' &&
               openWork(latest.practice).some(work => !work.reservation && work.form === pick.target?.form);
             if (latest.practice.session?.id === session.id && latest.practice.mode === s.practice.mode && needsCard(latest.practice) &&
+                practiceDay(new Date(), learnerZone(latest.settings)) === day &&
                 !retiredSource(pick, currentInputs.retiredForms()) &&
                 (!wrappingUp(latest.practice) || closingLesson || !pick)) {
               const prior = latest.practice.cards.length;

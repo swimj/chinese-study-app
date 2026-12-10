@@ -57,6 +57,8 @@ export type Session = {
   /** A visible retry can finish even if late feedback retires its reservation during wrap-up. */
   releasedCardId?: string;
   lastAt: string;
+  /** Completed cards before this index belong to an earlier waking day. */
+  dayStartIndex?: number;
   ended?: boolean;
   /** Set when no more cards can be prepared: the model failed, or nothing is left to ask about. */
   stopped?: 'failed' | 'exhausted';
@@ -264,6 +266,28 @@ export function freshAllowed<C extends CardLike>(p: PracticeLike<C>): number {
 export function dueAllowed<C extends CardLike>(cards: C[]): number {
   const scheduled = cards.filter((c) => c.purpose === 'settle' && !c.followUpTo && c.stage !== 'first').length;
   return Math.max(0, 1 + Math.floor(cards.length / 2) - scheduled);
+}
+
+/** Keep unfinished work in play when selecting today's targets, even if it opened yesterday. */
+export function cardsInPracticeDay<C extends CardLike>(p: PracticeLike<C>): C[] {
+  const start = p.session?.dayStartIndex;
+  if (!start) return p.cards;
+  const outstanding = new Set(openWork(p).map(work => work.opener));
+  return p.cards.filter((card, index) => index >= start || outstanding.has(card));
+}
+
+/** A learner returning to an active deck can finish the card on screen and get today's due work. */
+export function rollPracticeDay<C extends CardLike>(p: PracticeLike<C>, now: Date, zone: string): boolean {
+  const s = p.session;
+  if (!s || p.mode !== 'Daily mix' || s.ended || (s.stopped === 'exhausted' && p.index >= p.cards.length) ||
+      practiceDay(s.lastAt, zone) === practiceDay(now, zone)) return false;
+  s.dayStartIndex = p.index;
+  s.lastAt = now.toISOString();
+  s.skipped = [];
+  s.uses = {};
+  s.empties = 0;
+  if (s.stopped === 'exhausted') delete s.stopped;
+  return true;
 }
 
 /** A finished day's end screen gives way to a new mix on the next waking day. */
