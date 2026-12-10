@@ -187,8 +187,8 @@ fixtureTest.describe('daily practice target', () => {
     await expect(button('修复')).toBeEnabled();
     await page.screenshot({ path: info.outputPath('before-target.png') });
 
-    await button('修复').click();
-    await practice.getByRole('button', { name: /Continue/ }).click();
+    await button('修复').press('Enter');
+    await practice.getByRole('button', { name: /Continue/ }).press('Enter');
     await expect(button('Step out for some air.')).toBeVisible();
     await expect(meter).toHaveAttribute('aria-valuetext', 'Daily target met');
     expect(await meter.evaluate(el => el.position)).toBe(1);
