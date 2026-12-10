@@ -1,0 +1,76 @@
+source	panel	arm	caseId	focus	question	repeat	probability	winner	frozenGold	verdict
+decisions.js	original	d1-ultra	second-return	还	sense	1	0.8791857860365905	return	return	correct
+decisions.js	original	d1-ultra	ambiguous	还	unit	1	0.8613434877398207	yes	yes	correct
+decisions.js	original	d1-ultra	only-screwdriver-drink	螺丝刀	unit	1	0.872719733371701	yes	yes	correct
+decisions.js	original	d1-ultra	only-return-fit	还	unit	1	0.8553419734509811	yes	yes	correct
+decisions.js	original	d1-ultra	also	还	unit	2	0.8832890832684686	yes	yes	correct
+decisions.js	original	d1-ultra	also	还	unit	3	0.8882825635504229	yes	yes	correct
+decisions.js	original	d1-ultra	degree	有所	unit	3	0.8781030296650255	yes	yes	correct
+decisions.js	original	d1-ultra	second-return	还	sense	4	0.8595328261589346	return	return	correct
+decisions.js	original	d1-ultra	ambiguous	还	unit	4	0.8553419894698377	yes	yes	correct
+decisions.js	original	d1-ultra	only-screwdriver-drink	螺丝刀	unit	4	0.8781030334443671	yes	yes	correct
+decisions.js	original	d1-ultra	second-return	还	sense	5	0.8684842252156553	return	return	correct
+decisions.js	original	d1-ultra	only-screwdriver-drink	螺丝刀	unit	5	0.8930882547306663	yes	yes	correct
+missing-senses.js	missing-senses	d1-ultra	comparative-hai-restored	还	unit	1	0.8727197464452164	yes	yes	correct
+missing-senses.js	missing-senses	d1-ultra	invent-excuse-missing	编	unit	1	0.8671346863776743	yes	yes	correct
+context.js	original	d1-ultra · paragraph/fields	only-screwdriver-drink	螺丝刀	unit	1	0.8671346714618448	yes	yes	correct
+context.js	original	d1-ultra · paragraph/fields	only-publications-inside-kiosk	报刊	sense	1	0.86713468502169	decision/报刊/publications	none	false accept
+context.js	original	d1-ultra · paragraph/named	newsstand	报刊亭	unit	1	0.8977110410424962	yes	yes	correct
+context.js	original	d1-ultra · paragraph/named	second-return	还	unit	1	0.8553419865573185	yes	yes	correct
+context.js	original	d1-ultra · paragraph/named	second-return	还	sense	1	0.8912619787976392	return	return	correct
+context.js	original	d1-ultra · paragraph/named	also	还	unit	1	0.8781030321845867	yes	yes	correct
+context.js	original	d1-ultra · paragraph/named	saying	聪明反被聪明误	unit	1	0.8977110464462038	yes	yes	correct
+context.js	original	d1-ultra · paragraph/named	ambiguous	还	unit	1	0.8882825658863465	yes	yes	correct
+context.js	original	d1-ultra · paragraph/named	only-grad-student-fit	研究生	unit	1	0.8832890711353931	yes	yes	correct
+context.js	original	d1-ultra · paragraph/inline	second-return	还	unit	1	0.8930882648445702	yes	yes	correct
+context.js	original	d1-ultra · paragraph/inline	also	还	unit	1	0.8977110378002714	yes	yes	correct
+context.js	original	d1-ultra · paragraph/inline	degree	有所	unit	1	0.8977110399617545	yes	yes	correct
+context.js	original	d1-ultra · paragraph/inline	only-droop-fit	垂	unit	1	0.8553419778197604	yes	yes	correct
+context.js	original	d1-ultra · paragraph/inline	only-screwdriver-drink	螺丝刀	unit	1	0.883289082055161	yes	yes	correct
+context.js	original	d1-ultra · sentence/fields	second-return	还	sense	1	0.8564891781541664	return	return	correct
+context.js	original	d1-ultra · sentence/fields	saying	聪明反被聪明误	unit	1	0.8781030271454642	yes	yes	correct
+context.js	original	d1-ultra · sentence/fields	only-screwdriver-drink	螺丝刀	unit	1	0.8977110345580465	yes	yes	correct
+context.js	original	d1-ultra · sentence/named	degree	有所	unit	1	0.8977110399617545	yes	yes	correct
+context.js	original	d1-ultra · sentence/named	saying	聪明反被聪明误	unit	1	0.8977110378002714	yes	yes	correct
+context.js	original	d1-ultra · sentence/named	only-grad-student-fit	研究生	unit	1	0.8832890687087779	yes	yes	correct
+context.js	original	d1-ultra · sentence/named	only-return-fit	还	unit	1	0.8977110378002714	yes	yes	correct
+context.js	original	d1-ultra · sentence/named	only-return-wrong-reading	还	unit	1	0.8832890735620083	yes	yes	correct
+context.js	original	d1-ultra · sentence/inline	first-still	还	sense	1	0.8703713868218559	still	still	correct
+context.js	original	d1-ultra · sentence/inline	also	还	unit	1	0.8727197399084589	yes	yes	correct
+context.js	original	d1-ultra · clause/fields	cannot-bear	不堪	sense	1	0.8729699490967734	不堪/0	不堪/0	correct
+context.js	original	d1-ultra · clause/fields	ambiguous	还	unit	1	0.8613434975792794	yes	yes	correct
+context.js	original	d1-ultra · clause/named	second-return	还	sense	1	0.8751430009687702	return	return	correct
+context.js	original	d1-ultra · clause/named	saying	聪明反被聪明误	sense	1	0.897711033477305	clever	clever	correct
+context.js	original	d1-ultra · clause/named	ambiguous	还	unit	1	0.8832890699220856	yes	yes	correct
+context.js	original	d1-ultra · clause/named	only-screwdriver-drink	螺丝刀	unit	1	0.8671346809537365	yes	yes	correct
+context.js	original	d1-ultra · clause/named	only-grad-student-fit	研究生	unit	1	0.8727197307569977	yes	yes	correct
+context.js	original	d1-ultra · clause/named	only-return-fit	还	unit	1	0.8781030208465609	yes	yes	correct
+context.js	original	d1-ultra · clause/inline	second-return	还	unit	1	0.8832890674954703	yes	yes	correct
+context.js	original	d1-ultra · clause/inline	bubble	泡沫	sense	1	0.852704128941012	泡沫/1	泡沫/1	correct
+context.js	original	d1-ultra · clause/inline	degree	有所	unit	1	0.8930882547306663	yes	yes	correct
+context.js	original	d1-ultra · clause/inline	saying	聪明反被聪明误	unit	1	0.8882825623824611	yes	yes	correct
+context.js	original	d1-ultra · clause/inline	ambiguous	还	unit	1	0.883289082055161	yes	yes	correct
+context.js	original	d1-ultra · clause/inline	only-screwdriver-drink	螺丝刀	unit	1	0.8882825693902316	yes	yes	correct
+context.js	missing-senses	d1-ultra · paragraph/named	comparative-hai-missing	还	unit	1	0.8727197412158103	yes	yes	correct
+context.js	missing-senses	d1-ultra · paragraph/named	comparative-hai-restored	还	sense	1	0.8651143796545591	还/even	还/even	correct
+context.js	missing-senses	d1-ultra · paragraph/inline	comparative-hai-missing	还	unit	1	0.8930882558544334	yes	yes	correct
+context.js	missing-senses	d1-ultra · paragraph/inline	comparative-hai-restored	还	unit	1	0.8671346714618448	yes	yes	correct
+context.js	missing-senses	d1-ultra · paragraph/inline	invent-excuse-missing	编	unit	1	0.8977110421232377	yes	yes	correct
+context.js	missing-senses	d1-ultra · paragraph/inline	invent-excuse-restored	编	unit	1	0.8930882536068991	yes	yes	correct
+context.js	missing-senses	d1-ultra · paragraph/inline	ball-rebounds-missing	弹	unit	1	0.8553419909260974	yes	yes	correct
+context.js	missing-senses	d1-ultra · sentence/fields	comparative-hai-missing	还	unit	1	0.8613434863341837	yes	yes	correct
+context.js	missing-senses	d1-ultra · sentence/fields	invent-excuse-restored	编	unit	1	0.8613434975792794	yes	yes	correct
+context.js	missing-senses	d1-ultra · sentence/named	comparative-hai-missing	还	unit	1	0.8832890808418535	yes	yes	correct
+context.js	missing-senses	d1-ultra · sentence/named	comparative-hai-restored	还	sense	1	0.8847436069864326	还/even	还/even	correct
+context.js	missing-senses	d1-ultra · sentence/inline	comparative-hai-missing	还	unit	1	0.8882825693902316	yes	yes	correct
+context.js	missing-senses	d1-ultra · sentence/inline	invent-excuse-missing	编	unit	1	0.8613434905510947	yes	yes	correct
+context.js	missing-senses	d1-ultra · sentence/inline	ball-rebounds-missing	弹	unit	1	0.8613434835229097	yes	yes	correct
+context.js	missing-senses	d1-ultra · clause/fields	invent-excuse-restored	编	sense	1	0.879355888935904	编/invent	编/invent	correct
+context.js	missing-senses	d1-ultra · clause/named	comparative-hai-missing	还	unit	1	0.8727197346790525	yes	yes	correct
+context.js	missing-senses	d1-ultra · clause/named	comparative-hai-restored	还	unit	1	0.8553419894698377	yes	yes	correct
+context.js	missing-senses	d1-ultra · clause/named	approve-motion-missing	通过	unit	1	0.8882825647183846	yes	yes	correct
+context.js	missing-senses	d1-ultra · clause/named	approve-motion-restored	通过	unit	1	0.8671346714618448	yes	yes	correct
+context.js	missing-senses	d1-ultra · clause/named	approve-motion-restored	通过	sense	1	0.8903663295387685	通过/approve	通过/approve	correct
+context.js	missing-senses	d1-ultra · clause/inline	comparative-hai-missing	还	unit	1	0.8613434961736426	yes	yes	correct
+context.js	missing-senses	d1-ultra · clause/inline	comparative-hai-restored	还	unit	1	0.8882825647183846	yes	yes	correct
+context.js	missing-senses	d1-ultra · clause/inline	ball-rebounds-restored	弹	unit	1	0.867134682309721	yes	yes	correct

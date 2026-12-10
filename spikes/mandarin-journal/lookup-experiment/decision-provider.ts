@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { meterUsage } from '../activity-pricing.ts';
 import { LookupModelError, runReaderModel, type OpenRouterArm, type Trace } from '../reader-model.ts';
 
 export const decisionArms = {
@@ -10,12 +11,20 @@ export const decisionArms = {
   'mercury-decide': { model: 'inception/mercury-decide' },
   'pplx-decider-v1.3-free': { model: 'perplexity/pplx-decider-v1.3:free' },
   'pplx-decider-v1.2': { model: 'perplexity/pplx-decider-v1.2' },
+  'luna-decisions': { model: 'gpt-6-luna' },
   'luna-low': { model: 'openai/gpt-6-luna', effort: 'low' },
   'sol-low': { model: 'openai/gpt-6.2-sol', effort: 'low' },
   'flash-lite-minimal': { model: 'google/gemini-3.5-flash-lite', effort: 'minimal' },
 } as const;
 
 export type DecisionArm = keyof typeof decisionArms;
+export const comparisonArms = ['d1-ultra', 'luna-decisions'] as const satisfies readonly DecisionArm[];
+export function isComparisonArm(arm: string): arm is typeof comparisonArms[number] {
+  return comparisonArms.some(name => name === arm);
+}
+export function decisionKeyName(arm: DecisionArm) {
+  return arm === 'luna-decisions' ? 'OPENAI_API_KEY' : 'OPENROUTER_API_KEY';
+}
 export type DecisionOption = { id: string; label: string };
 export type DecisionState = (
   { before: string; focus: string; after: string } | { passage: string; word?: string }
@@ -40,22 +49,52 @@ const choiceAnswer = z.object({
   confidence: probability.optional(),
 });
 const nativeEnvelope = z.object({ answers: z.object({ selection: z.union([binaryAnswer, choiceAnswer]) }) });
+const openAIEnvelope = z.object({ answers: z.tuple([z.discriminatedUnion('type', [
+  z.object({ type: z.literal('predicate'), name: z.literal('selection'), probability }),
+  z.object({ type: z.literal('choice'), name: z.literal('selection'), choice: z.string(), confidence: probability,
+    probabilities: z.array(z.object({ value: z.string(), probability })) }),
+  z.object({ type: z.literal('refusal'), name: z.literal('selection') }),
+])]) });
 const metadata = z.object({
   model: z.string().optional(), provider: z.string().optional(), usage: z.object({
     cost: z.number().nonnegative().optional(), prompt_tokens: z.number().int().nonnegative().optional(),
     input_tokens: z.number().int().nonnegative().optional(), completion_tokens: z.number().int().nonnegative().optional(),
-    output_tokens: z.number().int().nonnegative().optional(),
+    output_tokens: z.number().int().nonnegative().optional(), input_tokens_details: z.unknown().optional(),
   }).optional(),
 });
 
 function result(trace: Trace, answer: Answer, error: string | null): DecisionResult {
   const details = metadata.safeParse(trace.raw).data;
   const usage = details?.usage;
+  // Decisions charges standard Luna input/cache rates and no output tokens.
+  // https://developers.openai.com/api/docs/guides/decisions#pricing-and-availability
+  const costUsd = trace.provider === 'openai'
+    ? meterUsage('openai', trace.model, { ...usage, output_tokens: 0 }).cost
+    : usage?.cost ?? null;
   return {
     ...trace, ...answer, error, servedModel: details?.model ?? null, upstreamProvider: details?.provider ?? null,
-    costUsd: usage?.cost ?? null, inputTokens: usage?.input_tokens ?? usage?.prompt_tokens ?? null,
+    costUsd, inputTokens: usage?.input_tokens ?? usage?.prompt_tokens ?? null,
     outputTokens: usage?.output_tokens ?? usage?.completion_tokens ?? null,
   };
+}
+
+function binaryResult(yes: number, providerConfidence: number | null): Answer {
+  const probabilities = { yes, no: 1 - yes };
+  // A tie defers displaying a sense or treating the focus as a standalone unit.
+  const selectedId = yes > 0.5 ? 'yes' : 'no';
+  return { selectedId, probabilities, confidence: probabilities[selectedId], providerConfidence };
+}
+
+function choiceResult(ids: string[], selectedId: string, scores: Record<string, number>, providerConfidence: number | null): Answer {
+  if (!ids.includes(selectedId)) throw new Error('Unexpected native choice');
+  if (Object.keys(scores).length !== ids.length || !ids.every(id => Object.hasOwn(scores, id))) {
+    throw new Error('Incomplete native probability distribution');
+  }
+  if (Math.abs(Object.values(scores).reduce((sum, p) => sum + p, 0) - 1) > 0.002 ||
+      scores[selectedId] < Math.max(...Object.values(scores))) {
+    throw new Error('Inconsistent native probability distribution');
+  }
+  return { selectedId, probabilities: scores, confidence: scores[selectedId], providerConfidence };
 }
 
 function readNativeAnswer(raw: unknown, ids: string[], binary: boolean): Answer {
@@ -63,23 +102,22 @@ function readNativeAnswer(raw: unknown, ids: string[], binary: boolean): Answer 
   if (!parsed.success) throw new Error('Invalid native decision response');
   const answer = parsed.data.answers.selection;
   const providerConfidence = answer.confidence ?? null;
-  if (binary && answer.type === 'noul') {
-    const probabilities = { yes: answer.noul, no: 1 - answer.noul };
-    // A tie defers displaying a sense or treating the focus as a standalone unit.
-    const selectedId = answer.noul > 0.5 ? 'yes' : 'no';
-    return { selectedId, probabilities, confidence: probabilities[selectedId], providerConfidence };
-  }
-  if (binary || answer.type !== 'choice' || !ids.includes(answer.choice)) throw new Error('Unexpected native choice');
-  const scores = answer.probabilities;
-  if (!scores) throw new Error('Missing native option probabilities');
-  if (Object.keys(scores).length !== ids.length || !ids.every(id => Object.hasOwn(scores, id))) {
-    throw new Error('Incomplete native probability distribution');
-  }
-  if (Math.abs(Object.values(scores).reduce((sum, p) => sum + p, 0) - 1) > 0.002 ||
-      scores[answer.choice] < Math.max(...Object.values(scores))) {
-    throw new Error('Inconsistent native probability distribution');
-  }
-  return { selectedId: answer.choice, probabilities: scores, confidence: scores[answer.choice], providerConfidence };
+  if (binary && answer.type === 'noul') return binaryResult(answer.noul, providerConfidence);
+  if (binary || answer.type !== 'choice') throw new Error('Unexpected native choice');
+  if (!answer.probabilities) throw new Error('Missing native option probabilities');
+  return choiceResult(ids, answer.choice, answer.probabilities, providerConfidence);
+}
+
+function readOpenAIAnswer(raw: unknown, ids: string[], binary: boolean): Answer {
+  const parsed = openAIEnvelope.safeParse(raw);
+  if (!parsed.success) throw new Error('Invalid OpenAI decision response');
+  const [answer] = parsed.data.answers;
+  if (answer.type === 'refusal') throw new Error('OpenAI declined the decision');
+  if (binary && answer.type === 'predicate') return binaryResult(answer.probability, null);
+  if (binary || answer.type !== 'choice') throw new Error('Unexpected OpenAI answer type');
+  if (answer.probabilities.length !== ids.length) throw new Error('Incomplete native probability distribution');
+  const scores = Object.fromEntries(answer.probabilities.map(({ value, probability }) => [value, probability]));
+  return choiceResult(ids, answer.choice, scores, answer.confidence);
 }
 
 async function runChat(arm: OpenRouterArm, question: string, criteria: Record<string, string>, state: DecisionState) {
@@ -115,30 +153,43 @@ function decisionCriteria(question: string, options: readonly DecisionOption[], 
   return criteria;
 }
 
-export function runDecision(arm: DecisionArm, question: string, options: readonly DecisionOption[], state: DecisionState) {
+export function runDecision(arm: DecisionArm, question: string, options: readonly DecisionOption[], state: DecisionState, timeoutMs = 30_000) {
   const target = decisionArms[arm];
   if ('effort' in target) return runChat(target, question, decisionCriteria(question, options, state), state);
-  return runNativeDecision(target.model, question, options, state, 30_000);
+  return runNativeDecision(target.model, question, options, state, timeoutMs, arm === 'luna-decisions' ? 'openai' : 'openrouter');
+}
+
+function openAIRequest(model: string, question: string, criteria: Record<string, string>, state: DecisionState, binary: boolean) {
+  // Preserve the same evidence and option labels in the provider's native format.
+  const selection = binary
+    ? { type: 'predicate', name: 'selection', instructions: `${question}\nTrue: ${criteria.yes}\nFalse: ${criteria.no}` }
+    : { type: 'choice', name: 'selection', instructions: question,
+        choices: Object.entries(criteria).map(([value, description]) => ({ value, description })) };
+  return { model, input: [{ role: 'user', content: [{ type: 'input_json', data: state }] }], questions: [selection] };
 }
 
 export async function runNativeDecision(
   model: string, question: string, options: readonly DecisionOption[], state: DecisionState, timeoutMs: number,
+  provider: Trace['provider'] = 'openrouter',
 ): Promise<DecisionResult> {
   const criteria = decisionCriteria(question, options, state);
   const ids = Object.keys(criteria);
   const binary = ids.length === 2 && ids.includes('yes') && ids.includes('no');
   const selection = binary ? { type: 'noul', instructions: question, criteria: { true: criteria.yes, false: criteria.no } }
     : { type: 'choice', instructions: question, criteria };
-  const request = { model, state, questions: { selection } };
+  const openAI = provider === 'openai';
+  const request = openAI ? openAIRequest(model, question, criteria, state, binary) : { model, state, questions: { selection } };
   const started = performance.now();
   let raw: unknown = null;
-  const trace = (): Trace => ({ model, provider: 'openrouter', request, raw,
+  const trace = (): Trace => ({ model, provider, request, raw,
     elapsedMs: Math.round(performance.now() - started) });
-  const key = process.env.OPENROUTER_API_KEY;
-  if (!key) return result(trace(), noAnswer, 'Missing OPENROUTER_API_KEY');
+  const keyName = openAI ? 'OPENAI_API_KEY' : 'OPENROUTER_API_KEY';
+  const key = process.env[keyName];
+  if (!key) return result(trace(), noAnswer, 'Missing ' + keyName);
   const signal = AbortSignal.timeout(timeoutMs);
   try {
-    const response = await fetch('https://openrouter.ai/api/alpha/decisions', {
+    const url = openAI ? 'https://api.openai.com/v1/decisions' : 'https://openrouter.ai/api/alpha/decisions';
+    const response = await fetch(url, {
       method: 'POST', headers: { Authorization: 'Bearer ' + key, 'Content-Type': 'application/json' },
       body: JSON.stringify(request), signal,
     });
@@ -150,7 +201,7 @@ export async function runNativeDecision(
     return result(trace(), noAnswer, timedOut ? 'Decision timed out' : 'Decision transport failed');
   }
   try {
-    const answer = readNativeAnswer(raw, ids, binary);
+    const answer = openAI ? readOpenAIAnswer(raw, ids, binary) : readNativeAnswer(raw, ids, binary);
     return result(trace(), answer, null);
   } catch (error) {
     return result(trace(), noAnswer, error instanceof Error ? error.message : 'Invalid decision');

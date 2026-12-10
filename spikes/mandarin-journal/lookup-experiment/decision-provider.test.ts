@@ -8,12 +8,12 @@ const binary = [{ id: 'yes', label: 'Yes' }, { id: 'no', label: 'No' }];
 const question = 'Which label fits this occurrence?';
 const key = 'test-fixture-token';
 
-function fixture(t: TestContext, raw: unknown, status = 200) {
-  const previous = process.env.OPENROUTER_API_KEY;
-  process.env.OPENROUTER_API_KEY = key;
+function fixture(t: TestContext, raw: unknown, status = 200, keyName = 'OPENROUTER_API_KEY') {
+  const previous = process.env[keyName];
+  process.env[keyName] = key;
   t.after(() => {
-    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
-    else process.env.OPENROUTER_API_KEY = previous;
+    if (previous === undefined) delete process.env[keyName];
+    else process.env[keyName] = previous;
   });
   return t.mock.method(globalThis, 'fetch', async () => Response.json(raw, { status }));
 }
@@ -54,6 +54,77 @@ test('native binary returns P(yes) and P(no) and handles ties conservatively', a
     assert.equal(row.confidence, Math.max(yes, 1 - yes));
     assert.equal(row.providerConfidence, null);
     assert.deepEqual(row.probabilities, { yes, no: 1 - yes });
+    http.mock.restore();
+  }
+});
+
+test('OpenAI Decisions sends the labeled choice menu and thresholds its winner probability', async t => {
+  const raw = {
+    model: 'gpt-6-luna',
+    answers: [{ type: 'choice', name: 'selection', choice: 'B', confidence: 0.6,
+      probabilities: [{ value: 'C', probability: 0.04 }, { value: 'A', probability: 0.1 }, { value: 'B', probability: 0.86 }] }],
+    usage: { input_tokens: 100, input_tokens_details: { cached_tokens: 20, cache_write_tokens: 10 }, output_tokens: 3 },
+  };
+  const http = fixture(t, raw, 200, 'OPENAI_API_KEY');
+  const row = await runDecision('luna-decisions', question, choice, state);
+  const [url, init] = http.mock.calls[0].arguments;
+  assert.equal(url, 'https://api.openai.com/v1/decisions');
+  assert.equal(init?.method, 'POST');
+  assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer ' + key);
+  assert.deepEqual(JSON.parse(String(init?.body)), {
+    model: 'gpt-6-luna',
+    input: [{ role: 'user', content: [{ type: 'input_json', data: state }] }],
+    questions: [{ type: 'choice', name: 'selection', instructions: question,
+      choices: choice.map(({ id, label }) => ({ value: id, description: label })) }],
+  });
+  assert.equal(row.error, null);
+  assert.equal(row.provider, 'openai');
+  assert.equal(row.servedModel, raw.model);
+  assert.equal(row.selectedId, 'B');
+  assert.deepEqual(row.probabilities, { A: 0.1, B: 0.86, C: 0.04 });
+  assert.equal(row.confidence, 0.86);
+  assert.equal(row.providerConfidence, 0.6);
+  assert.equal(row.inputTokens, 100);
+  assert.equal(row.outputTokens, 3);
+  assert.equal(row.costUsd, (70 * 0.10 + 20 * 0.01 + 10 * 0.125) / 1_000_000);
+  assert.ok(row.elapsedMs >= 0);
+  assert.deepEqual(row.raw, raw);
+  assert.doesNotMatch(JSON.stringify(row), new RegExp(key));
+});
+
+test('OpenAI predicates keep the binary labels and expose both probabilities including ties', async t => {
+  for (const [yes, expected] of [[0.873, 'yes'], [0.1, 'no'], [0.5, 'no']] as const) {
+    const http = fixture(t, { answers: [{ type: 'predicate', name: 'selection', probability: yes }] }, 200, 'OPENAI_API_KEY');
+    const options = [{ id: 'yes', label: 'Fits as written' }, { id: 'no', label: 'Does not fit as written' }];
+    const row = await runDecision('luna-decisions', question, options, state);
+    assert.deepEqual(row.request.questions, [{ type: 'predicate', name: 'selection',
+      instructions: question + '\nTrue: Fits as written\nFalse: Does not fit as written' }]);
+    assert.equal(row.selectedId, expected);
+    assert.equal(row.confidence, Math.max(yes, 1 - yes));
+    assert.equal(row.providerConfidence, null);
+    assert.deepEqual(row.probabilities, { yes, no: 1 - yes });
+    assert.equal(row.costUsd, null);
+    http.mock.restore();
+  }
+});
+
+test('OpenAI refusals, unexpected answer types, and malformed distributions record failed decisions', async t => {
+  const menu = { type: 'choice', name: 'selection', choice: 'B', confidence: 0.4 };
+  for (const answer of [
+    { type: 'refusal', name: 'selection' },
+    { type: 'predicate', name: 'selection', probability: 0.9 },
+    { ...menu, probabilities: [{ value: 'B', probability: 1 }] },
+    { ...menu, probabilities: [{ value: 'A', probability: 0.1 }, { value: 'B', probability: 0.8 }, { value: 'B', probability: 0.1 }] },
+    { ...menu, probabilities: [{ value: 'A', probability: 0.8 }, { value: 'B', probability: 0.1 }, { value: 'C', probability: 0.1 }] },
+    { ...menu, probabilities: [{ value: 'A', probability: -1 }, { value: 'B', probability: 1 }, { value: 'C', probability: 1 }] },
+  ]) {
+    const http = fixture(t, { answers: [answer], usage: { input_tokens: 50, output_tokens: 0 } }, 200, 'OPENAI_API_KEY');
+    const row = await runDecision('luna-decisions', question, choice, state);
+    assert.ok(row.error);
+    assert.equal(row.selectedId, null);
+    assert.equal(row.probabilities, null);
+    assert.equal(row.confidence, null);
+    assert.equal(row.costUsd, 0.000005);
     http.mock.restore();
   }
 });
@@ -103,8 +174,8 @@ test('malformed or absent native scores are failures with any measured cost', as
 });
 
 test('HTTP failures preserve the private redacted response and expose only safe status text', async t => {
-  for (const arm of ['d1-ultra', 'luna-low'] as const) {
-    const http = fixture(t, { error: { message: 'provider echoed ' + key } }, 429);
+  for (const arm of ['d1-ultra', 'luna-low', 'luna-decisions'] as const) {
+    const http = fixture(t, { error: { message: 'provider echoed ' + key } }, 429, arm === 'luna-decisions' ? 'OPENAI_API_KEY' : 'OPENROUTER_API_KEY');
     const row = await runDecision(arm, question, choice, state);
     assert.equal(row.error, 'HTTP 429');
     assert.deepEqual(row.raw, { error: { message: 'provider echoed [redacted]' } });

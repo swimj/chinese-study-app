@@ -20,6 +20,112 @@ On acceptance, return the stored pronunciation and definition. For a lookup with
 
 Keep the standalone unit question for evaluation. On the four passages in the November 30 missing-sense study, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
 
+## 2026-12-10 · OpenAI Decisions and the 0.85 cutoff
+
+**Keep d1-ultra for reader lookups.** At 0.85 on the 66-case panel, d1 showed 37 correct sense cards and one wrong card. Luna showed 27 correct and two wrong. More importantly for the cutoff, six real reader lookups would have gained a card at 0.85. The later contextual answer and catalog growth agreed with three of those cards and chose a different span and sense for the other three.
+
+### Fresh paired panels
+
+Each provider received the same 66 occurrences once per question, with the live sentence window, inline focus, instructions, labels, and 1,200 ms deadline. Both questions ran for every occurrence. Only sense currently routes a live reader lookup. OpenRouter served `liquid/d1-ultra-20261015`. Direct OpenAI served `gpt-6-luna` via `POST /v1/decisions`, using a predicate for yes/no and a choice for menus. Each call contained one question. The earlier OpenRouter `luna-low` chat arm supplies no probabilities for this comparison. [OpenAI Decisions guide](https://developers.openai.com/api/docs/guides/decisions) · [Create a decision](https://developers.openai.com/api/reference/resources/decisions/methods/create) · [Lookup labels and passages](decision-cases.ts)
+
+A decision is **any** winner whose option probability meets the cutoff, including No or None fits. An **accept** is a positive unit or a displayed sense. Raw accuracy scores the winner against the frozen gold over all attempts. Correct/decided scores only winners that clear the cutoff. Low counts below-cutoff winners. Errors are separate, so decided + low + errors equals the panel size. Median and nearest-rank p90 include all attempts. Every fresh call returned usage. USD/call is the reported OpenRouter charge or the standard OpenAI Decisions estimate from input usage. OpenAI charges $0.10 per million uncached input tokens and zero for output. [Measured observations](decision-replays/2026-12-10.jsonl) · [Decisions pricing](https://developers.openai.com/api/docs/guides/decisions#pricing-and-availability)
+
+| Model | Question | Cutoff | Raw correct | Correct/decided | Decided/all | False accepts/accepts | Low | Errors | p50 / p90 ms | USD/call |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |
+| d1 | unit | 0.85 | 59/66 | 40/40 | 40/66 | 0/35 | 26 | 0 | 173.5 / 211 | 0.00000570 |
+| d1 | unit | 0.90 | 59/66 | 28/28 | 28/66 | 0/23 | 38 | 0 | 173.5 / 211 | 0.00000570 |
+| d1 | sense | 0.85 | 61/66 | 59/60 | 60/66 | 1/38 | 6 | 0 | 174 / 211 | 0.00000898 |
+| d1 | sense | 0.90 | 61/66 | 55/56 | 56/66 | 1/37 | 10 | 0 | 174 / 211 | 0.00000898 |
+| Luna | unit | 0.85 | 49/66 | 16/18 | 18/66 | 1/10 | 46 | 2 | 159 / 202 | 0.00002567 |
+| Luna | unit | 0.90 | 49/66 | 10/11 | 11/66 | 1/5 | 53 | 2 | 159 / 202 | 0.00002567 |
+| Luna | sense | 0.85 | 54/66 | 41/43 | 43/66 | 2/29 | 23 | 0 | 164.5 / 261 | 0.00003176 |
+| Luna | sense | 0.90 | 54/66 | 37/38 | 38/66 | 1/25 | 28 | 0 | 164.5 / 261 | 0.00003176 |
+
+Luna returned option probabilities in hundredths on this run. D1 returned finer-grained scores. The same numeric cutoff gave different coverage. In the 0.85–<0.90 band, d1 got 12/12 unit winners and 4/4 sense winners right. Luna got 6/7 unit winners and 4/5 sense winners right. The one new Luna sense error was *dǎo*, “fall,” for soup being poured out. The immediately preceding sentence distinguishes the soup from a tree that falls. Both models saw the identical target sentence for those two cases. At 0.90, d1 already showed the “fall” card for the soup, and Luna already showed modal *děi*, “must,” for the degree marker in 跑得再快一点. Luna also accepted 小米 inside 小米粥 as a complete unit at 0.98 and returned refusals on the two unit questions about 倒. These few observations describe the operating points on this deliberately difficult panel.
+
+### December 4 replay and individual accepts
+
+Rescoring the December 4 d1 sentence/inline pass at 0.85 raised unit decisions from 26/66 to 39/66, adding 12 correct accepts and one correct No. Sense decisions rose from 57/66 to 60/66, adding two correct cards and one correct None fits. The one existing wrong sense card persisted. On the paragraph/fields comparison, unit decisions rose from 25/66 to 31/66 and sense decisions from 54/66 to 56/66. The five newly accepted units and one newly shown card all matched gold. The same fixtures appear on both dates. The two runs measure repeatability on those cases. [December 4 observations](decision-replays/2026-12-04.jsonl)
+
+Each number below is a positive winner newly accepted at 0.85. A dash means that run had no positive winner in the band for that fixture. The interval includes exactly 0.85 and excludes exactly 0.90. The replay uses full precision.
+
+| Question | Fixture and focus | Winner | Gold | Dec 4 d1 inline | Dec 4 d1 fields | Dec 10 d1 inline | Dec 10 Luna inline | Verdict |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| sense | bubble · 泡沫 | 泡沫/1 | 泡沫/1 | — | — | — | 0.8700 | correct |
+| sense | first-still · 还 | still | still | 0.8628 | — | — | — | correct |
+| sense | only-grad-student-fit · 研究生 | decision/研究生/student | decision/研究生/student | — | — | — | 0.8500 | correct |
+| sense | only-publications-inside-kiosk · 报刊 | decision/报刊/publications | decision/报刊/publications | — | 0.8833 | — | — | correct |
+| sense | second-return · 还 | return | return | — | — | 0.8862 | — | correct |
+| sense | soup-poured-out · 倒 | 倒/fall | none | — | — | — | 0.8800 | **false accept** |
+| sense | tree-falls · 倒 | 倒/fall | 倒/fall | — | — | — | 0.8800 | correct |
+| sense | wait-a-moment · 片刻 | 片刻/moment | 片刻/moment | 0.8931 | — | — | — | correct |
+| unit | ambiguous · 还 | yes | yes | 0.8977 | — | 0.8671 | — | correct |
+| unit | bare-xing · 行 | yes | yes | — | 0.8883 | — | — | correct |
+| unit | count-again · 数 | yes | yes | — | 0.8883 | — | — | correct |
+| unit | degree · 有所 | yes | yes | 0.8833 | — | 0.8671 | — | correct |
+| unit | degree-after-run · 得 | yes | yes | — | — | 0.8613 | — | correct |
+| unit | drive-at-night · 开夜车 | yes | yes | 0.8727 | — | 0.8833 | — | correct |
+| unit | first-still · 还 | yes | yes | — | — | — | 0.8700 | correct |
+| unit | hang-up-missing · 挂 | yes | yes | 0.8553 | — | 0.8833 | — | correct |
+| unit | hang-up-restored · 挂 | yes | yes | 0.8553 | — | 0.8931 | — | correct |
+| unit | have-visited · 过 | yes | yes | 0.8553 | — | — | — | correct |
+| unit | know-neighbors-missing · 熟 | yes | yes | 0.8727 | — | — | — | correct |
+| unit | missed-appointment · 放鸽子 | yes | yes | 0.8727 | 0.8781 | 0.8977 | — | correct |
+| unit | must-run · 得 | yes | yes | 0.8781 | — | 0.8671 | — | correct |
+| unit | only-foam-fit · 泡沫 | yes | yes | — | — | — | 0.8600 | correct |
+| unit | only-publications-fit · 报刊 | yes | yes | — | — | — | 0.8500 | correct |
+| unit | only-screwdriver-drink · 螺丝刀 | yes | yes | 0.8931 | 0.8613 | 0.8883 | — | correct |
+| unit | same-number · 数 | yes | yes | — | — | 0.8671 | — | correct |
+| unit | soup-poured-out · 倒 | yes | yes | — | — | 0.8613 | — | correct |
+| unit | study-overnight · 开夜车 | yes | yes | 0.8883 | 0.8931 | — | — | correct |
+| unit | take-the-blame · 背黑锅 | yes | yes | 0.8977 | — | 0.8553 | — | correct |
+| unit | talented-pianist · 天才 | yes | yes | — | — | — | 0.8900 | correct |
+| unit | wait-a-moment · 片刻 | yes | yes | — | — | — | 0.8600 | correct |
+
+The older 27-case and eight-case replays retain their original labels. Across five d1 passes, the 27-case replay added nine unit accepts and three sense accepts, all correct. The eight-case replay added two correct unit accepts. Across the nine context presentations of those panels, 49/49 additional unit accepts and 11/12 additional sense accepts matched the labels frozen for that study. The one disagreement was 报刊 in 报刊亭 under paragraph/fields. The December 4 panel credits this component sense. Repeated decisions on the same fixture share its gold. [All 75 earlier band accepts, by panel, presentation and repeat](decision-replays/earlier-band-accepts.tsv)
+
+### What happened to real below-cutoff lookups?
+
+The December 10 private copy combined a verified SQLite startup backup at 01:08 UTC with stable copies of the lookup and catalog sidecars through 01:31 UTC. All seven current-policy cases in the band appeared in the backup. The later sidecar decision fell outside it. Each original lookup counts once, using the outcomes report’s preferred contextual answer and catalog-growth receipt. A disagreement is a **proxy false accept** relative to that later evidence. All 14 current-policy fast accepts lacked a stronger-model comparison. The copy measures the effect of adding this band. [Outcome definitions](../reader-decision-comparison.ts) · [Report and recheck selection](../reader-decision-report.ts)
+
+Under policy 4, 19/34 d1 decisions had winning probability below 0.90. Of those, 7/19 landed in the band. Six of the 18 below-cutoff **positive** winners would newly show a card, raising accepts from 14/34 to 20/34. Three of the six later linked to the same card, two added a new sense, and one linked outside the offered menu. Each of the six came from a distinct occurrence. The seventh band winner was None fits and would still defer. The private journal contains sense decisions only.
+
+| Case | Question / winner | P | Later outcome | Change to span | Accept verdict at 0.85 |
+| --- | --- | ---: | --- | --- | --- |
+| R01 | singleton / Yes | 0.861343 | linked to selected card | same | supported |
+| R02 | singleton / Yes | 0.861343 | linked to selected card | same | supported |
+| R03 | singleton / Yes | 0.867135 | added a new sense | expanded | proxy false accept |
+| R04 | menu / None fits | 0.867703 | added a new sense | expanded | still deferred |
+| R05 | menu / A | 0.874659 | linked to selected card | same | supported |
+| R06 | singleton / Yes | 0.878103 | added a new sense | expanded | proxy false accept |
+| R07 | menu / A | 0.897918 | linked outside offered cards | contracted | proxy false accept |
+
+The earlier paragraph/fields policy 3 contributed 40 d1 calls. Its records predate per-call presentation metadata. Of 30 winners below 0.90, 25 were positive, one was No and four were None fits. Its six band winners comprised five new accepts, four of which linked to the same card. The other added a sense. There were no unresolved comparisons among the new accepts from either policy.
+
+| Earlier case | Question | P | Later outcome | Accept verdict at 0.85 |
+| --- | --- | ---: | --- | --- |
+| H01 | menu | 0.870578 | linked to selected card | supported |
+| H02 | singleton | 0.872720 | added a new sense | proxy false accept |
+| H03 | menu | 0.877530 | linked to selected card | supported |
+| H04 | singleton | 0.888283 | linked to selected card | supported |
+| H05 | singleton | 0.893088 | linked to selected card | supported |
+| H06 | menu / None fits | 0.894552 | kept with the passage | still deferred |
+
+### Reproduce from the journal directory
+
+Score either dated replay offline. For fresh calls set `OPENROUTER_API_KEY` for d1 and `OPENAI_API_KEY` for direct Luna, and choose new private output paths. A completed panel can contain a provider refusal and return a nonzero runner status. The scorer retains that attempt. Score different dates in separate invocations.
+
+```sh
+node lookup-experiment/cutoff-report.ts replay lookup-experiment/decision-replays/2026-12-10.jsonl
+node lookup-experiment/cutoff-report.ts replay lookup-experiment/decision-replays/2026-12-04.jsonl
+
+node lookup-experiment/decision-run.ts --window sentence --format inline d1-ultra .local/d1-lookup-new.jsonl 1
+node lookup-experiment/decision-run.ts --window sentence --format inline luna-decisions .local/luna-lookup-new.jsonl 1
+node lookup-experiment/cutoff-report.ts lookup .local/d1-lookup-new.jsonl .local/luna-lookup-new.jsonl
+```
+
+**Recommendation.** Use **d1-ultra at 0.85 for the diagnostic unit question**. It gained 12 correct unit accepts on each date with zero new false accepts. Keep **d1-ultra at 0.90 for reader sense**. Its fresh fast path showed more correct cards, and the changed spans on 3/6 additional real accepts make 0.85 too risky as a general reader default. Luna’s 0.85 probabilities also supported fewer correct reader decisions. The binary recall shadow has a different result. [Typed-recall comparison](typed-recall/README.md#2026-12-10--direct-decisions-on-the-50-card-panel)
+
 ## 2026-12-04 · Sentence + inline on the expanded decision panel
 
 **Keep sentence + inline as the default for ordinary taps, with a qualification for passages whose meaning depends on an earlier sentence.** The December 3 catalog pilot still favors that default on token usage and correct cards shown. On the 66 deliberately difficult cases below, paragraph + fields took the intended route on one more case and showed no wrong cards. The clearest losses for sentence + inline came when the speaker left the object of a verb unstated. [Catalog pilot results](#2026-12-03--how-much-context-does-the-card-decision-need)

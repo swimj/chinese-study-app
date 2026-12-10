@@ -1,5 +1,5 @@
 window.DECISION_EVAL = {
-"thresholds":[0.8,0.9,0.95,0.99],
+"thresholds":[0.8,0.85,0.9,0.95,0.99],
 "cases":[
 {"id":"comparative-hai-missing","context":"新尺子比旧尺子还短两厘米。","span":"还","start":7,"options":[{"id":"return","label":"huán — give something back"},{"id":"still","label":"hái — still, continuing to be the case"},{"id":"also","label":"hái — also, in addition"}],"unitGold":true,"senseGold":null,"provenance":"Unit label: new. Sense label: new. Passage: authored. Candidates: authored.","rationale":"Unit — 还 modifies the comparative adjective 短. Sense — The new ruler is even shorter than the old one by two centimeters. 还 intensifies the comparison."},
 {"id":"comparative-hai-restored","context":"新尺子比旧尺子还短两厘米。","span":"还","start":7,"options":[{"id":"return","label":"huán — give something back"},{"id":"still","label":"hái — still, continuing to be the case"},{"id":"also","label":"hái — also, in addition"},{"id":"还/even","label":"hái — even, to a greater degree in a comparison"}],"unitGold":true,"senseGold":"还/even","provenance":"Unit label: new. Sense label: new. Passage: authored. Candidates: authored.","rationale":"Unit — 还 modifies the comparative adjective 短. Sense — The new ruler is even shorter than the old one by two centimeters. 还 intensifies the comparison."},

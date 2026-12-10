@@ -1,5 +1,5 @@
 window.DECISION_EVAL = {
-"thresholds":[0.8,0.9,0.95,0.99],
+"thresholds":[0.8,0.85,0.9,0.95,0.99],
 "cases":[
 {"id":"newsstand","context":"河边那座旧报刊亭关了三年。","span":"报刊亭","start":5,"options":[{"id":"stand","label":"bàokāntíng — newsstand"}],"unitGold":true,"senseGold":"stand","provenance":"Unit label: new. Sense label: retained. Passage: sense-cases/newsstand. Candidates: sample-catalog.","rationale":"Unit — 报刊亭 names a single object. Sense — A concrete object where the single-word reminder already suffices."},
 {"id":"second-return","context":"借的伞还没还，我明天就送回去。","span":"还","start":5,"options":[{"id":"return","label":"huán — give something back"},{"id":"still","label":"hái — still, continuing to be the case"},{"id":"also","label":"hái — also, in addition"}],"unitGold":true,"senseGold":"return","provenance":"Unit label: new. Sense label: retained. Passage: sense-cases/second-return. Candidates: sample-catalog.","rationale":"Unit — The second 还 is the verb for returning the umbrella. Sense — The second occurrence means return the umbrella."},

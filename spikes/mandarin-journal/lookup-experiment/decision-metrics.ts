@@ -141,7 +141,7 @@ if (import.meta.main) {
     }
   }
   console.log('\nSelected-option calibration, including rejections (mean probability / observed accuracy %)\n' +
-    'Bands: <.80 | [.80,.90) | [.90,.95) | [.95,.99) | [.99,1]');
+    'Bands: <.80 | [.80,.85) | [.85,.90) | [.90,.95) | [.95,.99) | [.99,1]');
   for (const model of models) {
     for (const question of ['unit', 'sense'] as const) {
       const scored = rows.filter(r => r.model === model && r.question === question && !r.error && r.confidence !== null);

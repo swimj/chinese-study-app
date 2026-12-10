@@ -14,6 +14,6 @@ export function parseChoice(arm: RecallArm, id: string) {
   return goldLabel.parse(id);
 }
 
-export function trialHash(arm: RecallArm, fixture: RecallCase) {
-  return createHash('sha256').update(JSON.stringify([recallPolicy, arm, recallQuestion(arm, fixture), fixture])).digest('hex');
+export function trialHash(arm: RecallArm, fixture: RecallCase, model: string = recallPolicy.model) {
+  return createHash('sha256').update(JSON.stringify([{ ...recallPolicy, model }, arm, recallQuestion(arm, fixture), fixture])).digest('hex');
 }

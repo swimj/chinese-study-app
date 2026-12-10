@@ -1,9 +1,14 @@
 import { readFileSync } from 'node:fs';
+import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { categories, loadRecallCases, type RecallCase } from './recall-cases.ts';
 import { parseChoice, recallArms, recallPolicy, trialHash } from './recall-questions.ts';
+import { decisionArms } from './decision-provider.ts';
 
 const replayRow = z.object({
+  // The December 4 shareable replay predates the second provider.
+  model: z.enum([recallPolicy.model, decisionArms['luna-decisions'].model]).default(recallPolicy.model),
+  costUsd: z.number().nonnegative().nullable().optional(),
   arm: z.enum(recallArms),
   caseId: z.string(),
   trialHash: z.string(),
@@ -16,7 +21,6 @@ const replayRow = z.object({
 });
 
 const inputRow = replayRow.extend({
-  model: z.literal(recallPolicy.model).optional(),
   error: z.union([z.boolean(), z.string().min(1).nullable()]),
 });
 
@@ -31,7 +35,7 @@ export function loadRecallTrials(paths: string[], fixtures = loadRecallCases()) 
   const fixturesById = new Map(fixtures.map(fixture => [fixture.id, fixture]));
   if (fixturesById.size !== fixtures.length) throw new Error('Duplicate case IDs in recall fixtures');
   if (!fixtures.length) throw new Error('Empty recall fixture panel');
-  const panels = new Map<ReplayRow['arm'], Map<string, Trial>>();
+  const panels = new Map<string, Map<string, Trial>>();
   for (const path of paths) {
     let count = 0;
     for (const [index, line] of readFileSync(path, 'utf8').split('\n').entries()) {
@@ -46,13 +50,14 @@ export function loadRecallTrials(paths: string[], fixtures = loadRecallCases()) 
         const fields = parsed.error.issues.map(issue => issue.path.join('.') || 'row');
         throw new Error(`Invalid recall evidence (${fields.join(', ')}) in ${location}`);
       }
-      const { model, ...fields } = parsed.data;
+      const fields = parsed.data;
       const evidence: ReplayRow = { ...fields, error: Boolean(fields.error) };
-      const { arm, caseId, selectedId, confidence, error } = evidence;
+      const { model, arm, caseId, selectedId, confidence, error } = evidence;
       const fixture = fixturesById.get(caseId);
       if (!fixture) throw new Error(`Unknown recall case in ${location}`);
-      const label = `${arm}/${caseId}`;
-      if (evidence.trialHash !== trialHash(arm, fixture)) throw new Error(`Stale trial hash for ${label} in ${location}`);
+      const group = model + '/' + arm;
+      const label = group + '/' + caseId;
+      if (evidence.trialHash !== trialHash(arm, fixture, model)) throw new Error(`Stale trial hash for ${label} in ${location}`);
       if (error ? selectedId !== null || confidence !== null : selectedId === null || confidence === null) {
         throw new Error(`Invalid decision or error fields for ${label} in ${location}`);
       }
@@ -63,38 +68,43 @@ export function loadRecallTrials(paths: string[], fixtures = loadRecallCases()) 
       } catch {
         throw new Error(`Invalid scale selection for ${label} in ${location}`);
       }
-      if (!panels.has(arm)) panels.set(arm, new Map());
-      const panel = panels.get(arm)!;
+      if (!panels.has(group)) panels.set(group, new Map());
+      const panel = panels.get(group)!;
       if (panel.has(caseId)) throw new Error(`Duplicate trial for ${label} in ${location}`);
       panel.set(caseId, { evidence, fixture, prediction });
     }
     if (!count) throw new Error(`Empty recall evidence file ${path}`);
   }
   if (!panels.size) throw new Error('No recall trials');
-  for (const [arm, panel] of panels) {
+  for (const [group, panel] of panels) {
     const missing = fixtures.filter(fixture => !panel.has(fixture.id)).map(fixture => fixture.id);
-    if (missing.length) throw new Error(`Incomplete recall panel for ${arm}; missing ${missing.join(', ')}`);
+    if (missing.length) throw new Error(`Incomplete recall panel for ${group}; missing ${missing.join(', ')}`);
   }
-  return recallArms.flatMap(arm => {
-    const panel = panels.get(arm);
-    return panel ? fixtures.map(fixture => panel.get(fixture.id)!) : [];
-  });
+  return [...panels.values()].flatMap(panel => fixtures.map(fixture => panel.get(fixture.id)!));
 }
 
 const inputUsdPerToken = 0.000000042;
+
+export function recallCost(evidence: ReplayRow) {
+  // The 2026-12-04 d1 replay has token counts only. Fresh rows explicitly mark unknown costs.
+  if (evidence.costUsd !== undefined) return evidence.costUsd;
+  return evidence.model === recallPolicy.model && evidence.inputTokens !== null
+    ? evidence.inputTokens * inputUsdPerToken : null;
+}
 
 function agreesInScale(row: Trial) {
   const gold = row.evidence.arm.endsWith('-binary') && row.fixture.gold !== 'fits' ? 'nonfit' : row.fixture.gold;
   return row.prediction === gold;
 }
 
-function abstains(row: Trial) {
-  return row.evidence.confidence === null || row.evidence.confidence < recallPolicy.threshold;
+function abstains(row: Trial, cutoff: number) {
+  return row.evidence.confidence === null || row.evidence.confidence < cutoff;
 }
 
-export function recallMetrics(rows: Trial[]) {
+export function recallMetrics(rows: Trial[], cutoff: number = recallPolicy.threshold) {
+  const costs = rows.map(row => recallCost(row.evidence)).filter(cost => cost !== null);
   const positives = rows.filter(row => row.fixture.gold === 'fits').length;
-  const accepts = rows.filter(row => row.prediction === 'fits' && !abstains(row));
+  const accepts = rows.filter(row => row.prediction === 'fits' && !abstains(row, cutoff));
   const tokens = rows.flatMap(row => row.evidence.inputTokens === null ? [] : [row.evidence.inputTokens]);
   const meanInputTokens = tokens.length ? tokens.reduce((sum, count) => sum + count, 0) / tokens.length : null;
   const latency = rows.map(row => row.evidence.elapsedMs).sort((a, b) => a - b);
@@ -108,11 +118,12 @@ export function recallMetrics(rows: Trial[]) {
     scaleAgreement: rows.filter(agreesInScale).length,
     falseAccepts: accepts.filter(row => row.fixture.gold !== 'fits').length,
     trueAccepts: accepts.filter(row => row.fixture.gold === 'fits').length,
-    abstentions: rows.filter(abstains).length,
+    abstentions: rows.filter(row => abstains(row, cutoff)).length,
     errors: rows.filter(row => row.evidence.error).length,
     p50, p90: latency[Math.ceil(0.9 * latency.length) - 1],
     meanInputTokens,
-    estimatedUsdPerCall: meanInputTokens === null ? null : meanInputTokens * inputUsdPerToken,
+    usdPerPricedCall: costs.length ? costs.reduce((sum, cost) => sum + cost, 0) / costs.length : null,
+    unpriced: rows.length - costs.length,
     missingUsage: rows.length - tokens.length,
   };
 }
@@ -123,14 +134,19 @@ function table(headers: string[], rows: (string | number)[][]) {
   return [headers, headers.map(() => '---'), ...rows].map(row => `| ${row.join(' | ')} |`).join('\n');
 }
 
-export function renderRecallMetrics(trials: Trial[]) {
+export function renderRecallMetrics(trials: Trial[], cutoff: number = recallPolicy.threshold) {
+  const models = [...new Set(trials.map(trial => trial.evidence.model))];
+  return models.map(model => renderModelMetrics(trials.filter(trial => trial.evidence.model === model), model, cutoff)).join('\n');
+}
+
+function renderModelMetrics(trials: Trial[], model: ReplayRow['model'], cutoff: number) {
   const arms = recallArms.filter(arm => trials.some(trial => trial.evidence.arm === arm));
   const servedModels = [...new Set(trials.map(trial => trial.evidence.servedModel ?? 'unreported'))];
   const agreementHeaders = ['Raw fit/nonfit', 'Raw exact', 'False accepts', 'True accepts', 'Abstain', 'Errors'];
 
   function metricsByArm(group: Trial[], extended = false) {
     return arms.map(arm => {
-      const m = recallMetrics(group.filter(trial => trial.evidence.arm === arm));
+      const m = recallMetrics(group.filter(trial => trial.evidence.arm === arm), cutoff);
       return [
         arm, fraction(m.binaryAgreement, m.total), fraction(m.scaleAgreement, m.total),
         fraction(m.falseAccepts, m.negatives), fraction(m.trueAccepts, m.positives),
@@ -138,8 +154,8 @@ export function renderRecallMetrics(trials: Trial[]) {
         ...(extended ? [
           `${m.p50 ?? '—'} / ${m.p90 ?? '—'}`,
           m.meanInputTokens?.toFixed(1) ?? '—',
-          m.estimatedUsdPerCall?.toFixed(8) ?? '—',
-          fraction(m.missingUsage, m.total),
+          m.usdPerPricedCall?.toFixed(8) ?? '—',
+          fraction(m.missingUsage, m.total), fraction(m.unpriced, m.total),
         ] : []),
       ];
     });
@@ -149,10 +165,10 @@ export function renderRecallMetrics(trials: Trial[]) {
   const listed = trials.filter(trial => trial.fixture.category === 'listed');
   const report: string[] = [
     '## Rule misses',
-    `Requested model ${recallPolicy.model}. Reported served models ${servedModels.join(', ')}.`,
-    `Raw agreement covers every trial, with errors counted as disagreements. A winner at ${recallPolicy.threshold.toFixed(2)} or above counts as a decision. Other winners and errors count as abstentions.`,
-    'Latency uses the median and nearest-rank p90 across all attempts. Mean tokens and estimated USD per call use reported input tokens at $0.042 per million. Completion is free.',
-    table(['Arm', ...agreementHeaders, 'p50 / p90 (ms)', 'Mean input tokens', 'Est. USD/call', 'Usage missing'],
+    `Requested model ${model}. Reported served models ${servedModels.join(', ')}.`,
+    `Raw agreement covers every trial, with errors counted as disagreements. A winner at ${cutoff.toFixed(2)} or above counts as a decision. Other winners and errors count as abstentions.`,
+    'Latency uses the median and nearest-rank p90 across all attempts. USD per priced call uses OpenRouter charges or OpenAI Decisions input-price estimates. Older d1 replays use reported input tokens at $0.042 per million.',
+    table(['Arm', ...agreementHeaders, 'p50 / p90 (ms)', 'Mean input tokens', 'USD/priced call', 'Usage missing', 'Unpriced'],
       metricsByArm(ruleMisses, true)),
   ];
   if (listed.length) report.push('## Listed-answer control', table(['Arm', ...agreementHeaders], metricsByArm(listed)));
@@ -162,10 +178,10 @@ export function renderRecallMetrics(trials: Trial[]) {
       .map(row => [category, ...row]));
   if (byCategory.length) report.push('## Rule misses by category', table(['Category', 'Arm', ...agreementHeaders], byCategory));
 
-  const diagnosticRows = trials.filter(row => row.fixture.provisional || !agreesInScale(row) || abstains(row))
+  const diagnosticRows = trials.filter(row => row.fixture.provisional || !agreesInScale(row) || abstains(row, cutoff))
     .map(row => [
       row.fixture.id, row.fixture.category, row.fixture.gold, row.fixture.provisional ? 'yes' : '—', row.evidence.arm,
-      row.prediction ?? 'error', row.evidence.confidence ?? '—', abstains(row) ? 'abstain' : row.prediction ?? 'error',
+      row.prediction ?? 'error', row.evidence.confidence ?? '—', abstains(row, cutoff) ? 'abstain' : row.prediction ?? 'error',
     ]);
   if (diagnosticRows.length) {
     report.push('## Provisional cases, disagreements and abstentions',
@@ -175,14 +191,16 @@ export function renderRecallMetrics(trials: Trial[]) {
 }
 
 if (import.meta.main) {
-  const args = process.argv.slice(2);
-  const shareable = args[0] === '--shareable';
-  const paths = shareable ? args.slice(1) : args;
-  if (!paths.length || paths.some(path => path.startsWith('--'))) {
-    throw new Error('Usage: recall-metrics.ts [--shareable] EVIDENCE.jsonl [EVIDENCE.jsonl ...]');
+  const { values, positionals: paths } = parseArgs({ allowPositionals: true, options: {
+    shareable: { type: 'boolean' }, threshold: { type: 'string' },
+  } });
+  const { shareable } = values;
+  const cutoff = values.threshold === undefined ? recallPolicy.threshold : Number(values.threshold);
+  if (!paths.length || !Number.isFinite(cutoff) || cutoff < 0 || cutoff > 1 || values.threshold === '') {
+    throw new Error('Usage: recall-metrics.ts [--shareable] [--threshold 0.85] EVIDENCE.jsonl [EVIDENCE.jsonl ...]');
   }
   const trials = loadRecallTrials(paths);
   process.stdout.write(shareable
     ? trials.map(trial => JSON.stringify(trial.evidence)).join('\n') + '\n'
-    : renderRecallMetrics(trials));
+    : renderRecallMetrics(trials, cutoff));
 }
