@@ -9,7 +9,7 @@ import { buildFixture } from './fixture.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { eventById, events, judgments, upsertTarget } from './record.ts';
+import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import {
   AHEAD, cardSeconds, cardTime, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
   newSession, noteFailure, openWork, pendingWork, resume, stale,
@@ -2018,6 +2018,112 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
   } finally {
     record.close();
     j.close();
+    box.done();
+  }
+});
+
+test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waking day', async t => {
+  const setClock = (at: string) => t.mock.timers.setTime(Date.parse(at));
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T00:00:00Z') });
+  const box = sandbox();
+  let j = openJournal(box.path, demo);
+  try {
+    await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
+    const first = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
+    setClock('2026-11-25T00:00:30Z');
+    await j.act({ id: randomUUID(), type: 'answer', cardId: first.id, answer: catalogue[0].answer });
+    const wrap = { id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id } as const;
+    assert.equal((await j.act(wrap)).practice.daily.spentSeconds, 30);
+    assert.equal((await j.act(wrap)).practice.daily.spentSeconds, 30, 'replaying a receipt gives no extra time');
+    j.close();
+
+    setClock('2026-11-25T06:00:00Z'); // 1 a.m. in New York
+    j = openJournal(box.path, demo);
+    const later = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    assert.equal(later.practice.daily.spentSeconds, 30);
+    setClock('2026-11-25T06:00:20Z');
+    await j.act({ id: randomUUID(), type: 'answer', cardId: later.practice.card!.id, answer: catalogue[1].choices[1] });
+    const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+    assert.equal(replay.practice.daily.spentSeconds, 50, 'switching from answered feedback credits that card');
+    assert.equal(replay.practice.card?.id, later.practice.card!.id);
+    setClock('2026-11-25T06:00:35Z');
+    await answerAndNext(j, catalogue[1].answer);
+    setClock('2026-11-25T08:59:59Z');
+    assert.equal(j.get().practice.daily.spentSeconds, 65);
+    setClock('2026-11-25T09:00:00Z');
+    assert.equal(j.get().practice.daily.spentSeconds, 0);
+    await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    setClock('2026-11-25T09:00:12Z');
+    const card = j.get().practice.card!;
+    await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: body(box.path).practice.cards[0].answer });
+    await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
+    assert.equal(j.get().practice.daily.spentSeconds, 12);
+  } finally {
+    j.close();
+    box.done();
+  }
+});
+
+test('an in-flight timed session carries its saved total forward once and keeps serving after ten minutes', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T18:00:00Z') });
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  try {
+    await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
+    const first = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
+    db.exec(`UPDATE journal SET body=json_set(json_remove(body, '$.practiceTime'),
+      '$.practice.session.budget',600,'$.practice.session.spent',580,'$.practice.session.estimated',570)`);
+    assert.equal(j.get().practice.daily.spentSeconds, 580);
+    assert.equal(j.get().practice.card?.id, first.id);
+    t.mock.timers.tick(30_000);
+    const next = await answerAndNext(j, catalogue[0].answer);
+    assert.deepEqual(next.practice.daily, { spentSeconds: 610, targetSeconds: DAILY_TARGET_SECONDS });
+    assert.equal(next.practice.card?.id, catalogue[1].id);
+    const wrapped = await wrapPractice(j);
+    assert.equal(wrapped.practice.session?.ended, true);
+    assert.equal(wrapped.practice.daily.spentSeconds, 610);
+  } finally {
+    j.close();
+    db.close();
+    box.done();
+  }
+});
+
+test('a post-target lesson uses the final new-word slot and drains its recall in a sparse journal', async t => {
+  const evening = '2026-11-25T02:00:00.000Z';
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T06:00:00Z') }); // 1 a.m. local
+  const box = sandbox();
+  const db = new DatabaseSync(box.path);
+  importHosted(db, { exportedAt: evening, learner: 'fixture',
+    words: ['透透气', '鸟食'].map(hanzi => hosted({ hanzi, mode: 'unstudied' })) });
+  const j = openJournal(box.path, lessonTutor());
+  try {
+    await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
+    db.prepare("UPDATE journal SET body=json_set(body, '$.practiceTime', json(?))")
+      .run(JSON.stringify([{ at: evening, seconds: DAILY_TARGET_SECONDS + 30 }]));
+    for (const form of ['甲', '乙', '丙', '丁']) {
+      appendEvent(db, { id: randomUUID(), kind: 'lesson', at: evening, surface: 'practice', text: '', targets: [form] });
+    }
+    let state = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    assert.equal(state.practice.daily.spentSeconds, DAILY_TARGET_SECONDS + 30);
+    assert.equal(state.practice.card?.kind, 'lesson');
+    assert.equal(state.practice.card.prompt, '透透气');
+    await j.act({ id: randomUUID(), type: 'next', cardId: state.practice.card.id });
+    assert.ok(!j.priority().some(row => row.fresh), 'the fifth word takes the last slot');
+    await settle(j);
+    assert.equal(j.get().practice.card?.purpose, 'settle', 'even without a spacer the first recall is served');
+    await answerAndNext(j, '透透气');
+    await settle(j);
+    state = j.get();
+    assert.ok(state.practice.done);
+    assert.equal(state.practice.session?.stopped, 'exhausted');
+    assert.equal(events(db).filter(event => event.kind === 'lesson').length, 5);
+    t.mock.timers.setTime(Date.parse('2026-11-25T09:00:00Z')); // 4 a.m.
+    assert.equal(j.priority().find(row => row.fresh)?.target.form, '鸟食');
+  } finally {
+    j.close();
+    db.close();
     box.done();
   }
 });

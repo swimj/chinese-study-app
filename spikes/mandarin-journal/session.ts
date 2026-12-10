@@ -28,6 +28,9 @@ export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
 
 /** A floor shared by all practice on the learner’s waking day. */
 export const DAILY_TARGET_SECONDS = 10 * 60;
+/** Past mistakes replays a bounded batch, independently of Daily mix. */
+export const MISSED_REVIEW_SECONDS = 10 * 60;
+export const MORE_MISSED_SECONDS = 5 * 60;
 /** Cards kept ready beyond the one in front of the learner. */
 export const AHEAD = 2;
 /** At most one new word is taught in any run of this many session cards. */
@@ -36,6 +39,7 @@ export const NEW_EVERY = 4;
 export const RECALL_GAP = 2;
 /** Consecutive failed generations before the session stops asking. */
 export const MAX_FAILURES = 2;
+
 export type Session = {
   id: string;
   /** The most recent removal can be undone until the learner passes the following card. */
@@ -45,6 +49,7 @@ export type Session = {
   lookupReviewPending?: boolean;
   /** The learner asked to finish only the work already opened. */
   wrapRequested?: boolean;
+  missedReviewBudget?: number;
   /** Real seconds spent on finished cards, each capped so a walk away does not count. */
   spent: number;
   /** When the card in front of the learner appeared; null while waiting for one. */
@@ -74,6 +79,7 @@ type CardLike = {
   retry?: CardLike & { id: string };
   /** A noticed lesson keeps its cue in the event record until two other cards have been completed. */
   correctionRecall?: { id: string };
+  correction?: unknown;
   skippedLessonForms?: string[];
 };
 type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
@@ -171,12 +177,15 @@ export function wrappingUp<C extends CardLike>(p: PracticeLike<C>): boolean {
   return !!s && !s.ended && !!s.wrapRequested;
 }
 
+/** A noticed lesson’s recall enters the deck only once its teaching gap is complete. */
+const dueCorrection = (card?: CardLike) => card?.kind === 'recall' && !!card.correction && !!card.followUpTo;
+
 /** While wrapping up, other prepared cards stay parked. */
 export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefined {
   if (p.session?.ended) return undefined;
   const card = p.cards[p.index];
   if (card?.id && p.session?.releasedCardId === card.id) return card;
-  return wrappingUp(p) && !closesAny(openWork(p), card) ? undefined : card;
+  return wrappingUp(p) && !dueCorrection(card) && !closesAny(openWork(p), card) ? undefined : card;
 }
 
 /** Whether the background worker should prepare another card now. */
@@ -199,6 +208,8 @@ export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: 
   if (!card) throw new Error('No card to finish');
   const seconds = cardTime(card, session.shownAt, now);
   session.spent += seconds;
+  if (p.mode === 'Past mistakes' && session.missedReviewBudget !== undefined && session.spent >= session.missedReviewBudget)
+    session.wrapRequested = true;
   session.lastAt = now.toISOString();
   delete session.undoRemoval;
   p.index++;
@@ -211,23 +222,19 @@ export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: 
 /** Present the oldest available closer, or finish once the open work is drained. */
 export function settleWrap<C extends CardLike>(p: PracticeLike<C>): void {
   const session = p.session;
-  if (session?.wrapRequested) {
-    const open = openWork(p);
-    if (!open.length) session.ended = true;
-    else {
-      // Oldest obligation first, so another miss goes behind the other expressions.
-      const at = open.map(work => p.cards.findIndex((c, i) => i >= p.index && closesWork(work, c)))
-        .find(i => i >= p.index) ?? -1;
-      if (at > p.index) p.cards.splice(p.index, 0, ...p.cards.splice(at, 1));
-      // Failed preparation stays retryable, even with parked cards behind it.
-      if (at < 0 && session.stopped === 'exhausted') session.ended = true;
-    }
-  }
+  if (!session?.wrapRequested) return;
+  const open = openWork(p);
+  // Oldest obligation first, so another miss goes behind the other expressions.
+  const at = open.map(work => p.cards.findIndex((c, i) => i >= p.index && closesWork(work, c)))
+    .find(i => i >= p.index) ?? p.cards.findIndex((c, i) => i >= p.index && dueCorrection(c));
+  if (at > p.index) p.cards.splice(p.index, 0, ...p.cards.splice(at, 1));
+  // An unprepared lesson recall can still arrive, or be retried after a failure.
+  if (at < 0 && (!open.length || session.stopped === 'exhausted')) session.ended = true;
 }
 
 /** Whether finishing the card in front of the learner ends the session. */
 export function finishesSession<C extends CardLike>(p: PracticeLike<C>): boolean {
-  return wrappingUp(p) && !!p.cards[p.index] && !openWork({ ...p, index: p.index + 1 }).length;
+  return wrappingUp(p) && !!p.cards[p.index] && !p.cards.slice(p.index + 1).some(dueCorrection) && !openWork({ ...p, index: p.index + 1 }).length;
 }
 
 /** Errors kept per session: enough to see why it stopped. */

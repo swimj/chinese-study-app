@@ -224,9 +224,9 @@ These are ordered by how often they decide something.
    moment) or an instrument voice (orientation, such as today’s progress).
    The workshop voice (machinery and queues) belongs only in operator views
    such as Model activity.
-9. **Words are promises; hide the mechanics.** A label must be true. Show the
-   learner where they stand and how to leave. Design the bad day: a miss, a
-   week away, a tutor that's wrong.
+9. **Words are promises; hide the mechanics.** A label must be true. Always
+   show how much is left and how to leave. Design the bad day: a miss, a week
+   away, a tutor that's wrong.
 10. **Controls appear on selection.** Hover is only a desktop accelerator.
 11. **Let repeated actions teach the flow.** After a card or two, a sentence
     explaining how Practice works tells the learner something they already

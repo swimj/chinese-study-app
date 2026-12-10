@@ -43,7 +43,7 @@ import { inferredKind, rotatingExercise, VARIANTS_PER_WORD, type WordLapse } fro
 import { demoRefresh } from './demo-refresh.ts';
 import type { Beat, TeachTarget } from './teaching.ts';
 import { assignPolicy } from './lifecycle.ts';
-import { learnerZone, learningDay, practiceDay, validZone } from './day.ts';
+import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day.ts';
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
 import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext, type TutorResult } from './tutor.ts';
@@ -76,7 +76,7 @@ import {
 import { choiceForms, contrastsFrom, writtenForm, type Contrasts } from './contrast.ts';
 import { rank, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
 import {
-  AHEAD, DAILY_TARGET_SECONDS, finishCard, freshAllowed, MAX_FAILURES, needsCard, newSession, noteFailure, RECALL_GAP, resume, stale,
+  AHEAD, DAILY_TARGET_SECONDS, finishCard, freshAllowed, MAX_FAILURES, MISSED_REVIEW_SECONDS, MORE_MISSED_SECONDS, needsCard, newSession, noteFailure, RECALL_GAP, resume, stale,
   cardSeconds, currentCard, dueAllowed, finishesSession, formsFor, openWork, pendingWork, closesWork, scheduleReserved, settleWrap, wrappingUp,
   type CardKind, type Purpose, type TutorPurpose, type Session, type Stage,
 } from './session.ts';
@@ -405,8 +405,10 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
   }
   const zone = learnerZone(s.settings);
   const today = practiceDay(now, zone);
+  // Earlier UTC dates cannot overlap today's waking day in any learner zone.
+  const earliest = addDays(today, -1);
   const spentSeconds = s.practiceTime.reduce((sum, credit) =>
-    practiceDay(credit.at, zone) === today ? sum + credit.seconds : sum, 0);
+    credit.at >= earliest && practiceDay(credit.at, zone) === today ? sum + credit.seconds : sum, 0);
   const p = s.practice,
     putAway = stale(p, now, zone),
     session = putAway ? undefined : p.session,
@@ -1315,16 +1317,34 @@ async function startPractice(s: State, mode: string, backend: Backend, retry: bo
         delete session.wrapRequested;
         session.lastAt = now.toISOString();
         session.shownAt = currentCard(p) ? now.toISOString() : null;
-      }
-      if (retry && session.stopped === 'failed' && !currentCard(p)) resume(session, now);
+      } else if (retry && session.stopped === 'failed' && !currentCard(p)) {
+        resume(session, now);
+      } else return;
       if (!currentCard(p) && needsCard(p)) await generateNow(s, backend, outbox, now);
       return;
     }
     if (!session.ended && currentCard(p)) return;
+    if (retry) {
+      // Keep the existing replay batch policy and its running sitting total.
+      session.missedReviewBudget = Math.max(session.missedReviewBudget ?? MISSED_REVIEW_SECONDS, session.spent) + MORE_MISSED_SECONDS;
+      p.cards = missedCards(s, session.missedReviewBudget - session.spent, outbox);
+      p.index = 0;
+      p.result = null;
+      delete session.wrapRequested;
+      session.ended = false;
+      session.lastAt = now.toISOString();
+      session.shownAt = p.cards.length ? session.lastAt : null;
+      return;
+    }
+  }
+  // Leaving an answered feedback screen also completes the old card.
+  if (p.result) {
+    completePracticeCard(s, now.toISOString());
+    p.result = null;
   }
   // A replaced session returns unattempted personal cards to the queue.
   if (p.mode !== 'Past mistakes') {
-    const remaining = p.cards.slice(p.index + (p.result ? 1 : 0));
+    const remaining = p.cards.slice(p.index);
     s.pending.unshift(...remaining.filter((c) => c.kind !== 'reminder' && c.kind !== 'read' && !c.followUp && !c.followUpTo && !catalogue.some((seed) => seed.id === c.id)));
   }
   // A lesson returned from another session keeps its reviewed reading sense only
@@ -1341,7 +1361,8 @@ async function startPractice(s: State, mode: string, backend: Backend, retry: bo
   s.practice = { started: true, mode, cards: [], index: 0, result: null, session: fresh };
   if (!generates) {
     // Replay stays in bounded batches of existing missed exercises.
-    s.practice.cards = missedCards(s, retry ? 5 * 60 : 10 * 60, outbox);
+    fresh.missedReviewBudget = MISSED_REVIEW_SECONDS;
+    s.practice.cards = missedCards(s, fresh.missedReviewBudget, outbox);
   }
   else {
     // A word taught last time whose recall the learner left before is first in line:
@@ -1978,10 +1999,10 @@ function readyCorrection(inputs: PracticeInputs) {
 }
 
 /** Recheck unseen cards at presentation: a notice can finish after they were queued. */
-function placeCorrectionRecall(s: State, inputs: PracticeInputs) {
+function placeCorrectionRecall(s: State, inputs: PracticeInputs, finishingWrap: boolean) {
   const p = s.practice;
   const session = p.session;
-  if (!session || session.ended) return;
+  if (!session || (session.ended && !finishingWrap)) return;
   const progress = inputs.corrections();
   if (!progress.heldForms.size) return;
   for (const work of openWork(p)) {
@@ -1991,10 +2012,16 @@ function placeCorrectionRecall(s: State, inputs: PracticeInputs) {
   const due = p.mode === 'Daily mix' ? readyCorrection(inputs) : undefined;
   while (p.cards[p.index] && p.cards[p.index].id !== due?.id && blockedByCorrection(p.cards[p.index], progress))
     p.cards.splice(p.index, 1);
-  if (p.mode === 'Daily mix' && !wrappingUp(p)) {
-    if (due && p.cards[p.index]?.id !== due.id && !openWork(p).some(w => closesWork(w, p.cards[p.index]))) {
-      p.cards.splice(p.index, 0, due);
-    } else if (!p.cards[p.index] && session.stopped && progress.waiting.some(w => !w.ready)) {
+  if (p.mode === 'Daily mix') {
+    if (due) {
+      // Grading the last spacer can make this recall due as the learner wraps up.
+      if (finishingWrap) session.ended = false;
+      if (p.cards[p.index]?.id !== due.id && !openWork(p).some(w => closesWork(w, p.cards[p.index]))) {
+        const parked = p.cards.findIndex((card, i) => i >= p.index && card.id === due.id);
+        if (parked !== -1) p.cards.splice(parked, 1);
+        p.cards.splice(p.index, 0, due);
+      }
+    } else if (!session.wrapRequested && !p.cards[p.index] && session.stopped && progress.waiting.some(w => !w.ready)) {
       // A sparse journal can run out of material before it fills the teaching gap.
       const unavailable = unavailableCard(inputs);
       const spacer = catalogue.find(c => !p.cards.some(other => other.prompt === c.prompt) &&
@@ -2007,7 +2034,7 @@ function placeCorrectionRecall(s: State, inputs: PracticeInputs) {
 }
 
 /** Select a new presentation without changing a card already in front of the learner. */
-function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs: PracticeInputs) {
+function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs: PracticeInputs, finishingWrap = false) {
   const p = s.practice;
   const next = currentCard(p);
   if (p.result || (next && next.id === formerlyShown)) return;
@@ -2016,7 +2043,7 @@ function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs
     scheduleReserved(p);
     if (p.session) p.session.shownAt = currentCard(p) ? p.session.shownAt ?? new Date().toISOString() : null;
   }
-  placeCorrectionRecall(s, inputs);
+  placeCorrectionRecall(s, inputs, finishingWrap);
 
   const card = currentCard(p);
   if (!card || (card.kind !== 'choice' && card.kind !== 'recall') || !card.retryOf) return;
@@ -2147,7 +2174,7 @@ function putAsideCards(s: State, forms: Set<string>) {
   for (const card of p.cards.slice(p.index + 1)) {
     const work = owed.find(w => closesWork(w, card));
     // Removing another expression can take away a spacer. The scheduler will
-    // place this same reserved card when the new gap or the budget permits.
+    // place this same reserved card again after the gap or during wrap-up.
     if (work?.reservation && kept.length - kept.indexOf(work.opener) - 1 < RECALL_GAP) continue;
     if (work || !matchesForms(card, forms)) kept.push(card);
     else if (p.mode !== 'Past mistakes' && !card.purpose && !card.followUpTo && !catalogue.some(seed => seed.id === card.id))
@@ -2323,7 +2350,7 @@ async function mutate(
 ) {
   const now = new Date().toISOString();
   if (s.practice.pendingRecall &&
-      ['practice', 'answer', 'reveal', 'next', 'skipForToday', 'withdrawAdmission', 'flagExercise', 'refreshChoice'].includes(a.type))
+      ['practice', 'wrapPractice', 'answer', 'reveal', 'next', 'skipForToday', 'withdrawAdmission', 'flagExercise', 'refreshChoice'].includes(a.type))
     throw new JournalConflict('Your submitted answer is waiting for tutor feedback.');
   // Older tabs can still retry a whole-reading save, including one with a receipt.
   if (a.type === 'saveReading') return;
@@ -2511,7 +2538,7 @@ async function mutate(
     case 'wrapPractice': {
       const p = s.practice;
       const session = p.session;
-      if (p.mode !== 'Daily mix' || !session || session.id !== a.sessionId || session.ended || p.pendingRecall)
+      if (p.mode !== 'Daily mix' || !session || session.id !== a.sessionId || session.ended)
         throw new JournalConflict('This practice session has changed.');
       const shown = currentCard(p);
       session.wrapRequested = true;
@@ -2851,6 +2878,10 @@ function upgrade(body: string): State {
   // Timed sessions kept just one elapsed total. Carry it forward once, on the
   // last known activity day; individual completion times cannot be recovered.
   parsed.practiceTime ??= practice.session?.spent ? [{ at: practice.session.lastAt, seconds: practice.session.spent }] : [];
+  if (practice.mode === 'Past mistakes' && practice.session) {
+    const old = practice.session as Session & { budget?: number };
+    practice.session.missedReviewBudget ??= old.budget ?? MISSED_REVIEW_SECONDS;
+  }
   // Build vocabulary, removed, taught on its exercise cards. Its deck or session is
   // put away without returning those cards, and its cards left in the queue are dropped.
   parsed.pending = parsed.pending.filter((c) => !c.introduction);
@@ -3944,6 +3975,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const before = anchorIds(s);
     const priorSlots = new Set(openSlots(s.practice));
     const formerlyShown = currentCard(s.practice)?.id;
+    const wasEnded = s.practice.session?.ended;
     const outbox: Outbox = {
       recentExternalMoments: (since, until) => recentExternalMoments(db, since, until),
       ...inputs, events: [], judgments: [], currentPracticeInputs: practiceInputs,
@@ -3962,7 +3994,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       record(outbox);
       const currentInputs = practiceInputs();
       discardRetiredPractice(s, currentInputs);
-      presentPracticeCard(s, formerlyShown, currentInputs);
+      presentPracticeCard(s, formerlyShown, currentInputs, !wasEnded && s.practice.session?.wrapRequested === true);
       write(s, revision);
       revision++;
       db.prepare('INSERT INTO receipts VALUES (?,?)').run(a.id, hash);
