@@ -223,6 +223,13 @@ These are ordered by how often they decide something.
    show how much is left and how to leave. Design the bad day: a miss, a week
    away, a tutor that's wrong.
 10. **Controls appear on selection.** Hover is only a desktop accelerator.
+11. **Let repeated actions teach the flow.** After a card or two, a sentence
+    explaining how Practice works tells the learner something they already
+    know. Reading past it on every card becomes a chore. Use the position of
+    the next action or a small progress mark to give guidance that can stay.
+    Give visual cues an accessible name. Reserve helper text for an
+    unfamiliar situation where a few words would help the learner decide
+    what to do. Even there, a clear control may be enough.
 
 **References.** The mood is a scrapbook that feels alive, made with craft.
 - software.inc: intriguing even when it's confusing.
@@ -350,3 +357,4 @@ These describe the prototype now, not lasting rules.
 | 2026-11-25 | Desktop V1 direction: the wall (urban plan C), with the small interaction ideas | Justin, canvas review |
 | 2026-11-25 | The wall is Home's surface; the town is the metaphor for drilling into rooms. a small personalization gesture (such as re-pinning) is welcome but not essential | Justin, canvas review |
 | 2026-11-26 | Read carries one offer and a Library door. The Library holds the reading index and reader. | Justin, Library packet |
+| 2026-12-09 | Guide repeated practice with quiet, accessible cues. Reserve helper text for unfamiliar decisions. | Justin, practice feedback |

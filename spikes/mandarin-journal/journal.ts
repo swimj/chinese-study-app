@@ -450,7 +450,10 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
             } } : {}),
           }
         : null,
-      result: p.result,
+      result: p.result && {
+        ...p.result,
+        ...(p.result.correct && skipItems.some(item => lapseFor(p, item)?.remaining === 1) && { oneCorrectLeft: true }),
+      },
       done: ended || (!!p.started && !putAway && p.index >= p.cards.length && !waiting),
       session: session
         ? {

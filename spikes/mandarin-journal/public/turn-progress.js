@@ -1,3 +1,15 @@
+// Practice shows the same small ellipsis for routine waits. The live region
+// enclosing it still announces what the learner is waiting for.
+export function practiceWait(label) {
+  const mark = document.createElement('span');
+  mark.className = 'practice-wait';
+  const text = document.createElement('span');
+  text.className = 'sr';
+  text.textContent = label;
+  mark.append(text);
+  return mark;
+}
+
 // One foreground action at a time. Keep its temporary content beside the control
 // that submitted it, outside the journal's committed conversation and practice data.
 export function createTurnProgress({ get, retryPending }) {
@@ -28,7 +40,9 @@ export function createTurnProgress({ get, retryPending }) {
     if (source.textContent !== context) source.textContent = context;
     source.hidden = !context;
     const message = busy ? label : error || 'The journal hasn’t confirmed this yet.';
-    if (status.textContent !== message) status.textContent = message;
+    const waitingInPractice = busy && container.closest('.practice-paper') !== null;
+    if (status.textContent !== message || Boolean(status.firstElementChild) !== waitingInPractice)
+      status.replaceChildren(waitingInPractice ? practiceWait(message) : message);
     box.classList.toggle('turn-working', busy);
     retry.hidden = busy;
     if (focusingRetry && busy) {

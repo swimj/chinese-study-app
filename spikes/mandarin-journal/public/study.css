@@ -207,12 +207,17 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   color: var(--quiet);
   font-size: .92rem;
 }
-.practice-response label { width: 100%; font-size: .9rem; color: var(--quiet); }
+.practice-wait::before {
+  content: "…" / "";
+  font: 600 1.2rem/1 var(--sans);
+  color: var(--quiet);
+}
+.practice-paper .turn-working [role="status"]::before { content: none; }
+.practice-response label { width: 100%; }
 .practice-response :is(input, textarea) {
   display: block;
   width: 100%;
   min-width: 0;
-  margin-top: .3rem;
   color: var(--ink);
   background: #fff;
   font: 1.25rem/1.55 var(--han);
@@ -223,6 +228,25 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   border-bottom: 0;
 }
 .practice-paper .feedback .answer-text { font: 1.2rem/1.6 var(--han); }
+.word-progress {
+  display: inline-flex;
+  gap: .23em;
+  margin-inline-start: .55em;
+  vertical-align: .1em;
+  color: var(--solid);
+}
+.word-progress::before, .word-progress::after {
+  content: "";
+  box-sizing: border-box;
+  width: .55em;
+  height: .55em;
+  border: 1px solid currentColor;
+  border-radius: 50%;
+}
+.word-progress::before {
+  border-width: .28em;
+  background: currentColor;
+}
 .practice-paper .feedback-actions {
   border-top: 1px solid var(--line);
   padding-top: .8rem;
