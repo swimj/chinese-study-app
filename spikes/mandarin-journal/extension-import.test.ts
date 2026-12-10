@@ -30,7 +30,7 @@ test('Chrome returns the exact saved snapshot on concurrent imports, retries and
     const doc = reading.documents.find(d => d.id === first.documentId)!;
     assert.equal(doc.title, page.title);
     assert.equal(doc.sourceUrl, 'https://example.org/river');
-    assert.deepEqual(doc.paragraphs, [
+    assert.deepEqual(journal.readingParagraphs(doc.id), [
       { id: 'p1', text: '傍晚', kind: 'heading' }, { id: 'p2', text: '风吹过来。' },
     ]);
     // An extension-opened tab keeps progress without choosing a reading for another tab.
@@ -42,7 +42,8 @@ test('Chrome returns the exact saved snapshot on concurrent imports, retries and
     const after = journal.get().reading;
     assert.equal(after.positions[changed.documentId], 'p1');
     assert.equal(after.positions[first.documentId], 'p2');
-    assert.deepEqual(after.documents, reading.documents);
+    assert.deepEqual(after.documents.map(d => d.id), reading.documents.map(d => d.id));
+    assert.deepEqual(journal.readingParagraphs(doc.id)!.map(p => p.text), page.paragraphs.map(p => p.text));
   } finally {
     journal.close();
     rmSync(dir, { recursive: true, force: true });

@@ -70,6 +70,27 @@ If discovery fails, startup reports loopback-only access. Check Tailscale and
 restart the journal to discover its name again. Copy and fixture profiles use
 loopback only.
 
+### Measure practice traffic
+
+Start a fixture server with wire logging enabled. Use a free port. The optional
+offline tutor delay keeps reveal feedback pending long enough to observe several polls.
+
+```sh
+JOURNAL_WIRE_LOG=1 JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_DEMO_DELAY_MS=3700 JOURNAL_PORT=4387 npm start
+curl --compressed -v http://127.0.0.1:4387/api/state -o /dev/null
+```
+
+Open Practice, choose **Show me**, wait for the memory hook, then choose
+**Continue**. Count the `journal.http` lines for `/api/action` and
+`/api/practice` between those clicks and the arrival of the next card.
+`bytes` counts the encoded response body submitted to HTTP, `rawBytes`
+counts its uncompressed UTF-8 bytes, and `ms` measures server time through
+response close. HTTP headers and network framing are additional. An aborted
+response can reach the client only in part. An unchanged poll returns 304
+with zero body bytes. On `GET /api/state`, `stateKeys` gives the serialized
+size of each top-level value, excluding its key and surrounding punctuation.
+A regular start leaves wire logging off.
+
 ## Bring a learning moment from ChatGPT
 
 The Mac mini’s tunnel client launches the journal’s MCP server over stdio.

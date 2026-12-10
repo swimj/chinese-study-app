@@ -1,8 +1,15 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { buildScrapbook, libraryReadings, wallOffers } from './public/scrapbook.js';
-import { applyReadingPosition, documentsFor, initialReading, recentReadingIds } from './reading.ts';
+import * as scrapbook from './public/scrapbook.js';
+import { applyReadingPosition, documentsFor, initialReading, recentReadingIds, readingSummary } from './reading.ts';
 
+// Project these editable journal fixtures the same way as a full-state response.
+function publicView(state) {
+  const documents = state.reading.documents.map(doc => readingSummary(doc, state.reading.positions[doc.id], state.saved));
+  return { ...state, reading: { ...state.reading, documents } };
+}
+const buildScrapbook = (state, options) => scrapbook.buildScrapbook(publicView(state), options);
+const libraryReadings = state => scrapbook.libraryReadings(publicView(state));
 const readingLabel = (state, id) => state.reading.documents.find((d) => d.id === id)?.title || id;
 const kiosk = { id: 'kiosk', title: '河边的报刊亭', paragraphs: [{ id: 'p1', text: '每次路过，我总觉得亭子在等什么人。' }, { id: 'p2', text: '窗台上搁着半杯茶。' }, { id: 'p3', text: '窗子还开着。' }] };
 const encore = { id: 'encore', title: '散场以后', paragraphs: [{ id: 'e1', text: '演唱会散场了。' }] };
@@ -98,7 +105,7 @@ test('an unreflected conversation restored while another thread is open has a bo
 
 function offers(state) {
   state.reading.recentIds = recentReadingIds(state.reading);
-  return wallOffers(state, buildScrapbook(state, { readingLabel }));
+  return scrapbook.wallOffers(publicView(state), buildScrapbook(state, { readingLabel }));
 }
 
 test('wall offers point to the current session, exact paragraph, conversation and visible piece', () => {
@@ -110,7 +117,7 @@ test('wall offers point to the current session, exact paragraph, conversation an
   assert.equal(wall.practice, 'Resume practice');
   assert.equal(wall.practiceTime, '≈ 8 min');
   assert.equal(wall.reading.href, '#read/source/kiosk%2Fp2');
-  assert.equal(wall.reading.excerpt, kiosk.paragraphs[1].text);
+  assert.equal(wall.reading.paragraphId, 'p2');
   assert.equal(wall.reading.bookmark, '← left off at 81%');
   assert.equal(wall.conversation.id, 'library');
   assert.equal(wall.piece.href, '#scrapbook/piece/annotation%3An1');

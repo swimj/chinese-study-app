@@ -258,8 +258,8 @@ test('a new judgment can read a selection and a separately noticed reach in the 
   const box = sandbox();
   const j = openJournal(box.path, demo);
   t.after(() => { j.close(); box.done(); });
-  const doc = j.get().reading.documents.find(d => d.paragraphs.some(p => p.text.includes('报刊亭')))!;
-  const paragraph = doc.paragraphs.find(p => p.text.includes('报刊亭'))!;
+  const doc = j.get().reading.documents.find(d => d.id === 'riverside-kiosk')!;
+  const paragraph = j.readingParagraphs(doc.id)!.find(p => p.text.includes('报刊亭'))!;
   const start = paragraph.text.indexOf('报刊亭');
   await j.act({ type: 'captureReading', id: randomUUID(), anchor: { surface: 'read', ownerId: doc.id,
     startId: paragraph.id, endId: paragraph.id, startOffset: start, endOffset: start + 3, quote: '报刊亭' } });
