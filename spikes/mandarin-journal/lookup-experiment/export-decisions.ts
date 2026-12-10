@@ -19,7 +19,7 @@ const rawRow = z.object({
   elapsedMs: z.number().nonnegative(), costUsd: z.number().nonnegative().nullable(), error: z.string().nullable(),
 });
 
-export const thresholds = [0.80, 0.90, 0.95, 0.99];
+export const thresholds = [0.80, 0.85, 0.90, 0.95, 0.99];
 
 export type ReplayDecision = {
   caseId: string; model: string; question: QuestionType; repeat: number; prediction: string | null;
