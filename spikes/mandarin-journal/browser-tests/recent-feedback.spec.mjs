@@ -24,7 +24,7 @@ async function journalFixture(page, request, practice) {
   return { full, fullReads };
 }
 
-async function feedbackReads(page, records, respond) {
+async function feedbackReads(page, records, revision, respond) {
   const reads = [];
   await page.route(url => url.pathname === '/api/practice/attempt', async route => {
     expect(route.request().method()).toBe('GET');
@@ -33,7 +33,7 @@ async function feedbackReads(page, records, respond) {
     const index = records.findIndex(attempt => attempt.id === id);
     if (index === -1) return route.fulfill({ status: 404, json: { error: 'This practice answer could not be found.' } });
     const payload = {
-      revision: 42,
+      revision,
       attempt: records[index],
       olderId: records[index - 1]?.id ?? null,
       newerId: records[index + 1]?.id ?? null,
@@ -47,7 +47,7 @@ async function feedbackReads(page, records, respond) {
 test('pages recent feedback without changing the current exercise or its draft', async ({ page, request }) => {
   const { full, fullReads } = await journalFixture(page, request, { card: tomorrow, session: activeSession });
   const history = [correctAttempt(yesterday), correctAttempt(today)];
-  const reads = await feedbackReads(page, history);
+  const reads = await feedbackReads(page, history, 42);
   const writes = [];
   await page.route('**/api/action', route => {
     const action = route.request().postDataJSON();
@@ -125,7 +125,7 @@ test('loads a bookmarked reveal, updates its hook, and keeps late feedback off t
   const oldRead = Promise.withResolvers();
   const finishOld = Promise.withResolvers();
   let revealReads = 0;
-  await feedbackReads(page, [oldest, reveal, latest], async (route, payload) => {
+  await feedbackReads(page, [oldest, reveal, latest], 40, async (route, payload) => {
     if (payload.attempt === oldest) {
       oldRead.resolve();
       await finishOld.promise;
@@ -133,6 +133,7 @@ test('loads a bookmarked reveal, updates its hook, and keeps late feedback off t
     if (payload.attempt === reveal && ++revealReads > 1) {
       hookRead.resolve();
       await finishHook.promise;
+      payload.revision++;
       payload.attempt = { ...reveal, result: { ...reveal.result, hook: { status: 'ready', text: 'A memory hook for today.' } } };
     }
     return route.fulfill({ json: payload });
@@ -184,7 +185,7 @@ test('offers finished feedback on Home and starts more practice when explicitly 
     done: true, session: { ...activeSession, ended: true, spentMinutes: 5, exercises: 2 },
     latestFeedbackId: latest.id, reviewFeedbackUntil: expiry,
   });
-  const reads = await feedbackReads(page, [latest]);
+  const reads = await feedbackReads(page, [latest], full.revision);
   const writes = [];
   await page.route('**/api/action', route => {
     writes.push(route.request().postDataJSON());
@@ -231,13 +232,14 @@ test('offers finished feedback on Home and starts more practice when explicitly 
 
 test('a missing attempt bookmark still gives an active learner a way back', async ({ page, request }) => {
   const { fullReads } = await journalFixture(page, request, { card: morning, session: activeSession });
-  const reads = await feedbackReads(page, []);
+  const reads = await feedbackReads(page, [], 40);
   await page.goto('/' + attemptHref('missing'));
   const detail = page.locator('#attempt-detail');
   await expect(detail).toContainText('This practice answer could not be found.');
+  expect(fullReads).toEqual(['?view=attempt']);
   await detail.getByRole('link', { name: /Return to current practice/ }).click();
   await expect(page).toHaveURL('/#practice');
   await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
   expect(reads).toEqual(['missing']);
-  expect(fullReads).toEqual(['?view=attempt']);
+  expect(fullReads).toEqual(['?view=attempt', '']);
 });
