@@ -63,6 +63,9 @@ linking to the intended guarantees they realize and any known gaps.
   connects those primitives to word lookup, enrollment and sense selection.
 - [Vocabulary runtime](vocabulary-learning.md): persistence, selection, session
   execution, background preparation and compatibility.
+- [What a vocabulary session retains](vocabulary-learning.md#retained-session-payload-and-hot-path-work):
+  what stays frozen while studying or retrying Finish, and which evidence is
+  still available after the session closes.
 - [Vocabulary study UI](implementation/vocabulary-ui.md): controller/view integration,
   rendering, input behavior and verification surfaces.
 - [Home progress indicators](vocabulary-learning.md#progress-indicators): how study
