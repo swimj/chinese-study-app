@@ -1,9 +1,5 @@
-// Learning days are the learner's local calendar days. Instants stay UTC ISO
-// strings in storage; every day-based learning rule (recall due days and
-// intervals, the check-up, clean days, practiced today,
-// the daily read limit) derives its day key here from the stored instant and the
-// learner's IANA time zone. Because keys are recomputed from instants, a zone
-// change or a DST shift moves day boundaries without rewriting any history.
+// Journal timestamps are UTC instants. Schedules and clean days use the learner's
+// local calendar date; daily practice time and new-word intake use their waking day.
 
 /** Whether the runtime knows this IANA zone name. */
 export function validZone(zone: string): boolean {

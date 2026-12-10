@@ -293,6 +293,6 @@ export function rollPracticeDay<C extends CardLike>(p: PracticeLike<C>, now: Dat
 /** A finished day's end screen gives way to a new mix on the next waking day. */
 export function stale<C extends CardLike>(p: PracticeLike<C>, now: Date, zone: string): boolean {
   const s = p.session;
-  return !!s && (s.ended || (s.stopped === 'exhausted' && p.index >= p.cards.length)) === true &&
-    practiceDay(s.lastAt, zone) !== practiceDay(now, zone);
+  if (!s || (!s.ended && !(s.stopped === 'exhausted' && p.index >= p.cards.length))) return false;
+  return practiceDay(s.lastAt, zone) !== practiceDay(now, zone);
 }

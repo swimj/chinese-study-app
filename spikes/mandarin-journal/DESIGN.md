@@ -96,8 +96,9 @@ same tutor, the same way back, and no form chrome.
   the learner has reached. It reflects progress across short visits,
   including Past mistakes. Reaching the mark leaves the next card available
   when there is useful work. The learner can wrap up open work when ready to
-  leave. When the tutor runs out of useful cards, its closing message invites
-  the learner to read or spend time with Mandarin elsewhere.
+  leave. When the tutor runs out of useful cards, **That’s enough for today**
+  offers the Library and a way home. [Before the target](design/practice/before-target-phone.png)
+  · [Target met](design/practice/target-met-phone.png) · [End of the day](design/practice/enough-today-phone.png)
 - **The Scrapbook** is what today's Home table becomes: the collection of
   pieces, behind its own door. Later, as the town matures, highlights from it
   can surface on the main canvas.
@@ -256,7 +257,6 @@ a copy of Justin’s dogfooded journal.
 **Works:**
 - **Read** is full-bleed paper with a small way back and a tucked-away tutor.
 - **Practice** opens with a scene in large type and shows how much is left.
-  It ends with *Keep going* or *Back home*.
 - **Home's today card** offers one next step. It is the seed of a landmark
   offer.
 - **The scrapbook table** has the right materials for the Scrapbook room:

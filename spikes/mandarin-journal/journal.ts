@@ -990,7 +990,7 @@ function nextReminder(s: State, reserved: ReadonlySet<string>, inputs: PracticeI
     if (decision.admit || retired.has(encounter.form) || reserved.has(normalized(encounter.form)) || (days.get(pieceId) ?? '') > today) return [];
     return [{ pieceId, form: encounter.form, meaning: encounter.gloss, context: encounter.sentence }];
   });
-  const [reminder] = [...saved, ...reading].sort((a, b) =>
+  const [reminder] = [...saved, ...reading].filter(item => !s.practice.session?.skipped.includes(item.pieceId)).sort((a, b) =>
     (days.get(a.pieceId) ?? '').localeCompare(days.get(b.pieceId) ?? ''));
   if (!reminder) return;
   return { purpose: 'remind', source: reminder.pieceId, reminder };
@@ -1016,7 +1016,7 @@ function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false
   const cooling = inputs.coolingReadForms(now, zone);
   const reserved = new Set([...formsInDeck(s), ...inputs.skippedForms(), ...ranked.map(r => normalized(r.target.form)), ...[...progress.heldForms].map(normalized)]);
   if (p.mode === 'Daily mix' && dayCards.filter(c => c.kind === 'read').length < READ_CHECKS_PER_SESSION) {
-    const check = inputs.readChecks(s, now, zone, cooling).find(c => !reserved.has(normalized(c.form)));
+    const check = inputs.readChecks(s, now, zone, cooling).find(c => !reserved.has(normalized(c.form)) && !skipped.has(c.form));
     if (check) return { purpose: 'read', source: check.form, readCheck: check };
   }
   for (const form of cooling) reserved.add(normalized(form));
@@ -1333,7 +1333,9 @@ function moveQueued(s: State, card: QueuedCard, now: Date) {
   const p = s.practice;
   const session = p.session;
   if (!session) throw new Error('No practice session to prepare for');
-  s.pending.splice(s.pending.indexOf(card), 1);
+  const index = s.pending.indexOf(card);
+  if (index === -1) throw new Error('The prepared card is missing from the practice queue');
+  s.pending.splice(index, 1);
   p.cards.push(card);
   session.failures = 0;
   scheduleReserved(p, p.index + Number(!!p.pendingRecall));
@@ -1348,15 +1350,15 @@ async function startPractice(s: State, mode: string, backend: Backend, retry: bo
   const generates = mode !== 'Past mistakes';
   if (p.mode === mode && session) {
     if (generates) {
+      if (!session.ended && !(retry && session.stopped === 'failed' && !currentCard(p))) return;
       if (session.ended) {
         // A voluntary end can leave unanswered cards behind it, even in a finite starter deck.
         session.ended = false;
         delete session.wrapRequested;
         session.lastAt = now.toISOString();
         session.shownAt = currentCard(p) ? now.toISOString() : null;
-      } else if (retry && session.stopped === 'failed' && !currentCard(p)) {
-        resume(session, now);
-      } else return;
+      }
+      if (retry && session.stopped === 'failed' && !currentCard(p)) resume(session, now);
       if (!currentCard(p) && needsCard(p)) {
         const queued = nextQueued(s, outbox);
         if (queued) moveQueued(s, queued, now);
@@ -1404,10 +1406,8 @@ async function startPractice(s: State, mode: string, backend: Backend, retry: bo
     const queued = nextQueued(s, outbox);
     const correction = mode === 'Daily mix' && readyCorrection(outbox);
     if (correction) s.practice.cards.push(correction);
-    else if (!queued || !firstRecall(queued)) {
-      if (prioritySources(s, outbox.priority(), outbox.corrections()).some(x => x.stage === 'first'))
-        await generateNow(s, backend, outbox, now);
-    }
+    else if ((!queued || !firstRecall(queued)) && prioritySources(s, outbox.priority(), outbox.corrections()).some(x => x.stage === 'first'))
+      await generateNow(s, backend, outbox, now);
     for (let card = nextQueued(s, outbox); card; card = nextQueued(s, outbox))
       moveQueued(s, card, now);
     // The first card costs at most one model call; the rest are prepared ahead.
@@ -3684,8 +3684,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
               const now = new Date();
               const prepared = nextQueued(latest, currentInputs);
               if (prepared) moveQueued(latest, prepared, now);
-              else if (queued) {
-                // Another action changed the queue. Read again before deciding practice is exhausted.
+              else if (queued || (!pick && nextSource(latest, currentInputs, now))) {
+                // Work changed while this slot was waiting to commit. Select again before stopping.
                 activityOutcome('Discarded');
                 db.exec('COMMIT');
                 return;
