@@ -154,7 +154,7 @@ test('loads a bookmarked reveal, updates its hook, and keeps late feedback off t
   const detail = page.locator('#attempt-detail');
   const hook = detail.locator('.reveal-hook');
   const older = detail.getByRole('link', { name: 'Older', exact: true });
-  await expect(hook).toContainText('thinking');
+  await expect(hook.locator('.practice-wait .sr')).toHaveText('Preparing a memory hook…');
   await older.focus();
   await page.clock.fastForward(900);
   await hookRead.promise;
@@ -279,7 +279,8 @@ test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes
   const previous = await (await request.get(urlFor(latest.olderId))).json();
   await page.setViewportSize({ width: testInfo.project.name === 'webkit-phone' ? 390 : 560, height: 800 });
   await page.goto('/' + attemptHref(latest.attempt.id));
-  await page.addStyleTag({ content: 'html { font-size: 150%; }' });
+  await page.addStyleTag({ content: ':root { font-size: 150%; }' });
+  await expect(page.locator('html')).toHaveCSS('font-size', '24px');
   const detail = page.locator('#attempt-detail');
   await detail.getByRole('link', { name: 'Older' }).focus();
   await page.keyboard.press('Enter');
