@@ -72,15 +72,19 @@ test('opening the live journal snapshots it first, keeping the newest copies', a
   }
 });
 
-test('a copy of the live journal is a separate, consistent database', async () => {
+test('copyDatabase includes committed WAL changes and leaves the source independent', async () => {
   const s = sandbox();
   try {
     const live = join(s.root, 'live.sqlite');
-    seed(live, '{"words":2}');
+    seed(live, '{"words":1}');
+    using writer = new DatabaseSync(live);
+    writer.exec('PRAGMA journal_mode=WAL; PRAGMA wal_autocheckpoint=0');
+    writer.prepare('UPDATE journal SET body=? WHERE id=1').run('{"words":2}');
     const target = join(s.checkout, '.local', 'live-copy.sqlite');
     await copyDatabase(live, target);
-    seed(join(s.root, 'other.sqlite'), '{}');
     const db = new DatabaseSync(target);
+    assert.equal(db.prepare('PRAGMA integrity_check').get()!.integrity_check, 'ok');
+    assert.equal(db.prepare('SELECT body FROM journal').get()!.body, '{"words":2}');
     db.prepare('UPDATE journal SET body = ?').run('{"changed":true}');
     db.close();
     const original = new DatabaseSync(live, { readOnly: true });
