@@ -3,12 +3,13 @@ export function appendPracticeFormActions(container, { card, skipItems, removalF
   if (!skipItems.length && !removalForms.length) return;
   const actions = document.createElement('div');
   actions.className = 'practice-skip-actions';
-  function actionButton(label, fields) {
+  function actionButton(key, label, fields) {
     const button = document.createElement('button');
     button.type = 'button';
     button.textContent = label;
     button.className = 'text-button';
     button.dataset.mutation = '';
+    button.setAttribute('aria-keyshortcuts', key);
     button.onclick = () => submit({ cardId: card.id, ...fields });
     return button;
   }
@@ -19,7 +20,7 @@ export function appendPracticeFormActions(container, { card, skipItems, removalF
     return word;
   }
   for (const { form, attemptId } of skipItems) {
-    const skip = actionButton('Skip for today', { type: 'skipForToday', attemptId, form });
+    const skip = actionButton('S', 'Skip for today', { type: 'skipForToday', attemptId, form });
     if (skipItems.length > 1 || (answered && removalForms.length > 1))
       skip.replaceChildren('Skip ', expression(form), ' for today');
     actions.append(skip);
@@ -33,11 +34,12 @@ export function appendPracticeFormActions(container, { card, skipItems, removalF
     removals.className = 'practice-removal-choices';
     const summary = document.createElement('summary');
     summary.textContent = 'Not worth studying…';
+    summary.setAttribute('aria-keyshortcuts', 'N');
     removals.append(summary);
     actions.append(removals);
   }
   for (const form of removalForms) {
-    const remove = actionButton('Not worth studying', { type: 'withdrawAdmission', ...(form && { form }) });
+    const remove = actionButton('N', 'Not worth studying', { type: 'withdrawAdmission', ...(form && { form }) });
     if (multiple || (form && card.kind === 'open')) remove.append(' · ', expression(form));
     removals.append(remove);
   }

@@ -42,6 +42,11 @@ function button(title, action, cls, mutation = false) {
   el.onclick = action;
   return el;
 }
+function practiceButton(key, title, action, cls, mutation = false) {
+  const el = button(title, action, cls, mutation);
+  if (key) el.setAttribute('aria-keyshortcuts', key);
+  return el;
+}
 function labelled(el, name) {
   el.setAttribute('aria-label', name);
   el.title = name;
@@ -716,14 +721,14 @@ function attemptContent(attempt, card, result, next) {
   }
   const actions = node('div', undefined, 'feedback-actions');
   if (!selfReported) {
-    actions.append(withIcon(labelled(button('Ask', () => primeTutor({
+    actions.append(withIcon(labelled(practiceButton(next && 'A', 'Ask', () => primeTutor({
       surface: 'practice', referenceId: attempt.id, label: revealed ? 'the revealed answer' : 'your practice answer',
       source: [card.prompt, attempt.answer, result.feedback].filter(Boolean).join('\n'),
     }), 'text-button'), 'Ask the tutor about this answer'), 'ask'));
   }
   // A bad exercise counts neither for nor against the learner.
   if (attempt.flagged) actions.append(withIcon(node('p', 'Flagged · won’t count', 'small flagged'), 'flag'));
-  else actions.append(withIcon(labelled(button('Flag', () => submit({ type: 'flagExercise', attemptId: attempt.id }), 'text-button quiet'), 'Flag as a bad exercise'), 'flag'));
+  else actions.append(withIcon(labelled(practiceButton(next && 'F', 'Flag', () => submit({ type: 'flagExercise', attemptId: attempt.id }), 'text-button quiet'), 'Flag as a bad exercise'), 'flag'));
   if (next) actions.append(next);
   box.append(actions);
   return box;
@@ -755,7 +760,7 @@ function renderSessionEnd(body, mode, done, session) {
     return text;
   }
   if (!done || !session) {
-    const start = button('Start practice', () => startPractice(mode, done), 'primary', true);
+    const start = practiceButton('P', 'Start practice', () => startPractice(mode, done), 'primary', true);
     body.append(start);
     return start;
   }
@@ -771,7 +776,7 @@ function renderSessionEnd(body, mode, done, session) {
   }
   if (!exhausted) {
     const actions = node('div', undefined, 'session-actions');
-    actions.append(button(failed ? 'Try again' : 'Keep going · 5 min', () => startPractice(mode, true), 'primary', true));
+    actions.append(practiceButton('P', failed ? 'Try again' : 'Keep going · 5 min', () => startPractice(mode, true), 'primary', true));
     if (!failed) actions.append(link('Back home', '#home'));
     end.append(actions);
   }
@@ -988,9 +993,7 @@ function renderLesson(body, card, hadFocus) {
     teaching.control.focus({ preventScroll: true });
 }
 function practiceNext(card, label) {
-  const next = button(label, () => submit({ type: 'next', cardId: card.id }), 'primary practice-next', true);
-  next.setAttribute('aria-keyshortcuts', 'Space');
-  return next;
+  return practiceButton('Space', label, () => submit({ type: 'next', cardId: card.id }), 'primary practice-next', true);
 }
 function renderRefresh(card, continueLabel) {
   const body = node('div', undefined, 'exercise');
@@ -1000,8 +1003,8 @@ function renderRefresh(card, continueLabel) {
   if (!card.refresher) {
     const choices = node('div', undefined, 'options');
     const choose = (choice) => submit({ type: 'refreshChoice', cardId: card.id, choice });
-    choices.append(button('I remember this', () => choose('remembered'), '', true),
-      button('Refresh my memory', () => choose('refreshed'), '', true));
+    choices.append(practiceButton('1', 'I remember this', () => choose('remembered'), '', true),
+      practiceButton('2', 'Refresh my memory', () => choose('refreshed'), '', true));
     body.append(choices);
     return body;
   }
@@ -1050,12 +1053,13 @@ function renderExercise(card, result, attempt, continueLabel) {
     if (value.trim()) return submit({ type: 'answer', cardId: card.id, answer: value.trim(),
       ...(card.shownAt && { shownAt: card.shownAt }), ...(draft.pausedAnswer && { afterTypoPause: true }) });
   }
-  const reveal = () => button(read ? 'Reveal answer' : 'Show me', () => submit({ type: 'reveal', cardId: card.id }), 'text-button show-me', true);
+  const reveal = () => practiceButton('R', read ? 'Reveal answer' : 'Show me', () => submit({ type: 'reveal', cardId: card.id }), 'text-button show-me', true);
   if (read && !card.readRevealed) {
     body.append(reveal());
   } else if (card.kind === 'choice' || reminder || read) {
     const choices = node('div', undefined, 'options');
-    for (const choice of card.choices) choices.append(button(choice, () => answer(choice), '', true));
+    for (const [index, choice] of card.choices.entries())
+      choices.append(practiceButton(String(index + 1), choice, () => answer(choice), '', true));
     if (read) {
       const answer = body.querySelector('.read-answer');
       answer.id = 'read-check-answer';
@@ -1095,8 +1099,8 @@ function renderExercise(card, result, attempt, continueLabel) {
       updatePause();
       persist();
     };
+    send.setAttribute('aria-keyshortcuts', recall ? 'Enter' : 'Control+Enter Meta+Enter');
     if (!recall) {
-      send.setAttribute('aria-keyshortcuts', 'Control+Enter Meta+Enter');
       send.title = 'Send with Ctrl+Enter or ⌘+Enter';
       field.onkeydown = (e) => {
         if (e.key !== 'Enter' || !(e.ctrlKey || e.metaKey) || e.shiftKey || e.altKey ||
@@ -1599,15 +1603,44 @@ get('practice-switch').onclick = async () => {
     focusTarget(body.querySelector('.teaching-next, .prompt, h2, p') || body);
   }
 };
-// Space turns the practice card when the learner is reading the lesson or feedback.
 document.addEventListener('keydown', (e) => {
-  if (e.key !== ' ' || e.repeat || e.isComposing || e.keyCode === 229 || e.defaultPrevented || page !== 'practice' || busy || ui.pending || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey) return;
-  if (get('active-practice').hidden || e.target.closest?.('#tutor')) return;
-  const next = get('practice-body').querySelector('.teaching-next, .practice-next');
-  if (!next || e.target.closest?.('input, textarea, select, button, a[href], summary, [contenteditable], dialog')) return;
+  if (page !== 'practice' || e.defaultPrevented) return;
+  const session = get('active-practice');
+  const target = e.target instanceof Element ? e.target : document.activeElement;
+  const current = route();
+  if (session.hidden || current.page !== 'practice' || current.kind === 'attempt') return;
+  if (target !== document.body && !target.closest('[data-page="practice"]')) return;
+  if (target.closest('input, textarea, select, [contenteditable], [role="textbox"], dialog, [role="dialog"]')) return;
+  const space = e.key === ' ';
+  if (e.repeat || e.isComposing || e.keyCode === 229 || e.altKey || e.ctrlKey || e.metaKey || e.shiftKey ||
+      busy || ui.pending || actionRequests || practiceWaiting) {
+    // A focused Continue would otherwise receive a native Space click on keyup.
+    if (space && target.matches('[aria-keyshortcuts="Space"]')) e.preventDefault();
+    return;
+  }
+  // Space on a focused interactive element keeps its native activation.
+  if (space && target.closest('button, a[href], summary')) return;
+  if (!space && !/^[a-z0-9]$/i.test(e.key)) return;
+  const key = space ? 'Space' : e.key.toUpperCase();
+  const shortcut = `[aria-keyshortcuts="${key}"]`;
+  const disclosure = session.querySelector('details:not([open]) > summary' + shortcut);
+  if (disclosure?.checkVisibility()) {
+    e.preventDefault();
+    disclosure.click();
+    disclosure.parentElement.querySelector('button').focus();
+    return;
+  }
+  const buttons = [...session.querySelectorAll('button:not(:disabled)' + shortcut)].filter(el => el.checkVisibility());
+  if (!buttons.length) return;
   e.preventDefault();
-  next.click();
-  next.focus({ preventScroll: true });
+  // Several words can be eligible. Cycle focus and let Enter confirm the named word.
+  if (buttons.length > 1) {
+    buttons[(buttons.indexOf(document.activeElement) + 1) % buttons.length].focus();
+    return;
+  }
+  const control = buttons[0];
+  control.focus({ preventScroll: true });
+  control.click();
 });
 function openThreadForm(open) {
   get('thread-form').hidden = !open;
