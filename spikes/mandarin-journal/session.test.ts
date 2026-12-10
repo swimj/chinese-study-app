@@ -628,6 +628,7 @@ test('a revealed fixture word rotates through fresh clozes, survives reopening, 
       const response = await j.act({ type: 'answer', id: eventId, cardId: card.id, answer: typed });
       assert.equal(response.practice.result?.correct, correct);
       assert.deepEqual(response.practice.skipItems, index === answers.length - 1 ? [] : [item]);
+      assert.equal(!!response.practice.result?.oneCorrectLeft, index === 1 || index === 3);
       const event = eventById(db, eventId)!;
       assert.deepEqual([event.kind, event.ref, event.context.retryOf, event.context.sourceAnswerId, event.targets],
         ['answer', card.id, original.id, reveal.id, ['分心']]);

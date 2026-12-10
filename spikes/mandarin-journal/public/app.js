@@ -1,7 +1,7 @@
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
 import { readChatStream } from './chat-stream.js';
-import { createTurnProgress } from './turn-progress.js';
+import { createTurnProgress, practiceWait } from './turn-progress.js';
 import { appendPracticeFormActions } from './practice-form-actions.js';
 import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
@@ -613,8 +613,8 @@ function renderRevealHook(el, hook, card) {
   const focused = el.parentElement?.querySelector('.feedback-actions :focus');
   const bounds = focused?.getBoundingClientRect();
   el.dataset.status = hook.status;
-  el.textContent = hook.status === 'ready' ? hook.text
-    : hook.status === 'pending' ? 'The tutor is thinking of a memory hook…' : 'The tutor couldn’t prepare a memory hook.';
+  el.replaceChildren(hook.status === 'ready' ? hook.text
+    : hook.status === 'pending' ? practiceWait('Preparing a memory hook…') : 'The tutor couldn’t prepare a memory hook.');
   if (hook.status === 'ready') annotations.practicePart(el, card, 'hook');
   // A longer hook can push a visible, focused control behind the floating tutor.
   if (bounds && bounds.top >= 0 && bounds.top < innerHeight) focused.scrollIntoView({ block: 'nearest' });
@@ -673,7 +673,7 @@ function readCheckContent(card, headingTag) {
   }
   return body;
 }
-function attemptContent(attempt, card, result, next, skipItems = []) {
+function attemptContent(attempt, card, result, next) {
   const box = node('div', undefined, 'feedback');
   const selfReported = card.kind === 'reminder' || card.kind === 'read';
   const revealed = result.outcome === 'revealed';
@@ -697,13 +697,18 @@ function attemptContent(attempt, card, result, next, skipItems = []) {
     const text = result.correct === true && attempt && !tutorCredit ? ruleAnswer : result.feedback;
     if (attempt && (result.correct !== true || attempt.answer !== text))
       box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
-    box.append(node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback'));
+    const verdict = node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback');
+    if (result.oneCorrectLeft && next && !attempt?.flagged) {
+      const progress = node('span', undefined, 'word-progress');
+      progress.id = 'word-progress';
+      progress.setAttribute('role', 'img');
+      progress.setAttribute('aria-label', '1 more correct answer to finish this word');
+      next.setAttribute('aria-describedby', progress.id);
+      verdict.append(progress);
+    }
+    box.append(verdict);
     if (tutorCredit) box.append(node('p', card.kind === 'revision' ? 'One possible revision' : 'The card’s answer', 'small'));
     box.append(practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
-    if (result.retryReleased)
-      box.append(node('p', attempt?.gradeSource === 'tutor' ? 'This cue won’t repeat.' : 'That works too, so no need to repeat this one.', 'sub'));
-    if (result.correct === true && skipItems.length)
-      box.append(node('p', 'One more correct answer closes this word.', 'small'));
   }
   if (!attempt) {
     if (next) box.append(next);
@@ -737,16 +742,19 @@ function renderSessionProgress(session) {
 // The state of practice with no card in front of the learner. Returns the element to focus.
 function renderSessionEnd(body, mode, done, session) {
   if (session?.waiting) {
-    const waiting = node('p', 'Preparing the next exercise…', 'session-waiting');
+    const waiting = node('p', undefined, 'session-waiting');
     waiting.setAttribute('role', 'status');
+    waiting.append(practiceWait('Preparing the next exercise…'));
     body.append(waiting);
     return waiting;
   }
   const emptyReview = done && mode === 'Past mistakes' && !state.practice.canReviewMisses;
-  if (emptyReview || !done || !session) {
-    const text = node('p', emptyReview ? 'No missed exercises left to revisit.' : 'Ready when you are.');
+  if (emptyReview) {
+    const text = node('p', 'No missed exercises left to revisit.');
     body.append(text);
-    if (emptyReview) return text;
+    return text;
+  }
+  if (!done || !session) {
     const start = button('Start practice', () => startPractice(mode, done), 'primary', true);
     body.append(start);
     return start;
@@ -843,7 +851,7 @@ function renderPractice() {
   const reviewing = mode === 'Past mistakes';
   const switchSession = get('practice-switch');
   switchSession.hidden = !reviewing && !state.practice.canReviewMisses;
-  switchSession.textContent = reviewing ? 'Start regular practice' : 'Start a session with missed exercises';
+  switchSession.textContent = reviewing ? 'Start regular practice' : 'Review missed exercises';
   const attempt = historical ? state.attempts.find((a) => a.id === target.id)
     : result && state.attempts.findLast((a) => a.card.id === card?.id);
   const session = state.practice.session;
@@ -897,14 +905,14 @@ function renderPractice() {
     settleFocus(renderSessionEnd(body, mode, done, session));
     return;
   }
-  renderPracticeCard(body, card, result, attempt, session, skipItems, hadFocus, settleFocus);
+  renderPracticeCard(body, card, result, attempt, session, hadFocus, settleFocus);
   if (originalNote) body.append(link('Original tutor note ↗', originalNote, 'text-button'));
   if (!pendingRecall) appendPracticeFormActions(body, {
     card, skipItems: result ? skipItems : skipItems.slice(0, 1), removalForms, answered: !!result,
   }, submit);
 }
 
-function renderPracticeCard(body, card, result, attempt, session, skipItems, hadFocus, settleFocus) {
+function renderPracticeCard(body, card, result, attempt, session, hadFocus, settleFocus) {
   if (card.kind === 'lesson') {
     renderLesson(body, card, hadFocus);
     return;
@@ -917,7 +925,7 @@ function renderPracticeCard(body, card, result, attempt, session, skipItems, had
     settleFocus(refresh.querySelector(card.refresher ? '.practice-next' : '.prompt'));
     return;
   }
-  const exercise = renderExercise(card, result, attempt, continueLabel, skipItems);
+  const exercise = renderExercise(card, result, attempt, continueLabel);
   const focusExercise = () => settleFocus(exercise.querySelector(result ? '.practice-next'
     : card.kind === 'read' && card.readRevealed ? '.options button' : 'input, textarea') ?? exercise.querySelector('.prompt'));
   const beats = card.teaching?.length ? card.teaching : null;
@@ -1013,27 +1021,27 @@ function renderRefresh(card, continueLabel) {
 get('undo-removal').onclick = () => submit({
   type: 'undoAdmissionWithdrawal', withdrawalId: state.practice.undoRemoval.withdrawalId,
 });
-function renderExercise(card, result, attempt, continueLabel, skipItems) {
+function renderExercise(card, result, attempt, continueLabel) {
   const body = node('div', undefined, 'exercise');
   const reminder = card.kind === 'reminder';
   const read = card.kind === 'read';
   if (reminder) body.append(reminderContent(card, 'p'));
   else if (read) body.append(readCheckContent(card, 'p'));
   else {
-    const formName = { choice: 'Multiple choice', recall: 'Recall', open: 'Conversation', revision: card.instruction,
-      question: 'Answer a question', express: 'Express a thought', revise: 'Revise a line' };
-    body.append(node('p', formName[card.format ?? card.kind], 'small card-type'), practiceText(card, 'prompt', 'p', card.prompt, 'prompt'));
+    if (card.kind === 'revision') body.append(node('p', card.instruction, 'small card-type'));
+    body.append(practiceText(card, 'prompt', 'p', card.prompt, 'prompt'));
   }
   if (result) {
-    body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel), skipItems));
+    body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel)));
     return body;
   }
   if (state.practice.pendingRecall) {
     // This tab's own submission already has an inline progress message.
     if (ui.pending?.id === state.practice.pendingRecall.id) return body;
     body.append(node('p', 'Your answer', 'small'), node('p', state.practice.pendingRecall.answer, 'answer-text'));
-    const status = node('p', 'Waiting for tutor feedback…', 'sub');
+    const status = node('p', undefined, 'sub');
     status.setAttribute('role', 'status');
+    status.append(practiceWait('Waiting for tutor feedback…'));
     body.append(status);
     return body;
   }
@@ -1058,7 +1066,8 @@ function renderExercise(card, result, attempt, continueLabel, skipItems) {
   } else {
     const recall = card.kind === 'recall';
     const form = node('form', undefined, 'practice-response');
-    const label = node('label', recall ? 'Your answer' : card.kind === 'revision' ? 'Your revision' : 'Your reply');
+    const label = node('label');
+    label.append(node('span', recall ? 'Your answer' : card.kind === 'revision' ? 'Your revision' : 'Your reply', 'sr'));
     const field = node(recall ? 'input' : 'textarea');
     field.lang = 'zh';
     field.required = true;

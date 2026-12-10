@@ -56,7 +56,7 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   });
   await page.clock.install();
   await page.goto('/#practice');
-  await expect(page.locator('.reveal-hook')).toContainText('thinking');
+  await expect(page.locator('.reveal-hook .practice-wait .sr')).toHaveText('Preparing a memory hook…');
   await expect.poll(() => revisions).toEqual([String(full.revision)]);
   await page.locator('.practice-next').click();
   await expect(page.locator('.turn-working')).toBeVisible();
@@ -67,6 +67,7 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   const unchanged = page.waitForResponse(response => new URL(response.url()).pathname === '/api/practice');
   finishAction.resolve();
   await expect(page.locator('.session-waiting')).toBeVisible();
+  await expect(page.locator('.session-waiting .practice-wait .sr')).toHaveText('Preparing the next exercise…');
   expect((await unchanged).status()).toBe(304);
   await expect(page.locator('#practice-body .prompt')).toHaveText(ready.practice.card.prompt);
   expect(revisions).toEqual([full.revision, next.revision, next.revision].map(String));
