@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { readerDecisionPolicy } from '../reader-decision.ts';
 import { printSelectorReport } from './decision-metrics.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
-import { decisionArms, type DecisionArm, runDecision, runNativeDecision } from './decision-provider.ts';
+import { decisionArms, decisionKeyName, isComparisonArm, type DecisionArm, runDecision } from './decision-provider.ts';
 import { decisionQuestion, questionTypes } from './decision-questions.ts';
 import { exportDecisions } from './export-decisions.ts';
 
@@ -16,10 +16,11 @@ if (!arm || !Object.hasOwn(decisionArms, arm) || !destination || !Number.isSafeI
   throw new Error(`Usage: decision-run.ts [--panel original|missing-senses] [--window paragraph|sentence|clause] [--format fields|named|inline] ARM NEW_OUTPUT.jsonl [REPEATS]\nArms: ${Object.keys(decisionArms).join(', ')}`);
 }
 const model = arm as DecisionArm;
-if (presentation && decisionArms[model].model !== readerDecisionPolicy.model) {
-  throw new Error('The passage experiment uses ' + readerDecisionPolicy.model);
+if (presentation && !isComparisonArm(model)) {
+  throw new Error('The passage experiment supports d1-ultra and luna-decisions');
 }
-if (!process.env.OPENROUTER_API_KEY) throw new Error('Missing OPENROUTER_API_KEY');
+const keyName = decisionKeyName(model);
+if (!process.env[keyName]) throw new Error('Missing ' + keyName);
 // OpenRouter free routes allow 20 requests/minute. Pace request starts outside
 // the measured interval so the trial records reader-visible network latency.
 const spacingMs = decisionArms[model].model.endsWith(':free') ? 3050 : 0;
@@ -38,9 +39,8 @@ try {
         if (waitMs > 0) await delay(waitMs);
         const at = new Date().toISOString();
         nextStart = performance.now() + spacingMs;
-        const result = presentation
-          ? await runNativeDecision(readerDecisionPolicy.model, input.question, input.options, input.state, readerDecisionPolicy.timeoutMs)
-          : await runDecision(model, input.question, input.options, input.state);
+        const result = await runDecision(model, input.question, input.options, input.state,
+          presentation ? readerDecisionPolicy.timeoutMs : undefined);
         writeSync(out, JSON.stringify({
           caseId: fixture.id, arm, question, repeat, repeats, at,
           ...(presentation && { presentation, threshold: readerDecisionPolicy.threshold, timeoutMs: readerDecisionPolicy.timeoutMs }),

@@ -7,7 +7,7 @@ import { decisionCases, missingSenseCases } from './decision-cases.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
 import { readPresentation } from './decision-presentation-args.ts';
 import { candidateText, decisionQuestion, questionTypes, type DecisionPresentation, type QuestionType } from './decision-questions.ts';
-import { decisionArms } from './decision-provider.ts';
+import { decisionArms, isComparisonArm } from './decision-provider.ts';
 
 const probability = z.number().min(0).max(1);
 const rawRow = z.object({
@@ -44,7 +44,7 @@ export function exportDecisions(paths: string[], fixtures = decisionCases) {
       repeats ??= r.repeats;
       const fixture = casesById.get(r.caseId);
       const config = decisionArms[r.arm as keyof typeof decisionArms];
-      if (presentation && (r.model !== readerDecisionPolicy.model || r.timeoutMs !== readerDecisionPolicy.timeoutMs ||
+      if (presentation && (!isComparisonArm(r.arm) || r.timeoutMs !== readerDecisionPolicy.timeoutMs ||
           r.threshold !== readerDecisionPolicy.threshold)) throw new Error('Unexpected reader decision policy in ' + path);
       if (!fixture || name !== arm || !config || r.model !== config.model || (!presentation && repeats < 5) ||
           r.repeats !== repeats || r.repeat > repeats) throw new Error('Unexpected arm or fixture in ' + path);
