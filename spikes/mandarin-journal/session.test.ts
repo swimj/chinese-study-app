@@ -98,6 +98,38 @@ function recallCard(label = 'Pick'): TutorResult {
 }
 const card = (kind: 'choice' | 'open', purpose?: Purpose) => ({ kind, purpose });
 
+test('a Talk reply and a practice answer on separate connections commit while the friend is thinking', async t => {
+  const box = sandbox();
+  let started!: () => void, finish!: (reply: string) => void;
+  const thinking = new Promise<void>(resolve => { started = resolve; });
+  const reply = new Promise<string>(resolve => { finish = resolve; });
+  const talk = openJournal(box.path, {
+    ...demo,
+    friend: async () => { started(); return reply; },
+  });
+  const practice = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  t.after(() => { talk.close(); practice.close(); db.close(); box.done(); });
+
+  await practice.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
+  await settle(practice);
+  const card = practice.get().practice.card!;
+  const expected = catalogue.find(seed => seed.id === card.id)!.answer;
+  const chat = talk.act({ type: 'chat', id: randomUUID(), message: '我们聊聊周末吧。', source: '' });
+  await thinking;
+  const blob = () => db.prepare('SELECT body,revision FROM journal WHERE id=1').get();
+  const before = blob();
+  const answerId = randomUUID();
+  const answered = await practice.actPractice({ type: 'answer', id: answerId, cardId: card.id, answer: expected });
+  assert.equal(answered.practice.result?.correct, true);
+  assert.deepEqual(blob(), before);
+  finish('好啊！');
+  const state = await chat;
+  assert.equal(state.chat.at(-1)?.text, '好啊！');
+  assert.equal(state.attempts.at(-1)?.id, answerId);
+  assert.equal(practice.getPractice(answered.revision), null);
+});
+
 test('feedback follows the last seven learner days, with a one-hour offer for the session that produced it', async t => {
   const finishedAt = '2026-11-03T05:30:00.000Z';
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse(finishedAt) });
