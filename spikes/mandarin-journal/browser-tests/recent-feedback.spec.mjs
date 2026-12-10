@@ -4,7 +4,7 @@ const yesterday = { id: 'yesterday', kind: 'recall', prompt: 'How do you say yes
 const today = { id: 'today', kind: 'recall', prompt: 'How do you say today?', answer: '今天' };
 const tomorrow = { id: 'tomorrow', kind: 'recall', prompt: 'How do you say tomorrow?', answer: '明天' };
 const morning = { id: 'morning', kind: 'recall', prompt: 'How do you say tomorrow morning?' };
-const activeSession = { budgetMinutes: 5, spentMinutes: 1, waiting: false, ended: false };
+const activeSession = { spentMinutes: 1, waiting: false, ended: false };
 const attemptHref = id => '#practice/attempt/' + id;
 const correctAttempt = (card, id = `answered-${card.id}`) => ({
   id, card, answer: card.answer, result: { correct: true, feedback: card.answer },
@@ -14,14 +14,16 @@ async function journalFixture(page, request, practice) {
   const full = await (await request.get('/api/state')).json();
   full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   full.revision = 40;
-  full.practice = { mode: 'Daily mix', card: null, done: false, session: null, latestFeedbackId: null, reviewFeedbackUntil: null, ...practice };
+  full.practice = { mode: 'Daily mix', daily: { targetSeconds: 600, spentSeconds: 60 }, card: null, done: false, session: null, latestFeedbackId: null, reviewFeedbackUntil: null, ...practice };
   full.attempts = [];
   const fullReads = [];
   await page.route(url => url.pathname === '/api/state', route => {
     fullReads.push(new URL(route.request().url()).search);
     return route.fulfill({ json: full });
   });
-  return { full, fullReads };
+  const compact = { revision: full.revision, practice: full.practice, attempts: [], notice: '', observations: [] };
+  await page.route(url => url.pathname === '/api/practice', route => route.fulfill({ json: compact }));
+  return { full, fullReads, compact };
 }
 
 async function feedbackReads(page, records, revision, respond) {
@@ -45,7 +47,7 @@ async function feedbackReads(page, records, revision, respond) {
 }
 
 test('pages recent feedback without changing the current exercise or its draft', async ({ page, request }) => {
-  const { full, fullReads } = await journalFixture(page, request, { card: tomorrow, session: activeSession });
+  const { full, fullReads, compact } = await journalFixture(page, request, { card: tomorrow, session: activeSession });
   const history = [correctAttempt(yesterday), correctAttempt(today)];
   const reads = await feedbackReads(page, history, 42);
   const writes = [];
@@ -57,12 +59,12 @@ test('pages recent feedback without changing the current exercise or its draft',
       const attempt = correctAttempt(tomorrow, action.id);
       history.push(attempt);
       const practice = { ...full.practice, result: attempt.result, latestFeedbackId: attempt.id };
-      return route.fulfill({ json: { revision: 41, practice, attempts: [attempt], notice: '', observations: [] } });
+      return route.fulfill({ json: Object.assign(compact, { revision: 41, practice, attempts: [attempt] }) });
     }
     expect(action).toMatchObject({ type: 'next', cardId: tomorrow.id });
     const practice = { ...full.practice, card: morning, latestFeedbackId: history.at(-1).id };
     // The compact response has the latest answer only. Older records never enter the bootstrap state.
-    return route.fulfill({ json: { revision: 42, practice, attempts: [history.at(-1)], notice: '', observations: [] } });
+    return route.fulfill({ json: Object.assign(compact, { revision: 42, practice, attempts: [history.at(-1)] }) });
   });
 
   await page.goto('/#practice');
@@ -181,7 +183,7 @@ test('offers finished feedback on Home and starts more practice when explicitly 
   const latest = correctAttempt(tomorrow);
   const expiry = Date.parse('2030-02-10T16:00:00.000Z');
   await page.clock.install({ time: new Date(expiry - 60_000) });
-  const { full, fullReads } = await journalFixture(page, request, {
+  const { full, fullReads, compact } = await journalFixture(page, request, {
     done: true, session: { ...activeSession, ended: true, spentMinutes: 5, exercises: 2 },
     latestFeedbackId: latest.id, reviewFeedbackUntil: expiry,
   });
@@ -190,6 +192,7 @@ test('offers finished feedback on Home and starts more practice when explicitly 
   await page.route('**/api/action', route => {
     writes.push(route.request().postDataJSON());
     const practice = { ...full.practice, card: morning, done: false, session: activeSession, reviewFeedbackUntil: null };
+    Object.assign(compact, { revision: 43, practice });
     return route.fulfill({ json: { ...full, revision: 43, practice } });
   });
 
@@ -211,11 +214,13 @@ test('offers finished feedback on Home and starts more practice when explicitly 
   await detail.getByRole('button', { name: 'Keep practicing', exact: true }).click();
   await expect(page).toHaveURL('/#practice');
   await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
-  expect(writes).toMatchObject([{ type: 'practice', mode: 'Daily mix', continue: true }]);
+  expect(writes).toMatchObject([{ type: 'practice', mode: 'Daily mix' }]);
+  expect(writes[0]).not.toHaveProperty('continue');
   expect(fullReads).toEqual(['']);
 
   // Leave a freshly loaded Home ticket open across the one-hour boundary.
   const reviewReads = reads.length;
+  Object.assign(compact, { revision: full.revision, practice: full.practice });
   await page.goto('/#home');
   await page.reload();
   await expect(ticket).toContainText('Review feedback');
@@ -234,7 +239,7 @@ test('Back restores the session summary even when its feedback offer expires dur
   const latest = correctAttempt(tomorrow);
   const finished = Date.parse('2030-02-10T16:00:00Z');
   await page.clock.install({ time: new Date(finished) });
-  const { full } = await journalFixture(page, request, {
+  const { full, compact } = await journalFixture(page, request, {
     card: tomorrow, result: latest.result, latestFeedbackId: latest.id, session: activeSession,
   });
   full.attempts.push(latest);
@@ -244,7 +249,7 @@ test('Back restores the session summary even when its feedback offer expires dur
     writes.push(route.request().postDataJSON().type);
     const session = { ...activeSession, ended: true, exercises: 1 };
     const practice = { ...full.practice, done: true, card: null, result: null, session, reviewFeedbackUntil: finished + 3_600_000 };
-    return route.fulfill({ json: { revision: full.revision + 1, practice, attempts: [latest], notice: '', observations: [] } });
+    return route.fulfill({ json: Object.assign(compact, { revision: full.revision + 1, practice, attempts: [latest] }) });
   });
   await page.goto('/#practice');
   await page.locator('.practice-next').click();

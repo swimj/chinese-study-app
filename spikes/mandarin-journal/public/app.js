@@ -6,7 +6,7 @@ import { appendPracticeFormActions } from './practice-form-actions.js';
 import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
-import { createScrapbook, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
+import { createScrapbook, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
 import { compose } from './media-policy.js';
 import { createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
@@ -787,7 +787,7 @@ function renderSessionEnd(body, mode, done, session) {
     return start;
   }
   const failed = session.stopped === 'failed';
-  const enough = mode === 'Daily mix' && session.stopped === 'exhausted';
+  const enough = exhaustedDailyMix(state.practice);
   const end = node('section', undefined, 'session-end');
   const heading = node('h2', failed ? 'Practice paused' : enough ? 'That’s enough for today' : 'Session complete');
   end.append(heading);
@@ -942,7 +942,8 @@ function renderPractice() {
   const originalNote = originalTutorNoteHref((historical ? attempt?.card : card)?.externalNoteId);
   const attemptError = attemptPage?.error;
   const canResume = Boolean(card || session?.waiting);
-  const content = historical ? [target.id, attempt, originalNote, attemptPage?.olderId, attemptPage?.newerId, attemptError, canResume]
+  const exhausted = exhaustedDailyMix(state.practice);
+  const content = historical ? [target.id, attempt, originalNote, attemptPage?.olderId, attemptPage?.newerId, attemptError, canResume, exhausted]
     : [mode, card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, preferredFeedback, currentPracticeDraft(card).pausedAnswer,
       session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
@@ -975,6 +976,7 @@ function renderPractice() {
       if (attemptError && attemptPage.retry) record.append(button('Retry', () => navigate(), 'text-button'));
     }
     if (canResume) record.append(link('Return to current practice →', '#practice', 'text-button'));
+    else if (exhausted) record.append(link('Return to session summary', '#practice/session', 'text-button'));
     else record.append(button('Keep practicing', resumeFromFeedback, 'text-button', true));
     return;
   }
@@ -1289,8 +1291,8 @@ async function navigate(initial = false) {
     (documentLink && !readingLabel(state, target.id)) ||
     (target.kind === 'annotation' && !state.annotationThreads.some(note => note.id === target.id)));
   // A waking day can roll over while the learner is elsewhere in the journal.
-  const revisitPractice = state && previous !== 'practice' && target.page === 'practice' &&
-    !target.kind && !initial && !busy && !ui.pending;
+  const revisitPractice = state && !historyBootstrap && (previous !== 'practice' || previousAttempt) && target.page === 'practice' &&
+    (!target.kind || target.kind === 'session') && !initial && !busy && !ui.pending;
   // Practice responses leave the rest of the journal at the last full revision.
   // Historical pages have their own read. Refresh the rest of the journal when leaving Practice.
   const historical = target.page === 'practice' && target.kind === 'attempt';
@@ -1337,6 +1339,7 @@ async function navigate(initial = false) {
     if (target.page === previous && !target.kind) importReturnFocus?.focus({ preventScroll: true });
   }
   annotations.close();
+  if (target.page !== 'practice' || target.kind !== 'attempt') attemptPage = undefined;
   page = target.page;
   if (previous === 'read' && page !== 'read') reader.leave();
   const leftTutorAttempt = previousAttempt && ui.tutorContext?.surface === 'practice' &&
@@ -1719,20 +1722,23 @@ function nextPracticeMode() {
 }
 async function resumeFromFeedback() {
   const hash = location.hash;
-  // A newer history page can come from a session already started on another device.
-  if (attemptPage?.revision > state.revision || historyBootstrap) {
-    try {
-      const updated = await responseJson(await fetch('/api/practice', { cache: 'no-store' }));
-      if (location.hash !== hash) return;
-      if (updated.revision >= state.revision) mergePracticeView(updated);
-    } catch (err) {
-      if (location.hash === hash) showError(err.message);
-      return;
-    }
+  // Today's deck may have changed while the learner was reading feedback.
+  try {
+    const updated = await responseJson(await fetch('/api/practice', { cache: 'no-store' }));
+    if (location.hash !== hash) return;
+    if (updated.revision >= state.revision) mergePracticeView(updated);
+  } catch (err) {
+    if (location.hash === hash) showError(err.message);
+    return;
   }
+  if (exhaustedDailyMix(state.practice)) {
+    location.hash = 'practice/session';
+    return;
+  }
+  const { card, done, session } = state.practice;
   const mode = nextPracticeMode();
-  if (!state.practice.card && !state.practice.session?.waiting &&
-      !await startPractice(mode, state.practice.done && mode === state.practice.mode)) return;
+  const retry = done && (mode === 'Past mistakes' || session?.stopped === 'failed');
+  if (!card && !session?.waiting && !await startPractice(mode, retry)) return;
   if (location.hash === hash) location.hash = 'practice';
 }
 get('wrap-practice').onclick = () => submit({ type: 'wrapPractice', sessionId: state.practice.session.id });

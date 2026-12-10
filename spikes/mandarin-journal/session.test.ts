@@ -117,8 +117,10 @@ test('feedback follows the last seven learner days, with a one-hour offer for th
     for (const id of ['outside', 'legacy', 'self-report']) assert.deepEqual(neighbors(id), [null, null]);
 
     t.mock.timers.setTime(until + 1);
-    assert.equal(journal.get().practice.session, null, 'the ended session has expired');
+    assert.equal(journal.get().practice.session?.id, session.id, 'the wrapped session survives the feedback offer');
     assert.equal(journal.get().practice.reviewFeedbackUntil, until, 'a cached ticket can recognize the same expiry');
+    t.mock.timers.setTime(Date.parse('2026-11-03T09:00:00Z')); // 04:00 in New York
+    assert.equal(journal.get().practice.session, null, 'a new waking day clears the finished deck');
     assert.deepEqual(neighbors('latest'), ['middle', null], 'a break from practice keeps the last week browsable');
 
     body(box.path, s => {
