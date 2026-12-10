@@ -344,6 +344,16 @@ shared bound; due fragile-cue rechecks rank with the other fragile cues. Strong-
 maintenance draws today's rolled cues with slots scaled to the admitted review
 items. Untimed Start keeps the 1,000-item cap and 50/30/20 allocation.
 
+The scheduled due-backlog report answers a different question from Start: how
+much usable work is already due, regardless of what fits in one session. Its
+Due Pressing count includes ready due Solidify words with usable content, and
+usable fragile cues that meet the Pressing threshold. It counts each review
+word once if one due objective meets the threshold and one due objective is
+usable; these can be different objectives. The count is taken before session
+limits and excludes Strong maintenance, separate Strong rechecks, and work
+that becomes pressing only after it starts. It is neither a count of
+`pressingKeys` nor a forecast of what will be served.
+
 Selection treats Solidify words, any started item still owed work (teaching begun, a
 missed review or pure cue) and items in `pressingKeys` as pressing. While any is
 still available, a not-yet-started new word does not begin. Each appearance rests an
