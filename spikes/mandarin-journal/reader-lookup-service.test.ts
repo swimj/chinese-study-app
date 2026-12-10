@@ -35,16 +35,16 @@ test('the offline fixture provides an occurrence-specific practice recheck witho
 });
 
 test('one clear dictionary card gets the singleton check; both acceptance and deferral retain its probability', async t => {
-  let yes = 0.90;
+  let yes: number;
   const http = stubDecision(t, () => decisionResponse({ type: 'noul', noul: yes }));
   const reader = createLookupService({ dictionaryPath, contextEnabled: true, async context(_arm, input) {
     assert.equal(input.text, '酒保调了一杯螺丝刀。');
     return { ...contextTrace, answer: { span: '螺丝刀', pinyin: 'luósīdāo', gloss: 'a screwdriver cocktail', chunks: [] } };
   } });
   for (const [marked, score, outcome] of [
-    ['箱里有螺【丝】刀。', 0.90, 'accepted'],
+    ['箱里有螺【丝】刀。', 0.87, 'accepted'],
     ['酒保调了一杯螺【丝】刀。', 0.06, 'no'],
-    ['酒保调了一杯螺【丝】刀。', 0.8999, 'below-threshold'],
+    ['酒保调了一杯螺【丝】刀。', 0.84, 'below-threshold'],
   ] as const) {
     yes = score;
     const lookup = await reader.lookup(target('tap', marked));
@@ -53,7 +53,7 @@ test('one clear dictionary card gets the singleton check; both acceptance and de
     assert.equal(call.questionType, 'singleton');
     assert.equal(call.source, 'dictionary');
     assert.match(call.candidate!, /screwdriver/);
-    assert.equal(call.threshold, 0.90);
+    assert.equal(call.threshold, 0.85);
     assert.equal(call.probabilities?.yes, score);
     assert.equal(call.outcome, outcome);
     assert.equal(call.acceptedSenseId, null);
@@ -67,7 +67,7 @@ test('one clear dictionary card gets the singleton check; both acceptance and de
 });
 
 test('a menu uses the exact pointed occurrence and displays the stored card at the cutoff', async t => {
-  const probabilities = { A: 0.90, B: 0.05, C: 0.03, D: 0.02 };
+  const probabilities = { A: 0.85, B: 0.1, C: 0.03, D: 0.02 };
   const http = stubDecision(t, () => decisionResponse({ type: 'choice', choice: 'A', probabilities, confidence: 0.45 }));
   const input = target('selection', '外面下雨了。借的伞还没【还】。明天再去。');
   const lookup = await createLookupService({ dictionaryPath, contextEnabled: false }).lookup(input);
@@ -79,7 +79,7 @@ test('a menu uses the exact pointed occurrence and displays the stored card at t
   assert.deepEqual(Object.keys(request.questions), ['selection']);
   assert.equal(request.questions.selection.criteria.D, 'None fits');
   assert.deepEqual(request.state, { passage: '借的伞还没**还**。' });
-  assert.equal(lookup.evidence.policyVersion, 4);
+  assert.equal(lookup.evidence.policyVersion, 5);
   assert.equal(lookup.route, 'catalog');
   assert.equal(lookup.evidence.latency.route, 'Decision → Catalog');
   assert.deepEqual(lookup.answer, { span: '还', pinyin: 'huán', gloss: 'give something back' });
@@ -96,7 +96,7 @@ test('a menu uses the exact pointed occurrence and displays the stored card at t
   assert.equal(call.selectedOption, 'A');
   assert.equal(call.acceptedSenseId, 'return');
   assert.equal(call.outcome, 'accepted');
-  assert.equal(call.threshold, 0.90);
+  assert.equal(call.threshold, 0.85);
   assert.equal(call.promptSha256.length, 64);
   assert.equal(call.upstreamProvider, 'Test upstream');
   assert.deepEqual(call.providerTiming, { 'Upstream generation': 17.5 });
@@ -143,7 +143,7 @@ test('a deferred menu leads to one Sol call depending on the recorded decision a
   const input = target('tap', '先还有两把，后来【还】剩一把。');
   const cases = [
     { outcome: 'none-fits', scores: { A: 0.01, B: 0.02, C: 0.01, D: 0.96 }, winner: 'D' },
-    { outcome: 'below-threshold', scores: { A: 0.04, B: 0.8999, C: 0.01, D: 0.0501 }, winner: 'B' },
+    { outcome: 'below-threshold', scores: { A: 0.04, B: 0.8499, C: 0.01, D: 0.1001 }, winner: 'B' },
     { outcome: 'error', error: 'HTTP 404', status: 404 },
     { outcome: 'error', error: 'HTTP 429', status: 429 },
     { outcome: 'error', error: 'Decision timed out' },

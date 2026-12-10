@@ -13,11 +13,11 @@ function recordAnswer(db: DatabaseSync, id: string, time = at) {
     context: { prompt: 'private cue', reference: '参考', correct: false } });
 }
 function binary(yes: number, elapsedMs = 200): RecallShadowResult {
-  return { arm: 'meaning-binary', policyVersion: version, model: 'test', servedModel: 'test-rev',
+  return { arm: 'meaning-binary', policyVersion: version, provider: 'openai', model: 'test', servedModel: 'test-rev',
     selectedId: yes > 0.5 ? 'yes' : 'no', probabilities: { yes, no: 1 - yes }, confidence: Math.max(yes, 1 - yes),
     elapsedMs, error: null, inputTokens: 150, outputTokens: 0, costUsd: 0.00001 };
 }
-const graded: RecallShadowResult = { ...binary(0.2), arm: 'meaning-graded', selectedId: 'cue_mismatch',
+const graded: RecallShadowResult = { ...binary(0.2), arm: 'meaning-graded', provider: 'openrouter', selectedId: 'cue_mismatch',
   confidence: 0.49, probabilities: { fits: 0.19, typo: 0.22, cue_mismatch: 0.49, miss: 0.1 } };
 
 test('the feedback transaction claims an answer once; a peer result survives interruption without a retry', () => {
@@ -60,10 +60,10 @@ test('Model activity compares both arms against tutor annotations and counts all
   const cases = [
     { id: 'a', yes: 0.9, judgments: ['ambiguous_cue'], judgment: 'ambiguous_cue', band: 'atLeast90' },
     { id: 'b', yes: 0.7, judgments: ['valid_alternative', 'ambiguous_cue'], judgment: 'valid_alternative + ambiguous_cue', band: '70to80' },
-    { id: 'c', yes: 0.8, judgments: ['valid_alternative'], judgment: 'valid_alternative', band: '80to90' },
+    { id: 'c', yes: 0.8499, judgments: ['valid_alternative'], judgment: 'valid_alternative', band: '80to85' },
     { id: 'd', yes: 0.99, judgments: [], judgment: 'tutor_unavailable', band: 'atLeast90' },
     { id: 'e', yes: 0.03, judgments: ['retry'], judgment: 'none', band: 'below70' },
-    { id: 'f', yes: 0.95, judgments: [], judgment: 'none', band: 'atLeast90' },
+    { id: 'f', yes: 0.85, judgments: [], judgment: 'none', band: '85to90' },
   ];
   for (const [index, sample] of cases.entries()) {
     recordAnswer(db, sample.id);
@@ -97,6 +97,7 @@ test('Model activity compares both arms against tutor annotations and counts all
   assert.equal(pending.version, 'shadow-test-v2');
   assert.equal(pending.binary.pending, 1);
   assert.equal(group.answers, 6);
+  assert.equal(group.threshold, 0.85);
   assert.equal(group.binary.knownUsd.toFixed(6), '0.000060');
   assert.deepEqual(group.binary, { calls: 6, errors: 0, knownUsd: group.binary.knownUsd, unpriced: 0, pending: 0, interrupted: 0, latency: { count: 6, median: 35, p90: 60 } });
   assert.equal(group.fourWay.errors, 1);

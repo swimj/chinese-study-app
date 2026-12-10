@@ -16,7 +16,7 @@ function fields(value: unknown): Record<string, unknown> {
 function tokens(value: unknown) {
   return typeof value === 'number' && Number.isSafeInteger(value) && value >= 0 ? value : null;
 }
-export function meterUsage(provider: string, model: string, raw: unknown, tier?: string) {
+export function meterUsage(provider: string, model: string, raw: unknown, tier?: string, api?: 'decisions') {
   const usage = fields(raw);
   const input = tokens(usage.input_tokens ?? usage.prompt_tokens);
   const output = tokens(usage.output_tokens ?? usage.completion_tokens);
@@ -24,6 +24,7 @@ export function meterUsage(provider: string, model: string, raw: unknown, tier?:
   const cached = tokens(details.cached_tokens);
   const write = tokens(details.cache_write_tokens);
   const reasoning = tokens(fields(usage.output_tokens_details ?? usage.completion_tokens_details).reasoning_tokens);
+  const billableOutput = api === 'decisions' ? 0 : output;
   const counts = { input, output, cached, write, reasoning };
   const unknown = { ...counts, cost: null, source: 'unknown', basis: null };
   if (provider === 'openrouter' && typeof usage.cost === 'number' && Number.isFinite(usage.cost) && usage.cost >= 0) {
@@ -32,7 +33,7 @@ export function meterUsage(provider: string, model: string, raw: unknown, tier?:
   const name = model.replace(/^(gpt-5\.4-(?:mini|nano))-2026-03-17$/, '$1');
   const rate = Object.hasOwn(rates, name) ? rates[name] : undefined;
   if (provider !== 'openai' || !rate || (tier && tier !== 'default' && tier !== 'standard')
-    || input === null || output === null || (details.cached_tokens != null && cached === null)
+    || input === null || billableOutput === null || (details.cached_tokens != null && cached === null)
     || (details.cache_write_tokens != null && write === null) || (cached ?? 0) + (write ?? 0) > input
     || (write && rate.write === null)) return unknown;
   const long = (name === 'gpt-6.2-sol' || name === 'gpt-6-luna') && input > 272_000;
@@ -47,12 +48,12 @@ export function meterUsage(provider: string, model: string, raw: unknown, tier?:
   const inputFactor = long ? 2 : 1;
   const outputFactor = long ? 1.5 : 1;
   const cost = (((input - (cached ?? 0) - (write ?? 0)) * rate.input + (cached ?? 0) * rate.cached
-      + writeCharge) * inputFactor + output * rate.output * outputFactor) / 1_000_000;
+      + writeCharge) * inputFactor + billableOutput * rate.output * outputFactor) / 1_000_000;
   return { ...counts, cost, source: 'estimated', basis: JSON.stringify({
     ...(extended ? { extendedWriteTokens: extended, extendedWritePerMillion: (rate.write ?? 0) * 2 * inputFactor } : {}),
     asOf: '2026-11-24', model: name, tier: 'standard', currency: 'USD', perMillion: {
       input: rate.input * inputFactor, cached: rate.cached * inputFactor,
-      write: rate.write === null ? null : rate.write * inputFactor, output: rate.output * outputFactor,
+      write: rate.write === null ? null : rate.write * inputFactor, output: api === 'decisions' ? 0 : rate.output * outputFactor,
     },
   }) };
 }

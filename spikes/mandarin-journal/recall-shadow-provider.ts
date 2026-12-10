@@ -1,21 +1,26 @@
+import { recordProviderUsage, type ActivitySpan } from './activity.ts';
+import { recallShadowPolicy } from './decision-policy.ts';
 import { runNativeDecision, type DecisionResult } from './lookup-experiment/decision-provider.ts';
 import { meaningRecallArms, recallQuestion, type RecallQuestionInput } from './recall-decision-question.ts';
 
 export { type RecallQuestionInput } from './recall-decision-question.ts';
 export const recallShadowArms = meaningRecallArms;
 export type RecallShadowArm = typeof recallShadowArms[number];
-// Bump the version when a live question, scale or card presentation changes.
-export const recallShadowPolicy = { version: 'recall-shadow-v1', model: 'liquid/d1-ultra', timeoutMs: 1_200 } as const;
+export { recallShadowPolicy };
 export type RecallShadowResult = { arm: RecallShadowArm; policyVersion: string } & Pick<DecisionResult,
-  'model' | 'servedModel' | 'selectedId' | 'probabilities' | 'confidence' | 'elapsedMs' | 'error' |
+  'provider' | 'model' | 'servedModel' | 'selectedId' | 'probabilities' | 'confidence' | 'elapsedMs' | 'error' |
   'inputTokens' | 'outputTokens' | 'costUsd'>;
-export type RecallShadowProvider = (arm: RecallShadowArm, input: RecallQuestionInput) => Promise<RecallShadowResult>;
+export type RecallShadowProvider = (
+  arm: RecallShadowArm, input: RecallQuestionInput, span?: Pick<ActivitySpan, 'usage'>,
+) => Promise<RecallShadowResult>;
 
-export const runRecallShadow: RecallShadowProvider = async (arm, input) => {
-  const { version, model, timeoutMs } = recallShadowPolicy;
+export const runRecallShadow: RecallShadowProvider = async (arm, input, span) => {
+  const { version, arms, timeoutMs } = recallShadowPolicy;
+  const { model, provider } = arms[arm];
   const { question, options, state } = recallQuestion(arm, input);
-  const { servedModel, selectedId, probabilities, confidence, elapsedMs, error, inputTokens, outputTokens, costUsd } =
-    await runNativeDecision(model, question, options, state, timeoutMs);
-  return { arm, policyVersion: version, model, servedModel, selectedId, probabilities, confidence, elapsedMs, error,
+  const { raw, servedModel, selectedId, probabilities, confidence, elapsedMs, error, inputTokens, outputTokens, costUsd } =
+    await runNativeDecision(model, question, options, state, timeoutMs, provider);
+  if (span) recordProviderUsage(span, raw);
+  return { arm, policyVersion: version, provider, model, servedModel, selectedId, probabilities, confidence, elapsedMs, error,
     inputTokens, outputTokens, costUsd };
 };

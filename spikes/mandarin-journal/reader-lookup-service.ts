@@ -15,7 +15,7 @@ import type { RecallLexicon } from './recall-typo.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
 import type { TextLookupSource } from './reader-lookup-input.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
-import { decideReaderCard, type ReaderCardCall } from './reader-decision.ts';
+import { decideReaderCard, readerDecisionPolicy, type ReaderCardCall } from './reader-decision.ts';
 
 const dictionarySample = fileURLToPath(new URL('./lookup-experiment/reader-dictionary.sample.u8', import.meta.url));
 const catalogFile = new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url);
@@ -145,7 +145,7 @@ export function createLookupService(options: ServiceOptions = {}) {
     }
     const contextSuggestion = suggestion ? { start: suggestion.start, end: suggestion.end,
       form: input.text.slice(suggestion.start, suggestion.end) } : null;
-    const evidence = { policyVersion: 4, release: release.identity, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
+    const evidence = { policyVersion: readerDecisionPolicy.version, release: release.identity, ...sources, catalogSha256: catalog.hash, localReason: local.reason,
       contextSuggestion,
       localSpan,
       candidates, selectedSenseId: null as string | null, steps, calls };

@@ -6,6 +6,7 @@ import { createActivity } from './activity.ts';
 import { openJournal } from './journal.ts';
 import { demoTutor, demoFriend } from './practice.ts';
 import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
+import { setDecisionKey, decisionResponse } from './test/decision-client.ts';
 import { feedback } from './situations/feedback.ts';
 import { events } from './record.ts';
 import type { TurnContext } from './tutor.ts';
@@ -45,14 +46,14 @@ async function cardFixture(t: TestContext, options: {
   return { answer, activity, tutorInputs, journal, db };
 }
 
-function routerKey(t: TestContext) {
-  const previous = process.env.OPENROUTER_API_KEY;
-  process.env.OPENROUTER_API_KEY = 'fake-key';
-  t.after(() => {
-    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
-    else process.env.OPENROUTER_API_KEY = previous;
-  });
+function providerKeys(t: TestContext) {
+  setDecisionKey(t, 'OPENAI_API_KEY', 'test-openai');
+  setDecisionKey(t, 'OPENROUTER_API_KEY', 'test-openrouter');
 }
+
+const openAI = 'https://api.openai.com/v1/decisions';
+const openRouter = 'https://openrouter.ai/api/alpha/decisions';
+const graded = { fits: 0.62, typo: 0.14, cue_mismatch: 0.18, miss: 0.06 };
 
 async function until(check: () => boolean) {
   const end = Date.now() + 5_000;
@@ -61,20 +62,19 @@ async function until(check: () => boolean) {
 }
 
 test('a tutor-credited answer returns with feedback while both shadow requests are held', { timeout: 8000 }, async t => {
-  routerKey(t);
-  const requests: { state: unknown }[] = [];
+  providerKeys(t);
+  const states: unknown[] = [];
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   t.after(() => release());
-  const graded = { fits: 0.62, typo: 0.14, cue_mismatch: 0.18, miss: 0.06 };
-  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body));
-    requests.push(request);
+    states.push(url === openAI ? request.input[0].content[0].data : request.state);
     await held;
-    const selection = request.questions.selection.type === 'noul' ? { type: 'noul', noul: 0.873 }
-      : { type: 'choice', choice: 'fits', probabilities: graded };
-    return Response.json({ model: 'private-shadow-model', answers: { selection },
-      usage: { input_tokens: 169, output_tokens: 0, cost: 0.0000071 } });
+    if (url === openAI) return Response.json({ model: 'gpt-6-luna',
+      answers: [{ type: 'predicate', name: 'selection', probability: 0.87 }],
+      usage: { input_tokens: 169, input_tokens_details: { cached_tokens: 9 }, output_tokens: 2 } });
+    return decisionResponse({ type: 'choice', choice: 'fits', probabilities: graded });
   });
   const { answer, activity, tutorInputs, db } = await cardFixture(t, { mode: 'live' });
   const state = await answer('miss-1', submitted);
@@ -82,9 +82,9 @@ test('a tutor-credited answer returns with feedback while both shadow requests a
   assert.ok(state.practice.result.feedback.endsWith(tutorReply));
   assert.doesNotMatch(JSON.stringify(state), /recall-shadow|probabilities|meaning-graded|shadow-model/i);
   assert.equal(tutorInputs.length, 1);
-  assert.doesNotMatch(JSON.stringify(tutorInputs), /shadow|liquid\/d1|probabilities|meaning-binary|meaning-graded|0\.873/i);
-  await until(() => requests.length === 2);
-  for (const request of requests) assert.deepEqual(request.state, { passage: '两份报告**毫无关系**。',
+  assert.doesNotMatch(JSON.stringify(tutorInputs), /shadow|liquid\/d1|probabilities|meaning-binary|meaning-graded|0\.87/i);
+  await until(() => states.length === 2);
+  for (const state of states) assert.deepEqual(state, { passage: '两份报告**毫无关系**。',
     cue: 'The two reports have nothing to do with each other.', accepted: ['毫不相关', '不相干'] });
   const action = activity.report(1).actions.find(row => row.reference === 'miss-1')!;
   await answer('miss-1', submitted); // Lost response and a retry during shadow work.
@@ -94,27 +94,29 @@ test('a tutor-credited answer returns with feedback while both shadow requests a
   assert.ok(shadow?.binary && shadow.fourWay);
   assert.equal(shadow.judgment, 'valid_alternative');
   assert.equal(shadow.version, recallShadowPolicy.version);
-  assert.equal(shadow.binary.probabilities?.yes, 0.873);
+  assert.equal(shadow.binary.probabilities?.yes, 0.87);
   assert.deepEqual(shadow.fourWay.probabilities, graded);
   assert.equal(shadow.fourWay.selectedId, 'fits');
-  for (const arm of [shadow.binary, shadow.fourWay]) {
-    assert.equal(arm.servedModel, 'private-shadow-model');
-    assert.ok(arm.elapsedMs >= 0);
-  }
-  assert.deepEqual(spans.filter(s => s.kind === 'model').map(s => [s.phase, s.costUsd]),
-    [['background', 0.0000071], ['background', 0.0000071]]);
-  assert.equal(requests.length, 2);
+  assert.equal(shadow.binary.provider, 'openai');
+  assert.equal(shadow.binary.model, 'gpt-6-luna');
+  assert.equal(shadow.fourWay.provider, 'openrouter');
+  assert.equal(shadow.fourWay.model, 'liquid/d1-ultra');
+  const lunaCost = (160 * 0.1 + 9 * 0.01) / 1_000_000;
+  assert.equal(shadow.binary.costUsd, lunaCost);
+  assert.deepEqual(spans.filter(s => s.kind === 'model').map(s => [s.phase, s.provider, s.costSource, s.costUsd]),
+    [['background', 'openai', 'estimated', lunaCost], ['background', 'openrouter', 'reported', 0.0001]]);
+  assert.equal(states.length, 2);
   assert.equal(events(db).filter(e => e.id === 'miss-1').length, 1);
-  assert.equal(activity.report(1).typedRecallShadow[0].endorsedBelowThreshold, 1);
+  assert.equal(activity.report(1).typedRecallShadow[0].endorsedBelowThreshold, 0);
 });
 
 test('an HTTP error and a held request timeout settle independently of a successfully answered turn', async t => {
-  routerKey(t);
-  const requests: { state: unknown }[] = [];
-  t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
+  providerKeys(t);
+  const states: unknown[] = [];
+  t.mock.method(globalThis, 'fetch', async (url: string, init: RequestInit) => {
     const request = JSON.parse(String(init.body));
-    requests.push(request);
-    if (request.questions.selection.type === 'choice') return new Response('private provider details', { status: 503 });
+    states.push(url === openAI ? request.input[0].content[0].data : request.state);
+    if (url === openRouter) return new Response('private provider details', { status: 503 });
     return new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true }));
   });
   const { answer, activity } = await cardFixture(t, { recallShadow: runRecallShadow, prompt: 'Completely unrelated.' });
@@ -127,22 +129,46 @@ test('an HTTP error and a held request timeout settle independently of a success
   await until(() => !!shadow()?.binary);
   assert.equal(shadow()?.binary?.error, 'Decision timed out');
   assert.equal(shadow()?.binary?.probabilities, null);
-  assert.equal(requests.length, 2);
-  for (const request of requests) assert.deepEqual(request.state, { passage: '**毫无关系**', cue: 'Completely unrelated.',
+  assert.equal(states.length, 2);
+  for (const state of states) assert.deepEqual(state, { passage: '**毫无关系**', cue: 'Completely unrelated.',
     accepted: ['毫不相关', '不相干'] });
 });
 
+test('a missing OpenAI key records a binary error while the four-way call and tutor grade complete', async t => {
+  setDecisionKey(t, 'OPENAI_API_KEY');
+  setDecisionKey(t, 'OPENROUTER_API_KEY', 'test-openrouter');
+  const http = t.mock.method(globalThis, 'fetch', async () =>
+    decisionResponse({ type: 'choice', choice: 'fits', probabilities: graded }));
+  const { answer, activity, journal, db } = await cardFixture(t, { mode: 'live' });
+  const state = await answer('missing-openai', submitted);
+  assert.equal(state.practice.result?.correct, true);
+  assert.ok(state.practice.result.feedback.endsWith(tutorReply));
+  await until(() => !journal.busy());
+  assert.equal(http.mock.callCount(), 1);
+  assert.equal(http.mock.calls[0].arguments[0], openRouter);
+  const action = activity.report(1).actions.find(row => row.reference === 'missing-openai')!;
+  const shadow = activity.trace(action.id)!.typedRecallShadow!;
+  assert.equal(shadow.version, 'recall-shadow-v2');
+  assert.equal(shadow.binary?.provider, 'openai');
+  assert.equal(shadow.binary?.model, 'gpt-6-luna');
+  assert.equal(shadow.binary?.error, 'Missing OPENAI_API_KEY');
+  assert.equal(shadow.binary?.probabilities, null);
+  assert.deepEqual(shadow.fourWay?.probabilities, graded);
+  assert.equal(shadow.judgment, 'valid_alternative');
+  const event = events(db).find(event => event.id === 'missing-openai')!;
+  assert.equal(event.context.correct, true);
+  assert.equal(event.context.gradeSource, 'tutor');
+});
+
 test('a failed shadow write preserves its peer and marks only the missing result interrupted', async t => {
-  routerKey(t);
+  providerKeys(t);
   let release!: () => void;
   const held = new Promise<void>(resolve => { release = resolve; });
   t.after(() => release());
-  const http = t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
-    const request = JSON.parse(String(init.body));
-    if (request.questions.selection.type === 'choice') await held;
-    return Response.json({ answers: { selection: request.questions.selection.type === 'choice'
-      ? { type: 'choice', choice: 'fits', probabilities: { fits: 1, typo: 0, miss: 0, cue_mismatch: 0 } }
-      : { type: 'noul', noul: 0.873 } } });
+  const http = t.mock.method(globalThis, 'fetch', async (url: string) => {
+    if (url === openAI) return Response.json({ answers: [{ type: 'predicate', name: 'selection', probability: 0.87 }] });
+    await held;
+    return decisionResponse({ type: 'choice', choice: 'fits', probabilities: graded });
   });
   const { answer, activity, journal, db } = await cardFixture(t, { recallShadow: runRecallShadow });
   db.exec(`CREATE TRIGGER reject_binary BEFORE UPDATE OF binary ON activity_recall_shadows
@@ -174,7 +200,7 @@ for (const scenario of ['reference', 'listed alternative', 'typo fix', 'demo mis
         else process.env.JOURNAL_TYPED_RECALL_SHADOW = previous;
       });
     }
-    routerKey(t);
+    providerKeys(t);
     const fetch = t.mock.method(globalThis, 'fetch', async () => { throw new Error('Unexpected model request'); });
     const { answer, journal, activity } = await cardFixture(t, scenario === 'demo miss' ? {} :
       optOut ? { mode: 'live' } : { recallShadow: runRecallShadow,

@@ -1,5 +1,7 @@
 # Can a fast model recognize a valid typed-recall alternative?
 
+The journal’s `recall-shadow-v2` sends **meaning-binary** to `gpt-6-luna` on OpenAI Decisions (`OPENAI_API_KEY`) and **meaning-graded** to `liquid/d1-ultra` on OpenRouter (`OPENROUTER_API_KEY`). A winning option reaches the confidence cutoff at probability ≥ 0.85. Model activity compares binary P(yes) with tutor endorsement and shows the four-way winning labels. The feedback tutor supplies the learner’s grade on submitted rule nonmatches. [Journal runbook](../../RUNBOOK.md#inspect-model-activity)
+
 ## 2026-12-10 · Direct Decisions on the 50-card panel
 
 **Direct Luna at 0.85 is a reasonable development choice for the binary shadow check. Keep d1 for the four-way diagnosis.** At 0.85, Luna’s binary question recognized 11/14 valid unlisted answers and d1 recognized 9/14. Both accepted the listed control and neither accepted any of the 35 gold negatives. On the four-way scale, Luna matched the exact label on 30/50 cards and nominated zero fits at either cutoff. The same numeric probability has very different coverage across these two scales.

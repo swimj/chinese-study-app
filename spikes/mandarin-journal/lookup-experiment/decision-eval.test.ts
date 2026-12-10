@@ -3,6 +3,7 @@ import { mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { readerDecisionPolicy } from '../decision-policy.ts';
 import { decisionCases } from './decision-cases.ts';
 import { decisionQuestion, questionTypes, type DecisionPresentation } from './decision-questions.ts';
 import { decisionPanelArgs } from './decision-panels.ts';
@@ -53,9 +54,9 @@ test('explicit presentations use one-pass replay arms and retain the exact quest
   const fixtures = decisionCases.slice(0, 1);
   const [fixture] = fixtures;
   const arms: DecisionPresentation[] = [{ window: 'sentence', format: 'inline' }, { window: 'clause', format: 'named' }];
-  const panels = arms.map(presentation => questionTypes.map(question => {
+  const panels = arms.map((presentation, i) => questionTypes.map(question => {
     const input = decisionQuestion(fixture, question, presentation);
-    return { arm: 'd1-ultra', model: 'liquid/d1-ultra', presentation, threshold: .9, timeoutMs: 1200,
+    return { arm: 'd1-ultra', model: 'liquid/d1-ultra', presentation, threshold: i === 0 ? 0.90 : 0.85, timeoutMs: 1200,
       caseId: fixture.id, question, input, repeat: 1, repeats: 1, elapsedMs: 42, costUsd: null,
       error: 'Decision timed out', selectedId: null, probabilities: null, confidence: null };
   }));
@@ -64,9 +65,13 @@ test('explicit presentations use one-pass replay arms and retain the exact quest
     writeFileSync(path, panel.map(row => JSON.stringify(row)).join('\n'));
     return path;
   });
-  assert.deepEqual([...new Set(exportDecisions(paths, fixtures).rows.map(r => r.model))],
+  const { rows } = exportDecisions(paths, fixtures);
+  assert.deepEqual(rows.map(r => r.threshold), [0.90, 0.90, 0.85, 0.85]);
+  assert.deepEqual([...new Set(rows.map(r => r.model))],
     ['d1-ultra · sentence/inline', 'd1-ultra · clause/named']);
   const [unit, sense] = panels[0];
+  writeFileSync(paths[0], [unit, { ...sense, threshold: 0.85 }].map(row => JSON.stringify(row)).join('\n'));
+  assert.throws(() => exportDecisions(paths, fixtures), /Unexpected reader decision policy/);
   writeFileSync(paths[0], [unit, { ...sense, input: panels[1][1].input }].map(row => JSON.stringify(row)).join('\n'));
   assert.throws(() => exportDecisions(paths, fixtures), /Question or fixture changed/);
 });
@@ -84,6 +89,8 @@ test('fast-path coverage needs positive decisions on the same lookup and repeat,
   assert.deepEqual(jointMetrics(rows, .95), {total: 5, hits: 1, accepted: 1, p50: 200, p90: 200});
   assert.equal(jointMetrics(rows, null).accepted, 3);
   assert.equal(jointMetrics(rows, null).hits, 2);
+  const unitWinners = [0.84, 0.85, 0.87].map((score, i) => make(i + 1, 'unit', 'yes', score));
+  assert.equal(questionMetrics(unitWinners, readerDecisionPolicy.threshold).accepted, 2);
   const unit = questionMetrics(rows.filter(r => r.question === 'unit'), .95);
   assert.deepEqual(unit, {total: 5, correct: 3, accepted: 2, hits: 2, p50: 100, p90: 100, unpriced: 5, cost: null});
 });

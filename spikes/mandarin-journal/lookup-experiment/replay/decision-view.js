@@ -81,7 +81,8 @@
     threshold.add(new Option('No cutoff', ''));
     for (const cutoff of thresholds) threshold.add(new Option(formatProbability(cutoff), cutoff));
     if (contextMatrix) {
-      threshold.value = '0.9';
+      // The archived matrix predates per-row cutoffs in the replay export.
+      threshold.value = String(rows[0].threshold ?? 0.90);
       get('decision-overview').querySelector('summary').textContent = 'Presentation results';
       get('decision-model-label').textContent = 'Presentation';
     }

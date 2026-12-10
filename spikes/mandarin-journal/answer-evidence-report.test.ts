@@ -155,7 +155,7 @@ test('shadow comparisons include misses with no annotation, preserve tutor conte
       appendEvent(db, { id, at, kind: 'answer', surface: 'practice', ref: 'card', text: '答',
         context: { prompt: 'fixture cue', reference: '示例' } });
       beginRecallShadow(db, id, 'trial', id === 'annotated');
-      finishRecallShadowCall(db, id, { arm: 'meaning-binary', policyVersion: 'trial', model: 'test',
+      finishRecallShadowCall(db, id, { arm: 'meaning-binary', policyVersion: 'trial', provider: 'openai', model: 'test',
         servedModel: 'revision', selectedId: 'yes', probabilities: { yes: 0.95, no: 0.05 }, confidence: 0.95,
         elapsedMs: 123, error: null, inputTokens: 77, outputTokens: 0, costUsd: 0.00001 });
     }

@@ -5,7 +5,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { readerDecisionPolicy } from '../reader-decision.ts';
 import { decisionCases, missingSenseCases } from './decision-cases.ts';
 import { exportDecisions } from './export-decisions.ts';
 
@@ -29,7 +28,7 @@ function evalCalls(path, fixtures, presentation) {
     const { prediction, gold, question } = rows[i];
     const negative = question === 'unit' ? 'no' : 'none';
     const outcome = r.error ? 'error' : prediction === negative ? 'no' :
-      r.confidence < readerDecisionPolicy.threshold ? 'below-threshold' : 'accepted';
+      r.confidence < r.threshold ? 'below-threshold' : 'accepted';
     return { ...r, question, outcome, correct: prediction === gold, effectiveFormat: r.input.effectiveFormat };
   });
 }
@@ -102,7 +101,7 @@ for (const dir of dirs) {
 if (values.evidence) writeFileSync(values.evidence, evidence.join('\n') + '\n', { flag: 'wx' });
 for (const [title, rows] of tables) {
   console.log('\n' + title + '\n');
-  console.log('| Window/format | Right | Wrong | Unreviewed | No/None | Below .90 | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |');
+  console.log('| Window/format | Right | Wrong | Unreviewed | No/None | Below cutoff | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |');
   console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const row of rows) console.log('| ' + row.join(' | ') + ' |');
 }

@@ -69,7 +69,7 @@ function result(trace: Trace, answer: Answer, error: string | null): DecisionRes
   // Decisions charges standard Luna input/cache rates and no output tokens.
   // https://developers.openai.com/api/docs/guides/decisions#pricing-and-availability
   const costUsd = trace.provider === 'openai'
-    ? meterUsage('openai', trace.model, { ...usage, output_tokens: 0 }).cost
+    ? meterUsage('openai', trace.model, usage, undefined, 'decisions').cost
     : usage?.cost ?? null;
   return {
     ...trace, ...answer, error, servedModel: details?.model ?? null, upstreamProvider: details?.provider ?? null,

@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
-import test, { type TestContext } from 'node:test';
+import test from 'node:test';
 import { setTimeout } from 'node:timers/promises';
+import { setDecisionKey } from './test/decision-client.ts';
 import { loadRecallCases } from './lookup-experiment/recall-cases.ts';
 import { recallQuestion } from './lookup-experiment/recall-questions.ts';
 import { recallShadowArms, recallShadowPolicy, runRecallShadow } from './recall-shadow-provider.ts';
@@ -8,50 +9,58 @@ import { recallShadowArms, recallShadowPolicy, runRecallShadow } from './recall-
 const card = loadRecallCases().find(item => item.id === 'reports')!;
 const key = 'private-fixture-key';
 
-function setRouterKey(t: TestContext, value?: string) {
-  const previous = process.env.OPENROUTER_API_KEY;
-  if (value === undefined) delete process.env.OPENROUTER_API_KEY;
-  else process.env.OPENROUTER_API_KEY = value;
-  t.after(() => {
-    if (previous === undefined) delete process.env.OPENROUTER_API_KEY;
-    else process.env.OPENROUTER_API_KEY = previous;
-  });
-}
-
-test('shadow arms use the frozen meaning questions and retain complete decisions and usage', async t => {
-  setRouterKey(t, key);
+test('each arm sends the frozen meaning question to its provider and retains the decision and usage', async t => {
+  setDecisionKey(t, 'OPENAI_API_KEY', 'fixture-direct');
+  setDecisionKey(t, 'OPENROUTER_API_KEY', key);
   const graded = { fits: 0.94, typo: 0.01, cue_mismatch: 0.03, miss: 0.02 };
-  const binary = { yes: 0.875, no: 0.125 };
-  const responses = [{ type: 'noul', noul: binary.yes }, { type: 'choice', choice: 'fits', probabilities: graded }];
-  const http = t.mock.method(globalThis, 'fetch', async () => Response.json({
-    model: 'liquid/d1-ultra-20261015',
-    usage: { input_tokens: 170, output_tokens: 0, cost: 0.00000714 },
-    answers: { selection: responses.shift() },
-  }));
+  const state = { passage: '两份报告**毫无关系**。', cue: card.cue, accepted: card.accepted };
+  const usage = { input_tokens: 170, output_tokens: 0 };
+  const responses = [
+    { model: 'gpt-6-luna', usage, answers: [{ type: 'predicate', name: 'selection', probability: 0.85 }] },
+    { model: 'liquid/d1-ultra-20261015', usage: { ...usage, cost: 0.00000714 },
+      answers: { selection: { type: 'choice', choice: 'fits', probabilities: graded } } },
+  ];
+  const http = t.mock.method(globalThis, 'fetch', async () => Response.json(responses.shift()));
   assert.deepEqual(recallShadowArms, ['meaning-binary', 'meaning-graded']);
   for (const [index, arm] of recallShadowArms.entries()) {
     const result = await runRecallShadow(arm, card);
     const [url, init] = http.mock.calls[index].arguments;
     const body = JSON.parse(String(init?.body));
     const historical = recallQuestion(arm, card);
-    assert.equal(url, 'https://openrouter.ai/api/alpha/decisions');
-    assert.equal(body.model, 'liquid/d1-ultra');
-    assert.deepEqual(body.state, { passage: '两份报告**毫无关系**。', cue: card.cue, accepted: card.accepted });
-    assert.equal(body.questions.selection.instructions, historical.question);
-    assert.deepEqual(body.questions.selection.criteria, arm === 'meaning-binary'
-      ? { true: historical.options[0].label, false: historical.options[1].label }
-      : Object.fromEntries(historical.options.map(({ id, label }) => [id, label])));
+    if (arm === 'meaning-binary') {
+      assert.equal(url, 'https://api.openai.com/v1/decisions');
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer fixture-direct');
+      assert.equal(body.model, 'gpt-6-luna');
+      assert.deepEqual(body.input, [{ role: 'user', content: [{ type: 'input_json', data: state }] }]);
+      assert.deepEqual(body.questions, [{ type: 'predicate', name: 'selection',
+        instructions: [historical.question, 'True: ' + historical.options[0].label, 'False: ' + historical.options[1].label].join('\n') }]);
+      assert.equal(result.provider, 'openai');
+      assert.equal(result.servedModel, 'gpt-6-luna');
+      assert.deepEqual(result.probabilities, { yes: 0.85, no: 1 - 0.85 });
+      assert.equal(result.selectedId, 'yes');
+      assert.equal(result.confidence, 0.85);
+      assert.equal(result.costUsd, 0.000017);
+    } else {
+      assert.equal(url, 'https://openrouter.ai/api/alpha/decisions');
+      assert.equal(new Headers(init?.headers).get('authorization'), 'Bearer ' + key);
+      assert.equal(body.model, 'liquid/d1-ultra');
+      assert.deepEqual(body.state, state);
+      assert.deepEqual(body.questions.selection, { type: 'choice', instructions: historical.question,
+        criteria: Object.fromEntries(historical.options.map(({ id, label }) => [id, label])) });
+      assert.equal(result.provider, 'openrouter');
+      assert.equal(result.servedModel, 'liquid/d1-ultra-20261015');
+      assert.deepEqual(result.probabilities, graded);
+      assert.equal(result.selectedId, 'fits');
+      assert.equal(result.confidence, graded.fits);
+      assert.equal(result.costUsd, 0.00000714);
+    }
     assert.equal(result.arm, arm);
-    assert.equal(result.policyVersion, recallShadowPolicy.version);
-    assert.equal(result.servedModel, 'liquid/d1-ultra-20261015');
+    assert.equal(result.model, body.model);
+    assert.equal(result.policyVersion, 'recall-shadow-v2');
     assert.equal(result.error, null);
-    assert.equal(result.elapsedMs >= 0, true);
-    assert.equal(result.selectedId, arm === 'meaning-binary' ? 'yes' : 'fits');
-    assert.deepEqual(result.probabilities, arm === 'meaning-binary' ? binary : graded);
-    assert.equal(result.confidence, arm === 'meaning-binary' ? binary.yes : graded.fits);
+    assert.ok(result.elapsedMs >= 0);
     assert.equal(result.inputTokens, 170);
     assert.equal(result.outputTokens, 0);
-    assert.equal(result.costUsd, 0.00000714);
     assert.equal(Object.hasOwn(result, 'request'), false);
     assert.equal(Object.hasOwn(result, 'raw'), false);
   }
@@ -59,7 +68,7 @@ test('shadow arms use the frozen meaning questions and retain complete decisions
 });
 
 test('an invalid distribution or HTTP failure produces no decision and keeps the error safe', async t => {
-  setRouterKey(t, key);
+  setDecisionKey(t, 'OPENROUTER_API_KEY', key);
   const responses = [
     Response.json({ answers: { selection: { type: 'choice', choice: 'fits', probabilities: { fits: 1 } } } }),
     Response.json({ error: { message: 'private response ' + key } }, { status: 429 }),
@@ -76,16 +85,16 @@ test('an invalid distribution or HTTP failure produces no decision and keeps the
 });
 
 test('a missing provider key returns a safe failure without a request', async t => {
-  setRouterKey(t);
+  setDecisionKey(t, 'OPENROUTER_API_KEY');
   const http = t.mock.method(globalThis, 'fetch', async () => assert.fail('Unexpected provider request'));
-  const result = await runRecallShadow('meaning-binary', card);
+  const result = await runRecallShadow('meaning-graded', card);
   assert.equal(http.mock.callCount(), 0);
   assert.equal(result.error, 'Missing OPENROUTER_API_KEY');
   assert.equal(result.probabilities, null);
 });
 
 test('the deadline aborts the provider request while its response body is pending', async t => {
-  setRouterKey(t, key);
+  setDecisionKey(t, 'OPENAI_API_KEY', key);
   let signal: AbortSignal | undefined;
   t.mock.method(globalThis, 'fetch', async (_url: string, init: RequestInit) => {
     const requestSignal = init?.signal;

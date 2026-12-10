@@ -71,7 +71,7 @@ export function selectorByCategory(rows: ReplayDecision[], fixtures: readonly De
 }
 
 export function printSelectorReport(rows: ReplayDecision[], fixtures: readonly DecisionCase[]) {
-  const cutoff = rows.some(r => r.confidence !== null) ? readerDecisionPolicy.threshold : null;
+  const cutoff = rows.some(r => r.confidence !== null) ? rows[0].threshold ?? readerDecisionPolicy.threshold : null;
   const operatingPoint = cutoff === null ? 'selected option' : 'cutoff ≥' + cutoff.toFixed(2);
   console.log(`\n${rows[0].model} selector · provisional labels · ${rows.every(r => r.error) ? 'all calls failed' : operatingPoint}`);
   console.log('Category | Right cards | Wrong cards | Correct deferrals | Missed fits | Errors | Intended / trials');

@@ -224,12 +224,8 @@ const recallJudgments = {
   none: 'No annotation',
   tutor_unavailable: 'Tutor unavailable',
 };
-const binaryBands = { below70: '< 0.70', '70to80': '0.70–<0.80', '80to90': '0.80–<0.90', atLeast90: '≥ 0.90' };
+const binaryBands = { below70: '< 0.70', '70to80': '0.70–<0.80', '80to85': '0.80–<0.85', '85to90': '0.85–<0.90', atLeast90: '≥ 0.90' };
 const fourWayLabels = { fits: 'Fits', typo: 'Likely typo', cue_mismatch: 'Cue mismatch', miss: 'Other miss' };
-const recallDisagreements = {
-  highWithoutEndorsement: ['P(yes) ≥ 0.90 without valid_alternative', 'High-probability answer'],
-  endorsedBelowThreshold: ['valid_alternative with P(yes) < 0.90', 'Endorsed answer below 0.90'],
-};
 
 function shadowFields(values, className = 'shadow-fields') {
   const fields = node('dl', undefined, className);
@@ -288,6 +284,11 @@ function shadowUsage(title, stats) {
 
 export function recallShadowVersion(group) {
   const section = node('section', undefined, 'shadow-version');
+  const threshold = group.threshold.toFixed(2);
+  const recallDisagreements = {
+    highWithoutEndorsement: [`P(yes) ≥ ${threshold} without valid_alternative`, 'High-probability answer'],
+    endorsedBelowThreshold: [`valid_alternative with P(yes) < ${threshold}`, `Endorsed answer below ${threshold}`],
+  };
   const title = 'Version ' + group.version;
   section.setAttribute('aria-label', title);
   section.append(node('h3', title), node('p', count(group.answers) + (group.answers === 1 ? ' answer' : ' answers'), 'context'));
