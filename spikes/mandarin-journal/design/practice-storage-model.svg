@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="510" viewBox="0 0 864 510" role="img" aria-labelledby="title desc">
+  <title id="title">Two revisions in one SQLite database</title>
+  <desc id="desc">The journal row owns Talk, reading and other surfaces. The independent practice revision covers one session row and one row per attempt. Events, judgments and targets retain their existing tables.</desc>
+  <style>
+    text { font: 17px -apple-system, BlinkMacSystemFont, Arial, sans-serif; fill: #152f35 }
+    .title { font-size: 29px; font-weight: 700 }
+    .heading { font-size: 20px; font-weight: 700 }
+    .table { font: bold 19px Menlo, Consolas, monospace }
+    .field { font: 16px Menlo, Consolas, monospace }
+    .note { font-size: 15px; fill: #3f565a }
+  </style>
+  <rect width="864" height="510" fill="#fff"/>
+  <text x="24" y="42" class="title">Two revisions in one SQLite database</text>
+
+  <rect x="24" y="69" width="329" height="221" rx="10" fill="#eef3f7" stroke="#a9bac7"/>
+  <text x="44" y="103" class="heading">Journal revision</text>
+  <rect x="39" y="122" width="299" height="151" rx="7" fill="#fff" stroke="#b2c0c9"/>
+  <text x="54" y="153" class="table">journal</text>
+  <path d="M54 165h268" stroke="#cfdae0"/>
+  <text x="54" y="190" xml:space="preserve" class="field">id = 1   revision   body</text>
+  <text x="54" y="222">Talk, reading, tutor, board,</text>
+  <text x="54" y="247">saved material and settings</text>
+
+  <rect x="24" y="305" width="329" height="112" rx="10" fill="#fbf6ea" stroke="#c8b78d"/>
+  <text x="44" y="338" class="heading">Learning evidence</text>
+  <text x="44" y="368" xml:space="preserve" class="field">events   judgments   targets</text>
+  <text x="44" y="396" class="note">The practice scheduler reads these tables.</text>
+
+  <rect x="371" y="69" width="469" height="348" rx="10" fill="#e7f3ef" stroke="#8bb9ab"/>
+  <text x="391" y="103" class="heading">Practice revision</text>
+  <rect x="386" y="122" width="439" height="167" rx="7" fill="#fff" stroke="#a7c9bc"/>
+  <text x="401" y="153" class="table">practice_state</text>
+  <path d="M401 165h409" stroke="#cddfd7"/>
+  <text x="401" y="191" xml:space="preserve" class="field">id = 1   revision</text>
+  <text x="401" y="217" xml:space="preserve" class="field">practice  pending  practice_time  notice</text>
+  <text x="401" y="249">Active session and cards, prepared queue,</text>
+  <text x="401" y="272">daily time credits and current notice</text>
+  <rect x="386" y="302" width="439" height="99" rx="7" fill="#fff" stroke="#a7c9bc"/>
+  <text x="401" y="333" class="table">practice_attempts</text>
+  <text x="401" y="360" xml:space="preserve" class="field">position   id   body</text>
+  <text x="401" y="384" class="note">One row per submission, read in insertion order.</text>
+
+  <path d="M25 438h814" stroke="#c9d6d7"/>
+  <text x="24" y="464" xml:space="preserve" class="field">/api/state</text>
+  <text x="178" y="464">Full revision = journal revision + practice revision</text>
+  <text x="24" y="491" xml:space="preserve" class="field">/api/practice</text>
+  <text x="178" y="491">Compact revision = practice revision</text>
+</svg>

@@ -1,0 +1,53 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="864" height="539" viewBox="0 0 864 539" role="img" aria-labelledby="title desc">
+  <title id="title">How practice work commits</title>
+  <desc id="desc">A learner action or background job reads practice and any needed context. Model work finishes outside the write transaction. The commit checks the practice revision, writes changed practice fields and the affected attempt, records evidence and receipts, and appends a tutor observation if feedback produced one.</desc>
+  <style>
+    text { font: 17px -apple-system, BlinkMacSystemFont, Arial, sans-serif; fill: #152f35 }
+    .title { font-size: 29px; font-weight: 700 }
+    .heading { font-size: 19px; font-weight: 700 }
+    .small { font-size: 16px }
+    .step { font-size: 16px; font-weight: 700 }
+    .arrow { fill: none; stroke: #45696a; stroke-width: 2.2; marker-end: url(#arrow) }
+  </style>
+  <defs>
+    <marker id="arrow" viewBox="0 0 8 8" refX="7" refY="4" markerWidth="7" markerHeight="7" orient="auto">
+      <path d="M0 0L8 4L0 8Z" fill="#45696a"/>
+    </marker>
+  </defs>
+  <rect width="864" height="539" fill="#fff"/>
+  <text x="24" y="42" class="title">How practice work commits</text>
+
+  <rect x="24" y="68" width="392" height="77" rx="9" fill="#e7f3ef" stroke="#8bb9ab"/>
+  <text x="43" y="99" class="heading">Practice snapshot</text>
+  <text x="43" y="126">Session, revision and relevant history</text>
+  <rect x="448" y="68" width="392" height="77" rx="9" fill="#eef3f7" stroke="#a9bac7"/>
+  <text x="467" y="99" class="heading">Context when needed</text>
+  <text x="467" y="126">Source material, settings, learning evidence</text>
+  <path d="M215 146v13q0 7 7 7h86q7 0 7 7v8" class="arrow"/>
+  <path d="M649 146v13q0 7-7 7h-86q-7 0-7 7v8" class="arrow"/>
+
+  <rect x="169" y="185" width="526" height="80" rx="9" fill="#f5f8f8" stroke="#9cb0b0"/>
+  <text x="432" y="217" class="heading" text-anchor="middle">Learner action or background job</text>
+  <text x="432" y="244" text-anchor="middle">Grade, prepare a card or generate feedback outside the write lock.</text>
+  <path d="M432 266v29" class="arrow"/>
+
+  <rect x="24" y="300" width="816" height="218" rx="10" fill="#f5f8f8" stroke="#839e9e"/>
+  <text x="43" y="332" class="heading">One SQLite write transaction</text>
+  <text x="43" y="358">Check the expected practice revision. If it changed, roll back this transaction.</text>
+  <path d="M43 374h778" stroke="#c3d1d1"/>
+  <rect x="40" y="390" width="260" height="106" rx="7" fill="#e7f3ef" stroke="#8bb9ab"/>
+  <text x="54" y="417" class="step">Practice</text>
+  <text x="54" y="442" class="small">Update changed fields and</text>
+  <text x="54" y="463" class="small">the affected attempt. Advance</text>
+  <text x="54" y="484" class="small">the practice revision.</text>
+  <rect x="310" y="390" width="244" height="106" rx="7" fill="#fbf6ea" stroke="#c8b78d"/>
+  <text x="324" y="417" class="step">Evidence and receipts</text>
+  <text x="324" y="442" class="small">Record the action’s events,</text>
+  <text x="324" y="463" class="small">judgments and receipt</text>
+  <text x="324" y="484" class="small">as applicable.</text>
+  <rect x="564" y="390" width="260" height="106" rx="7" fill="#eef3f7" stroke="#a9bac7"/>
+  <text x="578" y="417" class="step">If feedback has an observation</text>
+  <text x="578" y="442" class="small">Append to the current tutor</text>
+  <text x="578" y="463" class="small">conversation and advance</text>
+  <text x="578" y="484" class="small">the journal revision.</text>
+</svg>
