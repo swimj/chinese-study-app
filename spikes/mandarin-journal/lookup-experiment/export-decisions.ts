@@ -33,11 +33,11 @@ export function exportDecisions(paths: string[], fixtures = decisionCases) {
   const rows: ReplayDecision[] = [];
   const models = new Set<string>();
   const casesById = new Map(fixtures.map(c => [c.id, c]));
+  let threshold: number | undefined;
   for (const path of paths) {
     const keys = new Set<string>();
     let arm: string | undefined;
     let repeats: number | undefined;
-    let threshold: number | undefined;
     for (const line of readFileSync(path, 'utf8').split('\n').filter(Boolean)) {
       const r = rawRow.parse(JSON.parse(line));
       const presentation = r.presentation && readPresentation(r.presentation);
@@ -110,7 +110,9 @@ function exportContextMatrix(directory: string) {
   if (panels.some(p => !isDeepStrictEqual(new Set(p.rows.map(r => r.model)), expected))) {
     throw new Error('Expected all nine d1-ultra presentations in each panel');
   }
-  return { cases: panels.flatMap(p => p.cases), rows: panels.flatMap(p => p.rows) };
+  const rows = panels.flatMap(p => p.rows);
+  if (new Set(rows.map(row => row.threshold)).size !== 1) throw new Error('Mixed cutoffs across presentation panels');
+  return { cases: panels.flatMap(p => p.cases), rows };
 }
 
 if (import.meta.main) {

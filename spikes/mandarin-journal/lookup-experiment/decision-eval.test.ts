@@ -65,8 +65,11 @@ test('explicit presentations use one-pass replay arms and retain the exact quest
     writeFileSync(path, panel.map(row => JSON.stringify(row)).join('\n'));
     return path;
   });
+  const individual = paths.map(path => exportDecisions([path], fixtures).rows);
+  assert.deepEqual(individual.map(rows => rows.map(r => r.threshold)), [[0.90, 0.90], [0.85, 0.85]]);
+  assert.throws(() => exportDecisions(paths, fixtures), /Unexpected reader decision policy/);
+  writeFileSync(paths[1], panels[1].map(row => JSON.stringify({ ...row, threshold: 0.90 })).join('\n'));
   const { rows } = exportDecisions(paths, fixtures);
-  assert.deepEqual(rows.map(r => r.threshold), [0.90, 0.90, 0.85, 0.85]);
   assert.deepEqual([...new Set(rows.map(r => r.model))],
     ['d1-ultra · sentence/inline', 'd1-ultra · clause/named']);
   const [unit, sense] = panels[0];
