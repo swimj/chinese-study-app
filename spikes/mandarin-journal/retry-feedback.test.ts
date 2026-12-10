@@ -65,10 +65,10 @@ async function phoneRecall(t: TestContext, grade: (ctx: TurnContext) => TutorRes
   // recall whose grade can close the learning record for a taught construction.
   {
     using fixture = new DatabaseSync(path);
-    const row = fixture.prepare('SELECT body FROM journal WHERE id = 1').get();
-    const body = JSON.parse(String(row?.body)) as { pending: { targets?: string[]; purpose?: string; stage?: string }[] };
-    Object.assign(body.pending[0], { targets: [construction], purpose: 'settle', stage: 'first' });
-    fixture.prepare('UPDATE journal SET body = ?, revision = revision + 1 WHERE id = 1').run(JSON.stringify(body));
+    const row = fixture.prepare('SELECT pending FROM practice_state WHERE id=1').get()!;
+    const pending = JSON.parse(String(row.pending)) as { targets?: string[]; purpose?: string; stage?: string }[];
+    Object.assign(pending[0], { targets: [construction], purpose: 'settle', stage: 'first' });
+    fixture.prepare('UPDATE practice_state SET pending=?, revision=revision+1 WHERE id=1').run(JSON.stringify(pending));
     const at = new Date().toISOString();
     upsertTarget(fixture, { form: construction, kind: 'construction', origin: 'imported', at });
     appendEvent(fixture, { id: 'phone-lesson', kind: 'lesson', at, text: '', surface: 'practice', targets: [construction],
@@ -124,9 +124,9 @@ test('an unlisted rendering stays pending until the tutor accepts it and earns f
     assert.equal(answerEvidenceReport(path), 'No recall answer evidence recorded.');
     assert.deepEqual(pending.practice.skipItems, []);
     assert.equal(pending.practice.canReviewMisses, false);
-    const row = db.prepare('SELECT body FROM journal WHERE id = 1').get();
-    const { practice } = JSON.parse(String(row?.body)) as {
-      practice: { index: number; cards: { retry?: unknown; followUp?: unknown }[]; wordLapses?: unknown[] };
+    const row = db.prepare('SELECT practice FROM practice_state WHERE id=1').get()!;
+    const practice = JSON.parse(String(row.practice)) as {
+      index: number; cards: { retry?: unknown; followUp?: unknown }[]; wordLapses?: unknown[];
     };
     assert.deepEqual(practice.wordLapses ?? [], []);
     assert.equal(practice.cards[practice.index].retry, undefined);
@@ -215,9 +215,9 @@ test('a snapshot with an expired tutor call records the fallback and unlocks pra
   db.prepare('VACUUM INTO ?').run(copyPath);
   using copy = new DatabaseSync(copyPath);
   const pending = { id: 'interrupted', at: new Date().toISOString(), answer: unlisted,
-    card: JSON.parse(String(copy.prepare("SELECT json_extract(body,'$.practice.cards[0]') card FROM journal").get()!.card)),
+    card: JSON.parse(String(copy.prepare("SELECT json_extract(practice,'$.cards[0]') card FROM practice_state").get()!.card)),
     grader: { pid: process.pid, until: Date.now() - 1 } };
-  copy.prepare("UPDATE journal SET body=json_set(body,'$.practice.pendingRecall',json(?))").run(JSON.stringify(pending));
+  copy.prepare("UPDATE practice_state SET practice=json_set(practice,'$.pendingRecall',json(?)), revision=revision+1").run(JSON.stringify(pending));
   let calls = 0;
   const reopened = openJournal(copyPath, { ...offline, tutor: async ctx => {
     if (ctx.trigger === 'miss') calls++;

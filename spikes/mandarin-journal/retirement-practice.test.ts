@@ -126,7 +126,7 @@ for (const source of ['lesson', 'refresh', 'callback'] as const) {
     const other = { id: 'other', kind: 'recall', prompt: 'A disk.', answer: '磁盘', choices: [], source: '', explanation: '' };
     const session = newSession(new Date());
     const cards = [source === 'lesson' ? opener : { ...opener, followUp }, other];
-    db.prepare("UPDATE journal SET body=json_set(body, '$.practice', json(?)), revision=revision+1 WHERE id=1").run(JSON.stringify({
+    db.prepare("UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1").run(JSON.stringify({
       started: true, mode: 'Daily mix', cards, index: 1, result: null, session,
     }));
     assert.deepEqual((await rejudge()).removed.map(r => r.form), [form]);
@@ -169,7 +169,7 @@ test('retiring a competitor drops a queued choice, its retry and missed replay, 
   assert.deepEqual(next.practice.skipItems, [], 'the contrast retry no longer opens work');
   assert.equal(await start('Past mistakes'), null);
   const recall = { ...choice, kind: 'recall', id: 'independent', targets: ['修复'], answer: '修复', choices: [] };
-  db.prepare("UPDATE journal SET body=json_set(body, '$.pending', json(?)), revision=revision+1 WHERE id=1")
+  db.prepare("UPDATE practice_state SET pending=?, revision=revision+1 WHERE id=1")
     .run(JSON.stringify([catalogue[0], recall]));
   assert.equal((await start())?.id, recall.id);
   assert.equal(journal.get().attempts.length, 1, 'only the original reveal was recorded');
@@ -195,7 +195,7 @@ for (const timing of ['before feedback', 'after feedback'] as const) {
       choices: [], source: '', explanation: 'Restoring data.' };
     const open = { id: 'open', kind: 'open', prompt: 'Tell a friend what you do for work.', answer: competitor,
       choices: [], source: '', explanation: '' };
-    db.prepare("UPDATE journal SET body=json_set(body, '$.pending', json(?)), revision=revision+1 WHERE id=1")
+    db.prepare("UPDATE practice_state SET pending=?, revision=revision+1 WHERE id=1")
       .run(JSON.stringify([original, open]));
     assert.equal((await start())?.id, original.id);
     earlierGrant(competitor);
@@ -210,14 +210,14 @@ for (const timing of ['before feedback', 'after feedback'] as const) {
       assert.equal(callbacks[0]?.context.prompt, contrast);
       await rejudge();
       // Reading an attempt, including a bookmarked page's full shell, must not reconcile practice.
-      const stored = () => db.prepare('SELECT body, revision FROM journal').get();
+      const stored = () => db.prepare('SELECT practice, revision FROM practice_state').get();
       const beforePaging = stored();
       assert.equal(journal.getForAttempt().practice.latestFeedbackId, 'miss');
       assert.equal(journal.getAttempt('miss')?.attempt.card.prompt, cue);
       assert.deepEqual(stored(), beforePaging);
       journal.get(); // Present the retired set to the saved session.
       assert.notDeepEqual(stored(), beforePaging);
-      const row = db.prepare("SELECT body -> '$.practice' practice FROM journal").get()!;
+      const row = db.prepare("SELECT practice FROM practice_state").get()!;
       const p: { cards: { prompt: string; followUp?: { prompt: string } }[]; wordLapses: { variants: { prompt: string }[] }[] } =
         JSON.parse(String(row.practice));
       assert.ok(!p.cards.some(card => card.prompt === contrast || card.followUp?.prompt === contrast));
@@ -244,7 +244,7 @@ test('retiring a related form releases a correction group after its lesson and b
   const group = { ...recall, correction, kind: 'recall', targets: [primary], followUpTo: 'lesson-card', choices: [], source: '' };
   const solo = { ...recall, id: 'solo', kind: 'recall', targets: [primary], choices: [], source: '' };
   const session = { ...newSession(new Date()), stopped: 'exhausted' };
-  db.prepare("UPDATE journal SET body=json_set(body, '$.practice', json(?)), revision=revision+1 WHERE id=1")
+  db.prepare("UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1")
     .run(JSON.stringify({ started: true, mode: 'Daily mix', cards: [group, solo], index: 0, result: null, session }));
   assert.equal(journal.get().practice.card?.id, group.id);
   earlierGrant(member);
@@ -320,7 +320,7 @@ test('removal from feedback cancels the lapse and Undo restores the original les
   assert.equal(next.practice.canReviewMisses, false);
   assert.equal(next.attempts.length, 1);
   assert.equal(events(db).at(-1)?.context.attemptId, attemptId);
-  const stored = db.prepare("SELECT body -> '$.practice.wordLapses' AS lapses FROM journal WHERE id=1").get();
+  const stored = db.prepare("SELECT practice -> '$.wordLapses' AS lapses FROM practice_state WHERE id=1").get();
   assert.deepEqual(JSON.parse(String(stored?.lapses)), []);
   await settle();
   assert.deepEqual((await rejudge([form])).gained, []);
@@ -412,7 +412,7 @@ for (const fails of [false, true]) {
       finish();
     }
     await settle();
-    const row = db.prepare("SELECT body -> '$.practice' AS practice FROM journal WHERE id=1").get()!;
+    const row = db.prepare("SELECT practice FROM practice_state WHERE id=1").get()!;
     const { cards, session }: { cards: { answer: string }[]; session: { attempts: number; errors?: unknown[]; skipped: string[] } } =
       JSON.parse(String(row.practice));
     assert.deepEqual(cards.map(c => c.answer), ['磁盘', '磁盘', '磁盘']);
@@ -436,7 +436,7 @@ test('withdrawing a spacer preserves the gap and prepared recall for a still-adm
   const recall = { ...card('prepared recall', form), purpose: 'settle', stage: 'first' };
   const cards = [lesson, card('retired spacer', dish), card('first spacer', '酱油'), recall, card('second spacer', '醋')];
   const session = { ...newSession(new Date()), stopped: 'exhausted' };
-  db.prepare("UPDATE journal SET body=json_set(body, '$.practice', json(?)), revision=revision+1 WHERE id=1").run(
+  db.prepare("UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1").run(
     JSON.stringify({ started: true, mode: 'Daily mix', cards, index: 1, result: null, session }));
   for (const [id, answer] of [['first spacer', '酱油'], ['second spacer', '醋']]) {
     assert.equal(journal.get().practice.card?.id, id);

@@ -821,7 +821,9 @@ test('a tutor’s practice rationale stays with its card and never returns as le
     j.close();
     const stored = body();
     assert.deepEqual(stored.learning, legacy.learning);
-    assert.equal(stored.attempts[0].card.rationale, rationale);
+    using history = new DatabaseSync(path, { readOnly: true });
+    const attempt = history.prepare('SELECT body FROM practice_attempts ORDER BY rowid LIMIT 1').get()!;
+    assert.equal(JSON.parse(String(attempt.body)).card.rationale, rationale);
     j = openJournal(path, backend);
   } finally {
     j.close();

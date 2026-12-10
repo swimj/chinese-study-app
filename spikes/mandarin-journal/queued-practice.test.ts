@@ -28,8 +28,11 @@ test('Daily mix refills the lookahead from prepared personal cards before declar
     await journal.act({ id: 'queue-' + i, type: 'tutor', message: 'Queue practice for ' + answer, source: '', surface: 'home' });
   }
   function savedDeck() {
-    const row = db.prepare('SELECT body FROM journal WHERE id=1').get();
-    return JSON.parse(String(row?.body)) as { pending: { id: string }[]; practice: { cards: { id: string }[] } };
+    const row = db.prepare('SELECT practice, pending FROM practice_state WHERE id=1').get()!;
+    return {
+      practice: JSON.parse(String(row.practice)) as { cards: { id: string }[] },
+      pending: JSON.parse(String(row.pending)) as { id: string }[],
+    };
   }
   const ids = savedDeck().pending.map(card => card.id);
   assert.equal(ids.length, answers.length);

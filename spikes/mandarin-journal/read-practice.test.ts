@@ -76,9 +76,9 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
     return j.get().practice.card;
   }
   function prepared() {
-    const row = db.prepare('SELECT body FROM journal WHERE id=1').get()!;
-    const state: { practice: { cards: { id: string; kind: string; readCheck?: { form: string } }[] } } = JSON.parse(String(row.body));
-    return state.practice.cards;
+    const row = db.prepare('SELECT practice FROM practice_state WHERE id=1').get()!;
+    const practice: { cards: { id: string; kind: string; readCheck?: { form: string } }[] } = JSON.parse(String(row.practice));
+    return practice.cards;
   }
   return { j, db, calls, tap, settle, start, freshDailyMix, reveal, next, prepared };
 }
