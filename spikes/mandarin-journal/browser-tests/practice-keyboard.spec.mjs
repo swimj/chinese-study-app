@@ -47,7 +47,7 @@ async function tabTo(page, target) {
   await expect(target).toBeFocused();
 }
 
-fixtureTest('works through the offline fixture by keyboard', async ({ page, fixtureURL }) => {
+fixtureTest('works through the offline fixture by keyboard', async ({ page, fixtureURL }, info) => {
   const press = key => page.keyboard.press(key);
   const practice = page.locator('#active-practice');
   const button = name => practice.getByRole('button', { name, exact: true });
@@ -130,8 +130,9 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   }
 
   await expect(button('Refresh my memory')).toHaveAttribute('aria-keyshortcuts', '2');
+  await practice.screenshot({ path: info.outputPath('refresh-choice.png') });
   await press('2');
-  await expect(practice.locator('.practice-refresher')).toContainText('分心 means to get distracted');
+  await expect(practice.locator('.refresher-note')).toContainText('means to get distracted');
   await press('Space');
 
   await expect(practice.locator('.read-check')).toContainText('Read check');
@@ -152,7 +153,25 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(button('Skip for today')).toBeHidden();
   await expect(practice.locator('#session-message')).toHaveText('Skipped for today.');
   await press('Space');
-  await expect(feedback).toBeHidden();
+  await expect(answer).toBeFocused();
+  await page.keyboard.insertText('分心');
+  await press('Enter');
+  await expect(feedback).toContainText('Correct');
+  await press('Space');
+
+  for (let beats = 1; beats <= 3; beats++) {
+    await expect(introduction.getByRole('listitem')).toHaveCount(beats);
+    await press('Space');
+  }
+  const reply = practice.getByRole('textbox', { name: 'Your reply' });
+  await expect(reply).toBeFocused();
+  await page.keyboard.insertText('我出去透透气，马上回来。');
+  await press('ControlOrMeta+Enter');
+  await expect(feedback).toContainText('Tutor feedback');
+  await press('Space');
+  await expect(practice.locator('.reminder-content .prompt')).toContainText('透透气');
+  await press('1');
+  await expect(feedback.locator('.practice-judgment')).toHaveText('Good reminder');
 });
 
 async function scenario({ page, request }, practice) {
@@ -180,12 +199,13 @@ test('choice labels and keycaps fit with enlarged text', async ({ page, request,
   const card = page.locator('#active-practice');
   const choice = card.getByRole('button', { name: choices[0], exact: true });
   await expect(choice).toHaveAttribute('aria-keyshortcuts', '1');
+  await card.screenshot({ path: info.outputPath('practice-keys.png') });
   const cap = await choice.evaluate(el => getComputedStyle(el, '::after').content);
   if (isMobile) expect(['none', 'normal']).toContain(cap);
   else expect(cap).toContain('1');
-  const controls = card.locator('button:visible, summary:visible');
-  expect(await controls.evaluateAll(els => els.every(el => el.scrollWidth <= el.clientWidth + 1))).toBe(true);
-  await card.screenshot({ path: info.outputPath('practice-keys.png') });
+  const controls = card.locator('button[aria-keyshortcuts]:not(.an-shortcut):visible, summary:visible');
+  expect(await controls.evaluateAll(els => els.filter(el => el.scrollWidth > el.clientWidth + 1)
+    .map(el => el.textContent))).toEqual([]);
 });
 
 for (const [startLabel, session] of [

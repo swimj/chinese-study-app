@@ -336,8 +336,8 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   }
   .practice-next { scroll-margin-block-end: 3rem; }
 }
-@media (hover: hover) and (pointer: fine) {
-  #active-practice :is(button, summary)[aria-keyshortcuts]::after {
+@media (any-hover: hover) and (any-pointer: fine) {
+  #active-practice :where(button:not(.an-shortcut), summary)[aria-keyshortcuts]::after {
     content: attr(aria-keyshortcuts) / "";
     display: inline-block;
     margin-inline-start: .4em;
