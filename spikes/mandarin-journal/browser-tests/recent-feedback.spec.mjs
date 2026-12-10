@@ -1,0 +1,243 @@
+import { expect, test } from '@playwright/test';
+
+const yesterday = { id: 'yesterday', kind: 'recall', prompt: 'How do you say yesterday?', answer: '昨天' };
+const today = { id: 'today', kind: 'recall', prompt: 'How do you say today?', answer: '今天' };
+const tomorrow = { id: 'tomorrow', kind: 'recall', prompt: 'How do you say tomorrow?', answer: '明天' };
+const morning = { id: 'morning', kind: 'recall', prompt: 'How do you say tomorrow morning?' };
+const activeSession = { budgetMinutes: 5, spentMinutes: 1, waiting: false, ended: false };
+const attemptHref = id => '#practice/attempt/' + id;
+const correctAttempt = (card, id = `answered-${card.id}`) => ({
+  id, card, answer: card.answer, result: { correct: true, feedback: card.answer },
+});
+
+async function journalFixture(page, request, practice) {
+  const full = await (await request.get('/api/state')).json();
+  full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
+  full.revision = 40;
+  full.practice = { mode: 'Daily mix', card: null, done: false, session: null, latestFeedbackId: null, reviewFeedbackUntil: null, ...practice };
+  full.attempts = [];
+  const fullReads = [];
+  await page.route(url => url.pathname === '/api/state', route => {
+    fullReads.push(new URL(route.request().url()).search);
+    return route.fulfill({ json: full });
+  });
+  return { full, fullReads };
+}
+
+async function feedbackReads(page, records, respond) {
+  const reads = [];
+  await page.route(url => url.pathname === '/api/practice/attempt', async route => {
+    expect(route.request().method()).toBe('GET');
+    const id = new URL(route.request().url()).searchParams.get('attemptId');
+    reads.push(id);
+    const index = records.findIndex(attempt => attempt.id === id);
+    if (index === -1) return route.fulfill({ status: 404, json: { error: 'This practice answer could not be found.' } });
+    const payload = {
+      revision: 42,
+      attempt: records[index],
+      olderId: records[index - 1]?.id ?? null,
+      newerId: records[index + 1]?.id ?? null,
+    };
+    if (respond) return respond(route, payload);
+    return route.fulfill({ json: payload });
+  });
+  return reads;
+}
+
+test('pages recent feedback without changing the current exercise or its draft', async ({ page, request }) => {
+  const { full, fullReads } = await journalFixture(page, request, { card: tomorrow, session: activeSession });
+  const history = [correctAttempt(yesterday), correctAttempt(today)];
+  const reads = await feedbackReads(page, history);
+  const writes = [];
+  await page.route('**/api/action', route => {
+    const action = route.request().postDataJSON();
+    writes.push(action);
+    if (action.type === 'answer') {
+      expect(action).toMatchObject({ cardId: tomorrow.id, answer: '明天' });
+      const attempt = correctAttempt(tomorrow, action.id);
+      history.push(attempt);
+      const practice = { ...full.practice, result: attempt.result, latestFeedbackId: attempt.id };
+      return route.fulfill({ json: { revision: 41, practice, attempts: [attempt], notice: '', observations: [] } });
+    }
+    expect(action).toMatchObject({ type: 'next', cardId: tomorrow.id });
+    const practice = { ...full.practice, card: morning, latestFeedbackId: history.at(-1).id };
+    // The compact response has the latest answer only. Older records never enter the bootstrap state.
+    return route.fulfill({ json: { revision: 42, practice, attempts: [history.at(-1)], notice: '', observations: [] } });
+  });
+
+  await page.goto('/#practice');
+  const answer = page.getByRole('textbox', { name: 'Your answer' });
+  const recent = page.getByRole('link', { name: 'Recent feedback', exact: true });
+  await expect(recent).toHaveCount(0);
+  await answer.fill('明天');
+  await page.getByRole('button', { name: 'Check answer' }).click();
+  await page.getByRole('button', { name: 'Continue →', exact: true }).click();
+  await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
+  await answer.fill('明天早');
+
+  const [oldest, middle, latest] = history;
+  await expect(recent).toHaveAttribute('href', attemptHref(latest.id));
+  await recent.click();
+  const detail = page.locator('#attempt-detail');
+  const older = detail.getByRole('link', { name: 'Older', exact: true });
+  const newer = detail.getByRole('link', { name: 'Newer', exact: true });
+  await expect(page).toHaveURL('/' + attemptHref(latest.id));
+  await expect(detail.locator('.prompt')).toHaveText(tomorrow.prompt);
+  await expect(newer).toHaveCount(0);
+  await expect(older).toHaveAttribute('href', attemptHref(middle.id));
+  await older.click();
+  await expect(page).toHaveURL('/' + attemptHref(middle.id));
+  await expect(detail.locator('.prompt')).toHaveText(today.prompt);
+  await expect(newer).toHaveAttribute('href', attemptHref(latest.id));
+  await expect(older).toHaveAttribute('href', attemptHref(oldest.id));
+  await older.click();
+  await expect(detail.locator('.prompt')).toHaveText(yesterday.prompt);
+  await expect(older).toHaveCount(0);
+  await expect(newer).toHaveAttribute('href', attemptHref(middle.id));
+
+  await page.goBack();
+  await expect(page).toHaveURL('/' + attemptHref(middle.id));
+  await expect(detail.locator('.prompt')).toHaveText(today.prompt);
+  await page.goForward();
+  await expect(page).toHaveURL('/' + attemptHref(oldest.id));
+  await expect(detail.locator('.prompt')).toHaveText(yesterday.prompt);
+  await newer.click();
+  await expect(detail.locator('.prompt')).toHaveText(today.prompt);
+
+  await detail.getByRole('link', { name: /Return to current practice/ }).click();
+  await expect(page).toHaveURL('/#practice');
+  await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
+  await expect(answer).toHaveValue('明天早');
+  expect(reads.slice(0, 3)).toEqual([latest.id, middle.id, oldest.id]);
+  expect(fullReads).toEqual(['']);
+  expect(writes.map(({ type }) => type)).toEqual(['answer', 'next']);
+});
+
+test('loads a bookmarked reveal, updates its hook, and keeps late feedback off the new route', async ({ page, request }) => {
+  const { fullReads } = await journalFixture(page, request, { card: morning, session: activeSession });
+  const oldest = correctAttempt(yesterday);
+  const reveal = { id: 'revealed-today', card: today, answer: '', result: {
+    outcome: 'revealed', correct: false, feedback: today.answer, hook: { status: 'pending' },
+  } };
+  const latest = correctAttempt(tomorrow);
+  const hookRead = Promise.withResolvers();
+  const finishHook = Promise.withResolvers();
+  const oldRead = Promise.withResolvers();
+  const finishOld = Promise.withResolvers();
+  let revealReads = 0;
+  await feedbackReads(page, [oldest, reveal, latest], async (route, payload) => {
+    if (payload.attempt === oldest) {
+      oldRead.resolve();
+      await finishOld.promise;
+    }
+    if (payload.attempt === reveal && ++revealReads > 1) {
+      hookRead.resolve();
+      await finishHook.promise;
+      payload.attempt = { ...reveal, result: { ...reveal.result, hook: { status: 'ready', text: 'A memory hook for today.' } } };
+    }
+    return route.fulfill({ json: payload });
+  });
+  const writes = [];
+  await page.route('**/api/action', route => {
+    writes.push(route.request().postDataJSON());
+    return route.abort();
+  });
+  await page.addInitScript(() => {
+    const fetch = window.fetch;
+    // Let the stale request finish even if the browser client tries to abort it.
+    window.fetch = (resource, options) => String(resource).startsWith('/api/practice/attempt?')
+      ? fetch(resource, { ...options, signal: undefined }) : fetch(resource, options);
+  });
+  await page.clock.install();
+  await page.goto('/' + attemptHref(reveal.id));
+  const detail = page.locator('#attempt-detail');
+  const hook = detail.locator('.reveal-hook');
+  const older = detail.getByRole('link', { name: 'Older', exact: true });
+  await expect(hook).toContainText('thinking');
+  await older.focus();
+  await page.clock.fastForward(900);
+  await hookRead.promise;
+  finishHook.resolve();
+  await expect(hook).toHaveText('A memory hook for today.');
+  await expect(older).toBeFocused();
+
+  await older.click();
+  await oldRead.promise;
+  await page.goBack();
+  await expect(page).toHaveURL('/' + attemptHref(reveal.id));
+  await expect(detail.locator('.prompt')).toHaveText(today.prompt);
+  const stale = page.waitForResponse(response => new URL(response.url()).searchParams.get('attemptId') === oldest.id);
+  finishOld.resolve();
+  await (await stale).finished();
+  await page.clock.runFor(32);
+  await expect(detail.locator('.prompt')).toHaveText(today.prompt);
+  await expect(hook).toHaveText('A memory hook for today.');
+  expect(fullReads).toEqual(['?view=attempt']);
+  expect(writes).toEqual([]);
+});
+
+test('offers finished feedback on Home and starts more practice when explicitly requested', async ({ page, request }) => {
+  const latest = correctAttempt(tomorrow);
+  const expiry = Date.parse('2030-02-10T16:00:00.000Z');
+  await page.clock.setFixedTime(expiry - 60_000);
+  const { full, fullReads } = await journalFixture(page, request, {
+    done: true, session: { ...activeSession, ended: true, spentMinutes: 5, exercises: 2 },
+    latestFeedbackId: latest.id, reviewFeedbackUntil: expiry,
+  });
+  const reads = await feedbackReads(page, [latest]);
+  const writes = [];
+  await page.route('**/api/action', route => {
+    writes.push(route.request().postDataJSON());
+    const practice = { ...full.practice, card: morning, done: false, session: activeSession, reviewFeedbackUntil: null };
+    return route.fulfill({ json: { ...full, revision: 43, practice } });
+  });
+
+  await page.goto('/#home');
+  const ticket = page.locator('#wall-practice');
+  await expect(ticket).toContainText('Review feedback');
+  await expect(ticket).toHaveAttribute('href', '#practice');
+  await ticket.click();
+  await expect(page).toHaveURL('/' + attemptHref(latest.id));
+  const detail = page.locator('#attempt-detail');
+  await expect(detail.locator('.prompt')).toHaveText(tomorrow.prompt);
+  expect(reads).toEqual([latest.id]);
+  expect(writes).toEqual([]);
+
+  await page.goBack();
+  await expect(ticket).toBeVisible();
+  await expect(ticket).toContainText('Review feedback');
+  await ticket.click();
+  await detail.getByRole('button', { name: 'Keep practicing', exact: true }).click();
+  await expect(page).toHaveURL('/#practice');
+  await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
+  expect(writes).toMatchObject([{ type: 'practice', mode: 'Daily mix', continue: true }]);
+  expect(fullReads).toEqual(['']);
+
+  // A later visit sees the ordinary Home and Practice behavior with the same history.
+  await page.clock.setFixedTime(expiry + 60_000);
+  Object.assign(full.practice, { done: false, session: null });
+  const reviewReads = reads.length;
+  await page.goto('/#home');
+  await page.reload();
+  await expect(ticket).toContainText('Start a session');
+  await ticket.click();
+  await expect(page).toHaveURL('/#practice');
+  await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
+  expect(writes).toHaveLength(2);
+  expect(writes[1]).toMatchObject({ type: 'practice', mode: 'Daily mix' });
+  expect(writes[1]).not.toHaveProperty('continue');
+  expect(reads).toHaveLength(reviewReads);
+});
+
+test('a missing attempt bookmark still gives an active learner a way back', async ({ page, request }) => {
+  const { fullReads } = await journalFixture(page, request, { card: morning, session: activeSession });
+  const reads = await feedbackReads(page, []);
+  await page.goto('/' + attemptHref('missing'));
+  const detail = page.locator('#attempt-detail');
+  await expect(detail).toContainText('This practice answer could not be found.');
+  await detail.getByRole('link', { name: /Return to current practice/ }).click();
+  await expect(page).toHaveURL('/#practice');
+  await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
+  expect(reads).toEqual(['missing']);
+  expect(fullReads).toEqual(['?view=attempt']);
+});
