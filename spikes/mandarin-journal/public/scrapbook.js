@@ -233,13 +233,13 @@ export function readingOffer(state) {
 
 // The wall and the room use the same filtered collection, including archive and deletion.
 export function wallOffers(state, clusters) {
-  const { card, result, session, done } = state.practice;
+  const { card, result, session, done, daily } = state.practice;
   let practice = 'Start a session';
   if (card) practice = result ? 'Continue after feedback' : 'Resume practice';
   else if (session?.waiting) practice = 'Return to your session';
-  else if (done) practice = 'Revisit your session';
-  const remaining = session && !done && session.budgetMinutes - session.spentMinutes;
-  const practiceTime = remaining > 0 ? '≈ ' + remaining + ' min' : '';
+  else if (done) practice = session?.stopped === 'exhausted' ? 'Enough for today' : 'Revisit your session';
+  const remaining = daily && Math.ceil((daily.targetSeconds - daily.spentSeconds) / 60);
+  const practiceTime = !done && remaining > 0 ? remaining + ' min to target' : '';
 
   const visible = new Map(clusters.map(group => [group.key, group]));
   const conversation = state.threads.find(t => t.id === state.activeThreadId && visible.has('chat:' + t.id)

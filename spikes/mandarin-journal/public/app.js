@@ -415,6 +415,7 @@ function markBusy(value) {
   for (const el of document.querySelectorAll(
     '#chat-form button, #tutor-form button[type="submit"], #thread-form button[type="submit"], #thread-form button:not([type]), #practice-body form button, [data-mutation]',
   )) el.disabled = waiting;
+  get('wrap-practice').disabled = waiting || Boolean(state?.practice.pendingRecall);
   const lastSnapshot = state && threadReflections().at(-1);
   get('reflect').disabled = waiting || !state?.chat.length;
   get('reflect').textContent = lastSnapshot && state.chat.length === lastSnapshot.end ? 'View reflection' : 'Reflect with tutor';
@@ -733,16 +734,25 @@ function attemptContent(attempt, card, result, next) {
   box.append(actions);
   return box;
 }
-function renderSessionProgress(session) {
+function renderSessionProgress({ daily, mode, done, session, pendingRecall }) {
   const bar = get('session-progress');
-  // The end state gives its own summary.
-  bar.hidden = !session || state.practice.done;
+  const wrap = get('wrap-practice');
+  bar.hidden = !daily || !session || done;
+  wrap.hidden = !session || done || mode === 'Past mistakes' || session.wrappingUp;
+  wrap.disabled = busy || Boolean(ui.pending || pendingRecall);
+  get('wrapping-practice').hidden = !session?.wrappingUp || done;
   if (bar.hidden) return;
-  const spent = Math.min(session.spentMinutes, session.budgetMinutes);
-  get('session-time').textContent = spent + ' of ' + session.budgetMinutes + ' min';
+  const { spentSeconds, targetSeconds } = daily;
+  const remaining = Math.ceil((targetSeconds - spentSeconds) / 60);
+  const met = remaining <= 0;
+  const label = met ? 'Daily target met' : remaining + ' min to target';
+  const caption = get('session-time');
+  caption.textContent = met ? '✓ Daily target' : label;
   const meter = get('session-meter');
-  meter.max = session.budgetMinutes;
-  meter.value = spent;
+  meter.max = targetSeconds;
+  meter.value = Math.min(spentSeconds, targetSeconds);
+  meter.setAttribute('aria-valuetext', label);
+  meter.title = label;
 }
 // The state of practice with no card in front of the learner. Returns the element to focus.
 function renderSessionEnd(body, mode, done, session) {
@@ -760,32 +770,34 @@ function renderSessionEnd(body, mode, done, session) {
     return text;
   }
   if (!done || !session) {
-    const start = practiceButton('P', 'Start practice', () => startPractice(mode, done), 'primary', true);
+    const start = practiceButton('P', 'Start practice', () => startPractice(mode), 'primary', true);
     body.append(start);
     return start;
   }
-  const failed = session.stopped === 'failed' && !session.ended;
-  // Nothing left to ask about: say so instead of offering more time that would stay empty.
-  const exhausted = session.stopped === 'exhausted';
+  const failed = session.stopped === 'failed';
+  const enough = mode === 'Daily mix' && session.stopped === 'exhausted';
   const end = node('section', undefined, 'session-end');
-  const heading = node('h2', failed ? 'Practice paused' : exhausted && !session.ended ? 'Nothing more to practice for now' : 'Session complete');
+  const heading = node('h2', failed ? 'Practice paused' : enough ? 'That’s enough for today' : 'Session complete');
   end.append(heading);
-  if (session.exercises) {
+  if (enough && state.practice.daily?.spentSeconds > 0) {
+    const minutes = Math.round(state.practice.daily.spentSeconds / 60);
+    end.append(node('p', (minutes || '<1') + ' min of practice today', 'sub'));
+  } else if (session.exercises) {
     const count = session.exercises === 1 ? '1 exercise' : session.exercises + ' exercises';
     end.append(node('p', count + ' · ' + session.spentMinutes + ' min', 'sub'));
   }
-  if (!exhausted) {
-    const actions = node('div', undefined, 'session-actions');
-    actions.append(practiceButton('P', failed ? 'Try again' : 'Keep going · 5 min', () => startPractice(mode, true), 'primary', true));
-    if (!failed) actions.append(link('Back home', '#home'));
-    end.append(actions);
-  }
+  const actions = node('div', undefined, 'session-actions');
+  if (enough) actions.append(link('Back home', '#home'));
+  else if (failed) actions.append(practiceButton('P', 'Try again', () => startPractice(mode, true), 'primary', true));
+  else actions.append(link('Back home', '#home'),
+    practiceButton('P', 'Practice again', () => startPractice(mode, mode === 'Past mistakes'), 'text-button', true));
+  end.append(actions);
   body.append(end);
   return heading;
 }
 let practiceFocused = false;
 document.addEventListener('focusin', (e) => {
-  practiceFocused = get('practice-body').contains(e.target);
+  practiceFocused = get('practice-body').contains(e.target) || e.target === get('wrap-practice');
 });
 // Cards and reveal hooks can finish after the action returns.
 let practicePoll;
@@ -860,6 +872,7 @@ function renderPractice() {
   const attempt = historical ? state.attempts.find((a) => a.id === target.id)
     : result && state.attempts.findLast((a) => a.card.id === card?.id);
   const session = state.practice.session;
+  renderSessionProgress(state.practice);
   const hook = (historical ? attempt?.result : card && result)?.hook;
   const pendingRecall = state.practice.pendingRecall;
   practiceWaiting = Boolean(attempt?.pendingFeedback || hook?.status === 'pending' || (!historical && (pendingRecall || session?.waiting)));
@@ -876,7 +889,6 @@ function renderPractice() {
     return;
   }
   renderedPractice = stamp;
-  renderSessionProgress(session);
   if (historical) {
     record.replaceChildren();
     if (attempt) {
@@ -1199,20 +1211,26 @@ async function navigate(initial = false) {
   const checkReading = state && target.page === 'read' && !initial && (bare ||
     (documentLink && !readingLabel(state, target.id)) ||
     (target.kind === 'annotation' && !state.annotationThreads.some(note => note.id === target.id)));
+  // A waking day can roll over while the learner is elsewhere in the journal.
+  const revisitPractice = state && previous !== 'practice' && target.page === 'practice' &&
+    !target.kind && !initial && !busy && !ui.pending;
   // Practice responses leave the rest of the journal at the last full revision.
   // Refresh once when following a link out, including a link to older history.
   const leavingCurrentCard = target.page !== 'practice' || target.kind === 'attempt';
   let refreshed = false;
-  if (checkReading || (state && fullStateRevision !== state.revision && leavingCurrentCard && !busy)) {
+  if (checkReading || revisitPractice || (state && fullStateRevision !== state.revision && leavingCurrentCard && !busy)) {
     const hash = location.hash;
     const before = state;
     try {
-      const fresh = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
+      const fresh = await responseJson(await fetch(revisitPractice ? '/api/practice' : '/api/state', { cache: 'no-store' }));
       if (location.hash !== hash) return;
       if (state !== before) return navigate();
-      setFullState(fresh);
-      renderState();
-      refreshed = true;
+      if (revisitPractice) mergePracticeView(fresh);
+      else {
+        setFullState(fresh);
+        renderState();
+        refreshed = true;
+      }
     } catch (err) {
       if (location.hash !== hash) return;
       showError(err.message);
@@ -1593,9 +1611,10 @@ get('retry').onclick = () => {
   if (loadFailed || !state) load();
   else if (ui.pending) runAction(ui.pending);
 };
-function startPractice(mode, more = false) {
-  return submit({ type: 'practice', mode, ...(more ? { continue: true } : {}) });
+function startPractice(mode, retry = false) {
+  return submit({ type: 'practice', mode, ...(retry ? { continue: true } : {}) });
 }
+get('wrap-practice').onclick = () => submit({ type: 'wrapPractice', sessionId: state.practice.session.id });
 get('practice-switch').onclick = async () => {
   const mode = state.practice.mode === 'Past mistakes' ? 'Daily mix' : 'Past mistakes';
   if (await startPractice(mode) && page === 'practice') {

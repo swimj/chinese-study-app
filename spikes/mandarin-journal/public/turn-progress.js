@@ -84,6 +84,9 @@ export function createTurnProgress({ get, retryPending }) {
       case 'practice':
         show(practice, { label: 'Preparing practice…' }, pending);
         return;
+      case 'wrapPractice':
+        show(practice, { label: 'Wrapping up…' }, pending);
+        return;
       case 'undoAdmissionWithdrawal':
         show(practice, { label: 'Restoring to practice…' }, pending);
         return;

@@ -1,11 +1,32 @@
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { openJournal } from '../journal.ts';
+import { demoFriend, demoTutor } from '../practice.ts';
 import { buildFixture } from '../fixture.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'journal-composers-'));
 process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 process.on('SIGTERM', () => process.exit());
 process.env.JOURNAL_DB = join(folder, 'fixture.sqlite');
-await buildFixture(process.env.JOURNAL_DB);
+if (process.argv[2] === 'daily-target') {
+  // A fresh journal naturally exhausts its starter deck. Seed time from a
+  // previous sitting and the visible card so the browser can cross the target.
+  const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
+  try {
+    await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
+  } finally {
+    journal.close();
+  }
+  const db = new DatabaseSync(process.env.JOURNAL_DB);
+  try {
+    const now = new Date();
+    db.prepare(`UPDATE journal SET body = json_set(body,
+      '$.practiceTime', json(?), '$.practice.session.shownAt', ?), revision = revision + 1 WHERE id=1`)
+      .run(JSON.stringify([{ at: now.toISOString(), seconds: 540 }]), new Date(now.getTime() - 65_000).toISOString());
+  } finally {
+    db.close();
+  }
+} else await buildFixture(process.env.JOURNAL_DB);
 await import('../server.ts');

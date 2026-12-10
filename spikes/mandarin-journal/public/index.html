@@ -154,9 +154,11 @@
             <div id="active-practice">
               <div class="practice-topline">
                 <div id="session-progress" class="session-progress" hidden>
-                  <span id="session-time"></span>
-                  <progress id="session-meter" aria-labelledby="session-time"></progress>
+                  <progress id="session-meter" aria-label="Daily practice target"></progress>
+                  <span id="session-time" aria-hidden="true"></span>
                 </div>
+                <button type="button" id="wrap-practice" class="text-button" aria-keyshortcuts="W" hidden>Wrap up</button>
+                <span id="wrapping-practice" class="small" hidden>Wrapping up</span>
               </div>
               <p id="session-notice" class="notice" hidden>
                 <span id="session-message" role="status"></span>
