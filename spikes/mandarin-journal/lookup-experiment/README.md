@@ -8,17 +8,17 @@ The [typed-recall experiment](typed-recall/README.md) uses the same decision pro
 
 ## Recommended reader fast path
 
-The journal uses **`liquid/d1-ultra` at ≥0.90** with at most one decision per lookup. It sends the sentence containing the matched characters and marks their exact occurrence inline with `**`. A focus crossing a sentence break uses the full passage.
+The journal uses **`liquid/d1-ultra` on OpenRouter (`OPENROUTER_API_KEY`) at ≥0.85** with at most one decision per lookup. It sends the sentence containing the matched characters and marks their exact occurrence inline with `**`. A focus crossing a sentence break uses the full passage.
 
 | Catalog senses for the matched span | Decision |
 | --- | --- |
 | Zero | When the legacy dictionary supplies one clear reading and gloss, check it as a singleton. Otherwise go directly to the contextual explanation. |
-| One | Ask whether the stored pronunciation and meaning fit those exact characters here. Show the card if P(yes) ≥0.90. |
-| Several | Ask which sense fits, offering each pronunciation and meaning plus **None fits**. Show the winning catalog card if its probability is ≥0.90. |
+| One | Ask whether the stored pronunciation and meaning fit those exact characters here. Show the card if P(yes) ≥0.85. |
+| Several | Ask which sense fits, offering each pronunciation and meaning plus **None fits**. Show the winning catalog card if its probability is ≥0.85. |
 
 On acceptance, return the stored pronunciation and definition. For a lookup without a candidate, **No**, **None fits**, a below-threshold choice or a failed decision, use the contextual Sol explanation. A broken word boundary is a reason to answer **No** or **None fits** in the same call. This also covers a valid word whose meaning is absent from the catalog.
 
-Keep the standalone unit question for evaluation. On the four passages in the November 30 missing-sense study, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
+The diagnostic unit question uses the same model and 0.85 cutoff in evaluation. On the four passages in the November 30 missing-sense study, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
 
 ## 2026-12-10 · OpenAI Decisions and the 0.85 cutoff
 

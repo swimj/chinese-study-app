@@ -6,6 +6,7 @@ import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
+import { readerDecisionPolicy } from '../../decision-policy.ts';
 
 const { values, positionals } = parseArgs({ allowPositionals: true,
   options: { run: { type: 'string' }, 'extension-run': { type: 'string' } } });
@@ -106,6 +107,8 @@ function validRange(text, start, end) {
     !/[\uD800-\uDFFF]/u.test(text.slice(start,end));
 }
 let presentation;
+// The original pilot ran at 0.90. Supplied runs must agree on one operating point.
+let threshold = values.run ? undefined : 0.90;
 for (const [dir, override] of [[base, values.run], [extension, values['extension-run']]]) {
   const taps = index(lines(dir, 'taps.jsonl'), 'id');
   const goldRows = dir === base ? taps : index(lines(dir, 'gold.jsonl'), 'id');
@@ -165,7 +168,9 @@ for (const [dir, override] of [[base, values.run], [extension, values['extension
       const defer = r.route === 'sol';
       let mustDefer = !offered;
       if (d) {
-        assert(span && d.model === 'liquid/d1-ultra' && d.threshold === 0.90, 'Wrong decision settings: ' + id);
+        threshold ??= d.threshold;
+        assert(span && d.model === 'liquid/d1-ultra' && (threshold === 0.90 || threshold === readerDecisionPolicy.threshold) &&
+          d.threshold === threshold, 'Wrong decision settings: ' + id);
         assert.equal(d.source, r.candidateSenseIds.length ? 'catalog' : 'dictionary', id);
         assert.deepEqual(d.options.flatMap(o => o.senseId ? [o.senseId] : []), r.candidateSenseIds, id);
       }

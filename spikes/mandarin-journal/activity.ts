@@ -11,7 +11,7 @@ import { comparisonsForActions, initializeReaderComparisons, summarizeReaderComp
 type Kind = 'action' | 'job' | 'run' | 'model' | 'tool';
 type Step = Exclude<Kind, 'action'>;
 type Phase = 'foreground' | 'background';
-type Meta = { dependsOn?: string[]; provider?: string; model?: string; reference?: string; lookupCall?: LookupCallTrace };
+type Meta = { api?: 'decisions'; dependsOn?: string[]; provider?: string; model?: string; reference?: string; lookupCall?: LookupCallTrace };
 export interface ActivitySpan {
   readonly id?: string;
   usage(response: Record<string, unknown>): void;
@@ -70,7 +70,8 @@ function begin(db: DatabaseSync, kind: Kind, label: string, phase: Phase, meta: 
     usage(response) {
       const model = typeof response.model === 'string' && response.model ? response.model : meta.model ?? '';
       const tier = typeof response.service_tier === 'string' ? response.service_tier : undefined;
-      const u = meterUsage(meta.provider ?? '', model, response.usage, tier);
+      const billingModel = meta.api === 'decisions' ? meta.model ?? model : model;
+      const u = meterUsage(meta.provider ?? '', billingModel, response.usage, tier, meta.api);
       const routing = meta.provider === 'openrouter' ? JSON.stringify(readProviderMetadata(meta.provider, response)) : null;
       observeActivityWrite(() => db.prepare(`UPDATE activity_spans SET model=?,inputTokens=?,outputTokens=?,cachedTokens=?,writeTokens=?,
         reasoningTokens=?,costUsd=?,costSource=?,pricingBasis=?,providerMetadata=? WHERE id=?`)

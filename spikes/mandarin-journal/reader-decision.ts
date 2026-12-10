@@ -4,11 +4,9 @@ import { runNativeDecision, type DecisionResult } from './lookup-experiment/deci
 import { senseQuestion, type CardLabel, type DecisionPresentation } from './lookup-experiment/decision-questions.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
 import { traceContext } from './lookup-trace.ts';
+import { readerDecisionPolicy } from './decision-policy.ts';
 
-export const readerDecisionPolicy = {
-  model: 'liquid/d1-ultra', threshold: 0.90, timeoutMs: 1_200,
-  presentation: { window: 'sentence', format: 'inline' },
-} as const;
+export { readerDecisionPolicy };
 type Candidate = CardLabel & { senseId?: string };
 
 function cardOutcome(result: DecisionResult, hasWinningCard: boolean, singleton: boolean, threshold: number) {

@@ -1,5 +1,6 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { RecallShadowResult } from './recall-shadow-provider.ts';
+import { recallShadowPolicy } from './decision-policy.ts';
 import { hasRecord } from './record.ts';
 
 export const recallShadowJob = 'Typed recall shadow';
@@ -42,9 +43,11 @@ export function finishRecallShadowCall(db: DatabaseSync, answerId: string, resul
 }
 
 type Judgment = 'valid_alternative' | 'ambiguous_cue' | 'valid_alternative + ambiguous_cue' | 'none' | 'tutor_unavailable';
+// Version 1 receipts predate the provider field. Keep their recorded shape in traces.
+type StoredCall = Omit<RecallShadowResult, 'provider'> & Partial<Pick<RecallShadowResult, 'provider'>>;
 type Shadow = {
   answerId: string; version: string; judgment: Judgment; interrupted: boolean;
-  binary: RecallShadowResult | null; fourWay: RecallShadowResult | null;
+  binary: StoredCall | null; fourWay: StoredCall | null;
 };
 
 const selectEvidence = `r.answerId,r.version,r.binary,r.fourWay,r.ownerPid,r.tutorAvailable,
@@ -61,8 +64,8 @@ function decode(row: Record<string, unknown>): Shadow {
   return {
     answerId: String(row.answerId), version: String(row.version), judgment,
     interrupted: row.ownerPid === null && (row.binary === null || row.fourWay === null),
-    binary: row.binary ? JSON.parse(String(row.binary)) as RecallShadowResult : null,
-    fourWay: row.fourWay ? JSON.parse(String(row.fourWay)) as RecallShadowResult : null,
+    binary: row.binary ? JSON.parse(String(row.binary)) as StoredCall : null,
+    fourWay: row.fourWay ? JSON.parse(String(row.fourWay)) as StoredCall : null,
   };
 }
 
@@ -89,12 +92,19 @@ function summarizeArm(shadows: Shadow[], arm: 'binary' | 'fourWay') {
   };
 }
 
-type Band = 'below70' | '70to80' | '80to90' | 'atLeast90';
+function binaryBand(yes: number) {
+  if (yes < 0.70) return 'below70';
+  if (yes < 0.80) return '70to80';
+  if (yes < 0.85) return '80to85';
+  if (yes < 0.90) return '85to90';
+  return 'atLeast90';
+}
+
 type ExampleKind = 'highWithoutEndorsement' | 'endorsedBelowThreshold';
 type Example = { kind: ExampleKind; actionId: string; answerId: string };
 
 function summarizeVersion(version: string, rows: (Shadow & { actionId: string | null })[]) {
-  const probabilityBands: { judgment: Judgment; band: Band; count: number }[] = [];
+  const probabilityBands: { judgment: Judgment; band: ReturnType<typeof binaryBand>; count: number }[] = [];
   const topLabels: { judgment: Judgment; label: string; count: number }[] = [];
   const examples: Example[] = [];
   const differences = { highWithoutEndorsement: 0, endorsedBelowThreshold: 0 };
@@ -102,14 +112,15 @@ function summarizeVersion(version: string, rows: (Shadow & { actionId: string | 
     const { judgment, binary, fourWay } = row;
     const yes = binary?.probabilities?.yes;
     if (binary?.error === null && yes !== undefined) {
-      const band = yes < 0.7 ? 'below70' : yes < 0.8 ? '70to80' : yes < 0.9 ? '80to90' : 'atLeast90';
+      const band = binaryBand(yes);
       const bucket = probabilityBands.find(b => b.judgment === judgment && b.band === band);
       if (bucket) bucket.count++;
       else probabilityBands.push({ judgment, band, count: 1 });
 
       const endorsed = judgment === 'valid_alternative' || judgment === 'valid_alternative + ambiguous_cue';
-      const kind = endorsed && band !== 'atLeast90' ? 'endorsedBelowThreshold'
-        : !endorsed && judgment !== 'tutor_unavailable' && band === 'atLeast90' ? 'highWithoutEndorsement' : null;
+      const confidentYes = yes >= recallShadowPolicy.threshold;
+      const kind = endorsed && !confidentYes ? 'endorsedBelowThreshold'
+        : !endorsed && judgment !== 'tutor_unavailable' && confidentYes ? 'highWithoutEndorsement' : null;
       if (kind) {
         differences[kind]++;
         if (row.actionId && examples.filter(sample => sample.kind === kind).length < 3)
@@ -123,7 +134,8 @@ function summarizeVersion(version: string, rows: (Shadow & { actionId: string | 
       else topLabels.push({ judgment, label, count: 1 });
     }
   }
-  return { version, answers: rows.length, binary: summarizeArm(rows, 'binary'), fourWay: summarizeArm(rows, 'fourWay'),
+  return { version, threshold: recallShadowPolicy.threshold, answers: rows.length,
+    binary: summarizeArm(rows, 'binary'), fourWay: summarizeArm(rows, 'fourWay'),
     ...differences, probabilityBands, topLabels, examples };
 }
 

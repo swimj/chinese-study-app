@@ -110,24 +110,26 @@ test('shadow version presents both disagreement counts, separate matrices and a 
   useTestDocument(t);
   const stats = { calls: 2, errors: 1, knownUsd: 0.000007, unpriced: 1, pending: 1, interrupted: 0, latency: { count: 2, median: 90, p90: 120 } };
   const section = recallShadowVersion({
-    version: 'meaning-v1', answers: 3, binary: stats, fourWay: stats,
+    version: 'recall-shadow-v2', threshold: 0.85, answers: 3, binary: stats, fourWay: stats,
     highWithoutEndorsement: 0, endorsedBelowThreshold: 1,
-    probabilityBands: [{ judgment: 'valid_alternative', band: '80to90', count: 1 }],
+    probabilityBands: [{ judgment: 'valid_alternative', band: '80to85', count: 1 }],
     topLabels: [{ judgment: 'tutor_unavailable', label: 'typo', count: 1 }],
     examples: [{ kind: 'endorsedBelowThreshold', actionId: 'action-1', answerId: 'answer-1' }],
   });
-  assert.equal(elements(section, 'h3')[0].textContent, 'Version meaning-v1');
+  assert.equal(elements(section, 'h3')[0].textContent, 'Version recall-shadow-v2');
   assert.match(elements(section, 'p')[1].textContent, /2 completed · 1 error · 1 pending · 0 interrupted/);
   assert.match(elements(section, 'p')[2].textContent, /Median 90 ms · p90 120 ms · 2 samples/);
   assert.match(elements(section, 'p')[3].textContent, /Spend \$0\.000007 \+ unknown/);
   assert.deepEqual(elements(section, 'dt').map(cell => cell.textContent), [
-    'P(yes) ≥ 0.90 without valid_alternative', 'valid_alternative with P(yes) < 0.90',
+    'P(yes) ≥ 0.85 without valid_alternative', 'valid_alternative with P(yes) < 0.85',
   ]);
   assert.deepEqual(elements(section, 'dd').map(cell => cell.textContent), ['0', '1']);
   const [binary, fourWay] = elements(section, 'table');
   const binaryRow = elements(binary, 'tbody')[0].children[0];
   assert.equal(binaryRow.children[0].textContent, 'Valid alternative');
-  assert.equal(binaryRow.children[3].dataset.label, '0.80–<0.90');
+  assert.equal(binaryRow.children[3].dataset.label, '0.80–<0.85');
+  assert.equal(binaryRow.children[4].dataset.label, '0.85–<0.90');
+  assert.equal(binaryRow.children[5].dataset.label, '≥ 0.90');
   assert.equal(binaryRow.children[3].textContent, '1');
   const unavailable = elements(fourWay, 'tbody')[0].children.at(-1);
   assert.equal(unavailable.children[0].textContent, 'Tutor unavailable');

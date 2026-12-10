@@ -5,7 +5,6 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
-import { readerDecisionPolicy } from '../reader-decision.ts';
 import { decisionCases, missingSenseCases } from './decision-cases.ts';
 import { exportDecisions } from './export-decisions.ts';
 
@@ -29,7 +28,7 @@ function evalCalls(path, fixtures, presentation) {
     const { prediction, gold, question } = rows[i];
     const negative = question === 'unit' ? 'no' : 'none';
     const outcome = r.error ? 'error' : prediction === negative ? 'no' :
-      r.confidence < readerDecisionPolicy.threshold ? 'below-threshold' : 'accepted';
+      r.confidence < r.threshold ? 'below-threshold' : 'accepted';
     return { ...r, question, outcome, correct: prediction === gold, effectiveFormat: r.input.effectiveFormat };
   });
 }
@@ -57,6 +56,13 @@ const { positionals: dirs, values } = parseArgs({ allowPositionals: true, option
 if (!dirs.length) throw new Error('Usage: context-metrics.mjs [--evidence NEW.tsv] ARM_DIR [ARM_DIR ...]');
 const evidence = ['window\tformat\tinventory\ttapId\twinner\tprobability\toutcome\tassessment\telapsedMs\tinputTokens'];
 const tables = new Map();
+let threshold;
+function checkCutoffs(calls) {
+  for (const call of calls) {
+    threshold ??= call.threshold;
+    assert.equal(call.threshold, threshold, 'Mixed cutoffs across presentation matrix');
+  }
+}
 function add(title, row) {
   if (!tables.has(title)) tables.set(title, []);
   tables.get(title).push(row);
@@ -78,6 +84,7 @@ for (const dir of dirs) {
     }
   }
   const decisions = pilot.flatMap(r => r.decision ? [r.decision] : []);
+  checkCutoffs(decisions);
   const verdicts = [...assessments.values()];
   add('Catalog pilot', summarize(presentation, decisions, verdicts.filter(v => v === 'invalid').length,
     verdicts.filter(v => v === 'unreviewed').length));
@@ -92,6 +99,7 @@ for (const dir of dirs) {
   }
   for (const [panel, fixtures] of [['original', decisionCases], ['missing-senses', missingSenseCases]]) {
     const trials = evalCalls(join(dir, panel + '.jsonl'), fixtures, presentation);
+    checkCutoffs(trials);
     for (const question of ['sense', 'unit']) {
       const calls = trials.filter(r => r.question === question);
       const wrong = calls.filter(r => r.outcome === 'accepted' && !r.correct).length;
@@ -102,7 +110,7 @@ for (const dir of dirs) {
 if (values.evidence) writeFileSync(values.evidence, evidence.join('\n') + '\n', { flag: 'wx' });
 for (const [title, rows] of tables) {
   console.log('\n' + title + '\n');
-  console.log('| Window/format | Right | Wrong | Unreviewed | No/None | Below .90 | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |');
+  console.log(`| Window/format | Right | Wrong | Unreviewed | No/None | Below ${threshold.toFixed(2)} | Timeout / error | p50 / p90 ms | Input tokens | Named → fields |`);
   console.log('| --- | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: | ---: |');
   for (const row of rows) console.log('| ' + row.join(' | ') + ' |');
 }

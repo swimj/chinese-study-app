@@ -11,7 +11,7 @@ import { readerDecisionReport } from './reader-decision-report.ts';
 import { startReaderGrowth } from './reader-growth-queue.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { readerLedger } from './reader-ledger.ts';
-import { createLookupService } from './reader-lookup-service.ts';
+import { createLookupService, type ReaderLookupDecision } from './reader-lookup-service.ts';
 import { readerWorkflow } from './reader-workflow.ts';
 import { decisionResponse } from './test/decision-client.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
@@ -168,7 +168,7 @@ test('records settled growth on the original lookup and agrees with the offline 
 
   const cases: { name: string; decision: Decision; growth: GrowthChoice; outcome: string; category: string; form?: string }[] = [
     // The real catalog turns a duplicate add proposal into a link.
-    { name: 'duplicate', decision: { probability: 0.85 }, growth: add('Foam or lather'), outcome: 'below-threshold', category: matched },
+    { name: 'duplicate', decision: { probability: 0.84 }, growth: add('Foam or lather'), outcome: 'below-threshold', category: matched },
     { name: 'same', decision: { probability: 0.6 }, growth: link(first), outcome: 'below-threshold', category: matched },
     { name: 'other', decision: { probability: 0.74 }, growth: link(second), outcome: 'below-threshold', category: 'linked to another offered card' },
     { name: 'keep', decision: { probability: 0.8 }, growth: { kind: 'occurrence', reason: 'Applies here.' }, outcome: 'below-threshold', category: 'kept with the passage' },
@@ -199,8 +199,8 @@ test('records settled growth on the original lookup and agrees with the offline 
     assert.equal(offline.get(id), outcome + ' · ' + category, name);
   }
   assert.deepEqual(journal.comparison('duplicate'), {
-    policyVersion: 4, outcome: 'below-threshold', questionType: 'menu', selectedSenseId: first, probability: 0.85,
-    threshold: 0.9, growth: 'linked', linkedSenseId: first, category: matched,
+    policyVersion: 5, outcome: 'below-threshold', questionType: 'menu', selectedSenseId: first, probability: 0.84,
+    threshold: 0.85, growth: 'linked', linkedSenseId: first, category: matched,
   });
 
   const buckets = journal.activity.report(24).readerComparisons;
@@ -212,9 +212,9 @@ test('records settled growth on the original lookup and agrees with the offline 
   }
   assert.equal(buckets.length, expectedCounts.size);
   assert.deepEqual(actualCounts, expectedCounts);
-  assert.ok(buckets.every(bucket => bucket.policyVersion === 4));
+  assert.ok(buckets.every(bucket => bucket.policyVersion === 5));
   const matchedBucket = buckets.find(bucket => bucket.category === matched);
-  assert.deepEqual(matchedBucket?.matchedProbabilities.toSorted(), [0.6, 0.85]);
+  assert.deepEqual(matchedBucket?.matchedProbabilities.toSorted(), [0.6, 0.84]);
 });
 
 test('accepted cards use the latest unflagged recheck and failed growth produces no comparison', async t => {
@@ -226,8 +226,8 @@ test('accepted cards use the latest unflagged recheck and failed growth produces
   assert.equal(original.route, 'catalog');
   await settled(() => journal.catalog.receipt(original.id));
   assert.deepEqual(journal.comparison('accepted'), {
-    policyVersion: 4, outcome: 'accepted', questionType: 'menu', selectedSenseId: first, probability: 0.99,
-    threshold: 0.9, growth: null, linkedSenseId: null, category: 'no stronger-model comparison answer',
+    policyVersion: 5, outcome: 'accepted', questionType: 'menu', selectedSenseId: first, probability: 0.99,
+    threshold: 0.85, growth: null, linkedSenseId: null, category: 'no stronger-model comparison answer',
   });
 
   const earlier = await journal.recheck('earlier', original.id, link(first));
@@ -263,7 +263,7 @@ test('accepted cards use the latest unflagged recheck and failed growth produces
   const offline = offlineCategories(journal.path);
   assert.equal(offline.get(original.id), 'accepted · ' + flagged);
   assert.deepEqual(journal.activity.report(24).readerComparisons, [
-    { policyVersion: 4, outcome: 'accepted', category: flagged, count: 1, matchedProbabilities: [] },
+    { policyVersion: 5, outcome: 'accepted', category: flagged, count: 1, matchedProbabilities: [] },
   ]);
   const recent = journal.activity.report(1);
   assert.ok(recent.actions.some(row => row.reference === 'later'));
@@ -275,7 +275,7 @@ test('a failed comparison write leaves the catalog receipt committed and skips h
   const warnings = t.mock.method(console, 'warn', () => {});
   journal.activity.db.exec(`CREATE TRIGGER fail_comparison BEFORE INSERT ON activity_reader_comparisons
     BEGIN SELECT RAISE(ABORT, 'test failed write'); END`);
-  const lookup = await journal.lookup('write failure', { probability: 0.87 }, link('泡沫/0'));
+  const lookup = await journal.lookup('write failure', { probability: 0.84 }, link('泡沫/0'));
   await settled(() => journal.catalog.receipt(lookup.id));
   assert.equal(journal.catalog.receipt(lookup.id)?.outcome, 'linked');
   assert.equal(journal.comparison('write failure'), undefined);
@@ -294,15 +294,19 @@ test('the full-window summary keeps identical outcomes under their original poli
   await settled(() => journal.catalog.receipt(current.id));
   const ledger = readerLedger(journal.path);
   const { input, result } = ledger.get(current.id)!;
+  const { calls } = result.evidence as ReaderLookupDecision['evidence'];
   // An older worker already served this lookup. Its queued receipt settles under today's worker.
   const older = await journal.activity.action('Reader lookup', 'older policy', async () => {
     const id = ledger.record({ documentId: 'doc', blockId: 'p', endBlockId: 'p', sourceEnd: 2,
-      input, startedAt: new Date().toISOString(), result: { ...result, evidence: { ...result.evidence, policyVersion: 3 } } });
+      input, startedAt: new Date().toISOString(), result: { ...result, evidence: { ...result.evidence, policyVersion: 4,
+        calls: calls.map(call => call.stage === 'decision' ? { ...call, threshold: 0.90 } : call) } } });
     journal.activity.lookupDecision(id, { latency: { route: 'Decision below threshold → Sol', dictionaryMs: 0, catalogMs: 0 }, calls: [] });
     return id;
   });
   startReaderGrowth(ledger, journal.catalog, journal.activity);
   await settled(() => journal.catalog.receipt(older));
+  assert.equal(journal.comparison('older policy')?.threshold, 0.90);
+  assert.equal(journal.comparison('current policy')?.threshold, 0.85);
   for (let i = 0; i < 250; i++) await journal.activity.action('Other', String(i), async () => {});
 
   const reopened = createActivity(new DatabaseSync(journal.path));
@@ -310,7 +314,7 @@ test('the full-window summary keeps identical outcomes under their original poli
     const report = reopened.report(1);
     assert.equal(report.truncatedActions, true);
     assert.ok(report.actions.every(row => !row.comparison));
-    assert.deepEqual(report.readerComparisons, [4, 3].map(policyVersion => ({
+    assert.deepEqual(report.readerComparisons, [5, 4].map(policyVersion => ({
       policyVersion, outcome: 'below-threshold', category: 'linked to the selected card', count: 1, matchedProbabilities: [0.8],
     })));
   } finally { reopened.db.close(); }

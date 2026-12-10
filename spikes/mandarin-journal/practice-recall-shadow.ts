@@ -26,20 +26,17 @@ export async function runPracticeRecallShadow(db: DatabaseSync, provider: Recall
     const started = performance.now();
     let result: RecallShadowResult;
     try {
-      result = await provider(arm, input);
+      result = await provider(arm, input, span);
     } catch {
       // Providers normally return safe errors. Never retain thrown text that
       // might quote the submitted answer or a credential.
-      result = { arm, policyVersion: recallShadowPolicy.version, model: recallShadowPolicy.model,
+      result = { arm, policyVersion: recallShadowPolicy.version, ...recallShadowPolicy.arms[arm],
         servedModel: null, probabilities: null, selectedId: null, confidence: null, error: 'Decision provider failed',
         elapsedMs: Math.round(performance.now() - started), costUsd: null, inputTokens: null, outputTokens: null };
     }
-    span.usage({ model: result.servedModel, usage: {
-      input_tokens: result.inputTokens, output_tokens: result.outputTokens, cost: result.costUsd,
-    } });
     span.outcome(result.error ?? result.selectedId ?? 'No decision');
     finishRecallShadowCall(db, answerId, result);
-  }, { model: recallShadowPolicy.model, provider: 'openrouter', reference: arm }));
+  }, { ...recallShadowPolicy.arms[arm], api: 'decisions', reference: arm }));
   // Even if storing one result fails, let the peer finish before releasing
   // the claim or closing the journal's database.
   const outcomes = await Promise.allSettled(calls);
