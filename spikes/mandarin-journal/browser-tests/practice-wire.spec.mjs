@@ -88,8 +88,14 @@ test('leaving during an answer restores the full journal for the destination and
     answer: '昨天', result: { correct: true, feedback: '昨天' } };
   full.revision = 20;
   full.practice = { mode: 'Daily mix', card };
-  full.attempts = [older];
+  full.attempts = [];
   await page.route('**/api/state', route => route.fulfill({ json: full }));
+  let historicalReads = 0;
+  await page.route('**/api/practice/attempt?*', route => {
+    historicalReads++;
+    expect(new URL(route.request().url()).searchParams.get('attemptId')).toBe(older.id);
+    return route.fulfill({ json: { revision: full.revision, attempt: older, olderId: null, newerId: full.attempts.at(-1).id } });
+  });
   const finishAction = Promise.withResolvers();
   await page.route('**/api/action', async route => {
     const answer = route.request().postDataJSON();
@@ -116,4 +122,5 @@ test('leaving during an answer restores the full journal for the destination and
   await expect(earlier).toBeVisible();
   await earlier.click();
   await expect(page.locator('#attempt-detail .prompt')).toHaveText(older.card.prompt);
+  expect(historicalReads).toBe(1);
 });

@@ -201,6 +201,14 @@ const server = createServer(async (req, res) => {
       await json(200, trace);
       return;
     }
+    if (req.method === 'GET' && req.url?.split('?')[0] === '/api/practice/attempt') {
+      const id = new URL(req.url, 'http://localhost').searchParams.get('attemptId');
+      if (!id) throw new RequestError(400, 'An attempt ID is required.');
+      const detail = journal.getAttempt(id);
+      if (!detail) throw new RequestError(404, 'This practice answer could not be found.');
+      await json(200, detail);
+      return;
+    }
     if (req.method === 'GET' && req.url?.split('?')[0] === '/api/practice') {
       const params = new URL(req.url, 'http://localhost').searchParams;
       const revision = params.get('revision');
@@ -227,8 +235,8 @@ const server = createServer(async (req, res) => {
       } else await json(200, { paragraphs });
       return;
     }
-    if (req.method === 'GET' && req.url === '/api/state') {
-      await json(200, journal.get());
+    if (req.method === 'GET' && (req.url === '/api/state' || req.url === '/api/state?view=attempt')) {
+      await json(200, req.url === '/api/state' ? journal.get() : journal.getForAttempt());
       return;
     }
     if (req.method === 'POST' && ['/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/action'].includes(req.url ?? '')) {

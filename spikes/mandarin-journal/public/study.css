@@ -86,7 +86,18 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   gap: .6rem 1.25rem;
   margin-bottom: .85rem;
 }
-#practice-switch { margin-top: 1rem; }
+.practice-links, .attempt-paging, .attempt-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: .25rem 1.25rem;
+}
+.practice-links { margin-top: 1rem; }
+.attempt-heading { justify-content: space-between; margin-bottom: .75rem; }
+.attempt-heading .small { margin: 0; }
+.attempt-paging .text-button, .practice-links .text-button {
+  min-height: 2.75rem;
+}
 .practice-topline .session-progress { margin: 0; gap: .45rem; padding: .3rem 0; }
 .practice-topline progress { flex: none; width: 4.5rem; }
 

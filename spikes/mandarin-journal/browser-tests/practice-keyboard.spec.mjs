@@ -182,6 +182,7 @@ fixtureTest.describe('daily practice target', () => {
     const practice = page.locator('#active-practice');
     const button = name => practice.getByRole('button', { name, exact: true });
     const meter = practice.getByRole('progressbar', { name: 'Daily practice target' });
+    await page.clock.install();
     await page.goto(fixtureURL + '/#practice');
     await expect(meter).toHaveAttribute('aria-valuetext', '1 min to target');
     await expect(button('修复')).toBeEnabled();
@@ -211,6 +212,21 @@ fixtureTest.describe('daily practice target', () => {
     const library = practice.getByRole('link', { name: 'Open Library' });
     await expect(library).toBeVisible();
     await page.screenshot({ path: info.outputPath('enough-today.png') });
+
+    await practice.getByRole('link', { name: 'Back home' }).click();
+    const ticket = page.locator('#wall-practice');
+    await expect(ticket).toContainText('Review feedback');
+    await ticket.click();
+    const detail = page.locator('#attempt-detail');
+    await expect(detail.locator('.prompt')).toBeVisible();
+    await detail.getByRole('link', { name: 'Return to session summary' }).click();
+    await expect(practice.getByRole('heading', { name: 'That’s enough for today' })).toBeVisible();
+
+    await page.clock.fastForward(3_600_001);
+    await practice.getByRole('link', { name: 'Back home' }).click();
+    await expect(ticket).toContainText('Enough for today');
+    await ticket.click();
+    await expect(practice.getByRole('heading', { name: 'That’s enough for today' })).toBeVisible();
     await tabTo(page, library);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();

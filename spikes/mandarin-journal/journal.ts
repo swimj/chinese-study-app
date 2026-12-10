@@ -379,9 +379,43 @@ function availableUndo(session: Session | undefined, withdrawals: () => Readonly
   return undo && withdrawals().get(undo.form) === undo.withdrawalId ? undo : null;
 }
 
-function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>, unavailableMiss: (card: QueuedCard) => boolean,
-  withdrawals: () => ReadonlyMap<string, string>, readingFor?: (form: string, targeted: boolean) => string | undefined) {
-  const now = new Date();
+const hasFeedback = (attempt: Attempt) => Boolean(attempt.result.feedback.trim());
+const FEEDBACK_REVIEW_MS = 60 * 60_000;
+type AttemptTime = (attemptId: string) => string | null;
+
+/** Only a completed session can offer its own feedback in place of starting practice. */
+function feedbackOffer(s: State, attemptTime: AttemptTime) {
+  const latest = s.attempts.findLast(hasFeedback);
+  const { session, mode, index, cards } = s.practice;
+  const finished = session?.ended || (index >= cards.length && (mode === 'Past mistakes' || session?.stopped === 'exhausted'));
+  const at = latest && session && finished && attemptTime(latest.id);
+  return {
+    latestFeedbackId: latest?.id ?? null,
+    reviewFeedbackUntil: at && session && at >= session.startedAt && at <= session.lastAt
+      ? Date.parse(session.lastAt) + FEEDBACK_REVIEW_MS : null,
+  };
+}
+
+/** The latest feedback anchors a week on the learner's calendar, even after a break from practice. */
+function feedbackNeighbors(s: State, id: string, attemptTime: AttemptTime) {
+  const feedback = s.attempts.filter(hasFeedback);
+  const index = feedback.findIndex(attempt => attempt.id === id);
+  const latest = feedback.at(-1);
+  const latestAt = latest && attemptTime(latest.id);
+  if (index < 0 || !latestAt) return { olderId: null, newerId: null };
+
+  const zone = learnerZone(s.settings);
+  const firstDay = addDays(learningDay(latestAt, zone), -6);
+  function recent(attempt?: Attempt) {
+    const at = attempt && attemptTime(attempt.id);
+    // Converted journals kept the attempts in order but did not record a date.
+    return attempt && at && learningDay(at, zone) >= firstDay ? attempt.id : null;
+  }
+  if (!recent(feedback[index])) return { olderId: null, newerId: null };
+  return { olderId: recent(feedback[index - 1]), newerId: recent(feedback[index + 1]) };
+}
+
+function practiceCardView(s: State, readingFor?: (form: string, targeted: boolean) => string | undefined) {
   function answerReading(card: QueuedCard, answered: boolean) {
     if (card.kind === 'lesson' || card.kind === 'open' || card.kind === 'revision' || card.kind === 'read') return;
     if (card.kind === 'refresh' && card.refreshChoice !== 'refreshed') return;
@@ -404,6 +438,16 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
     const eventId = card.correction?.eventId ?? card.refreshSource?.eventId;
     if (eventId && s.saved.some(note => note.id === eventId && note.triage)) return eventId;
   }
+  function publicAttempt({ pendingFeedback, ...attempt }: Attempt) {
+    return { ...attempt, ...(pendingFeedback && { pendingFeedback: true }),
+      card: { ...attempt.card, externalNoteId: externalNoteId(attempt.card), answerReading: answerReading(attempt.card, true) } };
+  }
+  return { answerReading, externalNoteId, publicAttempt };
+}
+
+function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>, unavailableMiss: (card: QueuedCard) => boolean,
+  withdrawals: () => ReadonlyMap<string, string>, attemptTime: AttemptTime, cards = practiceCardView(s)) {
+  const now = new Date();
   const zone = learnerZone(s.settings);
   const today = practiceDay(now, zone);
   // Earlier UTC dates cannot overlap today's waking day in any learner zone.
@@ -420,13 +464,12 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
   const skipItems = current ? skippableWork(p, current).map(({ form, attemptId }) => ({ form, attemptId })) : [];
   const forms = current && !p.pendingRecall ? removalForms(current, p.result ? skipItems : []) : [];
   return {
-    attempts: attempts.map(({ pendingFeedback, ...attempt }) => ({
-      ...attempt, ...(pendingFeedback && { pendingFeedback: true }), card: { ...attempt.card, externalNoteId: externalNoteId(attempt.card), answerReading: answerReading(attempt.card, true) },
-    })),
+    attempts: attempts.map(cards.publicAttempt),
     notice: s.notice,
     practice: {
       mode: p.mode,
       daily: { targetSeconds: DAILY_TARGET_SECONDS, spentSeconds },
+      ...feedbackOffer(s, attemptTime),
       ...(p.pendingRecall && { pendingRecall: { id: p.pendingRecall.id, answer: p.pendingRecall.answer } }),
       canReviewMisses: missedExercises(s, skippedForms, unavailableMiss).length > 0,
       skipItems,
@@ -437,7 +480,7 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
         ? {
             id: current.id,
             kind: current.kind,
-            externalNoteId: externalNoteId(current),
+            externalNoteId: cards.externalNoteId(current),
             ...(current.format && { format: current.format }),
             ...(current.kind === 'revision' && { instruction: current.instruction }),
             prompt: current.prompt,
@@ -445,7 +488,7 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
             purpose: current.purpose,
             teaching: current.teaching,
             ...(current.kind === 'recall' && { shownAt: session?.shownAt }),
-            answerReading: answerReading(current, !!p.result),
+            answerReading: cards.answerReading(current, !!p.result),
             lookupParts: practiceLookupParts(current, !!p.result),
             ...(current.kind === 'reminder' ? { reminder: current.reminder } : {}),
             ...(current.kind === 'read' && {
@@ -3116,7 +3159,8 @@ export function readJournal(path: string) {
       retiredChoice: retiredChoices(() => priorities().contrasts),
       corrections: () => progress ??= priorities().corrections(),
     }) : () => false;
-    const practice = publicPractice(s, s.attempts, skipped, unavailable, () => priorities().learnerWithdrawals);
+    const practice = publicPractice(s, s.attempts, skipped, unavailable, () => priorities().learnerWithdrawals,
+      id => hasRecord(db) ? eventById(db, id)?.at ?? null : null);
     return { view: publicState(s, engine.mode, practice), mediaDecisions: s.mediaDecisions, mediaJobs: s.mediaJobs };
   } finally {
     db.close();
@@ -3216,10 +3260,16 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     }
     return { ...snapshot, inputs };
   }
-  function practiceView({ s, revision, inputs = practiceInputs() }: Snapshot, attempts: Attempt[]): PracticeView {
+  const eventTime = db.prepare('SELECT at FROM events WHERE id=?');
+  function attemptTime(id: string) {
+    const at = eventTime.get(id)?.at;
+    return typeof at === 'string' ? at : null;
+  }
+
+  function cardView(s: State) {
     const catalog = practiceReadings?.();
     const readings = new Map<string, string | undefined>();
-    const practice = publicPractice(s, attempts, inputs.skippedForms(), unavailableCard(inputs), inputs.learnerWithdrawals, (form, targeted) => {
+    return practiceCardView(s, (form, targeted) => {
       if (targeted) {
         const target = targetReading.get(form)?.pinyin;
         if (typeof target === 'string' && target.trim()) return target.trim();
@@ -3227,6 +3277,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       if (!readings.has(form)) readings.set(form, catalog?.(form));
       return readings.get(form);
     });
+  }
+  function practiceView({ s, revision, inputs = practiceInputs() }: Snapshot, attempts: Attempt[]): PracticeView {
+    const practice = publicPractice(s, attempts, inputs.skippedForms(), unavailableCard(inputs), inputs.learnerWithdrawals, attemptTime, cardView(s));
     return { revision, ...practice };
   }
 
@@ -4131,6 +4184,17 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   if (initialState.practice.pendingRecall || initialState.attempts.some(a => a.pendingFeedback)) feedbackRecovery.wake();
   return {
     get: () => fullView(readPractice()),
+    // Opening an attempt from a bookmark needs the journal shell, without reconciling the active deck.
+    getForAttempt() {
+      const snapshot = read();
+      return publicState(snapshot.s, backend.mode, practiceView(snapshot, []));
+    },
+    getAttempt(id: string) {
+      const { s, revision } = read();
+      const attempt = s.attempts.find(a => a.id === id);
+      if (!attempt) return null;
+      return { revision, attempt: cardView(s).publicAttempt(attempt), ...feedbackNeighbors(s, id, attemptTime) };
+    },
     getPractice(knownRevision?: number, attemptId?: string) {
       // Retirement can change the current card on read. Compare the revision after that reconciliation.
       const snapshot = readPractice();
