@@ -126,6 +126,29 @@ async function send(port: number, host: string, options: { origin?: string; writ
 
 const running = (name: string) => JSON.stringify({ BackendState: 'Running', Self: { DNSName: name } });
 
+test('JSON negotiates compression for state and errors and reports its encoded length', async t => {
+  const { port } = await start(t, 'copy', tailscale, '');
+  const url = 'http://127.0.0.1:' + port;
+  for (const [accept, encoding] of [
+    ['gzip, br', 'br'], ['gzip', 'gzip'], ['br;q=0, gzip', 'gzip'],
+    ['identity', null], ['*;q=0.5, br;q=0', 'gzip'],
+  ] as const) {
+    const response = await fetch(url + '/api/state', { headers: { 'Accept-Encoding': accept } });
+    assert.equal(response.status, 200);
+    assert.equal(response.headers.get('vary'), 'Accept-Encoding');
+    assert.equal(response.headers.get('content-encoding'), encoding);
+    const text = await response.text();
+    assert.ok(JSON.parse(text).practice);
+    const length = Number(response.headers.get('content-length'));
+    if (encoding) assert.ok(length > 0 && length < Buffer.byteLength(text));
+    else assert.equal(length, Buffer.byteLength(text));
+  }
+  const missing = await fetch(url + '/api/missing', { headers: { 'Accept-Encoding': 'br' } });
+  assert.equal(missing.status, 404);
+  assert.equal(missing.headers.get('content-encoding'), 'br');
+  assert.equal((await missing.json()).error, 'Page not found.');
+});
+
 test('practice actions and revision polls return only the displayed exercise and relevant attempts', async t => {
   const { port } = await start(t, 'copy', tailscale, '');
   const host = '127.0.0.1:' + port;

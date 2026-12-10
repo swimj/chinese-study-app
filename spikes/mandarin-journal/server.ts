@@ -1,3 +1,4 @@
+import { journalResponse } from './http-response.ts';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import { createActivity } from './activity.ts';
@@ -142,20 +143,12 @@ async function body(req: IncomingMessage, renderedImport = false) {
 }
 const server = createServer(async (req, res) => {
   const requestStarted = performance.now();
-  const json = (status: number, value: unknown) => {
-    res.writeHead(status, { 'Content-Type': 'application/json; charset=utf-8', 'Cache-Control': 'no-store' });
-    res.end(JSON.stringify(value));
-  };
-  // Keep a disconnected turn running to its receipt. A same-ID retry waits in the
-  // journal queue, then recovers the committed exchange without a second model call.
-  const line = (event: object) => {
-    if (!res.destroyed) res.write(JSON.stringify(event) + '\n');
-  };
-  const fail = (status: number, payload: { error: string; canPaste?: boolean; preview?: unknown }) => {
+  const { end, json, line } = journalResponse(req, res, requestStarted);
+  const fail = async (status: number, payload: { error: string; canPaste?: boolean; preview?: unknown }) => {
     if (res.headersSent) {
       line({ type: 'error', status, error: payload.error });
       res.end();
-    } else json(status, payload);
+    } else await json(status, payload);
   };
   try {
     const origin = requestOrigins.get(req.headers.host ?? '');
@@ -171,7 +164,7 @@ const server = createServer(async (req, res) => {
       await activity.action(actionLabels.externalLearningMoment, moment.id, async () => {
         await journal.act({ type: 'externalLearningMoment', ...moment });
       });
-      json(200, { id: moment.id });
+      await json(200, { id: moment.id });
       return;
     }
     if (req.method === 'POST' && req.url === '/api/extension/import') {
@@ -182,7 +175,7 @@ const server = createServer(async (req, res) => {
       const input = extensionImport.safeParse(await body(req, true));
       if (!input.success) throw new RequestError(400, 'Expected a source URL, a title and reading paragraphs.');
       await activity.action('Import reading from Chrome', randomUUID(), async () => {
-        json(200, await journal.importFromExtension(input.data));
+        await json(200, await journal.importFromExtension(input.data));
       });
       return;
     }
@@ -193,19 +186,19 @@ const server = createServer(async (req, res) => {
       const page = dictionaryPage(storage, params, catalog);
       res.writeHead(200, { 'Content-Type': 'text/html; charset=utf-8', 'Cache-Control': 'no-store',
         'Content-Security-Policy': "default-src 'none'; style-src 'unsafe-inline'; form-action 'self'; frame-ancestors 'none'" });
-      res.end(page);
+      end(page);
       return;
     }
     if (req.method === 'GET' && req.url?.split('?')[0] === '/api/operator/activity') {
       const hours = Number(new URL(req.url, 'http://localhost').searchParams.get('hours') ?? 24);
       if (![1, 24, 168].includes(hours)) throw new RequestError(400, 'Choose a 1, 24 or 168 hour window.');
-      json(200, { ...activity.report(hours), catalog: { release: catalog.release, ...catalog.summary() } });
+      await json(200, { ...activity.report(hours), catalog: { release: catalog.release, ...catalog.summary() } });
       return;
     }
     if (req.method === 'GET' && req.url?.startsWith('/api/operator/activity/')) {
       const trace = activity.trace(req.url.slice('/api/operator/activity/'.length));
       if (!trace) throw new RequestError(404, 'Activity not found.');
-      json(200, trace);
+      await json(200, trace);
       return;
     }
     if (req.method === 'GET' && req.url?.split('?')[0] === '/api/practice') {
@@ -214,12 +207,12 @@ const server = createServer(async (req, res) => {
       if (revision !== null && (!/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision))))
         throw new RequestError(400, 'Invalid journal revision.');
       const view = journal.getPractice(revision === null ? undefined : Number(revision), params.get('attemptId') ?? undefined);
-      if (view === null) res.writeHead(304, { 'Cache-Control': 'no-store' }).end();
-      else json(200, view);
+      if (view === null) res.writeHead(304, { 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' }).end();
+      else await json(200, view);
       return;
     }
     if (req.method === 'GET' && req.url === '/api/state') {
-      json(200, journal.get());
+      await json(200, journal.get());
       return;
     }
     if (req.method === 'POST' && ['/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/action'].includes(req.url ?? '')) {
@@ -247,11 +240,11 @@ const server = createServer(async (req, res) => {
       if (action.type === 'externalLearningMoment') throw new RequestError(403, 'Use the tutor intake endpoint.');
       // The journal opens an answer activity only once the submission goes to grading.
       if (action.type === 'answer') {
-        json(200, await journal.actPractice(action));
+        await json(200, await journal.actPractice(action));
         return;
       }
       if (action.type === 'readingPosition' || action.type === 'saveReading') {
-        json(200, await journal.act(action));
+        await json(200, await journal.act(action));
         return;
       }
       await activity.action(actionLabels[action.type], action.id, async () => {
@@ -262,8 +255,8 @@ const server = createServer(async (req, res) => {
           line({ type: 'done', state });
           res.end();
         } else if (action.type === 'reveal' || action.type === 'next' || action.type === 'skipForToday') {
-          json(200, await journal.actPractice(action));
-        } else json(200, await journal.act(action));
+          await json(200, await journal.actPractice(action));
+        } else await json(200, await journal.act(action));
       });
       return;
     }
@@ -277,21 +270,21 @@ const server = createServer(async (req, res) => {
         'Cache-Control': 'no-cache',
         'X-Content-Type-Options': 'nosniff',
       });
-      res.end(bytes);
+      end(bytes);
       return;
     }
     throw new RequestError(404, 'Page not found.');
   } catch (err) {
-    if (err instanceof ImportError) fail(err.status, {
+    if (err instanceof ImportError) await fail(err.status, {
       error: err.message,
       canPaste: err.canPaste,
       preview: err instanceof ImportPreview ? err.preview : undefined,
     });
-    else if (err instanceof RequestError || err instanceof ReaderRequestError) fail(err.status, { error: err.message });
+    else if (err instanceof RequestError || err instanceof ReaderRequestError) await fail(err.status, { error: err.message });
     else if (err instanceof JournalConflict || err instanceof ReadingConflict)
-      fail(409, { error: err.message });
-    else if (err instanceof ZodError) fail(400, { error: 'Invalid journal action.' });
-    else fail(502, { error: 'The journal could not finish this turn. Please retry.' });
+      await fail(409, { error: err.message });
+    else if (err instanceof ZodError) await fail(400, { error: 'Invalid journal action.' });
+    else await fail(502, { error: 'The journal could not finish this turn. Please retry.' });
   }
 });
 server.listen(port, '127.0.0.1', () =>
