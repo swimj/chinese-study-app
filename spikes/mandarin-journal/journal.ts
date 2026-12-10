@@ -1303,6 +1303,41 @@ function useStarterCards(s: State, session: Session, now: Date, inputs: Practice
   session.stopped = 'exhausted';
   session.shownAt = now.toISOString();
 }
+const firstRecall = (c: QueuedCard) => c.purpose === 'settle' && c.stage === 'first';
+
+/** A returned lesson keeps its reviewed reading sense only while the ledger supports it. */
+function supportedQueuedSense(card: QueuedCard, inputs: PracticeInputs) {
+  const sense = card.readingSense;
+  return card.kind !== 'lesson' || !sense || inputs.lookupOutcomes().some(({ encounter, decision }) =>
+    decision.admit && encounter.form === card.answer && encounter.acceptedSenseId === sense.acceptedSenseId &&
+    encounter.gloss === sense.gloss && encounter.pinyin === sense.pinyin && encounter.sentence === sense.sentence);
+}
+
+function nextQueued(s: State, inputs: PracticeInputs): QueuedCard | undefined {
+  const p = s.practice;
+  if (!needsCard(p) || wrappingUp(p) || !s.pending.length) return;
+  const unavailable = unavailableCard(inputs);
+  const eligible = s.pending.filter(card => !matchesForms(card, inputs.skippedForms()) &&
+    !unavailable(card) && supportedQueuedSense(card, inputs));
+  const first = eligible.find(firstRecall);
+  if (first) return first;
+  if (sessionRecalls(p).some(source => !p.session?.skipped.includes(source.source))) return;
+
+  return eligible.find(card => card.kind !== 'lesson' || (freshAllowed(p) > 0 &&
+    (card.correction || inputs.priority().some(row => row.fresh && row.target.form === card.answer))));
+}
+
+function moveQueued(s: State, card: QueuedCard, now: Date) {
+  const p = s.practice;
+  const session = p.session;
+  if (!session) throw new Error('No practice session to prepare for');
+  s.pending.splice(s.pending.indexOf(card), 1);
+  p.cards.push(card);
+  session.failures = 0;
+  scheduleReserved(p, p.index + Number(!!p.pendingRecall));
+  if (!session.shownAt && currentCard(p)) session.shownAt = now.toISOString();
+}
+
 /** Return to an open mix or its parked cards. A finished waking day gets a fresh deck. */
 async function startPractice(s: State, mode: string, backend: Backend, retry: boolean, outbox: Outbox) {
   const p = s.practice;
@@ -1320,7 +1355,11 @@ async function startPractice(s: State, mode: string, backend: Backend, retry: bo
       } else if (retry && session.stopped === 'failed' && !currentCard(p)) {
         resume(session, now);
       } else return;
-      if (!currentCard(p) && needsCard(p)) await generateNow(s, backend, outbox, now);
+      if (!currentCard(p) && needsCard(p)) {
+        const queued = nextQueued(s, outbox);
+        if (queued) moveQueued(s, queued, now);
+        else await generateNow(s, backend, outbox, now);
+      }
       return;
     }
     if (!session.ended && currentCard(p)) return;
@@ -1347,15 +1386,8 @@ async function startPractice(s: State, mode: string, backend: Backend, retry: bo
     const remaining = p.cards.slice(p.index);
     s.pending.unshift(...remaining.filter((c) => c.kind !== 'reminder' && c.kind !== 'read' && !c.followUp && !c.followUpTo && !catalogue.some((seed) => seed.id === c.id)));
   }
-  // A lesson returned from another session keeps its reviewed reading sense only
-  // while the ledger still supports it. A flag can arrive between sessions.
-  if (mode === 'Daily mix') s.pending = s.pending.filter(card => {
-    if (outbox.retiredChoice(card)) return false;
-    const sense = card.readingSense;
-    return card.kind !== 'lesson' || !sense || outbox.lookupOutcomes().some(({ encounter, decision }) =>
-      decision.admit && encounter.form === card.answer && encounter.acceptedSenseId === sense.acceptedSenseId &&
-      encounter.gloss === sense.gloss && encounter.pinyin === sense.pinyin && encounter.sentence === sense.sentence);
-  });
+  if (mode === 'Daily mix')
+    s.pending = s.pending.filter(card => !outbox.retiredChoice(card) && supportedQueuedSense(card, outbox));
   const fresh = newSession(now);
   if (mode === 'Daily mix' && outbox.hasLookupCandidates()) fresh.lookupReviewPending = true;
   s.practice = { started: true, mode, cards: [], index: 0, result: null, session: fresh };
@@ -1367,22 +1399,15 @@ async function startPractice(s: State, mode: string, backend: Backend, retry: bo
   else {
     // A word taught last time whose recall the learner left before is first in line:
     // its recall card if one was prepared, or a new one in this action.
-    const firstRecall = (c: QueuedCard) => c.purpose === 'settle' && c.stage === 'first';
-    s.pending.sort((a, b) => Number(firstRecall(b)) - Number(firstRecall(a)));
-    const eligible = s.pending.filter(c => !matchesForms(c, outbox.skippedForms()) && !blockedByCorrection(c, outbox.corrections()));
+    const queued = nextQueued(s, outbox);
     const correction = mode === 'Daily mix' && readyCorrection(outbox);
     if (correction) s.practice.cards.push(correction);
-    else if (mode === 'Daily mix' && !eligible.some(firstRecall) && prioritySources(s, outbox.priority(), outbox.corrections()).some((x) => x.stage === 'first'))
-      await generateNow(s, backend, outbox, now);
-    const take: QueuedCard[] = [];
-    for (const card of eligible) {
-      if (card.kind === 'lesson' && (!freshAllowed(s.practice) ||
-          (!card.correction && !outbox.priority().some(row => row.fresh && row.target.form === card.answer)))) continue;
-      take.push(card);
-      s.practice.cards.push(card);
-      if (take.length === 3) break;
+    else if (!queued || !firstRecall(queued)) {
+      if (prioritySources(s, outbox.priority(), outbox.corrections()).some(x => x.stage === 'first'))
+        await generateNow(s, backend, outbox, now);
     }
-    s.pending = s.pending.filter(c => !take.includes(c));
+    for (let card = nextQueued(s, outbox); card; card = nextQueued(s, outbox))
+      moveQueued(s, card, now);
     // The first card costs at most one model call; the rest are prepared ahead.
     if (!s.practice.cards.length) {
       const pick = nextSource(s, outbox, now, true);
@@ -3627,7 +3652,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       }
       if (!needsCard(s.practice)) return;
       await background('Prepare practice card', practiceSlot(session, s.practice.cards.length), async () => {
-        const pick = nextSource(s, inputs, new Date());
+        const queued = nextQueued(s, inputs);
+        const pick = queued ? undefined : nextSource(s, inputs, new Date());
         let outcome: Generated = null;
         if (pick)
           try {
@@ -3650,10 +3676,18 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
                 (!wrappingUp(latest.practice) || closingLesson || !pick)) {
               const prior = latest.practice.cards.length;
               const shown = currentCard(latest.practice)?.id;
-              if (!pick && !prior && !session.attempts) useStarterCards(latest, latest.practice.session, new Date(), currentInputs);
+              const now = new Date();
+              const prepared = nextQueued(latest, currentInputs);
+              if (prepared) moveQueued(latest, prepared, now);
+              else if (queued) {
+                // Another action changed the queue. Read again before deciding practice is exhausted.
+                activityOutcome('Discarded');
+                db.exec('COMMIT');
+                return;
+              } else if (!pick && !prior && !session.attempts) useStarterCards(latest, latest.practice.session, now, currentInputs);
               else {
                 const retired = outcome && !('failed' in outcome) && currentInputs.retiredChoice(outcome);
-                applyGenerated(latest, pick, retired ? null : outcome, new Date(), currentInputs);
+                applyGenerated(latest, pick, retired ? null : outcome, now, currentInputs);
               }
               presentPracticeCard(latest, shown, currentInputs);
               activityOutcome(latest.practice.cards.length > prior ? 'Applied' : outcome && 'failed' in outcome ? 'Failed' : 'No card');
