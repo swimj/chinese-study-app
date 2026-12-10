@@ -231,16 +231,21 @@ export function readingOffer(state) {
   if (latest) return { documentId: latest.id, title: latest.title, href: '#read/source/' + encodeURIComponent(latest.id) };
 }
 
-// The wall and the room use the same filtered collection, including archive and deletion.
-export function wallOffers(state, clusters) {
-  const { card, result, session, done, daily } = state.practice;
-  let practice = 'Start a session';
-  if (card) practice = result ? 'Continue after feedback' : 'Resume practice';
-  else if (session?.waiting) practice = 'Return to your session';
-  else if (done) practice = session?.stopped === 'exhausted' ? 'Enough for today' : 'Revisit your session';
+// The ticket and a bare Practice URL make the same offer, even on a tab left open overnight.
+export function practiceOffer({ card, result, session, done, daily, latestFeedbackId, reviewFeedbackUntil }) {
   const remaining = daily && Math.ceil((daily.targetSeconds - daily.spentSeconds) / 60);
   const practiceTime = !done && remaining > 0 ? remaining + ' min to target' : '';
+  if (card) return { practice: result ? 'Continue after feedback' : 'Resume practice', practiceTime };
+  if (session?.waiting) return { practice: 'Return to your session', practiceTime };
+  if (latestFeedbackId && Date.now() < reviewFeedbackUntil)
+    return { practice: 'Review feedback', feedbackId: latestFeedbackId };
+  if (done && session?.stopped === 'exhausted') return { practice: 'Enough for today' };
+  if (done && !reviewFeedbackUntil) return { practice: 'Revisit your session' };
+  return { practice: 'Start a session', practiceTime, start: true };
+}
 
+// The wall and the room use the same filtered collection, including archive and deletion.
+export function wallOffers(state, clusters) {
   const visible = new Map(clusters.map(group => [group.key, group]));
   const conversation = state.threads.find(t => t.id === state.activeThreadId && visible.has('chat:' + t.id)
     && (t.hasTurns || state.chat.length)) || state.threads.findLast(t => t.hasTurns && visible.has('chat:' + t.id));
@@ -255,7 +260,7 @@ export function wallOffers(state, clusters) {
     title: offeredPiece.title || offeredPiece.quote || offeredPiece.text || offeredPiece.item.caption,
     href: '#scrapbook/piece/' + encodeURIComponent(pieceKey(offeredPiece)),
   };
-  return { practice, practiceTime, reading: readingOffer(state), conversation, piece, pieceCount: pieces.size };
+  return { ...practiceOffer(state.practice), reading: readingOffer(state), conversation, piece, pieceCount: pieces.size };
 }
 
 function pieceKey(piece) {

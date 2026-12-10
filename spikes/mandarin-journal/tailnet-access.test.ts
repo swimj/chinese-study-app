@@ -208,6 +208,7 @@ test('practice actions and revision polls return only the displayed exercise and
   const beforePaging = evidence();
   const shell = JSON.parse((await request('/api/state?view=attempt')).text);
   assert.deepEqual(shell.practice, historical.practice);
+  assert.deepEqual(shell.attempts, [], 'the bookmarked page fetches its own attempt');
   assert.equal(answered.practice.latestFeedbackId, answer.id);
   const page = async (id: string) => {
     const response = await request('/api/practice/attempt?attemptId=' + id);

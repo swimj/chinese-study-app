@@ -243,3 +243,22 @@ test('a missing attempt bookmark still gives an active learner a way back', asyn
   expect(reads).toEqual(['missing']);
   expect(fullReads).toEqual(['?view=attempt', '']);
 });
+
+test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes', async ({ page, request }, testInfo) => {
+  const { practice } = await (await request.get('/api/state')).json();
+  const urlFor = id => '/api/practice/attempt?' + new URLSearchParams({ attemptId: id });
+  const latest = await (await request.get(urlFor(practice.latestFeedbackId))).json();
+  const previous = await (await request.get(urlFor(latest.olderId))).json();
+  await page.setViewportSize({ width: testInfo.project.name === 'webkit-phone' ? 390 : 560, height: 800 });
+  await page.goto('/' + attemptHref(latest.attempt.id));
+  await page.addStyleTag({ content: 'html { font-size: 150%; }' });
+  const detail = page.locator('#attempt-detail');
+  await detail.getByRole('link', { name: 'Older' }).focus();
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/' + attemptHref(previous.attempt.id));
+  await expect(detail.locator('.prompt')).toHaveText(previous.attempt.card.prompt);
+  const next = detail.getByRole('link', { name: 'Newer' });
+  await expect(next).toBeInViewport();
+  expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+  await detail.screenshot({ path: testInfo.outputPath('recent-feedback.png') });
+});

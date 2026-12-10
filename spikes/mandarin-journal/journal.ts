@@ -4185,7 +4185,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   return {
     get: () => fullView(readPractice()),
     // Opening an attempt from a bookmark needs the journal shell, without reconciling the active deck.
-    getForAttempt: () => fullView(read()),
+    getForAttempt() {
+      const snapshot = read();
+      return publicState(snapshot.s, backend.mode, practiceView(snapshot, []));
+    },
     getAttempt(id: string) {
       const { s, revision } = read();
       const attempt = s.attempts.find(a => a.id === id);
