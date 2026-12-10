@@ -137,14 +137,19 @@ test('two reserved refresh recalls can remain open while the worker prepares a g
 
 test('new words keep their spacing on either side of the daily target', () => {
   const at = new Date('2026-11-24T12:00:00Z');
-  const deck = (cards: ReturnType<typeof card>[]) => ({ mode: 'Daily mix', cards, index: 0, result: null, session: newSession(at) });
-  assert.equal(freshAllowed(deck([card('open', 'material')])), 1);
-  assert.equal(freshAllowed(deck([card('choice', 'teach'), card('open', 'weakness')])), 0);
-  assert.equal(freshAllowed(deck([card('choice', 'teach'), card('open'), card('open'), card('open')])), 1);
-  const late = deck([card('open', 'material')]);
-  late.session.spent = DAILY_TARGET_SECONDS + 180;
-  late.index = 1;
-  assert.equal(freshAllowed(late), 1);
+  const p = { mode: 'Daily mix', cards: [] as Lesson[], index: 0, result: null, session: newSession(at) };
+  const material: Lesson = { kind: 'open', purpose: 'material' };
+  const lesson: Lesson = { kind: 'lesson', purpose: 'teach', targets: ['透透气'] };
+  const recall: Lesson = { kind: 'recall', purpose: 'settle', stage: 'first', targets: ['透透气'] };
+  assert.equal(freshAllowed(p), 1);
+  p.cards.push(lesson, recall);
+  assert.equal(freshAllowed(p), 0, 'the last lesson is too recent');
+  p.cards.push(material, material);
+  assert.equal(freshAllowed(p), 1);
+  p.session.spent = DAILY_TARGET_SECONDS + 180;
+  assert.equal(freshAllowed(p), 1, 'a learner who has met the target can still see a new word');
+  p.cards = [lesson, material, material, material];
+  assert.equal(freshAllowed(p), 0, 'another new word waits until the first word’s recall is placed');
 });
 
 test('the purpose decides the forms: recall for any target, a choice only for a confused contrast and never after teaching', () => {
