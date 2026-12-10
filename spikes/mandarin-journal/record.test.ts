@@ -625,7 +625,7 @@ for (const scenario of [
   });
 }
 
-test('a missed card returning in Keep going gets its own typing pause', async t => {
+test('a missed card returning in another Past mistakes round gets its own typing pause', async t => {
   const { j, practice } = await startTypoCheck(t);
   const cardId = practice.card!.id;
   await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '图书馆' });
@@ -635,7 +635,7 @@ test('a missed card returning in Keep going gets its own typing pause', async t 
   const confirmed = { ...first, id: randomUUID(), afterTypoPause: true as const };
   assert.equal((await j.act(confirmed)).practice.result?.correct, false);
   await j.act({ type: 'next', id: randomUUID(), cardId });
-  const again = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes', continue: true });
+  const again = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
   assert.equal(again.practice.card?.id, cardId);
   await assert.rejects(j.act(first), /exercise changed/);
   assert.equal((await j.act(confirmed)).practice.result, null, 'a committed retry still replays its receipt');
