@@ -827,6 +827,31 @@ function displayedAttempt(id) {
   if (fullStateRevision > attemptPage.revision) return state.attempts.find(a => a.id === id);
   return attemptPage.attempt;
 }
+
+async function openAttemptPage(id, pagingDirection) {
+  const hash = location.hash;
+  const controller = new AbortController();
+  attemptRequest = controller;
+  if (attemptPage?.attempt?.id !== id) attemptPage = undefined;
+  renderPractice();
+  let detail;
+  try {
+    detail = await readAttempt(id, controller.signal);
+  } catch (err) {
+    detail = { error: err.status === 404 ? 'This practice answer could not be found.' : 'Could not open feedback.',
+      retry: err.status !== 404 };
+  }
+  if (location.hash !== hash || controller.signal.aborted) return false;
+  attemptPage = detail;
+  renderPractice();
+  if (!ui.tutorOpen && document.activeElement === document.body) {
+    const record = get('attempt-detail');
+    const pager = Array.from(record.querySelectorAll('.attempt-paging a')).find(a => a.textContent === pagingDirection);
+    if (pager) pager.focus();
+    else focusTarget(record.querySelector('h2, p'));
+  }
+  return true;
+}
 function cancelPracticePoll() {
   if (!practicePoll) return;
   clearTimeout(practicePoll.timer);
@@ -896,13 +921,13 @@ function renderPractice() {
   const switchSession = get('practice-switch');
   switchSession.hidden = !reviewing && !state.practice.canReviewMisses;
   switchSession.textContent = reviewing ? 'Start regular practice' : 'Review missed exercises';
+  const preferredFeedback = practiceOffer(state.practice).feedbackId;
   const recentFeedback = get('recent-feedback');
   recentFeedback.hidden = !state.practice.latestFeedbackId;
   if (!recentFeedback.hidden) {
     recentFeedback.href = href('practice', 'attempt', state.practice.latestFeedbackId);
-    const preferred = practiceOffer(state.practice).feedbackId;
-    recentFeedback.textContent = preferred ? 'Review feedback' : 'Recent feedback';
-    recentFeedback.className = preferred ? 'primary' : 'text-button';
+    recentFeedback.textContent = preferredFeedback ? 'Review feedback' : 'Recent feedback';
+    recentFeedback.className = preferredFeedback ? 'primary' : 'text-button';
   }
   const attempt = historical ? displayedAttempt(target.id)
     : result && state.attempts.findLast((a) => a.card.id === card?.id);
@@ -918,7 +943,7 @@ function renderPractice() {
   const attemptError = attemptPage?.error;
   const canResume = Boolean(card || session?.waiting);
   const content = historical ? [target.id, attempt, originalNote, attemptPage?.olderId, attemptPage?.newerId, attemptError, canResume]
-    : [mode, card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, recentFeedback.className, currentPracticeDraft(card).pausedAnswer,
+    : [mode, card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, preferredFeedback, currentPracticeDraft(card).pausedAnswer,
       session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
@@ -1246,6 +1271,7 @@ function readingReference(target, note) {
 }
 async function navigate(initial = false) {
   const previous = page;
+  const previousAttempt = attemptPage?.attempt?.id;
   const pagingDirection = document.activeElement?.closest('.attempt-paging a')?.textContent;
   attemptRequest?.abort();
   cancelPracticePoll();
@@ -1313,7 +1339,9 @@ async function navigate(initial = false) {
   annotations.close();
   page = target.page;
   if (previous === 'read' && page !== 'read') reader.leave();
-  if (previous && previous !== page && ui.tutorContext && !tutorDraft.value.trim()) {
+  const leftTutorAttempt = previousAttempt && ui.tutorContext?.surface === 'practice' &&
+    ui.tutorContext.referenceId === previousAttempt && (target.kind !== 'attempt' || target.id !== previousAttempt);
+  if (previous && (previous !== page || leftTutorAttempt) && ui.tutorContext && !tutorDraft.value.trim()) {
     delete ui.tutorContext;
     renderTutorContext();
   }
@@ -1440,29 +1468,13 @@ async function navigate(initial = false) {
   annotations.render();
   if (page === 'practice') {
     if (target.kind === 'attempt') {
-      const hash = location.hash;
-      const controller = new AbortController();
-      attemptRequest = controller;
-      if (attemptPage?.attempt?.id !== target.id) attemptPage = undefined;
+      if (!await openAttemptPage(target.id, pagingDirection)) return;
+    } else {
       renderPractice();
-      try {
-        const detail = await readAttempt(target.id, controller.signal);
-        if (location.hash !== hash || controller.signal.aborted) return;
-        attemptPage = detail;
-      } catch (err) {
-        if (location.hash !== hash || controller.signal.aborted) return;
-        attemptPage = { error: err.status === 404 ? 'This practice answer could not be found.' : 'Could not open feedback.',
-          retry: err.status !== 404 };
-      }
+      const returnToSession = history.state?.reviewedFromSession && history.state.reviewedFromSession === state.practice.latestFeedbackId;
+      if (!target.kind && !returnToSession && practiceOffer(state.practice).start && !ui.pending && !busy)
+        startPractice(nextPracticeMode());
     }
-    renderPractice();
-    if (target.kind === 'attempt' && !ui.tutorOpen && document.activeElement === document.body) {
-      const detail = get('attempt-detail');
-      const pager = Array.from(detail.querySelectorAll('.attempt-paging a')).find(a => a.textContent === pagingDirection);
-      const focus = pager || detail.querySelector('h2, p');
-      if (focus) { if (!pager) focus.tabIndex = -1; focus.focus(); }
-    }
-    if (!target.kind && practiceOffer(state.practice).start && !ui.pending && !busy) startPractice(nextPracticeMode());
   }
   renderPending();
   displayPendingError();
@@ -1719,9 +1731,9 @@ async function resumeFromFeedback() {
     }
   }
   const mode = nextPracticeMode();
-  if (state.practice.card || state.practice.session?.waiting ||
-      await startPractice(mode, state.practice.done && mode === state.practice.mode) && location.hash === hash)
-    location.hash = 'practice';
+  if (!state.practice.card && !state.practice.session?.waiting &&
+      !await startPractice(mode, state.practice.done && mode === state.practice.mode)) return;
+  if (location.hash === hash) location.hash = 'practice';
 }
 get('wrap-practice').onclick = () => submit({ type: 'wrapPractice', sessionId: state.practice.session.id });
 get('practice-switch').onclick = async () => {

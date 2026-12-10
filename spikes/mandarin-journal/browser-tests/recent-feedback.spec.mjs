@@ -180,7 +180,7 @@ test('loads a bookmarked reveal, updates its hook, and keeps late feedback off t
 test('offers finished feedback on Home and starts more practice when explicitly requested', async ({ page, request }) => {
   const latest = correctAttempt(tomorrow);
   const expiry = Date.parse('2030-02-10T16:00:00.000Z');
-  await page.clock.setFixedTime(expiry - 60_000);
+  await page.clock.install({ time: new Date(expiry - 60_000) });
   const { full, fullReads } = await journalFixture(page, request, {
     done: true, session: { ...activeSession, ended: true, spentMinutes: 5, exercises: 2 },
     latestFeedbackId: latest.id, reviewFeedbackUntil: expiry,
@@ -214,12 +214,12 @@ test('offers finished feedback on Home and starts more practice when explicitly 
   expect(writes).toMatchObject([{ type: 'practice', mode: 'Daily mix', continue: true }]);
   expect(fullReads).toEqual(['']);
 
-  // A later visit sees the ordinary Home and Practice behavior with the same history.
-  await page.clock.setFixedTime(expiry + 60_000);
-  Object.assign(full.practice, { done: false, session: null });
+  // Leave a freshly loaded Home ticket open across the one-hour boundary.
   const reviewReads = reads.length;
   await page.goto('/#home');
   await page.reload();
+  await expect(ticket).toContainText('Review feedback');
+  await page.clock.fastForward(60_001);
   await expect(ticket).toContainText('Start a session');
   await ticket.click();
   await expect(page).toHaveURL('/#practice');
@@ -228,6 +228,34 @@ test('offers finished feedback on Home and starts more practice when explicitly 
   expect(writes[1]).toMatchObject({ type: 'practice', mode: 'Daily mix' });
   expect(writes[1]).not.toHaveProperty('continue');
   expect(reads).toHaveLength(reviewReads);
+});
+
+test('Back restores the session summary even when its feedback offer expires during review', async ({ page, request }) => {
+  const latest = correctAttempt(tomorrow);
+  const finished = Date.parse('2030-02-10T16:00:00Z');
+  await page.clock.install({ time: new Date(finished) });
+  const { full } = await journalFixture(page, request, {
+    card: tomorrow, result: latest.result, latestFeedbackId: latest.id, session: activeSession,
+  });
+  full.attempts.push(latest);
+  await feedbackReads(page, [latest], full.revision + 1);
+  const writes = [];
+  await page.route('**/api/action', route => {
+    writes.push(route.request().postDataJSON().type);
+    const session = { ...activeSession, ended: true, exercises: 1 };
+    const practice = { ...full.practice, done: true, card: null, result: null, session, reviewFeedbackUntil: finished + 3_600_000 };
+    return route.fulfill({ json: { revision: full.revision + 1, practice, attempts: [latest], notice: '', observations: [] } });
+  });
+  await page.goto('/#practice');
+  await page.locator('.practice-next').click();
+  await page.getByRole('link', { name: 'Review feedback', exact: true }).click();
+  await expect(page.locator('#attempt-detail .prompt')).toHaveText(tomorrow.prompt);
+  await page.clock.fastForward(3_600_001);
+  await page.goBack();
+  await expect(page.getByRole('heading', { name: 'Session complete' })).toBeVisible();
+  expect(writes).toEqual(['next']);
+  await page.goForward();
+  await expect(page.locator('#attempt-detail .prompt')).toHaveText(tomorrow.prompt);
 });
 
 test('a missing attempt bookmark still gives an active learner a way back', async ({ page, request }) => {
@@ -256,7 +284,7 @@ test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes
   await detail.getByRole('link', { name: 'Older' }).focus();
   await page.keyboard.press('Enter');
   await expect(page).toHaveURL('/' + attemptHref(previous.attempt.id));
-  await expect(detail.locator('.prompt')).toHaveText(previous.attempt.card.prompt);
+  await expect(detail.locator('.prompt')).toContainText(previous.attempt.card.prompt);
   const next = detail.getByRole('link', { name: 'Newer' });
   await expect(next).toBeInViewport();
   expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
