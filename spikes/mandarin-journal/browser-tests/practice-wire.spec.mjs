@@ -6,12 +6,15 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   const card = { id: 'recall', kind: 'recall', prompt: 'How do you say tomorrow?' };
   const result = { outcome: 'revealed', correct: false, feedback: '明天', hook: { status: 'pending' } };
   const attempt = { id: 'reveal', card, answer: '', result };
-  full.revision = 10;
+  // Make the pending-card response match the settled server revision, so the
+  // browser can poll the actual endpoint for its unchanged response.
+  const settledRevision = full.revision;
+  full.revision = settledRevision - 1;
   full.practice = { mode: 'Daily mix', card, result };
   full.attempts = [attempt];
-  const next = { revision: 11, practice: { mode: 'Daily mix', card: null, session: { waiting: true, budgetMinutes: 5, spentMinutes: 1 } },
+  const next = { revision: settledRevision, practice: { mode: 'Daily mix', card: null, session: { waiting: true, budgetMinutes: 5, spentMinutes: 1 } },
     attempts: [attempt], notice: '', observations: [] };
-  const ready = { ...next, revision: 12, practice: { ...next.practice,
+  const ready = { ...next, revision: settledRevision + 1, practice: { ...next.practice,
     card: { ...card, id: 'next', prompt: 'How do you say yesterday?' }, session: { ...next.practice.session, waiting: false } } };
 
   let fullReads = 0;
@@ -31,8 +34,8 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
     revisions.push(new URL(route.request().url()).searchParams.get('revision'));
     if (revisions.length === 1) {
       await releaseStale.promise;
-      await route.fulfill({ status: 304 });
-    } else if (revisions.length === 2) await route.fulfill({ status: 304 });
+      await route.abort();
+    } else if (revisions.length === 2) await route.continue();
     else await route.fulfill({ json: ready });
   });
   // Observe cancellation of fetch itself, even on engines that postpone their
@@ -54,17 +57,19 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
   await page.clock.install();
   await page.goto('/#practice');
   await expect(page.locator('.reveal-hook')).toContainText('thinking');
-  await expect.poll(() => revisions).toEqual(['10']);
+  await expect.poll(() => revisions).toEqual([String(full.revision)]);
   await page.locator('.practice-next').click();
   await expect(page.locator('.turn-working')).toBeVisible();
   releaseStale.resolve();
   await expect.poll(() => page.evaluate(() => window.cancelledPolls)).toBe(1);
   await page.clock.fastForward(2000);
   expect(await page.evaluate(() => window.pollStarts)).toBe(1);
+  const unchanged = page.waitForResponse(response => new URL(response.url()).pathname === '/api/practice');
   finishAction.resolve();
   await expect(page.locator('.session-waiting')).toBeVisible();
+  expect((await unchanged).status()).toBe(304);
   await expect(page.locator('#practice-body .prompt')).toHaveText(ready.practice.card.prompt);
-  expect(revisions).toEqual(['10', '11', '11']);
+  expect(revisions).toEqual([full.revision, next.revision, next.revision].map(String));
   expect(fullReads).toBe(1);
 
   Object.assign(full, { revision: ready.revision, practice: ready.practice });
