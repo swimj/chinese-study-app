@@ -208,7 +208,12 @@ fixtureTest.describe('daily practice target', () => {
     await expect(practice.getByRole('heading', { name: 'That’s enough for today' })).toBeVisible();
     await expect(practice.getByRole('link', { name: 'Back home' })).toBeVisible();
     await expect(button('Practice again')).toHaveCount(0);
+    const library = practice.getByRole('link', { name: 'Open Library' });
+    await expect(library).toBeVisible();
     await page.screenshot({ path: info.outputPath('enough-today.png') });
+    await tabTo(page, library);
+    await page.keyboard.press('Enter');
+    await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();
   });
 });
 

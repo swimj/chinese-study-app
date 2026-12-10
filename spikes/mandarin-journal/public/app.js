@@ -787,7 +787,7 @@ function renderSessionEnd(body, mode, done, session) {
     end.append(node('p', count + ' · ' + session.spentMinutes + ' min', 'sub'));
   }
   const actions = node('div', undefined, 'session-actions');
-  if (enough) actions.append(link('Back home', '#home'));
+  if (enough) actions.append(link('Open Library', '#library'), link('Back home', '#home'));
   else if (failed) actions.append(practiceButton('P', 'Try again', () => startPractice(mode, true), 'primary', true));
   else actions.append(link('Back home', '#home'),
     practiceButton('P', 'Practice again', () => startPractice(mode, mode === 'Past mistakes'), 'text-button', true));
