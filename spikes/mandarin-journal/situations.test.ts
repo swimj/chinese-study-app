@@ -54,6 +54,26 @@ test('ask requires a reply and a complete action, and owns no other effect', () 
   assert.throws(() => validateTurn('feedback', { reply: 'Hi.' }, ask), /does not belong/);
 });
 
+test('screenshot words are grounded in the note or transcribed characters, including after clarification', () => {
+  const ctx: TurnContext = { ...base, trigger: 'capture', image: Buffer.from('fixture'), message: '', source: '存款' };
+  const imageEvidence = { transcription: '本月预算', description: 'A heading for 存款.' };
+  const route = { kind: 'word' as const, intent: 'ask' as const, target: '预算', imageEvidence };
+  assert.deepEqual(validateTurn('capture', { capture: route }, ctx), route);
+  assert.deepEqual(validateTurn('capture', { capture: { ...route, intent: 'save' } }, ctx), route);
+  const save = { ...route, target: '收入', intent: 'save' as const };
+  assert.deepEqual(validateTurn('capture', { capture: save }, { ...ctx, message: 'Save 收入' }), save);
+  assert.deepEqual(validateTurn('capture', { capture: save }, {
+    ...ctx, message: 'The second one', captureFollowUp: { text: 'Save 支出 or 收入', question: 'Which one?' },
+  }), save);
+  const invalidTarget = { ...route, target: '存款' };
+  const clarified = validateTurn('capture', { capture: invalidTarget }, ctx);
+  assert.equal(clarified.kind, 'clarify');
+  assert.deepEqual(clarified.imageEvidence, imageEvidence);
+  assert.equal(validateTurn('capture', { capture: route }, { ...ctx, image: undefined }).kind, 'clarify');
+  assert.throws(() => validateTurn('capture', { capture: { kind: 'tutor' } }, ctx), /imageEvidence/);
+  assert.throws(() => validateTurn('ask', { reply: 'Queued.', action: practice }, { ...ctx, trigger: 'ask' }), /cannot change the journal/);
+});
+
 test('feedback may be silent, may carry one nonempty observation, and rejects queue actions', () => {
   const miss = { ...base, trigger: 'miss' as const };
   assert.deepEqual(validateTurn('feedback', { reply: '', action: null }, miss), {

@@ -1,9 +1,10 @@
-import { Agent, tool, type Tool } from '@openai/agents';
+import { Agent, tool, user, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-activity.ts';
 import { z } from 'zod';
 import type { OpenFormat } from './situations/core.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
-import type { CaptureDecision } from './situations/capture.ts';
+import { screenshotAskInstructions } from './situations/ask.ts';
+import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
@@ -20,6 +21,8 @@ import { instructionsFor, situationFor, situations, type Reflection, type Situat
 
 export interface TurnContext {
   trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'refresh' | 'wordVariant' | 'admit';
+  /** Normalized JPEG bytes supplied only to a screenshot capture or its tutor answer. */
+  image?: Buffer;
   externalMoment?: ExternalMoment;
   captureFollowUp?: { text: string; question: string; previousReply?: string };
   wordIntake?: WordRequest;
@@ -129,9 +132,22 @@ export const TEACH_MODEL = process.env.JOURNAL_TEACH_MODEL || 'gpt-6-luna';
 const isTeaching = (name: SituationName) => name === 'teach' || name === 'correctionLesson';
 const modelFor = (name: SituationName) =>
   isTeaching(name) ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
-type AgentKey = SituationName | 'gradedFeedback';
+type AgentKey = SituationName | 'gradedFeedback' | 'screenshotCapture' | 'screenshotAsk';
 const agents = new Map<AgentKey, Agent<TurnContext, z.ZodObject>>();
-function agentFor(name: SituationName, key: AgentKey, outputType: z.ZodObject) {
+interface AgentVariant { key: AgentKey; outputType: z.ZodObject; extraInstructions?: string }
+function variantFor(name: SituationName, input: TurnContext): AgentVariant {
+  if (input.image) {
+    if (name === 'capture')
+      return { key: 'screenshotCapture', outputType: screenshotCaptureSchema, extraInstructions: screenshotCaptureInstructions };
+    if (name === 'ask')
+      return { key: 'screenshotAsk', outputType: situations.ask.schema, extraInstructions: screenshotAskInstructions };
+    throw new Error('Unexpected screenshot for ' + name);
+  }
+  if (name === 'feedback' && gradedFeedbackCard(input)) return { key: 'gradedFeedback', outputType: gradedFeedbackSchema };
+  return { key: name, outputType: situations[name].schema };
+}
+
+function agentFor(name: SituationName, { key, outputType, extraInstructions }: AgentVariant) {
   let agent = agents.get(key);
   if (!agent) {
     const situation: { tools?: Tool<TurnContext>[]; standalone?: boolean } = situations[name];
@@ -140,7 +156,7 @@ function agentFor(name: SituationName, key: AgentKey, outputType: z.ZodObject) {
       ...modelFor(name),
       tools: situation.tools ?? [recall],
       outputType,
-      instructions: instructionsFor(name),
+      instructions: instructionsFor(name) + (extraInstructions ? '\n\n' + extraInstructions : ''),
     });
     agents.set(key, agent);
   }
@@ -149,18 +165,21 @@ function agentFor(name: SituationName, key: AgentKey, outputType: z.ZodObject) {
 
 /** Runs one tutor situation through the SDK. The caller validates the result. */
 export async function runSituation(name: SituationName, input: TurnContext): Promise<TutorResult> {
-  const situation = situations[name];
-  const gradingAnswer = name === 'feedback' && !!gradedFeedbackCard(input);
-  const outputType = gradingAnswer ? gradedFeedbackSchema : situation.schema;
+  const variant = variantFor(name, input);
+  const text = JSON.stringify(situations[name].buildInput(input));
+  const messages = input.image ? [user([
+    { type: 'input_text', text },
+    { type: 'input_image', image: 'data:image/jpeg;base64,' + input.image.toString('base64'), detail: 'high' },
+  ])] : text;
   return agentRun(name === 'feedback' ? FEEDBACK_PROMPT : name, modelFor(name).model, async () => {
-    const result = await journalRunner.run(agentFor(name, gradingAnswer ? 'gradedFeedback' : name, outputType), JSON.stringify(situation.buildInput(input)), {
+    const result = await journalRunner.run(agentFor(name, variant), messages, {
       context: input,
       maxTurns: name === 'reveal' ? 1 : 5,
       // High-effort teaching can think for a while.
       signal: AbortSignal.timeout(isTeaching(name) ? 120_000 : 60_000),
     });
     if (!result.finalOutput) throw new Error('Tutor returned no completed turn');
-    return outputType.parse(result.finalOutput);
+    return variant.outputType.parse(result.finalOutput);
   });
 }
 
