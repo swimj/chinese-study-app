@@ -102,6 +102,15 @@ test('a screenshot accompanying a URL goes to capture, and a missing attachment 
   assert.equal(result.captureResult?.kind, 'tutor');
 });
 
+test('the screenshot demo leaves standalone text on the existing offline classifier', async t => {
+  const journal = openJournal(':memory:', demo);
+  t.after(() => journal.close());
+  const action = capture('预算');
+  const result = await journal.act(action);
+  assert.equal(result.tutor.at(-1)?.captureQuestionId, action.id);
+  assert.equal(result.wordIntakes.length, 0);
+});
+
 test('Home dispatches words, asks and reading drafts, and preserves the result on replay', async () => {
   const j = openJournal(':memory:', demo);
   try {

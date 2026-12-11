@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { recognizesDemoWord } from '../word-intake-demo.ts';
+import { demoBudgetSign, recognizesDemoWord } from '../word-intake-demo.ts';
 import { rejectOtherEffects, type Situation } from './core.ts';
 import type { TurnContext } from '../tutor.ts';
 
@@ -71,10 +71,9 @@ export function demoCapture(input: TurnContext): CaptureDecision {
   const named = command.match(/^(?:(?:please|can you|could you)\s+)?(?:learn|study|save|keep|add)\s+(?:the (?:word|phrase)\s+)?[“「"]?([\p{Script=Han}]+)[”」"]?[.!]?$/iu);
   if (input.image) {
     // The offline fixture stands in for a screenshot of a budget label.
-    const imageEvidence = { transcription: '本月预算', description: 'A label showing the budget for this month.' };
     if (named?.[1] === '预算')
-      return { kind: 'word', target: '预算', intent: 'save', imageEvidence };
-    return { kind: 'tutor', imageEvidence };
+      return { kind: 'word', target: '预算', intent: 'save', imageEvidence: demoBudgetSign };
+    return { kind: 'tutor', imageEvidence: demoBudgetSign };
   }
   if (input.captureFollowUp && requestsCaptureNote(text)) return { kind: 'tutor' };
   // An explicit request to learn or keep a word is a save.

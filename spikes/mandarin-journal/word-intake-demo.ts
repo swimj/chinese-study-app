@@ -17,6 +17,12 @@ export const demoStashGlosses: Record<string, string> = {
   修复: 'Restore something that has been damaged, such as data.',
 };
 
+export const demoBudgetSign = { transcription: '本月预算', description: 'A label showing the budget for this month.' };
+const screenshotWord = {
+  title: '预算', pinyin: 'yùsuàn', meaning: 'A budget, the amount planned for spending.',
+  example: '这个月的预算是多少？', translation: 'What is the budget for this month?',
+};
+
 // Curated offline examples exercise the same transitions as the live tutor.
 const demoWords: Record<string, { title: string } & WordContent> = Object.fromEntries(
   [
@@ -35,7 +41,6 @@ const demoWords: Record<string, { title: string } & WordContent> = Object.fromEn
       'If you have visitors this weekend, you need to notify the property manager in advance.',
     ],
     ['屠龙之技', 'túlóngzhījì', 'A literary allusion to an impressive skill with no practical use.', '他笑称自己的本事是屠龙之技。', 'He joked that his skill had no practical use.'],
-    ['预算', 'yùsuàn', 'A budget, the amount planned for spending.', '这个月的预算是多少？', 'What is the budget for this month?'],
     ['蜘蛛', 'zhīzhū', 'A spider.', '窗台上有一只蜘蛛。', 'There is a spider on the windowsill.'],
     ['鸟食', 'niǎoshí', 'Bird food, such as seed put out for birds.', '我在阳台上放了一些鸟食。', 'I put some bird food out on the balcony.'],
     [
@@ -117,16 +122,20 @@ export function recognizesDemoWord(text: string) {
 export function demoIntake(request: WordRequest): WordDecision {
   const { text, context, history, localWords } = request;
   const reply = history.at(-1)?.reply ?? '';
+  const examples = context?.includes('Screenshot: ' + demoBudgetSign.description)
+    ? { ...demoWords, [screenshotWord.title]: screenshotWord } : demoWords;
   function ready(...keys: string[]): WordDecision {
-    const words = keys.map((key) => demoWords[key]).filter(Boolean);
+    const words = keys.map((key) => {
+      const word = examples[key];
+      if (!word) throw new Error('Unknown offline word fixture');
+      return word;
+    });
     return {
       kind: 'ready',
       // Offline, the explanation is the prepared gloss and example; the live tutor explains in context.
       explanation: words.map((w) => `${w.title} (${w.pinyin}): ${w.meaning}\n${w.example} ${w.translation}`).join('\n\n'),
       saveRequested: /\b(?:save|keep|learn|study|practi[cs]e|add)\b|收藏|记住|学一下/i.test(reply),
-      words: keys.map((key) => {
-        const word = demoWords[key];
-        if (!word) throw new Error('Unknown offline word fixture');
+      words: words.map((word) => {
         const previous = localWords.find(
           (w) =>
             w.title === word.title &&
@@ -167,7 +176,7 @@ export function demoIntake(request: WordRequest): WordDecision {
       suggestions: ['散场', '透透气', '散场 + 透透气'],
     };
   }
-  if (Object.hasOwn(demoWords, text)) return ready(text);
+  if (Object.hasOwn(examples, text)) return ready(text);
   throw new OfflineWordUnavailable(
     'This word is outside the offline examples. It can be prepared with the live tutor.',
   );
