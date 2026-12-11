@@ -53,7 +53,9 @@ what's inside them changes.
 | **Scrapbook** | Everything the learner has kept, as a room | What was added recently |
 
 The **capture composer** is a level note card with a padded heading and room
-to write. Enter on text containing Han characters opens one optional context
+to write. A pasted, dropped or selected screenshot appears as a removable
+thumbnail. Send accepts the image on its own or with a note in the same field.
+For text alone, Enter on text containing Han characters opens one optional context
 line locally. Enter sends both together, or just the original text when the
 line is blank. Esc returns to the first step and keeps the note. A standalone
 web link starts reading import directly. Other text goes straight to the tutor.

@@ -90,8 +90,8 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   const captureRequest = requests.at(-1);
   assert.deepEqual(required(captureRequest), ['capture']);
   assert.deepEqual(captureRequest.tools ?? [], []);
-  assert.equal(userPayload(captureRequest).message, captureInput.message);
-  assert.equal(userPayload(captureRequest).source, captureInput.source);
+  assert.equal(captureRequest.input.find(item => item.role === 'user').content,
+    JSON.stringify({ message: captureInput.message, source: captureInput.source }));
   replies = [
     {
       type: 'function_call',

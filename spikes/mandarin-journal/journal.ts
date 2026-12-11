@@ -6,6 +6,7 @@ import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJour
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
 import { z } from 'zod';
 import { activityOutcome, observeActivityWrite, type ActivityStore } from './activity.ts';
+import { attachmentIdSchema, readAttachment } from './attachments.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './import-validation.ts';
 import { extractArticle, ImportError } from './article.ts';
 import { judgeImport } from './import-judge.ts';
@@ -101,9 +102,10 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ id, type: z.literal('externalLearningMoment'), ...learningMomentFields }),
   z.object({ id, type: z.literal('retryExternalTriage'), noteId: id }),
   z.object({
-    id, type: z.literal('capture'), text: z.string().trim().min(1).max(2048),
+    id, type: z.literal('capture'), text: z.string().trim().max(2048).default(''),
     context: z.string().trim().max(2000).optional(),
-  }),
+    attachmentId: attachmentIdSchema.optional(),
+  }).refine(a => !!(a.text || a.attachmentId), 'Write a note or attach a screenshot.'),
   z.object({
     id,
     type: z.literal('tutor'),
@@ -203,6 +205,7 @@ type Message = TurnContext['tutorHistory'][number] & {
   wordRequestId?: string;
   /** A status line while an intake is prepared; its outcome replaces it. */
   lookingInto?: string;
+  attachmentId?: string;
   captureOriginId?: string;
   captureQuestionId?: string;
   captureResolved?: boolean;
@@ -292,6 +295,7 @@ type PracticeInputs = {
   skippedForms: () => Set<string>;
 };
 type Outbox = PracticeInputs & {
+  readAttachment: (id: string) => Buffer;
   attemptChanges: StorageSnapshot['changes'];
   observations: Message[];
   recentExternalMoments: (since: string, until: string) => RecordedEvent[];
@@ -1651,12 +1655,13 @@ async function reflect(s: State, backend: Backend, source: string, outbox: Outbo
   });
 }
 type CaptureResult = { id: string; kind: 'reading'; url: string } | { id: string; kind: 'word' | 'tutor' };
-function isReadingLink(text: string) {
-  return /^https?:\/\/\S+$/i.test(text);
+type HomeCapture = Omit<Extract<Action, { type: 'capture' }>, 'type'>;
+function isReadingLink({ text, attachmentId }: HomeCapture) {
+  return !attachmentId && /^https?:\/\/\S+$/i.test(text);
 }
 
 async function handleHomeCapture(
-  s: State, backend: Backend, a: { id: string; text: string; context?: string }, outbox: Outbox, followUpTo?: Message,
+  s: State, backend: Backend, a: HomeCapture, outbox: Outbox, followUpTo?: Message,
 ) {
   const original = followUpTo?.captureOriginId
     ? s.tutor.find(turn => turn.role === 'user' && turn.id === followUpTo.captureOriginId)
@@ -1664,6 +1669,8 @@ async function handleHomeCapture(
   if (followUpTo && !original) throw new Error('Missing original capture');
   const source = original?.source ?? a.context ?? '';
   const ctx = context(s, 'capture', a.text, 'home', source);
+  const attachmentId = original?.attachmentId ?? a.attachmentId;
+  if (attachmentId) ctx.image = outbox.readAttachment(attachmentId);
   if (followUpTo && original) {
     const question = s.tutor.find(turn => turn.role === 'assistant' && turn.captureQuestionId === followUpTo.id);
     if (!question) throw new Error('Missing capture clarification');
@@ -1671,17 +1678,27 @@ async function handleHomeCapture(
       previousReply: original === followUpTo ? undefined : followUpTo.text };
   }
   const route = await consult(backend, 'capture', ctx);
-  const learner: Message = { role: 'user', id: a.id, text: a.text, source, captureOriginId: original?.id };
+  const { imageEvidence } = route;
+  const attachment = imageEvidence ? { attachmentId, imageEvidence } : undefined;
+  // Keep depicted words in the source. The learner may have written only a question or nothing at all.
+  const evidenceSource = imageEvidence
+    ? [source, 'Screenshot: ' + imageEvidence.description, imageEvidence.transcription].filter(Boolean).join('\n')
+    : source;
+  const learner: Message = { role: 'user', id: a.id, text: a.text, source, captureOriginId: original?.id,
+    ...(a.attachmentId && { attachmentId: a.attachmentId }) };
   if (route.kind === 'clarify') {
     s.tutor.push(learner, { role: 'assistant', text: route.question, captureQuestionId: a.id });
+    if (attachment) outbox.events.push({
+      id: a.id, at: new Date().toISOString(), kind: 'capture', surface: 'home', text: a.text, context: attachment,
+    });
     return;
   }
   if (route.kind === 'word') {
-    const wordContext = [source, original?.text, a.text === route.target ? '' : a.text].filter(Boolean).join('\n');
+    const wordContext = [evidenceSource, original?.text, a.text === route.target ? '' : a.text].filter(Boolean).join('\n');
     addWord(s.wordIntakes, s.saved, { type: 'addWord', id: a.id, text: route.target, context: wordContext }, route.intent);
     outbox.events.push({
       id: a.id, at: new Date().toISOString(), kind: 'addWord', surface: 'home', text: route.target,
-      context: { context: wordContext, sent: a.text, intent: route.intent },
+      context: { context: wordContext, sent: a.text, intent: route.intent, ...attachment },
     });
     const intake = s.wordIntakes.at(-1)!;
     s.tutor.push(learner);
@@ -1697,9 +1714,10 @@ async function handleHomeCapture(
   s.tutor.push(learner, { role: 'assistant', text: response.reply, source });
   outbox.events.push({
     id: a.id, at: new Date().toISOString(), kind: 'ask', surface: 'home', text: a.text,
-    context: { respondingTo: source.slice(0, 600) || undefined, tutorSaid: response.reply },
+    context: { respondingTo: (imageEvidence ? evidenceSource : source.slice(0, 600)) || undefined,
+      tutorSaid: response.reply, ...attachment },
   });
-  await applyAction(s, response, askContext, outbox, a.id);
+  await applyAction(s, response, { ...askContext, source: evidenceSource }, outbox, a.id);
 }
 
 /** Reuse prepared lexical content, then judge the new save on its own evidence. */
@@ -2464,7 +2482,7 @@ async function mutate(
   s.notice = '';
   switch (a.type) {
     case 'capture':
-      if (isReadingLink(a.text)) return;
+      if (isReadingLink(a)) return;
       return handleHomeCapture(s, backend, a, outbox);
     case 'addWord': {
       // Adding a word by name is an explicit save.
@@ -4117,7 +4135,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       if (documentId) return { ...state, documentId };
       if (a.type !== 'capture') return state;
       // Immutable intake IDs also identify the capture result on a receipt replay.
-      const captureResult: CaptureResult = isReadingLink(a.text)
+      const captureResult: CaptureResult = isReadingLink(a)
         ? { id: a.id, kind: 'reading', url: a.text }
         : { id: a.id, kind: s.wordIntakes.some(item => item.id === a.id) ? 'word' : 'tutor' };
       return { ...state, captureResult };
@@ -4149,6 +4167,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     let formerlyShown = currentCard(s.practice)?.id;
     const wasEnded = s.practice.session?.ended;
     const outbox: Outbox = {
+      readAttachment: id => readAttachment(path, id),
       recentExternalMoments: (since, until) => recentExternalMoments(db, since, until),
       ...inputs, events: [], judgments: [], observations: [], attemptChanges: snapshot.changes, currentPracticeInputs: practiceInputs,
       judge: async (eventId, input) => {

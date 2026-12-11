@@ -43,16 +43,19 @@ If the learner simply brought a sentence, quote, or other material with no clear
     const route: CaptureDecision = input.image ? screenshotDecision.parse(result.capture) : decision.parse(result.capture);
     const evidence = route.imageEvidence;
     if (evidence && !evidence.description.trim()) throw new Error('Capture returned no screenshot description');
+    const imageOnly = !!evidence && !input.message.trim();
     const targetSources = [input.message, input.captureFollowUp?.text, input.captureFollowUp?.previousReply, evidence?.transcription];
     if (route.kind === 'word' && (
       !route.target.trim() || route.target.length > 320 || !/\p{Script=Han}/u.test(route.target)
       || !targetSources.some(value => value?.includes(route.target))
     )) {
+      if (imageOnly) return { kind: 'tutor', imageEvidence: evidence };
       const clarification = { kind: 'clarify' as const, question: 'Which Mandarin word or expression do you mean?' };
       return evidence ? { ...clarification, imageEvidence: evidence } : clarification;
     }
-    if (input.image && !input.message.trim() && route.kind === 'word')
-      return { ...route, intent: 'ask' };
+    if (imageOnly) return route.kind === 'word'
+      ? { ...route, intent: 'ask' }
+      : { kind: 'tutor', imageEvidence: evidence };
     if (route.kind === 'clarify' && !route.question.trim()) throw new Error('Capture returned an empty question');
     return route;
   },

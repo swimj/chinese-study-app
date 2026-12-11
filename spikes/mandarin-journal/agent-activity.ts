@@ -1,6 +1,6 @@
 import { AsyncLocalStorage } from 'node:async_hooks';
 import OpenAI from 'openai';
-import { isOpenAIResponsesRawModelStreamEvent, OpenAIProvider, Runner, type RunStreamEvent } from '@openai/agents';
+import { isOpenAIResponsesRawModelStreamEvent, OpenAIProvider, Runner, setSensitiveDataLoggingEnabled, type RunStreamEvent } from '@openai/agents';
 import { activityEnabled, activityStep, recordProviderUsage, startActivityStep } from './activity.ts';
 
 type Attempt = ReturnType<typeof startActivityStep>;
@@ -108,12 +108,14 @@ const observedFetch: typeof globalThis.fetch = async (input, init) => {
 };
 
 let provider: OpenAIProvider | undefined;
+// Provider debug logs can include entire request bodies, including in-memory screenshot data URLs.
+setSensitiveDataLoggingEnabled(false);
 export const journalRunner = new Runner({
   tracingDisabled: true,
   modelProvider: {
     getModel(name) {
       // Offline fixture startup must work without an API key.
-      provider ??= new OpenAIProvider({ openAIClient: new OpenAI({ fetch: observedFetch }) });
+      provider ??= new OpenAIProvider({ openAIClient: new OpenAI({ fetch: observedFetch, logLevel: 'off' }) });
       return provider.getModel(name);
     },
   },

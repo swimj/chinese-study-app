@@ -1,8 +1,14 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import test from 'node:test';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test, { type TestContext } from 'node:test';
+import { readAttachment, saveAttachment } from './attachments.ts';
 import { actionSchema, openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
+import { eventById, judgments } from './record.ts';
 import type { TurnContext } from './tutor.ts';
 
 const demo = {
@@ -11,6 +17,90 @@ const demo = {
   friend: async (ctx: TurnContext) => demoFriend(ctx),
 };
 const capture = (text: string, context?: string) => ({ type: 'capture' as const, id: randomUUID(), text, context });
+
+function imageFixture(t: TestContext) {
+  const directory = mkdtempSync(join(tmpdir(), 'journal-capture-'));
+  const path = join(directory, 'test.sqlite');
+  const jpeg = readFileSync(new URL('./public/wall/river-postcard.jpg', import.meta.url));
+  const attachmentId = saveAttachment(path, jpeg);
+  const calls: TurnContext[] = [];
+  const backend = { ...demo, tutor: async (ctx: TurnContext) => {
+    calls.push(ctx);
+    return demoTutor(ctx);
+  } };
+  let journal = openJournal(path, backend);
+  const db = new DatabaseSync(path, { readOnly: true });
+  t.after(() => {
+    journal.close();
+    db.close();
+    rmSync(directory, { recursive: true, force: true });
+  });
+  return { path, jpeg, attachmentId, calls, journal, db, reopen() {
+    journal.close();
+    journal = openJournal(path, backend);
+    return journal;
+  } };
+}
+
+test('an image-only ask survives restart and its background notice reads the stored image as quoted context', async t => {
+  const box = imageFixture(t);
+  const action = actionSchema.parse({ type: 'capture', id: randomUUID(), attachmentId: box.attachmentId });
+  const before = await box.journal.act(action);
+  assert.equal(before.captureResult?.kind, 'tutor');
+  assert.equal(before.tutor.at(-2)?.text, '');
+  assert.equal(before.tutor.at(-2)?.attachmentId, box.attachmentId);
+  assert.match(before.tutor.at(-1)?.text ?? '', /本月预算/);
+  assert.deepEqual(box.calls.map(call => call.trigger), ['capture', 'ask']);
+  assert.ok(box.calls.every(call => call.image?.equals(box.jpeg)));
+  const event = eventById(box.db, action.id)!;
+  assert.equal(event.kind, 'ask');
+  assert.equal(event.text, '');
+  assert.equal(event.context.attachmentId, box.attachmentId);
+  const evidence = event.context.imageEvidence as { transcription: string; description: string };
+  assert.match(evidence.transcription, /本月预算/);
+  assert.ok(evidence.description);
+  assert.ok(!JSON.stringify([event, before]).includes(box.jpeg.toString('base64').slice(0, 64)));
+
+  const reopened = box.reopen();
+  assert.deepEqual(readAttachment(box.path, box.attachmentId), box.jpeg);
+  assert.equal(reopened.get().tutor.at(-2)?.attachmentId, box.attachmentId);
+  assert.deepEqual((await reopened.act(action)).captureResult, before.captureResult);
+  await t.waitFor(() => assert.equal(reopened.busy(), false), { timeout: 5000 });
+  const notice = box.calls.find(call => call.trigger === 'notice')!;
+  assert.equal(notice.notice?.text, '');
+  assert.ok(notice.notice?.respondingTo?.includes(evidence.transcription));
+  assert.ok(notice.notice?.respondingTo?.includes(evidence.description));
+  assert.equal(notice.image, undefined);
+  assert.ok(judgments(box.db).some(j => j.eventId === action.id && j.source === 'demo:notice-v2'));
+  assert.equal(box.calls.filter(call => call.trigger === 'ask').length, 1);
+});
+
+test('a screenshot save supplies textual source evidence to word intake and admission', async t => {
+  const box = imageFixture(t);
+  const action = { ...capture('save 预算'), attachmentId: box.attachmentId };
+  const result = await box.journal.act(action);
+  assert.deepEqual(result.captureResult, { id: action.id, kind: 'word' });
+  assert.equal(result.wordIntakes[0]?.intent, 'save');
+  assert.equal(result.wordIntakes[0]?.text, '预算');
+  assert.equal(result.tutor.find(turn => turn.id === action.id)?.attachmentId, box.attachmentId);
+  const event = eventById(box.db, action.id)!;
+  assert.equal(event.kind, 'addWord');
+  assert.equal(event.context.attachmentId, box.attachmentId);
+  await t.waitFor(() => assert.equal(box.journal.busy(), false), { timeout: 5000 });
+  assert.match(box.calls.find(call => call.trigger === 'wordIntake')?.wordIntake?.context ?? '', /本月预算/);
+  assert.match(box.calls.find(call => call.trigger === 'admit')?.admission?.context ?? '', /本月预算/);
+  assert.deepEqual(box.calls.filter(call => call.image).map(call => call.trigger), ['capture']);
+});
+
+test('a screenshot accompanying a URL goes to capture, and a missing attachment cannot start a turn', async t => {
+  const box = imageFixture(t);
+  const action = { ...capture('https://example.org'), attachmentId: '0'.repeat(64) };
+  await assert.rejects(box.journal.act(action));
+  assert.equal(box.calls.length, 0);
+  assert.equal(eventById(box.db, action.id), undefined);
+  const result = await box.journal.act({ ...action, attachmentId: box.attachmentId });
+  assert.equal(result.captureResult?.kind, 'tutor');
+});
 
 test('Home dispatches words, asks and reading drafts, and preserves the result on replay', async () => {
   const j = openJournal(':memory:', demo);
