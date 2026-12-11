@@ -22,8 +22,11 @@ async function transferScreenshot(field, { name, mimeType, buffer }, kind) {
     const transfer = new DataTransfer();
     transfer.items.add(new File([new Uint8Array(bytes)], name, { type: mimeType }));
     const event = kind === 'paste'
-      ? new ClipboardEvent('paste', { clipboardData: transfer, bubbles: true, cancelable: true })
+      ? new Event('paste', { bubbles: true, cancelable: true })
       : new DragEvent('drop', { dataTransfer: transfer, bubbles: true, cancelable: true });
+    // Firefox supplies its own empty clipboard for constructed ClipboardEvents.
+    // Give the simulated paste the same file list a system paste hands to the form.
+    if (kind === 'paste') Object.defineProperty(event, 'clipboardData', { value: transfer });
     element.dispatchEvent(event);
   }, { name, mimeType, bytes: [...buffer], kind });
 }
