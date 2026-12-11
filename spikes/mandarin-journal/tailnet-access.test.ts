@@ -1,8 +1,8 @@
 import assert from 'node:assert/strict';
 import { execFileSync, spawn } from 'node:child_process';
-import { randomUUID } from 'node:crypto';
+import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
 import { request } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -13,6 +13,7 @@ import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
 import type { learningMomentSchema } from './external-learning-moment.ts';
 import type { openJournal } from './journal.ts';
+import { maxAttachmentBytes } from './attachments.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
@@ -45,7 +46,7 @@ printf '%s\\n' "$TAILSCALE_TEST_STATUS"
 });
 after(() => rmSync(root, { recursive: true, force: true }));
 
-async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: string, status: string, extensionToken?: string) {
+async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: string, status: string, extensionToken?: string, wireLog = false) {
   const socket = createServer();
   socket.listen(0, '127.0.0.1');
   await once(socket, 'listening');
@@ -64,11 +65,13 @@ async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: 
       JOURNAL_PROFILE: profile,
       JOURNAL_TAILSCALE_BIN: cli,
       JOURNAL_EXTENSION_TOKEN: extensionToken,
+      JOURNAL_WIRE_LOG: wireLog ? '1' : undefined,
       TAILSCALE_TEST_STATUS: status,
     },
   });
   const exited = once(server, 'exit');
-  t.after(async () => { server.kill(); await exited; });
+  const stop = async () => { server.kill(); await exited; };
+  t.after(stop);
   let stdout = '';
   let stderr = '';
   server.stdout.setEncoding('utf8').on('data', chunk => { stdout += chunk; });
@@ -88,25 +91,26 @@ async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: 
     server.once('error', reject);
   });
   await started;
-  return { port, stdout, stderr };
+  return { port, get stdout() { return stdout; }, get stderr() { return stderr; }, stop };
 }
 
 function journalRequest(port: number, host: string, path: string, options: {
   origin?: string; authorization?: string; forwardedHost?: string; payload?: unknown; method?: string;
+  bytes?: Buffer; contentType?: string;
 } = {}) {
   return new Promise<{ status: number; text: string }>((resolve, reject) => {
-    const { origin, authorization, forwardedHost, payload } = options;
+    const { origin, authorization, forwardedHost, payload, bytes, contentType } = options;
     const req = request({
       hostname: '127.0.0.1',
       port,
-      method: options.method ?? (payload === undefined ? 'GET' : 'POST'),
+      method: options.method ?? (payload === undefined && bytes === undefined ? 'GET' : 'POST'),
       path,
       headers: {
         Host: host,
         ...(origin !== undefined ? { Origin: origin } : {}),
         ...(forwardedHost ? { 'X-Forwarded-Host': forwardedHost, 'X-Forwarded-Proto': 'https' } : {}),
         ...(authorization !== undefined ? { Authorization: authorization } : {}),
-        ...(payload !== undefined ? { 'Content-Type': 'application/json' } : {}),
+        ...(contentType || payload !== undefined ? { 'Content-Type': contentType ?? 'application/json' } : {}),
       },
     }, res => {
       let text = '';
@@ -116,6 +120,7 @@ function journalRequest(port: number, host: string, path: string, options: {
     });
     req.setTimeout(3000, () => req.destroy(new Error('Journal request timed out.')));
     req.on('error', reject);
+    if (bytes) req.write(bytes);
     req.end(JSON.stringify(payload));
   });
 }
@@ -395,4 +400,66 @@ test('fixture and copy profiles stay loopback-only even when discovery would suc
       assert.equal(await send(port, tailnetHost), 403);
     });
   }
+});
+
+test('screenshot files are private to a journal, validated, deduplicated and readable after restart', async t => {
+  const server = await start(t, 'live', tailscale, running(tailnetHost), undefined, true);
+  const { port } = server;
+  const upload = '/api/attachments';
+  const localHost = '127.0.0.1:' + port;
+  const bytes = readFileSync(join(checkout, 'public/wall/river-postcard.jpg'));
+  const attachmentId = createHash('sha256').update(bytes).digest('hex');
+  const image = upload + '/' + attachmentId;
+  const files = join(root, 'live.sqlite.attachments');
+  const post = (options: Parameters<typeof journalRequest>[3] = {}, host = tailnetHost) =>
+    journalRequest(port, host, upload, { origin: tailnetOrigin, bytes, contentType: 'image/jpeg', ...options });
+  const privateText = 'Private invalid upload';
+  assert.equal((await post({ origin: 'https://other.example' })).status, 403);
+  assert.equal((await post({}, 'not-the-journal.example')).status, 403);
+  assert.equal((await post({ contentType: 'text/plain' })).status, 415);
+  assert.equal((await post({ bytes: Buffer.from(privateText) })).status, 400);
+  assert.equal((await post({ bytes: Buffer.concat([bytes.subarray(0, 80), bytes.subarray(-2)]) })).status, 400);
+  assert.equal((await post({ bytes: Buffer.alloc(maxAttachmentBytes + 1) })).status, 413);
+  assert.throws(() => statSync(files), { code: 'ENOENT' });
+
+  writeFileSync(files, 'Blocked attachment directory.');
+  const failed = await post();
+  assert.equal(failed.status, 502);
+  assert.ok(!failed.text.includes(files));
+  assert.equal(readFileSync(files, 'utf8'), 'Blocked attachment directory.');
+  rmSync(files);
+
+  const uploads = await Promise.all([post(), post()]);
+  for (const result of uploads) {
+    assert.equal(result.status, 200, result.text);
+    assert.deepEqual(JSON.parse(result.text), { attachmentId });
+  }
+  const filename = attachmentId + '.jpg';
+  const before = statSync(join(files, filename));
+  assert.equal((await post()).status, 200);
+  assert.equal(statSync(join(files, filename)).ino, before.ino);
+  assert.deepEqual(readdirSync(files), [filename]);
+
+  assert.equal((await journalRequest(port, tailnetHost, image)).status, 200);
+  assert.equal((await journalRequest(port, tailnetHost, image, { origin: 'https://other.example' })).status, 403);
+  assert.equal((await journalRequest(port, 'not-the-journal.example', image)).status, 403);
+  assert.equal((await journalRequest(port, localHost, upload + '/%2e%2e%2flive.sqlite')).status, 400);
+  assert.equal((await journalRequest(port, localHost, upload + '/' + '0'.repeat(64))).status, 404);
+  await server.stop();
+  assert.match(server.stdout, /"route":"\/api\/attachments\/:id"/);
+  assert.ok(!server.stdout.includes(attachmentId));
+  assert.ok(!server.stdout.includes(privateText));
+  assert.ok(!server.stdout.includes(bytes.toString('base64')));
+
+  const restarted = await start(t, 'live', tailscale, running(tailnetHost));
+  const response = await fetch('http://127.0.0.1:' + restarted.port + image);
+  assert.equal(response.status, 200);
+  assert.equal(response.headers.get('content-type'), 'image/jpeg');
+  assert.equal(response.headers.get('cache-control'), 'no-store');
+  assert.equal(response.headers.get('cross-origin-resource-policy'), 'same-origin');
+  assert.equal(response.headers.get('x-content-type-options'), 'nosniff');
+  assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+
+  const copy = await start(t, 'copy', tailscale, '');
+  assert.equal((await journalRequest(copy.port, '127.0.0.1:' + copy.port, image)).status, 404);
 });

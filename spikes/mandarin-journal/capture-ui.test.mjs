@@ -24,6 +24,9 @@ function openComposer(ui = {}, canSubmit = () => true) {
   function get(id) {
     if (!nodes.has(id)) nodes.set(id, {
       value: '', hidden: false,
+      dataset: {},
+      removeAttribute() {},
+      setAttribute() {},
       focus() { focused = id; },
       matches: () => Boolean(focused),
     });
@@ -129,4 +132,18 @@ test('sending frees the composer immediately and preserves both pending input an
   assert.equal(ui.wordContext, 'a podcast');
   assert.equal(slip.get('word-context').hidden, false);
   assert.equal(slip.focused(), 'word-context');
+});
+
+test('a restored screenshot can be resent without an optional note', () => {
+  const ui = {};
+  const slip = openComposer(ui);
+  const attachmentId = 'a'.repeat(64);
+  slip.restore({ type: 'capture', text: '', attachmentId });
+  assert.equal(slip.get('capture-preview').hidden, false);
+  assert.equal(slip.get('capture-image').src, '/api/attachments/' + attachmentId);
+  assert.equal(slip.get('word-text').required, false);
+  assert.equal(ui.wordAttachmentId, attachmentId);
+  slip.key('word-text', 'Enter');
+  assert.deepEqual(slip.actions, [{ type: 'capture', text: '', attachmentId }]);
+  assert.equal(ui.wordAttachmentId, undefined);
 });

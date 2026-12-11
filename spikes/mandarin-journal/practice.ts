@@ -834,6 +834,7 @@ function demoTurn(input: TurnContext): TutorResult {
       return response('');
     }
     case 'ask':
+      if (input.image) return response('In the offline example, 本月预算 (běn yuè yùsuàn) means “this month’s budget.” 本月 means “this month,” and 预算 is the amount planned for spending.');
       break;
   }
   const status = input.practiceStatus;

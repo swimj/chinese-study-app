@@ -1,3 +1,5 @@
+import { attachmentUrl } from './capture.js';
+
 // Practice shows the same small ellipsis for routine waits. The live region
 // enclosing it still announces what the learner is waiting for.
 export function practiceWait(label) {
@@ -15,6 +17,9 @@ export function practiceWait(label) {
 export function createTurnProgress({ get, retryPending }) {
   const box = document.createElement('div');
   box.className = 'turn-progress';
+  const image = document.createElement('img');
+  image.className = 'turn-attachment';
+  image.alt = 'Submitted screenshot';
   const submitted = document.createElement('p');
   submitted.className = 'turn-submitted';
   const source = document.createElement('p');
@@ -29,12 +34,16 @@ export function createTurnProgress({ get, retryPending }) {
   retry.dataset.turnRetry = '';
   retry.onclick = retryPending;
   footer.append(status, retry);
-  box.append(submitted, source, footer);
+  box.append(image, submitted, source, footer);
 
   // Keep the same nodes through navigation, retry, and unrelated state renders.
-  function show(container, { before = null, text = '', context = '', label }, { busy, error }) {
+  function show(container, { before = null, text = '', context = '', attachmentId, label }, { busy, error }) {
     const focusingRetry = document.activeElement === retry;
     if (box.parentElement !== container) container.insertBefore(box, before);
+    const screenshot = attachmentUrl(attachmentId);
+    image.hidden = !screenshot;
+    if (screenshot && image.getAttribute('src') !== screenshot) image.src = screenshot;
+    else if (!screenshot) image.removeAttribute('src');
     if (submitted.textContent !== text) submitted.textContent = text;
     submitted.hidden = !text;
     if (source.textContent !== context) source.textContent = context;
@@ -64,7 +73,9 @@ export function createTurnProgress({ get, retryPending }) {
     switch (action?.type) {
       case 'capture': {
         const form = get('word-form');
-        show(form.parentElement, { before: form, text: action.text, context: action.context, label: 'Sending…' }, pending);
+        show(form.parentElement, {
+          before: form, text: action.text, context: action.context, attachmentId: action.attachmentId, label: 'Sending…',
+        }, pending);
         return;
       }
       case 'reflect':
