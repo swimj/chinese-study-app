@@ -86,14 +86,21 @@ test('paste and drop preserve the note through file, upload and capture errors',
   const note = page.getByRole('textbox', { name: 'Note or question about the screenshot' });
   const preview = page.getByRole('img', { name: 'Attached screenshot' });
   const status = page.locator('#capture-image-status');
+  const context = page.locator('#word-context');
   const message = '请问，去火车站怎么走？';
+  const source = 'From a conversation about the train station.';
   const png = await screenshot(page, 480, 240);
   await original.fill(message);
-  await transferScreenshot(original, png, 'paste');
+  await original.press('Enter');
+  await context.fill(source);
+  await transferScreenshot(context, png, 'paste');
   await expect(note).toHaveValue(message);
+  await expect(page.getByRole('textbox', { name: 'Context', exact: true })).toHaveValue(source);
   await expect(preview).toBeVisible();
   await page.getByRole('button', { name: 'Remove screenshot' }).click();
   await expect(preview).toBeHidden();
+  await expect(context).toHaveValue(source);
+  await context.press('Escape');
   await expect(original).toHaveValue(message);
 
   await transferScreenshot(original, png, 'drop');
@@ -142,7 +149,9 @@ test('paste and drop preserve the note through file, upload and capture errors',
 
   const captured = page.waitForRequest(captureRequest);
   await note.press('Enter');
-  expect((await captured).postDataJSON()).toMatchObject({ type: 'capture', text: message, attachmentId: expect.any(String) });
+  expect((await captured).postDataJSON()).toMatchObject({
+    type: 'capture', text: message, context: source, attachmentId: expect.any(String),
+  });
   expect(uploads).toBe(2);
   await expect(page.getByRole('link', { name: 'Open screenshot in a new tab' }).last()).toBeVisible();
 });

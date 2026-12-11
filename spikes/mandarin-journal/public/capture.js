@@ -66,6 +66,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   const form = get('word-form');
   const input = get('word-text');
   const context = get('word-context');
+  const contextLabel = get('capture-context-label');
   const heading = get('word-heading');
   const back = get('word-back');
   const next = get('word-next');
@@ -101,14 +102,19 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     const imageBusy = preparing || uploading;
     const eligible = !attached && offersContext(input.value);
     const takingNote = eligible && ui.wordStep === 'context';
+    const retainingContext = attached && ui.wordStep === 'context';
     input.hidden = takingNote;
-    context.hidden = !takingNote;
+    context.hidden = !takingNote && !retainingContext;
+    contextLabel.hidden = !retainingContext;
+    context.setAttribute('aria-labelledby', retainingContext ? 'capture-context-label' : 'word-heading');
+    if (retainingContext) context.removeAttribute('aria-describedby');
+    else context.setAttribute('aria-describedby', 'word-back');
     back.hidden = !takingNote;
     const needsContextStep = eligible && !takingNote;
     next.hidden = !needsContextStep;
     send.hidden = needsContextStep;
     input.required = !attached;
-    input.readOnly = uploading;
+    input.readOnly = context.readOnly = uploading;
     input.ariaLabel = attached ? 'Note or question about the screenshot' : 'A word, a link, or a sentence';
     input.placeholder = attached ? 'Note or question (optional)' : 'A word, a link, a sentence…';
     attach.textContent = attached ? 'Replace screenshot' : 'Attach screenshot';
@@ -123,7 +129,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     sendLabel.textContent = !attached && isReadingLink(input.value) ? 'Import reading' : 'Send';
   }
   function activeField() {
-    return context.hidden ? input : context;
+    return context.hidden || hasScreenshot() ? input : context;
   }
   function editOriginal() {
     delete ui.wordStep;
@@ -178,20 +184,21 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     preparing = true;
     imageMessage('Preparing screenshot…');
     renderComposer();
+    let focusNote = false;
     try {
       const blob = await prepareScreenshot(files[0]);
-      const source = offersContext(input.value) ? context.value : '';
-      const text = source ? [input.value, source].filter(Boolean).join('\n') : input.value;
-      const focused = form.matches(':focus-within');
-      setDraft(text, '', undefined, blob);
+      focusNote = form.matches(':focus-within') && document.activeElement !== context;
+      setScreenshot(undefined, blob);
+      if (context.value) ui.wordStep = 'context';
+      persist();
       imageMessage('Screenshot attached.');
-      if (focused) input.focus();
     } catch (err) {
       imageMessage(err.message || 'Could not prepare the screenshot.', true);
     } finally {
       preparing = false;
       renderComposer();
     }
+    if (focusNote) input.focus();
   }
   form.oninput = () => {
     ui.wordDraft = input.value;
@@ -205,10 +212,6 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     const text = input.value.trim();
     const attached = hasScreenshot();
     if (!attached && !text) return;
-    if (attached && text.length > input.maxLength) {
-      imageMessage('Shorten the note to ' + input.maxLength + ' characters.', true);
-      return;
-    }
     if (!attached && context.hidden && offersContext(text)) {
       ui.wordStep = 'context';
       persist();
@@ -252,7 +255,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     if (event.key === 'Escape') {
       event.preventDefault();
       if (event.repeat) return;
-      if (!context.hidden) editOriginal();
+      if (!hasScreenshot() && !context.hidden) editOriginal();
       else heading.focus();
     } else if (event.key === 'Enter' && (event.target === input || event.target === context)
         && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
@@ -276,7 +279,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     setComposerValue(context, source);
     ui.wordDraft = text;
     ui.wordContext = source;
-    if (source && !hasScreenshot() && offersContext(text)) ui.wordStep = 'context';
+    if (source && (hasScreenshot() || offersContext(text))) ui.wordStep = 'context';
     else delete ui.wordStep;
     persist();
     renderComposer();
