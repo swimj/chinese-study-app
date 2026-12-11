@@ -25,6 +25,7 @@ import { startReaderGrowth } from './reader-growth-queue.ts';
 import { readerWorkflow, ReaderRequestError } from './reader-workflow.ts';
 import { lookupShownRequest } from './reader-lookup-input.ts';
 import { feedbackRequest, readerLedger } from './reader-ledger.ts';
+import { AttachmentError, maxAttachmentBytes, readAttachment, saveAttachment } from './attachments.ts';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const release = openLanguageRelease();
@@ -116,19 +117,27 @@ class RequestError extends Error {
     this.status = status;
   }
 }
-async function body(req: IncomingMessage, renderedImport = false) {
+async function readBody(req: IncomingMessage, limit: number, tooLarge: string) {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const part of req.iterator({ destroyOnReturn: false })) {
     const chunk = Buffer.from(part);
     size += chunk.length;
-    // Allow a 120,000-character Mandarin article, including JSON escapes and line breaks.
-    if (size > 1024 * 1024) throw new RequestError(413, 'Message too large. Send a shorter selection.');
+    if (size > limit) {
+      req.resume();
+      throw new RequestError(413, tooLarge);
+    }
     chunks.push(chunk);
   }
+  return Buffer.concat(chunks, size);
+}
+
+async function body(req: IncomingMessage, renderedImport = false) {
+  // Allow a 120,000-character Mandarin article, including JSON escapes and line breaks.
+  const bytes = await readBody(req, 1024 * 1024, 'Message too large. Send a shorter selection.');
   let value: unknown;
   try {
-    value = JSON.parse(Buffer.concat(chunks).toString());
+    value = JSON.parse(bytes.toString());
   } catch {
     throw new RequestError(400, 'Invalid JSON.');
   }
@@ -136,7 +145,7 @@ async function body(req: IncomingMessage, renderedImport = false) {
     (value.type === 'importReading' && 'pastedText' in value && typeof value.pastedText === 'string') ||
     (value.type === 'importPdf' && 'paragraphs' in value && Array.isArray(value.paragraphs))
   );
-  if (size > 100_000 && !readingImport && !renderedImport) {
+  if (bytes.length > 100_000 && !readingImport && !renderedImport) {
     throw new RequestError(413, 'Message too large.');
   }
   return value;
@@ -181,6 +190,26 @@ const server = createServer(async (req, res) => {
     }
     if (req.headers.origin !== undefined && req.headers.origin !== origin)
       throw new RequestError(403, 'Unexpected request origin.');
+    const route = req.url?.split('?')[0] ?? '';
+    if (req.method === 'POST' && req.url === '/api/attachments') {
+      if (req.headers['content-type']?.split(';')[0] !== 'image/jpeg')
+        throw new RequestError(415, 'Expected a JPEG screenshot.');
+      const bytes = await readBody(req, maxAttachmentBytes, 'Screenshot exceeds 1 MiB.');
+      await json(200, { attachmentId: saveAttachment(storage, bytes) });
+      return;
+    }
+    if (req.method === 'GET' && route.startsWith('/api/attachments/')) {
+      const bytes = readAttachment(storage, route.slice('/api/attachments/'.length));
+      res.writeHead(200, {
+        'Content-Type': 'image/jpeg',
+        'Content-Length': bytes.length,
+        'Cache-Control': 'no-store',
+        'Cross-Origin-Resource-Policy': 'same-origin',
+        'X-Content-Type-Options': 'nosniff',
+      });
+      end(bytes);
+      return;
+    }
     if (req.method === 'GET' && req.url?.split('?')[0] === '/operator/dictionary') {
       const params = new URL(req.url, 'http://localhost').searchParams;
       const page = dictionaryPage(storage, params, catalog);
@@ -284,7 +313,6 @@ const server = createServer(async (req, res) => {
       });
       return;
     }
-    const route = req.url?.split('?')[0] || '';
     const local = files.get(route);
     const asset = local ? [join(dir, 'public', local[0]), local[1]] : pdfAssets.get(route);
     if (req.method === 'GET' && asset) {
@@ -304,7 +332,7 @@ const server = createServer(async (req, res) => {
       canPaste: err.canPaste,
       preview: err instanceof ImportPreview ? err.preview : undefined,
     });
-    else if (err instanceof RequestError || err instanceof ReaderRequestError) await fail(err.status, { error: err.message });
+    else if (err instanceof RequestError || err instanceof ReaderRequestError || err instanceof AttachmentError) await fail(err.status, { error: err.message });
     else if (err instanceof JournalConflict || err instanceof ReadingConflict)
       await fail(409, { error: err.message });
     else if (err instanceof ZodError) await fail(400, { error: 'Invalid journal action.' });

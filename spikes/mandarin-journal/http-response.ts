@@ -28,7 +28,7 @@ export function journalResponse(req: IncomingMessage, res: ServerResponse, start
   let stateKeys: Record<string, number> | undefined;
   if (diagnostics) {
     res.once('close', () => {
-      const route = req.url?.split('?')[0].replace(/^(\/api\/(?:reading|operator\/activity))\/.+$/, '$1/:id');
+      const route = req.url?.split('?')[0].replace(/^(\/api\/(?:attachments|reading|operator\/activity))\/.+$/, '$1/:id');
       console.log(JSON.stringify({ event: 'journal.http', method: req.method, route, status: res.statusCode,
         encoding: res.getHeader('Content-Encoding') ?? 'identity', bytes, rawBytes,
         ms: Math.round((performance.now() - started) * 10) / 10, ...(!res.writableFinished && { aborted: true }), stateKeys }));

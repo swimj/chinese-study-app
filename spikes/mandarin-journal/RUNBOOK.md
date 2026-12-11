@@ -44,10 +44,22 @@ The snapshot taken at startup is the restore point from just before the new
 code opened the journal. Older journal shapes are upgraded when they are
 opened. The journal uses SQLite write-ahead logging (WAL). The backup and
 copy-live commands use SQLite’s backup API, which includes committed changes
-still in the WAL. Each command produces a standalone database file.
+still in the WAL. Each command produces a standalone database file. For
+screenshots, keep the [attachment directory](#back-up-screenshots) alongside
+the database backup.
 
 The live journal refuses to open from a worktree. `JOURNAL_ALLOW_LIVE=1`
 overrides that refusal. Use it only on purpose, and never from an agent.
+
+## Back up screenshots
+
+Screenshot captures reference JPEGs in a directory beside the database.
+For `live.sqlite` the directory is `live.sqlite.attachments/`. The startup
+snapshot, `journal:backup` and `journal:copy-live` copy SQLite alone.
+For a complete backup, stop the journal and copy the attachment directory
+alongside the database and its [other sidecars](#select-install-or-roll-back-a-language-release).
+Keep these files private. A branch copy that needs its screenshots opens them
+from `.local/live-copy.sqlite.attachments/`.
 
 ## Open the live journal over Tailscale
 
@@ -463,7 +475,7 @@ Set `JOURNAL_LANGUAGE_RELEASE` in the journal directory’s ignored `.env` and r
 
 The reader verifies the cached SQLite files against the tracked manifest before opening them read-only. It reads the small per-release registry state and any replacement, split, merge or retirement rows from Git. A missing or damaged database stops startup and prints the fetch command. Explicit seed mode uses the bundled seed data and works without a fetched cache. [Fetch and repair a release](#fetch-the-language-assets)
 
-**Before the first switch on a real journal**, stop the server and take a matching copy of the SQLite database, its `*.catalog.json` sidecar and its `*.lookups/` directory if present. For example, in the primary checkout on the Mac mini, run the following from the journal directory. It also preserves any SQLite WAL files after shutdown. Keep this backup private.
+**Before the first switch on a real journal**, stop the server and take a matching copy of the SQLite database, its `*.catalog.json` sidecar and its `*.lookups/` and `*.attachments/` directories if present. For example, in the primary checkout on the Mac mini, run the following from the journal directory. It also preserves any SQLite WAL files after shutdown. Keep this backup private.
 
 ```sh
 (
@@ -471,7 +483,8 @@ The reader verifies the cached SQLite files against the tracked manifest before 
   journal_dir="${JOURNAL_HOME:-$HOME/Library/Application Support/Mandarin Journal}"
   backup_dir=$(mktemp -d "$journal_dir/before-language-release.XXXXXXXX")
   for file in "$journal_dir/live.sqlite" "$journal_dir/live.sqlite-wal" "$journal_dir/live.sqlite-shm" \
-    "$journal_dir/live.sqlite.catalog.json" "$journal_dir/live.sqlite.lookups"; do
+    "$journal_dir/live.sqlite.catalog.json" "$journal_dir/live.sqlite.lookups" \
+    "$journal_dir/live.sqlite.attachments"; do
     if [ -e "$file" ]; then cp -pR "$file" "$backup_dir/"; fi
   done
   echo "Backup saved to $backup_dir"
@@ -549,8 +562,10 @@ without opening the journal for work.
    done
    ```
 
-3. Copy the chosen backup into place:
-   `cp backups/live-<time>.sqlite live.sqlite`.
+3. Copy the chosen backup into place with
+   `cp backups/live-<time>.sqlite live.sqlite`. Keep `live.sqlite.attachments/`
+   beside the database. When recovering files from a full backup, restore its
+   attachment directory alongside the database.
 4. Run `npm run start:live` and check what you see.
 
 ## Not covered yet
