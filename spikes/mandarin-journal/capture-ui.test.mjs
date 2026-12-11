@@ -24,6 +24,8 @@ function openComposer(ui = {}, canSubmit = () => true) {
   function get(id) {
     if (!nodes.has(id)) nodes.set(id, {
       value: '', hidden: false,
+      dataset: {},
+      removeAttribute() {},
       focus() { focused = id; },
       matches: () => Boolean(focused),
     });

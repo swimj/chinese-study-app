@@ -3,7 +3,7 @@ import { withIcon } from './icons.js';
 import { readChatStream } from './chat-stream.js';
 import { createTurnProgress, practiceWait } from './turn-progress.js';
 import { appendPracticeFormActions } from './practice-form-actions.js';
-import { createCapture, replyTarget, wordForTurn } from './capture.js';
+import { attachmentUrl, createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
 import { createScrapbook, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
@@ -151,6 +151,14 @@ const annotations = createAnnotations({
 const capture = createCapture({
   get, submit, ui, persist,
   openReading(url) { importUrl = url; location.hash = 'home/import'; },
+  async uploadScreenshot(blob) {
+    const response = await fetch('/api/attachments', {
+      method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob,
+    }).catch(() => { throw new Error('Could not upload the screenshot. Try sending again.'); });
+    const { attachmentId } = await responseJson(response);
+    if (!attachmentUrl(attachmentId)) throw new Error('Could not upload the screenshot. Try sending again.');
+    return attachmentId;
+  },
   canSubmit: () => Boolean(state && !busy && !ui.pending),
   refresh: refreshScrapbookProgress,
 });
@@ -452,6 +460,18 @@ function messageNode(message, casual = false) {
     if (ref.quote) a.append(node('span', ref.quote, 'source-quote'));
     el.append(a);
   } else if (message.sourceLabel) el.append(node('span', message.sourceLabel, 'message-source'));
+  const screenshot = attachmentUrl(message.attachmentId);
+  if (screenshot && message.role === 'user' && !casual) {
+    const open = link(undefined, screenshot, 'message-attachment');
+    open.target = '_blank';
+    open.rel = 'noopener';
+    open.ariaLabel = 'Open screenshot in a new tab';
+    const image = node('img');
+    image.src = screenshot;
+    image.alt = 'Screenshot';
+    open.append(image);
+    el.append(open);
+  }
   if (message.text) {
     const words = node('span', message.text, 'message-text');
     if (casual) {
@@ -1655,7 +1675,7 @@ async function runAction(action) {
     if (action.type === 'capture') {
       const result = state.captureResult;
       const atCapture = page === 'home' && location.hash === startingHash && !importDialog.open
-        && !get('word-text').value.trim() && !get('word-context').value.trim();
+        && !get('word-text').value.trim() && !get('word-context').value.trim() && !capture.hasAttachment();
       if (result.kind === 'reading') {
         if (atCapture) {
           importUrl = result.url;

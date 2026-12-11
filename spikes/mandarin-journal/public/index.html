@@ -66,12 +66,19 @@
                 <h2 id="word-heading" tabindex="-1">Jot something down</h2>
                 <p id="word-refresh-error" class="sub" hidden></p>
                 <form id="word-form">
+                  <div id="capture-preview" class="capture-preview" hidden>
+                    <img id="capture-image" alt="Attached screenshot">
+                    <button type="button" id="capture-remove">Remove screenshot</button>
+                  </div>
                   <textarea id="word-text" aria-label="A word, a link, or a sentence" maxlength="2048"
                     rows="1" required placeholder="A word, a link, a sentence…"></textarea>
                   <textarea id="word-context" aria-labelledby="word-heading" aria-describedby="word-back"
                     maxlength="2000" rows="1" placeholder="Optional" hidden></textarea>
+                  <p id="capture-image-status" class="capture-image-status" role="status"></p>
+                  <input type="file" id="capture-file" accept="image/*" hidden>
                   <div class="capture-actions">
                     <button type="button" id="word-back" hidden></button>
+                    <button type="button" id="capture-attach">Attach screenshot</button>
                     <button type="submit" id="word-next" class="capture-action" hidden>Continue <span aria-hidden="true">↵</span></button>
                     <button type="submit" id="capture-submit" class="capture-action" data-mutation><span id="capture-submit-label">Send</span> <span aria-hidden="true">↵</span></button>
                   </div>
