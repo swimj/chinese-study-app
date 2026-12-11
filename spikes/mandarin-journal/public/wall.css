@@ -260,6 +260,7 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) .mast
   .book-page, .shoebox { margin-left: 4%; }
   .wall-sticker { display: none; }
   .wall .capture { margin: 0; }
+  .capture-preview:not([hidden]) ~ .capture-actions .capture-action { margin-left: 0; }
 }
 @media (max-width: 760px) {
   .with-tutor .wall { margin-right: auto; padding-bottom: 72dvh; }

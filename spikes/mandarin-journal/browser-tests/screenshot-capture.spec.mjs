@@ -33,7 +33,7 @@ function captureRequest(request) {
     && request.postDataJSON().type === 'capture';
 }
 
-test('keyboard attachment sends a normalized JPEG and reopens the tutor screenshot after reload', async ({ page }, info) => {
+test('keyboard attachment sends a normalized JPEG and reopens the tutor screenshot after reload', async ({ page, request }, info) => {
   await page.setViewportSize({ width: 375, height: 760 });
   await page.goto('/');
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });
@@ -57,11 +57,13 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
   await note.press('Enter');
   const upload = await uploaded;
   expect(upload.headers()['content-type']).toBe('image/jpeg');
-  const bytes = upload.postDataBuffer();
-  expect(bytes.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
-  expect(bytes.length).toBeLessThan(1024 * 1024);
   const action = (await captured).postDataJSON();
   expect(action).toEqual({ id: expect.any(String), type: 'capture', text: '', attachmentId: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  const stored = await request.get('/api/attachments/' + action.attachmentId);
+  expect(stored.ok()).toBe(true);
+  const bytes = await stored.body();
+  expect(bytes.subarray(0, 3)).toEqual(Buffer.from([0xff, 0xd8, 0xff]));
+  expect(bytes.length).toBeLessThan(1024 * 1024);
 
   const thumbnail = page.getByRole('link', { name: 'Open screenshot in a new tab' }).last();
   await expect(thumbnail).toBeVisible();
