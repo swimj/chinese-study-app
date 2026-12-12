@@ -68,7 +68,7 @@ test('the saved note updates in place through retry and links its destinations a
       if (action.type === 'retryExternalTriage') note.triage = { status: 'pending' };
       if (action.type === 'retryWord') state.wordIntakes.find(item => item.id === action.intakeId).status = 'pending';
     }
-    return { ok: true, json: async () => structuredClone(state) };
+    return Response.json(state);
   };
   const savedGlobals = Object.fromEntries(Object.keys(globals).map(key => [key, Object.getOwnPropertyDescriptor(globalThis, key)]));
   for (const [key, value] of Object.entries(globals)) Object.defineProperty(globalThis, key, { configurable: true, writable: true, value });

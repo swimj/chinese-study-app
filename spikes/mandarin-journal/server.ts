@@ -60,6 +60,8 @@ const files = new Map([
   ['/composers.js', ['composers.js', 'text/javascript']],
   ['/practice-form-actions.js', ['practice-form-actions.js', 'text/javascript']],
   ['/turn-progress.js', ['turn-progress.js', 'text/javascript']],
+  ['/chat-rail.js', ['chat-rail.js', 'text/javascript']],
+  ['/chat-rail.css', ['chat-rail.css', 'text/css']],
   ['/chat-stream.js', ['chat-stream.js', 'text/javascript']],
   ['/capture.js', ['capture.js', 'text/javascript']],
   ['/teaching.js', ['teaching.js', 'text/javascript']],

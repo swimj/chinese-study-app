@@ -1,5 +1,6 @@
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
+import { createChatRail } from './chat-rail.js';
 import { readChatStream } from './chat-stream.js';
 import { createTurnProgress, practiceWait } from './turn-progress.js';
 import { appendPracticeFormActions } from './practice-form-actions.js';
@@ -91,6 +92,7 @@ let fullPracticeRevision;
 let refreshAfterPractice = false;
 let historyBootstrap = false;
 function setFullState(updated, fromHistory = false) {
+  if (state && updated.revision < state.revision) return;
   state = updated;
   fullPracticeRevision = updated.practiceRevision;
   refreshAfterPractice = false;
@@ -120,12 +122,15 @@ tutorDraft.oninput = () => {
   persist();
   renderTutorContext();
 };
-chatDraft.oninput = () => {
-  if (!state) return;
+function writeChatDraft(id, value) {
   ui.chatDrafts ??= {};
-  ui.chatDrafts[state.activeThreadId] = chatDraft.value;
+  if (value) ui.chatDrafts[id] = value;
+  else delete ui.chatDrafts[id];
+  if (id === state?.activeThreadId) setComposerValue(chatDraft, value);
+  rail.setDraft(id, value);
   persist();
-};
+}
+chatDraft.oninput = () => { if (state) writeChatDraft(state.activeThreadId, chatDraft.value); };
 
 async function readerRequest(path, body) {
   return responseJson(await fetch(path, {
@@ -197,7 +202,6 @@ const reader = createReading({
     const response = await fetch('/api/reading/' + encodeURIComponent(id), { signal });
     return (await responseJson(response)).paragraphs;
   },
-  setRoomActions: (...actions) => get('room-actions').replaceChildren(...actions),
   openImported: id => { location.hash = href('read', page === 'library' ? 'library' : 'source', id); },
 });
 let importUrl = '';
@@ -221,18 +225,19 @@ const scrapbook = createScrapbook({
   },
 });
 get('jump-to-tools').onclick = () => {
-  document.querySelector('.room-toolbar button:not(:disabled)').focus({ preventScroll: true });
+  (document.querySelector('#room-actions button:not(:disabled)') || get('new-quick-chat')).focus({ preventScroll: true });
 };
 const tutorToggle = get('tutor-toggle');
 function labelTutorToggle() {
   const open = tutorToggle.getAttribute('aria-expanded') === 'true';
-  get('tutor-toggle-label').textContent = open ? 'Close tutor' : 'Tutor';
+  get('tutor-toggle-label').textContent = 'Tutor';
   const label = open ? 'Close tutor'
     : tutorToggle.classList.contains('needs-reply') ? 'Tutor has a question' : 'Open tutor';
   labelled(tutorToggle, label);
 }
 const pointButton = get('tutor-point');
 function setPointing(on) {
+  rail.roomAccess(on);
   pointButton.setAttribute('aria-pressed', String(on));
   pointButton.textContent = on ? 'Pick a piece on the table' : 'Point to something';
 }
@@ -334,6 +339,17 @@ get('wall-date').textContent = new Intl.DateTimeFormat(undefined, {
   weekday: 'long', month: 'short', day: 'numeric',
 }).format(new Date());
 
+const rail = createChatRail({
+  get, node, ui, persist, setTutor, sendAction, writeDraft: writeChatDraft,
+  readThread: id => fetch('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' }).then(responseJson),
+  acceptState(updated) {
+    if (updated.revision < state.revision) return;
+    ++requestRevision;
+    setFullState(updated);
+    renderState();
+  },
+});
+
 function setTutor(open, focus = false, remember = true, opener = document.activeElement) {
   if (remember) { ui.tutorOpen = open; persist(); }
   if (!open && typeof scrapbook !== 'undefined') { scrapbook.stopPicking(); scrapbook.clearAsked(); }
@@ -343,6 +359,7 @@ function setTutor(open, focus = false, remember = true, opener = document.active
   get('layout').classList.toggle('with-tutor', open);
   tutorToggle.setAttribute('aria-expanded', String(open));
   labelTutorToggle();
+  rail.tutorChanged(open);
   if (state) watchScrapbookProgress();
   body.inert = !open;
   body.setAttribute('aria-hidden', String(!open));
@@ -358,6 +375,10 @@ function setTutor(open, focus = false, remember = true, opener = document.active
   }
 }
 tutorToggle.onclick = event => setTutor(get('tutor-body').inert, true, true, event.currentTarget);
+get('tutor-back').onclick = () => setTutor(false, true);
+get('tutor').addEventListener('click', e => {
+  if (e.target.closest('a[href^="#"]') && window.matchMedia('(max-width: 760px)').matches) setTutor(false);
+});
 get('tutor').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); setTutor(false, true); }
 });
@@ -534,18 +555,18 @@ function followConversation(kind) {
   if (kind === 'chat') get('chat-form').scrollIntoView({ block: 'nearest' });
   else get('tutor-messages').scrollTop = get('tutor-messages').scrollHeight;
 }
-function appendChatText(text) {
+function appendConversationText(kind, text) {
   if (!text) return;
-  const follow = followsConversation('chat');
-  const bubble = get('chat-turn').querySelector('[data-preview]');
+  const follow = followsConversation(kind);
+  const bubble = get(kind + '-turn').querySelector('[data-preview]');
   if (!bubble) return;
   if (bubble.classList.contains('turn-status')) {
     bubble.classList.remove('turn-status');
     bubble.replaceChildren();
-    bubble.lang = 'zh';
+    if (kind === 'chat') bubble.lang = 'zh';
   }
   bubble.append(document.createTextNode(text));
-  if (follow) followConversation('chat');
+  if (follow) followConversation(kind);
 }
 function renderTutor() {
   const scroll = get('tutor-messages');
@@ -1266,6 +1287,7 @@ function renderPictures() {
   for (const option of document.querySelectorAll('input[name="pictures"]')) option.checked = option.value === (state.settings?.pictures || 'normal');
 }
 function renderState() {
+  rail.render(state);
   get('demo-footer').hidden = state.mode !== 'demo';
   renderPictures();
   renderTutor();
@@ -1590,18 +1612,18 @@ function displayPendingError() {
   const message = inline ? '' : pendingError;
   if (get('error-message').textContent !== message) showError(message);
 }
-async function sendAction(action) {
+async function sendAction(action, append = text => appendConversationText(action.type, text)) {
   actionRequests++;
   cancelPracticePoll();
   try {
-    const chat = action.type === 'chat';
+    const chat = action.type === 'chat' || action.type === 'tutor';
     const response = await fetch('/api/action', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}) },
       body: JSON.stringify(action),
     });
     if (chat && response.ok && response.headers.get('content-type')?.startsWith('application/x-ndjson'))
-      return await readChatStream(response, appendChatText);
+      return await readChatStream(response, append);
     return await responseJson(response);
   } finally {
     actionRequests--;
@@ -1617,8 +1639,7 @@ async function runAction(action) {
   const currentImport = () => tracksImport && tracksImport() && location.hash === startingHash;
   const isRetry = ui.pending?.id === action.id;
   if (!isRetry && action.type === 'chat' && chatDraft.value.trim() === action.message) {
-    setComposerValue(chatDraft, '');
-    if (ui.chatDrafts) delete ui.chatDrafts[action.threadId || state.activeThreadId];
+    writeChatDraft(action.threadId || state.activeThreadId, '');
   }
   if (!isRetry && action.type === 'tutor') {
     if (tutorDraft.value.trim() === action.message) {
@@ -1631,7 +1652,7 @@ async function runAction(action) {
   if (action.type === 'tutor') renderTutorContext();
   pendingError = '';
   // A retry may follow a partially streamed answer.
-  if (isRetry && action.type === 'chat') delete get('chat-turn').dataset.action;
+  if (isRetry && (action.type === 'chat' || action.type === 'tutor')) delete get(action.type + '-turn').dataset.action;
   persist();
   markBusy(true);
   showError('');
@@ -1644,7 +1665,7 @@ async function runAction(action) {
     const practiceOnly = ['answer', 'reveal', 'next', 'skipForToday'].includes(action.type);
     if (practiceOnly) mergePracticeView(updated);
     else setFullState(updated);
-    if (action.type === 'capture' && state.captureResult?.id !== action.id) {
+    if (action.type === 'capture' && updated.captureResult?.id !== action.id) {
       throw new Error('The journal did not return a result for this input.');
     }
     if (action.type === 'tutor' && action.wordReplyTo && ui.wordReplies) delete ui.wordReplies[action.wordReplyTo.intakeId];
@@ -1673,7 +1694,7 @@ async function runAction(action) {
       reader.bookmarkSaved();
     }
     if (action.type === 'capture') {
-      const result = state.captureResult;
+      const result = updated.captureResult;
       const atCapture = page === 'home' && location.hash === startingHash && !importDialog.open
         && !get('word-text').value.trim() && !get('word-context').value.trim() && !capture.hasAttachment();
       if (result.kind === 'reading') {

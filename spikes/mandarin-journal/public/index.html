@@ -12,6 +12,7 @@
     <link rel="stylesheet" href="/study.css" />
     <link rel="stylesheet" href="/journal.css" />
     <link rel="stylesheet" href="/home.css" />
+    <link rel="stylesheet" href="/chat-rail.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -198,13 +199,11 @@
             </details>
           </section>
         </main>
-        <aside id="tutor" aria-label="Journal tools">
-          <div class="room-toolbar" role="group" aria-label="Room actions">
-            <div id="room-actions"></div>
-            <button id="tutor-toggle" type="button" aria-controls="tutor-body" aria-expanded="false" aria-label="Open tutor" title="Open tutor">
-              <span class="tutor-seal" lang="zh" aria-hidden="true">师</span><span id="tutor-toggle-label">Tutor</span>
-            </button>
-          </div>
+        <aside id="tutor" aria-label="Tutor">
+          <header class="chat-window-head">
+            <h2><span class="tutor-seal" lang="zh" aria-hidden="true">师</span> Tutor</h2>
+            <button id="tutor-back" class="window-close" type="button" aria-label="Minimize tutor"><span class="back-label">← Back</span></button>
+          </header>
           <div class="tutor-fold"><div id="tutor-body" inert aria-hidden="true">
           <div id="tutor-messages" class="thread">
             <div id="tutor-history" class="turn-list" role="log" aria-label="Tutor conversation"></div>
@@ -232,6 +231,13 @@
           </div></div>
         </aside>
       </div>
+      <nav id="chat-rail" aria-label="Chats">
+        <button id="new-quick-chat" class="rail-button" type="button" disabled><span aria-hidden="true">＋</span> New chat</button>
+        <div id="quick-shelf"></div>
+        <button id="tutor-toggle" class="rail-button" type="button" aria-controls="tutor-body" aria-expanded="false" aria-label="Open tutor" title="Open tutor">
+          <span class="tutor-seal" lang="zh" aria-hidden="true">师</span><span id="tutor-toggle-label">Tutor</span>
+        </button>
+      </nav>
       <footer id="demo-footer" hidden>
         <span class="runtime" role="status">Demo tutor</span>
       </footer>
