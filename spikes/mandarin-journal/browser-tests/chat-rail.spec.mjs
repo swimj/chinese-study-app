@@ -160,3 +160,66 @@ test('a streamed tutor reply is readable before the committed turn arrives', asy
   await expect(page.locator('#tutor-history')).toContainText(streamed);
   await expect(page.locator('#tutor-turn')).toBeHidden();
 });
+
+test('a newer turn in the same conversation refreshes its window and preserves both drafts', async ({ page, fixtureURL, request, isMobile }) => {
+  test.skip(isMobile, 'Compare two open windows on a narrow desktop.');
+  await page.setViewportSize({ width: 850, height: 760 });
+  await page.goto(fixtureURL + '/#chat');
+  await page.addStyleTag({ content: ':root { font-size: 125%; }' });
+  const picker = page.locator('#thread-picker');
+  await expect(picker).toBeEnabled();
+  const original = await picker.inputValue();
+
+  const first = await newChat(page);
+  const longOpener = '我想跟朋友一起去公园看看上次在湖边见到的麻雀，但是那天早上下雨了，所以我们现在还没看见它们。';
+  await send(first.draft, longOpener);
+  const log = first.panel.getByRole('log');
+  await expect(log).toContainText('麻雀落在阳台上时');
+  const peer = await newChat(page);
+  const peerDraft = '演唱会在几点开始？';
+  await peer.draft.fill(peerDraft);
+
+  const endpoint = fixtureURL + '/api/threads/' + first.id;
+  const before = await (await request.get(endpoint)).json();
+  const tab = page.locator('[data-quick-tab="' + first.id + '"]');
+  await expect(tab).toHaveAccessibleName(before.title);
+  await expect(first.panel.getByRole('button', { name: 'Minimize ' + before.title })).toBeInViewport();
+  await first.draft.press('Escape');
+  await expect(tab).toBeFocused();
+  await expect(tab).toHaveAttribute('aria-expanded', 'false');
+  const refreshed = page.waitForResponse(res => res.url() === endpoint && res.ok());
+  await tab.press('Enter');
+  await refreshed;
+  await expect(first.draft).toBeFocused();
+  const sendButton = first.panel.getByRole('button', { name: 'Send' });
+  await expect(sendButton).toBeInViewport();
+
+  // Another client advances just this thread after the window has loaded it.
+  const external = '今天在湖边看见两只鸟。';
+  const saved = await request.post(fixtureURL + '/api/action', { data: {
+    id: crypto.randomUUID(), type: 'chat', target: 'thread', threadId: first.id,
+    expectedLastTurnId: before.lastTurnId, source: before.title, message: external,
+  } });
+  expect(saved.status()).toBe(200);
+  const own = '我们明天早上再去看看。';
+  const rejected = page.waitForResponse(res => res.request().method() === 'POST' && res.url().endsWith('/api/action')
+    && res.request().postDataJSON().message === own);
+  await send(first.draft, own);
+  const stream = await (await rejected).text();
+  expect(stream.trim().split('\n').map(line => JSON.parse(line))).toContainEqual(
+    expect.objectContaining({ type: 'error', status: 409 }),
+  );
+  await expect(log).toContainText(external);
+  await expect(log).not.toContainText(own);
+  await expect(first.draft).toHaveValue(own);
+  await expect(first.panel.getByRole('status')).toContainText('new turn');
+  await expect(peer.draft).toHaveValue(peerDraft);
+  await expect(peer.panel.getByRole('log')).not.toContainText(external);
+  await expect(picker).toHaveValue(original);
+
+  await sendButton.click();
+  await expect(log).toContainText(own);
+  const final = await (await request.get(endpoint)).json();
+  expect(final.turns.filter(turn => turn.role === 'user').map(turn => turn.text)).toEqual([longOpener, external, own]);
+  await expect(peer.draft).toHaveValue(peerDraft);
+});
