@@ -205,10 +205,12 @@ test('a newer turn in the same conversation refreshes its window and preserves b
   const rejected = page.waitForResponse(res => res.request().method() === 'POST' && res.url().endsWith('/api/action')
     && res.request().postDataJSON().message === own);
   await send(first.draft, own);
-  const stream = await (await rejected).text();
-  expect(stream.trim().split('\n').map(line => JSON.parse(line))).toContainEqual(
-    expect.objectContaining({ type: 'error', status: 409 }),
-  );
+  const staleSend = (await rejected).request().postDataJSON();
+  expect(staleSend.expectedLastTurnId).toBe(before.lastTurnId);
+  // The browser consumes the error line and closes its stream. Check the same
+  // request over JSON to verify the conflict status and absence of a receipt.
+  const conflict = await request.post(fixtureURL + '/api/action', { data: staleSend });
+  expect(conflict.status()).toBe(409);
   await expect(log).toContainText(external);
   await expect(log).not.toContainText(own);
   await expect(first.draft).toHaveValue(own);
