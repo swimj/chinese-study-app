@@ -117,7 +117,9 @@ export const actionSchema = z.discriminatedUnion('type', [
     wordReplyTo: z.object({ intakeId: id, requestId: id }).optional(),
     captureQuestionId: id.optional(),
   }),
-  z.object({ id, type: z.literal('chat'), message: text, source, threadId: text.optional() }),
+  z.object({ id, type: z.literal('chat'), message: text, source, threadId: text.optional(),
+    expectedLastTurnId: text.nullable().optional(),
+  }).refine(a => a.expectedLastTurnId === undefined || a.threadId !== undefined, 'A targeted turn needs a conversation.'),
   z.object({ id, type: z.literal('reflect'), source, threadId: text.optional() }),
   z.object({
     id,
@@ -130,6 +132,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     type: z.literal('newThread'),
     title: z.string().trim().min(1).max(120),
     source: source.optional(),
+    quick: z.literal(true).optional(),
   }),
   z.object({ id, type: z.literal('selectThread'), threadId: text }),
   z.object({
@@ -210,7 +213,10 @@ type Message = TurnContext['tutorHistory'][number] & {
   captureQuestionId?: string;
   captureResolved?: boolean;
 };
-type Thread = { id: string; title: string; source?: string; turns: (Message & { id: string })[] };
+type Thread = { id: string; title: string; source?: string; quickChatAt?: string; turns: (Message & { id: string })[] };
+function threadSummary(thread: Thread) {
+  return { id: thread.id, title: thread.title, lastTurnId: thread.turns.at(-1)?.id ?? null };
+}
 type Reflection = {
   id: string;
   threadId: string;
@@ -545,7 +551,9 @@ function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode
     wordIntakes: s.wordIntakes,
     tutor: s.tutor,
     activeThreadId: s.activeThreadId,
-    threads: s.threads.map(({ turns, ...thread }) => ({ ...thread, hasTurns: turns.length > 0 })),
+    threads: s.threads.map(({ id, title, source, turns }) => ({ id, title, source, hasTurns: turns.length > 0 })),
+    quickChats: s.threads.filter((t): t is Thread & { quickChatAt: string } => !!t.quickChatAt).reverse()
+      .sort((a, b) => b.quickChatAt.localeCompare(a.quickChatAt)).slice(0, 6).map(threadSummary),
     chat: activeThread(s).turns,
     reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
     activity: s.activity,
@@ -2496,8 +2504,8 @@ async function mutate(
     case 'retryWord':
       return resumeWord(s.wordIntakes, a);
     case 'newThread': {
-      s.threads.push({ id: a.id, title: a.title.trim(), source: a.source, turns: [] });
-      s.activeThreadId = a.id;
+      s.threads.push({ id: a.id, title: a.title.trim(), source: a.source, turns: [], quickChatAt: a.quick ? now : undefined });
+      if (!a.quick) s.activeThreadId = a.id;
       return;
     }
     case 'selectThread':
@@ -2578,21 +2586,32 @@ async function mutate(
       return postAnnotation(s, a, backend, outbox);
     case 'chat':
     case 'reflect': {
-      const thread = activeThread(s);
-      if (a.threadId && a.threadId !== thread.id)
-        throw new JournalConflict('The selected conversation changed.');
-      const source = thread.source || a.source;
+      const targeted = a.type === 'chat' && a.expectedLastTurnId !== undefined;
+      const thread = targeted ? s.threads.find(t => t.id === a.threadId) : activeThread(s);
+      if (!thread) throw new JournalConflict('This conversation is unavailable.');
+      if (!targeted && a.threadId && a.threadId !== thread.id) throw new JournalConflict('The selected conversation changed.');
+      if (targeted && a.expectedLastTurnId !== (thread.turns.at(-1)?.id ?? null))
+        throw new JournalConflict('This conversation has a new turn. Read it before sending.');
+      if (a.type === 'chat' && thread.quickChatAt) {
+        if (!thread.turns.length) {
+          const characters = Array.from(a.message.trim().replace(/\s+/gu, ' '));
+          thread.title = characters.length > 36 ? characters.slice(0, 35).join('') + '…' : characters.join('');
+        }
+        thread.quickChatAt = now;
+      }
+      const messageSource = thread.quickChatAt ? thread.title : a.source;
+      const source = thread.source || messageSource;
       const imported = s.reading.imports.find(entry => entry.id === source);
       const discussion = imported ? readingSource(s.reading, imported.id) : undefined;
       if (a.type === 'reflect') return reflect(s, backend, discussion ?? a.source, outbox);
-      const reply = await backend.friend(context(s, 'ask', a.message, 'chat', discussion ?? source), onChatText);
+      const reply = await backend.friend(context(s, 'ask', a.message, 'chat', discussion ?? source, thread), onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'chat', surface: 'chat', ref: thread.id, text: a.message,
         context: { topic: thread.title, respondingTo: thread.turns.findLast((m) => m.role === 'assistant')?.text },
       });
       thread.turns.push(
-        { id: a.id, role: 'user', text: a.message, source: a.source },
-        { id: randomUUID(), role: 'assistant', text: reply, source: a.source },
+        { id: a.id, role: 'user', text: a.message, source: messageSource },
+        { id: randomUUID(), role: 'assistant', text: reply, source: messageSource },
       );
       return;
     }
@@ -4301,6 +4320,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   if (initialState.practice.pendingRecall || initialState.attempts.some(a => a.pendingFeedback)) feedbackRecovery.wake();
   return {
     get: () => reconciled('journal', fullView),
+    getThread(id: string) {
+      const { s, journalRevision, practiceRevision } = read();
+      const thread = s.threads.find(t => t.id === id);
+      return thread ? { ...threadSummary(thread), turns: thread.turns, revision: journalRevision + practiceRevision } : null;
+    },
     // Opening an attempt from a bookmark needs the journal shell, without reconciling the active deck.
     getForAttempt: () => transaction(db, 'BEGIN', () => {
       const snapshot = read();

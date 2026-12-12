@@ -264,6 +264,15 @@ const server = createServer(async (req, res) => {
       } else await json(200, { paragraphs });
       return;
     }
+    if (req.method === 'GET' && route.startsWith('/api/threads/')) {
+      let id;
+      try { id = decodeURIComponent(route.slice('/api/threads/'.length)); }
+      catch { throw new RequestError(400, 'Invalid conversation link.'); }
+      const thread = journal.getThread(id);
+      if (!thread) throw new RequestError(404, 'This conversation is unavailable.');
+      await json(200, thread);
+      return;
+    }
     if (req.method === 'GET' && (req.url === '/api/state' || req.url === '/api/state?view=attempt')) {
       await json(200, req.url === '/api/state' ? journal.get() : journal.getForAttempt());
       return;
