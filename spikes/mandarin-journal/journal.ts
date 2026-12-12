@@ -136,6 +136,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     quick: z.literal(true).optional(),
   }),
   z.object({ id, type: z.literal('selectThread'), threadId: text }),
+  z.object({ id, type: z.literal('closeQuickChat'), threadId: text }),
   z.object({
     id, type: z.literal('importReading'), url: z.string().trim().min(1).max(4096),
     acceptPreview: id.optional(), pastedText: z.string().optional(),
@@ -214,7 +215,10 @@ type Message = TurnContext['tutorHistory'][number] & {
   captureQuestionId?: string;
   captureResolved?: boolean;
 };
-type Thread = { id: string; title: string; source?: string; quickChatAt?: string; turns: (Message & { id: string })[] };
+type Thread = {
+  id: string; title: string; source?: string; quickChatAt?: string; hiddenFromBar?: true;
+  turns: (Message & { id: string })[];
+};
 function threadSummary(thread: Thread) {
   return { id: thread.id, title: thread.title, lastTurnId: thread.turns.at(-1)?.id ?? null };
 }
@@ -570,8 +574,8 @@ function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode
     tutor: s.tutor,
     activeThreadId: s.activeThreadId,
     threads: s.threads.map(({ id, title, source, turns }) => ({ id, title, source, hasTurns: turns.length > 0 })),
-    quickChats: s.threads.filter((t): t is Thread & { quickChatAt: string } => !!t.quickChatAt).reverse()
-      .sort((a, b) => b.quickChatAt.localeCompare(a.quickChatAt)).slice(0, 6).map(threadSummary),
+    quickChats: s.threads.filter((t): t is Thread & { quickChatAt: string } => !!t.quickChatAt && !t.hiddenFromBar).reverse()
+      .sort((a, b) => b.quickChatAt.localeCompare(a.quickChatAt)).map(threadSummary),
     chat: activeThread(s).turns,
     reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
     activity: s.activity,
@@ -2531,6 +2535,18 @@ async function mutate(
       if (!s.threads.some((t) => t.id === a.threadId)) throw new JournalConflict('Conversation unavailable.');
       s.activeThreadId = a.threadId;
       return;
+    case 'closeQuickChat': {
+      const thread = s.threads.find(t => t.id === a.threadId);
+      if (!thread) return; // Another device already closed this empty chat.
+      if (!thread.quickChatAt) throw new JournalConflict('This conversation does not belong to the chat bar.');
+      if (thread.turns.some(turn => turn.role === 'user')) {
+        thread.hiddenFromBar = true;
+      } else {
+        s.threads = s.threads.filter(t => t.id !== thread.id);
+        if (s.activeThreadId === thread.id) s.activeThreadId = s.threads[0].id;
+      }
+      return;
+    }
     case 'importReading': {
       const url = articleUrl(a.url);
       // A browser capture can be a selection. URL-only imports must still open the full article.

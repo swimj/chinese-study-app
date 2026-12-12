@@ -103,7 +103,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   practice: 'Prepare practice', wrapPractice: 'Wrap up practice', next: 'Next practice card',
   reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help', skipForToday: 'Skip practice expression',
   withdrawAdmission: 'Remove expression from practice', undoAdmissionWithdrawal: 'Undo practice removal',
-  newThread: 'Start conversation', selectThread: 'Open conversation', importReading: 'Import reading',
+  newThread: 'Start conversation', selectThread: 'Open conversation', closeQuickChat: 'Close quick chat', importReading: 'Import reading',
   importPdf: 'Import PDF', captureReading: 'Save passage',
   annotate: 'Annotate reading', annotationPost: 'Post margin note',
   mediaReaction: 'Respond to picture', settings: 'Change settings', addWord: 'Add word',
