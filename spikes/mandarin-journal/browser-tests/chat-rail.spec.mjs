@@ -121,6 +121,145 @@ test('phone tabs open a full screen and return to the room, including picking a 
   await expect(chat.panel).toContainText('麻雀');
 });
 
+test('closing an unsent chat deletes it even when there is a draft', async ({ page, fixtureURL, request }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  const endpoint = fixtureURL + '/api/threads/' + chat.id;
+  await expect.poll(async () => (await request.get(endpoint)).status()).toBe(200);
+  await chat.draft.fill(birds);
+  const title = await chat.panel.getByRole('heading').textContent();
+  await chat.panel.getByRole('button', { name: 'Close ' + title, exact: true }).click();
+  await expect(chat.panel).toBeHidden();
+  await expect.poll(async () => (await request.get(endpoint)).status()).toBe(404);
+
+  await page.reload();
+  const picker = page.getByLabel('Topic', { exact: true });
+  await expect(picker).toBeEnabled();
+  await expect(picker.locator('option[value="' + chat.id + '"]')).toHaveCount(0);
+  await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
+});
+
+test('a closed chat stays in Talk across browsers and stays off the bar after another turn', async ({ page, browser, fixtureURL, request, isMobile }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  await send(chat.draft, birds);
+  await expect(chat.panel.getByRole('log')).toContainText('麻雀');
+  const tab = page.locator('[data-quick-tab="' + chat.id + '"]');
+  await chat.panel.getByRole('button', { name: isMobile ? 'Back' : 'Minimize ' + birds, exact: true }).click();
+  await expect(chat.panel).toBeHidden();
+  await expect(tab).toBeVisible();
+  const row = page.locator('#quick-shelf .quick-tab-row').filter({ has: tab });
+  await row.getByRole('button', { name: 'Close ' + birds, exact: true }).click();
+  await expect(tab).toBeHidden();
+  await expect.poll(async () => {
+    const state = await (await request.get(fixtureURL + '/api/state')).json();
+    return state.quickChats.some(entry => entry.id === chat.id);
+  }).toBe(false);
+
+  await page.reload();
+  const picker = page.getByLabel('Topic', { exact: true });
+  await expect(picker.locator('option[value="' + chat.id + '"]')).toHaveText(birds);
+  await expect(tab).toBeHidden();
+
+  const other = await browser.newPage({ viewport: page.viewportSize() });
+  try {
+    await other.goto(fixtureURL + '/#chat');
+    await other.getByLabel('Topic', { exact: true }).selectOption(chat.id);
+    const log = other.getByRole('log', { name: 'Casual conversation' });
+    await expect(log).toContainText(birds);
+    await expect(log).toContainText('麻雀');
+    const followUp = '小鸟都飞到哪儿去了？';
+    await send(other.locator('#chat-draft'), followUp);
+    await expect(log).toContainText(followUp);
+    await expect(other.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
+
+    await page.reload();
+    await picker.selectOption(chat.id);
+    await expect(page.getByRole('log', { name: 'Casual conversation' })).toContainText(followUp);
+    await expect(tab).toBeHidden();
+  } finally {
+    await other.close();
+  }
+});
+
+test('overflow promotes an older chat and its next send still checks the last turn', async ({ page, fixtureURL, request, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
+  const directCount = isMobile ? 1 : 3;
+  const actionURL = fixtureURL + '/api/action';
+  const older = crypto.randomUUID();
+  const endpoint = fixtureURL + '/api/threads/' + older;
+  const seeded = await request.post(actionURL, { data: { id: older, type: 'newThread', title: 'New chat', quick: true } });
+  expect(seeded.ok()).toBe(true);
+  const started = await request.post(actionURL, { data: {
+    id: crypto.randomUUID(), type: 'chat', target: 'thread', threadId: older, expectedLastTurnId: null,
+    source: 'New chat', message: birds,
+  } });
+  expect(started.ok()).toBe(true);
+  const before = await (await request.get(endpoint)).json();
+
+  const emptyChats = [];
+  for (let index = 0; index <= directCount; index++) {
+    const id = crypto.randomUUID();
+    const title = 'Topic ' + (index + 1);
+    const created = await request.post(actionURL, { data: { id, type: 'newThread', title, quick: true } });
+    expect(created.ok()).toBe(true);
+    emptyChats.push({ id, title });
+  }
+
+  await page.goto(fixtureURL + '/#chat');
+  const directTabs = page.locator('#quick-shelf [data-quick-tab]:visible');
+  await expect(directTabs).toHaveCount(directCount);
+  const toggle = page.locator('#quick-overflow-toggle');
+  const list = page.locator('#quick-overflow-list');
+  const tab = page.locator('#quick-shelf [data-quick-tab="' + older + '"]');
+  await expect(toggle).toContainText('+2');
+  await expect(tab).toBeHidden();
+  await toggle.click();
+  await expect(list).toBeVisible();
+  await toggle.click();
+  await expect(list).toBeHidden();
+  await toggle.click();
+  await list.getByRole('button', { name: birds, exact: true }).click();
+  await expect(list).toBeHidden();
+  const panel = page.locator('[data-quick-window="' + older + '"]');
+  const log = panel.getByRole('log');
+  const draft = panel.getByRole('textbox');
+  await expect(log).toContainText(birds);
+  await expect(log).toContainText('麻雀');
+  const minimize = panel.getByRole('button', { name: isMobile ? 'Back' : 'Minimize ' + birds, exact: true });
+  await minimize.click();
+  await expect(tab).toBeVisible();
+  await expect(directTabs).toHaveCount(directCount);
+  const refreshed = page.waitForResponse(res => res.url() === endpoint && res.ok());
+  await tab.click();
+  await refreshed;
+
+  const external = '今天在湖边看见两只鸟。';
+  const advanced = await request.post(actionURL, { data: {
+    id: crypto.randomUUID(), type: 'chat', target: 'thread', threadId: older, expectedLastTurnId: before.lastTurnId,
+    source: birds, message: external,
+  } });
+  expect(advanced.ok()).toBe(true);
+  const own = '我们明天早上再去看看。';
+  const stale = page.waitForRequest(req => req.url() === actionURL && req.method() === 'POST'
+    && req.postDataJSON().message === own);
+  await send(draft, own);
+  expect((await stale).postDataJSON()).toMatchObject({ threadId: older, expectedLastTurnId: before.lastTurnId });
+  await expect(log).toContainText(external);
+  await expect(log).not.toContainText(own);
+  await expect(draft).toHaveValue(own);
+  await panel.getByRole('button', { name: 'Send', exact: true }).click();
+  await expect(log).toContainText(own);
+
+  await minimize.click();
+  await expect(tab).toBeVisible();
+  await toggle.click();
+  const empty = emptyChats[0];
+  await list.getByRole('button', { name: 'Close ' + empty.title, exact: true }).click();
+  await expect(toggle).toContainText('+1');
+  await expect.poll(async () => (await request.get(fixtureURL + '/api/threads/' + empty.id)).status()).toBe(404);
+});
+
 test('a streamed tutor reply is readable before the committed turn arrives', async ({ page, fixtureURL }) => {
   // The offline tutor is fast. Hold its real final receipt while forwarding
   // the provisional text to the production stream reader.
