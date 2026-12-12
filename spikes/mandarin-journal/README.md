@@ -44,6 +44,8 @@ Choose **New chat** on the bottom bar to ask the conversation partner a question
 
 Use the **×** on a tab or in its window to close the chat. If you have never sent a message, closing removes the empty thread from Talk. Once you have sent a message, closing hides the chat from the bar across your devices. You can pick it up in **Talk**, and its turns stay available for practice.
 
+If another device closes an empty chat while you are writing, **Resume draft** lets you carry your unsent text into a new chat.
+
 The **师 Tutor** tab at the right opens the journal’s ongoing tutor conversation. In Scrapbook, **Point to something** lets you attach a piece to your question. Keyboard users can reach the room controls with **Jump to room tools** at the start of the room or the browser’s access key for **J**.
 
 In Read, **Set bookmark** saves the paragraph at your current scroll position. **Go to bookmark** returns there. The bookmark also advances automatically as you scroll further. To resume at an earlier paragraph, scroll back and choose **Set bookmark**. Reaching the last paragraph marks the reading finished, including when you open a one-paragraph reading. It stays finished when you reread it or move its bookmark.

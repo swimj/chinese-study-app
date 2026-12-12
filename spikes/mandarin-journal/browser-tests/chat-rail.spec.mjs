@@ -121,9 +121,20 @@ test('phone tabs open a full screen and return to the room, including picking a 
   await expect(chat.panel).toContainText('麻雀');
 });
 
-test('closing an unsent chat deletes it even when there is a draft', async ({ page, fixtureURL, request }) => {
+test('closing an unsent chat deletes it even when there is a draft', async ({ page, fixtureURL, request, isMobile }) => {
   await page.goto(fixtureURL + '/#chat');
+  // A minimized chat must keep its place on the bar even if creation needs a retry.
+  const failCreate = async route => {
+    if (route.request().postDataJSON().type === 'newThread') await route.abort();
+    else await route.continue();
+  };
+  await page.route('**/api/action', failCreate);
   const chat = await newChat(page);
+  await expect(chat.panel.getByRole('button', { name: 'Retry' })).toBeVisible();
+  await chat.panel.getByRole('button', { name: isMobile ? 'Back' : 'Minimize Untitled chat' }).click();
+  await page.locator('[data-quick-tab="' + chat.id + '"]').click();
+  await page.unroute('**/api/action', failCreate);
+  await chat.panel.getByRole('button', { name: 'Retry' }).click();
   const endpoint = fixtureURL + '/api/threads/' + chat.id;
   await expect.poll(async () => (await request.get(endpoint)).status()).toBe(200);
   await chat.draft.fill(birds);
@@ -136,6 +147,25 @@ test('closing an unsent chat deletes it even when there is a draft', async ({ pa
   const picker = page.getByLabel('Topic', { exact: true });
   await expect(picker).toBeEnabled();
   await expect(picker.locator('option[value="' + chat.id + '"]')).toHaveCount(0);
+  await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
+  await expect(page.getByRole('button', { name: 'New chat', exact: true })).toBeVisible();
+});
+
+test('an empty chat closed elsewhere leaves a rejected first message available as a draft', async ({ page, fixtureURL, request }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  await expect(chat.panel.getByRole('link', { name: 'Open in Talk' })).toBeVisible();
+  const closed = await request.post(fixtureURL + '/api/action', { data: {
+    type: 'closeQuickChat', id: crypto.randomUUID(), threadId: chat.id,
+  } });
+  expect(closed.ok()).toBe(true);
+  await send(chat.draft, birds);
+  const resume = page.getByRole('button', { name: 'Resume draft' });
+  await expect(resume).toBeVisible();
+  await expect(chat.panel).toBeHidden();
+  await page.reload();
+  await resume.click();
+  await expect(page.locator('[data-quick-window]:visible textarea')).toHaveValue(birds);
   await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
 });
 
@@ -172,26 +202,33 @@ test('a closed chat stays in Talk across browsers and stays off the bar after an
   const chat = await newChat(page);
   await send(chat.draft, birds);
   await expect(chat.panel.getByRole('log')).toContainText('麻雀');
-  const tab = page.locator('[data-quick-tab="' + chat.id + '"]');
-  await chat.panel.getByRole('button', { name: isMobile ? 'Back' : 'Minimize ' + birds, exact: true }).click();
-  await expect(chat.panel).toBeHidden();
-  await expect(tab).toBeVisible();
-  const row = page.locator('#quick-shelf .quick-tab-row').filter({ has: tab });
-  await row.getByRole('button', { name: 'Close ' + birds, exact: true }).click();
-  await expect(tab).toBeHidden();
-  await expect.poll(async () => {
-    const state = await (await request.get(fixtureURL + '/api/state')).json();
-    return state.quickChats.some(entry => entry.id === chat.id);
-  }).toBe(false);
-
-  await page.reload();
-  const picker = page.getByLabel('Topic', { exact: true });
-  await expect(picker.locator('option[value="' + chat.id + '"]')).toHaveText(birds);
-  await expect(tab).toBeHidden();
-
   const other = await browser.newPage({ viewport: page.viewportSize() });
+  const otherTab = other.locator('[data-quick-tab="' + chat.id + '"]');
   try {
     await other.goto(fixtureURL + '/#chat');
+    await otherTab.click();
+    await expect(other.locator('[data-quick-window="' + chat.id + '"]')).toBeVisible();
+
+    const tab = page.locator('[data-quick-tab="' + chat.id + '"]');
+    await chat.panel.getByRole('button', { name: isMobile ? 'Back' : 'Minimize ' + birds, exact: true }).click();
+    await expect(chat.panel).toBeHidden();
+    await expect(tab).toBeVisible();
+    const row = page.locator('#quick-shelf .quick-tab-row').filter({ has: tab });
+    await row.getByRole('button', { name: 'Close ' + birds, exact: true }).click();
+    await expect(tab).toBeHidden();
+    await expect.poll(async () => {
+      const state = await (await request.get(fixtureURL + '/api/state')).json();
+      return state.quickChats.some(entry => entry.id === chat.id);
+    }).toBe(false);
+
+    await page.reload();
+    const picker = page.getByLabel('Topic', { exact: true });
+    await expect(picker.locator('option[value="' + chat.id + '"]')).toHaveText(birds);
+    await expect(tab).toBeHidden();
+
+    // This browser had the window open when the first browser closed it.
+    await other.reload();
+    await expect(otherTab).toBeHidden();
     await other.getByLabel('Topic', { exact: true }).selectOption(chat.id);
     const log = other.getByRole('log', { name: 'Casual conversation' });
     await expect(log).toContainText(birds);

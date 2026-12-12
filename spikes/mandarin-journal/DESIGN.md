@@ -120,6 +120,7 @@ from its window into the room.
 The rightmost tab belongs to the tutor and opens the full right column
 on desktop. [Desktop chat bar](design/chat-rail/desktop.png) ·
 [Phone tabs](design/chat-rail/phone-tabs.png) · [Phone chat](design/chat-rail/phone-chat.png) ·
+[Phone overflow](design/chat-rail/phone-overflow.png) ·
 [Phone tutor](design/chat-rail/phone-tutor.png)
 
 A conversation on its own is not interesting; there are endless chatbots.

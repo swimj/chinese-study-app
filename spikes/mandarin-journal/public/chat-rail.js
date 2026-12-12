@@ -16,7 +16,11 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   const pending = id => queue(id)[0];
   let state;
   let recent = new Map();
+  let threadIndices = new Map();
   let focusedId;
+  const awaitingCreation = id => pending(id)?.type === 'newThread' && !threadIndices.has(id);
+  // Another device may close an empty thread while this device is composing.
+  const orphanedDraft = () => Object.keys(ui.chatDrafts || {}).find(id => !threadIndices.has(id) && !pending(id));
 
   function setDraft(id, value) {
     const slot = slots.get(id);
@@ -48,9 +52,13 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     get('tutor-back').ariaLabel = phone.matches ? 'Back' : 'Minimize tutor';
   }
   function showWindows() {
+    get('new-quick-label').textContent = orphanedDraft() ? 'Resume draft' : 'New chat';
     const open = openIds();
     const ranked = new Set([...open].reverse());
-    if (recent.has(focusedId)) ranked.add(focusedId);
+    if (recent.has(focusedId) || awaitingCreation(focusedId)) ranked.add(focusedId);
+    for (const id of Object.keys(ui.quickPending || {}).reverse()) {
+      if (awaitingCreation(id)) ranked.add(id);
+    }
     for (const id of recent.keys()) ranked.add(id);
     const direct = new Set([...ranked].slice(0, capacity()));
     const count = ranked.size - direct.size;
@@ -213,6 +221,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
         if (follow) scrollToReply(slot);
       });
       if (action.type === 'closeQuickChat') {
+        if (!updated.threads.some(thread => thread.id === slot.id)) writeDraft(slot.id, '');
         clearPending(slot);
         acceptState(updated, slot.id);
         return;
@@ -242,7 +251,9 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     } finally {
       slot.sending = false;
       controls(slot);
-      if (!slot.problem && pending(slot.id)) deliver(slot);
+      const next = pending(slot.id);
+      // A stale send has returned its text to the draft; a queued close can proceed.
+      if (next && (!slot.problem || (next.type === 'closeQuickChat' && next !== action))) deliver(slot);
     }
   }
   function remember(slot, action) {
@@ -366,8 +377,13 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     controls(slot);
   }
   newChat.onclick = () => {
+    const draftId = orphanedDraft();
     const id = crypto.randomUUID();
     const slot = makeSlot(id, 'New chat', state.threads.length);
+    if (draftId) {
+      writeDraft(id, ui.chatDrafts[draftId]);
+      writeDraft(draftId, '');
+    }
     remember(slot, { type: 'newThread', id, quick: true, title: 'New chat' });
     open(slot);
   };
@@ -376,8 +392,9 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     state = updated;
     newChat.disabled = false;
     recent = new Map((state.quickChats || []).map(summary => [summary.id, summary]));
+    threadIndices = new Map(state.threads.map((thread, index) => [thread.id, index]));
     // A saved open window may have been closed from a different device.
-    const open = openIds().filter(id => recent.has(id) || pending(id)?.type === 'newThread');
+    const open = openIds().filter(id => recent.has(id) || awaitingCreation(id));
     if (open.length !== openIds().length) { ui.quickOpen = open; persist(); }
     const wanted = new Set([...recent.keys(), ...Object.keys(ui.quickPending || {})]);
     let restoreFocus = false;
@@ -390,13 +407,11 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
       }
       slot.host.remove();
       slots.delete(id);
-      if (!state.threads.some(thread => thread.id === id)) writeDraft(id, '');
     }
-    const colors = new Map(state.threads.map((thread, index) => [thread.id, index]));
     for (const id of wanted) {
       const summary = recent.get(id);
       const existing = slots.get(id);
-      const slot = existing || makeSlot(id, summary?.title || 'New chat', colors.get(id) ?? 0);
+      const slot = existing || makeSlot(id, summary?.title || 'New chat', threadIndices.get(id) ?? 0);
       if (summary) title(slot, summary.title);
       const changed = summary && summary.lastTurnId !== slot.seenTurnId;
       slot.seenTurnId = summary?.lastTurnId;
