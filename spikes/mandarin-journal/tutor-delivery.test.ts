@@ -13,7 +13,7 @@ import type { TurnContext } from './tutor.ts';
 const action = () => ({ type: 'tutor' as const, id: randomUUID(), surface: 'read', source: 'fixture', message: 'Save this note.' });
 
 for (const restart of [false, true]) {
-  test('a recorded tutor decision retries in the background ' + (restart ? 'across restart' : 'without a browser'), async () => {
+  test('a recorded tutor decision retries in the background ' + (restart ? 'across restart' : 'without a browser'), async t => {
     const folder = mkdtempSync(join(tmpdir(), 'tutor-delivery-'));
     const path = join(folder, 'test.sqlite');
     let asks = 0;
@@ -45,7 +45,19 @@ for (const restart of [false, true]) {
       assert.equal(JSON.parse(String(ledger().pending)).action.title, 'A quiet place');
       await journal.act(request, () => assert.fail('no provisional text on receipt replay'));
       await assert.rejects(journal.act({ ...request, message: 'Different request.' }), /different request/);
-      if (restart) journal.close();
+      if (restart) {
+        journal.close();
+        // The failed delivery scheduled a worker before close. Let it wake before reopening.
+        const prepare = DatabaseSync.prototype.prepare;
+        let closedReads = 0;
+        const probe = t.mock.method(DatabaseSync.prototype, 'prepare', function (this: DatabaseSync, ...args: Parameters<typeof prepare>) {
+          if (!this.isOpen) closedReads++;
+          return prepare.apply(this, args);
+        });
+        await new Promise<void>(resolve => setImmediate(resolve));
+        probe.mock.restore();
+        assert.equal(closedReads, 0);
+      }
       db.exec('DROP TRIGGER block_delivery');
       if (restart) journal = openJournal(path, backend);
       for (let i = 0; i < 200 && !ledger().confirmed_at; i++) await delay(15);
@@ -92,5 +104,38 @@ test('streamed tutor text stays provisional until the validated decision arrives
     assert.deepEqual(journal.get().pending, []);
   } finally {
     journal.close();
+  }
+});
+
+test('a later deletion wins over a delayed tutor save, and a new save restores the same piece', async () => {
+  const folder = mkdtempSync(join(tmpdir(), 'tutor-resave-'));
+  const path = join(folder, 'test.sqlite');
+  const journal = openJournal(path, {
+    mode: 'demo', friend: async ctx => demoFriend(ctx),
+    tutor: async ctx => ctx.trigger === 'ask'
+      ? { reply: 'Saved your note.', action: { kind: 'note', title: 'By the pond', detail: 'Quiet.', exercise: null } }
+      : demoTutor(ctx),
+  });
+  const db = new DatabaseSync(path);
+  try {
+    const first = await journal.act(action());
+    const piece = first.saved[0];
+    db.exec(`CREATE TRIGGER block_delivery BEFORE UPDATE OF confirmed_at ON tutor_action_confirmations
+      BEGIN SELECT RAISE(ABORT, 'fixture write failed'); END`);
+    const delayed = action();
+    await journal.act(delayed);
+    const deletion = { type: 'deletePiece' as const, kind: 'saved' as const, id: randomUUID(), pieceId: piece.id };
+    await journal.act(deletion);
+    db.exec('DROP TRIGGER block_delivery');
+    for (let i = 0; i < 200 && journal.busy(); i++) await delay(15);
+    assert.ok(db.prepare('SELECT confirmed_at FROM tutor_action_confirmations WHERE id=?').get(delayed.id)?.confirmed_at);
+    assert.deepEqual(journal.get().board.deletedPieces, [{ kind: 'saved', pieceId: piece.id, actionId: deletion.id }]);
+    const restored = await journal.act(action());
+    assert.deepEqual(restored.saved, [piece]);
+    assert.deepEqual(restored.board.deletedPieces, []);
+  } finally {
+    journal.close();
+    db.close();
+    rmSync(folder, { recursive: true });
   }
 });

@@ -598,8 +598,8 @@ function deletedPiece(board: Board, kind: PieceKind, id: string) {
   return board.deletedPieces.some(p => p.kind === kind && p.pieceId === id);
 }
 
-// Saving a previously deleted piece is a new choice. Slow word preparation
-// supplies the deletion to compare against the action that requested the save.
+// Saving a previously deleted piece is a new choice. Delayed saves compare
+// the deletion with the original action that requested the save.
 function showSaved(board: Board, ids: string[], canRestore: (actionId: string) => boolean = () => true) {
   board.deletedPieces = board.deletedPieces.filter(p => p.kind !== 'saved' || !ids.includes(p.pieceId) || !canRestore(p.actionId));
 }
@@ -702,20 +702,20 @@ function appendSaved(s: State, item: Item) {
   s.saved.push(item);
   logActivity(s, 'Saved ' + item.kind.toLowerCase() + ' · ' + item.title, item.reference?.label ?? item.source, item.reference);
 }
-function keep(s: State, kind: 'Word' | 'Note', title: string, detail: string, src: string, reference?: Reference) {
-  const previous = s.saved.find(item => item.kind === kind && item.title === title && item.detail === detail && item.source === src);
-  if (previous) return showSaved(s.board, [previous.id]);
-  appendSaved(s, { id: randomUUID(), savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
-}
 /** A stash records a deliberate save on the event that asked the tutor to keep it. */
 async function applyAction(
   s: State, response: { action: TutorAction | null; reply: string }, ctx: TurnContext,
-  outbox: Outbox, eventId: string, reference?: Reference,
+  outbox: Outbox, eventId: string, reference?: Reference, canRestore?: (deletionId: string) => boolean,
 ) {
   const a = response.action;
   if (!a) return;
   if (a.kind === 'stash' || a.kind === 'note') {
-    keep(s, a.kind === 'stash' ? 'Word' : 'Note', a.title, a.detail, ctx.source, reference);
+    const kind = a.kind === 'stash' ? 'Word' : 'Note';
+    const previous = s.saved.find(item => item.kind === kind && item.title === a.title &&
+      item.detail === a.detail && item.source === ctx.source);
+    if (previous) showSaved(s.board, [previous.id], canRestore);
+    else appendSaved(s, { id: randomUUID(), savedAt: new Date().toISOString(), kind,
+      title: a.title, detail: a.detail, source: ctx.source, reference });
     if (a.kind === 'stash') {
       outbox.judgments.push(await outbox.judge(eventId, {
         forms: [{ form: a.title, gloss: a.detail, pinyin: '', example: '' }],
@@ -3445,15 +3445,17 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const body = await judgeAdmission(request, backend);
     return { id: randomUUID(), eventId, at: new Date().toISOString(), source: admissionSource(backend.mode), body };
   }
+  const precedingReceipt = db.prepare('SELECT 1 FROM receipts a, receipts b WHERE a.id=? AND b.id=? AND a.rowid < b.rowid');
+  function receiptPrecedes(earlier: string, later: string) {
+    return !!precedingReceipt.get(earlier, later);
+  }
   // A deliberate save reverses the learner's withdrawal. Word preparation can
   // finish after another action, so compare the learner actions' receipt order.
   function reopenSavedForms(forms: string[], requestId: string, committed: boolean): NewEvent[] {
     const withdrawn = activeWithdrawals(recordEvents(db, 'withdrawals'));
     return forms.flatMap(form => {
       const ref = withdrawn.get(form);
-      if (!ref || (committed && !db.prepare(
-        'SELECT 1 FROM receipts w, receipts s WHERE w.id=? AND s.id=? AND w.rowid < s.rowid',
-      ).get(ref, requestId))) return [];
+      if (!ref || (committed && !receiptPrecedes(ref, requestId))) return [];
       return [{ id: randomUUID(), at: new Date().toISOString(), kind: 'admissionWithdrawalUndone' as const,
         surface: 'intake', ref, text: '', targets: [form], context: { requestId } }];
     });
@@ -3647,9 +3649,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
                     ? intake.firstClarificationId ?? originalSave : originalSave;
                   for (const event of reopenSavedForms(titles, saveId, true)) appendEvent(db, event);
                   // Both actions have committed receipts. A later deletion wins even across a restart.
-                  showSaved(latest.board, items.map(item => item.id), deleted => Boolean(db.prepare(
-                    'SELECT 1 FROM receipts d, receipts s WHERE d.id=? AND s.id=? AND d.rowid < s.rowid',
-                  ).get(deleted, intake.requestId === intake.id ? originalSave : intake.requestId)));
+                  const visibilityRequest = intake.requestId === intake.id ? originalSave : intake.requestId;
+                  showSaved(latest.board, items.map(item => item.id), deleted => receiptPrecedes(deleted, visibilityRequest));
                 }
                 // The practice line names what is admitted now, by this judgment or before.
                 const admittedNow = admittedOf(db);
@@ -4131,14 +4132,14 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       running = true;
       setImmediate(async () => {
         try {
-          do {
+          while (again && !closed) {
             again = false;
             await task();
-          } while (again && !closed);
+          }
         } catch {
           // A storage failure leaves the pending request durable. Retry after a
           // short delay without logging learner input or trapping the request loop.
-          setTimeout(wake, 1000).unref();
+          if (!closed) setTimeout(wake, 1000).unref();
         } finally {
           running = false;
         }
@@ -4248,8 +4249,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     };
     const imported = delivery
       ? await applyAction(s, delivery, context(s, 'ask', delivery.request.message, delivery.request.surface, delivery.source),
-          outbox, a.id, delivery.reference)
+          outbox, a.id, delivery.reference, deleted => receiptPrecedes(deleted, a.id))
       : await mutate(s, a, backend, reviewImport, outbox, onChatText);
+    // A stash admission can finish after shutdown. Leave its delivery for the next open.
+    if (delivery && closed) throw new Error('Journal closed during tutor action delivery.');
     db.exec('BEGIN IMMEDIATE');
     try {
       let practiceSnapshot: StorageSnapshot = snapshot;
