@@ -493,7 +493,7 @@ test('screenshot files are private to a journal, validated, deduplicated and rea
   const { port } = server;
   const upload = '/api/attachments';
   const localHost = '127.0.0.1:' + port;
-  const bytes = readFileSync(join(checkout, 'public/wall/river-postcard.jpg'));
+  const bytes = readFileSync(join(checkout, 'test/river-postcard.jpg'));
   const attachmentId = createHash('sha256').update(bytes).digest('hex');
   const image = upload + '/' + attachmentId;
   const files = join(root, 'live.sqlite.attachments');

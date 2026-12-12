@@ -3,14 +3,15 @@
   <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <meta name="theme-color" content="#f7faf5" />
+    <meta name="theme-color" content="#ffffff" />
     <title>Mandarin journal</title>
     <link rel="stylesheet" href="/style.css" />
     <link rel="stylesheet" href="/reading.css" />
     <link rel="stylesheet" href="/annotations.css" />
     <link rel="stylesheet" href="/scrapbook.css" />
     <link rel="stylesheet" href="/study.css" />
-    <link rel="stylesheet" href="/wall.css" />
+    <link rel="stylesheet" href="/journal.css" />
+    <link rel="stylesheet" href="/home.css" />
     <script type="module" src="/app.js"></script>
   </head>
   <body>
@@ -30,38 +31,42 @@
       <div id="layout" class="layout">
         <button id="jump-to-tools" type="button" accesskey="j">Jump to room tools</button>
         <main id="content">
-          <section data-page="home" class="wall" aria-labelledby="wall-title">
-            <header class="wall-header">
-              <h1 id="wall-title">My wall</h1>
+          <section data-page="home" class="home" aria-labelledby="wall-title">
+            <header class="home-header">
+              <h1 id="wall-title">Mandarin <i>journal</i></h1>
               <time id="wall-date"></time>
             </header>
-            <div class="wall-objects">
-              <a class="pinned ticket" id="wall-practice" href="#practice">
-                <span class="object-label" data-icon="practice"><span aria-hidden="true">Admit one · </span>Practice</span>
+            <div class="home-grid">
+              <a class="home-room home-room--practice home-room-link" id="wall-practice" href="#practice">
+                <span class="home-room-name">Practice</span>
                 <strong class="offer">Open practice</strong>
                 <span class="offer-detail"></span>
               </a>
-              <article class="pinned book-page">
-                <a id="wall-read" href="#read">
-                  <span class="sr">Read</span>
+              <article class="home-room home-room--read">
+                <a id="wall-read" class="home-room-link" href="#read">
+                  <span class="home-room-name">Read</span>
                   <strong class="offer">Open the reader</strong>
                   <span class="offer-detail" lang="zh"></span>
                   <span class="bookmark-note"></span>
                 </a>
-                <a class="wall-secondary library-door" data-icon="read" href="#library">Library <span aria-hidden="true">→</span></a>
+                <a class="home-room-action" href="#library">Library <span aria-hidden="true">→</span></a>
               </article>
-              <article class="pinned postcard">
-                <a id="wall-talk" href="#chat"><span class="object-label" data-icon="talk">Talk</span>
-                  <strong class="offer">Open Talk</strong></a>
-                <p id="wall-talk-line" class="postscript" hidden></p>
-                <button id="wall-just-talk" class="wall-secondary" type="button" data-mutation>…or just talk</button>
+              <article class="home-room home-room--talk">
+                <a id="wall-talk" class="home-room-link" href="#chat">
+                  <span class="home-room-name">Talk</span>
+                  <strong class="offer">Open Talk</strong>
+                </a>
+                <p id="wall-talk-line" class="home-conversation-preview" hidden></p>
+                <button id="wall-just-talk" class="home-room-action" type="button" data-mutation>…or just talk</button>
               </article>
-              <article class="pinned shoebox">
-                <a href="#scrapbook" class="box-label"><span class="sr">Scrapbook</span>
-                  <strong class="offer" data-icon="scrapbook">the shoebox</strong></a>
-                <a class="wall-secondary" id="wall-piece" hidden></a>
+              <article class="home-room home-room--scrapbook">
+                <a class="home-room-link" href="#scrapbook">
+                  <span class="home-room-name">Scrapbook</span>
+                  <span class="offer">Somehow, it all fits in here.</span>
+                </a>
+                <a class="home-room-action" id="wall-piece" hidden></a>
               </article>
-              <span class="wall-sticker" aria-hidden="true" lang="zh">加油</span>
+              <span class="home-stamp" aria-hidden="true" lang="zh">加油</span>
               <section class="capture" aria-labelledby="word-heading">
                 <h2 id="word-heading" tabindex="-1">Jot something down</h2>
                 <p id="word-refresh-error" class="sub" hidden></p>
@@ -79,7 +84,7 @@
                   <input type="file" id="capture-file" accept="image/*" hidden>
                   <div class="capture-actions">
                     <button type="button" id="word-back" hidden></button>
-                    <button type="button" id="capture-attach">Attach screenshot</button>
+                    <button type="button" id="capture-attach" data-icon="image" aria-label="Attach screenshot" title="Attach screenshot"></button>
                     <button type="submit" id="word-next" class="capture-action" hidden>Continue <span aria-hidden="true">↵</span></button>
                     <button type="submit" id="capture-submit" class="capture-action" data-mutation><span id="capture-submit-label">Send</span> <span aria-hidden="true">↵</span></button>
                   </div>

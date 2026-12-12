@@ -117,7 +117,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     input.readOnly = context.readOnly = uploading;
     input.ariaLabel = attached ? 'Note or question about the screenshot' : 'A word, a link, or a sentence';
     input.placeholder = attached ? 'Note or question (optional)' : 'A word, a link, a sentence…';
-    attach.textContent = attached ? 'Replace screenshot' : 'Attach screenshot';
+    attach.ariaLabel = attach.title = attached ? 'Replace screenshot' : 'Attach screenshot';
     attach.ariaDisabled = remove.ariaDisabled = send.ariaDisabled = String(imageBusy);
     fileInput.disabled = imageBusy;
     preview.hidden = !attached;

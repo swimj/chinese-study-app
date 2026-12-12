@@ -52,15 +52,14 @@ what's inside them changes.
 | **Talk** | The root chat and projects | Pick up a project, or just talk |
 | **Scrapbook** | Everything the learner has kept, as a room | What was added recently |
 
-The **capture composer** is a level note card with a padded heading and room
-to write. A pasted, dropped or selected screenshot appears as a removable
-thumbnail. Send accepts the image on its own or with a note in the same field.
+The **capture composer** spans the grid below the four landmarks. Its image
+button opens the device picker to attach or replace a screenshot. A pasted,
+dropped or selected screenshot appears as a removable thumbnail. Send accepts
+the image on its own or with a note in the same field.
 For text alone, Enter on text containing Han characters opens one optional context
 line locally. Enter sends both together, or just the original text when the
 line is blank. Esc returns to the first step and keeps the note. A standalone
 web link starts reading import directly. Other text goes straight to the tutor.
-[Composer on the wall](design/capture-composer.png) ·
-[Optional context step](design/capture-composer-context.png)
 
 Rules for the landing page:
 - **Nothing goes on Home that doesn't lead somewhere.** The one exception is
@@ -72,27 +71,23 @@ Rules for the landing page:
   If crowding becomes a problem, the time dimension can help: rotating what
   is shown rather than showing everything at once.
 
-**The look: the wall** (chosen Nov 25). Home's surface is a board of
-physical things pinned up slightly crooked: a ticket for Practice, a
-dog-eared page for Read, a postcard for a project, a shoebox for the
-Scrapbook, and a notepad slip for capture. The town remains the metaphor for
-stepping inward from the board into rooms.
+**Home and the rooms.** Home pairs each room’s coloured heading with its
+current offer. The four entrances sit in two columns and stack when space is
+tight. The small 加油 mark is Home’s one decoration. A white page, serif text,
+blue links, thin form borders and solid primary buttons give the rooms a
+shared appearance. The reader keeps these controls at the edges of the passage.
+[Desktop Home](design/grid-home/home-desktop.png) · [Phone Home](design/grid-home/home-phone.png)
 
-![Desktop V1 sketch: the wall](design/urban-plan-wall.png)
-
-The alternatives that were sketched are
+Earlier Home sketches include [the wall](design/urban-plan-wall.png),
 [the desk](design/urban-plan-desk.png), [the town](design/urban-plan-town.png)
-and [one invitation](design/urban-plan-invitation.png). The originals, with
-notes and interaction ideas, are on Justin's private design canvas
-(page "Urban plans"). The images here are the copy agents can rely on.
+and [one invitation](design/urban-plan-invitation.png).
 
 ### Rooms
 
 The learner steps from Home into a room. Rooms can be shaped very
-differently, but they are built from the same materials: the same paper, the
-same tutor, the same way back, and no form chrome.
+differently. Each gives the learner a way back and access to the same tutor.
 
-- **The Library** behind Read has a browse view of the learner’s readings and a reader for one piece. The wall keeps one offer and a door to browse. The [reading index](design/library/browse.png) also offers import.
+- **The Library** behind Read has a browse view of the learner’s readings and a reader for one piece. Home keeps one offer and a door to browse. The [reading index](design/library/browse.png) also offers import.
 - **Practice** shows one card at a time. A quiet progress mark with an
   accessible name shows how much of the [daily target](MODEL.md#daily-practice)
   the learner has reached. It reflects progress across short visits,
@@ -366,3 +361,4 @@ These describe the prototype now, not lasting rules.
 | 2026-11-25 | The wall is Home's surface; the town is the metaphor for drilling into rooms. a small personalization gesture (such as re-pinning) is welcome but not essential | Justin, canvas review |
 | 2026-11-26 | Read carries one offer and a Library door. The Library holds the reading index and reader. | Justin, Library packet |
 | 2026-12-09 | Guide repeated practice with quiet, accessible cues. Reserve helper text for unfamiliar decisions. | Justin, practice feedback |
+| 2026-12-12 | Adopt the plain serif look across the journal and the coloured landmark grid on Home. | Justin, desktop and phone preview review |

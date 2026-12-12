@@ -1,0 +1,299 @@
+/* Shared learner-room appearance. The operator page uses its own stylesheet. */
+html:root {
+  --bg: white;
+  --paper: white;
+  --panel: white;
+  --table: white;
+  --card: white;
+  --ink: #171411;
+  --line: #181818;
+  --quiet: #534f4b;
+  --clay: #a52b22;
+  --solid: #142cdb;
+  --tint: #f0f2ff;
+  --on: white;
+  --serif: "Times New Roman", Times, var(--han), serif;
+  font-family: var(--serif);
+
+  & a { color: var(--solid); text-decoration: underline; text-underline-offset: .14em; }
+  & :where(input:not([type="radio"], [type="checkbox"]), select, textarea) {
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: white;
+    color: var(--ink);
+    font: inherit;
+  }
+  & :focus-visible { outline: 2px solid var(--solid); outline-offset: 3px; }
+  & body:is([data-view="library"], [data-view="chat"], [data-view="practice"]),
+  & body[data-view="read"] :is(.page.article, .layout:not(.with-tutor)),
+  & .scrapbook {
+    background: var(--paper);
+  }
+  & :is(.room-home, .reader-home, [data-page="saved"] .back) {
+    color: var(--solid);
+    font-size: 1rem;
+  }
+  & .study-page > .room-home { padding-inline: 0; }
+  & :is(.study-page, [data-page="saved"]) h1,
+  & .study-page.library .library-index h1 {
+    font: bold clamp(2rem, 4vw, 2.75rem)/1.15 var(--serif);
+    letter-spacing: normal;
+  }
+  & :is(.practice-paper, .conversation-sheet, .library-index) {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+  }
+  & :is(.practice-paper, .conversation-sheet) {
+    --sheet-padding: clamp(.85rem, 3vw, 1.5rem);
+  }
+  & :is(.study-page, .home-import-panel) .primary {
+    border: 1px solid transparent;
+    border-radius: 0;
+    background: var(--room-action, var(--solid));
+    color: #fff;
+    min-height: 2.75rem;
+    font: bold .9rem/1.25 var(--serif);
+    text-transform: uppercase;
+    letter-spacing: .035em;
+    text-decoration: none;
+    white-space: normal;
+    overflow-wrap: anywhere;
+  }
+  & :is(.study-page, .home-import-panel) .primary:hover:enabled,
+  & .study-page a.primary:hover { text-decoration: underline; }
+
+  /* Practice */
+  & [data-page="practice"] { --room-action: #bc2b1d; }
+  & #practice-body:has(.exercise, .teaching) { box-shadow: none; }
+  & .practice-paper .prompt { font-weight: normal; }
+  & .practice-paper .options {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: .1rem .65rem;
+  }
+  & .practice-paper .options button {
+    display: inline-block;
+    border: 0;
+    border-radius: 0;
+    padding: .35rem .12rem;
+    background: transparent;
+    color: var(--solid);
+    text-decoration: underline;
+    text-underline-offset: .14em;
+    font-size: 1.1rem;
+  }
+  & .practice-paper .options button:not([hidden]) + button::before {
+    content: "/" / "";
+    display: inline-block;
+    margin-inline-end: .65rem;
+    color: var(--quiet);
+  }
+  & .practice-paper .options button:is(:hover, :focus-visible):enabled {
+    background: var(--tint);
+    text-decoration: underline;
+  }
+  & :is(.practice-paper .beat-note, .practice-refresher) {
+    border-inline-start: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--paper);
+  }
+  & .practice-paper .practice-removal-choices summary,
+  & .practice-paper :is(.practice-skip-actions button, .feedback-actions button.quiet, .pinyin-toggle) {
+    color: var(--solid);
+  }
+  & .read-check .prompt mark,
+  & .scrap mark { background: #fff2a7; border-radius: 0; }
+  & .session-progress progress,
+  & .session-progress progress::-webkit-progress-bar { border-radius: 0; }
+  & .session-progress progress::-webkit-progress-value { border-radius: 0; }
+  & .session-progress progress::-moz-progress-bar { border-radius: 0; }
+
+  /* Reader and Library */
+  & .reader-return { border-radius: 0; }
+  & .reader-sheet h1 { letter-spacing: normal; }
+  & .reader-progress { background: #dedede; }
+  & .reader-progress::-webkit-progress-bar { background: #dedede; }
+  & .bookmark-status:not(:empty) { border-radius: 0; }
+  & .library-index { --margin: clamp(.9rem, 3vw, 1.5rem); padding-block: 1.15rem 0; }
+  & .library-index header { border-bottom: 1px solid var(--line); }
+  & .library-index li + li { border-top: 1px solid #b6b6b6; }
+  & .library-index li a {
+    padding-block: .7rem;
+    border-bottom: 0;
+    color: var(--solid);
+    text-decoration: none;
+  }
+  & .library-index li a:hover { background: var(--tint); }
+  & .library-name { font-size: 1.2rem; text-decoration: underline; text-underline-offset: .14em; }
+  & .library-name:lang(zh) { font-family: var(--han); }
+  & .library-place { font-size: .9rem; }
+  & #library-empty { font: inherit; margin-block: 1rem; }
+  & .home-import-panel {
+    inset-block: var(--visible-top, 0px) var(--covered-bottom, 0px);
+    max-height: calc(var(--visible-height, 100dvh) - 1rem);
+  }
+  & .home-import-head h2 { font-weight: bold; }
+  & .reader-import .secondary, & .reader-sheet .secondary {
+    border: 0;
+    color: var(--solid);
+    padding-inline: 0;
+    text-decoration: underline;
+  }
+  & .reader-import :is(input[type="url"], textarea) { min-height: 2.75rem; }
+
+  /* Passage lookup and margin notes */
+  & :is(.an-quote-action, .an-panel, .an-shortcut:focus-visible) {
+    font: 1rem/1.4 var(--serif);
+  }
+  & :is(.an-marker, .an-close, .an-close-lookup, .an-confirmation) { border-radius: 0; }
+  & .an-glyph { transform: none; }
+  & .an-marker[aria-expanded="true"] { outline: 1px solid var(--line); }
+  & .an-input {
+    border: 1px solid var(--line);
+    background: var(--paper);
+    font-size: 1rem;
+    padding: .4rem .5rem;
+  }
+  & .an-quick-actions button,
+  & .an-lookup-action,
+  & .an-whole,
+  & .an-actions button { text-decoration: underline; color: var(--solid); }
+  & .an-actions button { border-radius: 0; }
+  & .an-form:not(.an-asking) .an-save,
+  & .an-form.an-asking .an-ask {
+    color: #fff;
+    background: var(--solid);
+    font: bold .85rem/1.3 var(--serif);
+    text-transform: uppercase;
+    text-decoration: none;
+  }
+  & .message.out ::highlight(journal-note) { text-decoration: underline dotted var(--clay); }
+  & .message.out ::highlight(journal-open-note) { background: #fff2a7; color: var(--ink); }
+
+  /* Talk */
+  & [data-page="chat"] { --room-action: #08603b; }
+  & .conversation-sheet :is(.thread-form, .reflection-summary) {
+    background: var(--paper);
+    border-radius: 0;
+  }
+  & .conversation-sheet .thread-form { border: 1px solid var(--line); }
+  & .conversation-sheet .thread-tools button,
+  & #cancel-thread,
+  & #reflect { color: var(--solid); text-decoration: underline; }
+  & :is(.conversation-sheet, #tutor) .message {
+    background: var(--paper);
+    border: 1px solid var(--line);
+    border-radius: 0;
+    color: var(--ink);
+  }
+  & :is(.conversation-sheet, #tutor) .message.out {
+    background: #f5f5f5;
+    border: 1px solid var(--line);
+    color: var(--ink);
+  }
+  & #tutor .message.observation { border-width: 0 0 0 2px; border-color: var(--clay); }
+  & .conversation-sheet .reflection-summary { border-inline-start: 1px solid var(--line); }
+  & .conversation-sheet .reflection-summary summary { color: var(--solid); }
+
+  /* Scrapbook board and List */
+  & .scrap,
+  & a.scrap:is(:hover, :focus-visible) {
+    border: 1px solid var(--line);
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--paper);
+  }
+  & a.scrap, & .cluster-title[href] { color: var(--solid); text-decoration: underline; }
+  & a.scrap .pinyin, & a.scrap .gloss { color: var(--ink); }
+  & .clip-figure img { background: var(--paper); border-radius: 0; }
+  & :is(.credit, .clip-work) a { color: var(--solid); }
+  & .cluster-head h2 { letter-spacing: normal; }
+  & .progress { background: #dedede; border-radius: 0; }
+  & :is(.tutor-note, .yours-note:lang(zh)) { color: var(--quiet); }
+  & :is(.seal-mini, .clip-action, .picture-cue, .board-more, .dock .room-home) {
+    border-radius: 0;
+    box-shadow: none;
+  }
+  & .dock .room-home { border: 1px solid var(--line); }
+  & .dock-menu .seal {
+    background: var(--ink);
+    color: #fff;
+    border-radius: 0;
+    box-shadow: none;
+  }
+  & .dock-panel {
+    max-width: calc(100vw - 2rem);
+    max-height: calc(var(--visible-height, 100dvh) - 5rem);
+    overflow: auto;
+    overflow-wrap: anywhere;
+  }
+  & .dock-panel :is(a, button) {
+    color: var(--solid);
+    border-radius: 0;
+    text-decoration: underline;
+  }
+  & .dock-panel :is(button, .pictures-setting) { border-top-color: var(--line); }
+  & .pictures-setting label { border-radius: 0; }
+  & .pictures-setting label:has(:checked) { background: var(--tint); font-weight: bold; }
+  & [data-page="saved"] { width: min(100%, 44rem); }
+  & .scrap-list .pieces { overflow: visible; margin-inline: 0; padding-inline: 0; }
+  & .board-archive li { flex-wrap: wrap; }
+  & .board-buttons button { border-radius: 0; }
+  & #board-delete-action { color: var(--clay); }
+
+  /* Shared dialogs and toolbar */
+  & :is(.an-panel, .an-quote-action, .home-import-panel, .dock-panel, .board-dialog, .picture-pop) {
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--paper);
+    box-shadow: none;
+  }
+  & :is(.home-import-panel, .board-dialog, .picture-pop)::backdrop { background: #0003; }
+  & #tutor,
+  & :is(.with-tutor, .layout:not(.with-tutor)) #tutor,
+  & body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor {
+    border-radius: 0;
+    box-shadow: none;
+    background: var(--panel);
+  }
+  & #jump-to-tools { border-radius: 0; text-decoration: underline; }
+  & .room-toolbar button {
+    flex-direction: row;
+    gap: .28rem;
+    max-width: 100%;
+    overflow-wrap: anywhere;
+    border-radius: 0;
+    color: var(--solid);
+    font: .9rem/1.15 var(--serif);
+    text-decoration: underline;
+    text-align: start;
+  }
+  & .room-toolbar button[aria-expanded="true"] {
+    background: var(--tint);
+    font-weight: bold;
+  }
+  & .room-toolbar .icon { width: 1em; height: 1em; }
+  & .tutor-seal { border-radius: 0; background: var(--ink); }
+  & #tutor .thread { border-top: 0; }
+  & .tutor-point {
+    border-radius: 0;
+    border-style: solid;
+  }
+  & .tutor-point[aria-pressed="true"] { font-weight: bold; }
+  & .tutor-context {
+    border: 1px solid var(--line);
+    border-radius: 0;
+    background: var(--panel);
+  }
+  & #tutor .message-attachment, & #tutor .composer { border-radius: 0; }
+  & #tutor .composer textarea { border: 0; font-size: 1rem; }
+  & #tutor .composer button {
+    border-radius: 0;
+    background: var(--ink);
+    color: #fff;
+  }
+  & #tutor .composer button.clear-reply { background: transparent; color: var(--quiet); }
+}

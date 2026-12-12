@@ -40,10 +40,17 @@ const fixtureTest = test.extend({
   },
 });
 
+function pressTab(page, backward = false) {
+  // macOS WebKit uses Option-Tab to include links and buttons in keyboard navigation.
+  const macWebKit = process.platform === 'darwin' && page.context().browser().browserType().name() === 'webkit';
+  const key = backward ? 'Shift+Tab' : 'Tab';
+  return page.keyboard.press(macWebKit ? 'Alt+' + key : key);
+}
+
 async function tabTo(page, target) {
   for (let tabs = 0; tabs < 25; tabs++) {
     if (await target.evaluate(el => el === document.activeElement)) return;
-    await page.keyboard.press('Tab');
+    await pressTab(page);
   }
   await expect(target).toBeFocused();
 }
@@ -91,8 +98,8 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(button('Not worth studying · 只是')).toBeFocused();
   await press('n');
   await expect(button('Not worth studying · 才刚')).toBeFocused();
-  await press('Shift+Tab');
-  await press('Shift+Tab');
+  await pressTab(page, true);
+  await pressTab(page, true);
   await expect(removalMenu).toBeFocused();
   await press('Space');
   await expect(removals).not.toHaveAttribute('open', '');
