@@ -222,8 +222,10 @@ cd ~/dev/chinese-study-app/spikes/mandarin-journal
 npm run journal:configure-tunnel
 ```
 
-Enter the existing tunnel ID and its runtime key (Tunnels Read and Use) at
-the two hidden prompts. The command writes an owner-only file at
+Use a terminal on the Mini or an interactive SSH session.
+Paste the existing tunnel ID, press Return, then paste its runtime key
+(Tunnels Read and Use) and press Return. Both prompts hide input.
+The command writes an owner-only file at
 `~/.config/mandarin-journal/tutor-tunnel.credentials` (under
 `XDG_CONFIG_HOME` when set). Its presence opts live starts into the tunnel.
 Rerun the setup command to rotate credentials. The launcher finds

@@ -6,17 +6,32 @@ cd -- "${0:A:h}"
 config_dir="${XDG_CONFIG_HOME:-$HOME/.config}/mandarin-journal"
 credentials="$config_dir/tutor-tunnel.credentials"
 
+read_hidden() {
+  local label="$1"
+  while true; do
+    printf '%s: ' "$label" >&$prompt_fd
+    if ! IFS= read -rs REPLY <&$prompt_fd; then
+      print -u $prompt_fd "\nInput ended while reading $label. Run the command again to retry."
+      return 1
+    fi
+    print -u $prompt_fd
+    [[ -n $REPLY ]] && return 0
+    print -u $prompt_fd "Nothing entered for $label. Paste it and press Return, or press Ctrl-C to cancel."
+  done
+}
+
 prompt_credentials() {
-  if ! read -rs 'tunnel_id?Tunnel ID: ' </dev/tty || [[ -z $tunnel_id ]]; then
-    print -u2 '\nEnter the tunnel ID in a local terminal.'
+  local prompt_fd REPLY
+  if ! { exec {prompt_fd}<>/dev/tty; } 2>/dev/null; then
+    print -u2 'This session has no interactive terminal. Open a terminal on the Mini or connect with ssh -t and try again.'
     return 1
   fi
-  print -u2
-  if ! read -rs 'runtime_key?Tunnel runtime key: ' </dev/tty || [[ -z $runtime_key ]]; then
-    print -u2 '\nEnter the runtime key in a local terminal.'
-    return 1
-  fi
-  print -u2
+  print -u $prompt_fd 'Input is hidden, including while pasting. Press Return after each value.'
+  read_hidden 'Tunnel ID'
+  tunnel_id=$REPLY
+  read_hidden 'Tunnel runtime key'
+  runtime_key=$REPLY
+  exec {prompt_fd}>&-
 }
 
 if [[ ${1:-} == --configure ]]; then
