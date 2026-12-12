@@ -91,12 +91,25 @@ let state;
 let fullPracticeRevision;
 let refreshAfterPractice = false;
 let historyBootstrap = false;
+function mergeAttempts(older, newer) {
+  const byId = new Map(older.map(attempt => [attempt.id, attempt]));
+  for (const attempt of newer) byId.set(attempt.id, attempt);
+  return [...byId.values()];
+}
 function setFullState(updated, fromHistory = false) {
-  if (state && updated.revision < state.revision) return;
-  state = updated;
+  // revision orders complete journal snapshots. Compact replies advance only
+  // practiceRevision, so preserve their newer card when a slower chat lands.
+  if (state && updated.revision < state.revision) return false;
+  const newerPractice = state && state.practiceRevision > updated.practiceRevision;
   fullPracticeRevision = updated.practiceRevision;
-  refreshAfterPractice = false;
+  if (newerPractice) {
+    const laterNotes = state.tutor.filter(turn => turn.kind === 'observation' && !updated.tutor.some(m => m.id === turn.id));
+    state = { ...updated, practice: state.practice, practiceRevision: state.practiceRevision,
+      notice: state.notice, attempts: mergeAttempts(updated.attempts, state.attempts), tutor: [...updated.tutor, ...laterNotes] };
+  } else state = updated;
+  refreshAfterPractice = Boolean(newerPractice);
   historyBootstrap = fromHistory;
+  return true;
 }
 let page;
 let busy = false;
@@ -343,10 +356,10 @@ const rail = createChatRail({
   get, node, ui, persist, setTutor, sendAction, writeDraft: writeChatDraft,
   readThread: id => fetch('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' }).then(responseJson),
   acceptState(updated) {
-    if (updated.revision < state.revision) return;
-    ++requestRevision;
-    setFullState(updated);
-    renderState();
+    if (setFullState(updated)) {
+      ++requestRevision;
+      renderState();
+    }
   },
 });
 
@@ -903,9 +916,8 @@ function cancelPracticePoll() {
 }
 function mergePracticeView({ revision, practice, attempts, notice, observations }) {
   // Activity and scrapbook links can still open an older attempt during this visit.
-  const history = new Map(state.attempts.map(attempt => [attempt.id, attempt]));
-  for (const attempt of attempts) history.set(attempt.id, attempt);
-  state = { ...state, practiceRevision: revision, practice, notice, attempts: [...history.values()] };
+  if (revision < state.practiceRevision) return;
+  state = { ...state, practiceRevision: revision, practice, notice, attempts: mergeAttempts(state.attempts, attempts) };
   renderPracticeTicket();
   const latest = observations.filter(note => !state.tutor.some(turn => turn.id === note.id));
   if (latest.length) {
@@ -1723,11 +1735,14 @@ async function runAction(action) {
     if (err.status === 400 || err.status === 409) {
       if (action.type === 'annotationPost' && action.askTutor) annotations.restore(action);
       if (action.type === 'capture') capture.restore(action);
-      if (action.type === 'chat' || action.type === 'tutor') {
-        // A definitive rejection releases the composer. Preserve any newer draft too.
-        const field = action.type === 'chat' ? chatDraft : tutorDraft;
-        field.value = [action.message, field.value].filter(Boolean).join('\n');
-        field.dispatchEvent(new Event('input'));
+      // Restore a rejected message beside the next draft in its original conversation.
+      if (action.type === 'chat') {
+        const id = action.threadId || state.activeThreadId;
+        writeChatDraft(id, [action.message, ui.chatDrafts?.[id]].filter(Boolean).join('\n'));
+      }
+      if (action.type === 'tutor') {
+        tutorDraft.value = [action.message, tutorDraft.value].filter(Boolean).join('\n');
+        tutorDraft.dispatchEvent(new Event('input'));
       }
       delete ui.pending;
       persist();
@@ -1871,7 +1886,8 @@ get('chat-form').onsubmit = (e) => {
   const message = chatDraft.value.trim();
   if (!message || busy || ui.pending) return;
   chatDraft.focus({ preventScroll: true });
-  submit({ type: 'chat', message, threadId: state.activeThreadId, source: thread().source || thread().title });
+  submit({ type: 'chat', message, threadId: state.activeThreadId, expectedLastTurnId: state.chat.at(-1)?.id ?? null,
+    source: thread().source || thread().title });
 };
 get('reflect').onclick = async () => {
   const latest = threadReflections().at(-1);

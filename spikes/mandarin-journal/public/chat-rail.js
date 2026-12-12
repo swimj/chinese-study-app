@@ -7,7 +7,8 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   const phone = window.matchMedia('(max-width: 760px)');
   const slots = new Map();
   const openIds = () => ui.quickOpen || [];
-  const pending = id => ui.quickPending?.[id];
+  const queue = id => ui.quickPending?.[id] || [];
+  const pending = id => queue(id)[0];
   let state;
 
   function setDraft(id, value) {
@@ -58,11 +59,13 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     }
     showWindows();
   }
-  phone.addEventListener('change', () => {
+  function fitWindows() {
     if (phone.matches && openIds().length > 1) ui.quickOpen = openIds().slice(-1);
     tutorChanged(Boolean(ui.tutorOpen));
     persist();
-  });
+  }
+  phone.addEventListener('change', fitWindows);
+  fitWindows();
 
   function line(role, text) {
     const el = node('p', undefined, 'quick-line ' + (role === 'user' ? 'from-you' : 'from-partner'));
@@ -74,15 +77,21 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   }
   function scrollToReply(slot) { slot.log.scrollTop = slot.log.scrollHeight; }
   function title(slot, name) {
+    if (name === 'New chat' && !slot.history?.lastTurnId) name = 'Untitled chat';
     slot.headingLabel.textContent = slot.tabLabel.textContent = slot.tab.title = name;
     slot.field.ariaLabel = 'Message in ' + name;
     slot.close.ariaLabel = phone.matches ? 'Back' : 'Minimize ' + name;
+  }
+  function canSend(slot) {
+    const actions = queue(slot.id);
+    if (actions.length) return actions.length === 1 && actions[0].type === 'newThread';
+    return Boolean(slot.history);
   }
   function controls(slot) {
     slot.error.textContent = slot.problem || '';
     slot.retry.hidden = !(slot.problem && (pending(slot.id) || !slot.history));
     slot.notice.hidden = !slot.problem;
-    slot.send.disabled = !slot.history || Boolean(pending(slot.id));
+    slot.send.disabled = !canSend(slot);
     slot.talk.hidden = !slot.history;
   }
   function history(slot, detail) {
@@ -111,7 +120,9 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     }
   }
   function clearPending(slot) {
-    delete ui.quickPending[slot.id];
+    const actions = queue(slot.id);
+    actions.shift();
+    if (!actions.length) delete ui.quickPending[slot.id];
     slot.preview.replaceChildren();
     persist();
   }
@@ -123,11 +134,12 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     slot.problem = '';
     slot.historyConflict = false;
     let incoming;
-    if (action.type === 'chat') {
+    const sending = queue(slot.id).find(action => action.type === 'chat');
+    if (sending) {
       incoming = line('assistant', 'Replying…');
       const words = incoming.lastChild;
       words.className = 'turn-status';
-      slot.preview.replaceChildren(line('user', action.message), incoming);
+      slot.preview.replaceChildren(line('user', sending.message), incoming);
       scrollToReply(slot);
     }
     controls(slot);
@@ -157,13 +169,19 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     } finally {
       slot.sending = false;
       controls(slot);
+      if (!slot.problem && pending(slot.id)) deliver(slot);
     }
   }
   function remember(slot, action) {
     ui.quickPending ??= {};
-    ui.quickPending[slot.id] = action;
+    const actions = ui.quickPending[slot.id] ??= [];
+    actions.push(action);
     persist();
-    deliver(slot);
+    // A learner can send the first line while the new conversation is being created.
+    if (slot.sending) {
+      slot.preview.replaceChildren(line('user', action.message));
+      controls(slot);
+    } else deliver(slot);
   }
   function makeSlot(id, name, colorIndex) {
     const host = node('div', undefined, 'quick-slot');
@@ -240,10 +258,10 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     form.onsubmit = event => {
       event.preventDefault();
       const message = field.value.trim();
-      if (!message || !slot.history || pending(id)) return;
+      if (!message || !canSend(slot)) return;
       writeDraft(id, '');
-      remember(slot, { id: crypto.randomUUID(), type: 'chat', threadId: id, message,
-        source: slot.history.title, expectedLastTurnId: slot.history.lastTurnId });
+      remember(slot, { id: crypto.randomUUID(), type: 'chat', target: 'thread', threadId: id, message,
+        source: slot.history?.title || 'New chat', expectedLastTurnId: slot.history?.lastTurnId ?? null });
     };
     retry.onclick = () => pending(id) ? deliver(slot) : refresh(slot);
     controls(slot);
