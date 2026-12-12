@@ -99,6 +99,9 @@ fi
 health_args=(--health.listen-addr 127.0.0.1:0)
 if [[ -n ${2:-} ]]; then
   health_args+=(--health.url-file "$2")
+  # The paired launcher reports connection changes from this health endpoint.
+  # Keep setup errors above visible and silence the client's polling logs.
+  exec >/dev/null 2>&1
 fi
 export CONTROL_PLANE_TUNNEL_ID="$tunnel_id" CONTROL_PLANE_API_KEY="$runtime_key"
 exec "$tunnel_client" run \
