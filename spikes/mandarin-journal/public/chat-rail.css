@@ -271,8 +271,12 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
 @media (max-width: 760px) {
   #chat-rail { gap: .25rem; padding-inline: .25rem; }
   #chat-rail .rail-button { gap: .22rem; padding-inline: .38rem; height: var(--rail-height); margin: 0; }
-  #quick-shelf { gap: .2rem; }
-  .quick-slot, .quick-slot:has(.quick-tab[aria-expanded="true"]) { width: auto; max-width: 6.5rem; }
+  #quick-shelf:not(:empty) { flex: 1 1 0; gap: .2rem; }
+  .quick-slot, .quick-slot:has(.quick-tab[aria-expanded="true"]) {
+    flex: 1 0 4.75rem;
+    width: auto;
+    max-width: 12rem;
+  }
   #chat-rail #new-quick-chat { margin-inline-end: auto; }
   #layout.with-tutor #tutor, #chat-rail .quick-window {
     position: fixed;
