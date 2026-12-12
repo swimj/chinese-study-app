@@ -214,11 +214,41 @@ in the journal directory. These checks use disposable fixtures.
 ### Connect the live journal if Justin chooses
 
 After verifying the fixture, Justin can stop the fixture tunnel client and
-start the live journal from the [primary checkout on `main`](#run-the-real-journal-from-main).
-From that checkout’s journal directory, run
-`JOURNAL_PORT=4317 npm run journal:tutor-tunnel` after checking the startup
-line names the live journal on port 4317. Saves through the plugin then write
-to Justin’s real journal. Use the fixture for agent work and test saves.
+enable the existing private plugin for the live journal. On the Mini, run
+this once from the [primary checkout on `main`](#run-the-real-journal-from-main).
+
+```sh
+cd ~/dev/chinese-study-app/spikes/mandarin-journal
+npm run journal:configure-tunnel
+```
+
+Use a terminal on the Mini or an interactive SSH session.
+Paste the existing tunnel ID, press Return, then paste its runtime key
+(Tunnels Read and Use) and press Return. Both prompts hide input.
+The command writes an owner-only file at
+`~/.config/mandarin-journal/tutor-tunnel.credentials` (under
+`XDG_CONFIG_HOME` when set). Its presence opts live starts into the tunnel.
+Rerun the setup command to rotate credentials. The launcher finds
+`tunnel-client` on `PATH` or in `~/.local/bin`. To use another executable,
+export `JOURNAL_TUNNEL_CLIENT_BIN` in the launching shell.
+
+Stop the previous journal and any standalone client for this tunnel, then
+run **`npm run start:live`**. Once that command’s live journal has bound its
+port, the launcher starts the tunnel in the same checkout with that port.
+With the Mini’s v0.0.22 client, `Journal ready · ChatGPT connected` means the
+client has successfully polled OpenAI. The installed plugin now sends its
+saves to the real journal. Older clients without control-plane health
+report `connection unverified`. Local study stays available if the tunnel
+fails. Ctrl-C stops the pair. A journal
+exit also stops its tunnel. Use the same command after an upgrade.
+
+For maintenance, `npm run start:live:journal` runs just the live journal.
+After checking its startup line, run
+`JOURNAL_PORT=4317 npm run journal:tutor-tunnel -- --configured` separately
+to use the saved credentials and live port. The fixture procedure above
+continues to prompt for credentials. To disable automatic startup, stop the
+pair and move the credentials file out of its configured location before
+the next start.
 
 ## Send a reading from Chrome
 

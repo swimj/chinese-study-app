@@ -48,6 +48,7 @@ const ledger = readerLedger(storage);
 const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity), activity);
 const defaultPorts = { live: 4317, copy: 4319, fixture: 4320, custom: 4320 } as const;
 const port = Number(process.env.JOURNAL_PORT || defaultPorts[resolved.profile]);
+if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('JOURNAL_PORT must be between 1 and 65535.');
 const requestOrigins = await journalRequestOrigins(resolved.profile, port);
 const files = new Map([
   ['/', ['index.html', 'text/html']],
@@ -339,10 +340,11 @@ const server = createServer(async (req, res) => {
     else await fail(502, { error: 'The journal could not finish this turn. Please retry.' });
   }
 });
-server.listen(port, '127.0.0.1', () =>
+server.listen(port, '127.0.0.1', () => {
   console.log(
     'Mandarin Journal · ' + resolved.profile + ' journal · ' + engine.mode + ' tutor · http://127.0.0.1:' + port +
       '\n  language release ' + release.identity.id + ' · SHA-256 ' + release.identity.digest +
       '\n  ' + storage + (resolved.snapshot ? '\n  snapshot ' + resolved.snapshot : ''),
-  ),
-);
+  );
+  if (process.send) process.send({ type: 'listening', profile: resolved.profile, port });
+});

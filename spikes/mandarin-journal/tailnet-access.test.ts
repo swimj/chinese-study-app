@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { execFileSync, spawn } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
 import { createHash, randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { cpSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, statSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { after, before, test, type TestContext } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import type { z } from 'zod';
 import type { learningMomentSchema } from './external-learning-moment.ts';
@@ -46,7 +47,7 @@ printf '%s\\n' "$TAILSCALE_TEST_STATUS"
 });
 after(() => rmSync(root, { recursive: true, force: true }));
 
-async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: string, status: string, extensionToken?: string, wireLog = false) {
+async function freePort() {
   const socket = createServer();
   socket.listen(0, '127.0.0.1');
   await once(socket, 'listening');
@@ -55,7 +56,11 @@ async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: 
   const { port } = address;
   socket.close();
   await once(socket, 'close');
+  return port;
+}
 
+async function start(t: TestContext, profile: 'live' | 'fixture' | 'copy', cli: string, status: string, extensionToken?: string, wireLog = false) {
+  const port = await freePort();
   const server = spawn(process.execPath, ['server.ts'], {
     cwd: spike,
     env: {
@@ -131,6 +136,81 @@ async function send(port: number, host: string, options: { origin?: string; writ
 }
 
 const running = (name: string) => JSON.stringify({ BackendState: 'Running', Self: { DNSName: name } });
+
+test('live startup pairs the tunnel to its own journal and local study survives a tunnel failure', {
+  skip: spawnSync('zsh', ['--version']).status !== 0 && 'tutor tunnel requires zsh',
+  timeout: 30_000,
+}, async t => {
+  const dir = mkdtempSync(join(root, 'paired-'));
+  const config = join(dir, 'mandarin-journal');
+  mkdirSync(config);
+  const credentials = join(config, 'tutor-tunnel.credentials');
+  writeFileSync(credentials, 'test-tunnel\ntest-key\n', { mode: 0o600 });
+  const fakeClient = join(dir, 'tunnel-client');
+  writeFileSync(fakeClient, `#!/usr/bin/env node
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const http = require('node:http');
+assert.equal(process.env.CONTROL_PLANE_TUNNEL_ID, 'test-tunnel');
+assert.equal(process.env.CONTROL_PLANE_API_KEY, 'test-key');
+assert.equal(process.env.JOURNAL_PRIVATE_TEST_SETTING, undefined);
+const args = process.argv.slice(2);
+const command = args[args.indexOf('--mcp.command') + 1];
+assert.ok(command.includes('JOURNAL_PORT=' + process.env.JOURNAL_PORT + ' node tutor-mcp.ts'));
+assert.equal(process.cwd(), fs.realpathSync(process.env.EXPECTED_CHECKOUT));
+const health = http.createServer((req, res) => {
+  assert.equal(req.url, '/health/control-plane');
+  res.end(JSON.stringify({ schema_version: 1, component: 'control-plane', status: 'ok', state: 'polling' }));
+});
+health.listen(0, '127.0.0.1', () => {
+  fs.writeFileSync(args[args.indexOf('--health.url-file') + 1], 'http://127.0.0.1:' + health.address().port);
+  console.log('TEST_TUNNEL_PID=' + process.pid);
+});
+`, { mode: 0o755 });
+  writeFileSync(join(spike, '.env'), 'JOURNAL_PRIVATE_TEST_SETTING=journal-only\n');
+  t.after(() => rmSync(join(spike, '.env'), { force: true }));
+  const port = await freePort();
+  function launch() {
+    const child = spawn(process.execPath, ['start-live.ts'], { cwd: spike, env: {
+      PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: dir, JOURNAL_HOME: dir,
+      JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_DEMO: '1', JOURNAL_TAILSCALE_BIN: tailscale,
+      JOURNAL_PORT: String(port), JOURNAL_TUNNEL_CLIENT_BIN: fakeClient, EXPECTED_CHECKOUT: spike,
+    } });
+    const exited = once(child, 'close');
+    t.after(async () => { child.kill(); await exited; });
+    let log = '';
+    child.stdout.on('data', data => { log += data; });
+    child.stderr.on('data', data => { log += data; });
+    async function waitFor(text: string) {
+      const until = Date.now() + 10_000;
+      while (!log.includes(text) && Date.now() < until && child.exitCode === null) await delay(25);
+      assert.ok(log.includes(text), log);
+    }
+    return { child, exited, waitFor, get log() { return log; } };
+  }
+  const first = launch();
+  await first.waitFor('Journal ready · ChatGPT connected');
+  const occupied = launch();
+  assert.notEqual((await occupied.exited)[0], 0);
+  assert.match(occupied.log, /EADDRINUSE/);
+  assert.doesNotMatch(occupied.log, /TEST_TUNNEL_PID/);
+  process.kill(Number(/TEST_TUNNEL_PID=(\d+)/.exec(first.log)![1]), 'SIGTERM');
+  await first.waitFor('Journal ready · ChatGPT disconnected');
+  assert.equal((await fetch('http://127.0.0.1:' + port + '/')).status, 200);
+  first.child.kill('SIGINT');
+  await first.exited;
+  const second = launch();
+  await second.waitFor('Journal ready · ChatGPT connected');
+  const tunnelPid = Number(/TEST_TUNNEL_PID=(\d+)/.exec(second.log)![1]);
+  second.child.kill('SIGTERM');
+  await second.exited;
+  assert.throws(() => process.kill(tunnelPid, 0), { code: 'ESRCH' });
+  rmSync(credentials);
+  const local = launch();
+  await local.waitFor('ChatGPT tunnel not configured');
+  assert.equal((await fetch('http://127.0.0.1:' + port + '/')).status, 200);
+  assert.doesNotMatch(local.log, /TEST_TUNNEL_PID/);
+});
 
 test('JSON negotiates compression for state and errors and reports its encoded length', async t => {
   const { port } = await start(t, 'copy', tailscale, '');
