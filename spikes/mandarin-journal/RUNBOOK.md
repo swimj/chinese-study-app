@@ -156,7 +156,11 @@ profile, database path and port on its startup line before connecting ChatGPT.
    plugin, choose **Add custom MCP server**, set **Connection** to **Tunnel**,
    and select the same tunnel. Set the plugin description to this wording.
 
-   > Use Mandarin Journal during tutoring to save a learning moment when the learner asks you to record it or their own wording reveals a specific Mandarin difficulty worth revisiting. Quote the learner and include any feedback you have already given. Skip tutor-only examples, ordinary turns with no learner evidence, and revisits of a difficulty already saved in this chat.
+   > Saves learning moments from your ChatGPT conversations to your Mandarin Journal, including what you asked or tried to say and any feedback you received.
+
+   The description tells learners what connecting the plugin adds. The server’s
+   initialize instructions and tool description deliberately use different
+   wording to tell ChatGPT when to save or skip a moment.
 
    After the refresh, start a fresh chat on ChatGPT web or iOS and select
    the plugin once. Ask for a synthetic

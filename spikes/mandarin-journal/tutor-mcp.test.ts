@@ -70,6 +70,8 @@ test('the tunnel command negotiates its protocol and lists one documented write 
   assert.deepEqual(initialized.capabilities, { tools: {} });
   assert.match(initialized.instructions, /Use Mandarin Journal during tutoring/);
   assert.match(initialized.instructions, /the learner asks.*their own wording reveals/);
+  assert.match(initialized.instructions, /confirmed save.*✅ Saved to Mandarin Journal · <moment title>/);
+  assert.match(initialized.instructions, /first.*explicit.*after your answer.*proactive/);
   assert.deepEqual(replies[1].result, {});
   const { tools }: { tools: ToolListing[] } = replies[2].result;
   assert.equal(tools.length, 1);
@@ -86,7 +88,7 @@ test('the tunnel command negotiates its protocol and lists one documented write 
   assert.equal(properties.tutorFeedback.type, 'string');
 });
 
-test('valid calls send only the learning moments and fresh receipt IDs to the local journal', async () => {
+test('confirmed calls return the titled receipt and its placement for proactive and explicit saves', async () => {
   const sent: Request[] = [];
   const replies = await exchange(lines([call(1, moment), call(2, explicitMoment)]), async (url, init) => {
     const req = new Request(url, init);
@@ -106,8 +108,12 @@ test('valid calls send only the learning moments and fresh receipt IDs to the lo
     ids.add(id);
   }
   assert.equal(ids.size, 2);
-  assert.deepEqual(replies, [1, 2].map(id => ({
-    jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'Saved to Mandarin Journal.' }] },
+  const expectedTexts = [
+    `Show this exact line after your tutoring answer.\n✅ Saved to Mandarin Journal · ${moment.title}`,
+    `Show this exact line at the start of your reply.\n✅ Saved to Mandarin Journal · ${explicitMoment.title}`,
+  ];
+  assert.deepEqual(replies, expectedTexts.map((text, index) => ({
+    jsonrpc: '2.0', id: index + 1, result: { content: [{ type: 'text', text }] },
   })));
 });
 
@@ -137,6 +143,7 @@ test('malformed input, notifications and unknown or invalid calls never reach th
 test('a failed request or invalid receipt never reports success or echoes upstream data', async () => {
   const failures: (typeof fetch)[] = [
     async () => { throw new Error('private failure'); },
+    async () => { throw new DOMException('Timed out', 'TimeoutError'); },
     async () => new Response('private body', { status: 403 }),
     async () => Response.json({ id: 'private unrelated id' }),
     async (_url, init) => {
@@ -150,6 +157,7 @@ test('a failed request or invalid receipt never reports success or echoes upstre
     assert.ok(reply.result);
     assert.equal(reply.result.isError, true);
     assert.match(reply.result.content[0].text, /could not confirm/i);
+    assert.doesNotMatch(JSON.stringify(reply), /✅/);
     assert.doesNotMatch(JSON.stringify(reply), /private/);
   }
 });
