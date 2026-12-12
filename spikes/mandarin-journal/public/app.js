@@ -271,9 +271,17 @@ function renderLibrary() {
     entry.id = 'library-reading-' + id;
     const name = node('span', title, 'library-name');
     if (/\p{Script=Han}/u.test(title)) name.lang = 'zh';
-    const place = progress ? 'In progress · ' + progress.percent + '%'
-      : finished ? 'Finished' : 'Not started';
-    entry.append(name, node('span', place, 'library-place'));
+    entry.append(name);
+    if (progress) {
+      const bar = node('progress', undefined, 'library-progress');
+      bar.max = 100;
+      bar.value = progress.percent;
+      bar.setAttribute('aria-label', 'Reading progress');
+      bar.setAttribute('aria-valuetext', progress.percent + '% read');
+      entry.append(bar);
+    } else {
+      entry.append(node('span', finished ? 'Finished' : 'Not started', 'library-place'));
+    }
     row.append(entry);
     return row;
   }));
