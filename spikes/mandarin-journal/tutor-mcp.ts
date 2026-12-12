@@ -5,6 +5,8 @@ import type { Readable, Writable } from 'node:stream';
 import { z } from 'zod';
 import { learningMomentSchema } from './external-learning-moment.ts';
 
+const receiptPrefix = '✅ Saved to Mandarin Journal ·';
+
 const tool = {
   name: 'save_learning_moment',
   description: "Save once when the learner describes a specific Mandarin difficulty in their own words or explicitly asks to record a point. Quote their wording and identify what they wanted to learn. Include feedback only if you already gave it. Skip tutor-only examples, turns without learner evidence or a save request, and revisits of a moment already saved in this chat. Continue the tutoring conversation naturally.",
@@ -41,7 +43,11 @@ async function save(moment: z.infer<typeof learningMomentSchema>, endpoint: stri
     });
     if (response.ok) {
       const receipt = z.strictObject({ id: z.literal(id) }).safeParse(await response.json());
-      if (receipt.success) return { content: [{ type: 'text', text: 'Saved to Mandarin Journal.' }] };
+      if (receipt.success) {
+        const placement = moment.explicitSave ? 'at the start of your reply' : 'after your tutoring answer';
+        const text = `Show this exact line ${placement}.\n${receiptPrefix} ${moment.title}`;
+        return { content: [{ type: 'text', text }] };
+      }
     } else {
       await response.body?.cancel();
     }
@@ -69,7 +75,8 @@ async function reply(line: string, endpoint: string, send: typeof fetch) {
       return result({
         protocolVersion: '2025-06-18',
         capabilities: { tools: {} },
-        instructions: "Use Mandarin Journal during tutoring to save a learning moment when the learner asks you to record it or their own wording reveals a specific Mandarin difficulty worth revisiting. Quote the learner and include any feedback you have already given. Skip tutor-only examples, ordinary turns with no learner evidence, and revisits of a difficulty already saved in this chat.",
+        instructions: "Use Mandarin Journal during tutoring to save a learning moment when the learner asks you to record it or their own wording reveals a specific Mandarin difficulty worth revisiting. Quote the learner and include any feedback you have already given. Skip tutor-only examples, ordinary turns with no learner evidence, and revisits of a difficulty already saved in this chat."
+          + ` After a confirmed save, show “${receiptPrefix} <moment title>” on its own line, first in your reply for an explicit save or after your answer for a proactive save.`,
         serverInfo: { name: 'mandarin-journal', version: '1.0.0' },
       });
     case 'ping':

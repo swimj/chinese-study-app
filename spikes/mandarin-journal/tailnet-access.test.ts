@@ -368,16 +368,20 @@ test('stdio saves distinct tutoring examples and keeps one note and activity ent
     explicitSave: moment.explicitSave,
   } satisfies z.input<typeof learningMomentSchema>;
   const ids = ['rain', 'rain-retry', 'bus'];
-  const input = [moment, duplicate, distinct].map((args, index) => JSON.stringify({
+  const examples = [moment, duplicate, distinct];
+  const input = examples.map((args, index) => JSON.stringify({
     jsonrpc: '2.0', id: ids[index], method: 'tools/call',
     params: { name: 'save_learning_moment', arguments: args },
   }) + '\n').join('');
   const response = execFileSync(process.execPath, ['tutor-mcp.ts'], {
     cwd: spike, env: { PATH: process.env.PATH, JOURNAL_PORT: String(port) }, timeout: 15_000, encoding: 'utf8', input,
   });
-  assert.deepEqual(response.trimEnd().split('\n').map(line => JSON.parse(line)), ids.map(id => ({
-    jsonrpc: '2.0', id, result: { content: [{ type: 'text', text: 'Saved to Mandarin Journal.' }] },
-  })));
+  const replies = response.trimEnd().split('\n').map(line => JSON.parse(line));
+  assert.deepEqual(replies.map(reply => reply.id), ids);
+  for (const [index, reply] of replies.entries()) {
+    assert.ok(!reply.result.isError);
+    assert.ok(reply.result.content[0].text.split('\n').includes(`✅ Saved to Mandarin Journal · ${examples[index].title}`));
+  }
   const { saved, activity, wordIntakes } = await readState();
   const notes = saved.filter(note => note.source === source);
   assert.deepEqual(notes.map(({ kind, title }) => ({ kind, title })), [

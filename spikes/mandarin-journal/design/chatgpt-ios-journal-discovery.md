@@ -10,7 +10,7 @@ The baseline `tools/list` returned one tool, `save_learning_moment`. Its descrip
 
 > Save once when the learner describes a specific Mandarin difficulty in their own words or explicitly asks to record a point. Quote their wording and identify what they wanted to learn. Include feedback only if you already gave it. Skip tutor-only examples, turns without learner evidence or a save request, and revisits of a moment already saved in this chat. Continue the tutoring conversation naturally.
 
-The real server also returned the following instructions on `initialize`. The [runbook](../RUNBOOK.md#start-on-the-fixture) specifies the same wording for the private plugin description.
+The real server also returned the following instructions on `initialize`. The same wording was recommended for the private plugin description in the [runbook used for the trial](https://github.com/swimj/chinese-study-app/blob/9de51401ec115948cb111c1e23ab8fc45389c6a1/spikes/mandarin-journal/RUNBOOK.md#start-on-the-fixture).
 
 > Use Mandarin Journal during tutoring to save a learning moment when the learner asks you to record it or their own wording reveals a specific Mandarin difficulty worth revisiting. Quote the learner and include any feedback you have already given. Skip tutor-only examples, ordinary turns with no learner evidence, and revisits of a difficulty already saved in this chat.
 
