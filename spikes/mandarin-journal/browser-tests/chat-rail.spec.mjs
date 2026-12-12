@@ -139,6 +139,34 @@ test('closing an unsent chat deletes it even when there is a draft', async ({ pa
   await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
 });
 
+test('closing while the first message is sending keeps the exchange in Talk', async ({ page, fixtureURL, request }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  const held = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  await page.route('**/api/action', async route => {
+    if (route.request().postDataJSON().message === birds) {
+      started.resolve();
+      await held.promise;
+    }
+    await route.continue();
+  });
+  try {
+    await send(chat.draft, birds);
+    await started.promise;
+    await chat.panel.getByRole('button', { name: 'Close Untitled chat' }).click();
+  } finally {
+    held.resolve();
+  }
+  await expect(chat.panel).toBeHidden();
+  const thread = await (await request.get(fixtureURL + '/api/threads/' + chat.id)).json();
+  expect(thread.turns.map(turn => turn.role)).toEqual(['user', 'assistant']);
+  expect(thread.turns[0].text).toBe(birds);
+  await page.reload();
+  await expect(page.locator('#thread-picker option[value="' + chat.id + '"]')).toHaveText(birds);
+  await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
+});
+
 test('a closed chat stays in Talk across browsers and stays off the bar after another turn', async ({ page, browser, fixtureURL, request, isMobile }) => {
   await page.goto(fixtureURL + '/#chat');
   const chat = await newChat(page);
@@ -182,7 +210,7 @@ test('a closed chat stays in Talk across browsers and stays off the bar after an
   }
 });
 
-test('overflow promotes an older chat and its next send still checks the last turn', async ({ page, fixtureURL, request, isMobile }) => {
+test('overflow promotes an older chat and its next send still checks the last turn', async ({ page, fixtureURL, request, isMobile }, info) => {
   if (!isMobile) await page.setViewportSize({ width: 1440, height: 900 });
   const directCount = isMobile ? 1 : 3;
   const actionURL = fixtureURL + '/api/action';
@@ -200,7 +228,7 @@ test('overflow promotes an older chat and its next send still checks the last tu
   const emptyChats = [];
   for (let index = 0; index <= directCount; index++) {
     const id = crypto.randomUUID();
-    const title = 'Topic ' + (index + 1);
+    const title = ['我们上一次去湖边看见的鸟，今天又飞回来了吗？', '在车站', '做晚饭', '下周的音乐会'][index];
     const created = await request.post(actionURL, { data: { id, type: 'newThread', title, quick: true } });
     expect(created.ok()).toBe(true);
     emptyChats.push({ id, title });
@@ -226,6 +254,15 @@ test('overflow promotes an older chat and its next send still checks the last tu
   const draft = panel.getByRole('textbox');
   await expect(log).toContainText(birds);
   await expect(log).toContainText('麻雀');
+  await expect(tab).toBeVisible();
+  // The disclosure also works above an open window, including the full-screen phone chat.
+  await toggle.click();
+  const folded = list.getByRole('button', { name: emptyChats[0].title, exact: true });
+  await expect(folded).toBeInViewport();
+  await page.screenshot({ path: info.outputPath('chat-overflow.png') });
+  await folded.press('Escape');
+  await expect(list).toBeHidden();
+  await expect(toggle).toBeFocused();
   const minimize = panel.getByRole('button', { name: isMobile ? 'Back' : 'Minimize ' + birds, exact: true });
   await minimize.click();
   await expect(tab).toBeVisible();

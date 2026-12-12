@@ -355,10 +355,13 @@ get('wall-date').textContent = new Intl.DateTimeFormat(undefined, {
 const rail = createChatRail({
   get, node, ui, persist, setTutor, sendAction, writeDraft: writeChatDraft,
   readThread: id => fetch('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' }).then(responseJson),
-  acceptState(updated) {
+  acceptState(updated, closedId) {
     if (setFullState(updated)) {
       ++requestRevision;
       renderState();
+    }
+    if (closedId && location.hash === href('chat', 'thread', closedId) && !state.threads.some(t => t.id === closedId)) {
+      history.replaceState(null, '', '#chat');
     }
   },
 });

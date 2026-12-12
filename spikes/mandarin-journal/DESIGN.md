@@ -104,10 +104,20 @@ differently. Each gives the learner a way back and access to the same tutor.
 ### Talk and projects
 
 The bottom chat bar lets the learner start a Talk thread wherever a question
-comes up. Each conversation has a coloured tab and a small window. Two can
-sit side by side while Talk keeps its own place. **Open in Talk** takes that
-conversation into the room. On a phone, the tabs open one full-screen chat at
-a time. The rightmost tab belongs to the tutor and opens the full right column
+comes up. Each conversation has a coloured tab and a small window. Open
+windows take priority on the bar, with recent chats filling the available
+places. **+N** counts the folded chats and expands to show their titles and
+close buttons. Opening one brings it onto the bar. Desktop windows can sit
+side by side while Talk keeps its own place. On a phone, one tab opens into
+a full-screen chat and **Back** tucks it away.
+
+The **×** on a window, tab or folded chat closes it across devices. Closing
+a thread with no learner messages removes it from the journal. A thread with
+learner messages keeps its history in Talk and its contributions to practice.
+Continuing it in Talk leaves it off the bar. **Open in Talk** takes a chat
+from its window into the room.
+
+The rightmost tab belongs to the tutor and opens the full right column
 on desktop. [Desktop chat bar](design/chat-rail/desktop.png) ·
 [Phone tabs](design/chat-rail/phone-tabs.png) · [Phone chat](design/chat-rail/phone-chat.png) ·
 [Phone tutor](design/chat-rail/phone-tutor.png)

@@ -4,17 +4,42 @@ import { withIcon } from './icons.js';
 export function createChatRail({ get, node, ui, persist, readThread, sendAction, acceptState, setTutor, writeDraft }) {
   const shelf = get('quick-shelf');
   const newChat = get('new-quick-chat');
+  const overflow = get('quick-overflow');
+  const more = get('quick-overflow-toggle');
+  const list = get('quick-overflow-list');
   const phone = window.matchMedia('(max-width: 760px)');
+  const wide = window.matchMedia('(min-width: 70em)');
+  const capacity = () => phone.matches ? 1 : wide.matches ? 3 : 2;
   const slots = new Map();
   const openIds = () => ui.quickOpen || [];
   const queue = id => ui.quickPending?.[id] || [];
   const pending = id => queue(id)[0];
   let state;
+  let recent = new Map();
+  let focusedId;
 
   function setDraft(id, value) {
     const slot = slots.get(id);
-    if (slot) setComposerValue(slot.field, value);
+    if (slot?.field) setComposerValue(slot.field, value);
   }
+  function expandOverflow(expand) {
+    list.hidden = !expand;
+    more.setAttribute('aria-expanded', String(expand));
+  }
+  more.onclick = () => expandOverflow(list.hidden);
+  overflow.onkeydown = event => {
+    if (event.key === 'Escape' && !list.hidden) {
+      event.preventDefault();
+      expandOverflow(false);
+      more.focus();
+    }
+  };
+  document.addEventListener('click', event => {
+    if (!overflow.contains(event.target)) expandOverflow(false);
+  });
+  overflow.addEventListener('focusout', event => {
+    if (event.relatedTarget && !overflow.contains(event.relatedTarget)) expandOverflow(false);
+  });
   function roomAccess(picking = document.body.classList.contains('picking-piece')) {
     const covered = phone.matches && (openIds().length > 0 || (ui.tutorOpen && !picking));
     get('content').inert = Boolean(covered);
@@ -23,34 +48,57 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     get('tutor-back').ariaLabel = phone.matches ? 'Back' : 'Minimize tutor';
   }
   function showWindows() {
+    const open = openIds();
+    const ranked = new Set([...open].reverse());
+    if (recent.has(focusedId)) ranked.add(focusedId);
+    for (const id of recent.keys()) ranked.add(id);
+    const direct = new Set([...ranked].slice(0, capacity()));
+    const count = ranked.size - direct.size;
+    if (!count) expandOverflow(false);
+    overflow.hidden = !count;
+    more.textContent = '+' + count;
+    more.ariaLabel = count + (count === 1 ? ' more chat' : ' more chats');
+    // Keep neighboring windows and their composers in place as replies arrive.
+    let previousRow = null;
+    for (const id of ranked) {
+      const slot = slots.get(id);
+      if (!slot) continue;
+      if (direct.has(id)) {
+        if (slot.host.parentNode !== shelf) shelf.append(slot.host);
+      } else {
+        const next = previousRow ? previousRow.nextElementSibling : list.firstElementChild;
+        if (next !== slot.host) list.insertBefore(slot.host, next);
+        previousRow = slot.host;
+      }
+    }
     for (const slot of slots.values()) {
-      const open = openIds().includes(slot.id);
-      slot.panel.hidden = !open;
-      slot.tab.setAttribute('aria-expanded', String(open));
-      slot.close.ariaLabel = phone.matches ? 'Back' : 'Minimize ' + slot.heading.textContent;
+      if (!ranked.has(slot.id)) slot.host.remove();
+      const expanded = open.includes(slot.id);
+      slot.tab.setAttribute('aria-expanded', String(expanded));
+      if (slot.panel) {
+        slot.panel.hidden = !expanded;
+        slot.minimize.ariaLabel = phone.matches ? 'Back' : 'Minimize ' + slot.tabLabel.textContent;
+      }
     }
     roomAccess();
   }
-  function showTab(slot) {
-    const tab = slot.tab.getBoundingClientRect();
-    const area = shelf.getBoundingClientRect();
-    if (tab.left < area.left) shelf.scrollLeft += tab.left - area.left;
-    else if (tab.right > area.right) shelf.scrollLeft += tab.right - area.right;
-  }
   function open(slot) {
+    expandOverflow(false);
     if (phone.matches && ui.tutorOpen) setTutor(false);
-    ui.quickOpen = [...(phone.matches ? [] : openIds().filter(id => id !== slot.id)), slot.id];
+    ui.quickOpen = [...openIds().filter(id => id !== slot.id), slot.id].slice(-capacity());
+    focusedId = slot.id;
+    ensureWindow(slot);
     persist();
     showWindows();
-    showTab(slot);
     slot.field.focus({ preventScroll: true });
     if (!pending(slot.id)) refresh(slot);
   }
-  function close(slot, focus = true) {
+  function minimize(slot, focus = true) {
+    focusedId = slot.id;
     ui.quickOpen = openIds().filter(id => id !== slot.id);
     persist();
     showWindows();
-    if (focus) slot.tab.focus({ preventScroll: true });
+    if (focus) (shelf.contains(slot.host) ? slot.tab : more).focus({ preventScroll: true });
   }
   function tutorChanged(open) {
     if (open && phone.matches && openIds().length) {
@@ -60,11 +108,12 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     showWindows();
   }
   function fitWindows() {
-    if (phone.matches && openIds().length > 1) ui.quickOpen = openIds().slice(-1);
+    ui.quickOpen = openIds().slice(-capacity());
     tutorChanged(Boolean(ui.tutorOpen));
     persist();
   }
   phone.addEventListener('change', fitWindows);
+  wide.addEventListener('change', fitWindows);
   fitWindows();
 
   function line(role, text) {
@@ -77,10 +126,15 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   }
   function scrollToReply(slot) { slot.log.scrollTop = slot.log.scrollHeight; }
   function title(slot, name) {
-    if (name === 'New chat' && !slot.history?.lastTurnId) name = 'Untitled chat';
-    slot.headingLabel.textContent = slot.tabLabel.textContent = slot.tab.title = name;
-    slot.field.ariaLabel = 'Message in ' + name;
-    slot.close.ariaLabel = phone.matches ? 'Back' : 'Minimize ' + name;
+    if (name === 'New chat' && !(slot.history?.lastTurnId || recent.get(slot.id)?.lastTurnId)) name = 'Untitled chat';
+    slot.tabLabel.textContent = slot.tab.title = name;
+    slot.tabClose.ariaLabel = 'Close ' + name;
+    if (slot.panel) {
+      slot.headingLabel.textContent = name;
+      slot.field.ariaLabel = 'Message in ' + name;
+      slot.windowClose.ariaLabel = slot.tabClose.ariaLabel;
+      slot.minimize.ariaLabel = phone.matches ? 'Back' : 'Minimize ' + name;
+    }
   }
   function canSend(slot) {
     const actions = queue(slot.id);
@@ -126,6 +180,13 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     slot.preview.replaceChildren();
     persist();
   }
+  function dismiss(slot) {
+    if (queue(slot.id).some(action => action.type === 'closeQuickChat')) {
+      if (slot.problem) deliver(slot);
+      return;
+    }
+    remember(slot, { type: 'closeQuickChat', id: crypto.randomUUID(), threadId: slot.id });
+  }
   async function deliver(slot) {
     const action = pending(slot.id);
     if (!action || slot.sending) return;
@@ -151,9 +212,20 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
         words.append(document.createTextNode(delta));
         if (follow) scrollToReply(slot);
       });
+      if (action.type === 'closeQuickChat') {
+        clearPending(slot);
+        acceptState(updated, slot.id);
+        return;
+      }
       // The receipt may have arrived after another window's. The journal revision
       // orders full snapshots; the named read always belongs to this window.
       acceptState(updated);
+      // A replayed creation can already have been closed on another device.
+      if (!state.threads.some(thread => thread.id === slot.id)) {
+        clearPending(slot);
+        render(state);
+        return;
+      }
       const detail = await readThread(slot.id);
       clearPending(slot);
       history(slot, detail);
@@ -166,6 +238,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
         await refresh(slot);
       }
       slot.problem = err.message || 'Could not reach the journal.';
+      if (action.type === 'closeQuickChat' && recent.has(slot.id)) open(slot);
     } finally {
       slot.sending = false;
       controls(slot);
@@ -173,13 +246,14 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     }
   }
   function remember(slot, action) {
+    ensureWindow(slot);
     ui.quickPending ??= {};
     const actions = ui.quickPending[slot.id] ??= [];
     actions.push(action);
     persist();
     // A learner can send the first line while the new conversation is being created.
     if (slot.sending) {
-      slot.preview.replaceChildren(line('user', action.message));
+      if (action.type === 'chat') slot.preview.replaceChildren(line('user', action.message));
       controls(slot);
     } else deliver(slot);
   }
@@ -189,25 +263,43 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     const tab = node('button', undefined, 'rail-button quick-tab');
     tab.type = 'button';
     tab.dataset.quickTab = id;
-    tab.setAttribute('aria-controls', 'quick-window-' + id);
     const tabLabel = node('span', name);
     tab.append(tabLabel);
     withIcon(tab, 'talk');
-
+    const row = node('div', undefined, 'quick-tab-row');
+    const tabClose = node('button', '×', 'chat-dismiss');
+    tabClose.type = 'button';
+    row.append(tab, tabClose);
+    host.append(row);
+    const slot = { id, host, tab, tabLabel, tabClose, readRequest: 0 };
+    slots.set(id, slot);
+    tab.onclick = () => openIds().includes(id) ? minimize(slot) : open(slot);
+    tabClose.onclick = () => dismiss(slot);
+    title(slot, name);
+    return slot;
+  }
+  // Folded chats need only their two buttons until the learner opens one.
+  function ensureWindow(slot) {
+    if (slot.panel) return;
+    const { id, host, tab } = slot;
     const panel = node('section', undefined, 'quick-window');
     panel.id = 'quick-window-' + id;
     panel.dataset.quickWindow = id;
+    panel.hidden = true;
+    tab.setAttribute('aria-controls', panel.id);
     const head = node('header', undefined, 'chat-window-head');
     const heading = node('h2');
-    const headingLabel = node('span', name);
+    const headingLabel = node('span');
     heading.append(headingLabel);
     heading.id = 'quick-title-' + id;
     panel.setAttribute('aria-labelledby', heading.id);
     withIcon(heading, 'talk');
-    const closeButton = node('button', undefined, 'window-close');
-    closeButton.type = 'button';
-    closeButton.append(node('span', '← Back', 'back-label'));
-    head.append(heading, closeButton);
+    const minimizeButton = node('button', undefined, 'window-close');
+    minimizeButton.type = 'button';
+    minimizeButton.append(node('span', '← Back', 'back-label'));
+    const windowClose = node('button', '×', 'chat-dismiss');
+    windowClose.type = 'button';
+    head.append(heading, minimizeButton, windowClose);
 
     const talk = node('a', 'Open in Talk ↗', 'quick-talk-link');
     talk.href = '#chat/thread/' + encodeURIComponent(id);
@@ -234,21 +326,28 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     send.type = 'submit';
     form.append(field, send);
     panel.append(head, log, talk, notice, form);
-    host.append(panel, tab);
-    shelf.append(host);
-    const slot = { id, host, panel, tab, tabLabel, heading, headingLabel, close: closeButton, talk, log, turns, preview,
-      field, send, notice, error, retry, readRequest: 0 };
-    slots.set(id, slot);
-    title(slot, name);
-    tab.onclick = () => panel.hidden ? open(slot) : close(slot);
-    closeButton.onclick = () => close(slot);
+    host.prepend(panel);
+    Object.assign(slot, { panel, headingLabel, minimize: minimizeButton, windowClose, talk, log, turns, preview,
+      field, send, notice, error, retry });
+    title(slot, slot.tabLabel.textContent);
+    minimizeButton.onclick = () => minimize(slot);
+    windowClose.onclick = () => dismiss(slot);
+    panel.addEventListener('focusin', () => {
+      // Keep the window being used if a narrower bar folds one of its neighbors.
+      const open = openIds();
+      if (open.includes(id) && open.at(-1) !== id) {
+        ui.quickOpen = [...open.filter(other => other !== id), id];
+        focusedId = id;
+        persist();
+      }
+    });
     talk.onclick = event => {
-      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) close(slot, false);
+      if (!event.ctrlKey && !event.metaKey && !event.shiftKey && !event.altKey) minimize(slot, false);
     };
     panel.onkeydown = event => {
       if (event.key === 'Escape' && !event.defaultPrevented && !event.isComposing) {
         event.preventDefault();
-        close(slot);
+        minimize(slot);
       }
     };
     field.oninput = () => writeDraft(id, field.value);
@@ -265,7 +364,6 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     };
     retry.onclick = () => pending(id) ? deliver(slot) : refresh(slot);
     controls(slot);
-    return slot;
   }
   newChat.onclick = () => {
     const id = crypto.randomUUID();
@@ -277,25 +375,41 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   function render(updated) {
     state = updated;
     newChat.disabled = false;
-    // Keep open windows in place when a reply changes the ordering of recents.
-    const recent = new Map((state.quickChats || []).map(summary => [summary.id, summary]));
-    const wanted = new Set([...recent.keys()].reverse());
-    for (const id of [...openIds(), ...Object.keys(ui.quickPending || {})]) wanted.add(id);
+    recent = new Map((state.quickChats || []).map(summary => [summary.id, summary]));
+    // A saved open window may have been closed from a different device.
+    const open = openIds().filter(id => recent.has(id) || pending(id)?.type === 'newThread');
+    if (open.length !== openIds().length) { ui.quickOpen = open; persist(); }
+    const wanted = new Set([...recent.keys(), ...Object.keys(ui.quickPending || {})]);
+    let restoreFocus = false;
+    let wasInOverflow = false;
     for (const [id, slot] of slots) {
-      if (!wanted.has(id)) { slot.host.remove(); slots.delete(id); }
+      if (wanted.has(id)) continue;
+      if (slot.host.contains(document.activeElement)) {
+        restoreFocus = true;
+        wasInOverflow = list.contains(slot.host);
+      }
+      slot.host.remove();
+      slots.delete(id);
+      if (!state.threads.some(thread => thread.id === id)) writeDraft(id, '');
     }
+    const colors = new Map(state.threads.map((thread, index) => [thread.id, index]));
     for (const id of wanted) {
-      const summary = recent.get(id) || state.threads.find(thread => thread.id === id);
+      const summary = recent.get(id);
       const existing = slots.get(id);
-      const slot = existing || makeSlot(id, summary?.title || 'New chat', Math.max(0, state.threads.findIndex(t => t.id === id)));
+      const slot = existing || makeSlot(id, summary?.title || 'New chat', colors.get(id) ?? 0);
       if (summary) title(slot, summary.title);
-      const changed = recent.has(id) && summary.lastTurnId !== slot.seenTurnId;
+      const changed = summary && summary.lastTurnId !== slot.seenTurnId;
       slot.seenTurnId = summary?.lastTurnId;
+      if (pending(id) || open.includes(id)) ensureWindow(slot);
       if (pending(id)) {
         if (!existing) deliver(slot); // Reload during a send replays its original request ID.
-      } else if (openIds().includes(id) && (!existing || changed)) refresh(slot);
+      } else if (open.includes(id) && (!existing || changed)) refresh(slot);
     }
     showWindows();
+    if (restoreFocus) {
+      const next = wasInOverflow && !list.hidden ? list.querySelector('.quick-tab') : shelf.querySelector('.quick-tab');
+      (next || newChat).focus({ preventScroll: true });
+    }
   }
   return { render, setDraft, tutorChanged, roomAccess };
 }
