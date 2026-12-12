@@ -118,8 +118,9 @@ export const actionSchema = z.discriminatedUnion('type', [
     captureQuestionId: id.optional(),
   }),
   z.object({ id, type: z.literal('chat'), message: text, source, threadId: text.optional(),
-    expectedLastTurnId: text.nullable().optional(),
-  }).refine(a => a.expectedLastTurnId === undefined || a.threadId !== undefined, 'A targeted turn needs a conversation.'),
+    target: z.literal('thread').optional(), expectedLastTurnId: text.nullable().optional(),
+  }).refine(a => !a.target || (a.threadId !== undefined && a.expectedLastTurnId !== undefined),
+    'An independent send needs a conversation and its displayed last turn.'),
   z.object({ id, type: z.literal('reflect'), source, threadId: text.optional() }),
   z.object({
     id,
@@ -2604,11 +2605,11 @@ async function mutate(
       return postAnnotation(s, a, backend, outbox);
     case 'chat':
     case 'reflect': {
-      const targeted = a.type === 'chat' && a.expectedLastTurnId !== undefined;
+      const targeted = a.type === 'chat' && a.target === 'thread';
       const thread = targeted ? s.threads.find(t => t.id === a.threadId) : activeThread(s);
       if (!thread) throw new JournalConflict('This conversation is unavailable.');
       if (!targeted && a.threadId && a.threadId !== thread.id) throw new JournalConflict('The selected conversation changed.');
-      if (targeted && a.expectedLastTurnId !== (thread.turns.at(-1)?.id ?? null))
+      if (a.type === 'chat' && a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (thread.turns.at(-1)?.id ?? null))
         throw new JournalConflict('This conversation has a new turn. Read it before sending.');
       if (a.type === 'chat' && thread.quickChatAt) {
         if (!thread.turns.length) {

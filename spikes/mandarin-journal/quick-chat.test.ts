@@ -12,7 +12,7 @@ import type { TurnContext } from './tutor.ts';
 
 const newChat = () => ({ id: randomUUID(), type: 'newThread' as const, quick: true as const, title: 'New chat' });
 const send = (threadId: string, message: string, expectedLastTurnId: string | null = null) => ({
-  id: randomUUID(), type: 'chat' as const, threadId, message, expectedLastTurnId, source: 'New chat',
+  id: randomUUID(), type: 'chat' as const, threadId, message, target: 'thread' as const, expectedLastTurnId, source: 'New chat',
 });
 
 test('independent chats use their own partner history, receipts and practice events across reopen', async t => {
@@ -79,4 +79,10 @@ test('a targeted send checks the displayed last turn before calling the partner'
   assert.equal(journal.getThread(thread.id)!.turns.length, 2);
   assert.equal(journal.get().activeThreadId, 'first');
   assert.equal(actionSchema.safeParse({ ...first, threadId: undefined }).success, false);
+  assert.equal(actionSchema.safeParse({ ...first, expectedLastTurnId: undefined }).success, false);
+  const focused = { ...stale, target: undefined };
+  await assert.rejects(journal.act(focused), /selected conversation changed/);
+  await journal.act({ id: randomUUID(), type: 'selectThread', threadId: thread.id });
+  await assert.rejects(journal.act(focused), /new turn/);
+  assert.equal(calls, 1);
 });
