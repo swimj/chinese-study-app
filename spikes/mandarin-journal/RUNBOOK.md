@@ -161,10 +161,10 @@ profile, database path and port on its startup line before connecting ChatGPT.
    After the refresh, start a fresh chat on ChatGPT web or iOS and select
    the plugin once. Ask for a synthetic
    save, for example, “I wrote 昨天再下雨了 for ‘Yesterday it rained again.’
-   Explain it and record this in my Mandarin journal.” An ordinary tutoring
-   turn can also prompt a save, though the
-   [iOS test](design/chatgpt-ios-learning-moments.md) observed a missed moment
-   even with the plugin selected.
+   Explain it and record this in my Mandarin journal.” In the
+   [real-server iOS trial](design/chatgpt-ios-journal-discovery.md), ordinary
+   questions also produced saves without selecting or mentioning the plugin.
+   An explicit request in the same chat recovered a missed moment.
 
 4. Open the fixture’s Scrapbook. Look for **External tutor · ChatGPT** on
    the note and under **List → Journal activity**. The note contains the

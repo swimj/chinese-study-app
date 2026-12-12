@@ -2,6 +2,8 @@
 
 Yes, sometimes. With Journal Spike selected once, ChatGPT saved one of two intended moments unprompted. With the plugin unselected, neither moment reached the Mini. An explicit request later in the selected chat recovered the missed moment without another selection. These observations come from Justin’s iOS test on December 7, 2026, following the [transport spike](chatgpt-mcp-tunnel-spike.md).
 
+This test used a dummy server. The [December 12 real-server trial](chatgpt-ios-journal-discovery.md) observed automatic saves in fresh iOS chats with the picker untouched.
+
 ## Agreed turns and observed saves
 
 Justin used ordinary tutoring language in both conditions. Each count below is the number of new rows in the Mini’s scratch log. He tried the unselected opening first, ran the selected chat and its explicit follow-up, then finished the unselected comparison. The fresh-chat instruction was to leave the plugin unselected and unmentioned.
