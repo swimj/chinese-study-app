@@ -40,7 +40,9 @@ Read resumes the most recently visited unfinished reading at its bookmarked para
 
 Choose **Library** under Read on Home to pick another reading. The Home bookmark and the Library’s **In progress** label both show the percentage of non-whitespace characters through the end of your bookmarked paragraph. Readings in progress come first, followed by those you haven’t started and those you’ve finished. Newer additions come first within each group. Open a title to read from your bookmark or the beginning. **← Library** returns to the list. **Import reading** works here even when the Library is empty.
 
-The room toolbar carries the **师 Tutor** seal. Keyboard users can reach it with **Jump to room tools** at the start of the room or the browser’s access key for **J**.
+Choose **New chat** on the bottom bar to ask the conversation partner a question from any room. The first message gives the conversation its title. Click its tab to tuck it away or pick it up again. Several can stay open on desktop. On a phone, each fills the screen and **Back** returns to the room. Each quick chat also lives in Talk. **Open in Talk** picks up the same exchange there.
+
+The **师 Tutor** tab at the right opens the journal’s ongoing tutor conversation. In Scrapbook, **Point to something** lets you attach a piece to your question. Keyboard users can reach the room controls with **Jump to room tools** at the start of the room or the browser’s access key for **J**.
 
 In Read, **Set bookmark** saves the paragraph at your current scroll position. **Go to bookmark** returns there. The bookmark also advances automatically as you scroll further. To resume at an earlier paragraph, scroll back and choose **Set bookmark**. Reaching the last paragraph marks the reading finished, including when you open a one-paragraph reading. It stays finished when you reread it or move its bookmark.
 
@@ -54,7 +56,7 @@ After a word is saved or a note is made on a reading, the journal may find a cre
 
 Multiline drafts grow as you write, then scroll inside the field. In Talk and Tutor, press **Enter** to send or **Shift+Enter** to start a new line. When choosing a Chinese IME candidate, Enter confirms the candidate.
 
-Talk, Tutor and margin questions show your submitted words immediately and leave room to draft a follow-up. Live Talk fills in the partner’s reply as it arrives. Tutor exchanges appear when the journal has checked the reply and saved any requested action. You can close a margin question and reopen its marker while the tutor works. If a reply is interrupted, **Retry** recovers the same turn and keeps your next draft.
+Talk, Tutor and margin questions show your submitted words immediately and leave room to draft a follow-up. In live conversations, the partner’s and tutor’s replies appear as they are written. For an ordinary tutor question, the journal records the tutor’s decision to save material or prepare practice and retries unfinished work in the background. You can close a margin question and reopen its marker while the tutor works. If a reply is interrupted, **Retry** recovers the same turn and keeps your next draft.
 
 1. Open **Talk** and start a thread about birdwatching. Describe putting out seeds or waiting to see the birds. Reflect on the exchange, follow a quoted takeaway to the original message, and ask the tutor about it. Opening the same reflection again retrieves the saved review. More messages in this thread start a new stretch.
 2. Ask the tutor for later practice with 只 and 只是. You can ask whether it is queued or look in the activity view in Saved. Open Practice and answer. Full feedback stays with your attempt. A tutor observation can link back to it later, and you can start a direct discussion from the feedback.
