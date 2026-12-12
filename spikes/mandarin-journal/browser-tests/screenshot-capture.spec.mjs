@@ -51,7 +51,16 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
   const note = page.getByRole('textbox', { name: 'Note or question about the screenshot' });
   await expect(note).toBeFocused();
   await expect(note).toHaveValue('');
-  const card = page.locator('.wall .capture');
+  const replace = page.getByRole('button', { name: 'Replace screenshot', exact: true });
+  await expect(replace.locator('svg')).toBeVisible();
+  await note.fill('A note about the new picture');
+  const replacement = page.waitForEvent('filechooser');
+  await replace.press('Enter');
+  await (await replacement).setFiles(await screenshot(page, 2000, 1500));
+  await expect.poll(() => preview.evaluate(img => [img.naturalWidth, img.naturalHeight])).toEqual([1600, 1200]);
+  await expect(note).toHaveValue('A note about the new picture');
+  await note.fill('');
+  const card = page.getByRole('region', { name: 'Jot something down' });
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await card.screenshot({ path: info.outputPath('phone-screenshot-composer.png') });
 

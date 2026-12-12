@@ -1,5 +1,6 @@
 // Line drawings inherit the ink of their labelled control.
 const ICONS = {
+  image: 'M3 5h18v14H3zM3 17l6-6 4 4 3-3 5 5M16.5 8.5a1 1 0 1 0 2 0 1 1 0 1 0-2 0',
   read: 'M12 6c-3-2-6-2-9-1v14c3-1 6-1 9 1 3-2 6-2 9-1V5c-3-1-6-1-9 1zm0 0v14',
   talk: 'M4 4h13v10H9l-4 3v-3H3V5zm15 4h2v11h-2v3l-4-3h-5v-2',
   practice: 'm4 17-1 4 4-1L20 7l-3-3zM14 7l3 3',

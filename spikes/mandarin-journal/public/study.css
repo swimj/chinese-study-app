@@ -57,7 +57,7 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
 }
 .study-page.library .library-index h1 {
   margin: 0;
-  font-family: 'Wall handwriting', var(--serif);
+  font-family: var(--serif);
   font-size: clamp(1.9rem, 5vw, 3.75rem);
 }
 #library-import { padding-block: .4rem; color: var(--solid); text-decoration: underline; text-underline-offset: .2em; }

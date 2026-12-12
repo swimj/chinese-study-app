@@ -21,7 +21,7 @@ const capture = (text: string, context?: string) => ({ type: 'capture' as const,
 function imageFixture(t: TestContext) {
   const directory = mkdtempSync(join(tmpdir(), 'journal-capture-'));
   const path = join(directory, 'test.sqlite');
-  const jpeg = readFileSync(new URL('./public/wall/river-postcard.jpg', import.meta.url));
+  const jpeg = readFileSync(new URL('./test/river-postcard.jpg', import.meta.url));
   const attachmentId = saveAttachment(path, jpeg);
   const calls: TurnContext[] = [];
   const backend = { ...demo, tutor: async (ctx: TurnContext) => {
