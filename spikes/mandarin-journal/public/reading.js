@@ -84,7 +84,7 @@ export function paragraphAtScroll(scroller, rows, currentParagraphId) {
 }
 
 export function createReading({
-  host, importPanel, loadParagraphs, submit, canSubmit, getPending, retryPending, chatAboutReading, setRoomActions, openImported, openAnnotation, refreshAnnotations,
+  host, importPanel, loadParagraphs, submit, canSubmit, getPending, retryPending, chatAboutReading, openImported, openAnnotation, refreshAnnotations,
 }) {
   let state;
   let documentView;
@@ -302,7 +302,12 @@ export function createReading({
   sheet.append(folio, title, importWarning, pasteHistorical, passage);
   scroller.append(sheet);
   const returnControl = node('div', undefined, 'reader-return');
-  returnControl.append(back, progress);
+  const roomActions = node('div', undefined, 'room-toolbar');
+  roomActions.id = 'room-actions';
+  roomActions.setAttribute('role', 'group');
+  roomActions.ariaLabel = 'Reading tools';
+  function setRoomActions(...actions) { roomActions.replaceChildren(...actions); }
+  returnControl.append(back, roomActions, progress);
   host.replaceChildren(returnControl, scroller);
   function updateProgress() {
     if (!active) return;

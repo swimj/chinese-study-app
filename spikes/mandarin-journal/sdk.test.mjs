@@ -30,7 +30,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
     };
     if (req.stream) {
       const events = [
-        ...['嗯', '。'].map(delta => ({ type: 'response.output_text.delta', delta, item_id: out.id, output_index: 0 })),
+        ...Array.from(out.content?.[0]?.text ?? '').map(delta => ({ type: 'response.output_text.delta', delta, item_id: out.id, output_index: 0 })),
         { type: 'response.completed', response },
       ];
       return new Response(events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''), {
@@ -248,6 +248,21 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.deepEqual(userPayload(requests.at(-1)).wordIntake, wordIntake);
   assert.equal(userPayload(requests.at(-1)).recentTutorTurns, undefined);
   assert.doesNotMatch(JSON.stringify(requests.at(-1).text.format.schema), /"oneOf"/);
+  // Split the structured response on every character, including JSON escapes.
+  // The note itself stays internal even when a whole action was returned.
+  const note = { kind: 'note', title: 'Internal title', detail: 'Internal detail', exercise: null };
+  const spoken = '记住了。\nYou said "maybe" and a backslash: \\.';
+  replies = [
+    { type: 'function_call', id: 'fc_stream', call_id: 'call_stream', name: 'recall',
+      arguments: JSON.stringify({ query: 'sample', from: 'saved' }), status: 'completed' },
+    structured({ reply: spoken, action: note }),
+  ];
+  const tutorDeltas = [];
+  assert.deepEqual(await tutorTurn(input, delta => tutorDeltas.push(delta)), { reply: spoken, action: note });
+  assert.equal(tutorDeltas.join(''), spoken);
+  assert.ok(tutorDeltas.length > 2);
+  assert.deepEqual(required(requests.at(-1)), ['action', 'reply']);
+  assert.equal(requests.at(-1).stream, true);
   replies = [plain('嗯。')];
   assert.equal(await friendTurn(input), '嗯。');
   assert(!JSON.stringify(requests.at(-1)).includes('sample observation'));

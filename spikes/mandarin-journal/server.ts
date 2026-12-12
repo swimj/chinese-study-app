@@ -60,6 +60,8 @@ const files = new Map([
   ['/composers.js', ['composers.js', 'text/javascript']],
   ['/practice-form-actions.js', ['practice-form-actions.js', 'text/javascript']],
   ['/turn-progress.js', ['turn-progress.js', 'text/javascript']],
+  ['/chat-rail.js', ['chat-rail.js', 'text/javascript']],
+  ['/chat-rail.css', ['chat-rail.css', 'text/css']],
   ['/chat-stream.js', ['chat-stream.js', 'text/javascript']],
   ['/capture.js', ['capture.js', 'text/javascript']],
   ['/teaching.js', ['teaching.js', 'text/javascript']],
@@ -264,6 +266,15 @@ const server = createServer(async (req, res) => {
       } else await json(200, { paragraphs });
       return;
     }
+    if (req.method === 'GET' && route.startsWith('/api/threads/')) {
+      let id;
+      try { id = decodeURIComponent(route.slice('/api/threads/'.length)); }
+      catch { throw new RequestError(400, 'Invalid conversation link.'); }
+      const thread = journal.getThread(id);
+      if (!thread) throw new RequestError(404, 'This conversation is unavailable.');
+      await json(200, thread);
+      return;
+    }
     if (req.method === 'GET' && (req.url === '/api/state' || req.url === '/api/state?view=attempt')) {
       await json(200, req.url === '/api/state' ? journal.get() : journal.getForAttempt());
       return;
@@ -301,7 +312,8 @@ const server = createServer(async (req, res) => {
         return;
       }
       await activity.action(actionLabels[action.type], action.id, async () => {
-        if (action.type === 'chat' && req.headers.accept?.split(',').some(type => type.trim() === 'application/x-ndjson')) {
+        const conversation = action.type === 'chat' || (action.type === 'tutor' && !action.wordReplyTo && !action.captureQuestionId);
+        if (conversation && req.headers.accept?.split(',').some(type => type.trim() === 'application/x-ndjson')) {
           res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
           res.flushHeaders();
           const state = await journal.act(action, text => line({ type: 'delta', text }));

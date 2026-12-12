@@ -1,0 +1,88 @@
+import assert from 'node:assert/strict';
+import { randomUUID } from 'node:crypto';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
+import { actionSchema, openJournal } from './journal.ts';
+import { demoTutor } from './practice.ts';
+import { events } from './record.ts';
+import type { TurnContext } from './tutor.ts';
+
+const newChat = () => ({ id: randomUUID(), type: 'newThread' as const, quick: true as const, title: 'New chat' });
+const send = (threadId: string, message: string, expectedLastTurnId: string | null = null) => ({
+  id: randomUUID(), type: 'chat' as const, threadId, message, target: 'thread' as const, expectedLastTurnId, source: 'New chat',
+});
+
+test('independent chats use their own partner history, receipts and practice events across reopen', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'quick-chats-'));
+  const path = join(dir, 'journal.sqlite');
+  const inputs: { topic: string | undefined; history: string[] }[] = [];
+  const backend = { mode: 'demo' as const, tutor: async (ctx: TurnContext) => demoTutor(ctx),
+    friend: async (ctx: TurnContext, onText?: (text: string) => void) => {
+      inputs.push({ topic: ctx.topic, history: ctx.chatHistory.map(m => m.text) });
+      const reply = 'Reply to ' + ctx.message;
+      onText?.(reply);
+      return reply;
+    } };
+  let journal = openJournal(path, backend);
+  t.after(() => { journal.close(); rmSync(dir, { recursive: true, force: true }); });
+  const birds = newChat(), trains = newChat();
+  const first = send(birds.id, '今天看见什么鸟？'), second = send(trains.id, '下一班车几点开？');
+  await journal.act(birds);
+  await journal.act(trains);
+  const streamed: string[] = [];
+  await Promise.all([journal.act(first, delta => streamed.push(delta)), journal.act(second)]);
+  assert.deepEqual(streamed, ['Reply to ' + first.message]);
+  assert.equal(journal.get().activeThreadId, 'first');
+  assert.deepEqual(journal.get().chat, []);
+  assert.deepEqual(journal.getThread(trains.id)?.turns.map(m => m.text), [second.message, 'Reply to ' + second.message]);
+
+  const birdsHead = journal.getThread(birds.id)!.lastTurnId;
+  const followUp = send(birds.id, '在阳台上。', birdsHead);
+  await journal.act(followUp);
+  await journal.act(followUp, () => assert.fail('receipt replay must not stream another reply'));
+  assert.deepEqual(inputs, [
+    { topic: first.message, history: [] }, { topic: second.message, history: [] },
+    { topic: first.message, history: [first.message, 'Reply to ' + first.message] },
+  ]);
+  journal.close();
+  journal = openJournal(path, backend);
+  assert.equal(journal.get().quickChats[0].id, birds.id);
+  assert.equal(journal.get().activeThreadId, 'first');
+  const birdTurns = journal.getThread(birds.id)!.turns;
+  assert.deepEqual((await journal.act({ type: 'selectThread', id: randomUUID(), threadId: birds.id })).chat, birdTurns);
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    assert.deepEqual(events(db).filter(e => e.kind === 'chat').map(e => [e.id, e.ref, e.context.respondingTo]), [
+      [first.id, birds.id, undefined], [second.id, trains.id, undefined], [followUp.id, birds.id, 'Reply to ' + first.message],
+    ]);
+  } finally { db.close(); }
+});
+
+test('a targeted send checks the displayed last turn before calling the partner', async t => {
+  let calls = 0;
+  const journal = openJournal(':memory:', { mode: 'demo', tutor: async ctx => demoTutor(ctx),
+    friend: async () => { calls++; return '你好。'; } });
+  t.after(() => journal.close());
+  const thread = newChat();
+  await journal.act(thread);
+  assert.equal(journal.getThread(thread.id)!.lastTurnId, null);
+  assert.equal(journal.getThread('missing'), null);
+  const first = send(thread.id, '谁在那儿？');
+  const stale = send(thread.id, '我们走吧。');
+  await journal.act(first);
+  await assert.rejects(journal.act(stale), /new turn/);
+  await assert.rejects(journal.act(send('missing', '你好。')), /unavailable/);
+  assert.equal(calls, 1);
+  assert.equal(journal.getThread(thread.id)!.turns.length, 2);
+  assert.equal(journal.get().activeThreadId, 'first');
+  assert.equal(actionSchema.safeParse({ ...first, threadId: undefined }).success, false);
+  assert.equal(actionSchema.safeParse({ ...first, expectedLastTurnId: undefined }).success, false);
+  const focused = { ...stale, target: undefined };
+  await assert.rejects(journal.act(focused), /selected conversation changed/);
+  await journal.act({ id: randomUUID(), type: 'selectThread', threadId: thread.id });
+  await assert.rejects(journal.act(focused), /new turn/);
+  assert.equal(calls, 1);
+});

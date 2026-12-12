@@ -49,7 +49,7 @@ import { assignPolicy } from './lifecycle.ts';
 import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day.ts';
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
-import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext, type TutorResult } from './tutor.ts';
+import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
 import { validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
 import {
@@ -117,7 +117,10 @@ export const actionSchema = z.discriminatedUnion('type', [
     wordReplyTo: z.object({ intakeId: id, requestId: id }).optional(),
     captureQuestionId: id.optional(),
   }),
-  z.object({ id, type: z.literal('chat'), message: text, source, threadId: text.optional() }),
+  z.object({ id, type: z.literal('chat'), message: text, source, threadId: text.optional(),
+    target: z.literal('thread').optional(), expectedLastTurnId: text.nullable().optional(),
+  }).refine(a => !a.target || (a.threadId !== undefined && a.expectedLastTurnId !== undefined),
+    'An independent send needs a conversation and its displayed last turn.'),
   z.object({ id, type: z.literal('reflect'), source, threadId: text.optional() }),
   z.object({
     id,
@@ -130,6 +133,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     type: z.literal('newThread'),
     title: z.string().trim().min(1).max(120),
     source: source.optional(),
+    quick: z.literal(true).optional(),
   }),
   z.object({ id, type: z.literal('selectThread'), threadId: text }),
   z.object({
@@ -210,7 +214,10 @@ type Message = TurnContext['tutorHistory'][number] & {
   captureQuestionId?: string;
   captureResolved?: boolean;
 };
-type Thread = { id: string; title: string; source?: string; turns: (Message & { id: string })[] };
+type Thread = { id: string; title: string; source?: string; quickChatAt?: string; turns: (Message & { id: string })[] };
+function threadSummary(thread: Thread) {
+  return { id: thread.id, title: thread.title, lastTurnId: thread.turns.at(-1)?.id ?? null };
+}
 type Reflection = {
   id: string;
   threadId: string;
@@ -294,7 +301,15 @@ type PracticeInputs = {
   refreshSentences: (form: string) => string[];
   skippedForms: () => Set<string>;
 };
+type TutorDelivery = {
+  request: Extract<Action, { type: 'tutor' }>;
+  source: string;
+  reference?: Reference;
+  reply: string;
+  action: TutorAction;
+};
 type Outbox = PracticeInputs & {
+  tutorDelivery?: TutorDelivery;
   readAttachment: (id: string) => Buffer;
   attemptChanges: StorageSnapshot['changes'];
   observations: Message[];
@@ -362,7 +377,7 @@ export const live = !!process.env.OPENAI_API_KEY && process.env.JOURNAL_DEMO !==
 type Backend = {
   recallShadow?: RecallShadowProvider;
   importReading?: (url: URL) => ReturnType<typeof importArticle>;
-  tutor: (ctx: TurnContext) => Promise<TutorResult>;
+  tutor: typeof tutorTurn;
   friend: typeof friendTurn;
   mode: 'live' | 'demo';
 };
@@ -373,7 +388,16 @@ const slow = <T>(value: T) => (demoDelay ? new Promise<T>((r) => setTimeout(() =
 export const engine: Backend = live
   ? { tutor: tutorTurn, friend: friendTurn, mode: 'live' }
   : {
-      tutor: async (ctx) => slow(demoTutor(ctx)),
+      tutor: async (ctx, onText) => {
+        const turn = demoTutor(ctx);
+        if (!onText || !turn.reply) return slow(turn);
+        const chars = Array.from(turn.reply);
+        const split = Math.ceil(chars.length / 2);
+        onText(chars.slice(0, split).join(''));
+        await slow(undefined);
+        if (split < chars.length) onText(chars.slice(split).join(''));
+        return turn;
+      },
       friend: async (ctx, onText) => {
         const reply = await slow(demoFriend(ctx));
         onText?.(reply);
@@ -545,7 +569,9 @@ function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode
     wordIntakes: s.wordIntakes,
     tutor: s.tutor,
     activeThreadId: s.activeThreadId,
-    threads: s.threads.map(({ turns, ...thread }) => ({ ...thread, hasTurns: turns.length > 0 })),
+    threads: s.threads.map(({ id, title, source, turns }) => ({ id, title, source, hasTurns: turns.length > 0 })),
+    quickChats: s.threads.filter((t): t is Thread & { quickChatAt: string } => !!t.quickChatAt).reverse()
+      .sort((a, b) => b.quickChatAt.localeCompare(a.quickChatAt)).slice(0, 6).map(threadSummary),
     chat: activeThread(s).turns,
     reflections: s.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hiddenNotes.has(t.annotationId)) })),
     activity: s.activity,
@@ -572,8 +598,8 @@ function deletedPiece(board: Board, kind: PieceKind, id: string) {
   return board.deletedPieces.some(p => p.kind === kind && p.pieceId === id);
 }
 
-// Saving a previously deleted piece is a new choice. Slow word preparation
-// supplies the deletion to compare against the action that requested the save.
+// Saving a previously deleted piece is a new choice. Delayed saves compare
+// the deletion with the original action that requested the save.
 function showSaved(board: Board, ids: string[], canRestore: (actionId: string) => boolean = () => true) {
   board.deletedPieces = board.deletedPieces.filter(p => p.kind !== 'saved' || !ids.includes(p.pieceId) || !canRestore(p.actionId));
 }
@@ -616,8 +642,9 @@ async function consult<K extends SituationName>(
   backend: Backend,
   name: K,
   ctx: TurnContext,
+  onReplyText?: (text: string) => void,
 ): Promise<SituationOutput<K>> {
-  return validateTurn(name, await backend.tutor(ctx), ctx);
+  return validateTurn(name, await backend.tutor(ctx, onReplyText), ctx);
 }
 /** Run the same standalone situation for fresh intakes and operator reruns. */
 export async function judgeAdmission(request: AdmissionRequest, backend: Backend = engine): Promise<AdmissionBody> {
@@ -675,20 +702,20 @@ function appendSaved(s: State, item: Item) {
   s.saved.push(item);
   logActivity(s, 'Saved ' + item.kind.toLowerCase() + ' · ' + item.title, item.reference?.label ?? item.source, item.reference);
 }
-function keep(s: State, kind: 'Word' | 'Note', title: string, detail: string, src: string, reference?: Reference) {
-  const previous = s.saved.find(item => item.kind === kind && item.title === title && item.detail === detail && item.source === src);
-  if (previous) return showSaved(s.board, [previous.id]);
-  appendSaved(s, { id: randomUUID(), savedAt: new Date().toISOString(), kind, title, detail, source: src, reference });
-}
 /** A stash records a deliberate save on the event that asked the tutor to keep it. */
 async function applyAction(
   s: State, response: { action: TutorAction | null; reply: string }, ctx: TurnContext,
-  outbox: Outbox, eventId: string, reference?: Reference,
+  outbox: Outbox, eventId: string, reference?: Reference, canRestore?: (deletionId: string) => boolean,
 ) {
   const a = response.action;
   if (!a) return;
   if (a.kind === 'stash' || a.kind === 'note') {
-    keep(s, a.kind === 'stash' ? 'Word' : 'Note', a.title, a.detail, ctx.source, reference);
+    const kind = a.kind === 'stash' ? 'Word' : 'Note';
+    const previous = s.saved.find(item => item.kind === kind && item.title === a.title &&
+      item.detail === a.detail && item.source === ctx.source);
+    if (previous) showSaved(s.board, [previous.id], canRestore);
+    else appendSaved(s, { id: randomUUID(), savedAt: new Date().toISOString(), kind,
+      title: a.title, detail: a.detail, source: ctx.source, reference });
     if (a.kind === 'stash') {
       outbox.judgments.push(await outbox.judge(eventId, {
         forms: [{ form: a.title, gloss: a.detail, pinyin: '', example: '' }],
@@ -2496,8 +2523,8 @@ async function mutate(
     case 'retryWord':
       return resumeWord(s.wordIntakes, a);
     case 'newThread': {
-      s.threads.push({ id: a.id, title: a.title.trim(), source: a.source, turns: [] });
-      s.activeThreadId = a.id;
+      s.threads.push({ id: a.id, title: a.title.trim(), source: a.source, turns: [], quickChatAt: a.quick ? now : undefined });
+      if (!a.quick) s.activeThreadId = a.id;
       return;
     }
     case 'selectThread':
@@ -2578,21 +2605,32 @@ async function mutate(
       return postAnnotation(s, a, backend, outbox);
     case 'chat':
     case 'reflect': {
-      const thread = activeThread(s);
-      if (a.threadId && a.threadId !== thread.id)
-        throw new JournalConflict('The selected conversation changed.');
-      const source = thread.source || a.source;
+      const targeted = a.type === 'chat' && a.target === 'thread';
+      const thread = targeted ? s.threads.find(t => t.id === a.threadId) : activeThread(s);
+      if (!thread) throw new JournalConflict('This conversation is unavailable.');
+      if (!targeted && a.threadId && a.threadId !== thread.id) throw new JournalConflict('The selected conversation changed.');
+      if (a.type === 'chat' && a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (thread.turns.at(-1)?.id ?? null))
+        throw new JournalConflict('This conversation has a new turn. Read it before sending.');
+      if (a.type === 'chat' && thread.quickChatAt) {
+        if (!thread.turns.length) {
+          const characters = Array.from(a.message.trim().replace(/\s+/gu, ' '));
+          thread.title = characters.length > 36 ? characters.slice(0, 35).join('') + '…' : characters.join('');
+        }
+        thread.quickChatAt = now;
+      }
+      const messageSource = thread.quickChatAt ? thread.title : a.source;
+      const source = thread.source || messageSource;
       const imported = s.reading.imports.find(entry => entry.id === source);
       const discussion = imported ? readingSource(s.reading, imported.id) : undefined;
       if (a.type === 'reflect') return reflect(s, backend, discussion ?? a.source, outbox);
-      const reply = await backend.friend(context(s, 'ask', a.message, 'chat', discussion ?? source), onChatText);
+      const reply = await backend.friend(context(s, 'ask', a.message, 'chat', discussion ?? source, thread), onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'chat', surface: 'chat', ref: thread.id, text: a.message,
         context: { topic: thread.title, respondingTo: thread.turns.findLast((m) => m.role === 'assistant')?.text },
       });
       thread.turns.push(
-        { id: a.id, role: 'user', text: a.message, source: a.source },
-        { id: randomUUID(), role: 'assistant', text: reply, source: a.source },
+        { id: a.id, role: 'user', text: a.message, source: messageSource },
+        { id: randomUUID(), role: 'assistant', text: reply, source: messageSource },
       );
       return;
     }
@@ -2620,7 +2658,7 @@ async function mutate(
       const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
       const ctx = context(s, 'ask', a.message, a.surface, anchor?.source ?? a.source);
       if (anchor?.reference.kind === 'reading') ctx.readingContext = anchor.source;
-      const response = await consult(backend, 'ask', ctx);
+      const response = await consult(backend, 'ask', ctx, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'ask', surface: a.surface, ref: a.referenceId, text: a.message,
         context: { respondingTo: ctx.source.slice(0, 600) || undefined, tutorSaid: response.reply },
@@ -2629,7 +2667,10 @@ async function mutate(
         { id: a.id, role: 'user', text: a.message, source: ctx.source, sourceLabel: a.sourceLabel, reference: anchor?.reference },
         { role: 'assistant', text: response.reply, source: ctx.source, reference: anchor?.reference },
       );
-      await applyAction(s, response, ctx, outbox, a.id, anchor?.reference);
+      if (response.action) {
+        outbox.tutorDelivery = { request: a, source: ctx.source, reference: anchor?.reference,
+          reply: response.reply, action: response.action };
+      }
       return;
     }
     case 'practice':
@@ -3255,6 +3296,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY CHECK (id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS tutor_action_confirmations(
+      id TEXT PRIMARY KEY REFERENCES receipts(id), kind TEXT NOT NULL, pending TEXT, confirmed_at TEXT,
+      CHECK ((pending IS NULL) != (confirmed_at IS NULL))
+    );
+    CREATE INDEX IF NOT EXISTS pending_tutor_actions ON tutor_action_confirmations(id) WHERE pending IS NOT NULL;
     CREATE TABLE IF NOT EXISTS reading_import_receipts(action_id TEXT PRIMARY KEY REFERENCES receipts(id), document_id TEXT NOT NULL);`);
   initializePractice(db, initial, upgrade);
   function read(scope: Scope = 'journal'): StorageSnapshot {
@@ -3399,15 +3445,17 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const body = await judgeAdmission(request, backend);
     return { id: randomUUID(), eventId, at: new Date().toISOString(), source: admissionSource(backend.mode), body };
   }
+  const precedingReceipt = db.prepare('SELECT 1 FROM receipts a, receipts b WHERE a.id=? AND b.id=? AND a.rowid < b.rowid');
+  function receiptPrecedes(earlier: string, later: string) {
+    return !!precedingReceipt.get(earlier, later);
+  }
   // A deliberate save reverses the learner's withdrawal. Word preparation can
   // finish after another action, so compare the learner actions' receipt order.
   function reopenSavedForms(forms: string[], requestId: string, committed: boolean): NewEvent[] {
     const withdrawn = activeWithdrawals(recordEvents(db, 'withdrawals'));
     return forms.flatMap(form => {
       const ref = withdrawn.get(form);
-      if (!ref || (committed && !db.prepare(
-        'SELECT 1 FROM receipts w, receipts s WHERE w.id=? AND s.id=? AND w.rowid < s.rowid',
-      ).get(ref, requestId))) return [];
+      if (!ref || (committed && !receiptPrecedes(ref, requestId))) return [];
       return [{ id: randomUUID(), at: new Date().toISOString(), kind: 'admissionWithdrawalUndone' as const,
         surface: 'intake', ref, text: '', targets: [form], context: { requestId } }];
     });
@@ -3601,9 +3649,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
                     ? intake.firstClarificationId ?? originalSave : originalSave;
                   for (const event of reopenSavedForms(titles, saveId, true)) appendEvent(db, event);
                   // Both actions have committed receipts. A later deletion wins even across a restart.
-                  showSaved(latest.board, items.map(item => item.id), deleted => Boolean(db.prepare(
-                    'SELECT 1 FROM receipts d, receipts s WHERE d.id=? AND s.id=? AND d.rowid < s.rowid',
-                  ).get(deleted, intake.requestId === intake.id ? originalSave : intake.requestId)));
+                  const visibilityRequest = intake.requestId === intake.id ? originalSave : intake.requestId;
+                  showSaved(latest.board, items.map(item => item.id), deleted => receiptPrecedes(deleted, visibilityRequest));
                 }
                 // The practice line names what is admitted now, by this judgment or before.
                 const admittedNow = admittedOf(db);
@@ -4085,14 +4132,14 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       running = true;
       setImmediate(async () => {
         try {
-          do {
+          while (again && !closed) {
             again = false;
             await task();
-          } while (again && !closed);
+          }
         } catch {
           // A storage failure leaves the pending request durable. Retry after a
           // short delay without logging learner input or trapping the request loop.
-          setTimeout(wake, 1000).unref();
+          if (!closed) setTimeout(wake, 1000).unref();
         } finally {
           running = false;
         }
@@ -4115,6 +4162,20 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       await finishMissFeedback(pending.id);
     }
   });
+  // Each recorded decision gets a chance even when another delivery keeps failing.
+  const tutorActions = worker(async () => {
+    let failed = false;
+    for (const { id } of db.prepare('SELECT id FROM tutor_action_confirmations WHERE pending IS NOT NULL ORDER BY rowid').all()) {
+      if (closed) return;
+      try {
+        await enqueue(() => closed ? undefined : background('Deliver tutor action', String(id), () =>
+          deliverTutorAction(String(id), () => transaction(db, 'BEGIN', () => recentPracticeView(read('practice'))))));
+      } catch {
+        failed = true;
+      }
+    }
+    if (failed) throw new Error('Tutor action delivery will retry.');
+  });
   const wakeWords = words.wake;
   const wakeMedia = media.wake;
 
@@ -4123,8 +4184,15 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       db.prepare("UPDATE journal SET body=json_insert(body,'$.tutor[#]',json(?)),revision=revision+1 WHERE id=1")
         .run(JSON.stringify(message));
   }
+  async function deliverTutorAction<V extends PracticeView>(id: string, render: () => V) {
+    const row = db.prepare('SELECT pending FROM tutor_action_confirmations WHERE id=? AND pending IS NOT NULL').get(id);
+    if (!row) return;
+    const delivery: TutorDelivery = JSON.parse(String(row.pending));
+    return perform(delivery.request, render, undefined, readPractice('journal'), delivery);
+  }
   async function perform<V extends PracticeView>(a: Action, render: () => V,
-    onChatText?: (text: string) => void, snapshot = readPractice(practiceActions.has(a.type) ? 'practice' : 'journal')) {
+    onChatText?: (text: string) => void, snapshot = readPractice(practiceActions.has(a.type) ? 'practice' : 'journal'),
+    delivery?: TutorDelivery): Promise<ActionResult<V>> {
     let { s } = snapshot;
     const { inputs } = snapshot;
     const practiceAction = practiceActions.has(a.type);
@@ -4140,7 +4208,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         : { id: a.id, kind: s.wordIntakes.some(item => item.id === a.id) ? 'word' : 'tutor' };
       return { ...state, captureResult };
     };
-    if (old) {
+    if (delivery) {
+      if (!old || old.fingerprint !== hash) throw new Error('Tutor action delivery has no matching turn receipt.');
+    } else if (old) {
       if (old.fingerprint !== hash)
         throw new JournalConflict('This action ID already identifies a different request.');
       activityOutcome('Receipt replay');
@@ -4171,13 +4241,18 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       recentExternalMoments: (since, until) => recentExternalMoments(db, since, until),
       ...inputs, events: [], judgments: [], observations: [], attemptChanges: snapshot.changes, currentPracticeInputs: practiceInputs,
       judge: async (eventId, input) => {
-        if (input.explicit) outbox.events.push(...reopenSavedForms(input.forms.map(w => w.form), a.id, false));
+        if (input.explicit) outbox.events.push(...reopenSavedForms(input.forms.map(w => w.form), a.id, !!delivery));
         return judge(eventId, input);
       },
       hasLookupCandidates: () => lookupCandidates(lookupEncounters(path), lookupReviews(db), admissionSource(backend.mode)).length > 0,
       admitted: () => outbox.judgments.length ? admittedOf(db, outbox.judgments, inputs.lookupOutcomes(), outbox.events) : inputs.admitted(),
     };
-    const imported = await mutate(s, a, backend, reviewImport, outbox, onChatText);
+    const imported = delivery
+      ? await applyAction(s, delivery, context(s, 'ask', delivery.request.message, delivery.request.surface, delivery.source),
+          outbox, a.id, delivery.reference, deleted => receiptPrecedes(deleted, a.id))
+      : await mutate(s, a, backend, reviewImport, outbox, onChatText);
+    // A stash admission can finish after shutdown. Leave its delivery for the next open.
+    if (delivery && closed) throw new Error('Journal closed during tutor action delivery.');
     db.exec('BEGIN IMMEDIATE');
     try {
       let practiceSnapshot: StorageSnapshot = snapshot;
@@ -4207,7 +4282,17 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       const admissionChanged = !practiceAction && outbox.judgments.length > 0;
       writePractice(db, practiceSnapshot, zoneChanged || admissionChanged);
       appendObservations(outbox.observations);
-      db.prepare('INSERT INTO receipts VALUES (?,?)').run(a.id, hash);
+      if (delivery) {
+        const confirmed = db.prepare('UPDATE tutor_action_confirmations SET confirmed_at=?,pending=NULL WHERE id=? AND pending IS NOT NULL')
+          .run(new Date().toISOString(), a.id);
+        if (!confirmed.changes) throw new JournalConflict('Tutor action was already delivered.');
+      } else {
+        db.prepare('INSERT INTO receipts VALUES (?,?)').run(a.id, hash);
+        if (outbox.tutorDelivery) {
+          db.prepare('INSERT INTO tutor_action_confirmations(id,kind,pending) VALUES (?,?,?)')
+            .run(a.id, outbox.tutorDelivery.action.kind, JSON.stringify(outbox.tutorDelivery));
+        }
+      }
       if (a.type === 'importReading' && imported) {
         db.prepare('INSERT INTO reading_import_receipts VALUES (?,?)').run(a.id, imported.documentId);
       }
@@ -4282,7 +4367,16 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return activity ? activity.action('Answer practice card', a.id, grade) : grade();
   }
   async function act<V extends PracticeView>(a: Action, render: () => V, onChatText?: (text: string) => void): Promise<ActionResult<V>> {
-    if (a.type !== 'answer') return enqueue(() => perform(a, render, onChatText));
+    if (a.type !== 'answer') return enqueue(async () => {
+      const view = await perform(a, render, onChatText);
+      if (a.type === 'tutor') {
+        // The dialogue and its decision are durable. An effect can finish later
+        // without asking the learner to resend or regenerating what was agreed.
+        try { return await deliverTutorAction(a.id, render) ?? view; }
+        catch { tutorActions.wake(); }
+      }
+      return view;
+    });
     const result = await enqueue(() => answer(a, render));
     if (result.practice.pendingRecall?.id !== a.id && !result.attempts.some(attempt => attempt.id === a.id && attempt.pendingFeedback))
       return result;
@@ -4290,6 +4384,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return closed ? result : render();
   }
 
+  if (db.prepare('SELECT 1 FROM tutor_action_confirmations WHERE pending IS NOT NULL LIMIT 1').get()) tutorActions.wake();
   triage.wake();
   wakeWords();
   wakeMedia();
@@ -4301,6 +4396,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   if (initialState.practice.pendingRecall || initialState.attempts.some(a => a.pendingFeedback)) feedbackRecovery.wake();
   return {
     get: () => reconciled('journal', fullView),
+    getThread(id: string) {
+      const { s, journalRevision, practiceRevision } = read();
+      const thread = s.threads.find(t => t.id === id);
+      return thread ? { ...threadSummary(thread), turns: thread.turns, revision: journalRevision + practiceRevision } : null;
+    },
     // Opening an attempt from a bookmark needs the journal shell, without reconciling the active deck.
     getForAttempt: () => transaction(db, 'BEGIN', () => {
       const snapshot = read();
@@ -4327,6 +4427,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     busy() {
       const { s } = read();
       return (
+        tutorActions.busy() || !!db.prepare('SELECT 1 FROM tutor_action_confirmations WHERE pending IS NOT NULL LIMIT 1').get() ||
         shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || triage.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() || needsCard(s.practice) ||
         (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
         s.saved.some(item => item.triage?.status === 'pending') || s.wordIntakes.some((item) => item.status === 'pending') ||

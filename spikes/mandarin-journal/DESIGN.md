@@ -103,6 +103,15 @@ differently. Each gives the learner a way back and access to the same tutor.
 
 ### Talk and projects
 
+The bottom chat bar lets the learner start a Talk thread wherever a question
+comes up. Each conversation has a coloured tab and a small window. Two can
+sit side by side while Talk keeps its own place. **Open in Talk** takes that
+conversation into the room. On a phone, the tabs open one full-screen chat at
+a time. The rightmost tab belongs to the tutor and opens the full right column
+on desktop. [Desktop chat bar](design/chat-rail/desktop.png) ·
+[Phone tabs](design/chat-rail/phone-tabs.png) · [Phone chat](design/chat-rail/phone-chat.png) ·
+[Phone tutor](design/chat-rail/phone-tutor.png)
+
 A conversation on its own is not interesting; there are endless chatbots.
 What it is about is what matters. Many conversations are projects without a
 deliverable: talking builds a shared understanding of something. Projects
@@ -362,3 +371,4 @@ These describe the prototype now, not lasting rules.
 | 2026-11-26 | Read carries one offer and a Library door. The Library holds the reading index and reader. | Justin, Library packet |
 | 2026-12-09 | Guide repeated practice with quiet, accessible cues. Reserve helper text for unfamiliar decisions. | Justin, practice feedback |
 | 2026-12-12 | Adopt the plain serif look across the journal and the coloured landmark grid on Home. | Justin, desktop and phone preview review |
+| 2026-12-12 | Put quick Talk conversations and the tutor in the bottom chat bar. Stream tutor replies and recover unfinished tutor actions in the background. | Justin, chat rail discussion |
