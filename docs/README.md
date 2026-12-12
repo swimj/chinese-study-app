@@ -132,6 +132,8 @@ hosted operations, and contributor development clearly separated.
   including the skill’s interactive draft-review procedure.
 - Contributor environments: [scripts](scripts.md) and the
   [local introduction development aid](word-introduction-lab.md).
+- Contributor previews: [Preview testbed](preview-testbed.md) explains how to
+  launch and reset a disposable preview and what each fixture can verify.
 - Prompt development: [preserving working behavior while adapting model calls](prompt-development.md),
   including prompt lineage, contract changes, and retained comparison evidence.
 
@@ -173,5 +175,3 @@ and the referenced documents.
 | 2026-10-07 | The service-boundary document mixes guarantees, alternatives, the hosted package, one-time migration, and acceptance scenarios. The frontier combines direction, constraints, and unresolved decisions. These documents still need clearer responsibilities. |
 | 2026-10-07 | Legacy in-repo plans and vision copies need a retention decision: useful conclusions need current explanatory homes, and retained historical material needs a deliberate reference role alongside the Steward workspace. |
 | 2026-10-08 | The local introduction lab is an exploratory development aid. Its longer-term role and the documentation needed for it remain undecided; a reusable local prompt-development workflow has not been specified. |
-
-Contributor previews: [Preview testbed](preview-testbed.md) provides the scenario catalog, fixture levels, launch/reset commands, and evidence boundaries.
