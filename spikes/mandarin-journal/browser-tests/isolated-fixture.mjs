@@ -1,0 +1,40 @@
+import { spawn } from 'node:child_process';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
+import { fileURLToPath } from 'node:url';
+import { test } from '@playwright/test';
+
+// Journeys that change journal history each run against their own disposable fixture.
+export const fixtureTest = test.extend({
+  fixtureDeck: ['week', { option: true }],
+  fixtureURL: async ({ fixtureDeck }, use) => {
+    const reservation = createServer().listen(0, '127.0.0.1');
+    await once(reservation, 'listening');
+    const { port } = reservation.address();
+    await new Promise(resolve => reservation.close(resolve));
+
+    const fixtureURL = 'http://127.0.0.1:' + port;
+    const child = spawn(process.execPath, [fileURLToPath(new URL('./fixture.mjs', import.meta.url)), fixtureDeck], {
+      env: { ...process.env, JOURNAL_DEMO: '1', JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_PORT: String(port) },
+      cwd: fileURLToPath(new URL('../', import.meta.url)),
+      stdio: ['ignore', 'pipe', 'inherit'],
+    });
+    let startup = '';
+    let ready;
+    const listening = new Promise(resolve => { ready = resolve; });
+    const closed = once(child, 'close');
+    child.stdout.setEncoding('utf8').on('data', chunk => {
+      startup += chunk;
+      if (startup.includes('demo tutor · ' + fixtureURL)) ready();
+    });
+    try {
+      await Promise.race([listening, closed.then(([code]) => {
+        throw new Error('Journal fixture exited before listening (' + code + '). ' + startup);
+      })]);
+      await use(fixtureURL);
+    } finally {
+      child.kill();
+      await closed;
+    }
+  },
+});
