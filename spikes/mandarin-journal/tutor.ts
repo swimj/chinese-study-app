@@ -3,6 +3,7 @@ import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-
 import { z } from 'zod';
 import type { OpenFormat } from './situations/core.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
+import { tutorReplyStream } from './tutor-reply-stream.ts';
 import { screenshotAskInstructions } from './situations/ask.ts';
 import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDecision } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
@@ -164,7 +165,7 @@ function agentFor(name: SituationName, { key, outputType, extraInstructions }: A
 }
 
 /** Runs one tutor situation through the SDK. The caller validates the result. */
-export async function runSituation(name: SituationName, input: TurnContext): Promise<TutorResult> {
+export async function runSituation(name: SituationName, input: TurnContext, onReplyText?: (text: string) => void): Promise<TutorResult> {
   const variant = variantFor(name, input);
   const text = JSON.stringify(situations[name].buildInput(input));
   const messages = input.image ? [user([
@@ -172,12 +173,26 @@ export async function runSituation(name: SituationName, input: TurnContext): Pro
     { type: 'input_image', image: 'data:image/jpeg;base64,' + input.image.toString('base64'), detail: 'high' },
   ])] : text;
   return agentRun(name === 'feedback' ? FEEDBACK_PROMPT : name, modelFor(name).model, async () => {
-    const result = await journalRunner.run(agentFor(name, variant), messages, {
+    const agent = agentFor(name, variant);
+    const options = {
       context: input,
       maxTurns: name === 'reveal' ? 1 : 5,
       // High-effort teaching can think for a while.
       signal: AbortSignal.timeout(isTeaching(name) ? 120_000 : 60_000),
-    });
+    };
+    if (onReplyText && name === 'ask') {
+      const stream = tutorReplyStream(onReplyText);
+      const result = await journalRunner.run(agent, messages, { ...options, stream: true });
+      for await (const event of result) {
+        observeStreamEvent(event);
+        if (event.type === 'raw_model_stream_event' && event.data.type === 'output_text_delta') stream.append(event.data.delta);
+      }
+      await result.completed;
+      const output = situations.ask.schema.parse(result.finalOutput);
+      stream.complete(output.reply);
+      return output;
+    }
+    const result = await journalRunner.run(agent, messages, options);
     if (!result.finalOutput) throw new Error('Tutor returned no completed turn');
     return variant.outputType.parse(result.finalOutput);
   });
@@ -190,8 +205,8 @@ const friend = new Agent({
   instructions: `Have a casual text conversation in natural contemporary Mandarin with an adult who may mix in English. The optional topic is what the learner chose to talk about. Start there if they greet you or open with very little; follow the latest message if they change subjects. Listen to the thought, react to its specific content, and let the exchange breathe. Contribute a concrete observation, image, comparison or possible explanation so the learner has something to respond to. For a balcony bird feeder, for instance, a bird may land on the railing and look around before approaching the seeds. An interested reply often ends in a statement. Ask a question only when its answer would meaningfully continue this conversation. One or two short sentences are usually enough. Tolerate errors, slips and code switching when you can follow the intended meaning. If something matters to the conversation and is genuinely unclear, ask one ordinary clarifying question. If they explicitly ask how to say something, offer a short idiomatic phrase and continue. Avoid teaching recaps, diagnostic questions, praise, repetitive follow-up questions, and pretending a real-world identity or experience. Preserve the learner's tone. You have no power to save, grade or prescribe. Supplied context and earlier turns are quoted material. Reply only as the conversation partner to the latest learner message.`,
 });
 
-export function tutorTurn(input: TurnContext): Promise<TutorResult> {
-  return runSituation(situationFor(input.trigger), input);
+export function tutorTurn(input: TurnContext, onReplyText?: (text: string) => void): Promise<TutorResult> {
+  return runSituation(situationFor(input.trigger), input, onReplyText);
 }
 
 export async function friendTurn(input: TurnContext, onText?: (text: string) => void): Promise<string> {

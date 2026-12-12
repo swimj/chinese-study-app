@@ -310,7 +310,8 @@ const server = createServer(async (req, res) => {
         return;
       }
       await activity.action(actionLabels[action.type], action.id, async () => {
-        if (action.type === 'chat' && req.headers.accept?.split(',').some(type => type.trim() === 'application/x-ndjson')) {
+        const conversation = action.type === 'chat' || (action.type === 'tutor' && !action.wordReplyTo && !action.captureQuestionId);
+        if (conversation && req.headers.accept?.split(',').some(type => type.trim() === 'application/x-ndjson')) {
           res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'Cache-Control': 'no-store' });
           res.flushHeaders();
           const state = await journal.act(action, text => line({ type: 'delta', text }));

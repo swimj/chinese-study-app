@@ -49,7 +49,7 @@ import { assignPolicy } from './lifecycle.ts';
 import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day.ts';
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
-import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext, type TutorResult } from './tutor.ts';
+import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
 import { validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
 import {
@@ -300,7 +300,15 @@ type PracticeInputs = {
   refreshSentences: (form: string) => string[];
   skippedForms: () => Set<string>;
 };
+type TutorDelivery = {
+  request: Extract<Action, { type: 'tutor' }>;
+  source: string;
+  reference?: Reference;
+  reply: string;
+  action: TutorAction;
+};
 type Outbox = PracticeInputs & {
+  tutorDelivery?: TutorDelivery;
   readAttachment: (id: string) => Buffer;
   attemptChanges: StorageSnapshot['changes'];
   observations: Message[];
@@ -368,7 +376,7 @@ export const live = !!process.env.OPENAI_API_KEY && process.env.JOURNAL_DEMO !==
 type Backend = {
   recallShadow?: RecallShadowProvider;
   importReading?: (url: URL) => ReturnType<typeof importArticle>;
-  tutor: (ctx: TurnContext) => Promise<TutorResult>;
+  tutor: typeof tutorTurn;
   friend: typeof friendTurn;
   mode: 'live' | 'demo';
 };
@@ -379,7 +387,16 @@ const slow = <T>(value: T) => (demoDelay ? new Promise<T>((r) => setTimeout(() =
 export const engine: Backend = live
   ? { tutor: tutorTurn, friend: friendTurn, mode: 'live' }
   : {
-      tutor: async (ctx) => slow(demoTutor(ctx)),
+      tutor: async (ctx, onText) => {
+        const turn = demoTutor(ctx);
+        if (!onText || !turn.reply) return slow(turn);
+        const chars = Array.from(turn.reply);
+        const split = Math.ceil(chars.length / 2);
+        onText(chars.slice(0, split).join(''));
+        await slow(undefined);
+        if (split < chars.length) onText(chars.slice(split).join(''));
+        return turn;
+      },
       friend: async (ctx, onText) => {
         const reply = await slow(demoFriend(ctx));
         onText?.(reply);
@@ -624,8 +641,9 @@ async function consult<K extends SituationName>(
   backend: Backend,
   name: K,
   ctx: TurnContext,
+  onReplyText?: (text: string) => void,
 ): Promise<SituationOutput<K>> {
-  return validateTurn(name, await backend.tutor(ctx), ctx);
+  return validateTurn(name, await backend.tutor(ctx, onReplyText), ctx);
 }
 /** Run the same standalone situation for fresh intakes and operator reruns. */
 export async function judgeAdmission(request: AdmissionRequest, backend: Backend = engine): Promise<AdmissionBody> {
@@ -2639,7 +2657,7 @@ async function mutate(
       const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
       const ctx = context(s, 'ask', a.message, a.surface, anchor?.source ?? a.source);
       if (anchor?.reference.kind === 'reading') ctx.readingContext = anchor.source;
-      const response = await consult(backend, 'ask', ctx);
+      const response = await consult(backend, 'ask', ctx, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'ask', surface: a.surface, ref: a.referenceId, text: a.message,
         context: { respondingTo: ctx.source.slice(0, 600) || undefined, tutorSaid: response.reply },
@@ -2648,7 +2666,10 @@ async function mutate(
         { id: a.id, role: 'user', text: a.message, source: ctx.source, sourceLabel: a.sourceLabel, reference: anchor?.reference },
         { role: 'assistant', text: response.reply, source: ctx.source, reference: anchor?.reference },
       );
-      await applyAction(s, response, ctx, outbox, a.id, anchor?.reference);
+      if (response.action) {
+        outbox.tutorDelivery = { request: a, source: ctx.source, reference: anchor?.reference,
+          reply: response.reply, action: response.action };
+      }
       return;
     }
     case 'practice':
@@ -3274,6 +3295,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY CHECK (id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
+    CREATE TABLE IF NOT EXISTS tutor_action_confirmations(
+      id TEXT PRIMARY KEY REFERENCES receipts(id), kind TEXT NOT NULL, pending TEXT, confirmed_at TEXT,
+      CHECK ((pending IS NULL) != (confirmed_at IS NULL))
+    );
+    CREATE INDEX IF NOT EXISTS pending_tutor_actions ON tutor_action_confirmations(id) WHERE pending IS NOT NULL;
     CREATE TABLE IF NOT EXISTS reading_import_receipts(action_id TEXT PRIMARY KEY REFERENCES receipts(id), document_id TEXT NOT NULL);`);
   initializePractice(db, initial, upgrade);
   function read(scope: Scope = 'journal'): StorageSnapshot {
@@ -4134,6 +4160,20 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       await finishMissFeedback(pending.id);
     }
   });
+  // Each recorded decision gets a chance even when another delivery keeps failing.
+  const tutorActions = worker(async () => {
+    let failed = false;
+    for (const { id } of db.prepare('SELECT id FROM tutor_action_confirmations WHERE pending IS NOT NULL ORDER BY rowid').all()) {
+      if (closed) return;
+      try {
+        await enqueue(() => closed ? undefined : background('Deliver tutor action', String(id), () =>
+          deliverTutorAction(String(id), () => transaction(db, 'BEGIN', () => recentPracticeView(read('practice'))))));
+      } catch {
+        failed = true;
+      }
+    }
+    if (failed) throw new Error('Tutor action delivery will retry.');
+  });
   const wakeWords = words.wake;
   const wakeMedia = media.wake;
 
@@ -4142,8 +4182,15 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       db.prepare("UPDATE journal SET body=json_insert(body,'$.tutor[#]',json(?)),revision=revision+1 WHERE id=1")
         .run(JSON.stringify(message));
   }
+  async function deliverTutorAction<V extends PracticeView>(id: string, render: () => V) {
+    const row = db.prepare('SELECT pending FROM tutor_action_confirmations WHERE id=? AND pending IS NOT NULL').get(id);
+    if (!row) return;
+    const delivery: TutorDelivery = JSON.parse(String(row.pending));
+    return perform(delivery.request, render, undefined, readPractice('journal'), delivery);
+  }
   async function perform<V extends PracticeView>(a: Action, render: () => V,
-    onChatText?: (text: string) => void, snapshot = readPractice(practiceActions.has(a.type) ? 'practice' : 'journal')) {
+    onChatText?: (text: string) => void, snapshot = readPractice(practiceActions.has(a.type) ? 'practice' : 'journal'),
+    delivery?: TutorDelivery): Promise<ActionResult<V>> {
     let { s } = snapshot;
     const { inputs } = snapshot;
     const practiceAction = practiceActions.has(a.type);
@@ -4159,7 +4206,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         : { id: a.id, kind: s.wordIntakes.some(item => item.id === a.id) ? 'word' : 'tutor' };
       return { ...state, captureResult };
     };
-    if (old) {
+    if (delivery) {
+      if (!old || old.fingerprint !== hash) throw new Error('Tutor action delivery has no matching turn receipt.');
+    } else if (old) {
       if (old.fingerprint !== hash)
         throw new JournalConflict('This action ID already identifies a different request.');
       activityOutcome('Receipt replay');
@@ -4190,13 +4239,16 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       recentExternalMoments: (since, until) => recentExternalMoments(db, since, until),
       ...inputs, events: [], judgments: [], observations: [], attemptChanges: snapshot.changes, currentPracticeInputs: practiceInputs,
       judge: async (eventId, input) => {
-        if (input.explicit) outbox.events.push(...reopenSavedForms(input.forms.map(w => w.form), a.id, false));
+        if (input.explicit) outbox.events.push(...reopenSavedForms(input.forms.map(w => w.form), a.id, !!delivery));
         return judge(eventId, input);
       },
       hasLookupCandidates: () => lookupCandidates(lookupEncounters(path), lookupReviews(db), admissionSource(backend.mode)).length > 0,
       admitted: () => outbox.judgments.length ? admittedOf(db, outbox.judgments, inputs.lookupOutcomes(), outbox.events) : inputs.admitted(),
     };
-    const imported = await mutate(s, a, backend, reviewImport, outbox, onChatText);
+    const imported = delivery
+      ? await applyAction(s, delivery, context(s, 'ask', delivery.request.message, delivery.request.surface, delivery.source),
+          outbox, a.id, delivery.reference)
+      : await mutate(s, a, backend, reviewImport, outbox, onChatText);
     db.exec('BEGIN IMMEDIATE');
     try {
       let practiceSnapshot: StorageSnapshot = snapshot;
@@ -4226,7 +4278,17 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       const admissionChanged = !practiceAction && outbox.judgments.length > 0;
       writePractice(db, practiceSnapshot, zoneChanged || admissionChanged);
       appendObservations(outbox.observations);
-      db.prepare('INSERT INTO receipts VALUES (?,?)').run(a.id, hash);
+      if (delivery) {
+        const confirmed = db.prepare('UPDATE tutor_action_confirmations SET confirmed_at=?,pending=NULL WHERE id=? AND pending IS NOT NULL')
+          .run(new Date().toISOString(), a.id);
+        if (!confirmed.changes) throw new JournalConflict('Tutor action was already delivered.');
+      } else {
+        db.prepare('INSERT INTO receipts VALUES (?,?)').run(a.id, hash);
+        if (outbox.tutorDelivery) {
+          db.prepare('INSERT INTO tutor_action_confirmations(id,kind,pending) VALUES (?,?,?)')
+            .run(a.id, outbox.tutorDelivery.action.kind, JSON.stringify(outbox.tutorDelivery));
+        }
+      }
       if (a.type === 'importReading' && imported) {
         db.prepare('INSERT INTO reading_import_receipts VALUES (?,?)').run(a.id, imported.documentId);
       }
@@ -4301,7 +4363,16 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return activity ? activity.action('Answer practice card', a.id, grade) : grade();
   }
   async function act<V extends PracticeView>(a: Action, render: () => V, onChatText?: (text: string) => void): Promise<ActionResult<V>> {
-    if (a.type !== 'answer') return enqueue(() => perform(a, render, onChatText));
+    if (a.type !== 'answer') return enqueue(async () => {
+      const view = await perform(a, render, onChatText);
+      if (a.type === 'tutor') {
+        // The dialogue and its decision are durable. An effect can finish later
+        // without asking the learner to resend or regenerating what was agreed.
+        try { return await deliverTutorAction(a.id, render) ?? view; }
+        catch { tutorActions.wake(); }
+      }
+      return view;
+    });
     const result = await enqueue(() => answer(a, render));
     if (result.practice.pendingRecall?.id !== a.id && !result.attempts.some(attempt => attempt.id === a.id && attempt.pendingFeedback))
       return result;
@@ -4309,6 +4380,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return closed ? result : render();
   }
 
+  if (db.prepare('SELECT 1 FROM tutor_action_confirmations WHERE pending IS NOT NULL LIMIT 1').get()) tutorActions.wake();
   triage.wake();
   wakeWords();
   wakeMedia();
@@ -4351,6 +4423,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     busy() {
       const { s } = read();
       return (
+        tutorActions.busy() || !!db.prepare('SELECT 1 FROM tutor_action_confirmations WHERE pending IS NOT NULL LIMIT 1').get() ||
         shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || triage.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() || needsCard(s.practice) ||
         (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
         s.saved.some(item => item.triage?.status === 'pending') || s.wordIntakes.some((item) => item.status === 'pending') ||
