@@ -108,7 +108,9 @@ comes up. Each conversation has a coloured tab and a small window. Two can
 sit side by side while Talk keeps its own place. **Open in Talk** takes that
 conversation into the room. On a phone, the tabs open one full-screen chat at
 a time. The rightmost tab belongs to the tutor and opens the full right column
-on desktop.
+on desktop. [Desktop chat bar](design/chat-rail/desktop.png) ·
+[Phone tabs](design/chat-rail/phone-tabs.png) · [Phone chat](design/chat-rail/phone-chat.png) ·
+[Phone tutor](design/chat-rail/phone-tutor.png)
 
 A conversation on its own is not interesting; there are endless chatbots.
 What it is about is what matters. Many conversations are projects without a
