@@ -24,6 +24,12 @@ To use the real agent, supply `OPENAI_API_KEY` in the environment or in an ignor
 
 Which journal opens is separate from the tutor mode. `npm start` opens this checkout's fixture, a realistic demo week built on first start. `npm run start:live` opens the real journal, which lives outside every checkout and only opens from the primary checkout. After [one-time tunnel setup](RUNBOOK.md#connect-the-live-journal-if-justin-chooses), the same command also connects the ChatGPT plugin. `npm run start:copy` opens a copy made with `npm run journal:copy-live`. The [runbook](RUNBOOK.md) covers paths, ports, updates, backups and restore.
 
+## Leave developer feedback
+
+Start with `JOURNAL_DEV_NOTES=1 npm start` and reload the journal. On desktop, click **Dev** on the left edge or press **Ctrl+Shift+Y**. **Enter** saves a note about the app and returns to the previous control. **Escape** discards it. No tutor or model receives the note. Anyone with journal access can read notes and screenshots while this mode is on.
+
+On the Mini, `npm run pull-dev-notes -- --from http://127.0.0.1:4317` submits each new observation and its context to the chief’s **pending** inbox. Run it only for notes you want to share. The script keeps screenshots in local scratch space and references them in the hand-in until `sm` supports attachments. See the [developer notes runbook](RUNBOOK.md#collect-developer-notes) and [desktop layout with chat overflow](design/dev-notes/overflow.png).
+
 ## Bring a moment from another tutor
 
 Select the Mandarin Journal plugin once in a ChatGPT tutoring chat. If a point matters, ask “please record this in my Mandarin journal.” ChatGPT can also save a moment when your own words show a specific difficulty. Each captured moment becomes a Scrapbook note labelled **External tutor · ChatGPT**, with your wording, what was difficult, and any explanation ChatGPT already gave.

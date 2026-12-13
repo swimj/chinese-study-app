@@ -7,7 +7,8 @@ import { test } from '@playwright/test';
 // Journeys that change journal history each run against their own disposable fixture.
 export const fixtureTest = test.extend({
   fixtureDeck: ['week', { option: true }],
-  fixtureURL: async ({ fixtureDeck }, use) => {
+  devNotes: [false, { option: true }],
+  fixtureURL: async ({ fixtureDeck, devNotes }, use) => {
     const reservation = createServer().listen(0, '127.0.0.1');
     await once(reservation, 'listening');
     const { port } = reservation.address();
@@ -15,7 +16,7 @@ export const fixtureTest = test.extend({
 
     const fixtureURL = 'http://127.0.0.1:' + port;
     const child = spawn(process.execPath, [fileURLToPath(new URL('./fixture.mjs', import.meta.url)), fixtureDeck], {
-      env: { ...process.env, JOURNAL_DEMO: '1', JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_PORT: String(port) },
+      env: { ...process.env, JOURNAL_DEV_NOTES: devNotes ? '1' : '0', JOURNAL_DEMO: '1', JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_PORT: String(port) },
       cwd: fileURLToPath(new URL('../', import.meta.url)),
       stdio: ['ignore', 'pipe', 'inherit'],
     });

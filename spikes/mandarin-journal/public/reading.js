@@ -606,6 +606,8 @@ export function createReading({
       openImported(documentId);
     },
     documentId: () => documentView?.id,
+    currentPosition: () => documentView && !scroller.hidden && rows.has(currentParagraphId)
+      ? { documentId: documentView.id, paragraphId: currentParagraphId } : undefined,
     tutorContext(reference) {
       const target = lookup(state, reference);
       if (!target) return { source: 'Reading', title: 'Reading' };

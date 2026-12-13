@@ -25,7 +25,8 @@ import { startReaderGrowth } from './reader-growth-queue.ts';
 import { readerWorkflow, ReaderRequestError } from './reader-workflow.ts';
 import { lookupShownRequest } from './reader-lookup-input.ts';
 import { feedbackRequest, readerLedger } from './reader-ledger.ts';
-import { AttachmentError, maxAttachmentBytes, readAttachment, saveAttachment } from './attachments.ts';
+import { devNoteInput, devNotes } from './dev-notes.ts';
+import { AttachmentError, maxAttachmentBytes, readJpeg, saveJpeg } from './attachments.ts';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const release = openLanguageRelease();
@@ -40,6 +41,7 @@ const storage = resolved.path;
 mkdirSync(dirname(storage), { recursive: true });
 if (resolved.profile === 'fixture' && resolved.fresh) await buildFixture(storage);
 const activity = createActivity(new DatabaseSync(storage));
+const notes = process.env.JOURNAL_DEV_NOTES === '1' ? devNotes(new DatabaseSync(storage)) : undefined;
 const catalog = openReaderCatalog(storage, release);
 catalog.snapshot();
 // Browser fixtures use a temporary database and explicitly select the offline fixture examples.
@@ -85,7 +87,7 @@ const files = new Map([
 ]);
 // Only the PDF.js resources used by text extraction have public URLs.
 const pdfBuild = dirname(fileURLToPath(import.meta.resolve('pdfjs-dist')));
-const pdfAssets = new Map([
+const packageAssets = new Map([
   ['/pdfjs/pdf.mjs', [join(pdfBuild, 'pdf.min.mjs'), 'text/javascript']],
   ['/pdfjs/pdf.worker.mjs', [join(pdfBuild, 'pdf.worker.min.mjs'), 'text/javascript']],
 ]);
@@ -96,8 +98,16 @@ for (const [folder, extensions] of [
   const root = join(pdfBuild, '..', folder);
   for (const entry of readdirSync(root, { withFileTypes: true })) {
     if (entry.isFile() && extensions.test(entry.name))
-      pdfAssets.set('/pdfjs/' + folder + '/' + entry.name, [join(root, entry.name), 'application/octet-stream']);
+      packageAssets.set('/pdfjs/' + folder + '/' + entry.name, [join(root, entry.name), 'application/octet-stream']);
   }
+}
+
+const imageRoutes = [{ url: '/api/attachments', directory: storage + '.attachments' }];
+if (notes) {
+  imageRoutes.push({ url: '/api/dev-notes/screenshots', directory: storage + '.dev-notes' });
+  files.set('/dev-notes.js', ['dev-notes.js', 'text/javascript']);
+  files.set('/dev-notes.css', ['dev-notes.css', 'text/css']);
+  packageAssets.set('/html2canvas.js', [fileURLToPath(import.meta.resolve('html2canvas-pro')), 'text/javascript']);
 }
 
 const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer' | 'readingPosition' | 'saveReading'>, string> = {
@@ -197,15 +207,33 @@ const server = createServer(async (req, res) => {
     if (req.headers.origin !== undefined && req.headers.origin !== origin)
       throw new RequestError(403, 'Unexpected request origin.');
     const route = req.url?.split('?')[0] ?? '';
-    if (req.method === 'POST' && req.url === '/api/attachments') {
+    if (notes && route === '/api/dev-notes') {
+      if (req.method === 'GET') {
+        const after = new URL(req.url!, origin).searchParams.get('after') ?? '0';
+        if (!/^\d+$/.test(after) || !Number.isSafeInteger(Number(after)))
+          throw new RequestError(400, 'Invalid developer note cursor.');
+        await json(200, notes.after(Number(after)));
+        return;
+      }
+      if (req.method === 'POST') {
+        if (req.headers['content-type']?.split(';')[0] !== 'application/json')
+          throw new RequestError(415, 'Expected JSON.');
+        const input = devNoteInput.safeParse(await body(req));
+        if (!input.success) throw new RequestError(400, 'Invalid developer note.');
+        await json(201, notes.save(input.data));
+        return;
+      }
+    }
+    const imageRoute = imageRoutes.find(({ url }) => route === url || route.startsWith(url + '/'));
+    if (imageRoute && req.method === 'POST' && req.url === imageRoute.url) {
       if (req.headers['content-type']?.split(';')[0] !== 'image/jpeg')
         throw new RequestError(415, 'Expected a JPEG screenshot.');
       const bytes = await readBody(req, maxAttachmentBytes, 'Screenshot exceeds 1 MiB.');
-      await json(200, { attachmentId: saveAttachment(storage, bytes) });
+      await json(200, { attachmentId: saveJpeg(imageRoute.directory, bytes) });
       return;
     }
-    if (req.method === 'GET' && route.startsWith('/api/attachments/')) {
-      const bytes = readAttachment(storage, route.slice('/api/attachments/'.length));
+    if (imageRoute && req.method === 'GET' && route.startsWith(imageRoute.url + '/')) {
+      const bytes = readJpeg(imageRoute.directory, route.slice(imageRoute.url.length + 1));
       res.writeHead(200, {
         'Content-Type': 'image/jpeg',
         'Content-Length': bytes.length,
@@ -330,9 +358,13 @@ const server = createServer(async (req, res) => {
       return;
     }
     const local = files.get(route);
-    const asset = local ? [join(dir, 'public', local[0]), local[1]] : pdfAssets.get(route);
+    const asset = local ? [join(dir, 'public', local[0]), local[1]] : packageAssets.get(route);
     if (req.method === 'GET' && asset) {
-      const bytes = await readFile(asset[0]);
+      let bytes = await readFile(asset[0]);
+      if (notes && route === '/') {
+        bytes = Buffer.from(bytes.toString().replace('</head>',
+          '<link id="dev-notes-style" rel="stylesheet" href="/dev-notes.css" /></head>'));
+      }
       res.writeHead(200, {
         'Content-Type': asset[1].startsWith('text/') ? asset[1] + '; charset=utf-8' : asset[1],
         'Cache-Control': 'no-cache',
