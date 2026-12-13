@@ -234,6 +234,43 @@ test('an external correction teaches the exact wording and schedules fresh recal
   assert.equal(answered.attempts.at(-1)?.card.externalNoteId, moment.id);
 });
 
+for (const finish of ['wrap up', 'out of material'] as const) {
+  test(`a correction lesson serves its prepared recall immediately on ${finish}`, async t => {
+    const f = fixture(t);
+    if (finish === 'wrap up') {
+      await f.journal.act({ id: randomUUID(), type: 'chat', message: '窗台上搁着半杯茶。', source: '' });
+    }
+    await f.journal.act(capture(production, { forms: ['再', '又'] }));
+    await settle(f.journal);
+    const opened = await f.journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    const lesson = opened.practice.card!;
+    assert.equal(lesson.kind, 'lesson');
+    const sessionId = opened.practice.session!.id;
+    const taught = randomUUID();
+    await f.journal.act({ id: taught, type: 'next', cardId: lesson.id });
+    await settle(f.journal);
+    if (finish === 'wrap up') {
+      assert.equal(f.journal.get().practice.card?.kind, 'open', 'a spacer is already on screen');
+      await f.journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId });
+    } else {
+      assert.equal(f.journal.get().practice.session?.stopped, 'exhausted');
+    }
+    const practice = f.journal.get().practice;
+    assert.equal(practice.done, false);
+    const cue = eventById(f.db, taught)!.context.recall as { id: string };
+    assert.equal(practice.card?.id, cue.id, 'the next card is the recall prepared with the lesson');
+    f.reopen();
+    const resumed = await f.journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    assert.equal(resumed.practice.session?.id, sessionId);
+    assert.equal(resumed.practice.session?.wrappingUp, finish === 'wrap up');
+    assert.equal(resumed.practice.card?.id, cue.id);
+    const answered = await f.journal.act({ id: randomUUID(), type: 'answer', cardId: cue.id, answer: '又' });
+    assert.equal(answered.practice.result?.correct, true);
+    const end = await f.journal.act({ id: randomUUID(), type: 'next', cardId: cue.id });
+    assert.equal(end.practice.done, true);
+  });
+}
+
 test('a first attributed slip on an existing word and a separate writing difficulty both reach practice', async t => {
   const { journal, db } = fixture(t);
   upsertTarget(db, { form: '又', kind: 'word', origin: 'noticed', at: new Date().toISOString() });

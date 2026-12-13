@@ -12,7 +12,7 @@ import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import {
   AHEAD, cardsInPracticeDay, cardSeconds, cardTime, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
-  newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, stale,
+  newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduleReserved, stale,
   type Purpose, type Session,
 } from './session.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -255,6 +255,23 @@ test('two reserved refresh recalls can remain open while the worker prepares a g
   const p = { mode: 'Daily mix', cards: [refresh('分心'), refresh('透透气')], index: 0, result: null, session: newSession(now) };
   assert.deepEqual(pendingWork(p.cards).map(work => work.form), ['分心', '透透气']);
   assert.equal(needsCard(p), true);
+});
+
+test('Wrap up schedules a reserved retry in the next slot, before the parked spacers', () => {
+  const now = new Date();
+  const retry = { id: 'retry', kind: 'recall' as const, targets: ['透透气'] };
+  const opener = { id: 'opener', kind: 'recall' as const, retry };
+  const spacer = { id: 'spacer', kind: 'recall' as const, targets: ['分心'] };
+  const p = { mode: 'Daily mix', cards: [opener, spacer], index: 1, result: null, session: newSession(now) };
+  scheduleReserved(p);
+  assert.equal(currentCard(p), spacer, 'during ordinary practice the gap is still open');
+  p.session.wrapRequested = true;
+  scheduleReserved(p);
+  assert.equal(currentCard(p)?.id, retry.id);
+  assert.equal(finishesSession(p), true);
+  finishCard(p, now);
+  assert.equal(p.session.ended, true);
+  assert.equal(p.cards[p.index], spacer);
 });
 
 test('new words keep their spacing on either side of the daily target', () => {
@@ -2087,6 +2104,30 @@ test('wrapping up waits for a taught word’s recall and ends after it; the next
   }
 });
 
+test('wrap-up can finish if the tutor cannot supply the owed lesson recall', async t => {
+  const box = sandbox();
+  let release!: () => void;
+  const gate = new Promise<void>(resolve => { release = resolve; });
+  const backend = lessonTutor();
+  const j = openJournal(box.path, { ...backend, tutor: async ctx => {
+    if (ctx.trigger === 'practice' && ctx.source.startsWith('Target: 透透气')) {
+      await gate;
+      return { reply: '', action: null };
+    }
+    return backend.tutor(ctx);
+  } });
+  t.after(() => { release(); j.close(); box.done(); });
+  const lesson = await startWithLesson(j);
+  await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
+  const wrap = await wrapPractice(j);
+  assert.equal(wrap.practice.session?.waiting, true);
+  release();
+  await settle(j);
+  const { session } = body(box.path).practice;
+  assert.equal(session.stopped, 'exhausted');
+  assert.equal(session.ended, true);
+});
+
 test('a tutor correction can supply an outstanding lesson recall when its preparation fails', async () => {
   const box = sandbox();
   let release!: () => void;
@@ -2136,6 +2177,29 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
     j.close();
     box.done();
   }
+});
+
+test('Skip for today releases a lesson form before wrap-up', async t => {
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  t.after(() => { j.close(); box.done(); });
+  const form = '透透气';
+  const lesson = { id: 'lesson', kind: 'lesson', purpose: 'teach', targets: [form], answer: form, choices: [],
+    prompt: form, source: 'Journal', explanation: 'Get some fresh air.' };
+  const exercise = { ...lesson, id: 'practice', kind: 'recall', purpose: 'material', prompt: 'Step out for some air.' };
+  body(box.path, b => Object.assign(b.practice, {
+    started: true, mode: 'Daily mix', cards: [lesson, exercise], index: 1, result: null, session: newSession(new Date()),
+  }));
+  // A miss on the lesson form shares the first recall the lesson already owes.
+  const miss = randomUUID();
+  const reveal = await j.act({ type: 'reveal', id: miss, cardId: exercise.id });
+  assert.deepEqual(reveal.practice.skipItems, [{ form, attemptId: miss }]);
+  await j.act({ type: 'skipForToday', id: randomUUID(), cardId: exercise.id, ...reveal.practice.skipItems[0] });
+  const end = await wrapPractice(j);
+  assert.equal(end.practice.session?.ended, true);
+  assert.equal(end.practice.card, null);
+  await settle(j);
+  assert.equal(j.get().practice.done, true);
 });
 
 test('a learner who leaves before a taught word’s recall finds it first in line next session', async () => {

@@ -18,8 +18,8 @@ export type CorrectionPractice = {
 
 export const correctionForms = (correction: NoticedCorrection) => [correction.form, ...correction.relatedForms];
 
-/** Completed lessons keep their prepared cue across sessions. Count actual practice cards
- * since teaching, so a short session or a discarded spacer cannot collapse the gap. */
+/** Completed lessons keep their prepared cue across sessions. Count completed cards
+ * for normal spacing. The session can offer a waiting cue sooner when it closes. */
 export function correctionPractice(targets: Target[], events: RecordedEvent[], signals: Signal[],
   retired: ReadonlySet<string> = new Set()): CorrectionPractice {
   const introduced = new Set<string>();

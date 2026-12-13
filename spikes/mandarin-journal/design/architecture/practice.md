@@ -104,7 +104,9 @@ flowchart TD
 
 ### Following through on open work
 
-A lesson can owe its first recall. A refresh, retry or feedback callback can reserve a specific follow-up card. `openWork` scans the completed prefix of the deck, matching a closer by reserved card ID or by target and first-recall role. **Wrap up** serves outstanding follow-ups. For a noticed correction, the recorded lesson also carries its prepared recall so the journal can recover that obligation across sessions. [Session obligations](../../session.ts) · [Correction lessons](../../noticed-lessons.ts)
+A completed lesson's first recall belongs to the same session. Practice usually serves two intervening cards. **Wrap up** parks unrelated cards and serves owed follow-ups before the summary. If preparation stops or material runs out, the remaining cards can also come closer together. Leaving the app preserves the deck, including a wrap-up in progress.
+
+`openWork` matches a generated first recall by its lesson form and a reserved follow-up or retry by card ID. A skipped lesson form owes no recall. Noticed corrections keep the prepared cue in the lesson event. On **Wrap up**, the journal adds eligible cues from completed lessons to the deck before checking whether the session can end. A lesson that needs generation keeps wrap-up waiting. If the tutor exhausts its sources, the session can end with that cue unavailable. [Session obligations](../../session.ts) · [Correction lessons](../../noticed-lessons.ts)
 
 ```mermaid
 flowchart TD
