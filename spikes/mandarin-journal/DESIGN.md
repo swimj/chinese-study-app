@@ -111,9 +111,12 @@ close buttons. Opening one brings it onto the bar. Desktop windows can sit
 side by side while Talk keeps its own place. On a phone, one tab opens into
 a full-screen chat and **Back** tucks it away.
 
-The **×** on a window, tab or folded chat closes it across devices. Closing
-a thread with no learner messages removes it from the journal. A thread with
-learner messages keeps its history in Talk and its contributions to practice.
+The **×** on a window, tab or folded chat immediately removes it from the
+bar and clears its draft. A reply in progress finishes in the background.
+The journal retries quietly if it can't save the close. Once saved, the
+chat closes across devices. Closing a thread with no learner messages
+removes it from the journal. A thread with learner messages keeps its
+history in Talk and its contributions to practice.
 Continuing it in Talk leaves it off the bar. **Open in Talk** takes a chat
 from its window into the room.
 
@@ -383,3 +386,4 @@ These describe the prototype now, not lasting rules.
 | 2026-12-09 | Guide repeated practice with quiet, accessible cues. Reserve helper text for unfamiliar decisions. | Justin, practice feedback |
 | 2026-12-12 | Adopt the plain serif look across the journal and the coloured landmark grid on Home. | Justin, desktop and phone preview review |
 | 2026-12-12 | Put quick Talk conversations and the tutor in the bottom chat bar. Stream tutor replies and recover unfinished tutor actions in the background. | Justin, chat rail discussion |
+| 2026-12-13 | Close quick chats immediately, even during a reply. Keep them closed if saving fails. | Justin, quick chat close request |
