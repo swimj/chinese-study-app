@@ -421,17 +421,17 @@ saves remain retryable. Active sessions survive navigation within the mounted
 application; recovery of an active session after reload is unsupported. Pending
 completion remains recoverable independently of the active study screen.
 
-“Finish for now” stops admission and wraps up open work. It reveals “Finish
-immediately,” which explains that unfinished words remain due. Both paths retain
-responses and reactions for uncovered words. Incomplete teaching does not graduate;
-unfinished practice does not receive covering credit.
+In a non-timed session, “Finish for now” stops admission and wraps up open work.
+It reveals “Finish immediately,” which explains that unfinished words remain due.
+Both paths retain responses and reactions for uncovered words. Incomplete teaching
+does not graduate; unfinished practice does not receive covering credit.
 
-While wrap-up work is active, the learner can explicitly return to ordinary
-all-due session behavior. This preserves answers, coverage and the current work,
-and restores selection of unstarted work from the session's existing composition.
-It changes the session's finishing choice, not any word's learning mode. Once
-wrap-up reaches the summary, the completion cancellation rules below apply;
-durably closed sessions cannot be reopened.
+During active wrap-up in a non-timed session, “Complete everything due” restores
+ordinary selection of unstarted work from the session’s existing composition.
+It preserves answers, coverage, and the current work without changing any word’s
+learning mode. Timed sessions do not offer this control. Once wrap-up reaches the
+summary, the completion cancellation rules below apply; durably closed sessions
+cannot be reopened.
 
 The summary has a 15-second cancellation window. Returning to study cancels that
 completion and resumes with the same observations. Undo cancels completion and
