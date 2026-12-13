@@ -28,7 +28,7 @@ Which journal opens is separate from the tutor mode. `npm start` opens this chec
 
 Start with `JOURNAL_DEV_NOTES=1 npm start` and reload the journal. On desktop, click **Dev** on the left edge or press **Ctrl+Shift+Y**. **Enter** saves a note about the app and returns to the previous control. **Escape** discards it. No tutor or model receives the note. Anyone with journal access can read notes and screenshots while this mode is on.
 
-On the Mini, `npm run pull-dev-notes -- --from http://127.0.0.1:4317` copies new notes and images from the live server and submits each observation to the chief’s **pending** inbox. Only run it for notes you want to share. See the [developer notes runbook](RUNBOOK.md#collect-developer-notes) and [desktop layout with chat overflow](design/dev-notes/overflow.png).
+On the Mini, `npm run pull-dev-notes -- --from http://127.0.0.1:4317` submits each new observation and its context to the chief’s **pending** inbox. Run it only for notes you want to share. The landing folder holds screenshots and oversized snapshots. See the [developer notes runbook](RUNBOOK.md#collect-developer-notes) and [desktop layout with chat overflow](design/dev-notes/overflow.png).
 
 ## Bring a moment from another tutor
 

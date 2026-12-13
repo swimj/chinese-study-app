@@ -5,7 +5,7 @@ import { attachmentIdSchema } from './attachments.ts';
 // Keep the snapshot opaque to the journal. Client versions may describe different screens.
 export const devNoteInput = z.strictObject({
   text: z.string().trim().min(1).max(4000),
-  context: z.record(z.string(), z.unknown()).refine(value => Buffer.byteLength(JSON.stringify(value)) <= 32_768),
+  context: z.record(z.string(), z.unknown()).refine(value => Buffer.byteLength(JSON.stringify(value)) <= 64 * 1024),
   attachmentId: attachmentIdSchema.optional(),
 });
 
