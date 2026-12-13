@@ -128,6 +128,7 @@ test('wall, context, margin, open practice and pasted articles grow inside their
   await page.route('**/api/action', route => route.fulfill({ json: state }));
   await page.goto('/');
   const word = page.locator('#word-text');
+  await page.locator('#stash-anything').click();
   await growsAndScrolls(word);
   await word.fill(paragraph);
   await word.press('Enter');
