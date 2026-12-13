@@ -156,7 +156,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   const chunks = element('p', 'an-chunks');
   chunks.lang = 'zh';
   const check = button('an-lookup-action', 'Check in context');
-  const flag = button('an-lookup-action', 'Mark as wrong');
+  const flag = button('an-lookup-action', 'Something seems off');
   const feedbackError = element('span', 'an-feedback-error');
   feedbackError.setAttribute('role', 'status');
   const closeLookup = button('an-close-lookup', '×');
@@ -496,7 +496,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       : check.disabled ? 'Check in context (unavailable)' : 'Check in context';
     flag.hidden = !lookup?.answer || lookup.route !== 'context';
     flag.disabled = Boolean(lookup?.flagged || lookup?.flagPending);
-    flag.textContent = lookup?.flagged ? 'Marked as wrong' : 'Mark as wrong';
+    flag.textContent = lookup?.flagged ? 'Flagged as off' : 'Something seems off';
     feedbackError.textContent = lookup?.feedbackError || '';
   }
 
