@@ -42,6 +42,57 @@ function imageFixture(t: TestContext) {
   } };
 }
 
+test('keeping a phrase or a selected photo saves the original without starting a conversation or word intake', async t => {
+  const box = imageFixture(t);
+  const phrase = actionSchema.parse({ ...capture('你可真行', 'From a friend'), captureKind: 'phrase', captureIntent: 'keep' });
+  const result = await box.journal.act(phrase);
+  assert.deepEqual(result.captureResult, { id: phrase.id, kind: 'kept' });
+  assert.equal(result.saved.at(-1)?.title, '你可真行');
+  assert.equal(result.saved.at(-1)?.source, 'From a friend');
+  const focus = { x: 0.2, y: 0, width: 0.4, height: 0.55 };
+  const photo = { ...capture(''), captureKind: 'photo', captureIntent: 'keep', attachmentId: box.attachmentId, focus };
+  await box.journal.act(actionSchema.parse(photo));
+  const replay = await box.reopen().act(actionSchema.parse(photo));
+  assert.equal(replay.saved.length, 2);
+  assert.equal(replay.saved.at(-1)?.attachmentId, photo.attachmentId);
+  assert.deepEqual(replay.saved.at(-1)?.focus, focus);
+  assert.equal(replay.wordIntakes.length, 0);
+  assert.equal(replay.tutor.length, 0);
+  assert.equal(box.calls.length, 0);
+  assert.equal(eventById(box.db, photo.id)?.kind, 'capture');
+  assert.throws(() => actionSchema.parse({ ...photo, focus: { ...focus, width: 1 } }));
+  assert.throws(() => actionSchema.parse({ ...photo, attachmentId: undefined, text: 'missing' }));
+  assert.throws(() => actionSchema.parse({ ...phrase, captureIntent: 'custom' }));
+});
+
+test('chosen questions preserve the original as context and guide the tutor, including a photo region', async t => {
+  const box = imageFixture(t);
+  const action = actionSchema.parse({ ...capture('你可真行'), captureKind: 'phrase', captureIntent: 'custom', question: 'What does 可 add here?' });
+  const result = await box.journal.act(action);
+  assert.equal(box.calls[0]?.trigger, 'ask');
+  assert.equal(box.calls[0]?.captureTask?.question, 'What does 可 add here?');
+  assert.equal(result.tutor.at(-2)?.text, '你可真行');
+  assert.match(result.tutor.at(-1)!.text, /emphasis/);
+  assert.equal(eventById(box.db, action.id)?.text, '');
+  const focus = { x: 0, y: 0.3, width: 0.8, height: 0.4 };
+  const photo = actionSchema.parse({ ...capture('save 预算'), attachmentId: box.attachmentId, focus,
+    captureKind: 'photo', captureIntent: 'sense' });
+  const reply = await box.journal.act(photo);
+  assert.equal(reply.captureResult?.kind, 'tutor');
+  assert.deepEqual(box.calls.find(call => call.image && call.trigger === 'ask')?.focus, focus);
+  assert.equal(reply.wordIntakes.length, 0);
+  assert.match(reply.tutor.at(-1)!.text, /label alone/);
+});
+
+test('word and question paths route the same text to different destinations', async t => {
+  const box = imageFixture(t);
+  const question = await box.journal.act(actionSchema.parse({ ...capture('预算'), captureKind: 'question' }));
+  assert.equal(question.captureResult?.kind, 'tutor');
+  const word = await box.journal.act(actionSchema.parse({ ...capture('预算'), captureKind: 'word' }));
+  assert.equal(word.captureResult?.kind, 'word');
+  assert.equal(word.wordIntakes.at(-1)?.intent, 'save');
+});
+
 test('an image-only ask survives restart and its background notice reads the stored image as quoted context', async t => {
   const box = imageFixture(t);
   const action = actionSchema.parse({ type: 'capture', id: randomUUID(), attachmentId: box.attachmentId });

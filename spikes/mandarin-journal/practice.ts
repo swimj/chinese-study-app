@@ -930,6 +930,23 @@ function demoTurn(input: TurnContext): TutorResult {
       return response('');
     }
     case 'ask':
+      if (input.captureTask) {
+        const { intent, response: reading, question } = input.captureTask;
+        if (input.image && intent === 'sense')
+          return response('In the offline example, 本月预算 labels a budget for this month. The label alone doesn’t say how much has been spent.');
+        if (input.image && intent === 'read')
+          return response('In the offline example, I read 本月预算 · běn yuè yùsuàn · this month’s budget.');
+        if (text.includes('你可真行')) {
+          if (question?.includes('可')) return response('可 adds emphasis here, like “really” in “You really are something.”');
+          if (intent === 'tone' && !reading) return response('That could be praise or a dig. What happened just before they said it?');
+          return response('你可真行 means “You really are something.” Tone and what just happened can turn praise into sarcasm.');
+        }
+        if (text.includes('我昨天有去超市')) {
+          if (intent === 'understanding') return response('Compare your reading with “I did go to the supermarket yesterday.”');
+          return response('For a simple report, try 我昨天去了超市。In some varieties of Mandarin, 有去 can emphasize “I did go.”');
+        }
+        if (!input.image) return response('In this offline example, I can check 我昨天有去超市 or explain the tone of 你可真行.');
+      }
       if (input.image) return response('In the offline example, 本月预算 (běn yuè yùsuàn) means “this month’s budget.” 本月 means “this month,” and 预算 is the amount planned for spending.');
       break;
   }
