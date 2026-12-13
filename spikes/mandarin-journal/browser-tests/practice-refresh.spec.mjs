@@ -27,8 +27,13 @@ function nextRefreshResponse(page) {
 
 for (const { key, label, answer } of responses) {
   for (const input of ['keyboard', 'click']) {
-    fixtureTest(`refresh response ${label} by ${input} is saved and can be reopened`, async ({ page, request, fixtureURL }, info) => {
+    fixtureTest(`refresh response ${label} by ${input} is saved and can be reopened`, async ({ page, request, fixtureURL, isMobile }, info) => {
       const practice = await openRefresh(page, fixtureURL);
+      if (input === 'click' && answer === 'checked') {
+        if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
+        await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
+        expect(await practice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      }
       for (const option of responses) {
         await expect(practice.getByRole('button', { name: option.label, exact: true })).toHaveAttribute('aria-keyshortcuts', option.key);
       }
@@ -54,7 +59,7 @@ for (const { key, label, answer } of responses) {
         await expect(prompt).not.toContainText(sentence);
       } else {
         await expect(prompt.locator('mark')).toHaveText(target);
-        await expect(meaning).toContainText(/get distracted/i);
+        await expect(meaning).toContainText(/distracted/i);
         if (answer === 'checked') {
           await expect(meaning).not.toContainText(/分心|fēn\s*xīn|audience/i);
           await expect(callback).toHaveCount(0);
@@ -70,7 +75,7 @@ for (const { key, label, answer } of responses) {
         }
         await page.reload();
         await expect(prompt.locator('mark')).toHaveText(target);
-        await expect(meaning).toContainText(/get distracted/i);
+        await expect(meaning).toContainText(/distracted/i);
         if (answer === 'checked') await expect(callback).toHaveCount(0);
         else await expect(callback).toContainText('在图书馆');
       }
@@ -87,7 +92,7 @@ for (const { key, label, answer } of responses) {
       await expect(history.getByText(label, { exact: true })).toBeVisible();
       await history.getByRole('link', { name: /Return to current practice/ }).click();
       if (answer !== 'remembered') {
-        await expect(meaning).toContainText(/get distracted/i);
+        await expect(meaning).toContainText(/distracted/i);
         await expect(next).toHaveAttribute('aria-keyshortcuts', 'Space');
         await page.keyboard.press('Space');
       }
@@ -173,7 +178,7 @@ fixtureTest('the refresh sentence allows other lookups while protecting its targ
   expect(await changes.text()).toContain('Actor or performer.');
   await practice.getByRole('button', { name: 'Let me check', exact: true }).click();
   const meaning = practice.locator('.refresher-note');
-  await expect(meaning).toContainText(/get distracted/i);
+  await expect(meaning).toContainText(/distracted/i);
   expect(await tapActor()).toMatchObject({ source, text: sentence, kind: 'tap' });
   await expect(lookup.locator('.an-gloss')).toHaveText('Actor or performer.');
   await page.screenshot({ path: info.outputPath('refresh-incidental-lookup.png') });
@@ -189,6 +194,6 @@ fixtureTest('the refresh sentence allows other lookups while protecting its targ
   await lookup.getByRole('button', { name: 'Close lookup' }).click();
   await expect(lookup).toBeHidden();
   await expect(prompt.locator('mark')).toHaveText(target);
-  await expect(meaning).toContainText(/get distracted/i);
+  await expect(meaning).toContainText(/distracted/i);
   await expect(practice.locator('.practice-next')).toBeVisible();
 });

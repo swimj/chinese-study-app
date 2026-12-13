@@ -706,6 +706,37 @@ for (const choice of ['remembered', 'checked', 'refreshed'] as const) {
   });
 }
 
+test('a legacy refresh session resumes its help or checks the prepared meaning without a stored gloss', async t => {
+  const box = sandbox();
+  t.after(box.done);
+  await buildFixture(box.path);
+  // Older sessions kept the choice on the card and had no refresh attempt row or target offsets.
+  for (const choice of ['refreshed', undefined] as const) {
+    body(box.path, s => {
+      const current = s.practice.cards[0];
+      Object.assign(current, { kind: 'refresh', prompt: '去车站时，我还是容易分心。', answer: '分心', targets: ['分心'],
+        refreshChoice: choice, refresher: { note: '分心 (fēnxīn) means to lose focus. The noise draws attention away.',
+          callback: 'You used it at the station.' },
+        followUp: { id: 'reserved-recall', kind: 'recall', prompt: 'Working in a quiet room helps me avoid ____.', answer: '分心',
+          choices: [], targets: ['分心'], followUpTo: current.id, explanation: '' } });
+    });
+    const j = openJournal(box.path, demo);
+    try {
+      const card = j.get().practice.card!;
+      assert.ok(card.refreshTargetRanges?.length);
+      assert.ok(!j.get().attempts.some(a => a.card.id === card.id && a.card.kind === 'refresh'));
+      if (choice === 'refreshed') {
+        assert.equal(card.refresher?.callback, 'You used it at the station.');
+      } else {
+        const checked = await j.act({ id: randomUUID(), cardId: card.id, type: 'refreshChoice', choice: 'checked' });
+        assert.equal(checked.practice.card?.refreshMeaning, '分心 means to lose focus.');
+        assert.equal((await wrapPractice(j)).practice.card?.id, 'reserved-recall');
+      }
+      await settle(j);
+    } finally { j.close(); }
+  }
+});
+
 /** Move through the fixture using the reference reply for incidental cards. */
 async function finishFixtureCard(j: Journal, path: string) {
   const card = j.get().practice.card!;

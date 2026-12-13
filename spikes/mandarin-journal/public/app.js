@@ -1643,7 +1643,8 @@ function hasCommittedTurn(action) {
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
   if (action.type === 'withdrawAdmission' && state.practice.undoRemoval?.withdrawalId === action.id) return true;
   if (action.type === 'answer' && state.practice.pendingRecall?.id === action.id) return true;
-  if (action.type === 'answer' || action.type === 'reveal') return state.attempts.some(a => a.id === action.id);
+  if (action.type === 'answer' || action.type === 'reveal' || action.type === 'refreshChoice')
+    return state.attempts.some(a => a.id === action.id);
   return false;
 }
 function showPendingError(message) {
