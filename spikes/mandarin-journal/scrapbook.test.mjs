@@ -118,7 +118,7 @@ test('wall offers point to the current session, exact paragraph, conversation an
   assert.equal(wall.practiceTime, '8 min to target');
   assert.equal(wall.reading.href, '#read/source/kiosk%2Fp2');
   assert.equal(wall.reading.paragraphId, 'p2');
-  assert.equal(wall.reading.bookmark, '← left off at 81%');
+  assert.equal(wall.reading.progress.percent, 81);
   assert.equal(wall.conversation.id, 'library');
   assert.equal(wall.piece.href, '#scrapbook/piece/annotation%3An1');
   state.saved.at(-1).savedAt = '2026-11-25T01:23:00Z';
@@ -218,6 +218,7 @@ test('Read offers the latest unfinished bookmark, then the latest visible import
   state.reading.positions.article = 'p3';
   state.reading.finished.article = true;
   assert.equal(offers(state).reading.href, '#read/source/pdf');
+  assert.equal(offers(state).reading.progress, undefined);
   state.board.deletedGroups = ['read:pdf'];
   assert.equal(offers(state).reading.documentId, article.id);
   state.board.deletedGroups.push('read:article');

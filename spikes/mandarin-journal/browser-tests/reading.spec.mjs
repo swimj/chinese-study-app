@@ -1,29 +1,43 @@
 import { expect, test } from '@playwright/test';
 import { fixtureTest } from './isolated-fixture.mjs';
 
-fixtureTest('the Library shows a progress bar for unfinished bookmarks', async ({ page, request, fixtureURL }) => {
+fixtureTest('Home shows a bar for the reading underway and the Library shows its percentage', async ({ page, request, fixtureURL }) => {
   const response = await request.post(fixtureURL + '/api/action', { data: {
     id: crypto.randomUUID(), type: 'readingPosition', documentId: 'after-the-show', paragraphId: 'street',
   } });
   await expect(response).toBeOK();
   const { reading } = await response.json();
   const inProgress = reading.documents.find(doc => doc.id === 'riverside-kiosk');
+  const percent = inProgress.progress.percent;
 
   await page.goto(fixtureURL);
+  const tile = page.getByRole('link', { name: /^Read 河边的报刊亭/ });
+  const bar = tile.getByRole('progressbar', { name: 'Reading progress' });
+  await expect(tile).toHaveAttribute('href', '#read/source/riverside-kiosk%2Fkey');
+  await expect(tile).not.toContainText(/\d+%|left off/);
+  await expect(bar).toBeVisible();
+  await expect(bar).toHaveJSProperty('position', percent / 100);
+  await expect(bar).toHaveAttribute('aria-valuetext', percent + '% read');
+
   await page.getByRole('link', { name: 'Library', exact: true }).click();
   const list = page.getByRole('list', { name: 'Readings' });
-  const entry = list.getByRole('link', { name: /河边的报刊亭/ });
-  const bar = entry.getByRole('progressbar', { name: 'Reading progress' });
-  await expect(bar).toBeVisible();
-  await expect(bar).toHaveJSProperty('position', inProgress.progress.percent / 100);
-  await expect(bar).toHaveAttribute('aria-valuetext', inProgress.progress.percent + '% read');
-  await expect(entry).toHaveText('河边的报刊亭');
-  await expect(list.getByRole('progressbar')).toHaveCount(1);
+  const entry = list.getByRole('link', { name: '河边的报刊亭 In progress · ' + percent + '%', exact: true });
+  await expect(entry).toBeVisible();
+  await expect(list.locator('progress')).toHaveCount(0);
   await expect(list.getByRole('link', { name: /散场以后.*Finished/ })).toBeVisible();
   await expect(list.getByRole('link', { name: /戏台上的红毯.*Not started/ })).toBeVisible();
 
   await entry.press('Enter');
   await expect(page).toHaveURL(/#read\/library\/riverside-kiosk$/);
+
+  const finish = await request.post(fixtureURL + '/api/action', { data: {
+    id: crypto.randomUUID(), type: 'readingPosition', documentId: 'riverside-kiosk', paragraphId: 'return',
+  } });
+  await expect(finish).toBeOK();
+  await page.goto(fixtureURL);
+  const latest = page.getByRole('link', { name: 'Read 戏台上的红毯', exact: true });
+  await expect(latest).toBeVisible();
+  await expect(latest.locator('progress')).toBeHidden();
 });
 
 test('open from the library, look up a word, and restore the bookmark on reload', async ({ page }) => {
