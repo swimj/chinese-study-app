@@ -197,9 +197,7 @@ test('an empty chat closed elsewhere leaves a rejected first message available a
   await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
 });
 
-test('closing while the first message is sending keeps the exchange in Talk', async ({ page, fixtureURL, request }) => {
-  await page.goto(fixtureURL + '/#chat');
-  const chat = await newChat(page);
+async function closeDuringSend(page, chat, close) {
   const held = Promise.withResolvers();
   const started = Promise.withResolvers();
   await page.route('**/api/action', async route => {
@@ -213,19 +211,43 @@ test('closing while the first message is sending keeps the exchange in Talk', as
   try {
     await send(chat.draft, birds);
     await started.promise;
-    await chat.panel.getByRole('button', { name: 'Close Untitled chat' }).click();
+    await close();
     expect(await chat.panel.count()).toBe(0);
     expect(await chat.tab.count()).toBe(0);
   } finally {
     held.resolve();
   }
   expect((await closed).ok()).toBe(true);
+}
+
+test('closing while the first message is sending keeps the exchange in Talk', async ({ page, fixtureURL, request }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  await closeDuringSend(page, chat, () => chat.panel.getByRole('button', { name: 'Close Untitled chat' }).click());
   const thread = await (await request.get(fixtureURL + '/api/threads/' + chat.id)).json();
   expect(thread.turns.map(turn => turn.role)).toEqual(['user', 'assistant']);
   expect(thread.turns[0].text).toBe(birds);
   await page.reload();
   await expect(page.locator('#thread-picker option[value="' + chat.id + '"]')).toHaveText(birds);
   await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
+});
+
+test('a send rejected after closing returns the submitted message to Talk', async ({ page, fixtureURL }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  const draft = page.locator('#chat-draft');
+  await closeDuringSend(page, chat, async () => {
+    // Advance the conversation in Talk before the quick chat's send reaches the server.
+    await chat.panel.getByRole('link', { name: 'Open in Talk' }).click();
+    await expect(page.locator('#thread-picker')).toHaveValue(chat.id);
+    await send(draft, music);
+    await expect(page.locator('#chat-history')).toContainText('最后一首歌');
+    await draft.fill('下一次呢？');
+    await page.locator('.quick-tab-row .chat-dismiss').click();
+    await expect(draft).toHaveValue('');
+  });
+  await expect(draft).toHaveValue(birds);
+  await expect(chat.tab).toHaveCount(0);
 });
 
 test('a closed chat stays in Talk across browsers and stays off the bar after another turn', async ({ page, browser, fixtureURL, request, isMobile }) => {

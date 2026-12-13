@@ -193,7 +193,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   }
   function focusAfterClose(wasInOverflow) {
     const next = wasInOverflow && !list.hidden ? list.querySelector('.quick-tab') : shelf.querySelector('.quick-tab');
-    (next || newChat).focus({ preventScroll: true });
+    (next || newChat).focus({ preventScroll: !wasInOverflow });
   }
   function dismiss(slot) {
     const wasInOverflow = list.contains(slot.host);
@@ -255,8 +255,9 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     } catch (err) {
       if (action.type === 'chat' && (err.status === 400 || err.status === 409)) {
         clearPending(slot);
-        if (closing(slot.id)) return;
+        // A rejected message is still recoverable in Talk after the bar closes.
         writeDraft(slot.id, [action.message, slot.field.value].filter(Boolean).join('\n'));
+        if (closing(slot.id)) return;
         slot.historyConflict = true;
         await refresh(slot);
       }
