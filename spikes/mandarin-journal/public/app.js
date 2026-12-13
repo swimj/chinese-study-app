@@ -2007,3 +2007,16 @@ get('tutor-form').onsubmit = (e) => {
 };
 navigate(true);
 load();
+
+if (get('dev-notes-style')) {
+  import('./dev-notes.js').then(({ mountDevNotes }) => mountDevNotes(() => {
+    const target = route();
+    return {
+      room: page || target.page, screen: target.kind,
+      revision: state?.revision, practiceRevision: state?.practiceRevision,
+      practice: page === 'practice' ? state?.practice : undefined,
+      attempt: page === 'practice' && target.kind === 'attempt' ? displayedAttempt(target.id) : undefined,
+      reading: page === 'read' ? reader.currentPosition() : undefined,
+    };
+  }));
+}

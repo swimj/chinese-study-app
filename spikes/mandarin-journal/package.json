@@ -29,10 +29,12 @@
     "lookup:eval": "node lookup-experiment/run.ts",
     "journal:priority": "node priority-report.ts",
     "journal:rejudge": "node --env-file-if-exists=../../.env --env-file-if-exists=.env admission-rerun.ts",
-    "journal:import-hosted": "node hosted-import.ts"
+    "journal:import-hosted": "node hosted-import.ts",
+    "pull-dev-notes": "node pull-dev-notes.ts"
   },
   "dependencies": {
     "@openai/agents": "0.22.0",
+    "html2canvas-pro": "2.6.6",
     "ipaddr.js": "^2.5.0",
     "openai": "7.62.0",
     "parse5": "^8.1.1",

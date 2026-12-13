@@ -50,10 +50,13 @@ function isJpeg(bytes: Buffer): boolean {
 }
 
 export function saveAttachment(journalPath: string, bytes: Buffer): string {
+  return saveJpeg(journalPath + '.attachments', bytes);
+}
+
+export function saveJpeg(directory: string, bytes: Buffer): string {
   if (bytes.length > maxAttachmentBytes) throw new AttachmentError(413, 'Screenshot exceeds 1 MiB.');
   if (!isJpeg(bytes)) throw new AttachmentError(400, 'Invalid JPEG screenshot.');
   const id = createHash('sha256').update(bytes).digest('hex');
-  const directory = journalPath + '.attachments';
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const path = join(directory, id + '.jpg');
   const temp = join(directory, randomUUID() + '.tmp');
@@ -70,9 +73,13 @@ export function saveAttachment(journalPath: string, bytes: Buffer): string {
 }
 
 export function readAttachment(journalPath: string, id: string): Buffer {
+  return readJpeg(journalPath + '.attachments', id);
+}
+
+export function readJpeg(directory: string, id: string): Buffer {
   if (!attachmentIdSchema.safeParse(id).success) throw new AttachmentError(400, 'Invalid screenshot ID.');
   try {
-    return readFileSync(join(journalPath + '.attachments', id + '.jpg'));
+    return readFileSync(join(directory, id + '.jpg'));
   } catch (err) {
     if ((err as NodeJS.ErrnoException).code === 'ENOENT')
       throw new AttachmentError(404, 'Screenshot unavailable.');
