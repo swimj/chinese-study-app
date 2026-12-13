@@ -77,6 +77,8 @@ export type Annotation = {
 export type ReadingState = {
   bookmarkedAt: Record<string, string>;
   positions: Record<string, string>;
+  // null means the sitting began before the first paragraph. Older journals have no entry.
+  sittingStarts?: Record<string, string | null>;
   finished: Record<string, true>;
   imports: ImportedReading[];
   annotations: Annotation[];
@@ -91,18 +93,25 @@ export function documentsFor(reading: ReadingState) {
 }
 
 /** The library and scrapbook can render a reading without downloading its paragraphs. */
-export function readingSummary(doc: ReadingDocument, position: string | undefined, saved: { id: string; title: string }[]) {
+export function readingSummary(doc: ReadingDocument, reading: ReadingState, saved: { id: string; title: string }[]) {
   const { paragraphs, ...metadata } = doc;
+  const position = reading.positions[doc.id];
   const index = position === undefined ? -1 : paragraphs.findIndex(p => p.id === position);
   let progress;
   if (index >= 0) {
+    const start = reading.sittingStarts?.[doc.id];
+    let throughStart = start === null ? 0 : undefined;
     let throughBookmark = 0, total = 0;
     for (const [i, paragraph] of paragraphs.entries()) {
       for (const character of paragraph.text) if (/\S/u.test(character)) total++;
       if (i === index) throughBookmark = total;
+      if (paragraph.id === start) throughStart = total;
     }
-    const percent = total ? Math.max(1, Math.min(99, Math.round(100 * throughBookmark / total))) : 1;
-    progress = { at: index + 1, of: paragraphs.length, percent };
+    // The label rounds to a whole percent. The bar also needs advances smaller than 1%.
+    const exactPercent = total ? 100 * throughBookmark / total : 0;
+    const percent = Math.max(1, Math.min(99, Math.round(exactPercent)));
+    const sittingStartPercent = throughStart !== undefined && total ? 100 * throughStart / total : undefined;
+    progress = { at: index + 1, of: paragraphs.length, percent, exactPercent, sittingStartPercent };
   }
   // The scrapbook groups a saved piece with the readings in which its title occurs.
   const text = paragraphs.map(p => p.text).join('\n');
@@ -135,6 +144,13 @@ export function applyReadingPosition(state: ReadingState, documentId: string, pa
   const { document, paragraph } = resolveReadingReference(documentId + '/' + paragraphId, state);
   if (!paragraph || document.id !== documentId || paragraph.id !== paragraphId) {
     throw new ReadingConflict('This passage is unavailable.');
+  }
+  // Three hours without a bookmark visit on this document starts a new sitting.
+  // On the first tracked visit, bank any bookmark the learner already had.
+  const starts = state.sittingStarts ??= {};
+  const lastVisit = state.bookmarkedAt[documentId];
+  if (starts[documentId] === undefined || !lastVisit || Date.parse(at) - Date.parse(lastVisit) >= 3 * 60 * 60 * 1000) {
+    starts[documentId] = state.positions[documentId] ?? null;
   }
   // Preserve save order for bookmarks written in the same millisecond.
   delete state.bookmarkedAt[document.id];
