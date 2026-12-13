@@ -111,6 +111,12 @@ close buttons. Opening one brings it onto the bar. Desktop windows can sit
 side by side while Talk keeps its own place. On a phone, one tab opens into
 a full-screen chat and **Back** tucks it away.
 
+In the desktop experiment, dragging the striped upper-left corner enlarges
+one chat up to 55% of the viewport width and 70% of its height. Windows
+share the space available beside the tutor. Each remembers its size until
+reload. **↺ Reset size** returns that chat to its standard dimensions.
+[Resized chat](design/chat-rail/resized.png) · [After reset](design/chat-rail/reset.png)
+
 The **×** on a window, tab or folded chat immediately removes it from the
 bar and clears its draft. A reply in progress finishes in the background.
 The journal retries quietly if it can't save the close. Once saved, the

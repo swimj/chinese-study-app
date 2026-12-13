@@ -325,8 +325,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     let width = 0;
     let height = 0;
     let drag;
-    function applySize() {
-      const follow = follows(slot);
+    function applySize(follow = follows(slot)) {
       host.style.setProperty('--quick-width', width ? width + 'px' : '');
       host.style.setProperty('--quick-height', height ? height + 'px' : '');
       reset.hidden = !width && !height;
@@ -342,12 +341,16 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
       if (phone.matches || event.button !== 0 || !event.isPrimary) return;
       event.preventDefault();
       grip.setPointerCapture(event.pointerId);
+      // Measure preferred widths before the shelf shares space. Starting from
+      // a squeezed width would shrink the chat again on the first movement.
+      const follow = follows(slot);
+      host.style.flexShrink = '0';
       const start = panel.getBoundingClientRect();
-      // Measure the normal flex layout, including the space taken by neighboring chats.
       host.style.removeProperty('--quick-width');
       host.style.removeProperty('--quick-height');
       const standard = panel.getBoundingClientRect();
-      applySize();
+      host.style.removeProperty('flex-shrink');
+      applySize(follow);
       drag = { start, standard, width, height, x: event.clientX, y: event.clientY };
     };
     grip.onpointermove = event => {

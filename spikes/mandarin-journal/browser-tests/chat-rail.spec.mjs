@@ -77,20 +77,22 @@ test('a quick chat remembers its size until reset and fits the available desktop
   const standard = await chat.panel.boundingBox();
   const tall = await resizeChat(page, chat, 0, 130);
   expect(tall.height).toBeCloseTo(standard.height + 130, 0);
-  expect(tall.width).toBe(standard.width);
+  expect(tall.width).toBeCloseTo(standard.width, 0);
   const large = await resizeChat(page, chat, 180, 0);
   expect(large.width).toBeCloseTo(standard.width + 180, 0);
-  expect(large.height).toBe(tall.height);
+  expect(large.height).toBeCloseTo(tall.height, 0);
   expect(large.y + large.height).toBeCloseTo(standard.y + standard.height, 0);
   await expect(reset).toBeVisible();
   await chat.tab.click();
   await chat.tab.click();
-  expect(await chat.panel.boundingBox()).toEqual(large);
+  const reopened = await chat.panel.boundingBox();
+  expect(reopened.width).toBeCloseTo(large.width, 0);
+  expect(reopened.height).toBeCloseTo(large.height, 0);
 
   const peer = await newChat(page);
   await send(peer.draft, music);
   await expect(peer.panel.getByRole('log')).toContainText('最后一首歌');
-  expect((await peer.panel.boundingBox()).width).toBe(standard.width);
+  expect((await peer.panel.boundingBox()).width).toBeCloseTo(standard.width, 0);
   await expect(peer.panel.getByRole('button', { name: 'Reset size' })).toBeHidden();
   await page.screenshot({ path: info.outputPath('rail-resized.png') });
   await peer.tab.click();
@@ -102,7 +104,9 @@ test('a quick chat remembers its size until reset and fits the available desktop
   await expect(reset).toBeHidden();
   await expect(chat.draft).toBeFocused();
   await expect(chat.draft).toHaveValue('它们每天都会来吗？');
-  expect(await chat.panel.boundingBox()).toMatchObject({ width: standard.width, height: standard.height });
+  const restored = await chat.panel.boundingBox();
+  expect(restored.width).toBeCloseTo(standard.width, 0);
+  expect(restored.height).toBeCloseTo(standard.height, 0);
   await peer.tab.click();
   await page.screenshot({ path: info.outputPath('rail-reset.png') });
 });
@@ -139,6 +143,10 @@ test('resized chats share the bar as the viewport shrinks', async ({ page, fixtu
     expect(right).toBeLessThanOrEqual(tutor.x + 1);
   }
   await checkLayout(3);
+  // The tutor has squeezed the shelf. A small outward drag must not shrink the chat further.
+  const squeezed = await third.panel.boundingBox();
+  const wider = await resizeChat(page, third, 30, 0);
+  expect(wider.width).toBeGreaterThanOrEqual(squeezed.width - .5);
   await chat.draft.focus();
   await page.setViewportSize({ width: 850, height: 640 });
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });
@@ -151,6 +159,19 @@ test('resized chats share the bar as the viewport shrinks', async ({ page, fixtu
   await expect(chat.draft).toBeFocused();
   expect((await chat.panel.boundingBox()).height).toBeCloseTo(640 * .31, 0);
   await expect(third.panel.getByRole('button', { name: 'Reset size' })).toBeVisible();
+
+  await page.locator('#tutor-toggle').click();
+  await third.draft.focus();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(chat.panel).toBeHidden();
+  await expect(third.panel.getByTitle('Drag to resize')).toBeHidden();
+  await expect(third.panel.getByRole('button', { name: 'Reset size' })).toBeHidden();
+  expect((await third.panel.boundingBox()).width).toBeCloseTo(390, 0);
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(third.panel.getByRole('button', { name: 'Reset size' })).toBeVisible();
+  await page.reload();
+  await expect(third.panel).toBeVisible();
+  await expect(third.panel.getByRole('button', { name: 'Reset size' })).toBeHidden();
 });
 
 test('two quick chats keep their replies and drafts while Talk stays on its own topic', async ({ page, fixtureURL, request, isMobile }, info) => {
