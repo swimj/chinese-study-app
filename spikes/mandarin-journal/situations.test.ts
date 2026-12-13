@@ -1,3 +1,4 @@
+import { refreshTargetRanges } from './situations/refresh.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import test from 'node:test';
@@ -526,6 +527,11 @@ test('refresh generates a self-contained pair, passes only its target material a
   for (const prompt of [target.previousPrompts[0], pair.sentence.replace('分心', '____') + ' The actor lost focus.',
     target.savedExample.text.replace('分心', '____') + ' At home I get distracted.'])
     assert.throws(() => validate({ recall: { ...pair.recall, prompt } }), /fresh situations/);
+});
+
+test('a refresh highlights each written use, including a separated verb after a supplementary character', () => {
+  const sentence = '𠮷说见面容易，见了面才知道。';
+  assert.deepEqual(refreshTargetRanges(sentence, '见面'), [{ start: 3, end: 5 }, { start: 8, end: 11 }]);
 });
 
 test('an opening can show the saved expression in a naturally separated use', () => {

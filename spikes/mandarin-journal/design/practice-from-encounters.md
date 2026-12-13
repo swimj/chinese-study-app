@@ -30,17 +30,18 @@ A richer picture of the learner’s abilities can come later.
 
 When a useful word is still unfamiliar, let the learner meet it in a fresh
 sentence before asking them to produce it. For example, someone who met 挪 in a
-passage about moving a table might first see just this sentence and two choices.
+passage about moving a table might see 挪 highlighted in this sentence.
 
-> 窗边太晒了，我把花盆挪到了门口。
+> 窗边太晒了，我把花盆**挪**到了门口。
 >
-> **I remember this**　·　**Refresh my memory**
+> **I know it**　·　**Let me check**　·　**Refresh my memory**
 
-The first choice moves on. The second reveals a brief note, such as “挪
+The first choice moves on. The second shows the meaning in this sentence.
+The third reveals a brief note, such as “挪
 (nuó), to move something to another spot. You saw it in 把桌子挪开.” Put the
 Chinese first and keep the callback short.
 
-**Either choice leaves one piece of work open.** Later in the same session,
+**Each choice leaves one piece of work open.** Later in the same session,
 give the learner a fresh occasion to retrieve or apply what was introduced.
 For 挪, they might ask someone to move a chair that is blocking a doorway.
 The opening response tells the tutor how much help the learner wanted. The

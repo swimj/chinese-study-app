@@ -4,7 +4,12 @@ import type { LookupInput } from './reader-dictionary.ts';
 export const lookupShownRequest = z.strictObject({ id: z.uuid(), clientMs: z.number().int().nonnegative() });
 
 const identifier = z.string().min(1).max(256);
-const practiceSource = z.strictObject({ kind: z.literal('practice'), cardId: identifier, part: identifier });
+const offset = z.number().int().nonnegative();
+const boundsSchema = z.strictObject({ start: offset, end: offset });
+const practiceSource = z.strictObject({ kind: z.literal('practice'), cardId: identifier, part: identifier,
+  bounds: boundsSchema.optional(),
+}).refine(source => !source.bounds || source.part === 'prompt');
+type LookupBounds = z.infer<typeof boundsSchema>;
 const textSource = z.discriminatedUnion('kind', [
   practiceSource,
   z.strictObject({ kind: z.literal('chat'), threadId: identifier, messageId: identifier }),
@@ -12,15 +17,21 @@ const textSource = z.discriminatedUnion('kind', [
 ]);
 export type TextLookupSource = z.infer<typeof textSource>;
 
-const gesture = { kind: z.enum(['tap', 'selection']), start: z.number().int().nonnegative(), end: z.number().int().nonnegative() };
+const gesture = { kind: z.enum(['tap', 'selection']), start: offset, end: offset };
 const readingRequest = z.strictObject({ documentId: identifier, blockId: identifier, endBlockId: identifier.optional(), ...gesture });
 const textRequest = z.strictObject({ source: textSource, text: z.string().min(1), ...gesture });
 export const lookupRequest = z.union([readingRequest, textRequest]);
 
-export function validFocus(input: LookupInput) {
+export function insideBounds(bounds: LookupBounds, span: LookupBounds) {
+  return bounds.start <= span.start && span.end <= bounds.end;
+}
+
+export function validFocus(input: LookupInput, bounds?: LookupBounds) {
   const focus = input.text.slice(input.start,input.end);
   return input.start < input.end && input.end <= input.text.length && !!focus.trim() &&
-    !/[\uD800-\uDFFF]/u.test(focus) && (input.kind === 'selection' || [...focus].length === 1);
+    !/[\uD800-\uDFFF]/u.test(focus) && (input.kind === 'selection' || [...focus].length === 1) &&
+    (!bounds || (bounds.end <= input.text.length && insideBounds(bounds, input) &&
+      !/[\uD800-\uDFFF]/u.test(input.text.slice(bounds.start, bounds.end))));
 }
 
 export function resolveLookupRange(request: z.infer<typeof readingRequest>, paragraphs?: readonly { id:string; text:string }[]) {

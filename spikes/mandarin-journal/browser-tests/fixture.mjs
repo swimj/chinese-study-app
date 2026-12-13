@@ -9,6 +9,7 @@ import { buildFixture } from '../fixture.ts';
 const folder = mkdtempSync(join(tmpdir(), 'journal-composers-'));
 process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 process.on('SIGTERM', () => process.exit());
+process.env.JOURNAL_PROFILE = 'fixture';
 process.env.JOURNAL_DB = join(folder, 'fixture.sqlite');
 if (process.argv[2] === 'daily-target') {
   // A fresh journal naturally exhausts its starter deck. Seed time from a
