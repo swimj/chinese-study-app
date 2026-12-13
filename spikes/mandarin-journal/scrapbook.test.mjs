@@ -183,6 +183,9 @@ test('a sitting starts at the previous bookmark after three hours without a visi
   visit(story, 2, '14:29:59');
   assert.equal(reading.sittingStarts[story.id], story.paragraphs[1].id);
   assert.equal(reading.sittingStarts[other.id], null);
+  applyReadingPosition(reading, story.id, story.paragraphs[0].id, '2026-12-13T14:30:00Z', true);
+  const { exactPercent, sittingStartPercent } = readingSummary(story, reading, []).progress;
+  assert.ok(exactPercent < sittingStartPercent, 'moving the bookmark back keeps the original baseline');
 });
 
 test('the Home offer banks a legacy bookmark and preserves a sub-percent advance in the same sitting', () => {

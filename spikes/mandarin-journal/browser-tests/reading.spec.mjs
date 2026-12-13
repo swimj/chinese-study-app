@@ -90,6 +90,7 @@ fixtureTest.describe('returning to a bookmarked reading', () => {
 
 fixtureTest('Home draws a sub-percent advance inside the earned fill', async ({ page, fixtureURL }) => {
   // Exercise the minimum sliver both with ample banked progress and near the start of a book.
+  await page.setViewportSize({ width: 320, height: 680 });
   for (const [start, end] of [[50, 50.1], [0, 1]]) {
     await page.route('**/api/state', async route => {
       const response = await route.fetch();
@@ -101,6 +102,7 @@ fixtureTest('Home draws a sub-percent advance inside the earned fill', async ({ 
       await route.fulfill({ response, json: state });
     });
     await page.goto(fixtureURL);
+    await page.addStyleTag({ content: ':root { font-size: 150%; }' });
     const bar = page.getByRole('progressbar', { name: 'Reading progress' });
     const recent = bar.locator('.home-reading-recent');
     await expect(recent).toBeVisible();

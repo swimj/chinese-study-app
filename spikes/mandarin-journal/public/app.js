@@ -318,7 +318,7 @@ function renderReadingProgress(bar, progress) {
   bar.setAttribute('aria-valuetext', percent + '% read');
   bar.querySelector('.home-reading-fill').style.width = exactPercent + '%';
   const recent = bar.querySelector('.home-reading-recent');
-  recent.hidden = !(exactPercent > sittingStartPercent);
+  recent.hidden = sittingStartPercent === undefined || exactPercent <= sittingStartPercent;
   if (recent.hidden) return;
   recent.style.width = 100 * (exactPercent - sittingStartPercent) / exactPercent + '%';
 
