@@ -43,6 +43,7 @@ async function journal(t, { page, initial, onAction, onReading }) {
     ...initial,
   };
   const lookups = [];
+  const flags = [];
   const globals = {
     window, document, location: window.location, history: window.history, sessionStorage: window.sessionStorage,
     matchMedia: window.matchMedia.bind(window), requestAnimationFrame: window.requestAnimationFrame.bind(window),
@@ -65,6 +66,11 @@ async function journal(t, { page, initial, onAction, onReading }) {
           fail: () => response.resolve(Response.json({ error: 'Unavailable' }, { status: 503 })),
         });
         return response.promise;
+      }
+      if (path === '/api/reader-lookup/feedback') {
+        assert.equal(options.method, 'POST');
+        flags.push(JSON.parse(options.body));
+        return Response.json({ flagged: true });
       }
       if (path === '/api/action') onAction(JSON.parse(options.body), state);
       else assert.equal(path, '/api/state');
@@ -90,7 +96,7 @@ async function journal(t, { page, initial, onAction, onReading }) {
   const control = name => [...document.querySelectorAll('.an-quote-action button')]
     .find(el => el.textContent === name && !el.closest('[hidden]'));
   const key = (target, label) => target.dispatchEvent(new window.KeyboardEvent('keydown', { key: label, bubbles: true }));
-  return { window, state, query, lookups, gloss, control, key };
+  return { window, state, query, lookups, flags, gloss, control, key };
 }
 
 test('a tutor lookup survives replacing its message controls and keeps the text offsets through retry and context', async t => {
@@ -107,7 +113,7 @@ test('a tutor lookup survives replacing its message controls and keeps the text 
       { id: 'pending', status: 'pending', text: '另一个' },
     ],
   };
-  const { state, query, lookups, gloss, control, key } = await journal(t, { page: 'home', initial });
+  const { state, query, lookups, flags, gloss, control, key } = await journal(t, { page: 'home', initial });
   query('#tutor-toggle').click();
   const words = () => query('#tutor-history [data-annotation-block="tutor-reply"]');
   const row = words().parentElement;
@@ -142,6 +148,13 @@ test('a tutor lookup survives replacing its message controls and keeps the text 
   assert.deepEqual(lookups[2].body, { previousDecisionId: 'quick-answer' });
   lookups[2].answer({ id: 'context-answer', start: 6, end: 8, route: 'context', answer: { gloss: 'a financial institution' } });
   await until(() => gloss() === 'a financial institution', 'contextual bank gloss');
+  const flag = control('Something seems off');
+  assert.ok(flag);
+  assert.equal(flag.disabled, false);
+  flag.click();
+  assert.deepEqual(flags, [{ id: 'context-answer' }]);
+  const flagged = await until(() => control('Flagged as off'), 'flag confirmation');
+  assert.equal(flagged.disabled, true);
 
   key(query('[aria-label="Close lookup"]'), 'Escape');
   assert.equal(query('.an-quote-action').hidden, true);
