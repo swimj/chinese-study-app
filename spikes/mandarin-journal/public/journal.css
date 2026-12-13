@@ -85,7 +85,7 @@ html:root {
     text-underline-offset: .14em;
     font-size: 1.1rem;
   }
-  & .practice-paper .options button:not([hidden]) + button::before {
+  & .practice-paper .options:not(.refresh-choices) button:not([hidden]) + button::before {
     content: "/" / "";
     display: inline-block;
     margin-inline-end: .65rem;

@@ -53,10 +53,11 @@ for (const { key, label, answer } of responses) {
       expect(action.choice).toBe(answer);
 
       const next = practice.locator('.practice-next');
+      const nextCard = practice.getByRole('region', { name: 'Introduction' });
       const meaning = practice.locator('.refresher-note');
       const callback = practice.locator('.refresher-callback');
       if (answer === 'remembered') {
-        await expect(prompt).not.toContainText(sentence);
+        await expect(nextCard).toBeVisible();
       } else {
         await expect(prompt.locator('mark')).toHaveText(target);
         await expect(meaning).toContainText(/distracted/i);
@@ -91,12 +92,14 @@ for (const { key, label, answer } of responses) {
       await expect(history.locator('.prompt mark')).toHaveText(target);
       await expect(history.getByText(label, { exact: true })).toBeVisible();
       await history.getByRole('link', { name: /Return to current practice/ }).click();
+      await expect(history).toBeHidden();
       if (answer !== 'remembered') {
-        await expect(meaning).toContainText(/distracted/i);
+        await expect(meaning).toBeVisible();
         await expect(next).toHaveAttribute('aria-keyshortcuts', 'Space');
-        await page.keyboard.press('Space');
+        if (input === 'keyboard') await next.press('Space');
+        else await next.click();
       }
-      await expect(prompt).not.toContainText(sentence);
+      await expect(nextCard).toBeVisible();
     });
   }
 }
@@ -139,6 +142,10 @@ fixtureTest('the refresh sentence allows other lookups while protecting its targ
 
   await mark.click();
   await expect(lookup).toBeHidden();
+  await promptText(prompt, '演员', true);
+  await expect(inspect).toBeVisible();
+  await mark.evaluate(el => window.getSelection().extend(el.firstChild, 1));
+  await expect(inspect).toBeHidden();
   await promptText(prompt, target, true);
   await expect(inspect).toBeHidden();
   await page.evaluate(() => window.getSelection().removeAllRanges());

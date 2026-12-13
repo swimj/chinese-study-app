@@ -1174,7 +1174,7 @@ function renderRefresh(card, continueLabel) {
   const body = node('div', undefined, 'exercise');
   body.append(refreshPrompt(card, 'p'));
   if (!card.refreshChoice) {
-    const choices = node('div', undefined, 'options');
+    const choices = node('div', undefined, 'options refresh-choices');
     for (const [index, [choice, label]] of Object.entries(refreshLabels).entries()) {
       choices.append(practiceButton(String(index + 1), label,
         () => submit({ type: 'refreshChoice', cardId: card.id, choice }), '', true));
