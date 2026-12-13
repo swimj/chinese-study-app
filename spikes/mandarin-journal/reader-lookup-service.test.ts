@@ -384,3 +384,21 @@ test('a deferred catalog card with Sol off is unavailable even in a passage with
   assert.equal(result.answer, null);
   assert.deepEqual(result.evidence.steps, ['decision-below-threshold', 'context-offline']);
 });
+
+test('a bounded practice tap cannot expand into a dictionary or fixture match across its boundary', async () => {
+  const reader = createLookupService({ ...offline, fixturePracticeExamples: true });
+  const source = { kind: 'practice' as const, cardId: 'card', part: 'prompt' };
+  const dictionaryTap = target('tap', '我买了车【票】。');
+  const unrestricted = await reader.lookup(dictionaryTap, source);
+  assert.equal(unrestricted.evidence.localSpan?.form, '车票');
+  const dictionaryBounds = { start: dictionaryTap.start, end: dictionaryTap.text.length };
+  const restricted = await reader.lookup(dictionaryTap, { ...source, bounds: dictionaryBounds });
+  assert.equal(restricted.start, dictionaryTap.start);
+  assert.equal(restricted.end, dictionaryTap.end);
+
+  const fixtureTap = target('tap', '我＿＿在【这】儿等人。');
+  const fixtureBounds = { start: 0, end: fixtureTap.end };
+  const fixture = await reader.lookup(fixtureTap, { ...source, bounds: fixtureBounds });
+  assert.equal(fixture.answer, null);
+  assert.deepEqual([fixture.start, fixture.end], [fixtureTap.start, fixtureTap.end]);
+});

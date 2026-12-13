@@ -728,6 +728,20 @@ function practiceText(card, part, tag, text, cls, reading) {
   return annotations.practicePart(practiceAnswer(tag, text, cls, reading), card, part);
 }
 
+const refreshLabels = { remembered: 'I know it', checked: 'Let me check', refreshed: 'Refresh my memory' };
+
+function refreshPrompt(card, tag) {
+  const prompt = node(tag, undefined, 'prompt');
+  prompt.lang = 'zh';
+  let offset = 0;
+  for (const { start, end } of card.refreshTargetRanges) {
+    prompt.append(card.prompt.slice(offset, start), node('mark', card.prompt.slice(start, end)));
+    offset = end;
+  }
+  prompt.append(card.prompt.slice(offset));
+  return annotations.practicePart(prompt, card, 'prompt');
+}
+
 function reminderContent(card, headingTag) {
   const body = node('div', undefined, 'reminder-content');
   const { form, meaning, context } = card.reminder;
@@ -763,10 +777,13 @@ function readCheckContent(card, headingTag) {
 }
 function attemptContent(attempt, card, result, next) {
   const box = node('div', undefined, 'feedback');
-  const selfReported = card.kind === 'reminder' || card.kind === 'read';
+  const selfReported = card.kind === 'reminder' || card.kind === 'read' || card.kind === 'refresh';
   const revealed = result.outcome === 'revealed';
   if (selfReported) {
-    if (attempt) box.append(practiceText(card, 'response', 'p', attempt.answer, 'practice-judgment'));
+    if (attempt) {
+      const response = card.kind === 'refresh' ? refreshLabels[attempt.answer] : attempt.answer;
+      box.append(practiceText(card, 'response', 'p', response, 'practice-judgment'));
+    }
   } else if (revealed) {
     const answer = practiceText(card, 'feedback', 'p', result.feedback, 'answer-text', card.answerReading);
     const hook = node('p', undefined, 'reveal-hook');
@@ -1037,6 +1054,7 @@ function renderPractice() {
       record.append(
         attempt.card.kind === 'reminder' ? reminderContent(attempt.card, 'h2')
           : attempt.card.kind === 'read' ? readCheckContent(attempt.card, 'h2')
+          : attempt.card.kind === 'refresh' ? refreshPrompt(attempt.card, 'h2')
           : practiceText(attempt.card, 'prompt', 'h2', attempt.card.prompt, 'prompt'),
         attemptContent(attempt, attempt.card, attempt.result));
       if (originalNote) record.append(link('Original tutor note ↗', originalNote, 'text-button'));
@@ -1084,7 +1102,7 @@ function renderPracticeCard(body, card, result, attempt, session, hadFocus, sett
   if (card.kind === 'refresh') {
     const refresh = renderRefresh(card, continueLabel);
     body.append(refresh);
-    settleFocus(refresh.querySelector(card.refresher ? '.practice-next' : '.prompt'));
+    settleFocus(refresh.querySelector('.practice-next') ?? refresh.querySelector('.prompt'));
     return;
   }
   const exercise = renderExercise(card, result, attempt, continueLabel);
@@ -1154,25 +1172,27 @@ function practiceNext(card, label) {
 }
 function renderRefresh(card, continueLabel) {
   const body = node('div', undefined, 'exercise');
-  const prompt = practiceText(card, 'prompt', 'p', card.prompt, 'prompt');
-  prompt.lang = 'zh';
-  body.append(prompt);
-  if (!card.refresher) {
-    const choices = node('div', undefined, 'options');
-    const choose = (choice) => submit({ type: 'refreshChoice', cardId: card.id, choice });
-    choices.append(practiceButton('1', 'I remember this', () => choose('remembered'), '', true),
-      practiceButton('2', 'Refresh my memory', () => choose('refreshed'), '', true));
+  body.append(refreshPrompt(card, 'p'));
+  if (!card.refreshChoice) {
+    const choices = node('div', undefined, 'options refresh-choices');
+    for (const [index, [choice, label]] of Object.entries(refreshLabels).entries()) {
+      choices.append(practiceButton(String(index + 1), label,
+        () => submit({ type: 'refreshChoice', cardId: card.id, choice }), '', true));
+    }
     body.append(choices);
     return body;
   }
   const details = node('div', undefined, 'practice-refresher');
-  const note = practiceText(card, 'note', 'p', card.refresher.note, 'refresher-note', card.answerReading);
-  const callback = practiceText(card, 'callback', 'p', card.refresher.callback, 'refresher-callback');
+  const note = practiceText(card, 'note', 'p', card.refreshMeaning ?? card.refresher.note, 'refresher-note', card.answerReading);
   note.id = 'refresher-note';
-  callback.id = 'refresher-callback';
-  details.append(note, callback);
+  details.append(note);
+  if (card.refresher) {
+    const callback = practiceText(card, 'callback', 'p', card.refresher.callback, 'refresher-callback');
+    callback.id = 'refresher-callback';
+    details.append(callback);
+  }
   const next = practiceNext(card, continueLabel);
-  next.setAttribute('aria-describedby', note.id + ' ' + callback.id);
+  next.setAttribute('aria-describedby', [...details.children].map(part => part.id).join(' '));
   const actions = node('div', undefined, 'feedback-actions');
   actions.append(next);
   body.append(details, actions);
@@ -1623,7 +1643,8 @@ function hasCommittedTurn(action) {
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
   if (action.type === 'withdrawAdmission' && state.practice.undoRemoval?.withdrawalId === action.id) return true;
   if (action.type === 'answer' && state.practice.pendingRecall?.id === action.id) return true;
-  if (action.type === 'answer' || action.type === 'reveal') return state.attempts.some(a => a.id === action.id);
+  if (action.type === 'answer' || action.type === 'reveal' || action.type === 'refreshChoice')
+    return state.attempts.some(a => a.id === action.id);
   return false;
 }
 function showPendingError(message) {

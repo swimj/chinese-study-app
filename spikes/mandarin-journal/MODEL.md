@@ -191,9 +191,11 @@ retrying the same capture preserves the destinations already recorded.
      priority and graduation.
    - **A refresh asks how much help the learner wants.** A useful word that
      is still unfamiliar can appear first in a fresh sentence using the sense
-     the learner encountered. **I remember this** moves on. **Refresh my
-     memory** shows the word, a brief explanation and a callback to the
-     reading, chat or word intake. Either response leaves one follow-up open.
+     the learner encountered. The sentence highlights the expression. The
+     surrounding words are available for incidental lookup. **I know it**
+     moves on. **Let me check** shows the meaning. **Refresh my memory**
+     adds a brief explanation and a callback to the reading, chat or word
+     intake. Each response leaves one follow-up open.
      After two other cards, a fresh situation calls for the same word in typed
      recall. The opening records a preference for help. The graded follow-up
      supplies the evidence for priority and graduation.
@@ -255,8 +257,8 @@ retrying the same capture preserves the destinations already recorded.
      card. Both choices are events in the ledger. Neither adds a grade or a miss.
    - **Pronunciation help follows the answer.** Once practice shows the expected
      expression, the learner can hover or tap to check its pinyin when the
-     reading is known. Reminders offer the same help. On a refresh, the
-     sentence stands alone until the learner chooses **Refresh my memory**.
+     reading is known. Reminders offer the same help. On a refresh,
+     **Refresh my memory** includes the pronunciation with the lexical note.
      Opening pinyin adds no practice evidence.
    - **Open writing gives the learner something to communicate.** The tutor
      picks the format that suits the source material. It asks a focused

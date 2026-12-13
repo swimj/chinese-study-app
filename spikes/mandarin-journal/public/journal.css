@@ -85,7 +85,7 @@ html:root {
     text-underline-offset: .14em;
     font-size: 1.1rem;
   }
-  & .practice-paper .options button:not([hidden]) + button::before {
+  & .practice-paper .options:not(.refresh-choices) button:not([hidden]) + button::before {
     content: "/" / "";
     display: inline-block;
     margin-inline-end: .65rem;
@@ -104,7 +104,7 @@ html:root {
   & .practice-paper :is(.practice-skip-actions button, .feedback-actions button.quiet, .pinyin-toggle) {
     color: var(--solid);
   }
-  & .read-check .prompt mark,
+  & .practice-paper .prompt mark,
   & .scrap mark { background: #fff2a7; border-radius: 0; }
   & .session-progress progress,
   & .session-progress progress::-webkit-progress-bar { border-radius: 0; }

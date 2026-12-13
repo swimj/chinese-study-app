@@ -79,3 +79,48 @@ test('practice accepts a selection within one visible part, and rejects mixed so
   assert.deepEqual(row.source, request.source);
   assert.deepEqual(row.input, { kind: 'selection', text: request.text, start: 5, end: 7 });
 });
+
+test('a guarded practice prompt keeps its eligible range and full sentence when checked again', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'practice-guarded-range-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const ledger = readerLedger(join(dir, 'fixture.sqlite'));
+  const text = '🙂车票难买。';
+  const source = { kind: 'practice', cardId: 'refresh', part: 'prompt', bounds: { start: 2, end: 4 } };
+  const request = { source, kind: 'tap', text, start: 2, end: 3 };
+  stubDecision(t, () => decisionResponse({ type: 'noul', noul: 0.95 }));
+  const service = createLookupService({ decisionEnabled: true, contextEnabled: true, async context(_arm, input, suggestion) {
+    assert.equal(input.text, text);
+    assert.equal(suggestion, '车票');
+    return { provider: 'openai', model: 'mock', elapsedMs: 7, request: { instructions: 'test' }, raw: {},
+      answer: { span: '车票难买', pinyin: 'chēpiào nán mǎi', gloss: 'tickets are hard to buy', chunks: [] } };
+  } });
+  const flow = readerWorkflow(ledger, service, () => assert.fail('unexpected reading request'), () => {});
+  const lookup = async (payload: unknown) => flow.prepareLookup(payload).run();
+
+  await assert.rejects(lookup({ ...request, start: 4, end: 5 }), /Invalid lookup range/);
+  await assert.rejects(lookup({ ...request, kind: 'selection', end: 5 }), /Invalid lookup range/);
+  await assert.rejects(lookup({ ...request, source: { ...source, bounds: { start: 1, end: 4 } } }), /Invalid lookup range/);
+  await assert.rejects(lookup({ ...request, source: { ...source, part: 'note' } }));
+  assert.equal([...ledger.rows()].length, 0);
+
+  const quick = await lookup(request);
+  assert.equal(quick.answer?.span, '车票');
+  assert.deepEqual([quick.start, quick.end], [2, 4]);
+  const row = ledger.get(quick.id);
+  assert.ok(row && 'source' in row);
+  assert.deepEqual(row.source, source);
+  assert.equal(row.input.text, text);
+
+  const selected = await lookup({ ...request, kind: 'selection', end: 4 });
+  assert.equal(selected.answer?.span, '车票');
+
+  await assert.rejects(lookup({ previousDecisionId: quick.id }), /retry/);
+  const failed = [...ledger.rows()].find(decision => decision.previousDecisionId === quick.id);
+  assert.equal(failed?.result.answer, null);
+  assert.equal(failed?.result.route, 'unavailable');
+  assert.deepEqual([failed?.result.start, failed?.result.end], [2, 3]);
+
+  const revealed = await lookup({ ...request, source: { kind: 'practice', cardId: 'refresh', part: 'prompt' } });
+  const contextual = await lookup({ previousDecisionId: revealed.id });
+  assert.equal(contextual.answer?.span, '车票难买');
+});

@@ -13,7 +13,7 @@ import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
 import { openLanguageRelease, type LanguageRelease } from './reader-language-release.ts';
 import type { RecallLexicon } from './recall-typo.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
-import type { TextLookupSource } from './reader-lookup-input.ts';
+import { insideBounds, type TextLookupSource } from './reader-lookup-input.ts';
 import { LookupModelError, type Trace } from './reader-model.ts';
 import { decideReaderCard, readerDecisionPolicy, type ReaderCardCall } from './reader-decision.ts';
 
@@ -126,9 +126,15 @@ export function createLookupService(options: ServiceOptions = {}) {
     const catalog = catalogSnapshot();
     const currentDictionary = dictionaryFor(catalog);
     const dictionaryStarted = performance.now();
-    const local = lookupLocal(currentDictionary, input, { checkSelectionBoundary: false });
+    const bounds = source && 'kind' in source && source.kind === 'practice' ? source.bounds : undefined;
+    // Segment only the eligible text, then restore the original sentence and offsets for sense selection.
+    const localInput = bounds ? { ...input, text: input.text.slice(bounds.start, bounds.end),
+      start: input.start - bounds.start, end: input.end - bounds.start } : input;
+    const local = lookupLocal(currentDictionary, localInput, { checkSelectionBoundary: false });
     const dictionaryFinished = performance.now();
-    const occurrence = local.occurrence;
+    const occurrence = bounds && local.occurrence
+      ? { text: input.text, start: local.occurrence.start + bounds.start, end: local.occurrence.end + bounds.start }
+      : local.occurrence;
     const localSpan = occurrence ? { start: occurrence.start, end: occurrence.end,
       form: input.text.slice(occurrence.start, occurrence.end) } : null;
     const form = localSpan?.form;
@@ -196,6 +202,10 @@ export function createLookupService(options: ServiceOptions = {}) {
           throw new Error('Context response does not cover the original lookup');
         }
         calls.push(modelEvidence(trace, 'answered'));
+        if (bounds && !insideBounds(bounds, { start, end })) {
+          steps.push('context-crosses-practice-target');
+          return finish('unavailable', `${routeToContext} → ${contextModelLabel(trace.model)} → Unavailable`, input.start, input.end, null);
+        }
         steps.push('contextual-gloss');
         return finish('context', `${routeToContext} → ${contextModelLabel(trace.model)}`, start, end, trace.answer);
       } catch (error) {
@@ -213,7 +223,7 @@ export function createLookupService(options: ServiceOptions = {}) {
     if (options.fixturePracticeExamples && !contextEnabled && !decisionEnabled && source && 'cardId' in source) {
       const recheck = Boolean(request.checkInContext);
       const example = demoPracticeLookup(input, recheck);
-      if (example) {
+      if (example && (!bounds || insideBounds(bounds, example))) {
         steps.push(recheck ? 'fixture-context-example' : 'fixture-quick-example');
         return finish(recheck ? 'context' : 'authored', 'Offline practice example', example.start, example.end, example.answer, !recheck);
       }
