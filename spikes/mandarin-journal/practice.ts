@@ -415,6 +415,69 @@ const series: Series[] = [
   },
 ];
 
+const readingQuestions = [
+  {
+    topic: 'Signs of life at the kiosk',
+    title: '河边的报刊亭',
+    quote: '窗子开着，窗台上搁着半杯茶。',
+    exercise: open('question',
+      '《河边的报刊亭》里写道：“窗子开着，窗台上搁着半杯茶。” 邻居问你为什么觉得有人回来过，你会怎么回答？',
+      '窗户开着，茶还没喝完，可能刚才还有人在里面。',
+      'Use a detail from the passage to explain why you think someone was there.'),
+  },
+  {
+    topic: 'Borrowing an umbrella',
+    title: '河边的报刊亭',
+    quote: '没带伞就拿一把。',
+    exercise: open('question',
+      '《河边的报刊亭》里，伞桶上贴着一张纸：“没带伞就拿一把。” 你刚借了一把伞，想在纸条下面留言。你会写什么？',
+      '谢谢！这把伞帮了我大忙，我明天下班路过就还。',
+      'Write a short note to the person who lent you the umbrella.'),
+  },
+  {
+    topic: 'One more song',
+    title: '散场以后',
+    quote: '有人轻轻哼了一句，旁边的人就接上了。',
+    exercise: open('question',
+      '《散场以后》里写道：“有人轻轻哼了一句，旁边的人就接上了。” 朋友催你回家，你却想留下来一起唱。你会怎么跟朋友说？',
+      '先别走吧，我也想跟大家唱一会儿。',
+      'Let your friend know why you want to stay a bit longer.'),
+  },
+];
+
+const everydayQuestions = [
+  { topic: 'Weekday breakfasts', exercise: open('question',
+    '工作日早上，你一般吃什么？', '我一般吃点面包，再喝杯咖啡。',
+    '一般 sets up your weekday routine, and 再 adds the second part of breakfast.') },
+  { topic: 'Unwinding after work', exercise: open('question',
+    '忙了一天回到家，你通常怎么放松？', '我一到家就换上舒服的衣服，听会儿音乐。',
+    '一到家就 makes it clear that this is what you do as soon as you get home.') },
+  { topic: 'Grocery shopping', exercise: open('question',
+    '你买菜之前会列清单吗？为什么？', '会，不写下来我就容易漏买东西。',
+    '漏买 means you meant to buy something but missed it while shopping.') },
+  { topic: 'Remembering appointments', exercise: open('question',
+    '怕忘了跟人约好的时间，你一般会怎么办？', '我会在手机日历上记下来，设个提醒。',
+    '设个提醒 adds what you do to make sure you see the appointment in time.') },
+  { topic: 'Keeping in touch with friends', exercise: open('question',
+    '跟住得比较远的朋友，你平时怎么保持联系？', '我们平时发发消息，有空也打个电话。',
+    '平时 gives the usual way you keep in touch, and 有空 adds what you do when you have time.') },
+];
+
+const scriptedQuestions = [...readingQuestions, ...everydayQuestions];
+
+function scriptedTopic(prompt: string): string | undefined {
+  const question = scriptedQuestions.find(item => item.exercise.prompt === prompt);
+  if (question) return question.topic;
+  const scene = series.find(item => item.exercises.some(exercise => exercise.prompt === prompt));
+  if (scene?.match === birds || scene?.match === only) return 'Watching and feeding birds';
+  return scene?.title;
+}
+
+function demoTopicDescription(input: TurnContext): string {
+  const selected = input.source.trim();
+  return scriptedTopic(selected) ?? 'Prompts like “' + selected.slice(0, 100) + '”';
+}
+
 function reflect(input: TurnContext): TutorResult {
   const turns = (input.reflectionTurns ?? []).filter((turn) => turn.role === 'user' && turn.text.trim());
   const all = turns.map((turn) => turn.text).join('\n');
@@ -531,14 +594,43 @@ function practice(input: TurnContext): TutorResult {
       },
     });
   }
+  const writing = allowed('open') ? input.openWriting : undefined;
+  const seen = new Set([...(input.previousPrompts ?? []), ...(writing?.recentPrompts ?? [])]);
+  const recentTopics = new Set(writing?.recentPrompts.map(scriptedTopic));
+  const fits = (exercise: Exercise) => allowed(exercise.kind) && !seen.has(exercise.prompt) &&
+    (!input.requestedOpenFormat || (exercise.kind === 'open' && exercise.format === input.requestedOpenFormat));
+  const freshTopic = (topic: string) => !recentTopics.has(topic) &&
+    !writing?.preferences.some(preference => preference.description.toLowerCase().includes(topic.toLowerCase()));
+  const everyday = () => {
+    const question = everydayQuestions.find(item => fits(item.exercise) && freshTopic(item.topic));
+    if (!question) return response('');
+    return {
+      ...response('', { kind: 'practice', title: question.topic, detail: 'An everyday conversation.', exercise: question.exercise }),
+      everydayQuestion: true,
+    };
+  };
+  if (writing?.material === 'none') return everyday();
+  if (writing?.reading) {
+    if (writing.material === 'revisited') return everyday();
+    const source = input.source.replace(/^Asked the tutor · [\s\S]*? · about: |^Encountered in reading: /, '')
+      .split('\nSelected text: ')[0]!;
+    const grounded = readingQuestions.filter(({ title, quote }) =>
+      (source.startsWith(title + '\n') || source.startsWith(title + ' · ')) && source.includes(quote));
+    const question = grounded.find(item => fits(item.exercise) && freshTopic(item.topic));
+    if (question)
+      return response('', { kind: 'practice', title: question.topic, detail: 'Respond to a detail from the reading.', exercise: question.exercise });
+    return grounded.length ? everyday() : response('');
+  }
   // In a scheduled turn the journal already chose the material. A direct request can refer to recent conversation.
   const evidence = input.trigger === 'practice' ? [input.source] : [input.message, input.source, ...recentEvidence(input)];
+  let hasScriptedWriting = false;
   for (const sample of evidence) {
     const candidates = series.filter((item) => item.match.test(sample));
     for (const item of candidates) {
-      const exercise = item.exercises.find((candidate) => allowed(candidate.kind) &&
-        (!input.requestedOpenFormat || (candidate.kind === 'open' && candidate.format === input.requestedOpenFormat)) &&
-        !input.previousPrompts?.includes(candidate.prompt));
+      const offersWriting = writing && item.exercises.some(candidate => candidate.kind === 'open');
+      if (offersWriting) hasScriptedWriting = true;
+      const exercise = item.exercises.find(candidate => fits(candidate) && (!offersWriting ||
+        (candidate.kind === 'open' && writing.material !== 'revisited' && freshTopic(scriptedTopic(candidate.prompt) ?? item.title))));
       if (!exercise) continue;
       return response(item.introduction, {
         kind: 'practice',
@@ -548,6 +640,7 @@ function practice(input: TurnContext): TutorResult {
       });
     }
   }
+  if (writing && (writing.material === 'revisited' || hasScriptedWriting)) return everyday();
   return response(
     input.trigger === 'practice' ? '' : 'Which expression or moment would you like to practice?',
   );
@@ -711,6 +804,8 @@ function demoTurn(input: TurnContext): TutorResult {
       return reflect(input);
     case 'practice':
       return practice(input);
+    case 'topicPreference':
+      return { topicDescription: demoTopicDescription(input) };
     case 'answer': {
       if (text === '我可不可以先用英文说吗？')
         return {
@@ -751,9 +846,10 @@ function demoTurn(input: TurnContext): TutorResult {
         );
       if (only.test(input.source) && /只[在是认]/.test(text))
         return response('The words after 只 tell the listener what “only” applies to.');
-      const exercise = series
-        .flatMap((item) => item.exercises)
-        .find((item) => input.source.includes(item.prompt));
+      const exercise = [
+        ...series.flatMap(item => item.exercises),
+        ...scriptedQuestions.map(item => item.exercise),
+      ].find(item => input.source.includes(item.prompt));
       if (exercise && exercise.answer === text) return response(exercise.explanation);
       if (writtenInChinese.test(text)) return response('Thanks for your answer.');
       if (exercise) return response('One possible phrasing is “' + exercise.answer + '” ' + exercise.explanation);

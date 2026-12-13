@@ -16,6 +16,7 @@ import {
   type Purpose, type Session,
 } from './session.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
+import { situations } from './situations/index.ts';
 
 const demo = {
   mode: 'demo' as const,
@@ -97,6 +98,118 @@ function recallCard(label = 'Pick'): TutorResult {
   };
 }
 const card = (kind: 'choice' | 'open', purpose?: Purpose) => ({ kind, purpose });
+
+test('Daily mix quotes one reading line, then records an everyday question when each passage has been used', async t => {
+  const box = sandbox();
+  const calls: TurnContext[] = [];
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.openWriting) calls.push(ctx);
+    return demoTutor(ctx);
+  } });
+  using db = new DatabaseSync(box.path);
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ id: randomUUID(), type: 'readingPosition', documentId: 'riverside-kiosk', paragraphId: 'umbrellas' });
+  const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  assert.equal(practice.card?.kind, 'open');
+  const first = practice.card!;
+  assert.match(first.prompt, /“窗子开着，窗台上搁着半杯茶。”/);
+  assert.match(first.prompt, /邻居问你为什么/);
+  assert.deepEqual(first.prompt.match(/“[^”]+”/g), ['“窗子开着，窗台上搁着半杯茶。”']);
+  await settle(j);
+  assert.deepEqual(calls.slice(0, 3).map(c => [c.openWriting!.reading, c.openWriting!.material]),
+    [[true, 'fresh'], [true, 'fresh'], [true, 'revisited']]);
+  await answerAndNext(j, '窗台上的茶还没喝完。');
+  await answerAndNext(j, '谢谢，明天我就还给你。');
+  const everyday = j.get().practice.card!;
+  assert.equal(everyday.format, 'question');
+  assert.match(everyday.prompt, /早上.*吃什么/);
+  const answerId = randomUUID();
+  const answered = await j.act({ id: answerId, type: 'answer', cardId: everyday.id, answer: '我一般吃面包。' });
+  assert.equal(answered.attempts.at(-1)?.card.everydayQuestion, true);
+  assert.equal(answered.attempts.at(-1)?.card.source, 'Everyday question');
+  assert.equal(eventById(db, answerId)?.context.everydayQuestion, true);
+  await settle(j);
+});
+
+test('a topic nudge survives reopen and reaches the next material call with its age', async t => {
+  const box = sandbox();
+  const calls: TurnContext[] = [];
+  const backend = { ...demo, tutor: async (ctx: TurnContext) => { calls.push(ctx); return demoTutor(ctx); } };
+  let j = openJournal(box.path, backend);
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ id: randomUUID(), type: 'readingPosition', documentId: 'riverside-kiosk', paragraphId: 'umbrellas' });
+  const start = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  await settle(j);
+  const selected = start.practice.card!;
+  const attemptId = randomUUID();
+  await j.act({ id: attemptId, type: 'answer', cardId: selected.id, answer: '可能刚才有人在里面喝茶。' });
+  await settle(j);
+  // Saved decks without preferences keep their card and feedback when reopened.
+  const answered = j.get().practice;
+  j.close();
+  j = openJournal(box.path, backend);
+  assert.deepEqual(j.get().practice.card, answered.card);
+  assert.deepEqual(j.get().practice.result, answered.result);
+  assert.equal(j.get().attempts.at(-1)?.topicPreference, undefined);
+  const nudge = { id: randomUUID(), type: 'lessOfThisTopic' as const, attemptId };
+  const saved = await j.act(nudge);
+  const preference = saved.attempts.at(-1)?.topicPreference;
+  assert.equal(preference?.description, 'Signs of life at the kiosk');
+  const summarize = calls.find(c => c.trigger === 'topicPreference')!;
+  assert.deepEqual(situations.topicPreference.buildInput(summarize),
+    { selectedPrompt: selected.prompt, earlierOpenPrompts: [] });
+  await j.act(nudge);
+  await j.act({ ...nudge, id: randomUUID() });
+  assert.equal(calls.filter(c => c.trigger === 'topicPreference').length, 1);
+  await settle(j);
+  j.close();
+  j = openJournal(box.path, backend);
+  const before = calls.length;
+  await j.act({ id: randomUUID(), type: 'next', cardId: selected.id });
+  await settle(j);
+  const next = calls.slice(before).find(c => c.openWriting)!;
+  const expected = [{ description: preference.description, daysAgo: 0 }];
+  assert.deepEqual(situations.practiceGen.buildInput(next).openWriting, { ...next.openWriting, preferences: expected });
+  // Starting a different mode replaces the session. A much older preference
+  // is still available, with its age, when the learner returns to Daily mix.
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(preference.at) + 40 * 86_400_000 });
+  const beforeNewMix = calls.length;
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  await settle(j);
+  assert.deepEqual(calls.slice(beforeNewMix).find(c => c.openWriting)?.openWriting?.preferences,
+    [{ description: preference.description, daysAgo: 40 }]);
+});
+
+test('Less of this topic on an earlier breakfast card keeps a mixed prompt history out of its description', async t => {
+  const box = sandbox();
+  const summaries: TurnContext[] = [];
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.trigger === 'topicPreference') summaries.push(ctx);
+    return demoTutor(ctx);
+  } });
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ id: randomUUID(), type: 'readingPosition', documentId: 'riverside-kiosk', paragraphId: 'umbrellas' });
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  for (const answer of ['茶还没凉。', '谢谢你借我伞。', '我吃面包。', '我听音乐。']) {
+    await settle(j);
+    await answerAndNext(j, answer);
+  }
+  const [kiosk, umbrella, breakfast, afterWork] = j.get().attempts;
+  assert.match(kiosk.card.prompt, /半杯茶/);
+  assert.match(umbrella.card.prompt, /借了一把伞/);
+  assert.match(breakfast.card.prompt, /早上.*吃什么/);
+  assert.match(afterWork.card.prompt, /怎么放松/);
+
+  const saved = await j.act({ id: randomUUID(), type: 'lessOfThisTopic', attemptId: breakfast.id });
+  assert.deepEqual(summaries.map(ctx => situations.topicPreference.buildInput(ctx)), [{
+    selectedPrompt: breakfast.card.prompt,
+    earlierOpenPrompts: [kiosk.card.prompt, umbrella.card.prompt],
+  }]);
+  assert.equal(saved.attempts.find(a => a.id === breakfast.id)?.topicPreference?.description, 'Weekday breakfasts');
+  assert.ok(saved.attempts.filter(a => a.id !== breakfast.id).every(a => !a.topicPreference));
+  await settle(j);
+});
 
 test('a Talk reply and a practice answer on separate connections commit while the friend is thinking', async t => {
   const box = sandbox();
@@ -1806,6 +1919,22 @@ test('several empty preparations reach enough for today', async () => {
     j.close();
     box.done();
   }
+});
+
+test('Daily mix can ask an everyday question after every candidate gave an empty turn', async t => {
+  const box = sandbox();
+  const calls: TurnContext[] = [];
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.openWriting) calls.push(ctx);
+    return demoTutor(ctx);
+  } });
+  t.after(() => { j.close(); box.done(); });
+  for (const message of ['今天天黑得早。', '已经十点了。', '我得去睡了。'])
+    await j.act({ id: randomUUID(), type: 'chat', message, source: '' });
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  await settle(j);
+  assert.deepEqual(calls.slice(0, 4).map(ctx => ctx.openWriting!.material), ['fresh', 'fresh', 'fresh', 'none']);
+  assert.match(j.get().practice.card!.prompt, /早上.*吃什么/);
 });
 
 test('an answer and its tutor observation roll back together and can be retried', async t => {

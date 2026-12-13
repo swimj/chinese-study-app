@@ -70,7 +70,7 @@ export type Session = {
   empties?: number;
   /** Sources that produced nothing this session. */
   skipped: string[];
-  /** Cards generated per material source this session, so material rotates. */
+  /** Completed generation slots per candidate source, including a slot filled by an everyday question. */
   uses: Record<string, number>;
 };
 

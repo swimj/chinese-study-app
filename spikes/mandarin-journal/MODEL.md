@@ -265,8 +265,23 @@ retrying the same capture preserves the destinations already recorded.
      question about a detail, gives a thought to express in conversational
      Chinese, or offers a Chinese line to revise for a particular effect.
      For example, a friend might appreciate a gentler way to suggest putting
-     their phone away. The card stands on its own and leaves word choice and
-     phrasing to the learner. Feedback considers how well the answer fits the
+     their phone away. For a reading, one accessible line can carry the whole
+     prompt. The learner might restate it for a friend or use its pattern to
+     describe something in their own life. When the material has already been
+     used or another passage would invite the same conversation, the tutor
+     can ask an everyday question. A habit or small decision should come to
+     mind readily, leaving the learner free to find their own Mandarin.
+     The card and its answer record identify an everyday question.
+
+     After answering, **Less of this topic** asks the tutor to describe what
+     the selected card invited the learner to talk about. Earlier open prompts
+     can clarify that description only when they clearly share its subject.
+     The attempt records the request. Practice carries the latest three descriptions
+     across sessions and tells the tutor their ages so older preferences carry
+     less weight. The tutor judges overlap when generating a later open card.
+     Individual passages keep their place in the ordinary source rotation.
+
+     Feedback considers how well the answer fits the
      situation (贴切). A reply that lands gets a brief acknowledgment and at
      most one teaching point. When the tutor raises a point, it explains why
      the wording needs a change and shows the learner’s sentence with the

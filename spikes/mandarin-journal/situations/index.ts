@@ -4,7 +4,7 @@ import { externalTriage } from './external-triage.ts';
 import { ask } from './ask.ts';
 import { feedback } from './feedback.ts';
 import { reveal } from './reveal.ts';
-import { practiceGen } from './practice.ts';
+import { practiceGen, topicPreference } from './practice.ts';
 import { reflect } from './reflect.ts';
 import { wordIntake } from './word-intake.ts';
 import { mediaConsider } from './media.ts';
@@ -19,7 +19,7 @@ import { voice } from './core.ts';
 export { voice, type TutorAction } from './core.ts';
 export type { Reflection } from './reflect.ts';
 
-export const situations = { ask, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, mediaConsider, notice, teach, correctionLesson, refresh, wordVariant, admit };
+export const situations = { ask, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, mediaConsider, notice, teach, correctionLesson, refresh, wordVariant, admit };
 export type SituationName = keyof typeof situations;
 export type SituationOutput<K extends SituationName> = ReturnType<(typeof situations)[K]['validate']>;
 
@@ -38,6 +38,8 @@ export function situationFor(trigger: TurnContext['trigger']): SituationName {
       return 'reveal';
     case 'practice':
       return 'practiceGen';
+    case 'topicPreference':
+      return 'topicPreference';
     case 'reflect':
       return 'reflect';
     case 'wordIntake':
@@ -73,6 +75,7 @@ const validators: { [K in SituationName]: (result: TutorResult, input: TurnConte
   feedback: feedback.validate,
   reveal: reveal.validate,
   practiceGen: practiceGen.validate,
+  topicPreference: topicPreference.validate,
   mediaConsider: mediaConsider.validate,
   notice: notice.validate,
   teach: teach.validate,
