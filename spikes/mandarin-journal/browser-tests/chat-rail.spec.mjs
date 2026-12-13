@@ -14,7 +14,35 @@ async function newChat(page) {
   const panel = page.locator('[data-quick-window]').filter({ has: page.locator('a[href="' + href + '"]') });
   const draft = panel.getByRole('textbox');
   await expect(draft).toBeFocused();
-  return { id, href, panel, draft };
+  const tab = page.locator('[data-quick-tab="' + id + '"]');
+  return { id, href, panel, draft, tab };
+}
+
+function waitForClose(page) {
+  return page.waitForResponse(res => res.url().endsWith('/api/action')
+    && res.request().postDataJSON().type === 'closeQuickChat');
+}
+
+async function closeBeforeReceipt(page, chat, button) {
+  const held = Promise.withResolvers();
+  const started = Promise.withResolvers();
+  await page.route('**/api/action', async route => {
+    const action = route.request().postDataJSON();
+    if (action.type === 'closeQuickChat') {
+      started.resolve(action);
+      await held.promise;
+    }
+    await route.continue();
+  });
+  try {
+    await button.click();
+    expect(await started.promise).toMatchObject({ threadId: chat.id });
+    expect(await chat.panel.count()).toBe(0);
+    expect(await chat.tab.count()).toBe(0);
+    await expect(page.locator('#new-quick-chat')).toBeFocused();
+  } finally {
+    held.resolve();
+  }
 }
 
 async function send(field, message) {
@@ -139,7 +167,7 @@ test('closing an unsent chat deletes it even when there is a draft', async ({ pa
   await expect.poll(async () => (await request.get(endpoint)).status()).toBe(200);
   await chat.draft.fill(birds);
   const title = await chat.panel.getByRole('heading').textContent();
-  await chat.panel.getByRole('button', { name: 'Close ' + title, exact: true }).click();
+  await closeBeforeReceipt(page, chat, chat.panel.getByRole('button', { name: 'Close ' + title, exact: true }));
   await expect(chat.panel).toBeHidden();
   await expect.poll(async () => (await request.get(endpoint)).status()).toBe(404);
 
@@ -169,9 +197,7 @@ test('an empty chat closed elsewhere leaves a rejected first message available a
   await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
 });
 
-test('closing while the first message is sending keeps the exchange in Talk', async ({ page, fixtureURL, request }) => {
-  await page.goto(fixtureURL + '/#chat');
-  const chat = await newChat(page);
+async function closeDuringSend(page, chat, close) {
   const held = Promise.withResolvers();
   const started = Promise.withResolvers();
   await page.route('**/api/action', async route => {
@@ -181,20 +207,47 @@ test('closing while the first message is sending keeps the exchange in Talk', as
     }
     await route.continue();
   });
+  const closed = waitForClose(page);
   try {
     await send(chat.draft, birds);
     await started.promise;
-    await chat.panel.getByRole('button', { name: 'Close Untitled chat' }).click();
+    await close();
+    expect(await chat.panel.count()).toBe(0);
+    expect(await chat.tab.count()).toBe(0);
   } finally {
     held.resolve();
   }
-  await expect(chat.panel).toBeHidden();
+  expect((await closed).ok()).toBe(true);
+}
+
+test('closing while the first message is sending keeps the exchange in Talk', async ({ page, fixtureURL, request }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  await closeDuringSend(page, chat, () => chat.panel.getByRole('button', { name: 'Close Untitled chat' }).click());
   const thread = await (await request.get(fixtureURL + '/api/threads/' + chat.id)).json();
   expect(thread.turns.map(turn => turn.role)).toEqual(['user', 'assistant']);
   expect(thread.turns[0].text).toBe(birds);
   await page.reload();
   await expect(page.locator('#thread-picker option[value="' + chat.id + '"]')).toHaveText(birds);
   await expect(page.locator('[data-quick-tab="' + chat.id + '"]')).toBeHidden();
+});
+
+test('a send rejected after closing returns the submitted message to Talk', async ({ page, fixtureURL }) => {
+  await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  const draft = page.locator('#chat-draft');
+  await closeDuringSend(page, chat, async () => {
+    // Advance the conversation in Talk before the quick chat's send reaches the server.
+    await chat.panel.getByRole('link', { name: 'Open in Talk' }).click();
+    await expect(page.locator('#thread-picker')).toHaveValue(chat.id);
+    await send(draft, music);
+    await expect(page.locator('#chat-history')).toContainText('最后一首歌');
+    await draft.fill('下一次呢？');
+    await page.locator('.quick-tab-row .chat-dismiss').click();
+    await expect(draft).toHaveValue('');
+  });
+  await expect(draft).toHaveValue(birds);
+  await expect(chat.tab).toHaveCount(0);
 });
 
 test('a closed chat stays in Talk across browsers and stays off the bar after another turn', async ({ page, browser, fixtureURL, request, isMobile }) => {
@@ -214,7 +267,7 @@ test('a closed chat stays in Talk across browsers and stays off the bar after an
     await expect(chat.panel).toBeHidden();
     await expect(tab).toBeVisible();
     const row = page.locator('#quick-shelf .quick-tab-row').filter({ has: tab });
-    await row.getByRole('button', { name: 'Close ' + birds, exact: true }).click();
+    await closeBeforeReceipt(page, chat, row.getByRole('button', { name: 'Close ' + birds, exact: true }));
     await expect(tab).toBeHidden();
     await expect.poll(async () => {
       const state = await (await request.get(fixtureURL + '/api/state')).json();
@@ -331,44 +384,108 @@ test('overflow promotes an older chat and its next send still checks the last tu
   const empty = emptyChats[0];
   await list.getByRole('button', { name: 'Close ' + empty.title, exact: true }).click();
   await expect(toggle).toContainText('+1');
+  await expect(list.locator('.quick-tab')).toBeFocused();
   await expect.poll(async () => (await request.get(fixtureURL + '/api/threads/' + empty.id)).status()).toBe(404);
 });
 
-test('a streamed tutor reply is readable before the committed turn arrives', async ({ page, fixtureURL }) => {
+async function holdStreamReceipt(page, type) {
   // The offline tutor is fast. Hold its real final receipt while forwarding
   // the provisional text to the production stream reader.
-  await page.addInitScript(() => {
+  await page.evaluate(type => {
     const fetch = window.fetch.bind(window);
     window.fetch = async (input, options) => {
       const response = await fetch(input, options);
-      if (!String(input).endsWith('/api/action') || JSON.parse(options.body).type !== 'tutor'
+      if (!String(input).endsWith('/api/action') || JSON.parse(options.body).type !== type
         || !response.headers.get('content-type')?.startsWith('application/x-ndjson')) return response;
       const lines = (await response.text()).trimEnd().split('\n');
       const receipt = lines.pop();
-      window.tutorPreview = lines.map(line => JSON.parse(line).text).join('');
+      window.streamPreview = lines.map(line => JSON.parse(line).text).join('');
       const encoder = new TextEncoder();
       return new Response(new ReadableStream({
         start(controller) {
           for (const line of lines) controller.enqueue(encoder.encode(line + '\n'));
-          window.finishTutorTurn = () => {
+          window.finishTurn = () => {
             controller.enqueue(encoder.encode(receipt + '\n'));
             controller.close();
           };
         },
       }), { headers: response.headers });
     };
-  });
+  }, type);
+}
+
+test('closing during a streamed reply survives a reload before its receipt', async ({ page, fixtureURL, request }) => {
   await page.goto(fixtureURL + '/#chat');
+  const chat = await newChat(page);
+  await holdStreamReceipt(page, 'chat');
+  await send(chat.draft, birds);
+  await expect(chat.panel).toContainText('麻雀');
+  await expect(chat.panel.getByRole('log')).not.toContainText('麻雀');
+  await chat.draft.fill('下一次呢？');
+  await chat.panel.getByRole('button', { name: 'Close Untitled chat' }).click();
+  expect(await chat.panel.count()).toBe(0);
+  expect(await chat.tab.count()).toBe(0);
+
+  // The server saved the exchange, but the browser still has both actions queued.
+  const closed = waitForClose(page);
+  await page.reload();
+  expect((await closed).ok()).toBe(true);
+  await expect(chat.tab).toHaveCount(0);
+  const thread = await (await request.get(fixtureURL + '/api/threads/' + chat.id)).json();
+  expect(thread.turns.map(turn => turn.role)).toEqual(['user', 'assistant']);
+  await page.locator('#thread-picker').selectOption(chat.id);
+  await expect(page.locator('#chat-history')).toContainText('麻雀');
+  await expect(page.locator('#chat-draft')).toHaveValue('');
+});
+
+test('a failed close retries quietly with its original ID', async ({ page, fixtureURL, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 850, height: 760 });
+  await page.goto(fixtureURL + '/#chat');
+  await page.addStyleTag({ content: ':root { font-size: 125%; }' });
+  const chat = await newChat(page);
+  await expect(chat.panel.getByRole('link', { name: 'Open in Talk' })).toBeVisible();
+  let first;
+  const retry = Promise.withResolvers();
+  const held = Promise.withResolvers();
+  await page.route('**/api/action', async route => {
+    const action = route.request().postDataJSON();
+    if (action.type === 'closeQuickChat') {
+      if (!first) {
+        first = action;
+        return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
+      }
+      retry.resolve(action);
+      await held.promise;
+    }
+    await route.continue();
+  });
+  await chat.panel.getByRole('button', { name: 'Close Untitled chat' }).press('Enter');
+  const retried = await retry.promise;
+  const closed = waitForClose(page);
+  try {
+    expect(retried).toEqual(first);
+    expect(await chat.panel.count()).toBe(0);
+    expect(await chat.tab.count()).toBe(0);
+    await expect(page.locator('#new-quick-chat')).toBeFocused();
+  } finally {
+    held.resolve();
+  }
+  expect((await closed).ok()).toBe(true);
+});
+
+test('a streamed tutor reply is readable before the committed turn arrives', async ({ page, fixtureURL }) => {
+  await page.goto(fixtureURL + '/#chat');
+  await holdStreamReceipt(page, 'tutor');
   await page.locator('#tutor-toggle').click();
   const message = '我该怎么说？';
   await send(page.locator('#tutor-draft'), message);
-  await expect.poll(() => page.evaluate(() => typeof window.finishTutorTurn)).toBe('function');
+  await expect.poll(() => page.evaluate(() => typeof window.finishTurn)).toBe('function');
   const preview = page.locator('#tutor-turn [data-preview]');
-  const streamed = await page.evaluate(() => window.tutorPreview);
+  const streamed = await page.evaluate(() => window.streamPreview);
   expect(streamed.trim().length).toBeGreaterThan(0);
   await expect(preview).toHaveText(streamed);
   await expect(page.locator('#tutor-history')).not.toContainText(message);
-  await page.evaluate(() => window.finishTutorTurn());
+  await page.evaluate(() => window.finishTurn());
   await expect(page.locator('#tutor-history')).toContainText(message);
   await expect(page.locator('#tutor-history')).toContainText(streamed);
   await expect(page.locator('#tutor-turn')).toBeHidden();

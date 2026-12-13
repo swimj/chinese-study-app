@@ -14,6 +14,8 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   const openIds = () => ui.quickOpen || [];
   const queue = id => ui.quickPending?.[id] || [];
   const pending = id => queue(id)[0];
+  // Close is terminal, even while a creation or send is still at the front.
+  const closing = id => queue(id).at(-1)?.type === 'closeQuickChat';
   let state;
   let recent = new Map();
   let threadIndices = new Map();
@@ -39,7 +41,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     }
   };
   document.addEventListener('click', event => {
-    if (!overflow.contains(event.target)) expandOverflow(false);
+    if (!event.composedPath().includes(overflow)) expandOverflow(false);
   });
   overflow.addEventListener('focusout', event => {
     if (event.relatedTarget && !overflow.contains(event.relatedTarget)) expandOverflow(false);
@@ -60,6 +62,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
       if (awaitingCreation(id)) ranked.add(id);
     }
     for (const id of recent.keys()) ranked.add(id);
+    for (const id of ranked) if (closing(id)) ranked.delete(id);
     const direct = new Set([...ranked].slice(0, capacity()));
     const count = ranked.size - direct.size;
     if (!count) expandOverflow(false);
@@ -188,12 +191,18 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     slot.preview.replaceChildren();
     persist();
   }
+  function focusAfterClose(wasInOverflow) {
+    const next = wasInOverflow && !list.hidden ? list.querySelector('.quick-tab') : shelf.querySelector('.quick-tab');
+    (next || newChat).focus({ preventScroll: !wasInOverflow });
+  }
   function dismiss(slot) {
-    if (queue(slot.id).some(action => action.type === 'closeQuickChat')) {
-      if (slot.problem) deliver(slot);
-      return;
-    }
-    remember(slot, { type: 'closeQuickChat', id: crypto.randomUUID(), threadId: slot.id });
+    const wasInOverflow = list.contains(slot.host);
+    enqueue(slot, { type: 'closeQuickChat', id: crypto.randomUUID(), threadId: slot.id });
+    ui.quickOpen = openIds().filter(id => id !== slot.id);
+    writeDraft(slot.id, ''); // Persists the close and the cleared draft together.
+    showWindows();
+    focusAfterClose(wasInOverflow);
+    deliver(slot);
   }
   async function deliver(slot) {
     const action = pending(slot.id);
@@ -214,6 +223,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     controls(slot);
     try {
       const updated = await sendAction(action, delta => {
+        if (closing(slot.id)) return;
         const follow = follows(slot);
         const words = incoming.lastChild;
         if (words.className) { words.className = ''; words.textContent = ''; }
@@ -221,7 +231,6 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
         if (follow) scrollToReply(slot);
       });
       if (action.type === 'closeQuickChat') {
-        if (!updated.threads.some(thread => thread.id === slot.id)) writeDraft(slot.id, '');
         clearPending(slot);
         acceptState(updated, slot.id);
         return;
@@ -229,6 +238,10 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
       // The receipt may have arrived after another window's. The journal revision
       // orders full snapshots; the named read always belongs to this window.
       acceptState(updated);
+      if (closing(slot.id)) {
+        clearPending(slot);
+        return;
+      }
       // A replayed creation can already have been closed on another device.
       if (!state.threads.some(thread => thread.id === slot.id)) {
         clearPending(slot);
@@ -242,25 +255,34 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     } catch (err) {
       if (action.type === 'chat' && (err.status === 400 || err.status === 409)) {
         clearPending(slot);
+        // A rejected message is still recoverable in Talk after the bar closes.
         writeDraft(slot.id, [action.message, slot.field.value].filter(Boolean).join('\n'));
+        if (closing(slot.id)) return;
         slot.historyConflict = true;
         await refresh(slot);
       }
       slot.problem = err.message || 'Could not reach the journal.';
-      if (action.type === 'closeQuickChat' && recent.has(slot.id)) open(slot);
     } finally {
       slot.sending = false;
       controls(slot);
       const next = pending(slot.id);
-      // A stale send has returned its text to the draft; a queued close can proceed.
-      if (next && (!slot.problem || (next.type === 'closeQuickChat' && next !== action))) deliver(slot);
+      if (next && !slot.problem) deliver(slot);
+      else if (next && closing(slot.id)) {
+        // The hidden window has no Retry button. Replay the same request ID,
+        // including any unfinished send that must land before the close.
+        slot.retryDelay = Math.min((slot.retryDelay || 500) * 2, 30000);
+        setTimeout(() => deliver(slot), slot.retryDelay);
+      }
     }
   }
-  function remember(slot, action) {
+  function enqueue(slot, action) {
     ensureWindow(slot);
     ui.quickPending ??= {};
     const actions = ui.quickPending[slot.id] ??= [];
     actions.push(action);
+  }
+  function remember(slot, action) {
+    enqueue(slot, action);
     persist();
     // A learner can send the first line while the new conversation is being created.
     if (slot.sending) {
@@ -394,7 +416,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     recent = new Map((state.quickChats || []).map(summary => [summary.id, summary]));
     threadIndices = new Map(state.threads.map((thread, index) => [thread.id, index]));
     // A saved open window may have been closed from a different device.
-    const open = openIds().filter(id => recent.has(id) || awaitingCreation(id));
+    const open = openIds().filter(id => !closing(id) && (recent.has(id) || awaitingCreation(id)));
     if (open.length !== openIds().length) { ui.quickOpen = open; persist(); }
     const wanted = new Set([...recent.keys(), ...Object.keys(ui.quickPending || {})]);
     let restoreFocus = false;
@@ -421,10 +443,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
       } else if (open.includes(id) && (!existing || changed)) refresh(slot);
     }
     showWindows();
-    if (restoreFocus) {
-      const next = wasInOverflow && !list.hidden ? list.querySelector('.quick-tab') : shelf.querySelector('.quick-tab');
-      (next || newChat).focus({ preventScroll: true });
-    }
+    if (restoreFocus) focusAfterClose(wasInOverflow);
   }
   return { render, setDraft, tutorChanged, roomAccess };
 }
