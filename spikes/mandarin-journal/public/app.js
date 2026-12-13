@@ -1,6 +1,8 @@
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
 import { createChatRail } from './chat-rail.js';
+import { captureForReply, createTutorPreviews } from './tutor-previews.js';
+import { createPhotoFocus } from './photo-focus.js';
 import { readChatStream } from './chat-stream.js';
 import { createTurnProgress, practiceWait } from './turn-progress.js';
 import { appendPracticeFormActions } from './practice-form-actions.js';
@@ -243,6 +245,7 @@ get('jump-to-tools').onclick = () => {
   (document.querySelector('#room-actions button:not(:disabled)') || get('new-quick-chat')).focus({ preventScroll: true });
 };
 const tutorToggle = get('tutor-toggle');
+const tutorPreviews = createTutorPreviews({ get, ui, persist, openExchange });
 function labelTutorToggle() {
   const open = tutorToggle.getAttribute('aria-expanded') === 'true';
   get('tutor-toggle-label').textContent = 'Tutor';
@@ -409,6 +412,8 @@ function setTutor(open, focus = false, remember = true, opener = document.active
   if (!open && body.contains(document.activeElement)) tutorToggle.focus({ preventScroll: true });
   get('layout').classList.toggle('with-tutor', open);
   tutorToggle.setAttribute('aria-expanded', String(open));
+  if (open) tutorPreviews.opened();
+  else get('tutor-history').querySelector('.selected-exchange')?.classList.remove('selected-exchange');
   labelTutorToggle();
   rail.tutorChanged(open);
   if (state) watchScrapbookProgress();
@@ -425,7 +430,33 @@ function setTutor(open, focus = false, remember = true, opener = document.active
     (focusBeforeTutor?.offsetParent && !body.contains(focusBeforeTutor) ? focusBeforeTutor : tutorToggle).focus({ preventScroll: true });
   }
 }
-tutorToggle.onclick = event => setTutor(get('tutor-body').inert, true, true, event.currentTarget);
+function captureContext(turn, reply) {
+  const source = [turn.text, turn.sourceLabel, turn.source, 'Tutor: ' + reply.text].filter(Boolean).join('\n');
+  return { surface: 'home', label: turn.text || 'your photo', source: source.slice(0, 12000) };
+}
+function openExchange(id) {
+  const index = state.tutor.findIndex(turn => turn.id === id);
+  if (index < 0) return;
+  const turn = state.tutor[index];
+  const reply = replyTarget(state, turn);
+  const origin = captureForReply(state.tutor, index);
+  if (!tutorDraft.value.trim()) {
+    if (reply) chooseReply(reply);
+    else if (origin) primeTutor(captureContext(origin, turn));
+    else setTutor(true, true);
+  } else setTutor(true, true);
+  const history = get('tutor-history');
+  const target = history.children[index];
+  history.querySelector('.selected-exchange')?.classList.remove('selected-exchange');
+  target.classList.add('selected-exchange');
+  const messages = get('tutor-messages');
+  messages.scrollTop += target.getBoundingClientRect().top - messages.getBoundingClientRect().top - 16;
+}
+tutorToggle.onclick = event => {
+  if (get('tutor-body').inert && tutorToggle.classList.contains('needs-reply')) {
+    openExchange(ui.newTutorQuestions.at(-1));
+  } else setTutor(get('tutor-body').inert, true, true, event.currentTarget);
+};
 get('tutor-back').onclick = () => setTutor(false, true);
 get('tutor').addEventListener('click', e => {
   if (e.target.closest('a[href^="#"]') && window.matchMedia('(max-width: 760px)').matches) setTutor(false);
@@ -542,6 +573,7 @@ function messageNode(message, casual = false) {
     image.src = screenshot;
     image.alt = 'Screenshot';
     open.append(image);
+    if (message.focus) createPhotoFocus(open).set(message.focus);
     el.append(open);
   }
   if (message.text) {
@@ -636,6 +668,10 @@ function renderTutor() {
       el.append(original);
     }
     const reply = replyTarget(state, message);
+    const origin = captureForReply(state.tutor, i);
+    if (origin && !reply && item?.status !== 'failed') {
+      el.append(button('Follow up', () => primeTutor(captureContext(origin, message)), 'text-button capture-follow-up'));
+    }
     if (reply || item?.status === 'failed') {
       const actions = node('div', undefined, 'options word-choices');
       actions.dataset.lookupIgnore = '';
@@ -657,10 +693,8 @@ function renderTutor() {
     }
   });
   for (const extra of existing.slice(state.tutor.length)) extra.remove();
-  const needsReply = state.tutor.some(turn => replyTarget(state, turn));
-  tutorToggle.classList.toggle('needs-reply', needsReply);
+  tutorPreviews.render(state);
   labelTutorToggle();
-  get('tutor-attention').hidden = !needsReply;
   if (!state.tutor.length && ui.pending?.type !== 'tutor') log.replaceChildren(node('p', 'What’s on your mind?', 'sub'));
   if (atEnd || !existing.length) scroll.scrollTop = scroll.scrollHeight;
   renderTutorContext();
@@ -1754,6 +1788,7 @@ async function runAction(action) {
     if (action.type === 'capture' && updated.captureResult?.id !== action.id) {
       throw new Error('The journal did not return a result for this input.');
     }
+    if (action.type === 'capture') tutorPreviews.track(updated.captureResult);
     if (action.type === 'tutor' && action.wordReplyTo && ui.wordReplies) delete ui.wordReplies[action.wordReplyTo.intakeId];
     if (action.type === 'answer' && recallPaused) {
       ui.practiceDraft = { id: action.cardId, shownAt: state.practice.card.shownAt, text: action.answer, pausedAnswer: action.answer };
@@ -1792,11 +1827,6 @@ async function runAction(action) {
           importUrl = result.url;
           location.hash = 'home/import';
         } else capture.offerReading(action);
-      } else if (atCapture && !tutorDraft.value.trim()) {
-        delete ui.tutorContext;
-        delete ui.tutorReply;
-        renderTutorContext();
-        setTutor(true, true, true, get('word-text'));
       }
     }
     return true;

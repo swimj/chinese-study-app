@@ -79,6 +79,7 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
   expect(bytes.length).toBeLessThan(1024 * 1024);
 
   const thumbnail = page.getByRole('link', { name: 'Open screenshot in a new tab' }).last();
+  await page.locator('#tutor-preview').click();
   await expect(thumbnail).toBeVisible();
   await expect(thumbnail).toHaveAttribute('href', '/api/attachments/' + action.attachmentId);
   await expect.poll(() => thumbnail.locator('img').evaluate(img => img.naturalWidth)).toBe(1600);
@@ -167,5 +168,6 @@ test('paste and drop preserve the note through file, upload and capture errors',
     type: 'capture', text: message, context: source, attachmentId: expect.any(String),
   });
   expect(uploads).toBe(2);
+  await page.locator('#tutor-preview').click();
   await expect(page.getByRole('link', { name: 'Open screenshot in a new tab' }).last()).toBeVisible();
 });

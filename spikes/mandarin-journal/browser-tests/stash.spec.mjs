@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test.beforeEach(async ({ page, fixtureURL }) => {
+test.beforeEach(async ({ page, fixtureURL, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 1280, height: 1024 });
   await page.goto(fixtureURL);
   await expect(page.locator('#thread-picker')).toBeEnabled();
 });
@@ -24,7 +25,8 @@ test('five equal choices, a resumable word draft and an explicit save', async ({
     expect(Math.abs(width - sizes[0][0])).toBeLessThanOrEqual(1);
     expect(height).toBe(sizes[0][1]);
   }
-  await page.screenshot({ fullPage: true, path: info.outputPath('choices.png') });
+  await page.locator('.capture').evaluate(element => element.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: info.outputPath('choices.png') });
   await page.locator('#stash-word').press('Enter');
   const field = page.locator('#word-text');
   await expect(field).toBeFocused();
@@ -57,7 +59,8 @@ test('a tailored question can be asked in one tap', async ({ page }, info) => {
   await page.locator('#capture-submit').click();
   const suggestion = page.locator('#stash-suggestion');
   await expect(suggestion).toHaveText('What does 可 add here?');
-  await page.screenshot({ fullPage: true, path: info.outputPath('phrase.png') });
+  await page.locator('.capture').evaluate(element => element.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: info.outputPath('phrase.png') });
   const sent = await submit(page, suggestion);
   expect(sent.action).toMatchObject({ captureIntent: 'custom', question: 'What does 可 add here?' });
   expect(sent.result.kind).toBe('tutor');
@@ -115,7 +118,8 @@ test('point at a photo and reopen the original with the same selection', async (
   await point.press('ArrowRight');
   await point.press('Shift+ArrowDown');
   await expect(page.locator('#photo-focus .photo-mark')).toBeVisible();
-  await page.screenshot({ fullPage: true, path: info.outputPath('photo.png') });
+  await page.locator('.capture').evaluate(element => element.scrollIntoView({ block: 'center' }));
+  await page.screenshot({ path: info.outputPath('photo.png'), scale: 'css' });
   const saved = await submit(page, page.locator('#stash-keep'));
   expect(saved.action).toMatchObject({ captureKind: 'photo', text: '', focus: {
     x: expect.closeTo(.44), y: expect.closeTo(.41), width: expect.closeTo(.16), height: expect.closeTo(.18),

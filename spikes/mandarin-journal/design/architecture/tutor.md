@@ -4,7 +4,7 @@ The same sentence can become a Talk turn, a question for the journal tutor, or m
 
 ## Home, Talk and the tutor
 
-**New chat** opens a Talk thread in the bottom bar. **Tutor** opens the journal-wide tutor conversation. **Jot something down** on Home routes an incoming word, link, question or screenshot. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../journal.ts)
+**New chat** opens a Talk thread in the bottom bar. **Tutor** opens the journal-wide tutor conversation. **Stash anything** on Home accepts words, lines, photos, questions and free input. All three send actions to the journal. The Talk partner and journal tutor each have their own message history in `journal.body`. [Browser action dispatch](../../public/app.js) · [Journal action handlers](../../journal.ts)
 
 ```mermaid
 flowchart TD
@@ -17,15 +17,20 @@ A quick thread has a `quickChatAt` timestamp. Its first message gives it a title
 
 ```mermaid
 flowchart TD
-    H["public/capture.js<br/>POST /api/action · capture"] -->|text or screenshot| C["journal.ts · handleHomeCapture<br/>situations/capture.ts"]
-    H -->|bare URL alone| I["Reading importer"]
+    H["public/capture.js<br/>POST /api/action · capture"] -->|guided or free| C["journal.ts · handleHomeCapture"]
+    H -->|free input with a bare URL| I["Reading importer"]
+    H -->|Just keep it| S["Scrapbook note"]
     C -->|word| W["word-intake.ts<br/>journal.body.wordIntakes"]
     C -->|ask or clarify| U["journal.body.tutor<br/>global Tutor conversation"]
     W -->|progress and reply| U
     A["Tutor · POST /api/action · tutor"] --> U
 ```
 
-Home hands a bare web URL to the reading importer. The later `importReading` action saves the reading. Other submissions go through the capture situation. A word starts or reuses intake. A question goes to the tutor's `ask` situation. A clarification waits in Tutor, where the response resumes the original capture. Screenshots upload first via `POST /api/attachments`. Capture and a direct answer can see the image, and the extracted wording can then accompany a word intake. [Capture composer](../../public/capture.js) · [Capture situation](../../situations/capture.ts) · [Tutor input](../../situations/ask.ts)
+Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor options** calls the [guide](../../capture-guide.ts) at `POST /api/capture-guide`. This can suggest actions without submitting the capture. **Just keep it** writes a note and capture event with the same ID and any selected region. An explicit word save starts or reuses intake. A direct question or guided line goes to `ask`. A guided photo first goes through the capture situation for image evidence. Guided answers cannot request further effects.
+
+Free input hands a bare web URL to the reading importer. The later `importReading` action saves the reading. Other free submissions use the capture situation to select word intake, a tutor exchange or clarification. A clarification waits in Tutor, where the response resumes the original capture. Capture and a direct answer can see the image, and the extracted wording can then accompany a word intake. [Capture composer](../../public/capture.js) · [Capture situation](../../situations/capture.ts) · [Tutor input](../../situations/ask.ts)
+
+The browser tracks Home submissions by receipt ID, waiting for the actual word response when intake is pending. The [preview](../../public/tutor-previews.js) queues replies by turn ID. Opening a preview selects that turn even if another answer has arrived. An outstanding clarification retains its reply target after the new-question cue clears.
 
 Talk, quick chats and ordinary Tutor questions can stream provisional text. `server.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. Home capture and clarification replies use JSON. [HTTP handler](../../server.ts) · [Streaming client](../../public/chat-stream.js)
 

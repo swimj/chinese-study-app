@@ -60,6 +60,8 @@ point at a detail while preserving the whole picture. Free input preserves
 the optional context step for Chinese text and direct link import.
 The [design spec](design/stash-anything.md) follows one sentence and one
 photo through these decisions.
+[Desktop choices](design/stash/choices.png) · [Phone choices](design/stash/choices-phone.png) ·
+[Guided line](design/stash/phrase.png) · [Pointing](design/stash/photo-phone.png)
 
 Rules for the landing page:
 - **Nothing goes on Home that doesn't lead somewhere.** The one exception is
@@ -126,8 +128,24 @@ history in Talk and its contributions to practice.
 Continuing it in Talk leaves it off the bar. **Open in Talk** takes a chat
 from its window into the room.
 
-The rightmost tab belongs to the tutor and opens the full right column
-on desktop. [Desktop chat bar](design/chat-rail/desktop.png) ·
+The rightmost tab belongs to the tutor. A reply to a Home capture can
+arrive while the learner is already typing again. With Tutor closed, a
+[preview](design/stash/reply.png) shows the tutor's own words for about
+eight seconds. Focus or hover pauses it. Previews wait their turn. On
+[phones](design/stash/reply-phone.png) the preview moves to the top if it
+would cover the form. Deliberately opening a preview finds that exchange.
+A fresh question marks the seal until opening. The tutor header keeps
+unresolved clarification requests reachable.
+
+**Desktop trial, December 2026.** Keep the right column reserved on Home
+and in Read. With the [tall floating window](design/stash/reader-floating.png),
+the right end of the opening paragraph in 散场以后 disappears behind Tutor.
+The [reserved column](design/stash/reader-reserved.png) keeps the sentence
+and explanation visible together without moving the line. This leaves space
+on the right when Tutor is closed. Check the cost in reading width on smaller
+laptops. Phones keep full-screen Tutor and Back.
+
+[Desktop chat bar](design/chat-rail/desktop.png) ·
 [Phone tabs](design/chat-rail/phone-tabs.png) · [Phone chat](design/chat-rail/phone-chat.png) ·
 [Phone overflow](design/chat-rail/phone-overflow.png) ·
 [Phone tutor](design/chat-rail/phone-tutor.png)
