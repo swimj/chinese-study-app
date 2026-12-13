@@ -2,7 +2,15 @@
 
 How does “I looked this up” become “the journal asked me to recall it”? A lookup records an occurrence and sometimes a catalog sense ID. Admission decides whether an expression deserves productive practice. A later answer supplies evidence about what the learner could do. These records can point to each other while serving different purposes.
 
-Start with storage below, then follow a path through the local, single-learner app.
+## How does practice remember what I am working on?
+
+Words, expressions and sentence constructions share one table, `targets`. Each row has a numeric ID and a unique written form. Practice usually connects the history by that form. For example, a correction lesson can teach **把…看得太绝对** (“to see something in overly absolute terms”). The learner can later type **把这件事看得太绝对** in a new sentence. The journal keeps the exact answer and credits the reusable pattern **把…看得太绝对**. That link survives closing and reopening the journal. [Target identity](record.ts) · [Worked construction example](noticed-practice.test.ts)
+
+**The journal saves the evidence and calculates what is due.** Suppose you learn **报备** on Monday under the schedule with one-day and three-day intervals. The lesson records the assigned schedule. If you recall the word correctly on Tuesday, the journal records the answer and its grade. When you return on Thursday, practice reads that history and calculates that the next scheduled recall is Friday. The tutor can supply a fresh cue or judge a plausible answer. The date comes from the recorded lesson, grades and scheduling rules. Separately, the journal saves the current deck and pending cards so you can resume an unfinished session. [Priority](priority.ts) · [Recall schedules](lifecycle.ts) · [Session storage](design/practice-storage.md)
+
+**Some practice belongs to an encounter or exercise.** If you write a question using both **可不可以** and **吗**, the tutor can give you another sentence to repair. The journal links that revision and its result to your original answer. That exercise alone creates no ongoing target for “forming yes/no questions.” Likewise, a lookup can remain evidence about one sense, and a reminder can belong to one saved piece. There is no universal ID that gathers every kind of practice about the same idea. [Sentence revision example](revision-callback.test.ts) · [Lookup encounters](lookup-encounters.ts) · [Reminders](reminders.ts)
+
+## Walkthroughs
 
 | Question | Walkthrough |
 | --- | --- |
