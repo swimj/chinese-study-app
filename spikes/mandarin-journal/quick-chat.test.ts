@@ -11,6 +11,7 @@ import { events } from './record.ts';
 import type { TurnContext } from './tutor.ts';
 
 const newChat = () => ({ id: randomUUID(), type: 'newThread' as const, quick: true as const, title: 'New chat' });
+const closeChat = (threadId: string) => ({ id: randomUUID(), type: 'closeQuickChat' as const, threadId });
 const send = (threadId: string, message: string, expectedLastTurnId: string | null = null) => ({
   id: randomUUID(), type: 'chat' as const, threadId, message, target: 'thread' as const, expectedLastTurnId, source: 'New chat',
 });
@@ -85,4 +86,48 @@ test('a targeted send checks the displayed last turn before calling the partner'
   await journal.act({ id: randomUUID(), type: 'selectThread', threadId: thread.id });
   await assert.rejects(journal.act(focused), /new turn/);
   assert.equal(calls, 1);
+});
+
+test('the bar returns all quick chats by recency and deletes an empty chat even when selected in Talk', async t => {
+  const journal = openJournal(':memory:');
+  t.after(() => journal.close());
+  const chats = Array.from({ length: 8 }, newChat);
+  for (const chat of chats) await journal.act(chat);
+  assert.deepEqual(journal.get().quickChats.map(t => t.id), chats.map(t => t.id).reverse());
+  const oldest = chats[0];
+  await journal.act({ type: 'selectThread', id: randomUUID(), threadId: oldest.id });
+  const close = closeChat(oldest.id);
+  const state = await journal.act(close);
+  assert.equal(state.activeThreadId, 'first');
+  assert.equal(state.threads.some(t => t.id === oldest.id), false);
+  assert.equal(state.quickChats.some(t => t.id === oldest.id), false);
+  await journal.act(close);
+  await journal.act(oldest); // A replay of the creation receipt cannot bring it back.
+  assert.equal(journal.getThread(oldest.id), null);
+  await assert.rejects(journal.act(closeChat('first')), /does not belong to the chat bar/);
+});
+
+test('closing after a send keeps its Talk history and practice evidence across reopen and subsequent sends', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'close-quick-chat-'));
+  const path = join(dir, 'journal.sqlite');
+  const backend = { mode: 'demo' as const, tutor: async (ctx: TurnContext) => demoTutor(ctx), friend: async () => '你好。' };
+  let journal = openJournal(path, backend);
+  t.after(() => { journal.close(); rmSync(dir, { recursive: true, force: true }); });
+  const chat = newChat();
+  await journal.act(chat);
+  const first = send(chat.id, '今天怎么样？');
+  await Promise.all([journal.act(first), journal.act(closeChat(chat.id))]);
+  journal.close();
+  journal = openJournal(path, backend);
+  const selected = await journal.act({ id: randomUUID(), type: 'selectThread', threadId: chat.id });
+  assert.equal(selected.quickChats.length, 0);
+  assert.deepEqual(selected.chat.map(turn => turn.text), [first.message, '你好。']);
+  const second = await journal.act({ type: 'chat', id: randomUUID(), threadId: chat.id, expectedLastTurnId: selected.chat.at(-1)!.id,
+    source: first.message, message: '挺好。' });
+  assert.equal(second.quickChats.length, 0);
+  assert.equal(second.chat.length, 4);
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    assert.deepEqual(events(db).filter(e => e.kind === 'chat' && e.ref === chat.id).map(e => e.text), [first.message, '挺好。']);
+  } finally { db.close(); }
 });

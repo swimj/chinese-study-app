@@ -361,15 +361,24 @@ get('wall-date').textContent = new Intl.DateTimeFormat(undefined, {
 }).format(new Date());
 
 const rail = createChatRail({
-  get, node, ui, persist, setTutor, sendAction, writeDraft: writeChatDraft,
-  readThread: id => fetch('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' }).then(responseJson),
-  acceptState(updated) {
-    if (setFullState(updated)) {
-      ++requestRevision;
-      renderState();
+  get, node, ui, persist, setTutor, sendAction, writeDraft: writeChatDraft, acceptState: acceptRailState,
+  async readThread(id) {
+    const response = await fetch('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' });
+    if (response.status === 404) {
+      acceptRailState(await responseJson(await fetch('/api/state', { cache: 'no-store' })), id);
     }
+    return responseJson(response);
   },
 });
+function acceptRailState(updated, closedId) {
+  if (setFullState(updated)) {
+    ++requestRevision;
+    renderState();
+  }
+  if (closedId && location.hash === href('chat', 'thread', closedId) && !state.threads.some(t => t.id === closedId)) {
+    history.replaceState(null, '', '#chat');
+  }
+}
 
 function setTutor(open, focus = false, remember = true, opener = document.activeElement) {
   if (remember) { ui.tutorOpen = open; persist(); }

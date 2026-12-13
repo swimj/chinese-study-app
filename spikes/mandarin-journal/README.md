@@ -40,7 +40,11 @@ Read resumes the most recently visited unfinished reading at its bookmarked para
 
 Choose **Library** under Read on Home to pick another reading. Readings with unfinished bookmarks have a slim progress bar. The bar and the Home bookmark percentage measure the share of non-whitespace characters through the end of your bookmarked paragraph. Readings in progress come first, followed by those you haven’t started and those you’ve finished. Newer additions come first within each group. Open a title to read from your bookmark or the beginning. **← Library** returns to the list. **Import reading** works here even when the Library is empty.
 
-Choose **New chat** on the bottom bar to ask the conversation partner a question from any room. The first message gives the conversation its title. Click its tab to tuck it away or pick it up again. Several can stay open on desktop. On a phone, each fills the screen and **Back** returns to the room. Each quick chat also lives in Talk. **Open in Talk** picks up the same exchange there.
+Choose **New chat** on the bottom bar to ask the conversation partner a question from any room. The first message gives the conversation its title. Click its tab to tuck it away or pick it up again. Several chats can stay open on desktop. On a phone, one fills the screen and **Back** returns to the room. The bar keeps the focused chat and recent chats at hand. Choose **+N** to open or close an older chat.
+
+Use the **×** on a tab or in its window to close the chat. If you have never sent a message, closing removes the empty thread from Talk. Once you have sent a message, closing hides the chat from the bar across your devices. You can pick it up in **Talk**, and its turns stay available for practice.
+
+If another device closes an empty chat while you are writing, **Resume draft** lets you carry your unsent text into a new chat.
 
 The **师 Tutor** tab at the right opens the journal’s ongoing tutor conversation. In Scrapbook, **Point to something** lets you attach a piece to your question. Keyboard users can reach the room controls with **Jump to room tools** at the start of the room or the browser’s access key for **J**.
 
