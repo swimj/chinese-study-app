@@ -125,7 +125,7 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
 .reminder-content + .options { margin-top: 1.25rem; }
 .practice-paper .reminder-content .prompt { margin-bottom: .35rem; }
 .reminder-meaning, .practice-judgment { margin: 0; }
-.read-check .prompt mark {
+.practice-paper .prompt mark {
   background: #f5e6ae;
   color: inherit;
   border-radius: .12em;

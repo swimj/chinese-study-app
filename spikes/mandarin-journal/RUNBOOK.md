@@ -455,7 +455,7 @@ The activity tables live in the journal’s SQLite database and travel with its 
 
 In Read, tap a Han character for a quick lookup. Escape, ×, or another tap on the underlined text closes it. Tapping a different word opens its lookup directly. Selecting a span opens Save, Ask and **Look up**. Only Look up requests a definition for that selection.
 
-In Practice, tap a Han character or select text within a card part and choose **Look up**. The same popover offers **Check in context** on a quick answer and **Mark as wrong** on a contextual answer. Choices still submit answers. Before submitting or revealing, you can look up parts that omit the expected answer and its accepted forms. A choice card that asks for the English meaning keeps its cue closed to lookup until then.
+In Practice, tap a Han character or select text within a card part and choose **Look up**. The same popover offers **Check in context** on a quick answer and **Mark as wrong** on a contextual answer. Choices still submit answers. On a refresh card, tap any word around the highlighted expression. Close the popover to resume the card. After **Let me check** or **Refresh my memory**, the highlight opens for lookup too. Other exercises allow lookups before the answer on parts that omit the expected answer and its accepted forms. A choice card that asks for the English meaning keeps its cue closed to lookup until then.
 
 In Talk messages and tutor sidebar replies, tap a Han character or focus **Look up** and use the arrow keys to choose a character. Press Enter to open its lookup. Talk also offers **Quote message** and margin notes.
 

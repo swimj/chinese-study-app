@@ -42,7 +42,10 @@ if (resolved.profile === 'fixture' && resolved.fresh) await buildFixture(storage
 const activity = createActivity(new DatabaseSync(storage));
 const catalog = openReaderCatalog(storage, release);
 catalog.snapshot();
-const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot, fixturePracticeExamples: resolved.profile === 'fixture' });
+// Browser fixtures use a temporary database and explicitly select the offline fixture examples.
+const fixturePracticeExamples = resolved.profile === 'fixture' ||
+  (resolved.profile === 'custom' && process.env.JOURNAL_PROFILE === 'fixture' && process.env.JOURNAL_DEMO === '1');
+const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot, fixturePracticeExamples });
 const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings);
 const ledger = readerLedger(storage);
 const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity), activity);

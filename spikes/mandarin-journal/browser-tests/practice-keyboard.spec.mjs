@@ -98,9 +98,9 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
     await press('Space');
   }
 
-  await expect(button('Refresh my memory')).toHaveAttribute('aria-keyshortcuts', '2');
+  await expect(button('Refresh my memory')).toHaveAttribute('aria-keyshortcuts', '3');
   await practice.screenshot({ path: info.outputPath('refresh-choice.png') });
-  await press('2');
+  await press('3');
   await expect(practice.locator('.refresher-note')).toContainText('means to get distracted');
   await press('Space');
 
@@ -288,8 +288,10 @@ for (const [startLabel, session, retry] of [
 }
 
 for (const [index, judgment] of ['Good reminder', "I've got this"].entries()) {
-  test('chooses “I remember this” and records “' + judgment + '”', async ({ page, request }) => {
-    const refresh = { id: 'refresh', kind: 'refresh', prompt: '台下有人走来走去，连台上的演员都分心了。' };
+  test('chooses “I know it” and records “' + judgment + '”', async ({ page, request }) => {
+    const prompt = '台下有人走来走去，连台上的演员都分心了。';
+    const start = prompt.indexOf('分心');
+    const refresh = { id: 'refresh', kind: 'refresh', prompt, refreshTargetRanges: [{ start, end: start + 2 }] };
     const reminder = {
       id: 'reminder', kind: 'reminder', prompt: '透透气',
       reminder: { form: '透透气', meaning: 'get some air' }, choices: ['Good reminder', "I've got this"],
@@ -311,7 +313,7 @@ for (const [index, judgment] of ['Good reminder', "I've got this"].entries()) {
       }
     });
     await page.goto('/#practice');
-    await expect(page.getByRole('button', { name: 'I remember this' })).toHaveAttribute('aria-keyshortcuts', '1');
+    await expect(page.getByRole('button', { name: 'I know it' })).toHaveAttribute('aria-keyshortcuts', '1');
     await page.keyboard.press('1');
     await expect(page.locator('.reminder-meaning')).toHaveText('get some air');
     const key = String(index + 1);

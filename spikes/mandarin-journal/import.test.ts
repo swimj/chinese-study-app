@@ -149,12 +149,13 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
     journal.close();
     const db = new DatabaseSync(file);
     const oldPiece = { id: randomUUID(), kind: 'Reading', title: seed.title, detail: 'Original excerpt', source: seed.id };
-    db.prepare(`UPDATE journal SET body=json_set(json_remove(body, '$.reading.imports', '$.reading.bookmarkedAt', '$.reading.finished'),
+    db.prepare(`UPDATE journal SET body=json_set(json_remove(body, '$.reading.imports', '$.reading.bookmarkedAt', '$.reading.finished', '$.reading.sittingStarts'),
       '$.reading.documentId', ?, '$.saved[0]', json(?))`).run(seed.id, JSON.stringify(oldPiece));
     db.close();
     journal = openJournal(file, backend);
     assert.ok(!Object.hasOwn(journal.get().reading, 'documentId'));
     assert.deepEqual(journal.get().reading.finished, { [seed.id]: true });
+    assert.equal(journal.get().reading.documents[0].progress?.sittingStartPercent, undefined);
     await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: seed.id, paragraphId: seedParagraphs[1].id, setBookmark: true });
     const request = { id: randomUUID(), type: 'importReading' as const, url: address.href };
     const added = await journal.act(request);
@@ -176,7 +177,9 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
     assert.deepEqual(again.reading.positions, { [seed.id]: seedParagraphs[1].id, [doc.id]: 'p1' });
     assert.deepEqual(again.reading.finished, { [seed.id]: true });
     assert.deepEqual(again.saved, [oldPiece]);
-    assert.deepEqual(again.reading.documents.at(-1), { ...doc, progress: { at: 1, of: 4, percent: 39 } });
+    assert.deepEqual(again.reading.documents.at(-1), {
+      ...doc, progress: { at: 1, of: 4, percent: 39, exactPercent: 100 * 12 / 31, sittingStartPercent: 0 },
+    });
     assert.equal(again.reading.documents.length, 3);
     await journal.act({
       id: randomUUID(),

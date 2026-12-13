@@ -16,14 +16,14 @@ fixtureTest('Home shows a bar for the reading underway and the Library shows its
   await expect(tile).toHaveAttribute('href', '#read/source/riverside-kiosk%2Fkey');
   await expect(tile).not.toContainText(/\d+%|left off/);
   await expect(bar).toBeVisible();
-  await expect(bar).toHaveJSProperty('position', percent / 100);
+  await expect(bar).toHaveAttribute('aria-valuenow', String(percent));
   await expect(bar).toHaveAttribute('aria-valuetext', percent + '% read');
 
   await page.getByRole('link', { name: 'Library', exact: true }).click();
   const list = page.getByRole('list', { name: 'Readings' });
   const entry = list.getByRole('link', { name: '河边的报刊亭 In progress · ' + percent + '%', exact: true });
   await expect(entry).toBeVisible();
-  await expect(list.locator('progress')).toHaveCount(0);
+  await expect(list.getByRole('progressbar')).toHaveCount(0);
   await expect(list.getByRole('link', { name: /散场以后.*Finished/ })).toBeVisible();
   await expect(list.getByRole('link', { name: /戏台上的红毯.*Not started/ })).toBeVisible();
 
@@ -37,7 +37,83 @@ fixtureTest('Home shows a bar for the reading underway and the Library shows its
   await page.goto(fixtureURL);
   const latest = page.getByRole('link', { name: 'Read 戏台上的红毯', exact: true });
   await expect(latest).toBeVisible();
-  await expect(latest.locator('progress')).toBeHidden();
+  await expect(latest.getByRole('progressbar', { includeHidden: true })).toBeHidden();
+});
+
+fixtureTest.describe('returning to a bookmarked reading', () => {
+  fixtureTest.use({ fixtureDeck: 'legacy-reading' });
+
+  fixtureTest('Home banks the old bookmark and fades the new stretch while the tile stays open', async ({ page, fixtureURL }, info) => {
+    await page.clock.install();
+    await page.goto(fixtureURL);
+    const tile = page.locator('.home-room--read');
+    const read = tile.getByRole('link', { name: /^Read 河边的报刊亭/ });
+    const bar = read.getByRole('progressbar', { name: 'Reading progress' });
+    const recent = bar.locator('.home-reading-recent');
+    const fill = bar.locator('.home-reading-fill');
+    await expect(bar).toBeVisible();
+    await expect(recent).toBeHidden();
+    const banked = (await fill.boundingBox()).width;
+
+    const visit = page.waitForResponse(r => r.url().endsWith('/api/action') && r.request().postDataJSON()?.type === 'readingPosition');
+    await read.press('Enter');
+    await visit;
+    const home = page.locator('.reader-home');
+    await home.click();
+    await expect(bar).toBeVisible();
+    await expect(recent).toBeHidden();
+
+    // Follow a passage link and save it from the reader's bookmark control.
+    await page.goto(fixtureURL + '/#read/source/riverside-kiosk%2Fumbrellas');
+    const saved = page.waitForResponse(r => r.url().endsWith('/api/action') && r.request().postDataJSON()?.setBookmark);
+    await page.getByRole('button', { name: 'Set bookmark' }).click();
+    const state = await (await saved).json();
+    const { percent } = state.reading.documents.find(doc => doc.id === 'riverside-kiosk').progress;
+    await home.click();
+    await expect(bar).toHaveAttribute('aria-valuetext', percent + '% read');
+    await expect(recent).toBeVisible();
+    await expect(recent).toHaveCSS('opacity', '1');
+    const filled = await fill.boundingBox();
+    const tip = await recent.boundingBox();
+    expect(Math.abs(tip.x - (filled.x + banked))).toBeLessThan(1);
+    expect(Math.abs((tip.x + tip.width) - (filled.x + filled.width))).toBeLessThan(1);
+    await tile.screenshot({ path: info.outputPath('read-sitting.png') });
+
+    await page.clock.fastForward(18 * 60 * 60 * 1000);
+    expect(Number(await recent.evaluate(el => getComputedStyle(el).opacity))).toBeCloseTo(0.5, 2);
+    await page.clock.fastForward(6 * 60 * 60 * 1000 + 1000);
+    await expect(recent).toBeHidden();
+    expect((await fill.boundingBox()).width).toBe(filled.width);
+    await tile.screenshot({ path: info.outputPath('read-sitting-faded.png') });
+  });
+});
+
+fixtureTest('Home draws a sub-percent advance inside the earned fill', async ({ page, fixtureURL }) => {
+  // Exercise the minimum sliver both with ample banked progress and near the start of a book.
+  await page.setViewportSize({ width: 320, height: 680 });
+  for (const [start, end] of [[50, 50.1], [0, 1]]) {
+    await page.route('**/api/state', async route => {
+      const response = await route.fetch();
+      const state = await response.json();
+      const reading = state.reading;
+      const doc = reading.documents.find(d => d.id === 'riverside-kiosk');
+      reading.bookmarkedAt[doc.id] = new Date().toISOString();
+      Object.assign(doc.progress, { percent: Math.round(end), exactPercent: end, sittingStartPercent: start });
+      await route.fulfill({ response, json: state });
+    });
+    await page.goto(fixtureURL);
+    await page.addStyleTag({ content: ':root { font-size: 150%; }' });
+    const bar = page.getByRole('progressbar', { name: 'Reading progress' });
+    const recent = bar.locator('.home-reading-recent');
+    await expect(recent).toBeVisible();
+    const track = await bar.boundingBox();
+    const fill = await bar.locator('.home-reading-fill').boundingBox();
+    const tip = await recent.boundingBox();
+    expect(Math.abs(fill.width - track.width * end / 100)).toBeLessThan(0.1);
+    expect(tip.width).toBeCloseTo(Math.min(2, fill.width), 1);
+    expect(tip.x + tip.width).toBeCloseTo(fill.x + fill.width, 1);
+    await page.unroute('**/api/state');
+  }
 });
 
 test('open from the library, look up a word, and restore the bookmark on reload', async ({ page }) => {

@@ -5,7 +5,7 @@ import { applyReadingPosition, documentsFor, initialReading, recentReadingIds, r
 
 // Project these editable journal fixtures the same way as a full-state response.
 function publicView(state) {
-  const documents = state.reading.documents.map(doc => readingSummary(doc, state.reading.positions[doc.id], state.saved));
+  const documents = state.reading.documents.map(doc => readingSummary(doc, state.reading, state.saved));
   return { ...state, reading: { ...state.reading, documents } };
 }
 const buildScrapbook = (state, options) => scrapbook.buildScrapbook(publicView(state), options);
@@ -67,7 +67,8 @@ test('material clusters by what it is about, takeaways once, words where they ap
   assert.equal(c['read:encore'].title, '散场以后', 'unopened stories stay reachable from the table');
   const note = c['read:kiosk'].scraps.find((s) => s.kind === 'note');
   assert.deepEqual([note.quote, note.voice, note.replies], ['等什么人', 'yours', 1]);
-  assert.deepEqual(c['read:kiosk'].progress, { at: 2, of: 3, percent: 81 });
+  const { at, of, percent } = c['read:kiosk'].progress;
+  assert.deepEqual({ at, of, percent }, { at: 2, of: 3, percent: 81 });
   assert.equal(c['chat:library'].scraps.find((s) => s.title === '透透气')?.context, '图书馆太闷了');
   assert.deepEqual(c.loose.scraps.map((s) => s.title), ['报备']);
   // 等 shows up in a conversation takeaway and in the reading: one home, one link.
@@ -166,6 +167,42 @@ test('Library keeps unfinished readings between 1% and 99%, including at the las
     state.reading.positions.kiosk = id;
     assert.equal(libraryReadings(state)[0].progress.percent, percent);
   }
+});
+
+test('a sitting starts at the previous bookmark after three hours without a visit to that reading', () => {
+  const reading = initialReading();
+  const [story, other] = documentsFor(reading);
+  const visit = (doc, index, time) =>
+    applyReadingPosition(reading, doc.id, doc.paragraphs[index].id, '2026-12-13T' + time + 'Z');
+  visit(story, 0, '08:00:00');
+  visit(story, 1, '10:59:59');
+  assert.equal(reading.sittingStarts[story.id], null);
+  visit(other, 0, '13:00:00');
+  visit(story, 0, '13:59:59'); // Reopening sends the first paragraph and keeps the bookmark.
+  assert.equal(reading.sittingStarts[story.id], story.paragraphs[1].id);
+  visit(story, 2, '14:29:59');
+  assert.equal(reading.sittingStarts[story.id], story.paragraphs[1].id);
+  assert.equal(reading.sittingStarts[other.id], null);
+  applyReadingPosition(reading, story.id, story.paragraphs[0].id, '2026-12-13T14:30:00Z', true);
+  const { exactPercent, sittingStartPercent } = readingSummary(story, reading, []).progress;
+  assert.ok(exactPercent < sittingStartPercent, 'moving the bookmark back keeps the original baseline');
+});
+
+test('the Home offer banks a legacy bookmark and preserves a sub-percent advance in the same sitting', () => {
+  const reading = initialReading();
+  const doc = { ...kiosk, paragraphs: [
+    { id: 'p1', text: '𠮷'.repeat(500) }, { id: 'p2', text: '　山\t\n' }, { id: 'p3', text: '水'.repeat(499) },
+  ] };
+  reading.imports.push(doc);
+  reading.positions[doc.id] = 'p1';
+  const at = '2026-12-13T12:00:00Z';
+  reading.bookmarkedAt[doc.id] = at;
+  const progress = () => offers(journal({ reading: { ...reading, documents: [doc] } })).reading.progress;
+  assert.equal(progress().sittingStartPercent, undefined);
+  applyReadingPosition(reading, doc.id, 'p1', at);
+  assert.equal(progress().sittingStartPercent, progress().exactPercent);
+  applyReadingPosition(reading, doc.id, 'p2', at);
+  assert.deepEqual(progress(), { at: 2, of: 3, percent: 50, exactPercent: 50.1, sittingStartPercent: 50, bookmarkedAt: at });
 });
 
 test('Library follows archive and restore, and a missing bookmark leaves the reading available to start', () => {

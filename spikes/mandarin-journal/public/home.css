@@ -89,19 +89,29 @@ article.home-room > .home-room-link::after {
 }
 .home-room .offer-detail:empty { display: none; }
 .home-reading-progress {
-  appearance: none;
   display: block;
   width: 5rem;
   max-width: 100%;
   height: .25rem;
   margin-block: .5rem .125rem;
-  border: 0;
   background: #ededed;
-  color: #858585;
 }
-.home-reading-progress::-webkit-progress-bar { background: #ededed; }
-.home-reading-progress::-webkit-progress-value { background: currentColor; }
-.home-reading-progress::-moz-progress-bar { background: currentColor; }
+.home-reading-fill {
+  display: flex;
+  justify-content: flex-end;
+  height: 100%;
+  background: #858585;
+}
+.home-reading-recent {
+  /* Borrow the minimum sliver from the grey fill, keeping its endpoint fixed. */
+  min-width: min(2px, 100%);
+  background: #5971cd;
+}
+@media (forced-colors: active) {
+  .home-reading-progress { forced-color-adjust: none; background: Canvas; outline: 1px solid GrayText; }
+  .home-reading-fill { background: GrayText; }
+  .home-reading-recent { background: Highlight; }
+}
 .home-room-action {
   position: relative;
   display: inline-block;

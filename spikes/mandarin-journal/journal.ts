@@ -40,7 +40,7 @@ import { runPracticeRecallShadow } from './practice-recall-shadow.ts';
 import { beginRecallShadow, initializeRecallShadows, interruptRecallShadow, recallShadowJob } from './recall-shadow-activity.ts';
 import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
 import { likelyRecallTypo, type RecallLexicon } from './recall-typo.ts';
-import { refreshNote } from './situations/refresh.ts';
+import { refreshNote, refreshTargetRanges } from './situations/refresh.ts';
 import { givesReading, repeatsRecall } from './situations/recall.ts';
 import { inferredKind, rotatingExercise, VARIANTS_PER_WORD, type WordLapse } from './word-lapse.ts';
 import { demoRefresh } from './demo-refresh.ts';
@@ -175,7 +175,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     ),
   z.object({ id, type: z.literal('answer'), answer: text, cardId: text,
     shownAt: z.iso.datetime().optional(), afterTypoPause: z.literal(true).optional() }),
-  z.object({ id, type: z.literal('refreshChoice'), cardId: text, choice: z.enum(['remembered', 'refreshed']) }),
+  z.object({ id, type: z.literal('refreshChoice'), cardId: text, choice: z.enum(['remembered', 'checked', 'refreshed']) }),
   z.object({ id, type: z.literal('reveal'), cardId: text }),
   z.object({ id, type: z.literal('skipForToday'), cardId: text, attemptId: text, form: text }),
   z.object({ id, type: z.literal('withdrawAdmission'), cardId: text, form: text.optional() }),
@@ -258,7 +258,7 @@ type QueuedCard = Omit<Card, 'kind'> & {
   correction?: NoticedCorrection;
   correctionRecall?: PreparedCorrectionRecall;
   refresher?: { note: string; callback: string };
-  refreshChoice?: 'remembered' | 'refreshed';
+  refreshChoice?: Extract<Action, { type: 'refreshChoice' }>['choice'];
   followUp?: QueuedCard;
   /** A miss can owe both the same exercise and a correction on a different expression. */
   retry?: QueuedCard;
@@ -458,6 +458,28 @@ function feedbackNeighbors(s: State, id: string, attemptTime: AttemptTime) {
   return { olderId: recent(feedback[index - 1]), newerId: recent(feedback[index + 1]) };
 }
 
+function refreshView(card: QueuedCard): {
+  refreshTargetRanges: ReturnType<typeof refreshTargetRanges>;
+  refreshChoice?: QueuedCard['refreshChoice'];
+  refresher?: QueuedCard['refresher'];
+  refreshMeaning?: string;
+} | undefined {
+  if (card.kind !== 'refresh') return;
+  const ranges = refreshTargetRanges(card.prompt, card.answer);
+  const view = { refreshTargetRanges: ranges, refreshChoice: card.refreshChoice };
+  if (!card.refresher || !card.refreshChoice) return view;
+  const note = refreshNote(card.answer, card.refresher.note)?.note ?? card.refresher.note;
+  if (card.refreshChoice === 'checked') {
+    // Cards without a recorded gloss still carry the tutor's meaning at the start of the prepared note.
+    const gloss = card.refreshSource?.gloss?.trim() || new Intl.Segmenter('en', { granularity: 'sentence' })
+      .segment(note).containing(0)?.segment.trim() || note;
+    return { ...view, refreshMeaning: gloss };
+  }
+  if (card.refreshChoice === 'refreshed')
+    return { ...view, refresher: { note, callback: card.refresher.callback } };
+  return view;
+}
+
 function practiceCardView(s: State, readingFor?: (form: string, targeted: boolean) => string | undefined) {
   function answerReading(card: QueuedCard, answered: boolean) {
     if (card.kind === 'lesson' || card.kind === 'open' || card.kind === 'revision' || card.kind === 'read') return;
@@ -483,7 +505,8 @@ function practiceCardView(s: State, readingFor?: (form: string, targeted: boolea
   }
   function publicAttempt({ pendingFeedback, ...attempt }: Attempt) {
     return { ...attempt, ...(pendingFeedback && { pendingFeedback: true }),
-      card: { ...attempt.card, externalNoteId: externalNoteId(attempt.card), answerReading: answerReading(attempt.card, true) } };
+      card: { ...attempt.card, ...refreshView(attempt.card),
+        externalNoteId: externalNoteId(attempt.card), answerReading: answerReading(attempt.card, true) } };
   }
   return { answerReading, externalNoteId, publicAttempt };
 }
@@ -540,9 +563,7 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
                 ...(current.readRevealed && { meaning: current.readCheck.meaning, pinyin: current.readCheck.pinyin }) },
               readRevealed: current.readRevealed,
             }),
-            ...(current.refreshChoice === 'refreshed' && current.refresher ? { refresher: {
-              ...current.refresher, note: refreshNote(current.answer, current.refresher.note)?.note ?? current.refresher.note,
-            } } : {}),
+            ...refreshView(current),
           }
         : null,
       result: p.result && {
@@ -591,7 +612,7 @@ function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode
       recentIds: recentReadingIds(s.reading),
       annotations: readingNotes(annotationThreads),
       documents: documentsFor(s.reading).map(doc => ({
-        ...readingSummary(doc, s.reading.positions[doc.id], s.saved),
+        ...readingSummary(doc, s.reading, s.saved),
         ...legacyImportWarning(doc),
       })),
     },
@@ -1163,7 +1184,7 @@ const taughtSentences = (beats: Beat[]) =>
   beats.flatMap((b) => b.parts.filter((p) => p.kind === 'chinese').map((p) => p.text));
 function recentPracticePrompts(s: State): string[] {
   return [...new Set([
-    ...s.attempts.filter(a => a.card.kind !== 'reminder' && a.card.kind !== 'read').slice(-24).map(a => a.card.prompt),
+    ...s.attempts.filter(a => a.card.kind !== 'reminder' && a.card.kind !== 'read' && a.card.kind !== 'refresh').slice(-24).map(a => a.card.prompt),
     ...cardsInPracticeDay(s.practice).filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [c.prompt, ...[c.followUp, c.retry, c.correctionRecall].flatMap(next => next ? [next.prompt] : [])]),
     ...(s.practice.wordLapses ?? []).flatMap(lapse => lapse.variants.map(cue => cue.prompt)),
     ...s.pending.map(c => c.prompt),
@@ -2483,7 +2504,8 @@ function matchedAnswerForm(card: QueuedCard, answer: string) {
  * expected or accepted forms to decide which card text can be looked up. */
 function practiceLookupParts(card: QueuedCard, answered: boolean): string[] | undefined {
   if (card.kind === 'read') return card.readRevealed ? undefined : [];
-  if (answered || card.kind === 'lesson' || card.kind === 'reminder' || card.refreshChoice === 'refreshed') return;
+  if (answered || card.kind === 'lesson' || card.kind === 'reminder' || card.refreshChoice) return;
+  if (card.kind === 'refresh') return refreshTargetRanges(card.prompt, card.answer).length ? ['prompt'] : [];
   // A meaning-choice card can give away its English answer through a gloss
   // even when the answer itself never appears in the Chinese cue.
   if (card.kind === 'choice' && !/\p{Script=Han}/u.test(card.answer)) return [];
@@ -2744,7 +2766,7 @@ async function mutate(
       for (const recall of availableCorrectionRecalls(p, outbox)) {
         if (!p.cards.some(c => c.id === recall.id)) p.cards.push(recall);
       }
-      if (p.result || shown?.kind === 'refresh' && shown.refreshChoice === 'refreshed') {
+      if (p.result || shown?.kind === 'refresh' && shown.refreshChoice) {
         completePracticeCard(s, now);
         p.result = null;
       } else {
@@ -2882,8 +2904,11 @@ async function mutate(
         if (!p.session || !c.refresher || !c.followUp) throw new Error('Incomplete refresh card in session');
         c.refreshChoice = a.choice;
         putAsideCards(s, new Set(expressionForms(c)));
+        // Keep the learner's response with the sentence they saw. The reserved cloze belongs to the session.
+        const { followUp, ...opening } = c;
+        outbox.attemptChanges.append({ id: a.id, card: opening, answer: a.choice, result: { correct: null, feedback: '' } });
         outbox.events.push({
-          id: a.id, at: now, kind: 'refresh', surface: 'practice', ref: c.id, text: '', targets: c.targets,
+          id: a.id, at: now, kind: 'refresh', surface: 'practice', ref: c.id, text: a.choice, targets: c.targets,
           context: {
             choice: a.choice, sentence: c.prompt, callback: c.refresher.callback, sessionId: p.session.id,
             ...(c.refreshSource ? { refreshSource: c.refreshSource } : {}),
@@ -2893,7 +2918,7 @@ async function mutate(
         return;
       }
       if (c.kind === 'refresh') {
-        if (a.type !== 'next' || c.refreshChoice !== 'refreshed') throw new JournalConflict('Choose how much help you want before continuing.');
+        if (a.type !== 'next' || !c.refreshChoice) throw new JournalConflict('Choose how much help you want before continuing.');
         completePracticeCard(s, now);
         return;
       }

@@ -36,12 +36,19 @@ export function refreshNote(form: string, note: string) {
     return { pinyin: reading[1].trim(), note: form + reading[2] };
 }
 
-function usesForm(sentence: string, form: string) {
-  if (sentence.includes(form)) return true;
-  // A two-character verb-object expression can take a particle/measure between its parts (见了面, 帮个忙).
-  const characters = [...form];
-  if (characters.length !== 2 || !/^\p{Script=Han}{2}$/u.test(form)) return false;
-  return new RegExp(characters[0] + '(?:了|过|着)?(?:一?[个次场下]|一)?' + characters[1], 'u').test(sentence);
+/** The same UTF-16 ranges identify the written expression for validation, display and lookup. */
+export function refreshTargetRanges(sentence: string, form: string) {
+  if (!form) return [];
+  // Two-character verb-object expressions can appear joined or separated (见了面, 帮个忙).
+  if (/^\p{Script=Han}{2}$/u.test(form)) {
+    const [first, last] = [...form];
+    const pattern = new RegExp(first + '(?:了|过|着)?(?:一?[个次场下]|一)?' + last, 'gu');
+    return [...sentence.matchAll(pattern)].map(match => ({ start: match.index, end: match.index + match[0].length }));
+  }
+  const ranges = [];
+  for (let start = sentence.indexOf(form); start >= 0; start = sentence.indexOf(form, start + form.length))
+    ranges.push({ start, end: start + form.length });
+  return ranges;
 }
 
 /** Detect direct copies and clozes made by blanking a sentence that already appeared. */
@@ -67,7 +74,7 @@ export const refresh: Situation<typeof schema, { refresh: RefreshPair }> = {
     if (!target || !result.refresh) throw new Error('A refresh needs its target and a complete pair');
     const { sentence, note, recall } = result.refresh;
     const { form } = target;
-    if (!usesForm(sentence, form) || !/\p{Script=Han}/u.test(sentence.replace(form, ''))
+    if (!refreshTargetRanges(sentence, form).length || !/\p{Script=Han}/u.test(sentence.replace(form, ''))
         || /[\r\n]/u.test(sentence) || sentence.split(/[。！？!?]+/u).filter(part => /\p{L}/u.test(part)).length > 1)
       throw new Error('A refresh needs one Mandarin sentence using its expression');
     const reading = refreshNote(form, note);

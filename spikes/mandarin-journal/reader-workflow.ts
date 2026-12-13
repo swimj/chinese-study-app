@@ -31,7 +31,8 @@ function occurrence(request: LookupRequest, paragraphs: Paragraphs) {
   if ('source' in request) {
     // Replay the displayed card part or message even after the learner leaves it.
     const input = { kind, start, end, text: request.text };
-    if (!validFocus(input)) throw new ReaderRequestError(400, 'Invalid lookup range.');
+    const bounds = request.source.kind === 'practice' ? request.source.bounds : undefined;
+    if (!validFocus(input, bounds)) throw new ReaderRequestError(400, 'Invalid lookup range.');
     const context = traceContext({ before: input.text.slice(0, start), focus: input.text.slice(start, end), after: input.text.slice(end) });
     return { input, lastBlockStart: 0, source: request.source, location: { source: request.source },
       target: { kind, start, end, text: input.text.slice(start, end), source: request.source, context } };

@@ -2,6 +2,12 @@ import { setComposerValue, watchComposer } from './composers.js';
 import { passageLookups } from './reader-lookup.js';
 
 const sourceSelector = '[data-annotation-surface][data-annotation-owner][data-annotation-block]';
+const practiceLookupSpans = new WeakMap();
+
+function lookupBounds(block, start, end) {
+  const eligible = practiceLookupSpans.get(block);
+  return eligible && (eligible.find(span => span.start <= start && end <= span.end) ?? null);
+}
 
 function element(tag, className, text) {
   const el = document.createElement(tag);
@@ -78,6 +84,7 @@ function selectedAnchor() {
   const startOffset = offset(first, range.startContainer, range.startOffset);
   const endOffset = offset(last, range.endContainer, range.endOffset);
   if (startOffset === undefined || endOffset === undefined) return;
+  if (first === last && lookupBounds(first, startOffset, endOffset) === null) return;
   const quote = touched.map(el => sourceText(el).slice(el === first ? startOffset : 0, el === last ? endOffset : undefined)).join('\n');
   if (!quote.trim() || (lookupOnly(surface) && !/\p{Script=Han}/u.test(quote))) return;
   return { surface, ownerId, startId: first.dataset.annotationBlock, endId: last.dataset.annotationBlock, startOffset, endOffset, quote };
@@ -582,12 +589,14 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   function startLookup(event, original, kind, trigger, whole) {
     const block = startBlock(original);
     if (!block) return;
+    const bounds = lookupBounds(block, original.startOffset, original.endOffset);
+    if (bounds === null) return;
     const { surface, ownerId, startId, endId } = original;
     let source;
     if (surface === 'read') {
       source = { documentId: ownerId, blockId: startId, ...(startId !== endId && { endBlockId: endId }) };
     } else {
-      const location = surface === 'practice' ? { kind: surface, cardId: ownerId, part: startId }
+      const location = surface === 'practice' ? { kind: surface, cardId: ownerId, part: startId, ...(bounds && { bounds }) }
         : surface === 'chat' ? { kind: surface, threadId: ownerId, messageId: startId }
         : { kind: surface, messageId: startId };
       source = { source: location, text: sourceText(block) };
@@ -709,7 +718,8 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
     };
     const text = sourceText(block);
     const entries = surface === 'read' ? passageLookups(owner, id, text) : [];
-    const glyphs = [...text.matchAll(/\p{Script=Han}/gu)];
+    const glyphs = [...text.matchAll(/\p{Script=Han}/gu)].filter(glyph =>
+      lookupBounds(block, glyph.index, glyph.index + glyph[0].length) !== null);
     const first = glyphs[0];
     if (!first) return;
     // One keyboard control can reach every Han character in the visible text.
@@ -755,6 +765,17 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
 
   function practicePart(block, card, part) {
     if (card.lookupParts && !card.lookupParts.includes(part)) return block;
+    if (card.kind === 'refresh' && part === 'prompt' && !card.refreshChoice && card.refreshTargetRanges?.length) {
+      const eligible = [];
+      let start = 0;
+      for (const target of card.refreshTargetRanges) {
+        if (start < target.start) eligible.push({ start, end: target.start });
+        start = target.end;
+      }
+      const end = sourceText(block).length;
+      if (start < end) eligible.push({ start, end });
+      practiceLookupSpans.set(block, eligible);
+    }
     return attachLookupOnly(block, 'practice', card.id, part);
   }
 
