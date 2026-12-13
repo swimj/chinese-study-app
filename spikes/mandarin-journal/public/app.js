@@ -145,15 +145,15 @@ function writeChatDraft(id, value) {
 }
 chatDraft.oninput = () => { if (state) writeChatDraft(state.activeThreadId, chatDraft.value); };
 
-async function readerRequest(path, body) {
+async function postJson(path, body) {
   return responseJson(await fetch(path, {
     method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }));
 }
 const annotations = createAnnotations({
   getPending, retryPending, onViewChange: displayPendingError,
-  lookupPassage: body => readerRequest('/api/reader-lookup', body),
-  flagLookup: id => readerRequest('/api/reader-lookup/feedback', { id }),
+  lookupPassage: body => postJson('/api/reader-lookup', body),
+  flagLookup: id => postJson('/api/reader-lookup/feedback', { id }),
   async reportLookupShown(id, clientMs) {
     try {
       await fetch('/api/reader-lookup/shown', {
@@ -168,6 +168,8 @@ const annotations = createAnnotations({
 });
 const capture = createCapture({
   get, submit, ui, persist,
+  guide: body => postJson('/api/capture-guide', body),
+  savedPieceHref,
   openReading(url) { importUrl = url; location.hash = 'home/import'; },
   async uploadScreenshot(blob) {
     const response = await fetch('/api/attachments', {
@@ -1673,6 +1675,7 @@ async function reportTimeZone() {
   }
 }
 function hasCommittedTurn(action) {
+  if (action.type === 'capture' && action.captureIntent === 'keep') return state.saved.some(item => item.id === action.id);
   if (action.type === 'chat') return state.chat.some(m => m.id === action.id);
   if (action.type === 'tutor' || action.type === 'capture') return state.tutor.some(m => m.id === action.id);
   if (action.type === 'annotationPost') return state.annotationThreads.some(t => t.messages.some(m => m.id === action.id));
@@ -1783,7 +1786,8 @@ async function runAction(action) {
       const result = updated.captureResult;
       const atCapture = page === 'home' && location.hash === startingHash && !importDialog.open
         && !get('word-text').value.trim() && !get('word-context').value.trim() && !capture.hasAttachment();
-      if (result.kind === 'reading') {
+      if (result.kind === 'kept') capture.kept(action);
+      else if (result.kind === 'reading') {
         if (atCapture) {
           importUrl = result.url;
           location.hash = 'home/import';

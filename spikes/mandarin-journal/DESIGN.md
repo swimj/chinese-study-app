@@ -52,14 +52,14 @@ what's inside them changes.
 | **Talk** | The root chat and projects | Pick up a project, or just talk |
 | **Scrapbook** | Everything the learner has kept, as a room | What was added recently |
 
-The **capture composer** spans the grid below the four landmarks. Its image
-button opens the device picker to attach or replace a screenshot. A pasted,
-dropped or selected screenshot appears as a removable thumbnail. Send accepts
-the image on its own or with a note in the same field.
-For text alone, Enter on text containing Han characters opens one optional context
-line locally. Enter sends both together, or just the original text when the
-line is blank. Esc returns to the first step and keeps the note. A standalone
-web link starts reading import directly. Other text goes straight to the tutor.
+**Stash anything** opens below the rooms with five equal choices. A photo,
+a word, a line, a question and **Actually anything** each offer an easy way
+to finish. A word and a question have a direct path. For a line or photo,
+keeping the original and getting help are separate choices. A learner can
+point at a detail while preserving the whole picture. Free input preserves
+the optional context step for Chinese text and direct link import.
+The [design spec](design/stash-anything.md) follows one sentence and one
+photo through these decisions.
 
 Rules for the landing page:
 - **Nothing goes on Home that doesn't lead somewhere.** The one exception is

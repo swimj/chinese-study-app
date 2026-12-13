@@ -2,6 +2,8 @@
 // Everything here is derived from journal state; nothing is invented or stored.
 
 import { importedDocument, readingPreviewUrl } from './reading.js';
+import { attachmentUrl } from './capture.js';
+import { createPhotoFocus } from './photo-focus.js';
 
 const hanzi = /[㐀-鿿]/;
 const LOOSE = 'loose';
@@ -131,6 +133,7 @@ export function buildScrapbook(state, { readingLabel, media }) {
     const home = homes[0] || loose();
     home.scraps.push({
       kind: isWord ? 'word' : 'saved', id: item.id, title: term,
+      attachmentId: item.attachmentId, focus: item.focus,
       pinyin: item.word?.pinyin, meaning: item.word?.meaning || (!isWord ? item.detail : ''),
       example: item.word?.example, translation: item.word?.translation,
       context: item.source && item.source !== term ? item.source : '',
@@ -612,6 +615,19 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
       head.append(term);
       if (scrap.pinyin) head.append(node('span', scrap.pinyin, 'pinyin'));
       el.append(head);
+      const photo = attachmentUrl(scrap.attachmentId);
+      if (photo) {
+        const open = link(undefined, photo, 'saved-photo');
+        open.target = '_blank';
+        open.rel = 'noopener';
+        open.ariaLabel = 'Open saved photo in a new tab';
+        const image = node('img');
+        image.src = photo;
+        image.alt = 'Saved photo';
+        open.append(image);
+        createPhotoFocus(open).set(scrap.focus);
+        el.append(open);
+      }
       if (scrap.meaning) el.append(node('p', scrap.meaning, 'gloss' + (scrap.triage ? ' external-quote' : '')));
       if (list && scrap.example) {
         const ex = node('p', scrap.example, 'example');

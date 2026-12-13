@@ -1,3 +1,5 @@
+import { createPhotoFocus } from './photo-focus.js';
+import { createCaptureChoices } from './capture-choices.js';
 import { setComposerValue } from './composers.js';
 
 const maxSourceBytes = 20 * 1024 * 1024;
@@ -62,7 +64,7 @@ function offersContext(text) {
   return /\p{Script=Han}/u.test(text) && !isReadingLink(text);
 }
 
-export function createCapture({ get, submit, canSubmit, ui, persist, refresh, openReading, uploadScreenshot }) {
+export function createCapture({ get, submit, canSubmit, ui, persist, refresh, openReading, uploadScreenshot, guide, savedPieceHref }) {
   const form = get('word-form');
   const input = get('word-text');
   const context = get('word-context');
@@ -88,8 +90,59 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   let polling = false;
   let hasPendingProgress = false;
 
+  const choices = get('stash-choices');
+  const switcher = get('stash-free');
+  const nav = get('stash-navigation');
+  const goBack = get('stash-back');
+  const addContext = get('stash-context');
+  const keep = get('stash-keep');
+  const receipt = get('stash-receipt');
+  const fields = {
+    photo: 'Note or question about the screenshot',
+    anything: 'A word, a link, or a sentence',
+    word: 'Mandarin word or expression',
+    phrase: 'Phrase or line',
+    question: 'Your question',
+  };
+  const actions = createCaptureChoices({
+    get, guide, getReply: intent => ui.stashReply?.intent === intent ? ui.stashReply.value : '',
+    onSelect: details => confirmCapture(details),
+    onDraft(intent, value) {
+      ui.stashReply = { intent, value };
+      persist();
+    },
+  });
+  const photo = createPhotoFocus(get('photo-focus'), value => {
+    ui.stashFocus = value;
+    actions.close();
+    saveView();
+  });
+  let kind = ui.stashKind || 'anything';
+  let home = ui.stashHome || !(ui.wordDraft || ui.wordAttachmentId || ui.wordContext || ui.stashReply?.value);
   setComposerValue(input, ui.wordDraft || '');
   setComposerValue(context, ui.wordContext || '');
+  function saveView() {
+    ui.stashKind = kind;
+    ui.stashHome = home;
+    persist();
+    renderComposer();
+  }
+  function draft() {
+    return { type: 'draft', captureKind: kind, text: input.value, context: context.value,
+      attachmentId: ui.wordAttachmentId, focus: ui.stashFocus, reply: ui.stashReply };
+  }
+  function hasDraft() {
+    return Boolean(input.value || context.value || hasScreenshot() || ui.stashReply?.value);
+  }
+  function guided() {
+    return kind === 'phrase' || kind === 'photo';
+  }
+  function ready() {
+    if (home || preparing || uploading) return false;
+    if (kind === 'word') return input.value.trim().length <= 320 && /\p{Script=Han}/u.test(input.value);
+    if (kind === 'photo') return hasScreenshot();
+    return Boolean(input.value.trim() || hasScreenshot());
+  }
   function hasScreenshot() {
     return Boolean(screenshot || ui.wordAttachmentId);
   }
@@ -99,54 +152,120 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   }
   function renderComposer() {
     const attached = hasScreenshot();
-    const imageBusy = preparing || uploading;
-    const eligible = !attached && offersContext(input.value);
-    const takingNote = eligible && ui.wordStep === 'context';
-    const retainingContext = attached && ui.wordStep === 'context';
-    input.hidden = takingNote;
-    context.hidden = !takingNote && !retainingContext;
-    contextLabel.hidden = !retainingContext;
-    context.setAttribute('aria-labelledby', retainingContext ? 'capture-context-label' : 'word-heading');
-    if (retainingContext) context.removeAttribute('aria-describedby');
+    const busy = preparing || uploading;
+    const free = kind === 'anything';
+    const takingNote = free && !attached && ui.wordStep === 'context';
+    const extra = !takingNote && (ui.wordStep === 'context' || ui.wordStep === 'extra' || (attached && context.value));
+    const needsContext = free && !attached && !extra && !takingNote && offersContext(input.value);
+    choices.hidden = !home;
+    nav.hidden = home;
+    goBack.disabled = switcher.disabled = busy;
+    switcher.hidden = free;
+    get('stash-kind').textContent = get('stash-' + kind).textContent;
+    get('photo-focus').inert = busy;
+    input.hidden = home || takingNote;
+    context.hidden = home || (!takingNote && !extra);
+    contextLabel.hidden = home || !extra;
+    context.setAttribute('aria-labelledby', extra ? 'capture-context-label' : 'word-heading');
+    if (extra) context.removeAttribute('aria-describedby');
     else context.setAttribute('aria-describedby', 'word-back');
+    heading.textContent = takingNote && !home ? 'Any context you want to add?' : 'Stash anything';
+    context.placeholder = 'Optional';
     back.hidden = !takingNote;
-    const needsContextStep = eligible && !takingNote;
-    next.hidden = !needsContextStep;
-    send.hidden = needsContextStep;
-    input.required = !attached;
-    input.readOnly = context.readOnly = uploading;
-    input.ariaLabel = attached ? 'Note or question about the screenshot' : 'A word, a link, or a sentence';
-    input.placeholder = attached ? 'Note or question (optional)' : 'A word, a link, a sentence…';
-    attach.ariaLabel = attach.title = attached ? 'Replace screenshot' : 'Attach screenshot';
-    attach.ariaDisabled = remove.ariaDisabled = send.ariaDisabled = String(imageBusy);
-    fileInput.disabled = imageBusy;
-    preview.hidden = !attached;
-    heading.textContent = takingNote ? 'Any context you want to add?' : 'Jot something down';
     if (takingNote) {
       back.textContent = '← ' + input.value.trim();
       back.ariaLabel = 'Edit original text · ' + input.value.trim();
     }
-    sendLabel.textContent = !attached && isReadingLink(input.value) ? 'Import reading' : 'Send';
+    addContext.hidden = !['word', 'phrase'].includes(kind) || extra;
+    input.required = !home && !attached && kind !== 'photo';
+    input.readOnly = context.readOnly = uploading;
+    get('stash-word-hint').hidden = home || kind !== 'word' || !input.value.trim() || /\p{Script=Han}/u.test(input.value);
+    input.maxLength = kind === 'word' ? 320 : 2048;
+    input.ariaLabel = attached ? fields.photo : fields[kind];
+    input.placeholder = attached || kind === 'photo' ? 'Note or question (optional)' : fields[kind] + '…';
+    attach.hidden = !free && !attached && kind !== 'photo';
+    attach.ariaLabel = attach.title = attached ? 'Replace screenshot' : 'Attach screenshot';
+    attach.ariaDisabled = remove.ariaDisabled = String(busy);
+    fileInput.disabled = busy;
+    preview.hidden = home || !attached;
+    send.parentElement.hidden = home || actions.open;
+    next.hidden = !ready() || !needsContext;
+    keep.hidden = !ready() || !guided();
+    send.hidden = !ready() || needsContext;
+    if (guided()) sendLabel.textContent = 'Tutor options';
+    else if (kind === 'word') sendLabel.textContent = 'Save word';
+    else sendLabel.textContent = free && !attached && isReadingLink(input.value) ? 'Import reading' : 'Send';
   }
   function activeField() {
-    return context.hidden || hasScreenshot() ? input : context;
+    if (home) return get('stash-' + kind);
+    return !input.hidden ? input : context;
   }
   function editOriginal() {
     delete ui.wordStep;
-    persist();
-    renderComposer();
+    saveView();
     input.focus();
   }
+  function previous() {
+    if (preparing || uploading || home) return;
+    if (actions.open) {
+      if (actions.back()) return;
+      actions.close();
+    } else if (!back.hidden) return editOriginal();
+    else home = true;
+    saveView();
+    activeField().focus();
+  }
+  function select(nextKind) {
+    if (preparing || uploading) return;
+    if (kind !== nextKind && nextKind !== 'anything' && hasDraft()) {
+      remember(draft(), screenshot);
+      setDraft({ text: '', captureKind: nextKind });
+      renderHandoffs();
+    }
+    const switchingToFree = kind !== nextKind && nextKind === 'anything';
+    if (switchingToFree && ui.stashReply?.value) {
+      const combined = [input.value, ui.stashReply.value].filter(Boolean).join('\n');
+      if (combined.length <= 2048) {
+        setComposerValue(input, combined);
+        ui.wordDraft = combined;
+      } else {
+        remember(draft(), screenshot);
+        renderHandoffs();
+      }
+      delete ui.stashReply;
+    }
+    if (switchingToFree) ui.wordStep = context.value ? 'extra' : undefined;
+    kind = nextKind;
+    home = false;
+    actions.close();
+    saveView();
+    activeField().focus();
+  }
+  for (const name of Object.keys(fields)) {
+    get('stash-' + name).onclick = () => {
+      if (name === 'photo' && !hasScreenshot()) fileInput.click();
+      else select(name);
+    };
+  }
+  addContext.onclick = () => {
+    ui.wordStep = 'context';
+    saveView();
+    context.focus();
+  };
+  switcher.onclick = () => select('anything');
+  goBack.onclick = previous;
   back.onclick = editOriginal;
+  keep.onclick = () => confirmCapture({ captureIntent: 'keep' });
   attach.onclick = () => {
     if (!preparing && !uploading) fileInput.click();
   };
   remove.onclick = () => {
     if (preparing || uploading) return;
+    actions.close();
     setScreenshot();
+    if (kind === 'photo' && !input.value) home = true;
     imageMessage('');
-    persist();
-    renderComposer();
+    saveView();
     activeField().focus();
   };
   fileInput.onchange = () => {
@@ -187,10 +306,17 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     let focusNote = false;
     try {
       const blob = await prepareScreenshot(files[0]);
-      focusNote = form.matches(':focus-within') && document.activeElement !== context;
+      focusNote = form.contains(form.ownerDocument.activeElement) && form.ownerDocument.activeElement !== context;
+      preparing = false;
+      if (home && !hasScreenshot()) select('photo');
+      if (home || kind !== 'anything') {
+        kind = 'photo';
+        home = false;
+      }
+      actions.close();
       setScreenshot(undefined, blob);
       if (context.value) ui.wordStep = 'context';
-      persist();
+      saveView();
       imageMessage('Screenshot attached.');
     } catch (err) {
       imageMessage(err.message || 'Could not prepare the screenshot.', true);
@@ -200,46 +326,66 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     }
     if (focusNote) input.focus();
   }
-  form.oninput = () => {
+  form.oninput = event => {
+    if (![input, context].includes(event.target)) return;
+    actions.close();
     ui.wordDraft = input.value;
     ui.wordContext = context.value;
-    persist();
-    renderComposer();
+    saveView();
   };
+  function showGuide(restore) {
+    actions.show({ kind, text: input.value.trim(), attachmentId: ui.wordAttachmentId, focus: ui.stashFocus }, restore);
+    renderComposer();
+  }
   form.onsubmit = event => {
     event.preventDefault();
-    if (preparing || uploading) return;
-    const text = input.value.trim();
-    const attached = hasScreenshot();
-    if (!attached && !text) return;
-    if (!attached && context.hidden && offersContext(text)) {
+    if (!ready()) return;
+    if (actions.open) return actions.confirmChoice();
+    if (!next.hidden) {
       ui.wordStep = 'context';
-      persist();
-      renderComposer();
+      saveView();
       context.focus();
       return;
     }
-    if (!canSubmit()) return;
-    if (attached && !ui.wordAttachmentId) uploadDraft();
-    else sendCapture();
+    if (guided()) {
+      input.focus();
+      if (screenshot && !ui.wordAttachmentId) uploadDraft(showGuide);
+      else showGuide();
+    } else confirmCapture({});
   };
-  function sendCapture(focus = true) {
+  function confirmCapture(details) {
+    if (!ready()) return;
+    if (!canSubmit()) {
+      imageMessage('Please try again when the current request finishes.');
+      return;
+    }
+    if (screenshot && !ui.wordAttachmentId) uploadDraft(() => sendCapture(details));
+    else sendCapture(details);
+  }
+  function sendCapture(details) {
+    const focused = form.contains(form.ownerDocument.activeElement);
     const text = input.value.trim();
     const source = context.hidden ? '' : context.value.trim();
     const attachmentId = ui.wordAttachmentId;
-    // The pending action owns this submission. A new draft stays independent.
-    setDraft('', '');
+    const action = { type: 'capture', captureKind: kind, text, ...details,
+      ...(source && { context: source }), ...(attachmentId && { attachmentId }),
+      ...(ui.stashFocus && { focus: ui.stashFocus }) };
+    setDraft({ text: '', captureKind: kind });
+    if (kind === 'photo') home = true;
+    saveView();
     imageMessage('');
-    if (focus) input.focus();
-    submit({ type: 'capture', text, ...(source && { context: source }), ...(attachmentId && { attachmentId }) });
+    receipt.replaceChildren();
+    if (focused) activeField().focus();
+    submit(action);
   }
-  async function uploadDraft() {
+  async function uploadDraft(done) {
     uploading = true;
     imageMessage('Uploading screenshot…');
     renderComposer();
     try {
       ui.wordAttachmentId = await uploadScreenshot(screenshot);
       persist();
+      imageMessage('Screenshot attached.');
     } catch (err) {
       imageMessage(err.message || 'Could not upload the screenshot. Try sending again.', true);
       return;
@@ -247,23 +393,23 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
       uploading = false;
       renderComposer();
     }
-    if (canSubmit()) sendCapture(form.matches(':focus-within'));
+    if (canSubmit()) done();
     else imageMessage('Screenshot ready. Send after the current request finishes.');
   }
   form.onkeydown = event => {
     if (event.isComposing || event.keyCode === 229) return;
     if (event.key === 'Escape') {
       event.preventDefault();
-      if (event.repeat) return;
-      if (!hasScreenshot() && !context.hidden) editOriginal();
-      else heading.focus();
-    } else if (event.key === 'Enter' && (event.target === input || event.target === context)
+      if (!event.repeat) previous();
+    } else if (event.key === 'Enter' && event.target.tagName === 'TEXTAREA'
         && !event.shiftKey && !event.altKey && !event.metaKey && !event.ctrlKey) {
       event.preventDefault();
       if (!event.repeat) form.requestSubmit();
     }
   };
-  function setScreenshot(id, blob) {
+  function setScreenshot(id, blob, focus) {
+    ui.stashFocus = focus;
+    photo.set(focus);
     if (previewUrl) URL.revokeObjectURL(previewUrl);
     previewUrl = blob && URL.createObjectURL(blob);
     screenshot = blob;
@@ -273,19 +419,36 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     if (url) image.src = url;
     else image.removeAttribute('src');
   }
-  function setDraft(text, source, id, blob) {
-    setScreenshot(id, blob);
+  function setDraft(item, blob) {
+    actions.close();
+    const { text, context: source = '', attachmentId, focus, captureKind = 'anything' } = item;
+    kind = captureKind;
+    home = false;
+    setScreenshot(attachmentId, blob, focus);
     setComposerValue(input, text);
     setComposerValue(context, source);
     ui.wordDraft = text;
     ui.wordContext = source;
-    if (source && (hasScreenshot() || offersContext(text))) ui.wordStep = 'context';
+    ui.stashReply = item.reply;
+    if (source) ui.wordStep = kind === 'anything' && !offersContext(text) ? 'extra' : 'context';
     else delete ui.wordStep;
-    persist();
-    renderComposer();
+    saveView();
+    if (item.question || item.response) {
+      showGuide({ intent: item.captureIntent, value: item.question || item.response });
+    }
   }
-  if (ui.wordAttachmentId) setScreenshot(ui.wordAttachmentId);
+  if (ui.wordAttachmentId) setScreenshot(ui.wordAttachmentId, undefined, ui.stashFocus);
+  if (kind === 'photo' && !hasScreenshot()) {
+    delete ui.stashFocus;
+    home = !input.value;
+  }
   renderComposer();
+  function kept(action) {
+    const link = receipt.ownerDocument.createElement('a');
+    link.href = savedPieceHref(action.id);
+    link.textContent = 'Kept in Scrapbook ↗';
+    receipt.replaceChildren(link);
+  }
 
   // A late URL handoff or rejected submission can arrive after the learner
   // has moved on. Keep it reachable at home without replacing their new draft.
@@ -318,9 +481,9 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
         if (reading) openReading(item.text);
         else {
           if (input.value || context.value || hasScreenshot()) {
-            remember({ type: 'draft', text: input.value, context: context.value, attachmentId: ui.wordAttachmentId }, screenshot);
+            remember(draft(), screenshot);
           }
-          setDraft(item.text, item.context || '', item.attachmentId, handoffImages.get(item));
+          setDraft(item, handoffImages.get(item));
           imageMessage(hasScreenshot() ? 'Screenshot attached.' : '');
           activeField().focus();
         }
@@ -333,7 +496,8 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   }
   function remember(item, blob) {
     ui.captureHandoffs ??= [];
-    if (ui.captureHandoffs.some(other => other.type === item.type && other.text === item.text
+    if (ui.captureHandoffs.some(other => other.type === item.type && other.captureKind === item.captureKind && JSON.stringify(other.focus) === JSON.stringify(item.focus)
+      && JSON.stringify(other.reply) === JSON.stringify(item.reply) && other.text === item.text
       && other.context === item.context && other.attachmentId === item.attachmentId && handoffImages.get(other) === blob)) return;
     if (blob) handoffImages.set(item, blob);
     // A local image has no durable handle until upload. Persist its note only.
@@ -345,13 +509,12 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     renderHandoffs();
   }
   function restore(action) {
-    const source = action.context || '';
-    if (!input.value && !context.value && !hasScreenshot() && !preparing) {
-      const focused = form.matches(':focus-within');
-      setDraft(action.text, source, action.attachmentId);
-      if (focused) activeField().focus();
-    } else if (action.text !== input.value || source !== context.value || action.attachmentId !== ui.wordAttachmentId) {
-      remember({ type: 'draft', text: action.text, context: source, attachmentId: action.attachmentId });
+    if (!hasDraft() && !preparing) {
+      const focused = form.contains(form.ownerDocument.activeElement);
+      setDraft(action);
+      if (focused && !actions.open) activeField().focus();
+    } else {
+      remember({ ...action, type: 'draft' });
       persist();
       renderHandoffs();
     }
@@ -381,5 +544,5 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     if (!hasPendingProgress) error.hidden = true;
     schedule();
   }
-  return { activeField, hasAttachment: () => hasScreenshot() || preparing, offerReading, restore, watch };
+  return { activeField, kept, hasAttachment: () => hasScreenshot() || preparing, offerReading, restore, watch };
 }

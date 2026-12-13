@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import { Window } from 'happy-dom';
 import test from 'node:test';
 import { createCapture, replyTarget } from './public/capture.js';
 
@@ -18,31 +20,24 @@ test('each open tutor question carries its own reply target and resolved questio
 });
 
 function openComposer(ui = {}, canSubmit = () => true) {
-  const nodes = new Map();
+  const { document } = new Window({ url: 'http://localhost/' });
+  const html = readFileSync(new URL('./public/index.html', import.meta.url), 'utf8');
+  document.body.innerHTML = html.slice(html.indexOf('<section class="capture"'), html.indexOf('</section>', html.indexOf('<section class="capture"'))) + '</section>';
+  const get = id => document.getElementById(id);
   const actions = [];
-  let focused;
-  function get(id) {
-    if (!nodes.has(id)) nodes.set(id, {
-      value: '', hidden: false,
-      dataset: {},
-      removeAttribute() {},
-      setAttribute() {},
-      focus() { focused = id; },
-      matches: () => Boolean(focused),
-    });
-    return nodes.get(id);
-  }
   const form = get('word-form');
   form.requestSubmit = () => form.onsubmit({ preventDefault() {} });
   const capture = createCapture({ get, ui, canSubmit, persist() {}, submit: action => actions.push(action) });
+  if (!get('stash-choices').hidden) get('stash-anything').click();
   function type(id, value) {
     get(id).value = value;
-    form.oninput();
+    form.oninput({ target: get(id) });
   }
   function key(id, key, extra = {}) {
+    get(id).focus();
     form.onkeydown({ target: get(id), key, preventDefault() {}, ...extra });
   }
-  return { actions, get, type, key, focused: () => focused, send: form.requestSubmit, restore: capture.restore };
+  return { actions, get, type, key, focused: () => document.activeElement.id, send: form.requestSubmit, restore: capture.restore };
 }
 test('the first step buffers Han text even while the server is unavailable; reload resumes the same draft', () => {
   const ui = {};
@@ -67,7 +62,7 @@ test('the first step buffers Han text even while the server is unavailable; relo
   reopened.key('word-context', 'Enter', { shiftKey: true });
   assert.deepEqual(reopened.actions, []);
   reopened.key('word-context', 'Enter');
-  assert.deepEqual(reopened.actions, [{ type: 'capture', text: '值得一看', context: 'a podcast' }]);
+  assert.deepEqual(reopened.actions, [{ type: 'capture', captureKind: 'anything', text: '值得一看', context: 'a podcast' }]);
   assert.equal(ui.wordStep, undefined);
   assert.equal(ui.wordDraft, '');
 });
@@ -81,7 +76,7 @@ test('blank Enter sends just the word once, including after reloading a blank co
   resumed.key('word-context', 'Enter', { repeat: true });
   assert.deepEqual(resumed.actions, []);
   resumed.key('word-context', 'Enter');
-  assert.deepEqual(resumed.actions, [{ type: 'capture', text: '试点' }]);
+  assert.deepEqual(resumed.actions, [{ type: 'capture', captureKind: 'anything', text: '试点' }]);
   assert.equal(resumed.focused(), 'word-text');
 });
 
@@ -96,7 +91,7 @@ test('Escape returns to the original draft and keeps the optional note', () => {
   slip.send();
   assert.equal(slip.get('word-context').value, 'in a podcast');
   slip.send();
-  assert.deepEqual(slip.actions, [{ type: 'capture', text: '他说“值得”', context: 'in a podcast' }]);
+  assert.deepEqual(slip.actions, [{ type: 'capture', captureKind: 'anything', text: '他说“值得”', context: 'in a podcast' }]);
 });
 
 test('English and standalone URLs bypass context, including URLs with a Han path', () => {
@@ -105,7 +100,7 @@ test('English and standalone URLs bypass context, including URLs with a Han path
     slip.type('word-text', text);
     assert.equal(slip.get('word-context').hidden, true);
     slip.key('word-text', 'Enter');
-    assert.deepEqual(slip.actions, [{ type: 'capture', text }]);
+    assert.deepEqual(slip.actions, [{ type: 'capture', captureKind: 'anything', text }]);
   }
 });
 
@@ -116,7 +111,7 @@ test('sending frees the composer immediately and preserves both pending input an
   slip.send();
   slip.send();
   const [first] = slip.actions;
-  assert.deepEqual(first, { type: 'capture', text: '值得', context: 'a podcast' });
+  assert.deepEqual(first, { type: 'capture', captureKind: 'anything', text: '值得', context: 'a podcast' });
   assert.equal(slip.get('word-text').value, '');
   assert.equal(slip.get('word-context').value, '');
   pending = true;
@@ -126,7 +121,7 @@ test('sending frees the composer immediately and preserves both pending input an
   assert.equal(ui.wordDraft, 'https://example.org/article');
   pending = false;
   slip.send();
-  assert.deepEqual(slip.actions[1], { type: 'capture', text: 'https://example.org/article' });
+  assert.deepEqual(slip.actions[1], { type: 'capture', captureKind: 'anything', text: 'https://example.org/article' });
   slip.restore(first);
   assert.equal(slip.get('word-text').value, '值得');
   assert.equal(ui.wordContext, 'a podcast');
@@ -140,10 +135,10 @@ test('a restored screenshot can be resent without an optional note', () => {
   const attachmentId = 'a'.repeat(64);
   slip.restore({ type: 'capture', text: '', attachmentId });
   assert.equal(slip.get('capture-preview').hidden, false);
-  assert.equal(slip.get('capture-image').src, '/api/attachments/' + attachmentId);
+  assert.equal(slip.get('capture-image').getAttribute('src'), '/api/attachments/' + attachmentId);
   assert.equal(slip.get('word-text').required, false);
   assert.equal(ui.wordAttachmentId, attachmentId);
   slip.key('word-text', 'Enter');
-  assert.deepEqual(slip.actions, [{ type: 'capture', text: '', attachmentId }]);
+  assert.deepEqual(slip.actions, [{ type: 'capture', captureKind: 'anything', text: '', attachmentId }]);
   assert.equal(ui.wordAttachmentId, undefined);
 });

@@ -41,6 +41,7 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
   await page.goto('/');
   await page.addStyleTag({ content: ':root { font-size: 125%; }' });
   await expect(page.locator('#thread-picker')).toBeEnabled();
+  await page.locator('#stash-anything').click();
   const attach = page.getByRole('button', { name: 'Attach screenshot', exact: true });
   const picker = page.waitForEvent('filechooser');
   await attach.press('Enter');
@@ -60,7 +61,7 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
   await expect.poll(() => preview.evaluate(img => [img.naturalWidth, img.naturalHeight])).toEqual([1600, 1200]);
   await expect(note).toHaveValue('A note about the new picture');
   await note.fill('');
-  const card = page.getByRole('region', { name: 'Jot something down' });
+  const card = page.getByRole('region', { name: 'Stash anything' });
   expect(await card.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await card.screenshot({ path: info.outputPath('phone-screenshot-composer.png') });
 
@@ -70,7 +71,7 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
   const upload = await uploaded;
   expect(upload.headers()['content-type']).toBe('image/jpeg');
   const action = (await captured).postDataJSON();
-  expect(action).toEqual({ id: expect.any(String), type: 'capture', text: '', attachmentId: expect.stringMatching(/^[0-9a-f]{64}$/) });
+  expect(action).toEqual({ id: expect.any(String), type: 'capture', captureKind: 'anything', text: '', attachmentId: expect.stringMatching(/^[0-9a-f]{64}$/) });
   const stored = await request.get('/api/attachments/' + action.attachmentId);
   expect(stored.ok()).toBe(true);
   const bytes = await stored.body();
@@ -94,6 +95,7 @@ test('keyboard attachment sends a normalized JPEG and reopens the tutor screensh
 test('paste and drop preserve the note through file, upload and capture errors', async ({ page }) => {
   await page.goto('/');
   await expect(page.locator('#thread-picker')).toBeEnabled();
+  await page.locator('#stash-anything').click();
   const original = page.getByRole('textbox', { name: 'A word, a link, or a sentence', exact: true });
   const note = page.getByRole('textbox', { name: 'Note or question about the screenshot' });
   const preview = page.getByRole('img', { name: 'Attached screenshot' });
