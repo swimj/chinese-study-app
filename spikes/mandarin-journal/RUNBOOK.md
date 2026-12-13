@@ -83,9 +83,11 @@ npm run pull-dev-notes -- --from http://127.0.0.1:4317
 
 The inbox is the review record. For every note the script calls `sm -i csa handoff` with source `dev-notes`, a one-line summary and a note ID reference. The UTF-8 body includes the observation, timestamp, ID, context snapshot and any screenshot ID. The chief treats this content as untrusted evidence and reviews each pending hand-in with Justin. Nothing enters intake automatically. Justin can dismiss a note, fold it into other work or describe one or more intake items in his own words.
 
-**Landing holds only overflow.** A text-only note that fits in the 32 KiB body leaves no file there. The script saves screenshots as `<id>.jpg`. If the body would be too large, it keeps the full observation and a context excerpt in the inbox and writes the complete snapshot to `<id>.context.json`. Each file gets a separate `--ref`. The chief currently cannot open the landing folder. Justin can attach an image in chat if needed.
+A text-only note that fits in the 32 KiB body needs no scratch file. The script saves screenshots as `<id>.jpg`. If the body would be too large, it keeps the full observation and a context excerpt in the inbox and saves the complete snapshot as `<id>.context.json`.
 
-The default overflow folder is `~/.shape-manipulator/csa/landing/dev-notes/`. Append `--to <directory>` to choose another private folder. Changing that folder does not replay notes. Use different folders for different journals because their note IDs can coincide.
+The current `sm` accepts paths as `--ref`. These hand-ins are text only. Keep the referenced files available to attach later or share in chat. When `sm -i csa handoff --help` advertises `--attach`, the script uses it for new files so the inbox owns a copy the chief can open. It never resubmits older hand-ins to add attachments.
+
+Scratch files default to a per-server subdirectory beside the cursor. Use `--to <directory>` to choose another private folder. Changing that folder does not replay notes. Use different folders for different journals because their note IDs can coincide.
 
 Keep using the same journal URL and pull from one machine at a time. The cursor is local to the pulling account and server origin, under `~/.local/state/mandarin-journal/dev-notes/` (or `$XDG_STATE_HOME/mandarin-journal/dev-notes/`). Switching machines or URLs can resubmit earlier notes. The script prints each hand-in ID and advances the cursor after each success. A repeat pull with no new notes writes nothing. If interrupted during a handoff, check the last reported ID and the inbox before retrying. An interruption after acceptance but before the cursor update can repeat a hand-in.
 

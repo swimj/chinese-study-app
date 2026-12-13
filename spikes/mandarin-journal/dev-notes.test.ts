@@ -112,7 +112,7 @@ test('dev routes page notes in order and isolate screenshots and learner records
   assert.deepEqual(records(), before);
 });
 
-test('pull sends complete pending hand-ins once and lands only screenshots and oversize context', async t => {
+test('pull hands in each observation once, referencing or attaching only screenshots and oversized snapshots', async t => {
   const { root, base, post, after } = await start(t, true);
   const { attachmentId } = await (await upload(base + images, jpeg)).json();
   assert.equal((await post({ ...note, attachmentId })).status, 201);
@@ -124,6 +124,10 @@ test('pull sends complete pending hand-ins once and lands only screenshots and o
   const cursor = () => readFileSync(join(state, readdirSync(state)[0]), 'utf8').trim();
   writeFileSync(join(root, 'sm'), `#!${process.execPath}
 const fs = require('node:fs');
+if (process.argv.at(-1) === '--help') {
+  console.log(process.env.ATTACH ? '  --attach FILE' : '  --ref REF');
+  process.exit(0);
+}
 if (process.env.SM_HOME || process.argv.at(-1) === process.env.FAIL_REF) process.exit(1);
 const body = fs.readFileSync(0, 'utf8');
 fs.appendFileSync(process.env.INBOX, JSON.stringify({ args: process.argv.slice(2), body }) + '\\n');
@@ -131,10 +135,13 @@ console.log('hand-in-' + process.argv.at(-1));
 `, { mode: 0o700 });
   const submissions = () => readFileSync(inbox, 'utf8').trim().split('\n')
     .map(line => JSON.parse(line) as { args: string[]; body: string });
-  function pull(failRef?: string, destination = dir) {
-    const result = spawnSync(process.execPath, ['pull-dev-notes.ts', '--from', base, '--to', destination], {
+  function pull({ failRef, destination = dir, attach = false }:
+    { failRef?: string; destination?: string; attach?: boolean } = {}) {
+    const args = ['pull-dev-notes.ts', '--from', base];
+    if (destination) args.push('--to', destination);
+    const result = spawnSync(process.execPath, args, {
       cwd: import.meta.dirname, encoding: 'utf8',
-      env: { PATH: root, INBOX: inbox, FAIL_REF: failRef, SM_HOME: 'unrelated', XDG_STATE_HOME: root },
+      env: { PATH: root, INBOX: inbox, FAIL_REF: failRef, SM_HOME: 'unrelated', XDG_STATE_HOME: root, ATTACH: attach ? '1' : undefined },
     });
     assert.equal(result.status, failRef ? 1 : 0, result.stderr);
     return result;
@@ -154,10 +161,10 @@ console.log('hand-in-' + process.argv.at(-1));
   assert.equal(submissions().length, 1);
 
   assert.equal((await post({ ...note, text: 'Second' })).status, 201);
-  const emptyLanding = join(root, 'other-landing');
-  pull(undefined, emptyLanding);
-  assert.equal(existsSync(emptyLanding), false, 'a text-only hand-in needs no landing directory');
-  assert.deepEqual(files(), initial, 'changing landing does not resubmit notes');
+  const emptyScratch = join(root, 'other-scratch');
+  pull({ destination: emptyScratch });
+  assert.equal(existsSync(emptyScratch), false, 'a text-only hand-in needs no scratch directory');
+  assert.deepEqual(files(), initial, 'changing scratch directories does not resubmit notes');
   assert.equal(cursor(), '2');
   const second = submissions()[1];
   assert.deepEqual(JSON.parse(second.body.split('\n\n')[1]), (await after(1)).notes[0]);
@@ -169,7 +176,7 @@ console.log('hand-in-' + process.argv.at(-1));
   const next = await after(first.nextCursor);
   assert.deepEqual(next.notes.map(n => n.id), [2, 3, 4]);
   assert.equal(next.nextCursor, 4);
-  const failed = pull('dev-note:4');
+  const failed = pull({ failRef: 'dev-note:4' });
   assert.match(failed.stderr, /No hand-in ID/);
   assert.ok(!failed.stderr.includes(missing.text));
   assert.equal(cursor(), '3');
@@ -188,4 +195,14 @@ console.log('hand-in-' + process.argv.at(-1));
   assert.deepEqual(JSON.parse(readFileSync(snapshot, 'utf8')), next.notes[1].context);
   assert.deepEqual(readdirSync(dir).sort(), ['1.jpg', '3.context.json']);
   assert.match(submissions()[3].body, /Screenshot unavailable/);
+
+  assert.equal((await post({ ...note, attachmentId })).status, 201);
+  pull({ attach: true, destination: '' });
+  const fifth = submissions()[4];
+  const path = fifth.args[10];
+  assert.deepEqual(fifth.args.slice(9), ['--attach', path, '--ref', 'dev-note:5']);
+  assert.ok(path.startsWith(state + '/'));
+  assert.deepEqual(readFileSync(path), jpeg);
+  pull({ attach: true });
+  assert.equal(submissions().length, 5);
 });
