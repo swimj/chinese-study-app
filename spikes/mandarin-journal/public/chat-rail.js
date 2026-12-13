@@ -311,6 +311,57 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     title(slot, name);
     return slot;
   }
+  function enableResize(slot, head) {
+    const { host, panel, field } = slot;
+    const grip = node('span', undefined, 'quick-resize');
+    grip.title = 'Drag to resize';
+    const reset = node('button', '↺', 'quick-reset');
+    reset.type = 'button';
+    reset.ariaLabel = reset.title = 'Reset size';
+    head.prepend(grip);
+    slot.minimize.before(reset);
+
+    // The slot survives minimizing and folding. Only override the axes the learner changed.
+    let width = 0;
+    let height = 0;
+    let drag;
+    function applySize() {
+      const follow = follows(slot);
+      host.style.setProperty('--quick-width', width ? width + 'px' : '');
+      host.style.setProperty('--quick-height', height ? height + 'px' : '');
+      reset.hidden = !width && !height;
+      if (follow) scrollToReply(slot);
+    }
+    reset.hidden = true;
+    reset.onclick = () => {
+      width = height = 0;
+      applySize();
+      field.focus({ preventScroll: true });
+    };
+    grip.onpointerdown = event => {
+      if (phone.matches || event.button !== 0 || !event.isPrimary) return;
+      event.preventDefault();
+      grip.setPointerCapture(event.pointerId);
+      const start = panel.getBoundingClientRect();
+      // Measure the normal flex layout, including the space taken by neighboring chats.
+      host.style.removeProperty('--quick-width');
+      host.style.removeProperty('--quick-height');
+      const standard = panel.getBoundingClientRect();
+      applySize();
+      drag = { start, standard, width, height, x: event.clientX, y: event.clientY };
+    };
+    grip.onpointermove = event => {
+      if (!drag || !grip.hasPointerCapture(event.pointerId) || phone.matches) return;
+      const dx = drag.x - event.clientX;
+      const dy = drag.y - event.clientY;
+      const w = drag.start.width + dx;
+      const h = drag.start.height + dy;
+      width = !dx ? drag.width : w > drag.standard.width ? w : 0;
+      height = !dy ? drag.height : h > drag.standard.height ? h : 0;
+      applySize();
+    };
+    grip.onlostpointercapture = () => { drag = null; };
+  }
   // Folded chats need only their two buttons until the learner opens one.
   function ensureWindow(slot) {
     if (slot.panel) return;
@@ -362,6 +413,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     host.prepend(panel);
     Object.assign(slot, { panel, headingLabel, minimize: minimizeButton, windowClose, talk, log, turns, preview,
       field, send, notice, error, retry });
+    enableResize(slot, head);
     title(slot, slot.tabLabel.textContent);
     minimizeButton.onclick = () => minimize(slot);
     windowClose.onclick = () => dismiss(slot);

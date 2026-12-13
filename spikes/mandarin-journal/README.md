@@ -46,6 +46,8 @@ Choose **Library** under Read on Home to pick another reading. Readings with unf
 
 Choose **New chat** on the bottom bar to ask the conversation partner a question from any room. The first message gives the conversation its title. Click its tab to tuck it away or pick it up again. Several chats can stay open on desktop. On a phone, one fills the screen and **Back** returns to the room. The bar keeps the focused chat and recent chats at hand. Choose **+N** to open or close an older chat.
 
+On desktop, drag the striped upper-left corner up or left to give a chat more room. Each chat keeps its size when you tuck it away, until you reload the page. Choose **↺ Reset size** in the header to return to the standard size.
+
 Use the **×** on a tab or in its window to close the chat. If you have never sent a message, closing removes the empty thread from Talk. Once you have sent a message, closing hides the chat from the bar across your devices. You can pick it up in **Talk**, and its turns stay available for practice.
 
 If another device closes an empty chat while you are writing, **Resume draft** lets you carry your unsent text into a new chat.
