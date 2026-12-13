@@ -5,7 +5,7 @@ import type { OpenFormat } from './situations/core.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import { tutorReplyStream } from './tutor-reply-stream.ts';
 import { screenshotAskInstructions } from './situations/ask.ts';
-import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDecision } from './situations/capture.ts';
+import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDecision, type CaptureFocus, type CaptureIntent } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
@@ -25,6 +25,8 @@ export interface TurnContext {
   trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes supplied only to a screenshot capture or its tutor answer. */
   image?: Buffer;
+  focus?: CaptureFocus;
+  captureTask?: { intent: CaptureIntent; question?: string; response?: string };
   externalMoment?: ExternalMoment;
   captureFollowUp?: { text: string; question: string; previousReply?: string };
   wordIntake?: WordRequest;

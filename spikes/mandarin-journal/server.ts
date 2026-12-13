@@ -27,6 +27,7 @@ import { lookupShownRequest } from './reader-lookup-input.ts';
 import { feedbackRequest, readerLedger } from './reader-ledger.ts';
 import { devNoteInput, devNotes } from './dev-notes.ts';
 import { AttachmentError, maxAttachmentBytes, readJpeg, saveJpeg } from './attachments.ts';
+import { captureGuideRequest, guideCapture } from './capture-guide.ts';
 
 const dir = dirname(fileURLToPath(import.meta.url));
 const release = openLanguageRelease();
@@ -311,10 +312,17 @@ const server = createServer(async (req, res) => {
       await json(200, req.url === '/api/state' ? journal.get() : journal.getForAttempt());
       return;
     }
-    if (req.method === 'POST' && ['/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/action'].includes(req.url ?? '')) {
+    if (req.method === 'POST' && ['/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/capture-guide','/api/action'].includes(req.url ?? '')) {
       if (req.headers['content-type']?.split(';')[0] !== 'application/json')
         throw new RequestError(415, 'Expected JSON.');
       const payload = await body(req);
+      if (req.url === '/api/capture-guide') {
+        const input = captureGuideRequest.parse(payload);
+        await activity.action('Suggest Home actions', randomUUID(), async () => {
+          await json(200, await guideCapture(input, engine.mode, storage));
+        }, requestStarted);
+        return;
+      }
       if (req.url === '/api/reader-lookup/shown') {
         const { id, clientMs } = lookupShownRequest.parse(payload);
         activity.lookupShown(id, clientMs);
