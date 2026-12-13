@@ -308,6 +308,33 @@ function renderPracticeTicket({ practice, practiceTime, feedbackId } = practiceO
     if (page === 'practice') renderPractice();
   }, state.practice.reviewFeedbackUntil - Date.now() + 1);
 }
+let readingFadeTimer;
+function renderReadingProgress(bar, progress) {
+  clearTimeout(readingFadeTimer);
+  bar.hidden = !progress;
+  if (!progress) return;
+  const { percent, exactPercent, sittingStartPercent, bookmarkedAt } = progress;
+  bar.setAttribute('aria-valuenow', percent);
+  bar.setAttribute('aria-valuetext', percent + '% read');
+  bar.querySelector('.home-reading-fill').style.width = exactPercent + '%';
+  const recent = bar.querySelector('.home-reading-recent');
+  recent.hidden = sittingStartPercent === undefined || exactPercent <= sittingStartPercent;
+  if (recent.hidden) return;
+  recent.style.width = 100 * (exactPercent - sittingStartPercent) / exactPercent + '%';
+
+  // Full colour for twelve hours, then fade into the grey beneath it by the next day.
+  const halfDay = 12 * 60 * 60 * 1000;
+  const expiresAt = Date.parse(bookmarkedAt) + 2 * halfDay;
+  function fade() {
+    const remaining = expiresAt - Date.now();
+    recent.hidden = !(remaining > 0);
+    if (recent.hidden) return;
+    recent.style.opacity = Math.min(1, remaining / halfDay);
+    const next = remaining > halfDay ? remaining - halfDay : Math.min(15 * 60 * 1000, remaining);
+    readingFadeTimer = setTimeout(fade, next);
+  }
+  fade();
+}
 function renderWall(clusters) {
   const offers = wallOffers(state, clusters);
   renderPracticeTicket(offers);
@@ -321,12 +348,7 @@ function renderWall(clusters) {
     detail.textContent = '';
     detail.dataset.readingPreview = preview;
   }
-  const progress = book.querySelector('.home-reading-progress');
-  progress.hidden = !reading?.progress;
-  if (reading?.progress) {
-    progress.value = reading.progress.percent;
-    progress.setAttribute('aria-valuetext', reading.progress.percent + '% read');
-  }
+  renderReadingProgress(book.querySelector('.home-reading-progress'), reading?.progress);
   const talk = get('wall-talk');
   talk.href = conversation ? href('chat', 'thread', conversation.id) : '#chat';
   talk.onclick = !conversation && state.chat.length ? event => { event.preventDefault(); justTalk(); } : null;

@@ -42,4 +42,13 @@ if (process.argv[2] === 'daily-target') {
     journal.close();
   }
 } else await buildFixture(process.env.JOURNAL_DB);
+if (process.argv[2] === 'legacy-reading') {
+  // Keep the week's bookmark as it was stored before journals tracked sittings.
+  const db = new DatabaseSync(process.env.JOURNAL_DB);
+  try {
+    db.exec("UPDATE journal SET body = json_remove(body, '$.reading.sittingStarts')");
+  } finally {
+    db.close();
+  }
+}
 await import('../server.ts');

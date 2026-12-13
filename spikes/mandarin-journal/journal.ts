@@ -607,7 +607,7 @@ function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode
       recentIds: recentReadingIds(s.reading),
       annotations: readingNotes(annotationThreads),
       documents: documentsFor(s.reading).map(doc => ({
-        ...readingSummary(doc, s.reading.positions[doc.id], s.saved),
+        ...readingSummary(doc, s.reading, s.saved),
         ...legacyImportWarning(doc),
       })),
     },
