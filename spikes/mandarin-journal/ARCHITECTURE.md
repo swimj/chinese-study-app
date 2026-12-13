@@ -1,0 +1,103 @@
+# Mandarin Journal architecture
+
+How does “I looked this up” become “the journal asked me to recall it”? A lookup records an occurrence and sometimes a catalog sense ID. Admission decides whether an expression deserves productive practice. A later answer supplies evidence about what the learner could do. These records can point to each other while serving different purposes.
+
+Start with storage below, then follow a path through the local, single-learner app.
+
+| Question | Walkthrough |
+| --- | --- |
+| Why did this card appear? | [Events, admission and rejudge, priority, and the Daily mix](design/architecture/practice.md) |
+| What happens when I tap a word? | [Reader lookup, the decision cutoff and catalog growth](design/architecture/reader.md) |
+| Where does my message go? | [Home capture, quick chats, Talk and Tutor](design/architecture/tutor.md#home-talk-and-the-tutor) |
+| Who grades my answer or carries out a tutor request? | [Tutor situations, answer evidence and action delivery](design/architecture/tutor.md#tutor-situations) |
+| What did ChatGPT save? | [The MCP route and External tutor note review](design/architecture/tutor.md#from-chatgpt-to-an-external-tutor-note) |
+| Which calls did an action cause? | [Model activity](#model-activity) |
+| Could I see everything the journal knows about one word? | [Open questions](#open-questions) |
+
+## Storage and revisions
+
+`storage.ts` selects the database path. At startup, `server.ts` creates the model-activity store and `openJournal` reuses its SQLite connection. The default worktree journal is `.local/fixture.sqlite`. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](practice-storage.ts)
+
+```mermaid
+erDiagram
+    journal ||--|| practice_state : "assembled by id"
+    practice_state ||--o{ practice_attempts : "revision covers history"
+    journal {
+        INTEGER id PK
+        INTEGER revision
+        TEXT body "JSON"
+    }
+    practice_state {
+        INTEGER id PK
+        INTEGER revision
+        TEXT practice "session and deck"
+        TEXT pending "prepared queue"
+        TEXT practice_time
+        TEXT notice
+    }
+    practice_attempts {
+        INTEGER position PK
+        TEXT id UK "submission"
+        TEXT body "card, answer and feedback"
+    }
+```
+
+`journal.body` holds saved pieces and the board, word intakes, tutor messages, Talk threads, readings, annotations, media and settings. Learning events, judgments, action receipts and model traces have their own tables in the same database. For example, `receipts` identifies requests that have already committed, and `reading_import_receipts` links an import request to the document it created or reused. A practice answer can commit its attempt, learning evidence and a tutor observation together. A reading bookmark can advance the journal revision independently.
+
+`GET /api/state` assembles both slices. Its full `revision` is the sum of the two revisions. `GET /api/practice?revision=P` reconciles the deck, then returns 304 if the practice revision still equals P. A change such as a new admission can invalidate that view even when the stored cards stay put. The storage design note covers migration, snapshot reads, conflicts and writes across both owners. [Carving the journal by surface](design/practice-storage.md)
+
+### Files beside the database
+
+| Owner | Data that travels together |
+| --- | --- |
+| [storage.ts](storage.ts) | On opening an existing live journal, and on `journal:backup`, SQLite's online backup API takes a consistent database snapshot including committed WAL changes. The live backup directory keeps the newest 30 snapshots. `journal:copy-live` also copies the database. All SQLite tables, including learning evidence and model activity, travel with it. |
+| [attachments.ts](attachments.ts) | `POST /api/attachments` saves a JPEG under `<db>.attachments/<sha256>.jpg`. A message or event stores its attachment ID. `GET /api/attachments/<id>` resolves the bytes. |
+| [reader-ledger.ts](reader-ledger.ts) and [reader-catalog.ts](reader-catalog.ts) | `<db>.lookups/` holds lookup decisions and flags. `<db>.catalog.json` holds the journal's catalog changes and growth receipts. Its `.bak`, when present, is the previous catalog file. The selected language release supplies separate base assets. |
+
+The automatic snapshots and the copy command cover SQLite alone. To recover the screenshots, lookup history and learned catalog as well, preserve matching sidecars alongside the database while the journal is stopped. The runbook gives the file set and restore procedure. [Matching database and sidecars](RUNBOOK.md#select-install-or-roll-back-a-language-release) · [Restoring the journal](RUNBOOK.md#restore-the-live-journal)
+
+## Model activity
+
+To follow the cost or latency of a lookup, open **Scrapbook → journal menu → Model activity** and expand its action. One gesture can produce a foreground decision, a contextual answer and a later dictionary job. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](activity.ts) · [SDK instrumentation](agent-activity.ts)
+
+```mermaid
+flowchart TD
+    A["server.ts or journal.ts<br/>activity.action"] --> S["activity.ts<br/>activity_spans"]
+    P["agent-activity.ts · SDK runs and tools<br/>reader-decision.ts / reader-model.ts · calls"] --> S
+    A --> L["activity_links<br/>job kind + reference"]
+    L --> B["activity.background<br/>worker job and child spans"]
+    B --> S
+    S --> R["GET /api/operator/activity<br/>GET /api/operator/activity/:id"]
+    R --> UI["public/model-activity.js<br/>/operator/activity"]
+```
+
+Spans record operation, foreground or background phase, timing and outcome. Each provider attempt, including a retry, can have its own span. Provider/model, token usage and reported or estimated cost are attached when available. The report identifies unpriced calls. Lookup traces also carry the gesture, bounded context excerpts, offered options and stage timings. The reader-comparison and typed-recall-shadow tables (`activity_reader_comparisons`, `activity_recall_shadows`) supply the evaluation panels. Full provider transcripts and tool payloads stay outside this ledger. A learner-facing entry in `journal.body.activity` is a separate scrapbook history item. [Operator view](public/model-activity.html) · [Reading an action trace](RUNBOOK.md#inspect-model-activity)
+
+## Open questions
+
+### What would a per-word review unit show?
+
+Suppose the learner asks why a word appeared as a read check last week and is due for typed recall today. Did both cards test the same sense? There is no stored per-word review unit. A view could start from the spelling, list the encounters that support each sense, then show the admission reason, practice history and next obligation with links back to their sources.
+
+```mermaid
+flowchart LR
+    A["lookup-encounters.ts<br/>form, sense and source"] -.-> V["Proposed per-word view"]
+    B["admission.ts / lookup-admission.ts<br/>grants and withdrawals"] -.-> V
+    C["priority.ts / lifecycle.ts / contrast.ts<br/>target, due date and confusion pair"] -.-> V
+    D["read-checks.ts / reminders.ts<br/>recognition and return windows"] -.-> V
+    E["practice_attempts / session.ts<br/>answer and owed follow-up"] -.-> V
+```
+
+The design choice is what to group. `targets.form` identifies a spelling, a catalog sense can identify one reading and meaning, and a reminder can belong to one saved piece. A lookup can exist before there is a target row. Attempts and their judgments join by submission/event ID, and a particular follow-up may belong to a card rather than to the word as a whole. Some read checks preserve a meaning and example without a stable sense ID. Should the learner see one timeline per spelling with sense-specific entries, or a separate review unit for each sense? How should the view present evidence whose sense cannot be recovered? [Practice history by form](practice.ts) · [Lookup encounter identity](lookup-encounters.ts) · [Read-check payload](read-checks.ts) · [Related learning-model questions](MODEL.md#open-questions)
+
+### Which encounters should count as independent recognition evidence?
+
+The README describes read-check eligibility across distinct readings or practice cards. The implementation also counts distinct Tutor and Talk messages. For example, two messages can qualify a sense for a read check even within one thread. Lookup admission has a different threshold of two independent gestures, which can happen within one source. Should two messages from the same conversation carry the same weight as two separate readings? [Intake and admission](README.md#intake-and-admission) · [Source counts](lookup-encounters.ts) · [Read-check selection](read-checks.ts)
+
+### When should the read-check cap reset?
+
+The README describes a cap of three read checks per session. The selector counts read cards in the current waking-day portion of the deck. If a learner resumes the same session after the 4 a.m. rollover, that difference becomes visible. Should the cap follow the deck for its lifetime or reset each waking day? [Daily mix selection](journal.ts) · [Deck rollover](session.ts)
+
+### A difference in how the tutor registry is described
+
+The README describes two back-office situations, `admit` and `mediaConsider`. The registry includes other tasks that produce no dialogue, including `externalTriage` and `notice`. For the available tasks and their actual inputs and outputs, follow the registry. [README implementation summary](README.md#implementation) · [Situation registry](situations/index.ts)
