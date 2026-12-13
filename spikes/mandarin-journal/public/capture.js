@@ -148,6 +148,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
   }
   function imageMessage(message, failed = false) {
     imageStatus.textContent = message;
+    imageStatus.classList.toggle('sr', message === 'Screenshot attached.');
     imageStatus.dataset.error = String(failed);
   }
   function renderComposer() {
