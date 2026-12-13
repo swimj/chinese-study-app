@@ -28,5 +28,17 @@ if (process.argv[2] === 'daily-target') {
   } finally {
     db.close();
   }
+} else if (process.argv[2] === 'correction-lesson') {
+  const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
+  try {
+    for (const message of ['窗台上搁着半杯茶。', '下乡这个事情并不能看待得那么绝对。']) {
+      await journal.act({ id: crypto.randomUUID(), type: 'chat', source: '', message });
+    }
+    await journal.act({ id: 'reflect', type: 'reflect', source: '' });
+    for (let i = 0; i < 150 && journal.busy(); i++) await new Promise(resolve => setTimeout(resolve, 20));
+    if (journal.busy()) throw new Error('The fixture correction was still being prepared.');
+  } finally {
+    journal.close();
+  }
 } else await buildFixture(process.env.JOURNAL_DB);
 await import('../server.ts');

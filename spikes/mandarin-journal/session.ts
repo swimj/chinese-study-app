@@ -35,7 +35,7 @@ export const MORE_MISSED_SECONDS = 5 * 60;
 export const AHEAD = 2;
 /** At most one new word is taught in any run of this many session cards. */
 export const NEW_EVERY = 4;
-/** Other cards between an opening card and its follow-up. */
+/** Usual number of other cards before a follow-up. Finishing owed work takes precedence. */
 export const RECALL_GAP = 2;
 /** Consecutive failed generations before the session stops asking. */
 export const MAX_FAILURES = 2;
@@ -79,7 +79,7 @@ type CardLike = {
   id?: string; kind: CardKind | 'revision' | 'lesson' | 'reminder' | 'read' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
   followUp?: CardLike & { id: string }; followUpTo?: string;
   retry?: CardLike & { id: string };
-  /** A noticed lesson keeps its cue in the event record until two other cards have been completed. */
+  /** A noticed lesson keeps its prepared cue in the event record. */
   correctionRecall?: { id: string };
   correction?: unknown;
   skippedLessonForms?: string[];
@@ -167,7 +167,9 @@ export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C 
     const start = p.cards.indexOf(opener);
     if (start >= p.index) continue;
     if (ready || session.wrapRequested || session.stopped || p.mode === 'Past mistakes') {
-      const next = Math.max(earliest, start + 1 + RECALL_GAP);
+      // Wrap up parks the spacers. A finite deck uses as much of the gap as it has.
+      const spaced = Math.min(start + 1 + RECALL_GAP, p.cards.length);
+      const next = session.wrapRequested ? earliest : Math.max(earliest, spaced);
       p.cards.splice(next, 0, closer);
     }
   }
@@ -179,7 +181,7 @@ export function wrappingUp<C extends CardLike>(p: PracticeLike<C>): boolean {
   return !!s && !s.ended && !!s.wrapRequested;
 }
 
-/** A noticed lesson’s recall enters the deck only once its teaching gap is complete. */
+/** A noticed lesson's prepared recall is placed from its recorded lesson event. */
 const dueCorrection = (card?: CardLike) => card?.kind === 'recall' && !!card.correction && !!card.followUpTo;
 
 /** While wrapping up, other prepared cards stay parked. */

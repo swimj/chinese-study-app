@@ -1045,7 +1045,7 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
   return { callback, encounter, saved: source.saved };
 }
 
-/** Lesson recalls are generated after their gap. Reserved follow-ups already have content. */
+/** Generate first recalls after their gap, or immediately for completed lessons during wrap-up. */
 function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
   const wrapping = wrappingUp(p);
   const open = openWork(p);
@@ -1492,7 +1492,7 @@ async function startPractice(s: State, mode: string, backend: Backend, retry: bo
     // A word taught last time whose recall the learner left before is first in line:
     // its recall card if one was prepared, or a new one in this action.
     const queued = nextQueued(s, outbox);
-    const correction = mode === 'Daily mix' && readyCorrection(outbox);
+    const correction = mode === 'Daily mix' && availableCorrectionRecalls(s.practice, outbox)[0];
     if (correction) s.practice.cards.push(correction);
     else if ((!queued || !firstRecall(queued)) && prioritySources(s, outbox.priority(), outbox.corrections()).some(x => x.stage === 'first'))
       await generateNow(s, backend, outbox, now);
@@ -2124,8 +2124,17 @@ function recallOfRetiredChoice(s: State, card: QueuedCard, inputs: PracticeInput
     explanation: gloss ? answer + ' · ' + gloss : answer };
 }
 
-function readyCorrection(inputs: PracticeInputs) {
-  return inputs.corrections().waiting.find(w => w.ready && !matchesForms(w.card, inputs.skippedForms()))?.card;
+function availableCorrectionRecalls(p: Practice, inputs: PracticeInputs) {
+  const skipped = inputs.skippedForms();
+  const progress = inputs.corrections();
+  const outOfMaterial = p.session?.stopped && !p.cards.slice(p.index).some(c => !blockedByCorrection(c, progress));
+  return progress.waiting.filter(({ card, ready }) => {
+    if (matchesForms(card, skipped)) return false;
+    if (ready) return true;
+    if (p.session?.wrapRequested)
+      return p.cards.some((lesson, i) => i < p.index && lesson.correctionRecall?.id === card.id);
+    return !!outOfMaterial;
+  }).map(w => w.card);
 }
 
 /** Recheck unseen cards at presentation: a notice can finish after they were queued. */
@@ -2139,24 +2148,17 @@ function placeCorrectionRecall(s: State, inputs: PracticeInputs, finishingWrap: 
     const closer = reservedCard(work);
     if (closer && blockedByCorrection(closer, progress)) detachReservation(p, work, true);
   }
-  const due = p.mode === 'Daily mix' ? readyCorrection(inputs) : undefined;
+  const available = p.mode === 'Daily mix' ? availableCorrectionRecalls(p, inputs) : [];
+  const due = available.find(c => c.id === p.cards[p.index]?.id) ?? available[0];
   while (p.cards[p.index] && p.cards[p.index].id !== due?.id && blockedByCorrection(p.cards[p.index], progress))
     p.cards.splice(p.index, 1);
-  if (p.mode === 'Daily mix') {
-    if (due) {
-      // Grading the last spacer can make this recall due as the learner wraps up.
-      if (finishingWrap) session.ended = false;
-      if (p.cards[p.index]?.id !== due.id && !openWork(p).some(w => closesWork(w, p.cards[p.index]))) {
-        const parked = p.cards.findIndex((card, i) => i >= p.index && card.id === due.id);
-        if (parked !== -1) p.cards.splice(parked, 1);
-        p.cards.splice(p.index, 0, due);
-      }
-    } else if (!session.wrapRequested && !p.cards[p.index] && session.stopped && progress.waiting.some(w => !w.ready)) {
-      // A sparse journal can run out of material before it fills the teaching gap.
-      const unavailable = unavailableCard(inputs);
-      const spacer = catalogue.find(c => !p.cards.some(other => other.prompt === c.prompt) &&
-        !unavailable(c) && !matchesForms(c, inputs.skippedForms()));
-      if (spacer) p.cards.push(spacer);
+  if (due) {
+    // Grading the last spacer can make this recall due as the learner wraps up.
+    if (finishingWrap) session.ended = false;
+    if (p.cards[p.index]?.id !== due.id && !openWork(p).some(w => closesWork(w, p.cards[p.index]))) {
+      const parked = p.cards.findIndex((card, i) => i >= p.index && card.id === due.id);
+      if (parked !== -1) p.cards.splice(parked, 1);
+      p.cards.splice(p.index, 0, due);
     }
   }
   if (!currentCard(p)) session.shownAt = null;
@@ -2699,6 +2701,11 @@ async function mutate(
       const shown = currentCard(p);
       session.wrapRequested = true;
       session.lastAt = now;
+      // Noticed lessons keep their cues in the event record. Put them in the
+      // deck before settleWrap decides whether the session can end.
+      for (const recall of availableCorrectionRecalls(p, outbox)) {
+        if (!p.cards.some(c => c.id === recall.id)) p.cards.push(recall);
+      }
       if (p.result || shown?.kind === 'refresh' && shown.refreshChoice === 'refreshed') {
         completePracticeCard(s, now);
         p.result = null;

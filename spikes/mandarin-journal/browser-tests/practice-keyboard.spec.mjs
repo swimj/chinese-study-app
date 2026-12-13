@@ -143,6 +143,33 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(feedback.locator('.practice-judgment')).toHaveText('Good reminder');
 });
 
+fixtureTest.describe('lesson recall', () => {
+  fixtureTest.use({ fixtureDeck: 'correction-lesson' });
+
+  fixtureTest('wraps immediately after a lesson and resumes its recall on reload', async ({ page, fixtureURL }) => {
+    await page.goto(fixtureURL);
+    await page.locator('#wall-practice').click();
+    const practice = page.locator('#active-practice');
+    const introduction = practice.getByRole('region', { name: 'Introduction' });
+    await expect(introduction).toContainText('看待得那么绝对');
+    const advance = introduction.getByRole('button', { name: 'Continue' });
+    await advance.click();
+    await expect(introduction).toContainText('我觉得不能把下乡这件事看得太绝对');
+    await advance.click();
+    await expect(introduction).toBeHidden();
+    await practice.getByRole('button', { name: 'Wrap up' }).click();
+    const prompt = practice.locator('.prompt');
+    await expect(prompt).toContainText('孩子该不该用手机');
+    await page.reload();
+    await expect(prompt).toContainText('孩子该不该用手机');
+    const answer = practice.getByRole('textbox', { name: 'Your answer' });
+    await answer.fill('把这件事看得太绝对');
+    await answer.press('Enter');
+    await practice.getByRole('button', { name: /Finish session/ }).click();
+    await expect(practice.getByRole('heading', { name: 'Session complete' })).toBeVisible();
+  });
+});
+
 fixtureTest.describe('daily practice target', () => {
   fixtureTest.use({ fixtureDeck: 'daily-target' });
 
