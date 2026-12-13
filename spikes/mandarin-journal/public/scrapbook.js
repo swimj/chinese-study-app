@@ -223,7 +223,7 @@ export function readingOffer(state) {
     const paragraphId = reading.positions[id];
     return {
       documentId: id, title: doc.title, paragraphId,
-      bookmark: '← left off at ' + progress.percent + '%',
+      progress,
       href: '#read/source/' + encodeURIComponent(id + '/' + paragraphId),
     };
   }

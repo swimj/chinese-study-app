@@ -271,17 +271,9 @@ function renderLibrary() {
     entry.id = 'library-reading-' + id;
     const name = node('span', title, 'library-name');
     if (/\p{Script=Han}/u.test(title)) name.lang = 'zh';
-    entry.append(name);
-    if (progress) {
-      const bar = node('progress', undefined, 'library-progress');
-      bar.max = 100;
-      bar.value = progress.percent;
-      bar.setAttribute('aria-label', 'Reading progress');
-      bar.setAttribute('aria-valuetext', progress.percent + '% read');
-      entry.append(bar);
-    } else {
-      entry.append(node('span', finished ? 'Finished' : 'Not started', 'library-place'));
-    }
+    const place = progress ? 'In progress · ' + progress.percent + '%'
+      : finished ? 'Finished' : 'Not started';
+    entry.append(name, node('span', place, 'library-place'));
     row.append(entry);
     return row;
   }));
@@ -329,7 +321,12 @@ function renderWall(clusters) {
     detail.textContent = '';
     detail.dataset.readingPreview = preview;
   }
-  book.querySelector('.bookmark-note').textContent = reading?.bookmark || '';
+  const progress = book.querySelector('.home-reading-progress');
+  progress.hidden = !reading?.progress;
+  if (reading?.progress) {
+    progress.value = reading.progress.percent;
+    progress.setAttribute('aria-valuetext', reading.progress.percent + '% read');
+  }
   const talk = get('wall-talk');
   talk.href = conversation ? href('chat', 'thread', conversation.id) : '#chat';
   talk.onclick = !conversation && state.chat.length ? event => { event.preventDefault(); justTalk(); } : null;

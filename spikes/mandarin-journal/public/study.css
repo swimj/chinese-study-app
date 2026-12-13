@@ -76,19 +76,6 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
 .library-index li a:focus-visible { outline-offset: -3px; }
 .library-name { font: 500 1.55rem/1.45 var(--serif); }
 .library-place, #library-empty { color: var(--quiet); }
-.library-progress {
-  appearance: none;
-  width: 5rem;
-  max-width: 100%;
-  height: .25rem;
-  margin-block: .375rem;
-  border: 0;
-  background: #ededed;
-  color: #858585;
-}
-.library-progress::-webkit-progress-bar { background: #ededed; }
-.library-progress::-webkit-progress-value { background: currentColor; }
-.library-progress::-moz-progress-bar { background: currentColor; }
 #library-empty { margin: 1.75rem 0; font: 1.2rem/1.5 var(--serif); }
 
 .practice-topline {
