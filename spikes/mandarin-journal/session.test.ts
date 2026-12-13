@@ -157,7 +157,7 @@ test('a topic nudge survives reopen and reaches the next material call with its 
   assert.equal(preference?.description, 'Signs of life at the kiosk');
   const summarize = calls.find(c => c.trigger === 'topicPreference')!;
   assert.deepEqual(situations.topicPreference.buildInput(summarize),
-    { selectedPrompt: selected.prompt, recentOpenPrompts: [selected.prompt] });
+    { selectedPrompt: selected.prompt, earlierOpenPrompts: [] });
   await j.act(nudge);
   await j.act({ ...nudge, id: randomUUID() });
   assert.equal(calls.filter(c => c.trigger === 'topicPreference').length, 1);
@@ -179,6 +179,36 @@ test('a topic nudge survives reopen and reaches the next material call with its 
   await settle(j);
   assert.deepEqual(calls.slice(beforeNewMix).find(c => c.openWriting)?.openWriting?.preferences,
     [{ description: preference.description, daysAgo: 40 }]);
+});
+
+test('Less of this topic on an earlier breakfast card keeps a mixed prompt history out of its description', async t => {
+  const box = sandbox();
+  const summaries: TurnContext[] = [];
+  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.trigger === 'topicPreference') summaries.push(ctx);
+    return demoTutor(ctx);
+  } });
+  t.after(() => { j.close(); box.done(); });
+  await j.act({ id: randomUUID(), type: 'readingPosition', documentId: 'riverside-kiosk', paragraphId: 'umbrellas' });
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  for (const answer of ['茶还没凉。', '谢谢你借我伞。', '我吃面包。', '我听音乐。']) {
+    await settle(j);
+    await answerAndNext(j, answer);
+  }
+  const [kiosk, umbrella, breakfast, afterWork] = j.get().attempts;
+  assert.match(kiosk.card.prompt, /半杯茶/);
+  assert.match(umbrella.card.prompt, /借了一把伞/);
+  assert.match(breakfast.card.prompt, /早上.*吃什么/);
+  assert.match(afterWork.card.prompt, /怎么放松/);
+
+  const saved = await j.act({ id: randomUUID(), type: 'lessOfThisTopic', attemptId: breakfast.id });
+  assert.deepEqual(summaries.map(ctx => situations.topicPreference.buildInput(ctx)), [{
+    selectedPrompt: breakfast.card.prompt,
+    earlierOpenPrompts: [kiosk.card.prompt, umbrella.card.prompt],
+  }]);
+  assert.equal(saved.attempts.find(a => a.id === breakfast.id)?.topicPreference?.description, 'Weekday breakfasts');
+  assert.ok(saved.attempts.filter(a => a.id !== breakfast.id).every(a => !a.topicPreference));
+  await settle(j);
 });
 
 test('a Talk reply and a practice answer on separate connections commit while the friend is thinking', async t => {

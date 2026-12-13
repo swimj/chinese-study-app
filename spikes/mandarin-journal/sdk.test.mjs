@@ -246,10 +246,10 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.equal(validateTurn('practiceGen', await tutorTurn(material), material).everydayQuestion, true);
   assert.deepEqual(required(requests.at(-1)), ['action', 'everydayQuestion', 'reply']);
   assert.deepEqual(userPayload(requests.at(-1)).openWriting, openWriting);
-  const nudge = { ...input, trigger: 'topicPreference', source: '你常去哪里散步？', previousPrompts: openWriting.recentPrompts };
+  const nudge = { ...input, trigger: 'topicPreference', source: '你常去哪里散步？', previousPrompts: ['出门买菜之前，你会列清单吗？'] };
   replies = [structured({ topicDescription: 'Taking walks' })];
   assert.equal(validateTurn('topicPreference', await tutorTurn(nudge), nudge), 'Taking walks');
-  assert.deepEqual(userPayload(requests.at(-1)), { selectedPrompt: nudge.source, recentOpenPrompts: nudge.previousPrompts });
+  assert.deepEqual(userPayload(requests.at(-1)), { selectedPrompt: nudge.source, earlierOpenPrompts: nudge.previousPrompts });
   const wordIntake = { text: '蜘', context: '蜘蛛', history: [], localWords: [] };
   const wordDecision = { kind: 'clarify', question: 'Study the whole word 蜘蛛?', suggestions: ['蜘蛛'] };
   replies = [structured({ wordDecision })];

@@ -271,9 +271,10 @@ retrying the same capture preserves the destinations already recorded.
      mind readily, leaving the learner free to find their own Mandarin.
      The card and its answer record identify an everyday question.
 
-     After answering, **Less of this topic** asks the tutor to describe the
-     subject of the recent open prompts, anchored in the selected card. The
-     attempt records the request. Practice carries the latest three descriptions
+     After answering, **Less of this topic** asks the tutor to describe what
+     the selected card invited the learner to talk about. Earlier open prompts
+     can clarify that description only when they clearly share its subject.
+     The attempt records the request. Practice carries the latest three descriptions
      across sessions and tells the tutor their ages so older preferences carry
      less weight. The tutor judges overlap when generating a later open card.
      Individual passages keep their place in the ordinary source rotation.

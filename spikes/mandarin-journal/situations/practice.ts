@@ -62,14 +62,18 @@ export const practiceGen: Situation<typeof schema, { reply: string; action: Tuto
   },
 };
 
-export const topicPreferencePrompt = 'topicPreference-v1';
+export const topicPreferencePrompt = 'topicPreference-v2';
 const topicSchema = z.object({ topicDescription: z.string() });
 export const topicPreference: Situation<typeof topicSchema, string> = {
   standalone: true,
   tools: [],
   schema: topicSchema,
-  instructions: `The learner chose “Less of this topic” after answering an open-writing card in their Mandarin Journal. Read the selected prompt and the recent open prompts that led up to it. Name what the selected prompt asked them to talk about. If several prompts invited the same conversation, capture that shared subject in a short, concrete English phrase. For example, questions about how different members of a performance troupe remember their youth might become “troupe members looking back on their youth together”. Keep a distinct latest topic specific to its card. Describe the subject matter only. The preference will guide later prompts, so leave out judgments about the learner, the writing format, and instructions to ban a book or passage. Return one description of at most 160 characters.`,
-  buildInput: input => ({ selectedPrompt: input.source, recentOpenPrompts: input.previousPrompts }),
+  instructions: `The learner chose “Less of this topic” on selectedPrompt. First identify what that card invited them to talk about. Compare each of the earlierOpenPrompts with that subject. Use an earlier card only if it clearly invites the same conversation and helps you name the subject of the selected card. A shared word, book or writing format alone is too little evidence. If the connection is uncertain, leave that card out.
+
+For example, if the selected card asks what one troupe member misses about rehearsing together, another member’s memories of rehearsals can support “troupe members looking back on rehearsing together”. A question about remembering your keys adds nothing to that description. If the keys card is selected, “remembering to take your keys when leaving home” is sufficient even after several troupe cards.
+
+Return one concrete English phrase of at most 160 characters that still describes the selected card on its own. Leave out unrelated subjects, judgments about the learner, and instructions to avoid a book or passage.`,
+  buildInput: input => ({ selectedPrompt: input.source, earlierOpenPrompts: input.previousPrompts }),
   validate(result) {
     rejectOtherEffects(result, ['topicDescription']);
     const description = result.topicDescription?.trim();

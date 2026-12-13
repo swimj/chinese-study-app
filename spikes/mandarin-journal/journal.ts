@@ -2780,7 +2780,7 @@ async function mutate(
       if (attempt?.card.kind !== 'open') throw new JournalConflict('Choose an answered open-writing card.');
       if (attempt.topicPreference) return;
       const ctx = context(s, 'topicPreference', '', 'practice', attempt.card.prompt);
-      ctx.previousPrompts = s.attempts.slice(0, index + 1).filter(a => a.card.kind === 'open')
+      ctx.previousPrompts = s.attempts.slice(0, index).filter(a => a.card.kind === 'open')
         .slice(-RECENT_OPEN_PROMPTS).map(a => a.card.prompt);
       const description = await consult(backend, 'topicPreference', ctx);
       attempt.topicPreference = { description, at: now };
