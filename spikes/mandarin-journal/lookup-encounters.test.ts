@@ -2,11 +2,14 @@ import assert from 'node:assert/strict';
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { describeLookupSources, distinctLookupSources, lookupEncounters, readingEvidence } from './lookup-encounters.ts';
 import { lookupCandidates, lookupOutcomes, type LookupReview } from './lookup-admission.ts';
+import { readCheckCandidates } from './read-checks.ts';
 import { readerLedger, type Decision } from './reader-ledger.ts';
 import type { TextLookupSource } from './reader-lookup-input.ts';
+import { createRecordTables } from './record.ts';
 
 function setup(t: TestContext) {
   const root = mkdtempSync(join(tmpdir(), 'lookup-encounters-'));
@@ -166,3 +169,29 @@ test('each message is a distinct source across conversations and Tutor, even whe
   assert.ok('source' in afterFlag);
   assert.deepEqual(afterFlag.source, { ...chat, threadId: 'second' });
 });
+
+for (const [surface, firstMessage] of [
+  ['Talk', { kind: 'chat', threadId: 'thread', messageId: 'first' }],
+  ['Tutor', { kind: 'tutor', messageId: 'first' }],
+] as const) {
+  test(`two message lookups in one ${surface} conversation qualify for a read check`, t => {
+    const { path, ledger } = setup(t);
+    const db = new DatabaseSync(':memory:');
+    t.after(() => db.close());
+    createRecordTables(db);
+    const evidence = readingEvidence(path);
+    const candidates = () => readCheckCandidates(db, evidence('read'), new Date('2026-12-03T12:00:00.000Z'),
+      'America/New_York', () => undefined);
+    function record(source: TextLookupSource, text: string, day: number) {
+      const { input, startedAt, result } = lookup('', text, '还', 'return', day);
+      ledger.record({ source, input, startedAt, result });
+    }
+
+    record(firstMessage, '记得还书。', 1);
+    assert.deepEqual(candidates(), []);
+    record(firstMessage, '记得还书。', 2);
+    assert.deepEqual(candidates(), []);
+    record({ ...firstMessage, messageId: 'second' }, '这本也要还。', 3);
+    assert.deepEqual(candidates(), [{ form: '还', meaning: 'return', pinyin: 'pīnyīn', context: '这本也要还。' }]);
+  });
+}

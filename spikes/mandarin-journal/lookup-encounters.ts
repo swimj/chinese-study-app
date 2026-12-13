@@ -89,6 +89,7 @@ function collect(groups: Map<string, Group>, key: string, hit: Occurrence, retai
   else if (hit.source.kind === 'practice') cards.add(hit.source.cardId);
   else {
     const source = hit.source;
+    // Each message contributes one source per sense, including within a single conversation.
     const identity = source.kind === 'chat' ? [source.kind, source.threadId, source.messageId] : [source.kind, source.messageId];
     messages.add(JSON.stringify(identity));
   }

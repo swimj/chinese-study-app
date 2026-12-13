@@ -73,6 +73,10 @@ flowchart TD
 
 Spans record operation, foreground or background phase, timing and outcome. Each provider attempt, including a retry, can have its own span. Provider/model, token usage and reported or estimated cost are attached when available. The report identifies unpriced calls. Lookup traces also carry the gesture, bounded context excerpts, offered options and stage timings. The reader-comparison and typed-recall-shadow tables (`activity_reader_comparisons`, `activity_recall_shadows`) supply the evaluation panels. Full provider transcripts and tool payloads stay outside this ledger. A learner-facing entry in `journal.body.activity` is a separate scrapbook history item. [Operator view](public/model-activity.html) · [Reading an action trace](RUNBOOK.md#inspect-model-activity)
 
+## Read-check evidence
+
+A lookup sense can qualify for a read check with lookups in two distinct sources. Each reading, practice card, or Tutor or Talk message with a lookup contributes one source for that sense. Two messages in one conversation can qualify a sense. Re-tapping the same sense in the same message still contributes one source. [Source counts](lookup-encounters.ts) · [Read checks in Daily mix](design/architecture/practice.md#read-checks-reminders-and-open-work)
+
 ## Open questions
 
 ### What would a per-word review unit show?
@@ -89,10 +93,6 @@ flowchart LR
 ```
 
 The design choice is what to group. `targets.form` identifies a spelling, a catalog sense can identify one reading and meaning, and a reminder can belong to one saved piece. A lookup can exist before there is a target row. Attempts and their judgments join by submission/event ID, and a particular follow-up may belong to a card rather than to the word as a whole. Some read checks preserve a meaning and example without a stable sense ID. Should the learner see one timeline per spelling with sense-specific entries, or a separate review unit for each sense? How should the view present evidence whose sense cannot be recovered? [Practice history by form](practice.ts) · [Lookup encounter identity](lookup-encounters.ts) · [Read-check payload](read-checks.ts) · [Related learning-model questions](MODEL.md#open-questions)
-
-### Which encounters should count as independent recognition evidence?
-
-The README describes read-check eligibility across distinct readings or practice cards. The implementation also counts distinct Tutor and Talk messages. For example, two messages can qualify a sense for a read check even within one thread. Lookup admission has a different threshold of two independent gestures, which can happen within one source. Should two messages from the same conversation carry the same weight as two separate readings? [Intake and admission](README.md#intake-and-admission) · [Source counts](lookup-encounters.ts) · [Read-check selection](read-checks.ts)
 
 ### When should the read-check cap reset?
 
