@@ -14,6 +14,8 @@ export const devNotePage = z.object({
   nextCursor: z.int().nonnegative(),
 });
 
+export type DevNote = z.infer<typeof devNotePage>['notes'][number];
+
 export function devNotes(db: DatabaseSync) {
   db.exec(`CREATE TABLE IF NOT EXISTS dev_notes (
     id INTEGER PRIMARY KEY AUTOINCREMENT,

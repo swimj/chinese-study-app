@@ -43,7 +43,7 @@ function visibleTurns() {
 
 function snapshot({ room, screen, revision, practiceRevision, reading, practice, attempt }) {
   return {
-    room, screen, revision, practiceRevision, reading,
+    room, screen: screen?.slice(0, 80), revision, practiceRevision, reading,
     practice: practiceSnapshot(practice, attempt, screen),
     turns: visibleTurns(), capturedAt: new Date().toISOString(),
     viewport: { width: innerWidth, height: innerHeight },
@@ -58,6 +58,8 @@ async function screenshot(render, signal) {
     x: scrollX, y: scrollY, width: innerWidth, height: innerHeight,
     scale: Math.min(1, 1600 / Math.max(innerWidth, innerHeight)),
     logging: false, signal,
+    // Do not fetch remote scrapbook thumbnails again for a developer note.
+    ignoreElements: el => el instanceof HTMLImageElement && /^https?:/.test(el.src) && new URL(el.src).origin !== location.origin,
   });
   for (const quality of [0.88, 0.7, 0.5]) {
     const jpeg = await new Promise(resolve => canvas.toBlob(resolve, 'image/jpeg', quality));
@@ -72,7 +74,9 @@ async function upload(image) {
     method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: jpeg,
     mode: 'same-origin', redirect: 'error', signal: AbortSignal.timeout(4000),
   });
-  if (response.ok) return (await response.json()).attachmentId;
+  if (!response.ok) return;
+  const { attachmentId } = await response.json();
+  if (typeof attachmentId === 'string' && /^[a-f0-9]{64}$/.test(attachmentId)) return attachmentId;
 }
 
 export async function mountDevNotes(currentView) {

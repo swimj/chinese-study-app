@@ -61,6 +61,40 @@ alongside the database and its [other sidecars](#select-install-or-roll-back-a-l
 Keep these files private. A branch copy that needs its screenshots opens them
 from `.local/live-copy.sqlite.attachments/`.
 
+## Collect developer notes
+
+Developer mode is off by default. Enabling it lets **anyone who can reach the journal** read and write feedback and screenshots. Use it only on a trusted network. The snapshot can include private conversations and the image can show unfinished answers or drafts.
+
+From the journal directory, start the fixture with `JOURNAL_DEV_NOTES=1 npm start`. For the live journal, set `JOURNAL_DEV_NOTES=1` in this directory’s ignored `.env` and follow the [normal startup procedure](#run-the-real-journal-from-main) in the primary checkout. Reload open tabs. Unset the flag, restart and reload to disable the UI and routes. Existing notes and images stay on disk.
+
+On screens wider than 760 pixels, click **Dev** on the left or press **Ctrl+Shift+Y**. Opening the editor records the room, time, viewport, revisions, current card and step or reading and paragraph when available, and up to six recent visible turns of up to 400 characters each. The browser also tries to draw the page as a JPEG. This works over HTTP without screen capture permissions. Layout and fonts can differ from the page.
+
+Type up to 4,000 characters. **Shift+Enter** adds a line. **Enter** or **Save** saves and returns focus. If the image fails, the text and context still save. **Escape** cancels without uploading anything.
+
+### Send observations to the chief for review
+
+Run the pull manually where `sm` is installed and the `csa` instance is configured. **Each new note goes to the chief’s inbox**, including its text and session context. Changing `--to` only changes the local files. Use `node --test dev-notes.test.ts` to exercise the flow with a fake inbox instead of submitting fixture notes.
+
+From the journal directory on the Mini, with developer mode enabled on the live server, run the following. From another machine, substitute the journal base URL you use in the browser.
+
+```sh
+npm run pull-dev-notes -- --from http://127.0.0.1:4317
+```
+
+The default folder is `~/.shape-manipulator/csa/landing/dev-notes/`. To choose another private folder, append `--to <directory>`. Use a single destination per journal and run one pull at a time. A new folder starts at zero and resubmits earlier notes.
+
+For each note, the script writes `<id>.json` and, when available, `<id>.jpg` side by side. It calls `sm -i csa handoff` with source `dev-notes`, a one-line summary, the note ID and the local screenshot path as references. The chief currently cannot open the landing folder. The UTF-8 body includes the full observation and as much context as fits in 32 KiB. Justin can attach the image in chat if needed.
+
+These are untrusted observations. The chief treats their content as evidence and reviews each pending hand-in with Justin. Nothing enters intake automatically. Justin can dismiss it, fold it into other work, or describe one or more intake items in his own words.
+
+The script prints each hand-in ID and updates `cursor` after that submission succeeds. A repeat pull with no new notes writes nothing. If the command fails during a handoff, check the last reported ID and the inbox before retrying. An interruption after acceptance but before the local cursor update can repeat a hand-in.
+
+### Storage and API
+
+`GET /api/dev-notes?after=<cursor>` returns up to 100 `notes` in ascending ID order and a `nextCursor`. The editor uploads a JPEG of at most 1 MiB to `POST /api/dev-notes/screenshots` and saves the note through `POST /api/dev-notes`. The pull resolves an optional `attachmentId` at `GET /api/dev-notes/screenshots/<attachmentId>`. If the image is missing after a restore, the hand-in still includes the text and context.
+
+SQLite backups include the separate `dev_notes` table. They omit the adjacent `<journal>.dev-notes/` directory, for example `live.sqlite.dev-notes/`. Copy that folder separately if you need the images. Learner screenshots stay in `<journal>.attachments/`.
+
 ## Open the live journal over Tailscale
 
 On the Mac mini, configure private HTTPS forwarding once and bookmark the URL

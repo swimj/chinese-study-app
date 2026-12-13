@@ -20,6 +20,11 @@
 #dev-note-bubble .icon { width: 1.1rem; height: 1.1rem; margin: 0; }
 #dev-note-bubble:focus-visible { outline-offset: -3px; }
 #dev-note-bubble:hover { background: #ffed88; }
+#dev-note-bubble:has(+ #dev-note[open]) { opacity: 0; }
+@media (max-width: 960px) {
+  #dev-note-bubble { writing-mode: vertical-rl; padding: .6rem .2rem; }
+  #dev-note-bubble .icon { display: none; }
+}
 @media (max-width: 760px) {
   #dev-note-bubble { display: none; }
 }

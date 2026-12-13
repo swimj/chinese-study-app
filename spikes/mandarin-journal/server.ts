@@ -102,7 +102,9 @@ for (const [folder, extensions] of [
   }
 }
 
+const imageRoutes = [{ url: '/api/attachments', directory: storage + '.attachments' }];
 if (notes) {
+  imageRoutes.push({ url: '/api/dev-notes/screenshots', directory: storage + '.dev-notes' });
   files.set('/dev-notes.js', ['dev-notes.js', 'text/javascript']);
   files.set('/dev-notes.css', ['dev-notes.css', 'text/css']);
   packageAssets.set('/html2canvas.js', [fileURLToPath(import.meta.resolve('html2canvas-pro')), 'text/javascript']);
@@ -222,17 +224,15 @@ const server = createServer(async (req, res) => {
         return;
       }
     }
-    const imageRoute = notes && route.startsWith('/api/dev-notes/screenshots')
-      ? { url: '/api/dev-notes/screenshots', directory: storage + '.dev-notes' }
-      : { url: '/api/attachments', directory: storage + '.attachments' };
-    if (req.method === 'POST' && req.url === imageRoute.url) {
+    const imageRoute = imageRoutes.find(({ url }) => route === url || route.startsWith(url + '/'));
+    if (imageRoute && req.method === 'POST' && req.url === imageRoute.url) {
       if (req.headers['content-type']?.split(';')[0] !== 'image/jpeg')
         throw new RequestError(415, 'Expected a JPEG screenshot.');
       const bytes = await readBody(req, maxAttachmentBytes, 'Screenshot exceeds 1 MiB.');
       await json(200, { attachmentId: saveJpeg(imageRoute.directory, bytes) });
       return;
     }
-    if (req.method === 'GET' && route.startsWith(imageRoute.url + '/')) {
+    if (imageRoute && req.method === 'GET' && route.startsWith(imageRoute.url + '/')) {
       const bytes = readJpeg(imageRoute.directory, route.slice(imageRoute.url.length + 1));
       res.writeHead(200, {
         'Content-Type': 'image/jpeg',

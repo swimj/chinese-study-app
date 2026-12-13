@@ -119,12 +119,17 @@ test.describe('developer mode', () => {
       }
       await page.screenshot({ path: info.outputPath('dev-notes-' + width + '.png') });
     }
-    await page.route('**/api/dev-notes/screenshots', route => route.abort());
+    let uploadAttempted = false;
+    await page.route('**/api/dev-notes/screenshots', route => {
+      uploadAttempted = true;
+      return route.abort();
+    });
     await bubble(page).click();
     await note(page).fill('A long note '.repeat(220));
     await page.screenshot({ path: info.outputPath('enlarged.png') });
     await note(page).press('Enter');
     await expect(note(page)).toBeHidden();
+    expect(uploadAttempted).toBe(true);
     const { notes } = await (await request.get(fixtureURL + '/api/dev-notes')).json();
     expect(notes[0]).not.toHaveProperty('attachmentId');
   });
