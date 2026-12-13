@@ -51,7 +51,7 @@ function addFile(args: string[], path: string) {
 }
 
 function handoff(note: DevNote, dir: string, screenshot?: string) {
-  const line = note.text.replace(/[\s\p{Cc}]+/gu, ' ').trim();
+  const line = note.text.replace(/[\s\p{Cc}\p{Cf}]+/gu, ' ').trim();
   const summary = Array.from(`Dev note #${note.id} · ${line}`).slice(0, 280).join('');
   const args = [...command, '--source', 'dev-notes', '--summary', summary, '--body-file', '-'];
   if (screenshot) addFile(args, screenshot);

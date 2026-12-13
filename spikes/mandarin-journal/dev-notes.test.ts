@@ -121,7 +121,11 @@ test('pull hands in each observation once, referencing or attaching only screens
   const dir = join(root, 'export');
   const inbox = join(root, 'inbox');
   const state = join(root, 'mandarin-journal/dev-notes');
-  const cursor = () => readFileSync(join(state, readdirSync(state)[0]), 'utf8').trim();
+  function cursor() {
+    const file = readdirSync(state).find(name => name.endsWith('.cursor'));
+    assert.ok(file);
+    return readFileSync(join(state, file), 'utf8').trim();
+  }
   writeFileSync(join(root, 'sm'), `#!${process.execPath}
 const fs = require('node:fs');
 if (process.argv.at(-1) === '--help') {
@@ -129,6 +133,7 @@ if (process.argv.at(-1) === '--help') {
   process.exit(0);
 }
 if (process.env.SM_HOME || process.argv.at(-1) === process.env.FAIL_REF) process.exit(1);
+if (/\\p{Cf}/u.test(process.argv[process.argv.indexOf('--summary') + 1])) process.exit(1);
 const body = fs.readFileSync(0, 'utf8');
 fs.appendFileSync(process.env.INBOX, JSON.stringify({ args: process.argv.slice(2), body }) + '\\n');
 console.log('hand-in-' + process.argv.at(-1));
@@ -205,4 +210,14 @@ console.log('hand-in-' + process.argv.at(-1));
   assert.deepEqual(readFileSync(path), jpeg);
   pull({ attach: true });
   assert.equal(submissions().length, 5);
+
+  const formatted = 'Family 👨‍👩‍👧\u200blooks\u200e wrong';
+  assert.equal((await post({ ...note, text: formatted })).status, 201);
+  assert.equal((await post({ ...note, text: 'Next observation' })).status, 201);
+  pull();
+  const [family, following] = submissions().slice(5);
+  assert.equal(family.args[6], 'Dev note #6 · Family 👨 👩 👧 looks wrong');
+  assert.equal(JSON.parse(family.body.split('\n\n')[1]).text, formatted);
+  assert.equal(following.args.at(-1), 'dev-note:7');
+  assert.equal(cursor(), '7');
 });
