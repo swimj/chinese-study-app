@@ -108,6 +108,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   annotate: 'Annotate reading', annotationPost: 'Post margin note',
   mediaReaction: 'Respond to picture', settings: 'Change settings', addWord: 'Add word',
   timeZone: 'Set learning time zone', flagExercise: 'Flag practice exercise',
+  lessOfThisTopic: 'Less of this topic',
   clarifyWord: 'Clarify word', retryWord: 'Retry word preparation',
   boardGroup: 'Organize board item', deletePiece: 'Delete scrapbook piece',
 };

@@ -40,5 +40,14 @@ if (process.argv[2] === 'daily-target') {
   } finally {
     journal.close();
   }
+} else if (process.argv[2] === 'open-writing') {
+  const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
+  try {
+    await journal.act({ type: 'tutor', id: 'queue-writing', message: 'Queue practice for this passage.',
+      surface: 'read', referenceId: 'riverside-kiosk/opening', source: '' });
+    await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
+  } finally {
+    journal.close();
+  }
 } else await buildFixture(process.env.JOURNAL_DB);
 await import('../server.ts');

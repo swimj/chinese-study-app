@@ -9,8 +9,16 @@ const schema = z.object({
     .nullable(),
 });
 
+export const materialPrompt = 'practiceGen-v2';
+export const materialSchema = schema.extend({ everydayQuestion: z.boolean() });
+export const materialInstructions = `For Daily mix, use openWriting to choose what would give this learner something fresh to say. When the material calls for typed recall, follow that intention. For open writing, compare the conversation the proposed task would invite with recentPrompts and the topics the learner asked to see less often. Different passages or speakers can still lead to the same conversation. Give older preferences progressively less weight. A fresh angle on the material is welcome.
+
+When openWriting.reading is true and you choose a material-based open exercise, put one accessible Mandarin sentence from the passage verbatim in exercise.prompt. The learner sees only that field. Choose a line whose meaning stands on its own, quote it, then give one concrete reason to write. For a passage containing 惟有到了夜深人静的时候，我才能安心读书。, the whole prompt could be: “惟有到了夜深人静的时候，我才能安心读书。” Tell a friend the same thing in words you'd actually say. Another option is to invite the learner to use a line's pattern for a situation in their own life. Leave the surrounding argument on the page.
+
+When the available material has already been used, or another task from it would revisit a recent or downplayed topic, you may ask a simple everyday question about a different part of the learner's life. With no material, choose this option if you can offer a fresh question. Imagine answering it yourself: a real habit, small choice or familiar detail should come to mind immediately. “你平时怎么记下要买的东西？” works whether someone keeps a list or remembers as they shop. Choose a fresh subject and a natural Mandarin question the learner can answer in their own way. Set everydayQuestion to true only for this fallback and use the open question format. Set it to false for a material-based exercise or an empty turn.`;
+
 // One personalized exercise for a practice session, or none.
-export const practiceGen: Situation<typeof schema, { reply: string; action: TutorAction | null }> = {
+export const practiceGen: Situation<typeof schema, { reply: string; action: TutorAction | null; everydayQuestion?: true }> = {
   instructions: `On practice, select one teachable intention anchored to the source or learner evidence. If nothing warrants a follow-up, keep action null and reply empty. Honor the requested mode and the concrete target in the supplied source, including a saved word, a past mistake, a selected takeaway or the learner’s own phrasing. previousPrompts are exercises already served: vary both the scene and the expressive task, keeping the actual learning intention. Never repeat one. Merely changing a name or swapping a noun does not make a new task. Consult recall if history would inform that choice. allowedForms lists the exercise forms this card may take, chosen by the journal from what the card is for; use one of them, and when several are allowed pick the one this intention calls for. When requestedOpenFormat is supplied for a comparison, make one open card in that format. ${exerciseDesign} When choiceContrast is supplied, a choice tests the named target against one or more of the listed confusedForms. Use the target as the answer and those forms as the only distractors. If they cannot make a clear choice in this cue, use typed recall. For practice supply a complete exercise. Honor the limited output contract: no schedule changes, fabricated identities, or promise of ongoing work.`,
   schema,
   buildInput: (input) => ({
@@ -26,10 +34,11 @@ export const practiceGen: Situation<typeof schema, { reply: string; action: Tuto
     allowedForms: input.exerciseForms,
     choiceContrast: input.choiceContrast,
     requestedOpenFormat: input.requestedOpenFormat,
+    openWriting: input.openWriting,
     message: input.message,
   }),
   validate(result, input) {
-    rejectOtherEffects(result, ['action']);
+    rejectOtherEffects(result, ['action', 'everydayQuestion']);
     if (result.action && result.action.kind !== 'practice') throw new Error('Tutor returned no practice');
     const action = checkAction(result.action);
     const kind = action?.exercise?.kind;
@@ -37,6 +46,10 @@ export const practiceGen: Situation<typeof schema, { reply: string; action: Tuto
       throw new Error('This card cannot take the ' + kind + ' form');
     const contrast = input.choiceContrast;
     const exercise = action?.exercise;
+    if (result.everydayQuestion && (!input.openWriting || exercise?.kind !== 'open' || exercise.format !== 'question'))
+      throw new Error('An everyday question needs a Daily mix open question');
+    if (input.openWriting?.material === 'none' && action && !result.everydayQuestion)
+      throw new Error('A card without journal material must be an everyday question');
     if (contrast && exercise?.kind === 'choice') {
       const others = choiceForms(contrast.target, exercise.answer, exercise.choices);
       if (writtenForm(exercise.answer) !== writtenForm(contrast.target) || others.length !== exercise.choices.length - 1 ||
@@ -45,6 +58,22 @@ export const practiceGen: Situation<typeof schema, { reply: string; action: Tuto
     }
     if (action && input.requestedOpenFormat && (exercise?.kind !== 'open' || exercise.format !== input.requestedOpenFormat))
       throw new Error('Expected an open card in the ' + input.requestedOpenFormat + ' format');
-    return { reply: result.reply ?? '', action };
+    return { reply: result.reply ?? '', action, ...(result.everydayQuestion && { everydayQuestion: true }) };
+  },
+};
+
+export const topicPreferencePrompt = 'topicPreference-v1';
+const topicSchema = z.object({ topicDescription: z.string() });
+export const topicPreference: Situation<typeof topicSchema, string> = {
+  standalone: true,
+  tools: [],
+  schema: topicSchema,
+  instructions: `The learner chose “Less of this topic” after answering an open-writing card in their Mandarin Journal. Read the selected prompt and the recent open prompts that led up to it. Name what the selected prompt asked them to talk about. If several prompts invited the same conversation, capture that shared subject in a short, concrete English phrase. For example, questions about how different members of a performance troupe remember their youth might become “troupe members looking back on their youth together”. Keep a distinct latest topic specific to its card. Describe the subject matter only. The preference will guide later prompts, so leave out judgments about the learner, the writing format, and instructions to ban a book or passage. Return one description of at most 160 characters.`,
+  buildInput: input => ({ selectedPrompt: input.source, recentOpenPrompts: input.previousPrompts }),
+  validate(result) {
+    rejectOtherEffects(result, ['topicDescription']);
+    const description = result.topicDescription?.trim();
+    if (!description || description.length > 160) throw new Error('Expected a short topic description');
+    return description;
   },
 };

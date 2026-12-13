@@ -239,6 +239,17 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   };
   replies = [structured({ reply: '', action: silentCard })];
   assert.deepEqual(validateTurn('practiceGen', await tutorTurn(practice), practice).action, silentCard);
+  const openWriting = { material: 'revisited', reading: false, recentPrompts: ['你常去哪里散步？'],
+    preferences: [{ description: 'Walking routes around the neighborhood', daysAgo: 3 }] };
+  const material = { ...practice, openWriting };
+  replies = [structured({ reply: '', action: silentCard, everydayQuestion: true })];
+  assert.equal(validateTurn('practiceGen', await tutorTurn(material), material).everydayQuestion, true);
+  assert.deepEqual(required(requests.at(-1)), ['action', 'everydayQuestion', 'reply']);
+  assert.deepEqual(userPayload(requests.at(-1)).openWriting, openWriting);
+  const nudge = { ...input, trigger: 'topicPreference', source: '你常去哪里散步？', previousPrompts: openWriting.recentPrompts };
+  replies = [structured({ topicDescription: 'Taking walks' })];
+  assert.equal(validateTurn('topicPreference', await tutorTurn(nudge), nudge), 'Taking walks');
+  assert.deepEqual(userPayload(requests.at(-1)), { selectedPrompt: nudge.source, recentOpenPrompts: nudge.previousPrompts });
   const wordIntake = { text: '蜘', context: '蜘蛛', history: [], localWords: [] };
   const wordDecision = { kind: 'clarify', question: 'Study the whole word 蜘蛛?', suggestions: ['蜘蛛'] };
   replies = [structured({ wordDecision })];

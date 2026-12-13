@@ -10,6 +10,7 @@ import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import { FEEDBACK_PROMPT, gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
+import { materialInstructions, materialPrompt, materialSchema, topicPreferencePrompt } from './situations/practice.ts';
 import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
@@ -21,7 +22,7 @@ import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
 import { instructionsFor, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes supplied only to a screenshot capture or its tutor answer. */
   image?: Buffer;
   externalMoment?: ExternalMoment;
@@ -52,6 +53,12 @@ export interface TurnContext {
     active: { title: string; prompt: string }[];
   };
   previousPrompts?: string[];
+  openWriting?: {
+    material: 'fresh' | 'revisited' | 'none';
+    reading: boolean;
+    recentPrompts: string[];
+    preferences: { description: string; daysAgo: number }[];
+  };
   /** The current practice session can reserve a follow-up from this feedback. */
   callbackAvailable?: boolean;
   /** The target of a missed typed recall whose retry the tutor can reconsider. */
@@ -68,6 +75,8 @@ export interface TurnContext {
 // The loose shape any tutor backend may return. Each situation's validator
 // accepts only its own fields before the journal applies anything.
 export type TutorResult = {
+  topicDescription?: string;
+  everydayQuestion?: boolean;
   capture?: CaptureDecision;
   externalTriage?: ExternalTriage;
   reply?: string;
@@ -133,10 +142,12 @@ export const TEACH_MODEL = process.env.JOURNAL_TEACH_MODEL || 'gpt-6-luna';
 const isTeaching = (name: SituationName) => name === 'teach' || name === 'correctionLesson';
 const modelFor = (name: SituationName) =>
   isTeaching(name) ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
-type AgentKey = SituationName | 'gradedFeedback' | 'screenshotCapture' | 'screenshotAsk';
+type AgentKey = SituationName | 'materialPractice' | 'gradedFeedback' | 'screenshotCapture' | 'screenshotAsk';
 const agents = new Map<AgentKey, Agent<TurnContext, z.ZodObject>>();
 interface AgentVariant { key: AgentKey; outputType: z.ZodObject; extraInstructions?: string }
 function variantFor(name: SituationName, input: TurnContext): AgentVariant {
+  if (name === 'practiceGen' && input.openWriting)
+    return { key: 'materialPractice', outputType: materialSchema, extraInstructions: materialInstructions };
   if (input.image) {
     if (name === 'capture')
       return { key: 'screenshotCapture', outputType: screenshotCaptureSchema, extraInstructions: screenshotCaptureInstructions };
@@ -172,7 +183,9 @@ export async function runSituation(name: SituationName, input: TurnContext, onRe
     { type: 'input_text', text },
     { type: 'input_image', image: 'data:image/jpeg;base64,' + input.image.toString('base64'), detail: 'high' },
   ])] : text;
-  return agentRun(name === 'feedback' ? FEEDBACK_PROMPT : name, modelFor(name).model, async () => {
+  const prompt = variant.key === 'materialPractice' ? materialPrompt
+    : name === 'topicPreference' ? topicPreferencePrompt : name === 'feedback' ? FEEDBACK_PROMPT : name;
+  return agentRun(prompt, modelFor(name).model, async () => {
     const agent = agentFor(name, variant);
     const options = {
       context: input,

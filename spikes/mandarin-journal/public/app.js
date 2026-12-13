@@ -812,6 +812,19 @@ function attemptContent(attempt, card, result, next) {
   // A bad exercise counts neither for nor against the learner.
   if (attempt.flagged) actions.append(withIcon(node('p', 'Flagged · won’t count', 'small flagged'), 'flag'));
   else actions.append(withIcon(labelled(practiceButton(next && 'F', 'Flag', () => submit({ type: 'flagExercise', attemptId: attempt.id }), 'text-button quiet'), 'Flag as a bad exercise'), 'flag'));
+  if (card.kind === 'open' && !revealed && !attempt.pendingFeedback && attempt.answer) {
+    if (attempt.topicPreference) {
+      const saved = node('span', 'Topic preference saved', 'small quiet topic-preference-saved');
+      if (next) {
+        saved.id = 'topic-preference-saved';
+        next.setAttribute('aria-describedby', [next.getAttribute('aria-describedby'), saved.id].filter(Boolean).join(' '));
+      }
+      actions.append(saved);
+    } else {
+      actions.append(button('Less of this topic', () => submit({ type: 'lessOfThisTopic', attemptId: attempt.id }),
+        'text-button quiet', true));
+    }
+  }
   if (next) actions.append(next);
   box.append(actions);
   return box;
@@ -1624,6 +1637,7 @@ function hasCommittedTurn(action) {
   if (action.type === 'withdrawAdmission' && state.practice.undoRemoval?.withdrawalId === action.id) return true;
   if (action.type === 'answer' && state.practice.pendingRecall?.id === action.id) return true;
   if (action.type === 'answer' || action.type === 'reveal') return state.attempts.some(a => a.id === action.id);
+  if (action.type === 'lessOfThisTopic') return state.attempts.some(a => a.id === action.attemptId && a.topicPreference);
   return false;
 }
 function showPendingError(message) {
@@ -1710,6 +1724,9 @@ async function runAction(action) {
       if (action.type === 'undoAdmissionWithdrawal')
         queueMicrotask(() => focusTarget(get('practice-body').querySelector('.prompt, .teaching-next, h2, p')));
     }
+    if (action.type === 'lessOfThisTopic' && location.hash === startingHash && route().kind === 'attempt' &&
+        document.activeElement === document.body)
+      focusTarget(get('attempt-detail').querySelector('.topic-preference-saved'));
     if (follow) followConversation(action.type);
     if (currentImport()) reader.imported(documentId);
     if (action.type === 'readingPosition' && action.setBookmark && page === 'read' &&
