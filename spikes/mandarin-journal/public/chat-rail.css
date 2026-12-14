@@ -9,6 +9,8 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
 #chat-rail {
   position: fixed;
   z-index: 12;
+  /* Restored windows extend above the bar without changing its box. */
+  height: var(--rail-foot);
   inset: auto 0 var(--covered-bottom, 0px);
   display: flex;
   align-items: flex-end;

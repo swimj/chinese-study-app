@@ -242,7 +242,8 @@ const scrapbook = createScrapbook({
   },
 });
 get('jump-to-tools').onclick = () => {
-  (document.querySelector('#room-actions button:not(:disabled)') || get('new-quick-chat')).focus({ preventScroll: true });
+  const tool = document.querySelector('#room-actions button:not(:disabled)');
+  (tool?.checkVisibility({ visibilityProperty: true }) ? tool : get('new-quick-chat')).focus({ preventScroll: true });
 };
 const tutorToggle = get('tutor-toggle');
 const tutorPreviews = createTutorPreviews({ get, ui, persist, openExchange });

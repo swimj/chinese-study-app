@@ -54,7 +54,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     get('tutor-back').ariaLabel = phone.matches ? 'Back' : 'Minimize tutor';
   }
   function showWindows() {
-    get('new-quick-label').textContent = orphanedDraft() ? 'Resume draft' : 'New chat';
+    get('new-quick-label').textContent = state && orphanedDraft() ? 'Resume draft' : 'New chat';
     const open = openIds();
     const ranked = new Set([...open].reverse());
     if (recent.has(focusedId) || awaitingCreation(focusedId)) ranked.add(focusedId);

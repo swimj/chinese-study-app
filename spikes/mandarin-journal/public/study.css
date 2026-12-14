@@ -78,6 +78,12 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
 .library-place, #library-empty { color: var(--quiet); }
 #library-empty { margin: 1.75rem 0; font: 1.2rem/1.5 var(--serif); }
 
+/* Only draw the card and the end of the conversation once their contents
+   determine where they belong. The room heading and topic tools stay put. */
+#practice-body:empty,
+.conversation-sheet:has(#thread-picker:empty) #chat-form { visibility: hidden; }
+html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: transparent; }
+
 .practice-topline {
   display: flex;
   align-items: center;

@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="/chat-rail.css" />
     <script type="module" src="/app.js"></script>
   </head>
-  <body>
+  <body data-view="home">
     <div class="journal">
       <header class="masthead">
         <a class="brand" href="#home" aria-label="Mandarin journal home"
@@ -33,20 +33,20 @@
       <div id="layout" class="layout">
         <button id="jump-to-tools" type="button" accesskey="j">Jump to room tools</button>
         <main id="content">
-          <section data-page="home" class="home" aria-labelledby="wall-title">
+          <section data-page="home" hidden class="home" aria-labelledby="wall-title">
             <header class="home-header">
               <h1 id="wall-title">Mandarin <i>journal</i></h1>
             </header>
             <div class="home-grid">
               <a class="home-room home-room--practice home-room-link" id="wall-practice" href="#practice">
                 <span class="home-room-name">Practice</span>
-                <strong class="offer">Open practice</strong>
+                <strong class="offer"></strong>
                 <span class="offer-detail"></span>
               </a>
               <article class="home-room home-room--read">
                 <a id="wall-read" class="home-room-link" href="#read">
                   <span class="home-room-name">Read</span>
-                  <strong class="offer">Open the reader</strong>
+                  <strong class="offer"></strong>
                   <span class="offer-detail" lang="zh"></span>
                   <span class="home-reading-progress" role="progressbar" aria-label="Reading progress" hidden>
                     <span class="home-reading-fill"><span class="home-reading-recent" hidden></span></span>
@@ -57,10 +57,10 @@
               <article class="home-room home-room--talk">
                 <a id="wall-talk" class="home-room-link" href="#chat">
                   <span class="home-room-name">Talk</span>
-                  <strong class="offer">Open Talk</strong>
+                  <strong class="offer"></strong>
                 </a>
                 <p id="wall-talk-line" class="home-conversation-preview" hidden></p>
-                <button id="wall-just-talk" class="home-room-action" type="button" data-mutation>…or just talk</button>
+                <button id="wall-just-talk" hidden class="home-room-action" type="button" data-mutation>…or just talk</button>
               </article>
               <article class="home-room home-room--scrapbook">
                 <a class="home-room-link" href="#scrapbook">
@@ -232,6 +232,16 @@
             </details>
           </section>
         </main>
+        <script>
+          // Select the shell before the module graph arrives. Keep every other room out of the first paint.
+          {
+            const name = location.hash.slice(1).split('/')[0];
+            const rooms = Array.from(document.querySelectorAll('[data-page]'));
+            const room = rooms.find(section => section.dataset.page === name) || rooms[0];
+            document.body.dataset.view = room.dataset.page;
+            room.hidden = false;
+          }
+        </script>
         <aside id="tutor" aria-label="Tutor">
           <header class="chat-window-head">
             <h2><span class="tutor-seal" lang="zh" aria-hidden="true">师</span> Tutor</h2>
