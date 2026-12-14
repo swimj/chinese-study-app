@@ -16,7 +16,7 @@ import { pinyinDisclosure } from './pinyin-disclosure.js';
 
 const get = (id) => document.getElementById(id);
 const labels = { home: 'Journal', library: 'Library', scrapbook: 'Scrapbook', read: 'Reading', chat: 'Conversation', practice: 'Practice', saved: 'List' };
-const uiKey = 'mandarin-journal.ui.v1';
+const uiKey = document.body.dataset.uiKey;
 function readUi() {
   try {
     return JSON.parse(sessionStorage.getItem(uiKey) || '{}') || {};
@@ -242,7 +242,8 @@ const scrapbook = createScrapbook({
   },
 });
 get('jump-to-tools').onclick = () => {
-  (document.querySelector('#room-actions button:not(:disabled)') || get('new-quick-chat')).focus({ preventScroll: true });
+  const tool = document.querySelector('#room-actions button:not(:disabled)');
+  (tool?.checkVisibility({ visibilityProperty: true }) ? tool : get('new-quick-chat')).focus({ preventScroll: true });
 };
 const tutorToggle = get('tutor-toggle');
 const tutorPreviews = createTutorPreviews({ get, ui, persist, openExchange });
@@ -2036,6 +2037,7 @@ get('tutor-form').onsubmit = (e) => {
   const sourceLabel = context.label || (page === 'chat' ? thread().title : reading?.title);
   submit({ type: 'tutor', message, source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel });
 };
+document.querySelector('.capture').style.visibility = '';
 navigate(true);
 load();
 

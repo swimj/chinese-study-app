@@ -13,6 +13,7 @@ test('the default journal has no shortcut, bubble or renderer', async ({ page, f
   });
   await page.goto(fixtureURL + '/#chat');
   const composer = page.locator('#chat-draft');
+  await expect(composer).toBeVisible();
   await composer.focus();
   await page.keyboard.press(shortcut);
   await expect(composer).toBeFocused();

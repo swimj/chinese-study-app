@@ -80,6 +80,10 @@ rooms and the chat bar. Its frame stays fixed as the learner chooses a path,
 adds context, gets a receipt or goes back. Longer flows scroll inside the
 frame. On narrower or shorter screens, the page scrolls instead.
 
+The first draw reserves the final layout, even on a slow connection.
+Offers, previews, progress and chat tabs fill their places as they arrive.
+A control that depends on the journal stays out of sight until it belongs there.
+
 The small 加油 mark is Home’s one decoration. A white page, serif text,
 blue links, thin form borders and solid primary buttons give the rooms a
 shared appearance.

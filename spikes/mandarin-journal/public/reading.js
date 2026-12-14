@@ -103,11 +103,12 @@ export function createReading({
   let extractingPdf = false;
 
   const back = node('a', undefined, 'reader-home');
-  const backLabel = node('span', 'Home');
+  const fromLibrary = /^#read\/library(\/|$)/.test(location.hash);
+  const backLabel = node('span', fromLibrary ? 'Library' : 'Home');
   const arrow = node('span', '←');
   arrow.setAttribute('aria-hidden', 'true');
   back.append(arrow, backLabel);
-  back.href = '#home';
+  back.href = fromLibrary ? '#library' : '#home';
   const title = node('h1');
   title.lang = 'zh';
   title.tabIndex = -1;
@@ -306,7 +307,13 @@ export function createReading({
   roomActions.id = 'room-actions';
   roomActions.setAttribute('role', 'group');
   roomActions.ariaLabel = 'Reading tools';
-  function setRoomActions(...actions) { roomActions.replaceChildren(...actions); }
+  // Let the real controls wrap at the available width before the passage arrives.
+  roomActions.append(bookmarkButton, resume, chat, bookmarkStatus);
+  function showReadingTools(ready) {
+    roomActions.style.visibility = ready ? '' : 'hidden';
+    progress.hidden = !ready;
+  }
+  showReadingTools(false);
   returnControl.append(back, roomActions, progress);
   host.replaceChildren(returnControl, scroller);
   function updateProgress() {
@@ -392,10 +399,10 @@ export function createReading({
     backLabel.textContent = fromLibrary ? 'Library' : 'Home';
     back.href = fromLibrary ? '#library' : '#home';
     const source = lookup(state, reference);
-    scroller.hidden = progress.hidden = !source;
+    scroller.hidden = !source;
     bookmarkStatus.textContent = '';
     if (!source) {
-      setRoomActions();
+      showReadingTools(false);
       documentView = undefined;
       passage.replaceChildren();
       flushPosition();
@@ -404,7 +411,7 @@ export function createReading({
     if (documentView?.id !== source.document.id) {
       documentView = undefined;
       rows.clear();
-      setRoomActions();
+      showReadingTools(false);
       title.textContent = source.document.title;
       renderReadingFolio(folio, source.document);
       importWarning.hidden = pasteHistorical.hidden = true;
@@ -425,11 +432,11 @@ export function createReading({
       }
     }
     if (source.paragraphId !== undefined && !rows.has(source.paragraphId)) {
-      setRoomActions();
-      scroller.hidden = progress.hidden = true;
+      showReadingTools(false);
+      scroller.hidden = true;
       return false;
     }
-    setRoomActions(bookmarkButton, resume, chat, bookmarkStatus);
+    showReadingTools(true);
     update();
     refreshAnnotations();
     const bookmark = bookmarkFor(documentView);
@@ -629,7 +636,7 @@ export function createReading({
     enter,
     leave() {
       documentRequest?.abort();
-      setRoomActions();
+      showReadingTools(false);
       active = false;
       scrollIntent = 0;
       window.clearTimeout(positionTimer);

@@ -76,13 +76,25 @@ article.home-room > .home-room-link::after {
   color: var(--quiet);
   font: 1rem/1.45 var(--serif);
 }
-.home-room--read .offer-detail, .home-room .home-conversation-preview {
+/* Reserve the same lines before state, after state and after the separate reading preview. */
+.home-room :is(.offer, .offer-detail, .home-conversation-preview), #wall-piece {
   display: -webkit-box;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
 }
-.home-room .offer-detail:empty { display: none; }
+#wall-read .offer, #wall-talk .offer, .home-room--read .offer-detail,
+.home-conversation-preview { height: 2lh; }
+#wall-practice :is(.offer, .offer-detail) { min-height: 1lh; }
+@container home (max-width: 21rem) {
+  /* In one column there is no neighbouring Read tile to absorb a wrapped ticket. */
+  #wall-practice :is(.offer, .offer-detail) { min-height: 2lh; }
+}
+/* Hidden offers still occupy their slots, without exposing a control or progress value. */
+.home-room :is(.home-reading-progress, #wall-talk-line, #wall-just-talk, #wall-piece)[hidden] {
+  display: block !important;
+  visibility: hidden;
+}
 .home-reading-progress {
   display: block;
   width: 5rem;
@@ -117,7 +129,8 @@ article.home-room > .home-room-link::after {
   text-decoration: underline;
   font: 1rem/1.4 var(--serif);
 }
-#wall-piece { overflow: hidden; }
+#wall-piece { height: calc(2lh + .24rem); }
+#wall-just-talk { display: block; }
 
 .home .capture {
   grid-column: 1 / -1;
@@ -162,7 +175,9 @@ article.home-room > .home-room-link::after {
   text-decoration: none;
 }
 #stash-choices button { justify-content: start; }
-#stash-choices .icon { width: 1.6rem; height: 1.6rem; margin: 0; }
+/* Module initialization prepends the SVGs. Reserve their flex items in the HTML shell. */
+#stash-choices button:not(:has(.icon))::before { content: ''; }
+#stash-choices .icon, #stash-choices button::before { width: 1.6rem; height: 1.6rem; margin: 0; }
 @media (min-width: 1024px) and (min-height: 768px) {
   /* The live region follows Home in the DOM. Its static position is below the viewport. */
   body[data-view="home"] #pending { top: 0; }
@@ -174,13 +189,6 @@ article.home-room > .home-room-link::after {
   }
   .home-grid {
     grid-template-rows: max-content max-content minmax(0, 1fr);
-  }
-  /* Reserve room for capture even when a reading or conversation has a long title. */
-  .home-room .offer, #wall-piece {
-    display: -webkit-box;
-    -webkit-box-orient: vertical;
-    -webkit-line-clamp: 2;
-    overflow: hidden;
   }
   .home .capture {
     display: flex;
@@ -211,6 +219,8 @@ article.home-room > .home-room-link::after {
 @media (min-width: 1024px) and (min-height: 768px) and (max-height: 820px) {
   .home-room { padding-top: .5rem; }
   .home-room-name { margin-bottom: .15rem; }
+  .home-room .offer { line-height: 1.2; }
+  .home-room :is(.offer-detail, .home-conversation-preview) { line-height: 1.25; }
   #stash-actions button { padding-block: .4rem; }
 }
 #stash-navigation {
@@ -251,6 +261,16 @@ article.home-room > .home-room-link::after {
   }
 }
 @media (width < 1024px), (height < 768px) {
+  /* Keep full titles available in the scrolling layout, including long quotations. */
+  #wall-read .offer, #wall-talk .offer, #wall-piece {
+    -webkit-line-clamp: unset;
+    display: block;
+    overflow: auto;
+  }
+  #wall-read .offer, #wall-talk .offer {
+    position: relative;
+    z-index: 1;
+  }
   @container home (max-width: 40rem) {
     #stash-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }
@@ -258,7 +278,7 @@ article.home-room > .home-room-link::after {
 @container home (max-width: 27rem) {
   #stash-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   #stash-choices button { padding-block: .5rem; }
-  #stash-choices .icon { width: 1.3rem; height: 1.3rem; }
+  #stash-choices .icon, #stash-choices button::before { width: 1.3rem; height: 1.3rem; }
 }
 #word-form textarea {
   display: block;
