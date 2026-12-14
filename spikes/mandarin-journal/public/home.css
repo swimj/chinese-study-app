@@ -164,6 +164,8 @@ article.home-room > .home-room-link::after {
 #stash-choices button { justify-content: start; }
 #stash-choices .icon { width: 1.6rem; height: 1.6rem; margin: 0; }
 @media (min-width: 1024px) and (min-height: 768px) {
+  /* The live region follows Home in the DOM. Its static position is below the viewport. */
+  body[data-view="home"] #pending { top: 0; }
   .home {
     display: grid;
     grid-template-rows: auto minmax(0, 1fr);
@@ -189,7 +191,9 @@ article.home-room > .home-room-link::after {
   .home .capture h2 { align-self: flex-start; }
   /* Keep the heading on the border and leave space for focus outlines inside the scroll area. */
   .capture-body {
+    position: relative;
     overflow: auto;
+    --photo-max-height: min(20rem, 27dvh);
     margin: -.5rem;
     padding: .5rem;
     scroll-padding: .5rem;
@@ -200,6 +204,11 @@ article.home-room > .home-room-link::after {
   .home { padding-top: 1.5rem; }
   .home-stamp { top: 1.85rem; }
   .home-grid { padding-top: 1rem; row-gap: 1.2rem; }
+}
+@media (min-width: 1024px) and (min-height: 768px) and (max-height: 820px) {
+  .home-room { padding-top: .5rem; }
+  .home-room-name { margin-bottom: .15rem; }
+  #stash-actions button { padding-block: .4rem; }
 }
 #stash-navigation {
   display: flex;
