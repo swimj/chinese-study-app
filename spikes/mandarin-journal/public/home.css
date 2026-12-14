@@ -14,11 +14,6 @@
   font: 700 clamp(2.9rem, 8cqw, 5.2rem)/1 var(--serif);
   letter-spacing: -.055em;
 }
-.home-header time {
-  display: block;
-  margin-block: .45rem 0;
-  font: 1.05rem/1.4 var(--serif);
-}
 .home-stamp {
   position: absolute;
   inset: clamp(1.5rem, 5.5vw, 5rem) clamp(1.25rem, 4vw, 3.4rem) auto auto;
@@ -168,7 +163,40 @@ article.home-room > .home-room-link::after {
 }
 #stash-choices button { justify-content: start; }
 #stash-choices .icon { width: 1.6rem; height: 1.6rem; margin: 0; }
-@media (min-width: 761px) and (max-height: 780px) {
+@media (min-width: 1024px) and (min-height: 768px) {
+  .home {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100dvh;
+    padding-bottom: calc(var(--rail-foot) + .75rem);
+  }
+  .home-grid {
+    grid-template-rows: max-content max-content minmax(0, auto);
+    align-content: start;
+  }
+  /* Reserve room for capture even when a reading or conversation has a long title. */
+  .home-room .offer, #wall-piece {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    overflow: hidden;
+  }
+  .home .capture {
+    display: flex;
+    flex-direction: column;
+    min-height: 0;
+  }
+  .home .capture h2 { align-self: flex-start; }
+  /* Keep the heading on the border and leave space for focus outlines inside the scroll area. */
+  .capture-body {
+    overflow: auto;
+    margin: -.5rem;
+    padding: .5rem;
+    scroll-padding: .5rem;
+  }
+}
+@media (min-width: 761px) and (max-height: 780px),
+       (min-width: 1024px) and (max-height: 900px) {
   .home { padding-top: 1.5rem; }
   .home-stamp { top: 1.85rem; }
   .home-grid { padding-top: 1rem; row-gap: 1.2rem; }
@@ -210,8 +238,10 @@ article.home-room > .home-room-link::after {
     to { clip-path: inset(0); }
   }
 }
-@container home (max-width: 40rem) {
-  #stash-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+@media (width < 1024px), (height < 768px) {
+  @container home (max-width: 40rem) {
+    #stash-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  }
 }
 @container home (max-width: 27rem) {
   #stash-choices { grid-template-columns: repeat(2, minmax(0, 1fr)); }

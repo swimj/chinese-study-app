@@ -75,9 +75,11 @@ Rules for the landing page:
 
 **Home and the rooms.** Home pairs each room’s coloured heading with its
 current offer. The four entrances sit in two columns and stack when space is
-tight. The small 加油 mark is Home’s one decoration. A white page, serif text,
-blue links, thin form borders and solid primary buttons give the rooms a
-shared appearance. The reader keeps these controls at the edges of the passage.
+tight. On desktop, the rooms and Stash anything fit above the chat bar on
+one screen. Longer flows scroll inside Stash anything. The small 加油 mark
+is Home’s one decoration. A white page, serif text, blue links, thin form
+borders and solid primary buttons give the rooms a shared appearance.
+The reader keeps these controls at the edges of the passage.
 [Desktop Home](design/grid-home/home-desktop.png) · [Phone Home](design/grid-home/home-phone.png)
 
 Earlier Home sketches include [the wall](design/urban-plan-wall.png),
@@ -411,3 +413,4 @@ These describe the prototype now, not lasting rules.
 | 2026-12-12 | Adopt the plain serif look across the journal and the coloured landmark grid on Home. | Justin, desktop and phone preview review |
 | 2026-12-12 | Put quick Talk conversations and the tutor in the bottom chat bar. Stream tutor replies and recover unfinished tutor actions in the background. | Justin, chat rail discussion |
 | 2026-12-13 | Close quick chats immediately, even during a reply. Keep them closed if saving fails. | Justin, quick chat close request |
+| 2026-12-13 | Drop the Home date and keep desktop Home on one screen, including open Stash anything flows. | Justin, Home layout request |

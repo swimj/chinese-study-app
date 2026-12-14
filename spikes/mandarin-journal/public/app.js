@@ -380,9 +380,6 @@ async function justTalk() {
   const action = empty ? { type: 'selectThread', threadId: empty.id } : { type: 'newThread', title: 'Conversation' };
   if (await submit(action) && location.hash === origin) location.hash = 'chat';
 }
-get('wall-date').textContent = new Intl.DateTimeFormat(undefined, {
-  weekday: 'long', month: 'short', day: 'numeric',
-}).format(new Date());
 
 const rail = createChatRail({
   get, node, ui, persist, setTutor, sendAction, writeDraft: writeChatDraft, acceptState: acceptRailState,

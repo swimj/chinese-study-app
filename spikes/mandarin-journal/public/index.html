@@ -36,7 +36,6 @@
           <section data-page="home" class="home" aria-labelledby="wall-title">
             <header class="home-header">
               <h1 id="wall-title">Mandarin <i>journal</i></h1>
-              <time id="wall-date"></time>
             </header>
             <div class="home-grid">
               <a class="home-room home-room--practice home-room-link" id="wall-practice" href="#practice">
@@ -73,55 +72,57 @@
               <span class="home-stamp" aria-hidden="true" lang="zh">加油</span>
               <section class="capture" aria-labelledby="word-heading">
                 <h2 id="word-heading" tabindex="-1">Stash anything</h2>
-                <div id="stash-receipt" role="status"></div>
-                <p id="word-refresh-error" class="sub" hidden></p>
-                <form id="word-form">
-                  <div id="stash-choices">
-                    <button type="button" id="stash-photo" data-icon="image">Photo or screenshot</button>
-                    <button type="button" id="stash-word" data-icon="bookmark">A word</button>
-                    <button type="button" id="stash-phrase" data-icon="quote">A phrase or line</button>
-                    <button type="button" id="stash-question" data-icon="question">Ask a question</button>
-                    <button type="button" id="stash-anything" data-icon="practice">Actually anything</button>
-                  </div>
-                  <div id="stash-navigation" hidden>
-                    <button type="button" id="stash-back">← Back</button>
-                    <strong id="stash-kind"></strong>
-                    <button type="button" id="stash-free">Actually anything</button>
-                  </div>
-                  <div id="capture-preview" class="capture-preview" hidden>
-                    <div id="photo-focus"><img id="capture-image" alt="Attached screenshot"></div>
-                    <button type="button" id="capture-remove">Remove screenshot</button>
-                  </div>
-                  <textarea id="word-text" aria-label="A word, a link, or a sentence" maxlength="2048"
-                    rows="1" hidden placeholder="A word, a link, a sentence…"></textarea>
-                  <small id="stash-word-hint" hidden>Use Chinese characters, or switch to Actually anything.</small>
-                  <label id="capture-context-label" for="word-context" hidden>Context</label>
-                  <textarea id="word-context" aria-labelledby="word-heading" aria-describedby="word-back"
-                    maxlength="2000" rows="1" placeholder="Optional" hidden></textarea>
-                  <p id="capture-image-status" class="capture-image-status" role="status"></p>
-                  <input type="file" id="capture-file" accept="image/*" hidden>
-                  <div class="capture-actions" hidden>
-                    <button type="button" id="word-back" hidden></button>
-                    <button type="button" id="stash-context" hidden>+ Context</button>
-                    <button type="button" id="capture-attach" data-icon="image" aria-label="Attach screenshot" title="Attach screenshot"></button>
-                    <button type="button" id="stash-keep" data-mutation hidden>Just keep it</button>
-                    <button type="submit" id="word-next" class="capture-action" hidden>Continue <span aria-hidden="true">↵</span></button>
-                    <button type="submit" id="capture-submit" class="capture-action" data-mutation hidden><span id="capture-submit-label">Send</span> <span aria-hidden="true">↵</span></button>
-                  </div>
-                  <div id="stash-guide" hidden>
-                    <div id="stash-actions"></div>
-                    <div id="stash-aside" aria-live="polite" hidden>
-                      <span class="tutor-seal" aria-hidden="true" lang="zh">师</span>
-                      <span class="stash-dash" aria-hidden="true"></span>
-                      <button id="stash-suggestion" type="button" hidden></button>
+                <div class="capture-body">
+                  <div id="stash-receipt" role="status"></div>
+                  <p id="word-refresh-error" class="sub" hidden></p>
+                  <form id="word-form">
+                    <div id="stash-choices">
+                      <button type="button" id="stash-photo" data-icon="image">Photo or screenshot</button>
+                      <button type="button" id="stash-word" data-icon="bookmark">A word</button>
+                      <button type="button" id="stash-phrase" data-icon="quote">A phrase or line</button>
+                      <button type="button" id="stash-question" data-icon="question">Ask a question</button>
+                      <button type="button" id="stash-anything" data-icon="practice">Actually anything</button>
                     </div>
-                    <div id="stash-follow" hidden>
-                      <label for="stash-response" id="stash-prompt"></label>
-                      <textarea id="stash-response" rows="1" maxlength="2000"></textarea>
-                      <button type="submit" id="stash-confirm" class="capture-action" data-mutation>Send</button>
+                    <div id="stash-navigation" hidden>
+                      <button type="button" id="stash-back">← Back</button>
+                      <strong id="stash-kind"></strong>
+                      <button type="button" id="stash-free">Actually anything</button>
                     </div>
-                  </div>
-                </form>
+                    <div id="capture-preview" class="capture-preview" hidden>
+                      <div id="photo-focus"><img id="capture-image" alt="Attached screenshot"></div>
+                      <button type="button" id="capture-remove">Remove screenshot</button>
+                    </div>
+                    <textarea id="word-text" aria-label="A word, a link, or a sentence" maxlength="2048"
+                      rows="1" hidden placeholder="A word, a link, a sentence…"></textarea>
+                    <small id="stash-word-hint" hidden>Use Chinese characters, or switch to Actually anything.</small>
+                    <label id="capture-context-label" for="word-context" hidden>Context</label>
+                    <textarea id="word-context" aria-labelledby="word-heading" aria-describedby="word-back"
+                      maxlength="2000" rows="1" placeholder="Optional" hidden></textarea>
+                    <p id="capture-image-status" class="capture-image-status" role="status"></p>
+                    <input type="file" id="capture-file" accept="image/*" hidden>
+                    <div class="capture-actions" hidden>
+                      <button type="button" id="word-back" hidden></button>
+                      <button type="button" id="stash-context" hidden>+ Context</button>
+                      <button type="button" id="capture-attach" data-icon="image" aria-label="Attach screenshot" title="Attach screenshot"></button>
+                      <button type="button" id="stash-keep" data-mutation hidden>Just keep it</button>
+                      <button type="submit" id="word-next" class="capture-action" hidden>Continue <span aria-hidden="true">↵</span></button>
+                      <button type="submit" id="capture-submit" class="capture-action" data-mutation hidden><span id="capture-submit-label">Send</span> <span aria-hidden="true">↵</span></button>
+                    </div>
+                    <div id="stash-guide" hidden>
+                      <div id="stash-actions"></div>
+                      <div id="stash-aside" aria-live="polite" hidden>
+                        <span class="tutor-seal" aria-hidden="true" lang="zh">师</span>
+                        <span class="stash-dash" aria-hidden="true"></span>
+                        <button id="stash-suggestion" type="button" hidden></button>
+                      </div>
+                      <div id="stash-follow" hidden>
+                        <label for="stash-response" id="stash-prompt"></label>
+                        <textarea id="stash-response" rows="1" maxlength="2000"></textarea>
+                        <button type="submit" id="stash-confirm" class="capture-action" data-mutation>Send</button>
+                      </div>
+                    </div>
+                  </form>
+                </div>
               </section>
             </div>
           </section>
