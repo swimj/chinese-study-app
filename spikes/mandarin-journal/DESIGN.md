@@ -1,7 +1,6 @@
 # The journal's interface
 
-**Status: a living document.** Last rewritten on Nov 25, 2026, from a design
-conversation with Justin. Items are **Settled** (agreed with Justin),
+**Status: a living document.** Items are **Settled** (agreed with Justin),
 **Observed** (what the build does, dated) or **Open**. Small factual fixes go
 straight into the text. Bigger thinking is added, dated, under
 [Feedback awaiting the rewrite](#feedback-awaiting-the-rewrite) and folded in
@@ -15,16 +14,11 @@ rather than restating them.
 
 ## Focus now
 
-**Build the interactive base first: the desktop's urban plan, its landmarks,
-and Talk with projects.** These are the most stable parts of the product, and
-using them will tell us how everything else should behave. The rest of the
-vision waits in [Later](#later) until there is a solid base to attach it to.
-Built too early, it would dangle. The [delivery slices](design/delivery.md) record
-the first wall release and the work that can follow it.
+Home offers Practice, Read, Talk and Scrapbook in a grid, with
+**Stash anything** below. The bottom chat bar opens quick Talk threads
+and keeps **Tutor** at the far right.
 
-## The vision: a town you come back to (settled)
-
-### What opening the app should feel like
+## What opening the app should feel like (settled)
 
 1. **"I want to do a little Chinese, but I don't know what."** The intent is
    vague, close to the urge to doom-scroll. Home offers a few options that
@@ -36,28 +30,23 @@ the first wall release and the work that can follow it.
    it, the way a MySpace page did, even in its chaos. Today's dominant
    platforms rarely allow that.
 
-### The town
+## Home and the rooms (observed Dec 14, 2026)
 
-The model is a town in a Pokémon game. Every town has a mart, a Pokémon
-Center and a gym, so a player always knows how to get around. Each town also
-has its own color and flair. The core places are reliable and still crafted;
-what's inside them changes.
+| Room | What Home offers |
+| --- | --- |
+| **Practice** | Start or resume a session, revisit it or review recent feedback. |
+| **Read** | Resume a reading, open the latest visible import or bring a reading. **Library** opens the full list. |
+| **Talk** | Continue the conversation shown or start talking without naming a topic. |
+| **Scrapbook** | Open the collection. When a piece is available, **Revisit** goes straight to it. |
 
-**V1 has four landmarks and a way in:**
+**Stash anything** offers five choices beneath the rooms. **A word**
+starts word intake and **Ask a question** goes straight to the tutor.
+With **A phrase or line** or **Photo or screenshot**, the learner can
+keep the original or ask for help. They can point to a detail while
+preserving the whole picture. **Actually anything** accepts free input,
+offers optional context for Chinese text and opens import for a standalone
+web link.
 
-| Landmark | Leads to | Today's offer, for example |
-| --- | --- | --- |
-| **Practice** | Daily practice | "2 words waiting for recall" |
-| **Read** | The reader, with a separate door to the Library | The reading underway, or bringing in a new one |
-| **Talk** | The root chat and projects | Pick up a project, or just talk |
-| **Scrapbook** | Everything the learner has kept, as a room | What was added recently |
-
-**Stash anything** opens below the rooms with five equal choices. A photo,
-a word, a line, a question and **Actually anything** each offer an easy way
-to finish. A word and a question have a direct path. For a line or photo,
-keeping the original and getting help are separate choices. A learner can
-point at a detail while preserving the whole picture. Free input preserves
-the optional context step for Chinese text and direct link import.
 The [design spec](design/stash-anything.md) follows one sentence and one
 photo through these decisions.
 [Desktop choices](design/stash/choices.png) · [Phone choices](design/stash/choices-phone.png) ·
@@ -66,19 +55,19 @@ photo through these decisions.
 Rules for the landing page:
 - **Nothing goes on Home that doesn't lead somewhere.** The one exception is
   a single, deliberate decorative touch.
-- **Every landmark carries today's offer, not a generic label.** "Pick up the
-  climbing project" is alive; "Conversation" is not.
+- **Show what the learner can do in each room.** “Resume practice” and
+  the time left to the daily target tell the learner what to expect.
 - **Purpose comes before tidiness.** A crowded page where every item has a
   reason is acceptable for now. Actual use will show how things should sit.
   If crowding becomes a problem, the time dimension can help: rotating what
   is shown rather than showing everything at once.
 
-**Home and the rooms.** Home pairs each room’s coloured heading with its
-current offer. The four entrances sit in two columns and stack when space is
-tight. At 1024 × 768 or larger, Stash anything fills the space between the
-rooms and the chat bar. Its frame stays fixed as the learner chooses a path,
-adds context, gets a receipt or goes back. Longer flows scroll inside the
-frame. On narrower or shorter screens, the page scrolls instead.
+Each room’s coloured heading sits above its offer. The four entrances
+form two columns and stack when space is tight. At 1024 × 768 or larger,
+Stash anything fills the space between the rooms and the chat bar. Its
+frame stays fixed as the learner chooses a path, adds context, gets a
+receipt or goes back. Longer flows scroll inside the frame. On narrower
+or shorter screens, the page scrolls instead.
 
 The first draw reserves the final layout, even on a slow connection.
 Offers, previews, progress and chat tabs fill their places as they arrive.
@@ -86,20 +75,19 @@ A control that depends on the journal stays out of sight until it belongs there.
 
 The small 加油 mark is Home’s one decoration. A white page, serif text,
 blue links, thin form borders and solid primary buttons give the rooms a
-shared appearance.
-The reader keeps these controls at the edges of the passage.
-[Desktop Home](design/grid-home/home-desktop.png) · [Phone Home](design/grid-home/home-phone.png)
+shared appearance. The reader keeps its controls at the edges of the passage.
 
-Earlier Home sketches include [the wall](design/urban-plan-wall.png),
-[the desk](design/urban-plan-desk.png), [the town](design/urban-plan-town.png)
-and [one invitation](design/urban-plan-invitation.png).
+The [earlier desktop](design/grid-home/home-desktop.png) and
+[phone](design/grid-home/home-phone.png) comparisons show the change from
+the wall to the grid. They predate Stash anything and the bottom chat bar.
 
 ### Rooms
 
 The learner steps from Home into a room. Rooms can be shaped very
 differently. Each gives the learner a way back and access to the same tutor.
 
-- **The Library** behind Read has a browse view of the learner’s readings and a reader for one piece. Home keeps one offer and a door to browse. The [reading index](design/library/browse.png) also offers import.
+- **Read** opens one passage at a time. **Library** lets the learner
+  [browse readings](design/library/browse.png) or import one.
 - **Practice** shows one card at a time. A quiet progress mark with an
   accessible name shows how much of the [daily target](MODEL.md#daily-practice)
   the learner has reached. It reflects progress across short visits,
@@ -108,22 +96,25 @@ differently. Each gives the learner a way back and access to the same tutor.
   leave. When the tutor runs out of useful cards, **That’s enough for today**
   offers the Library and a way home. [Before the target](design/practice/before-target-phone.png)
   · [Target met](design/practice/target-met-phone.png) · [End of the day](design/practice/enough-today-phone.png)
-- **The Scrapbook** is what today's Home table becomes: the collection of
-  pieces, behind its own door. Later, as the town matures, highlights from it
-  can surface on the main canvas.
-- **Talk** holds the root chat and projects ([below](#talk-and-projects)).
+- **Scrapbook** groups pieces around readings and conversations. The
+  learner can browse the table, open a piece or switch to **List** from
+  the journal menu.
+- **Talk** holds conversation threads. **Topic** switches threads,
+  **New conversation** starts one with a title and **Reflect with tutor**
+  reviews the exchange. [Projects and scenes](#projects-and-scenes) are
+  ideas for later.
 
-### Talk and projects
+### The chat bar
 
-The bottom chat bar lets the learner start a Talk thread wherever a question
-comes up. Each conversation has a coloured tab and a small window. Open
-windows take priority on the bar, with recent chats filling the available
-places. **+N** counts the folded chats and expands to show their titles and
-close buttons. Opening one brings it onto the bar. Desktop windows can sit
-side by side while Talk keeps its own place. On a phone, one tab opens into
-a full-screen chat and **Back** tucks it away.
+**New chat** starts a Talk thread with the conversation partner without
+changing the thread selected in Talk. Each quick chat has a coloured tab
+and a small window. Open windows take priority on the bar, with recent
+chats filling the available places. **+N** counts the folded chats and
+expands to show their titles and close buttons. Opening one brings it onto
+the bar. Desktop windows can sit side by side. On a phone, one tab opens
+into a full-screen chat and **Back** tucks it away.
 
-In the desktop experiment, dragging the striped upper-left corner enlarges
+On desktop, dragging the striped upper-left corner enlarges
 one chat up to 55% of the viewport width and 70% of its height. Windows
 share the space available beside the tutor. Each remembers its size until
 reload. **↺ Reset size** returns that chat to its standard dimensions.
@@ -138,51 +129,26 @@ history in Talk and its contributions to practice.
 Continuing it in Talk leaves it off the bar. **Open in Talk** takes a chat
 from its window into the room.
 
-The rightmost tab belongs to the tutor. A reply to a Home capture can
-arrive while the learner is already typing again. With Tutor closed, a
-[preview](design/stash/reply.png) shows the tutor's own words for about
-eight seconds. Focus or hover pauses it. Previews wait their turn. On
-[phones](design/stash/reply-phone.png) the preview moves to the top if it
-would cover the form. Deliberately opening a preview finds that exchange.
+The rightmost tab, **师 Tutor**, opens the same tutor conversation in every
+room. A reply to a Home capture can arrive while the learner is already
+typing again. With Tutor closed, a [preview](design/stash/reply.png)
+shows the tutor's own words for about eight seconds. Focus or hover pauses it.
+Previews wait their turn. On [phones](design/stash/reply-phone.png) the
+preview moves to the top if it would cover the form. Opening a preview
+finds that exchange.
 A fresh question marks the seal until opening. The tutor header keeps
 unresolved clarification requests reachable.
 
-**Desktop trial, December 2026.** Keep the right column reserved on Home
-and in Read. With the [tall floating window](design/stash/reader-floating.png),
-the right end of the opening paragraph in 散场以后 disappears behind Tutor.
-The [reserved column](design/stash/reader-reserved.png) keeps the sentence
-and explanation visible together without moving the line. This leaves space
-on the right when Tutor is closed. Check the cost in reading width on smaller
-laptops. Phones keep full-screen Tutor and Back.
+On desktop, Home and Read [reserve a column](design/stash/reader-reserved.png)
+on the right even when Tutor is closed. Opening Tutor leaves the rooms and
+the passage in place. A [floating window](design/stash/reader-floating.png)
+would cover part of the passage. On phones, Tutor fills the screen and
+**Back** returns to the room.
 
 [Desktop chat bar](design/chat-rail/desktop.png) ·
 [Phone tabs](design/chat-rail/phone-tabs.png) · [Phone chat](design/chat-rail/phone-chat.png) ·
 [Phone overflow](design/chat-rail/phone-overflow.png) ·
 [Phone tutor](design/chat-rail/phone-tutor.png)
-
-A conversation on its own is not interesting; there are endless chatbots.
-What it is about is what matters. Many conversations are projects without a
-deliverable: talking builds a shared understanding of something. Projects
-mostly failed in general chat apps because people's threads are random. Here,
-every thread shares one goal, getting better at the language, so a project is
-a natural question rather than an organizing chore.
-
-- **The root chat** is a long-running, get-to-know-you conversation: "you
-  learn here by being yourself; tell me what you're into, why Chinese, what
-  you'd happily talk about." It is the onboarding and the place to just talk.
-- **Projects emerge from it, or the learner declares them:** cook a few
-  Chinese dishes, pitch their software app, talk about climbing movement at
-  the gym. The tutor suggests projects from the root chat, right away or
-  over time.
-- **The tutor owns a project's arc, and the partner plays its scenes**
-  (tentative). The tutor frames, plans, debriefs and feeds practice. The
-  partner is the investor hearing the pitch, or the friend at the gym.
-- **An episode is structure that's offered, not required.** Entering a
-  project can open a short episode: the tutor's frame (perhaps interactive
-  content or slides), a scene with the partner, and free production as the
-  last beat. The learner can skip the frame or stay in the scene. Start with
-  episodes the learner opens; a daily schedule would turn a project into a
-  course.
 
 ### Two characters: where structure lives
 
@@ -190,9 +156,9 @@ The split between the characters is also the split between structure and
 openness, so the learner can tell which mode they're in by who is speaking.
 
 - **The tutor** is the structure: framing, beats, explanation, debrief,
-  practice. It is a companion with a long-running shared context, shown as a
-  side sheet. It may open the door to a scene and debrief after it, but it
-  never plays a scene.
+  practice. Its conversation spans rooms. In the proposed
+  [project scenes](#projects-and-scenes), it would introduce and debrief
+  a scene while the partner plays it.
 - **The partner** is the openness. It is inside the bubble with the learner
   and mostly unaware that it is part of a learning system. It never takes a
   teacher's stance, but it does what a friend would:
@@ -201,31 +167,22 @@ openness, so the learner can tell which mode they're in by who is speaking.
   - **checks its understanding** when the learner is unclear. Confirming
     ("you mean …?") naturally recasts the idea in a more natural way. If the
     guess is wrong, asking for clarification is what a friend would do.
-  
+
   Grammar patterns and natural expression belong to the tutor. What the
-  partner explains or recasts counts as shown, so practice can follow it
-  ([MODEL principle 5](MODEL.md#principles)).
-
-### Who shapes the page
-
-The ideal is that **we craft the frame and the learner makes the surface:**
-learners arrange their own desk of content, practices and toys inside a frame
-that stays coherent, moving the product toward a platform. For now, we control
-both, partly so support stays tractable.
+  partner explains or recasts can count as teaching under
+  [MODEL principle 5](MODEL.md#principles). The journal reviews Talk
+  exchanges through **Reflect with tutor**.
 
 ### Phone
 
-Phone and desktop may differ in layout and use patterns, but the feel,
-philosophy and rules are shared. The phone is likely a street of shopfronts
-built from the same small set of landmarks, with no bulletins on the landing
-page. A town that only works with everything visible at once leans on screen
-size rather than structure.
+Phone and desktop share the same rooms, Stash choices and chat bar. The
+grid stacks in narrow spaces, and phone chats open one at a time.
 
 ## Later
 
-These parts of the vision are valuable in a mature app, but they wait for the
-base.
-
+- **Personalization.** Learners could arrange their own content, practices
+  and decorations within a shared frame.
+- **Scrapbook highlights** could appear on Home alongside the rooms.
 - **What's alive.** A handful of post-its, not twenty, for recent points that
   are still solidifying, perhaps cycling. Each one leads with its tie to the
   past (the moment or scene it came from), with the language point
@@ -242,20 +199,35 @@ base.
   **semantic zoom** into a theme that fills the view.
 - **Context for bare pieces:** an anchor in the learner's interests, or a
   synthetic scene labeled as one.
-- **Landmarks that come and go** by day, or that the learner chooses.
-- **Tutor refinements:** how Conversation shows two characters, the tutor
-  sheet's shape, and the tutor's language.
+- **Room entrances** that vary by day or that the learner chooses.
+- **Tutor refinements** include how Talk distinguishes the two characters,
+  the shape of the Tutor window and the tutor's language.
+
+### Projects and scenes
+
+A project could grow out of a conversation about a shared interest. The
+conversation itself can be the point of the project.
+
+- A long-running **root chat** could welcome the learner and explore why
+  they’re learning Chinese and what they’d happily talk about.
+- **Projects** could come from the learner or from tutor suggestions based
+  on the root chat. A learner might cook a few Chinese dishes, pitch their
+  app or talk about climbing at the gym.
+- **The tutor owns a project's arc, and the partner plays its scenes**
+  (tentative). The tutor frames, plans, debriefs and feeds practice. The
+  partner is the investor hearing the pitch, or the friend at the gym.
+- **Optional episodes** could begin with the tutor’s introduction, move to
+  a scene with the partner and end with free production. The learner would
+  choose when to open an episode, skip the introduction or stay in the scene.
 
 ## Principles
 
 These are ordered by how often they decide something.
 
-1. **Home shows the growth edge, framed by memory. It is not a ribbon
-   board.** [Production is the product](MODEL.md#principles), but that
-   describes what the learner *does*, not what Home *displays*. Showing a
-   sentence the learner said well feels bland or condescending. Corrections
-   and points still in progress belong on Home, but each leads with the moment
-   it came from, not with the error.
+1. **Lead with the memory.** [Production is the product](MODEL.md#principles)
+   describes what the learner does. Showing a sentence the learner said well
+   can feel bland or condescending. If points in progress appear on Home
+   [later](#later), lead with the moment each came from.
 2. **The memory is what makes it ours.** A piece with a real tie to the past
    is better than any lock-screen widget. Capture can invite a line of
    context without nagging. **Synthetic context must say so:** "a scene for
@@ -271,10 +243,10 @@ These are ordered by how often they decide something.
    and the learner can always step off it.
 6. **Points are a means.** The aim is intuition. A point's life ends in
    *absorbed*, not *mastered*.
-7. **Three loops, each with a place in the town:**
-   - *companion*: the capture bar and the tutor;
-   - *gym*: Practice;
-   - *journey*: Talk, projects and the Scrapbook.
+7. **Three loops, each with a place in the journal**
+   - *companion* through Stash anything and Tutor
+   - *gym* through Practice
+   - *journey* through Talk and the Scrapbook, with projects as a later possibility
 8. **Voices.** Learner surfaces speak in a companion voice (warm, in the
    moment) or an instrument voice (orientation, such as today’s progress).
    The workshop voice (machinery and queues) belongs only in operator views
@@ -294,7 +266,6 @@ These are ordered by how often they decide something.
 **References.** The mood is a scrapbook that feels alive, made with craft.
 - software.inc: intriguing even when it's confusing.
 - MySpace: the person showing through the page.
-- Pokémon towns: reliable landmarks, each with local flair.
 - Typeform: for the practice session only.
 
 The anti-model is the AWS console, where machinery is exposed as UI.
@@ -303,49 +274,17 @@ The anti-model is the AWS console, where machinery is exposed as UI.
 Language can run ahead of what the app can do; affordances must match it.
 North-star sketches are tagged exists, cheap, or far.
 
-## Where the build is (observed Nov 24, 2026)
-
-This snapshot predates daily practice. It was observed on the fixture and on
-a copy of Justin’s dogfooded journal.
-
-**Works:**
-- **Read** is full-bleed paper with a small way back and a tucked-away tutor.
-- **Practice** opens with a scene in large type and shows how much is left.
-- **Home's today card** offers one next step. It is the seed of a landmark
-  offer.
-- **The scrapbook table** has the right materials for the Scrapbook room:
-  paper cards, the tutor's quiet 师 mark, credited picture clippings, and
-  Loose ends.
-- **Conversation** already produces real language: long turns in Chinese
-  about things the learner cares about.
-
-**Gaps against the focus:**
-- **There is no town.** Home is the scrapbook table, with the today card as
-  the only landmark.
-- **Practice and Conversation are the old house.** They use a masthead, a
-  large H1 and `<select>` controls ("Session: Daily mix", "Topic"). "Daily
-  mix" names a mode, but modes are
-  [dropped](MODEL.md#what-the-hosted-app-contributes) as a learner-facing
-  concept.
-- **Talk has topics, not a root chat or projects.**
-- **The phone layout is broken.** Clusters run off the edge and the capture
-  bar covers content.
-
 ## Open questions
 
-**Focus:**
-1. **The desktop urban plan.** How do the four landmarks and the capture bar
-   sit together? What makes each landmark crafted rather than a button, and
-   where does the one decorative touch go?
-2. **Landmark offers.** Which offer does each landmark carry, and who chooses
-   it: rules, the tutor, or both?
-3. **The root chat.** How does it open for a new learner and for a returning
-   one? When and how does the tutor suggest a project from it?
-4. **A project's first episode.** What do the frame, scene and free
-   production look like? How does the tutor plan, and how does a project
-   feed practice? Can the frame reuse the lesson-card beats?
-**Later:** see [Later](#later). Desktop Home's eventual composition with the
-Scrapbook's highlights also waits there.
+- **Room offers.** The journal picks offers by rule. Should the tutor
+  help choose them?
+- **Reading width.** How much does the reserved Tutor column cost on
+  smaller laptops?
+- **[Later](#later) · Root chat.** How would it open for a new learner
+  and for a returning one? When would the tutor suggest a project?
+- **[Later](#later) · A project's first episode.** What would the frame,
+  scene and free production look like? How would the tutor plan and feed
+  practice? Could the frame reuse lesson-card beats?
 
 ## Prototype-stage tradeoffs
 
@@ -355,42 +294,18 @@ These describe the prototype now, not lasting rules.
   goes stale naturally, and learners keep going forward. When keeping
   historical data up to date would block an otherwise clear solution,
   accepting stale data is usually the right trade.
-- **We control both the frame and the surface** while the product's dynamics
-  are still being found.
+- **We control both the frame and the surface** while the product evolves,
+  partly to keep support tractable.
 - **A crowded Home is acceptable** as long as every item leads somewhere.
 
 ## Feedback awaiting the rewrite
 
-- *(Nov 25)* **Urban plans sketched** on the design canvas (page "Urban
-  plans"): A the desk, B the town, C the wall, D one invitation, plus small
-  interaction ideas. **Justin chose C, the wall,** and supports all the small
-  ideas: doors not links, peek on focus, time-of-day light, capture showing
-  where it went, visible characters, fresh and stale offers, a keyboard town,
-  and rotation instead of a carousel.
-- *(Nov 25)* **Why the wall wins (Justin).**
-  - **Physical things are the core.** Each landmark is a distinct object, and
-    the input itself becomes an object on the board (the notepad slip).
-    It has the town's visual variety but fits this app better.
-  - **The metaphors split.** The open board is Home's surface. The town
-    stays the metaphor for drilling in, from the main page into specific
-    worlds. "Doors, not links" fits this split.
-  - **Crookedness and handwriting are fine for now.** Crookedness could get
-    old. The handwriting font could be better but isn't a problem.
-  - **It suggests personalization without supporting it yet.** The board
-    and the crookedness read as personalizable even though they're not
-    "my wall" today. That is language running ahead of capability, which is
-    allowed. Real personalization, such as learner stickers, can come with
-    traction.
-  - **The material** (cork, warmth) works. **The sticker** is cheesy but
-    cute, and it is the one decoration.
-  - **A small real gesture would be welcome but isn't essential:** for
-    example, the learner can drag a pinned thing to re-pin it, and it stays
-    where they put it. It makes the ownership feeling honest.
-    Re-pinning works only after the learner picks the thing up (select,
-    then drag), so a stray drag while panning never rearranges the wall.
-    This follows "controls appear on selection".
+No pending feedback.
 
 ## Decision log
+
+Earlier entries record the decisions at the time. The Dec 14 entries
+supersede the November Home layout and build order.
 
 | Date | Decision | Where it came from |
 | --- | --- | --- |
@@ -422,3 +337,5 @@ These describe the prototype now, not lasting rules.
 | 2026-12-12 | Put quick Talk conversations and the tutor in the bottom chat bar. Stream tutor replies and recover unfinished tutor actions in the background. | Justin, chat rail discussion |
 | 2026-12-13 | Close quick chats immediately, even during a reply. Keep them closed if saving fails. | Justin, quick chat close request |
 | 2026-12-13 | Drop the Home date and keep desktop Home on one screen, including open Stash anything flows. | Justin, Home layout request |
+| 2026-12-14 | Retire the desktop wall and town plan and its build order. Home uses the same four-room grid on desktop and phone. Projects and scenes belong under Later. | Justin, framing review |
+| 2026-12-14 | Reserve the layout from first draw. On desktop, keep the Stash anything frame in place at 1024 × 768 or larger. | [Home layout](browser-tests/home-grid.spec.mjs) and [first draw](browser-tests/first-draw.spec.mjs) |

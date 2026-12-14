@@ -22,6 +22,8 @@ Words, expressions and sentence constructions share one table, `targets`. Each r
 | Which calls did an action cause? | [Model activity](#model-activity) |
 | Could I see everything the journal knows about one word? | [Open questions](#open-questions) |
 
+The [situation registry](situations/index.ts) defines each tutor task’s inputs and outputs. It includes background work such as `externalTriage` and `notice` alongside tasks that produce dialogue.
+
 ## Storage and revisions
 
 `storage.ts` selects the database path. At startup, `server.ts` creates the model-activity store and `openJournal` reuses its SQLite connection. The default worktree journal is `.local/fixture.sqlite`. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](practice-storage.ts)
@@ -50,7 +52,9 @@ erDiagram
     }
 ```
 
-`journal.body` holds saved pieces and the board, word intakes, tutor messages, Talk threads, readings, annotations, media and settings. Learning events, judgments, action receipts and model traces have their own tables in the same database. For example, `receipts` identifies requests that have already committed, and `reading_import_receipts` links an import request to the document it created or reused. A practice answer can commit its attempt, learning evidence and a tutor observation together. A reading bookmark can advance the journal revision independently.
+`journal.body` holds saved pieces and the board, word intakes, tutor messages, Talk threads, readings, annotations, media and settings. **New chat** creates a Talk thread, and **Open in Talk** selects that same thread. The rightmost **Tutor** tab uses the separate tutor history shared across rooms.
+
+Learning events, judgments, action receipts and model traces have their own tables in the same database. For example, `receipts` identifies requests that have already committed, and `reading_import_receipts` links an import request to the document it created or reused. A practice answer can commit its attempt, learning evidence and a tutor observation together. A reading bookmark can advance the journal revision independently.
 
 `GET /api/state` assembles both slices. Its full `revision` is the sum of the two revisions. `GET /api/practice?revision=P` reconciles the deck, then returns 304 if the practice revision still equals P. A change such as a new admission can invalidate that view even when the stored cards stay put. The storage design note covers migration, snapshot reads, conflicts and writes across both owners. [Carving the journal by surface](design/practice-storage.md)
 
@@ -105,7 +109,3 @@ The design choice is what to group. `targets.form` identifies a spelling, a cata
 ### When should the read-check cap reset?
 
 The README describes a cap of three read checks per session. The selector counts read cards in the current waking-day portion of the deck. If a learner resumes the same session after the 4 a.m. rollover, that difference becomes visible. Should the cap follow the deck for its lifetime or reset each waking day? [Daily mix selection](journal.ts) · [Deck rollover](session.ts)
-
-### A difference in how the tutor registry is described
-
-The README describes two back-office situations, `admit` and `mediaConsider`. The registry includes other tasks that produce no dialogue, including `externalTriage` and `notice`. For the available tasks and their actual inputs and outputs, follow the registry. [README implementation summary](README.md#implementation) · [Situation registry](situations/index.ts)
