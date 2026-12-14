@@ -75,10 +75,14 @@ Rules for the landing page:
 
 **Home and the rooms.** Home pairs each room’s coloured heading with its
 current offer. The four entrances sit in two columns and stack when space is
-tight. On desktop, the rooms and Stash anything fit above the chat bar on
-one screen. Longer flows scroll inside Stash anything. The small 加油 mark
-is Home’s one decoration. A white page, serif text, blue links, thin form
-borders and solid primary buttons give the rooms a shared appearance.
+tight. At 1024 × 768 or larger, Stash anything fills the space between the
+rooms and the chat bar. Its frame stays fixed as the learner chooses a path,
+adds context, gets a receipt or goes back. Longer flows scroll inside the
+frame. On narrower or shorter screens, the page scrolls instead.
+
+The small 加油 mark is Home’s one decoration. A white page, serif text,
+blue links, thin form borders and solid primary buttons give the rooms a
+shared appearance.
 The reader keeps these controls at the edges of the passage.
 [Desktop Home](design/grid-home/home-desktop.png) · [Phone Home](design/grid-home/home-phone.png)
 

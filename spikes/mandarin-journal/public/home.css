@@ -173,8 +173,7 @@ article.home-room > .home-room-link::after {
     padding-bottom: calc(var(--rail-foot) + .75rem);
   }
   .home-grid {
-    grid-template-rows: max-content max-content minmax(0, auto);
-    align-content: start;
+    grid-template-rows: max-content max-content minmax(0, 1fr);
   }
   /* Reserve room for capture even when a reading or conversation has a long title. */
   .home-room .offer, #wall-piece {
