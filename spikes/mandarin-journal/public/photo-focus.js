@@ -71,7 +71,10 @@ export function createPhotoFocus(container, onChange) {
   const status = document.createElement('span');
   status.className = 'sr';
   status.setAttribute('role', 'status');
-  controls.append(clear, hint, keys, status);
+  const instructions = document.createElement('span');
+  instructions.className = 'photo-instructions';
+  instructions.append(hint, keys);
+  controls.append(clear, instructions, status);
   container.append(controls);
 
   let selection;

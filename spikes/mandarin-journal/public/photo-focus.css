@@ -47,9 +47,12 @@
   text-decoration: underline;
   text-underline-offset: .16em;
 }
+/* Switching from keyboard to pointer help must not move the action under the pointer. */
+.photo-instructions { display: grid; }
+.photo-instructions > span { grid-area: 1 / 1; }
 .photo-keys,
-.photo-focus:has(.photo-point:focus-visible) .photo-hint { display: none; }
-.photo-focus:has(.photo-point:focus-visible) .photo-keys { display: inline; }
+.photo-focus:has(.photo-point:focus-visible) .photo-hint { visibility: hidden; }
+.photo-focus:has(.photo-point:focus-visible) .photo-keys { visibility: visible; }
 @media (forced-colors: active) {
   .photo-mark { outline: 2px solid Highlight; }
 }
