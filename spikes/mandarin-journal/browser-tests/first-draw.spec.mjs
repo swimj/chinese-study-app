@@ -112,7 +112,11 @@ test('Long offers and empty rooms share the same slots on a phone', async ({ pag
       const response = await route.fetch();
       const state = await response.json();
       if (empty) {
-        state.board.archivedGroups = ['loose', ...state.threads.map(t => 'chat:' + t.id),
+        state.saved = [];
+        state.tutor = [];
+        state.media = [];
+        state.wordIntakes = [];
+        state.board.archivedGroups = [...state.threads.map(t => 'chat:' + t.id),
           ...state.reading.documents.map(d => 'read:' + d.id)];
       } else {
         const title = 'A very long title for a reading or a conversation '.repeat(2);
@@ -128,13 +132,42 @@ test('Long offers and empty rooms share the same slots on a phone', async ({ pag
     const check = await snapshot(page, home);
     gate.resolve();
     await expect(page.locator('#new-quick-chat')).toBeEnabled();
+    await expect(page.locator('#notice')).toBeHidden();
     if (empty) {
       await expect(page.locator('#wall-read')).toContainText('Bring a reading');
       await expect(page.locator('#wall-piece, #wall-just-talk, .home-reading-progress').filter({ visible: true })).toHaveCount(0);
     } else {
       await expect(page.locator('#wall-read .offer-detail')).not.toBeEmpty();
       await expect(page.locator('#quick-shelf .quick-tab')).toBeVisible();
+      for (const selector of ['#wall-read .offer', '#wall-talk .offer', '#wall-piece']) {
+        const title = page.locator(selector);
+        await expect(title).toHaveCSS('overflow-y', 'auto');
+        expect(await title.evaluate(el => el.scrollHeight > el.clientHeight), selector).toBe(true);
+      }
     }
     await check();
   }
+});
+
+test('A returning tab opens with the Tutor column and waits for the right draft controls', async ({ page, fixtureURL, isMobile }) => {
+  test.skip(isMobile, 'Desktop Tutor column');
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({
+    tutorOpen: true, stashHome: false, stashKind: 'word', wordDraft: '值得', chatDrafts: { closed: '明天呢？' },
+  })));
+  const start = await hold(page, '**/app.js');
+  const load = await hold(page, '**/api/state');
+  await page.goto(fixtureURL, { waitUntil: 'commit' });
+  await expect(page.locator('#tutor')).toBeVisible();
+  await expect(page.locator('#stash-choices')).toBeHidden();
+  await expect(page.locator('#new-quick-chat')).toBeHidden();
+  const check = await snapshot(page, ['.home-header', '#tutor', '#tutor-toggle', '#chat-rail']);
+  start();
+  await expect(page.locator('#word-text')).toBeVisible();
+  await expect(page.locator('#new-quick-chat')).toBeHidden();
+  await check();
+  load();
+  await expect(page.getByRole('button', { name: 'Resume draft' })).toBeVisible();
+  await expect(page.locator('#word-text')).toHaveValue('值得');
+  await check();
 });

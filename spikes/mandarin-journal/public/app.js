@@ -16,7 +16,7 @@ import { pinyinDisclosure } from './pinyin-disclosure.js';
 
 const get = (id) => document.getElementById(id);
 const labels = { home: 'Journal', library: 'Library', scrapbook: 'Scrapbook', read: 'Reading', chat: 'Conversation', practice: 'Practice', saved: 'List' };
-const uiKey = 'mandarin-journal.ui.v1';
+const uiKey = document.body.dataset.uiKey;
 function readUi() {
   try {
     return JSON.parse(sessionStorage.getItem(uiKey) || '{}') || {};
@@ -2037,6 +2037,7 @@ get('tutor-form').onsubmit = (e) => {
   const sourceLabel = context.label || (page === 'chat' ? thread().title : reading?.title);
   submit({ type: 'tutor', message, source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel });
 };
+document.querySelector('.capture').style.visibility = '';
 navigate(true);
 load();
 

@@ -78,6 +78,16 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
 .library-place, #library-empty { color: var(--quiet); }
 #library-empty { margin: 1.75rem 0; font: 1.2rem/1.5 var(--serif); }
 
+/* Like Home, keep a failed initial load from pushing the room down. */
+body:is([data-view="chat"], [data-view="practice"]) .journal:has(#thread-picker:empty) > #notice {
+  position: fixed;
+  inset: auto 1rem calc(var(--rail-foot) + 1rem);
+  z-index: 20;
+  width: fit-content;
+  max-width: calc(100% - 2rem);
+  margin-inline: auto;
+}
+
 /* Only draw the card and the end of the conversation once their contents
    determine where they belong. The room heading and topic tools stay put. */
 #practice-body:empty,
@@ -310,7 +320,8 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
 #session-notice:not([hidden]) { margin-bottom: .85rem; }
 
 .conversation-sheet .thread-tools { padding: 0 0 .85rem; border-top: 0; gap: .5rem; }
-.conversation-sheet .thread-tools select { flex: 1 1 10rem; }
+/* Native selects can grow a few pixels when their first option arrives. */
+.conversation-sheet .thread-tools select { flex: 1 1 10rem; height: 2.75rem; }
 .conversation-sheet .thread-tools button { color: var(--solid); }
 .conversation-sheet .chat-messages { margin: 1.2rem 0; }
 .conversation-sheet .turn-list { gap: .8rem; }

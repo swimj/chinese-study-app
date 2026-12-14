@@ -261,6 +261,16 @@ article.home-room > .home-room-link::after {
   }
 }
 @media (width < 1024px), (height < 768px) {
+  /* Keep full titles available in the scrolling layout, including long quotations. */
+  #wall-read .offer, #wall-talk .offer, #wall-piece {
+    -webkit-line-clamp: unset;
+    display: block;
+    overflow: auto;
+  }
+  #wall-read .offer, #wall-talk .offer {
+    position: relative;
+    z-index: 1;
+  }
   @container home (max-width: 40rem) {
     #stash-choices { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   }

@@ -49,6 +49,8 @@ html { scroll-padding-bottom: calc(var(--rail-foot) + .75rem); }
 }
 #chat-rail .rail-button:focus-visible { outline-offset: -3px; }
 #chat-rail #new-quick-chat { margin-inline-end: auto; flex-shrink: 0; }
+/* The server knows whether a draft still has a thread or needs Resume draft. */
+.has-chat-drafts #new-quick-chat:disabled { visibility: hidden; }
 #new-quick-chat span {
   display: grid;
   place-items: center;

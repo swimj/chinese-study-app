@@ -16,7 +16,7 @@
     <link rel="stylesheet" href="/chat-rail.css" />
     <script type="module" src="/app.js"></script>
   </head>
-  <body data-view="home">
+  <body data-view="home" data-ui-key="mandarin-journal.ui.v1">
     <div class="journal">
       <header class="masthead">
         <a class="brand" href="#home" aria-label="Mandarin journal home"
@@ -235,11 +235,19 @@
         <script>
           // Select the shell before the module graph arrives. Keep every other room out of the first paint.
           {
-            const name = location.hash.slice(1).split('/')[0];
+            const name = /^#read\/import\/?$/.test(location.hash) ? 'home' : location.hash.slice(1).split('/')[0];
             const rooms = Array.from(document.querySelectorAll('[data-page]'));
             const room = rooms.find(section => section.dataset.page === name) || rooms[0];
             document.body.dataset.view = room.dataset.page;
             room.hidden = false;
+
+            // A restored panel affects room width. Leave draft controls to their owners.
+            let ui;
+            try { ui = JSON.parse(sessionStorage.getItem(document.body.dataset.uiKey)); }
+            catch { /* Storage may be unavailable. */ }
+            if (ui?.tutorOpen) document.getElementById('layout').classList.add('with-tutor');
+            if (ui?.stashHome === false) document.querySelector('.capture').style.visibility = 'hidden';
+            if (ui?.chatDrafts && Object.keys(ui.chatDrafts).length) document.body.classList.add('has-chat-drafts');
           }
         </script>
         <aside id="tutor" aria-label="Tutor">
