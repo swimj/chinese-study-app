@@ -197,6 +197,10 @@ article.home-room > .home-room-link::after {
     padding: .5rem;
     scroll-padding: .5rem;
   }
+  .capture-body:has(#stash-choices:not([hidden])) {
+    flex-grow: 1;
+    align-content: safe center;
+  }
 }
 @media (min-width: 761px) and (max-height: 780px),
        (min-width: 1024px) and (max-height: 900px) {
