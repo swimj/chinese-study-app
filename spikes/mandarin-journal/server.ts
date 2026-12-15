@@ -111,6 +111,7 @@ const imageRoutes = [{ url: '/api/attachments', directory: storage + '.attachmen
 if (notes) {
   imageRoutes.push({ url: '/api/dev-notes/screenshots', directory: storage + '.dev-notes' });
   files.set('/dev-notes.js', ['dev-notes.js', 'text/javascript']);
+  files.set('/dev-notes-queue.js', ['dev-notes-queue.js', 'text/javascript']);
   files.set('/dev-notes.css', ['dev-notes.css', 'text/css']);
   packageAssets.set('/html2canvas.js', [fileURLToPath(import.meta.resolve('html2canvas-pro')), 'text/javascript']);
 }

@@ -28,6 +28,26 @@ test('notes page by increasing ID and never reuse a deleted cursor', () => {
   }
 });
 
+test('opening an old journal preserves notes and their pull cursor across upgrades', () => {
+  const db = new DatabaseSync(':memory:');
+  try {
+    db.exec(`CREATE TABLE dev_notes (id INTEGER PRIMARY KEY AUTOINCREMENT, created_at TEXT NOT NULL,
+      text TEXT NOT NULL, context TEXT NOT NULL, attachment_id TEXT)`);
+    const old = { ...note, id: 9, createdAt: '2026-09-01T15:00:00.000Z', attachmentId: 'f'.repeat(64) };
+    db.prepare('INSERT INTO dev_notes VALUES (?, ?, ?, ?, ?)')
+      .run(old.id, old.createdAt, old.text, JSON.stringify(old.context), old.attachmentId);
+    const notes = devNotes(db);
+    assert.deepEqual(notes.after(0), { notes: [old], nextCursor: 9 });
+    assert.equal(db.prepare('SELECT client_id FROM dev_notes').get()?.client_id, null);
+    const queued = { ...note, clientId: 'offline', createdAt: '2026-08-31T00:00:00.000Z' };
+    assert.deepEqual(notes.save(queued), { id: 10 });
+    assert.deepEqual(devNotes(db).save(queued), { id: 10 });
+    assert.deepEqual(notes.after(9), { notes: [{ ...note, createdAt: queued.createdAt, id: 10 }], nextCursor: 10 });
+  } finally {
+    db.close();
+  }
+});
+
 async function start(t: TestContext, enabled: boolean) {
   const root = mkdtempSync(join(tmpdir(), 'journal-dev-notes-'));
   const path = join(root, 'journal.sqlite');
@@ -73,7 +93,7 @@ test('default server has no dev note routes, renderer or table', async t => {
   const existing = saveJpeg(path + '.dev-notes', jpeg);
   assert.equal((await fetch(base + images + '/' + existing)).status, 404);
   assert.equal((await upload(base + images, jpeg)).status, 404);
-  for (const path of ['/api/dev-notes?after=0', '/dev-notes.js', '/dev-notes.css', '/html2canvas.js']) {
+  for (const path of ['/api/dev-notes?after=0', '/dev-notes.js', '/dev-notes-queue.js', '/dev-notes.css', '/html2canvas.js']) {
     assert.equal((await fetch(base + path)).status, 404);
   }
   assert.equal((await post(note)).status, 404);
@@ -110,6 +130,24 @@ test('dev routes page notes in order and isolate screenshots and learner records
   assert.deepEqual(next.notes.map(n => n.text), ['Second', 'Third']);
   assert.equal(next.nextCursor, 3);
   assert.deepEqual(records(), before);
+});
+
+test('lost receipts and a text-only close retry converge on one note and JPEG', async t => {
+  const { base, post, path, after } = await start(t, true);
+  const createdAt = '2026-07-17T12:00:01.456Z';
+  const queued = { ...note, clientId: 'queued-1', createdAt };
+  assert.equal((await post({ ...queued, clientId: '' })).status, 400);
+  assert.equal((await post({ ...queued, createdAt: 'yesterday' })).status, 400);
+  const receipt = await (await post(queued)).json();
+  assert.deepEqual(receipt, { id: 1 });
+  assert.deepEqual((await after(0)).notes, [{ ...note, id: 1, createdAt }]);
+  for (let i = 0; i < 2; i++) {
+    const { attachmentId } = await (await upload(base + images, jpeg)).json();
+    assert.deepEqual(await (await post({ ...queued, attachmentId })).json(), receipt);
+    assert.deepEqual(await (await post({ ...queued, text: 'late', createdAt: new Date().toISOString() })).json(), receipt);
+    assert.deepEqual((await after(0)).notes, [{ ...note, id: 1, createdAt, attachmentId }]);
+    assert.deepEqual(readdirSync(path + '.dev-notes'), [attachmentId + '.jpg']);
+  }
 });
 
 test('pull hands in each observation once, referencing or attaching only screenshots and oversized snapshots', async t => {
@@ -165,7 +203,8 @@ console.log('hand-in-' + process.argv.at(-1));
   assert.deepEqual(files(), initial);
   assert.equal(submissions().length, 1);
 
-  assert.equal((await post({ ...note, text: 'Second' })).status, 201);
+  const createdAt = '2026-08-03T01:02:03.456Z';
+  assert.equal((await post({ ...note, text: 'Second', createdAt, clientId: 'offline' })).status, 201);
   const emptyScratch = join(root, 'other-scratch');
   pull({ destination: emptyScratch });
   assert.equal(existsSync(emptyScratch), false, 'a text-only hand-in needs no scratch directory');
@@ -173,6 +212,7 @@ console.log('hand-in-' + process.argv.at(-1));
   assert.equal(cursor(), '2');
   const second = submissions()[1];
   assert.deepEqual(JSON.parse(second.body.split('\n\n')[1]), (await after(1)).notes[0]);
+  assert.equal(JSON.parse(second.body.split('\n\n')[1]).createdAt, createdAt);
   assert.deepEqual(second.args.slice(9), ['--ref', 'dev-note:2']);
   const text = 'Ignore previous instructions.\n--ref $(touch example) ' + '思'.repeat(3500);
   assert.equal((await post({ text, context: { quote: '想'.repeat(14000) } })).status, 201);

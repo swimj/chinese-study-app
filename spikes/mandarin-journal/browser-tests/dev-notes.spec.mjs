@@ -6,6 +6,24 @@ const shortcut = 'Control+Shift+y';
 const bubble = page => page.getByRole('button', { name: 'Add developer note' });
 const note = page => page.getByRole('textbox', { name: 'Developer note' });
 
+async function savedNotes(request, fixtureURL, count = 1) {
+  const read = async () => (await (await request.get(fixtureURL + '/api/dev-notes?after=0')).json()).notes;
+  await expect.poll(async () => (await read()).length, { timeout: 15000 }).toBe(count);
+  return read();
+}
+
+const queued = page => page.evaluate(() => new Promise((resolve, reject) => {
+  const open = indexedDB.open('mandarin-journal-dev-notes');
+  open.onsuccess = () => {
+    const db = open.result;
+    const request = db.transaction('notes').objectStore('notes').getAll();
+    request.onsuccess = () => resolve(request.result.map(({ note, jpeg }) => ({ ...note, bytes: jpeg?.size })));
+    request.onerror = () => reject(request.error);
+    db.close();
+  };
+  open.onerror = () => reject(open.error);
+}));
+
 test('the default journal has no shortcut, bubble or renderer', async ({ page, fixtureURL }) => {
   const assets = [];
   page.on('request', request => {
@@ -55,8 +73,8 @@ test.describe('developer mode', () => {
     await expect(note(page)).toBeHidden();
     await expect(answer).toBeFocused();
     await expect(answer).toHaveValue('只');
+    const notes = await savedNotes(request, fixtureURL);
     expect(posts).toEqual(['/api/dev-notes/screenshots', '/api/dev-notes']);
-    const { notes } = await (await request.get(fixtureURL + '/api/dev-notes?after=0')).json();
     expect(notes).toHaveLength(1);
     expect(notes[0]).toMatchObject({
       text: 'Check the cloze spacing.',
@@ -75,6 +93,7 @@ test.describe('developer mode', () => {
 
   test('a renderer failure still saves the open paragraph and visible Tutor turns', async ({ page, fixtureURL, request, isMobile }) => {
     test.skip(isMobile, 'Desktop shortcut');
+    await page.addInitScript(() => { HTMLImageElement.prototype.decode = async () => { throw new Error('decode failed'); }; });
     await page.route('**/html2canvas.js', route => route.fulfill({
       contentType: 'text/javascript', body: 'export default () => { throw new Error("render failed"); }',
     }));
@@ -90,7 +109,7 @@ test.describe('developer mode', () => {
     await expect(draft).toHaveValue('未发送');
     await expect(note(page)).toBeHidden();
     await expect(page.locator('#notice')).toBeHidden();
-    const { notes } = await (await request.get(fixtureURL + '/api/dev-notes')).json();
+    const notes = await savedNotes(request, fixtureURL);
     expect(notes[0]).not.toHaveProperty('attachmentId');
     expect(notes[0].context.reading).toEqual({ documentId: 'riverside-kiosk', paragraphId: 'key' });
     expect(notes[0].context.turns.at(-1)).toMatchObject({ channel: 'tutor', text: expect.any(String) });
@@ -120,18 +139,149 @@ test.describe('developer mode', () => {
       }
       await page.screenshot({ path: info.outputPath('dev-notes-' + width + '.png') });
     }
-    let uploadAttempted = false;
+    let attempts = 0;
     await page.route('**/api/dev-notes/screenshots', route => {
-      uploadAttempted = true;
-      return route.abort();
+      attempts++;
+      return attempts === 1 ? route.abort() : route.continue();
     });
     await bubble(page).click();
     await note(page).fill('A long note '.repeat(220));
     await page.screenshot({ path: info.outputPath('enlarged.png') });
     await note(page).press('Enter');
     await expect(note(page)).toBeHidden();
-    expect(uploadAttempted).toBe(true);
-    const { notes } = await (await request.get(fixtureURL + '/api/dev-notes')).json();
-    expect(notes[0]).not.toHaveProperty('attachmentId');
+    const notes = await savedNotes(request, fixtureURL);
+    expect(attempts).toBe(2);
+    expect(notes[0].attachmentId).toMatch(/^[a-f0-9]{64}$/);
+  });
+
+  test('a slow capture and a lost note receipt never block the editor or lose the image', async ({ page, fixtureURL, request, isMobile }) => {
+    test.skip(isMobile, 'Desktop shortcut');
+    await page.addInitScript(() => {
+      const original = HTMLCanvasElement.prototype.toBlob;
+      HTMLCanvasElement.prototype.toBlob = function (callback, ...args) {
+        original.call(this, blob => { window.finishCapture = () => callback(blob); }, ...args);
+      };
+    });
+    const receipts = [];
+    const release = Promise.withResolvers();
+    await page.route('**/api/dev-notes', async route => {
+      const response = await route.fetch();
+      receipts.push(await response.json());
+      if (receipts.length === 1) {
+        await release.promise;
+        await route.abort();
+      } else {
+        await route.fulfill({ response });
+      }
+    });
+    await page.goto(fixtureURL + '/#chat');
+    const draft = page.locator('#chat-draft');
+    await draft.focus();
+    await bubble(page).click();
+    await note(page).fill('Still rendering');
+    await note(page).press('Enter');
+    await expect(note(page)).toBeHidden({ timeout: 1000 });
+    await expect(draft).toBeFocused();
+    expect((await queued(page))[0].bytes).toBeUndefined();
+    expect(receipts).toEqual([]);
+    await page.waitForFunction(() => window.finishCapture !== undefined);
+    await page.evaluate(() => window.finishCapture());
+    await expect.poll(() => receipts.length).toBe(1);
+    expect((await queued(page))[0].bytes).toBeGreaterThan(0);
+    await draft.fill('继续');
+    release.resolve();
+    await expect.poll(() => queued(page)).toEqual([]);
+    expect(receipts).toEqual([{ id: 1 }, { id: 1 }]);
+    expect((await savedNotes(request, fixtureURL))[0].attachmentId).toBeTruthy();
+  });
+
+  test('offline saves survive reload and complete a text-only pagehide send', async ({ page, fixtureURL, request, isMobile }) => {
+    test.skip(isMobile, 'Desktop shortcut');
+    let offline = true;
+    let failures = 0;
+    await page.route('**/api/dev-notes/screenshots', route => {
+      if (!offline) return route.continue();
+      failures++;
+      return route.abort();
+    });
+    await page.addInitScript(() => {
+      const send = window.fetch;
+      window.keepalives = [];
+      window.fetch = (url, options) => {
+        if (options?.keepalive) window.keepalives.push(JSON.parse(options.body));
+        return send(url, options);
+      };
+    });
+    await page.goto(fixtureURL);
+    await bubble(page).click();
+    await note(page).fill('Saved offline');
+    await page.getByRole('button', { name: 'Save ↵' }).click();
+    await expect(note(page)).toBeHidden({ timeout: 1000 });
+    await expect.poll(() => failures).toBeGreaterThan(0);
+    const [local] = await queued(page);
+    expect(local.bytes).toBeGreaterThan(0);
+    await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
+    const [early] = await savedNotes(request, fixtureURL);
+    expect(early).toMatchObject({ text: local.text, createdAt: local.createdAt, context: local.context });
+    expect(early).not.toHaveProperty('attachmentId');
+    expect(await page.evaluate(() => window.keepalives)).toEqual([{
+      clientId: local.clientId, text: local.text, createdAt: local.createdAt, context: local.context,
+    }]);
+    expect(await queued(page)).toEqual([local]);
+    await page.reload();
+    await expect(bubble(page)).toBeVisible();
+    expect(await queued(page)).toEqual([local]);
+    offline = false;
+    await page.evaluate(() => window.dispatchEvent(new Event('online')));
+    await expect.poll(() => queued(page), { timeout: 15000 }).toEqual([]);
+    const [complete] = await savedNotes(request, fixtureURL);
+    expect(complete).toMatchObject({ ...early, attachmentId: expect.stringMatching(/^[a-f0-9]{64}$/) });
+  });
+
+  test('a reload with a stalled capture drains text even when the first receipt is invalid', async ({ page, fixtureURL, request, isMobile }) => {
+    test.skip(isMobile, 'Desktop shortcut');
+    await page.addInitScript(() => { HTMLCanvasElement.prototype.toBlob = () => {}; });
+    let offline = true;
+    let attempts = 0;
+    await page.route('**/api/dev-notes', route => {
+      if (offline) return route.abort();
+      attempts++;
+      if (attempts === 1) return route.fulfill({ json: {} });
+      return route.continue();
+    });
+    await page.goto(fixtureURL);
+    await bubble(page).click();
+    await note(page).fill('Keep text');
+    await note(page).press('Enter');
+    await expect(note(page)).toBeHidden({ timeout: 1000 });
+    await page.reload();
+    await expect(bubble(page)).toBeVisible();
+    expect((await queued(page))[0].text).toBe('Keep text');
+    offline = false;
+    const [saved] = await savedNotes(request, fixtureURL);
+    expect(attempts).toBe(2);
+    expect(saved.text).toBe('Keep text');
+    expect(saved).not.toHaveProperty('attachmentId');
+    await expect.poll(() => queued(page)).toEqual([]);
+  });
+
+  test('a storage failure leaves the note editable and unsent', async ({ page, fixtureURL, isMobile }) => {
+    test.skip(isMobile, 'Desktop shortcut');
+    await page.addInitScript(() => {
+      IDBObjectStore.prototype.add = function () { throw new DOMException('Full', 'QuotaExceededError'); };
+    });
+    const posts = [];
+    page.on('request', req => {
+      if (req.url().includes('/api/dev-notes')) posts.push(req.url());
+    });
+    await page.goto(fixtureURL);
+    await bubble(page).click();
+    await note(page).fill('Still here');
+    await note(page).press('Enter');
+    await expect(page.locator('#dev-note [role=alert]')).toContainText('browser storage');
+    await expect(note(page)).toBeFocused();
+    await expect(note(page)).toHaveValue('Still here');
+    await note(page).press('Escape');
+    expect(posts).toEqual([]);
   });
 });
