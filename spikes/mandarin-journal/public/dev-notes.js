@@ -60,9 +60,11 @@ async function drawViewport(width, height, scale) {
   const doc = document.implementation.createHTMLDocument();
   const root = doc.importNode(document.documentElement, true);
   const style = doc.createElement('style');
-  // The SVG is now :root. Keep the specificity of journal.css's html:root.
+  // The outer SVG becomes :root. Keep all root selectors and theme variables
+  // on the inner HTML element, with the same specificity as in the journal.
+  root.dataset.journalRoot = '';
   style.textContent = Array.from(document.styleSheets, sheet =>
-    Array.from(sheet.cssRules, rule => rule.cssText).join('\n')).join('\n').replaceAll('html:root', ':root html');
+    Array.from(sheet.cssRules, rule => rule.cssText).join('\n')).join('\n').replaceAll(':root', '[data-journal-root]');
   root.querySelector('head').replaceChildren(style);
   const fields = document.querySelectorAll('input, textarea');
   root.querySelectorAll('input, textarea').forEach((copy, i) => {
@@ -78,7 +80,8 @@ async function drawViewport(width, height, scale) {
   for (const el of root.querySelectorAll('script, [data-html2canvas-ignore], [data-page][hidden]')) el.remove();
 
   const markup = new XMLSerializer().serializeToString(root);
-  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}">
+  const fontSize = getComputedStyle(document.documentElement).fontSize;
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" font-size="${fontSize}">
     <foreignObject width="100%" height="100%">${markup}</foreignObject></svg>`;
   const image = new Image();
   image.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(svg);

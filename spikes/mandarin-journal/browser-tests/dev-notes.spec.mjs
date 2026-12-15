@@ -238,7 +238,14 @@ test.describe('developer mode', () => {
 
   test('a reload with a stalled capture drains text even when the first receipt is invalid', async ({ page, fixtureURL, request, isMobile }) => {
     test.skip(isMobile, 'Desktop shortcut');
-    await page.addInitScript(() => { HTMLCanvasElement.prototype.toBlob = () => {}; });
+    await page.addInitScript(() => {
+      HTMLCanvasElement.prototype.toBlob = () => {};
+      // Chrome can finish keepalives outside page.route during navigation.
+      // Simulate a lost closing request at the source, before the page unloads.
+      const send = window.fetch;
+      window.fetch = (url, options) => options?.keepalive
+        ? Promise.reject(new TypeError('offline')) : send(url, options);
+    });
     let offline = true;
     let attempts = 0;
     await page.route('**/api/dev-notes', route => {
