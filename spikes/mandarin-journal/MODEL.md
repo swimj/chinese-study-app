@@ -1,15 +1,5 @@
 # The journal's learning model
 
-**Status: direction settled with Justin on Nov 23–24, 2026; first implementation
-merged in PRs #623 (record and priority) and #624 (practice sessions, teaching,
-typed recall).** After dogfooding a live session on Nov 24, Justin settled what
-practice measures, the new-word lifecycle, and how intake relates to practice.
-Those decisions are recorded below as direction; the
-[README](README.md#the-record-and-priority) says which parts are built.
-Thresholds and weights are policy and expected to change through dogfooding.
-The principles below are product decisions: change them only with Justin, and
-update this document when they change.
-
 This document is for anyone changing how the journal decides what the learner
 practices, how it records learner activity, how it teaches, or how the hosted
 app's learners and data will move into it. It explains where the product is
@@ -17,6 +7,10 @@ going, the principles that rule ideas in or out, and what remains open. The
 [README](README.md#the-record-and-priority) explains the current mechanisms;
 [Media on the board](MEDIA.md) covers pictures. [The journal's interface](DESIGN.md)
 covers how the learner sees all of this.
+
+The principles are product decisions. Change them only with Justin and
+update this document when they change. Thresholds and weights are policy
+and may change through dogfooding.
 
 The [December practice note](design/practice-from-encounters.md) records how
 to weigh encounters and the rationale for a sentence-first refresh.
@@ -36,8 +30,9 @@ Mandarin. This can happen before the daily target.
 
 ## Where this is going
 
-The scrapbook journal is a new app, not a port of the hosted study app. It will
-move into the hosted server, keeping only a bare shell (sign-in, hosting,
+The journal is a new app. The [local prototype](README.md) runs separately
+from the hosted study app. The longer-term plan is to move the journal
+into the hosted server, keeping only a bare shell (sign-in, hosting,
 validation) and replacing everything above it. Every learner moves over at
 once to a fresh start with good onboarding; production never supports old and
 new behavior side by side. This is a migration in the logical sense only: no
@@ -63,7 +58,8 @@ show up in open answers, not only from exercises aimed at one target.
 - **Record**: the append-only history of what happened. *Events* hold the
   learner's own words and what they responded to; *judgments* are separate
   interpretations of events that name the model and prompt that made them and
-  can be rerun. Mostly invisible; it surfaces as traces on pieces.
+  can be rerun. The record is mostly invisible. [Traces on individual
+  pieces](DESIGN.md#later) are a possibility for later.
 - **Internals**: what the system derives or has in progress: targets, the
   priority estimate, practice queues, background jobs, materialized views.
 - **Targets**: what the learner trains: words with their uses (senses),
@@ -139,15 +135,16 @@ retrying the same capture preserves the destinations already recorded.
 5. **One tutor voice; judgment follows it.** The tutor teaches in the moment;
    the background judgment is the slower path that updates state and steers
    practice, and never speaks. It reads only language the tutor has already
-   responded to, and stays consistent with that response. Chat is judged
-   through its reflection, after the reflection completes, and only for points
-   the takeaways addressed, so practice follows what the learner was shown.
-   *Rules out:* drilling a point the learner was never taught.
-   What the conversation partner shows also counts as shown: a term it
-   explained, or its recast of what the learner meant when it checked its
-   understanding. Practice gathers asynchronously, so the judgment can parse
-   these sources without changing the live conversation
-   ([interface](DESIGN.md#two-characters-where-structure-lives)).
+   responded to, and stays consistent with that response. Quick chats are Talk
+   threads. In Talk, **Reflect with tutor** reviews a stretch of conversation.
+   The background judgment can recognize uses throughout that stretch, but
+   records flaws and needs only where the reflection’s takeaways addressed
+   them. *Rules out:* drilling a point the learner was never taught.
+
+   The [two-character design](DESIGN.md#two-characters-where-structure-lives)
+   also counts a partner’s explanation or recast as something the learner
+   has seen. Direct practice from those moments is a later possibility.
+
 6. **Targets are hazy and agent-managed.** The agent creates and merges targets;
    near-duplicates and messy data are expected. Identity is the exact form for
    now.
