@@ -30,6 +30,8 @@ Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor op
 
 Free input hands a bare web URL to the reading importer. The later `importReading` action saves the reading. Other free submissions use the capture situation to select word intake, a tutor exchange or clarification. A clarification waits in Tutor, where the response resumes the original capture. Capture and a direct answer can see the image, and the extracted wording can then accompany a word intake. [Capture composer](../../public/capture.js) · [Capture situation](../../situations/capture.ts) · [Tutor input](../../situations/ask.ts)
 
+Home captures are classified and answered without a recent Tutor message window. A clarification reply carries the original submission and its clarification question. The exchange appears in Tutor and counts toward the last eight turns supplied on an ordinary Tutor ask. The tutor can search past exchanges with `recall`.
+
 The browser tracks Home submissions by receipt ID, waiting for the actual word response when intake is pending. The [preview](../../public/tutor-previews.js) queues replies by turn ID. Opening a preview selects that turn even if another answer has arrived. An outstanding clarification retains its reply target after the new-question cue clears.
 
 Talk, quick chats and ordinary Tutor questions can stream provisional text. `server.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. Home capture and clarification replies use JSON. [HTTP handler](../../server.ts) · [Streaming client](../../public/chat-stream.js)

@@ -9,6 +9,7 @@ import { readAttachment, saveAttachment } from './attachments.ts';
 import { actionSchema, openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { eventById, judgments } from './record.ts';
+import { situations } from './situations/index.ts';
 import type { TurnContext } from './tutor.ts';
 
 const demo = {
@@ -25,7 +26,7 @@ function imageFixture(t: TestContext) {
   const attachmentId = saveAttachment(path, jpeg);
   const calls: TurnContext[] = [];
   const backend = { ...demo, tutor: async (ctx: TurnContext) => {
-    calls.push(ctx);
+    calls.push({ ...ctx, tutorHistory: [...ctx.tutorHistory] });
     return demoTutor(ctx);
   } };
   let journal = openJournal(path, backend);
@@ -91,6 +92,35 @@ test('word and question paths route the same text to different destinations', as
   const word = await box.journal.act(actionSchema.parse({ ...capture('预算'), captureKind: 'word' }));
   assert.equal(word.captureResult?.kind, 'word');
   assert.equal(word.wordIntakes.at(-1)?.intent, 'save');
+});
+
+test('Home capture answers omit recent tutor turns and ordinary Tutor replies include them', async t => {
+  const { journal, calls, attachmentId } = imageFixture(t);
+  const tutor = { type: 'tutor' as const, surface: 'home', source: '' };
+  let before = await journal.act({ ...tutor, id: randomUUID(), message: 'What does 西北风 mean?' });
+  for (const submission of [
+    { ...capture('What does 赢点西北风喝喝 mean?'), captureKind: 'question' },
+    { ...capture('你可真行'), captureKind: 'phrase', captureIntent: 'explain' },
+    { ...capture('What does this say?'), captureKind: 'photo', captureIntent: 'read', attachmentId },
+    { ...capture('这本书值得看吗里的“值得”是什么意思'), captureKind: 'anything' },
+  ]) {
+    const answered = await journal.act(actionSchema.parse(submission));
+    assert.equal(answered.captureResult?.kind, 'tutor');
+    const ask = calls.findLast(call => call.trigger === 'ask')!;
+    assert.equal(ask.message, submission.text);
+    assert.deepEqual(situations.ask.buildInput(ask).recentTutorTurns, [], submission.captureKind);
+    assert.deepEqual(ask.tutorHistory, before.tutor); // Available to explicit recall.
+    assert.deepEqual(answered.tutor.slice(0, -2), before.tutor);
+    assert.equal(answered.tutor.at(-2)?.id, submission.id);
+    assert.equal(answered.tutor.at(-2)?.text, submission.text);
+    assert.equal(answered.tutor.at(-1)?.role, 'assistant');
+    before = answered;
+  }
+
+  await journal.act({ ...tutor, id: randomUUID(), message: 'Can you give another example?' });
+  const ask = calls.findLast(call => call.trigger === 'ask')!;
+  assert.equal(ask.message, 'Can you give another example?');
+  assert.deepEqual(situations.ask.buildInput(ask).recentTutorTurns, before.tutor.slice(-8));
 });
 
 test('an image-only ask survives restart and its background notice reads the stored image as quoted context', async t => {
@@ -219,16 +249,23 @@ test('keeping a sentence as a note uses the original text after repeated clarifi
   } finally { j.close(); }
 });
 
-test('a learner can clarify a grammar question conversationally in the demo tutor', async () => {
-  const j = openJournal(':memory:', demo);
-  try {
-    const sentence = capture('我昨天看了一部电影。');
-    await j.act(sentence);
-    const result = await j.act({ type: 'tutor', id: randomUUID(), surface: 'home', source: '',
-      captureQuestionId: sentence.id, message: 'I want to know whether 部 is the right measure word for a movie.' });
-    assert.match(result.tutor.at(-1)?.text ?? '', /部 is a measure word for films/);
-    assert.equal(result.wordIntakes.length, 0);
-  } finally { j.close(); }
+test('a capture clarification carries the original capture and its question into the answer', async t => {
+  const { journal, calls } = imageFixture(t);
+  const sentence = capture('我昨天看了一部电影。');
+  const initial = await journal.act(sentence);
+  const message = 'I want to know whether 部 is the right measure word for a movie.';
+  const result = await journal.act({ type: 'tutor', id: randomUUID(), surface: 'home', source: '',
+    captureQuestionId: sentence.id, message });
+  assert.match(result.tutor.at(-1)?.text ?? '', /部 is a measure word for films/);
+  assert.equal(result.wordIntakes.length, 0);
+  const clarification = { text: sentence.text, question: initial.tutor.at(-1)!.text, previousReply: undefined };
+  const classify = calls.findLast(call => call.trigger === 'capture')!;
+  assert.deepEqual(situations.capture.buildInput(classify), {
+    message, source: '', clarification, focus: undefined, captureTask: undefined,
+  });
+  const ask = situations.ask.buildInput(calls.findLast(call => call.trigger === 'ask')!);
+  assert.deepEqual(ask.captureClarification, clarification);
+  assert.deepEqual(ask.recentTutorTurns, []);
 });
 
 test('an inferred target absent from the evidence produces a tutor question', async () => {
