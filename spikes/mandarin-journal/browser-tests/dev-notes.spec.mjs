@@ -219,14 +219,12 @@ test.describe('developer mode', () => {
     await expect(note(page)).toBeHidden({ timeout: 1000 });
     await expect.poll(() => failures).toBeGreaterThan(0);
     const [local] = await queued(page);
-    expect(local.bytes).toBeGreaterThan(0);
     await page.evaluate(() => window.dispatchEvent(new Event('pagehide')));
     const [early] = await savedNotes(request, fixtureURL);
-    expect(early).toMatchObject({ text: local.text, createdAt: local.createdAt, context: local.context });
-    expect(early).not.toHaveProperty('attachmentId');
-    expect(await page.evaluate(() => window.keepalives)).toEqual([{
-      clientId: local.clientId, text: local.text, createdAt: local.createdAt, context: local.context,
-    }]);
+    const { clientId, bytes, ...observation } = local;
+    expect(bytes).toBeGreaterThan(0);
+    expect(early).toEqual({ ...observation, id: 1 });
+    expect(await page.evaluate(() => window.keepalives)).toEqual([{ clientId, ...observation }]);
     expect(await queued(page)).toEqual([local]);
     await page.reload();
     await expect(bubble(page)).toBeVisible();
@@ -263,6 +261,28 @@ test.describe('developer mode', () => {
     expect(saved.text).toBe('Keep text');
     expect(saved).not.toHaveProperty('attachmentId');
     await expect.poll(() => queued(page)).toEqual([]);
+  });
+
+  test('a rejected note stays queued without blocking later saves', async ({ page, fixtureURL, request, isMobile }) => {
+    test.skip(isMobile, 'Desktop shortcut');
+    let rejected = 0;
+    await page.route('**/api/dev-notes', route => {
+      if (route.request().postDataJSON().text === 'Try again') {
+        rejected++;
+        return route.fulfill({ status: 503 });
+      }
+      return route.continue();
+    });
+    await page.goto(fixtureURL);
+    for (const text of ['Try again', 'Deliver now']) {
+      await bubble(page).click();
+      await note(page).fill(text);
+      await note(page).press('Enter');
+      await expect(note(page)).toBeHidden();
+      await expect.poll(() => rejected).toBeGreaterThan(0);
+    }
+    expect((await savedNotes(request, fixtureURL))[0].text).toBe('Deliver now');
+    await expect.poll(() => queued(page)).toMatchObject([{ text: 'Try again' }]);
   });
 
   test('a storage failure leaves the note editable and unsent', async ({ page, fixtureURL, isMobile }) => {

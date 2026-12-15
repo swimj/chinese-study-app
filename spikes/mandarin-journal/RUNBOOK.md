@@ -69,7 +69,13 @@ From the journal directory, start the fixture with `JOURNAL_DEV_NOTES=1 npm star
 
 On screens wider than 760 pixels, click **Dev** on the left or press **Ctrl+Shift+Y**. Opening the editor records the room, time, viewport, revisions, current card and step or reading and paragraph when available, and up to six recent visible turns of up to 400 characters each. The browser also tries to draw the page as a JPEG. This works over HTTP without screen capture permissions. Layout and fonts can differ from the page.
 
-Type up to 4,000 characters. **Shift+Enter** adds a line. **Enter** or **Save** saves and returns focus. If the image fails, the text and context still save. **Escape** cancels without uploading anything.
+Type up to 4,000 characters. **Shift+Enter** adds a line. **Enter** or **Save** writes the note to this browser’s IndexedDB and returns focus immediately, even offline. If browser storage fails, the dialog keeps your text so you can copy it or retry. **Escape** discards the open draft.
+
+The browser uploads one saved note at a time. A screenshot still being drawn can join the saved note for up to four seconds from opening the dialog. If capture fails or the page closes before the image is stored, the text and context can still reach the server. A failed upload keeps the stored JPEG for retry.
+
+If the journal is unreachable, leave a tab open or reopen the same journal URL in the same browser profile with developer mode enabled. Retries back off to once a minute. Clearing site data can erase unsent notes. The queue belongs to the URL’s origin, so avoid pointing that origin at a different journal while uploads are pending.
+
+Hiding or closing the page also makes a best-effort send of queued text and context. The browser keeps the local copy until a normal upload succeeds. If the image arrives later, the server adds it to the same note. A pull made in between will have the text only. The inbox won’t receive a second hand-in for that image.
 
 ### Send observations to the chief for review
 
@@ -93,7 +99,7 @@ Keep using the same journal URL and pull from one machine at a time. The cursor 
 
 ### Storage and API
 
-`GET /api/dev-notes?after=<cursor>` returns up to 100 `notes` in ascending ID order and a `nextCursor`. The editor uploads a JPEG of at most 1 MiB to `POST /api/dev-notes/screenshots` and saves the note through `POST /api/dev-notes`. The pull resolves an optional `attachmentId` at `GET /api/dev-notes/screenshots/<attachmentId>`. If the image is missing after a restore, the hand-in still includes the text and context.
+`GET /api/dev-notes?after=<cursor>` returns up to 100 `notes` in ascending ID order and a `nextCursor`. The editor uploads a JPEG of at most 1 MiB to `POST /api/dev-notes/screenshots` and saves the note through `POST /api/dev-notes`. The editor sends a stable `clientId` and the browser’s UTC save time as `createdAt`. Replays return the same numeric ID. Notes saved before this upgrade keep their original IDs and times. The pull resolves an optional `attachmentId` at `GET /api/dev-notes/screenshots/<attachmentId>`. If the image is missing after a restore, the hand-in still includes the text and context.
 
 SQLite backups include the separate `dev_notes` table. They omit the adjacent `<journal>.dev-notes/` directory, for example `live.sqlite.dev-notes/`. Copy that folder separately if you need the images. Learner screenshots stay in `<journal>.attachments/`.
 

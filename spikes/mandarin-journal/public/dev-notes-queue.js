@@ -3,7 +3,10 @@
 async function transaction(action) {
   const db = await new Promise((resolve, reject) => {
     const open = indexedDB.open('mandarin-journal-dev-notes', 1);
-    open.onupgradeneeded = () => open.result.createObjectStore('notes', { autoIncrement: true });
+    open.onupgradeneeded = () => {
+      const store = open.result.createObjectStore('notes', { autoIncrement: true });
+      store.createIndex('order', 'order');
+    };
     open.onsuccess = () => resolve(open.result);
     open.onerror = () => reject(open.error);
   });
@@ -42,16 +45,17 @@ async function upload({ note, jpeg }) {
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid developer note receipt');
 }
 
-// Claim the oldest row atomically across tabs. An interrupted capture or a
-// tab closed during upload can hold the queue only until its deadline.
+// Claim one row atomically across tabs. The current upload (-1) sorts before
+// new notes (0), then retries in order of last failure. A tab closed during
+// capture or upload can hold the queue only until its deadline.
 async function claim() {
   let item;
   await transaction(store => {
-    const request = store.openCursor();
+    const request = store.index('order').openCursor();
     request.onsuccess = () => {
       const cursor = request.result;
       if (!cursor) return;
-      const { key, value } = cursor;
+      const { primaryKey: key, value } = cursor;
       const delay = value.waitUntil - Date.now();
       if (delay > 0) {
         item = { delay };
@@ -59,7 +63,7 @@ async function claim() {
       }
       const lease = Date.now() + 12000;
       item = { key, value, lease };
-      cursor.update({ ...value, waitUntil: lease });
+      cursor.update({ ...value, order: -1, waitUntil: lease });
     };
     return request;
   });
@@ -90,6 +94,8 @@ export function devNoteQueue() {
       fetch('/api/dev-notes', {
         method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(note),
         mode: 'same-origin', redirect: 'error', priority: 'low', keepalive: true,
+      }).then(response => {
+        if (!response.ok) sentWhileHidden.delete(note.clientId);
       }).catch(() => sentWhileHidden.delete(note.clientId));
     }
   }
@@ -127,7 +133,7 @@ export function devNoteQueue() {
         try {
           await upload(value);
         } catch (error) {
-          await updateWaiting(key, item.lease);
+          await updateWaiting(key, item.lease, { order: Date.now() });
           throw error;
         }
         await transaction(store => store.delete(key));
@@ -142,6 +148,9 @@ export function devNoteQueue() {
       running = false;
     }
   }
+  // An already-open tab can finish a delivery after the saving tab closes.
+  const channel = new BroadcastChannel('mandarin-journal-dev-notes');
+  channel.onmessage = drain;
   drain();
   window.addEventListener('online', drain);
   window.addEventListener('pageshow', drain);
@@ -152,9 +161,10 @@ export function devNoteQueue() {
     const note = { clientId, createdAt: new Date().toISOString(), text, context };
     const waiting = !capture.done;
     const key = await transaction(store => store.add({
-      note, jpeg: capture.jpeg, waitUntil: waiting ? capture.deadline : 0,
+      note, jpeg: capture.jpeg, order: 0, waitUntil: waiting ? capture.deadline : 0,
     }));
     pending.set(clientId, note);
+    channel.postMessage(null);
     if (waiting) {
       capture.promise.then(jpeg => updateWaiting(key, capture.deadline, { jpeg })).catch(() => {
         // The committed text remains sendable at the capture deadline.
