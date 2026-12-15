@@ -43,6 +43,8 @@ export interface TurnContext {
   message: string;
   surface: string;
   source: string;
+  /** Omit the inline window for an ask while keeping tutorHistory available to recall. */
+  omitRecentTutorTurns?: boolean;
   tutorHistory: { role: 'user' | 'assistant'; text: string; source?: string }[];
   chatHistory: { role: 'user' | 'assistant'; text: string; source?: string }[];
   saved: { kind: string; title: string; detail: string }[];

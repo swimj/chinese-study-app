@@ -26,7 +26,7 @@ ${exerciseDesign} For stash and note set exercise=null. For practice supply a co
     trigger: input.trigger,
     surface: input.surface,
     source: input.source,
-    recentTutorTurns: input.tutorHistory.slice(-8),
+    recentTutorTurns: input.omitRecentTutorTurns ? [] : input.tutorHistory.slice(-8),
     recentChatTurns: input.surface.toLowerCase() === 'chat' ? input.chatHistory.slice(-6) : undefined,
     topic: input.topic,
     readingContext: input.readingContext,

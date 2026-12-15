@@ -1850,7 +1850,7 @@ async function handleHomeCapture(
     } else s.tutor.push({ role: 'assistant', text: 'Looking into ' + route.target + '…', lookingInto: intake.id });
     return;
   }
-  const askContext: TurnContext = { ...ctx, trigger: 'ask' };
+  const askContext: TurnContext = { ...ctx, trigger: 'ask', omitRecentTutorTurns: true };
   const response = await consult(backend, 'ask', askContext);
   s.tutor.push(learner, { role: 'assistant', text: response.reply, source });
   const quoted = a.captureIntent && a.captureIntent !== 'wording';
