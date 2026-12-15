@@ -34,6 +34,10 @@ runtime designs retained for interpretation and rationale.
 [Add-word chat](../SPECS/vocabulary-learning.md#add-word-chat) defines when
 intake adds a word, asks for confirmation, or changes a learner’s selected senses.
 
+[Session Connections](../SPECS/session-debrief.md) explains what Connections
+draws from a completed session, why there may be no notes, and what retry
+preserves. For endpoints, see the [session debrief API](api.md#session-debrief).
+
 [What’s New](whats-new.md#content-and-publication) defines the blog’s publication
 and unread-update contract; its persistence and operator sections explain how
 the application realizes those promises.
