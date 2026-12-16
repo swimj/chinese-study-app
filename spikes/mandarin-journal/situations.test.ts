@@ -517,6 +517,10 @@ test('correction teaching quotes the actual slip and checks the concrete phrase 
   assert.throws(() => validate({ recall: { ...recall, prompt: 'What would you tell the parents?' } }), /Mandarin cloze/);
   const copied = { ...recall, answer: '把下乡这件事看得太绝对', prompt: '我觉得不能____。 “I think we need some nuance.”' };
   assert.throws(() => validate({ recall: copied }), /fresh situation/);
+  const short = { ...recall, prompt: '你____？ “Are you taking too absolute a view of this?”' };
+  assert.equal(validate({ recall: short }).recall.prompt, short.prompt);
+  const comparison = { ...recall, prompt: '你怎么____下乡这件事？ “How do you view the experience?”' };
+  assert.throws(() => validate({ recall: comparison }), /fresh situation/);
   assert.throws(() => validateTurn('ask', { reply: 'OK', correctionLesson: pair }, base), /Only correction teaching/);
 });
 
@@ -533,6 +537,7 @@ test('a correction recall avoids the comparison even when the blank hides the co
   for (const prompt of [
     '要是明天再下雨，我们就待在家里。今天它____坏了。 “It broke again today.”',
     '要是明天____下雨，我们就待在家里。 “If it rains again tomorrow, we’ll stay home.”',
+    '先看看天气预报。要是明天____下雨，我们就待在家里。 “If it rains again tomorrow, we’ll stay home.”',
   ]) assert.throws(() => validate(prompt), /fresh situation/);
 
   const instructions = instructionsFor('correctionLesson');

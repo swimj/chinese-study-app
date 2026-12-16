@@ -42,14 +42,13 @@ For recall, choose a different situation where someone has a reason to say the s
 
 In recall.prompt, put both a short Mandarin cloze with one ____ for the expression and an English frame conveying the intended meaning. Include any detail needed to fill a slot. The cue supplies the rest of the sentence; the learner types just the missing expression. For a word like 修复, leave its object visible. For a pattern with an internal slot, blank out the whole pattern, including its filled slot. Present the English frame as something someone might say, without a label or instructions. For example, if they learned 把…看得太绝对, 孩子该不该用手机？我觉得不能____，还得看孩子多大。 with the frame “take too absolute a view of this issue” makes 把这件事看得太绝对 a precise answer. Keep Chinese answers and their readings out of the cue. In answer, give the actual Mandarin words to type. For a construction such as 越…越…, fill its slots with what the speaker would say in this cue. In accepted, include other written answers that express this same construction and fit the cue. Leave citation placeholders out of the answers. ${cardExplanation}`;
 
-// Filling the blank with the target can hide a copy of the contrast (e.g. 又 in place of 再).
-// Compare the visible Mandarin on either side of the blank, ignoring the English frame.
-function echoesContrast(prompt: string, sentence: string): boolean {
-  if (normalizedCue(prompt).includes(normalizedCue(sentence))) return true;
-  const mandarin = (text: string) => text.replace(/[^\p{Script=Han}\p{N}]/gu, '');
-  const [before, after] = prompt.split('____').map(mandarin);
-  const example = mandarin(sentence);
-  return before.length + after.length < example.length && example.startsWith(before) && example.endsWith(after);
+// The contrast can be quoted inside a longer cue or copied with the other wording
+// blanked out. Try the noticed forms there so a shared fragment like 你____？ alone
+// cannot turn a fresh cue into a match.
+function echoesContrast(prompt: string, sentence: string, target: CorrectionLessonRequest): boolean {
+  const example = normalizedCue(sentence);
+  return normalizedCue(prompt).includes(example) || [target.flawedForm, ...target.relatedForms].some(form =>
+    normalizedCue(prompt.replace('____', form)).includes(example));
 }
 
 export const correctionLesson: Situation<typeof schema, { beats: Beat[]; recall: CorrectionLesson['recall'] }> = {
@@ -82,7 +81,7 @@ export const correctionLesson: Situation<typeof schema, { beats: Beat[]; recall:
     const error = recallCueError(recall.answer, recall);
     if (error) throw new Error(error);
     if (repeatsRecall(recall.answer, recall.prompt, [target.line, corrected, contrast?.sentence ?? '', ...target.previousPrompts]) ||
-        (contrast && echoesContrast(recall.prompt, contrast.sentence)))
+        (contrast && echoesContrast(recall.prompt, contrast.sentence, target)))
       throw new Error('A correction recall needs a fresh situation');
     const beats: Beat[] = [
       { id: 'your-line', parts: [{ kind: 'text', text: 'You wrote “' + quote + '”' }, { kind: 'text', text: meaning }] },
