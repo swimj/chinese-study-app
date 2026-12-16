@@ -716,8 +716,10 @@ test('revealed practice answer supplies the target reading, a catalog fallback, 
   } finally { box.done(); }
 });
 
-for (const choice of ['remembered', 'checked', 'refreshed'] as const) {
-  test(`fixture refresh: ${choice} records help, then the later recall supplies the evidence`, async () => {
+for (const [choice, outcome] of [
+  ['remembered'], ['checked', 'confirmed'], ['checked', 'forgotten'], ['refreshed'],
+] as const) {
+  test(`fixture refresh: ${outcome ?? choice} records help, then the later recall supplies the evidence`, async () => {
     const box = sandbox();
     await buildFixture(box.path);
     let j = openJournal(box.path, demo);
@@ -749,6 +751,7 @@ for (const choice of ['remembered', 'checked', 'refreshed'] as const) {
       assert.equal(openings[0].text, choice);
       const attempt = j.getAttempt(action.id)!.attempt;
       assert.equal(attempt.answer, choice);
+      assert.equal(attempt.checkOutcome, undefined);
       assert.equal(attempt.card.id, opening.id);
       assert.equal(attempt.card.followUp, undefined);
       assert.equal(attempt.result.correct, null);
@@ -777,8 +780,20 @@ for (const choice of ['remembered', 'checked', 'refreshed'] as const) {
         assert.deepEqual(card.refreshTargetRanges, opening.refreshTargetRanges);
         assert.equal(card.lookupParts, undefined);
         await assert.rejects(j.act({ ...action, id: randomUUID() }), /not waiting/);
-        await j.act({ id: randomUUID(), type: 'next', cardId: opening.id });
+        const next = { id: randomUUID(), type: 'next' as const, cardId: opening.id };
+        if (choice === 'refreshed')
+          await assert.rejects(j.act({ ...next, checkOutcome: 'forgotten' }), /Check the meaning/);
+        const advance = outcome === 'forgotten' ? { ...next, checkOutcome: outcome } : next;
+        await j.act(advance);
+        await j.act(advance);
       }
+      const saved = j.getAttempt(action.id)!.attempt;
+      assert.equal(saved.answer, choice);
+      assert.equal(saved.checkOutcome, outcome);
+      assert.equal(saved.result.correct, null);
+      assert.equal(j.get().attempts.filter(a => a.card.id === opening.id).length, 1);
+      assert.deepEqual(events(db).filter(e => e.kind === 'refresh'), openings);
+      assert.deepEqual(j.priority(at).find(r => r.target.form === '分心'), before);
       for (let i = 0; i < 2; i++) await finishFixtureCard(j, box.path);
       const recall = j.get().practice.card!;
       assert.equal(recall.kind, 'recall');
@@ -820,11 +835,11 @@ for (const choice of ['remembered', 'checked', 'refreshed'] as const) {
 }
 
 test('a legacy refresh session resumes its help or checks the prepared meaning without a stored gloss', async t => {
-  const box = sandbox();
-  t.after(box.done);
-  await buildFixture(box.path);
   // Older sessions kept the choice on the card and had no refresh attempt row or target offsets.
-  for (const choice of ['refreshed', undefined] as const) {
+  for (const choice of ['refreshed', undefined, 'checked'] as const) {
+    const box = sandbox();
+    t.after(box.done);
+    await buildFixture(box.path);
     body(box.path, s => {
       const current = s.practice.cards[0];
       Object.assign(current, { kind: 'refresh', prompt: '去车站时，我还是容易分心。', answer: '分心', targets: ['分心'],
@@ -840,6 +855,14 @@ test('a legacy refresh session resumes its help or checks the prepared meaning w
       assert.ok(!j.get().attempts.some(a => a.card.id === card.id && a.card.kind === 'refresh'));
       if (choice === 'refreshed') {
         assert.equal(card.refresher?.callback, 'You used it at the station.');
+      } else if (choice === 'checked') {
+        assert.equal(card.refreshMeaning, '分心 means to lose focus.');
+        const id = randomUUID();
+        await j.act({ id, cardId: card.id, type: 'next', checkOutcome: 'forgotten' });
+        const attempt = j.getAttempt(id)!.attempt;
+        assert.equal(attempt.answer, 'checked');
+        assert.equal(attempt.checkOutcome, 'forgotten');
+        assert.equal(attempt.card.followUp, undefined);
       } else {
         const checked = await j.act({ id: randomUUID(), cardId: card.id, type: 'refreshChoice', choice: 'checked' });
         assert.equal(checked.practice.card?.refreshMeaning, '分心 means to lose focus.');

@@ -190,11 +190,13 @@ retrying the same capture preserves the destinations already recorded.
      is still unfamiliar can appear first in a fresh sentence using the sense
      the learner encountered. The sentence highlights the expression. The
      surrounding words are available for incidental lookup. **I know it**
-     moves on. **Let me check** shows the meaning. **Refresh my memory**
+     moves on. **Let me check** shows the meaning, then the learner can
+     say **I had it right** or **I’d forgotten**. **Refresh my memory**
      adds a brief explanation and a callback to the reading, chat or word
      intake. Each response leaves one follow-up open.
      After two other cards, a fresh situation calls for the same word in typed
-     recall. The opening records a preference for help. The graded follow-up
+     recall. The opening records the help requested and any reported
+     outcome of a check. The graded follow-up
      supplies the evidence for priority and graduation.
    - **A correction can earn another turn.** When practice feedback supplies an
      expression the learner was reaching for, the tutor can choose one fresh

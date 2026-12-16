@@ -197,7 +197,7 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ id, type: z.literal('skipForToday'), cardId: text, attemptId: text, form: text }),
   z.object({ id, type: z.literal('withdrawAdmission'), cardId: text, form: text.optional() }),
   z.object({ id, type: z.literal('undoAdmissionWithdrawal'), withdrawalId: id }),
-  z.object({ id, type: z.literal('next'), cardId: text }),
+  z.object({ id, type: z.literal('next'), cardId: text, checkOutcome: z.enum(['confirmed', 'forgotten']).optional() }),
   z.object({ id, type: z.literal('wrapPractice'), sessionId: text }),
   z.object({ id, type: z.literal('flagExercise'), attemptId: text }),
   z.object({ id, type: z.literal('lessOfThisTopic'), attemptId: text }),
@@ -253,6 +253,8 @@ type Reflection = {
 /** flagged: when the learner marked the exercise as bad; it then counts for nothing. */
 type Attempt = {
   id: string; card: QueuedCard; answer: string; result: Result; flagged?: string;
+  /** Only set when continuing after a meaning check. Older checks have no reported outcome. */
+  checkOutcome?: Extract<Action, { type: 'next' }>['checkOutcome'];
   topicPreference?: TopicPreference;
   gradeSource?: 'rule' | 'tutor' | 'rule_fallback';
   tutorVerdict?: 'valid_alternative' | 'ambiguous_cue' | 'miss';
@@ -2581,6 +2583,13 @@ function matchesPaste(doc: ReadingState['imports'][number], pasted: ReturnType<t
     !legacyImportWarning(doc);
 }
 
+function refreshAttempt(id: string, card: QueuedCard): Attempt {
+  // Keep the learner's response with the sentence they saw. The reserved cloze belongs to the session.
+  const { followUp, ...opening } = card;
+  if (!opening.refreshChoice) throw new Error('Missing refresh choice');
+  return { id, card: opening, answer: opening.refreshChoice, result: { correct: null, feedback: '' } };
+}
+
 function completePracticeCard(s: State, at: string) {
   const seconds = finishCard(s.practice, new Date(at));
   s.practiceTime.push({ at, seconds });
@@ -2921,6 +2930,8 @@ async function mutate(
       const p = s.practice,
         c = p.session ? currentCard(p) : p.cards[p.index];
       if (!c || a.cardId !== c.id) throw new JournalConflict('This exercise changed. Refresh the session.');
+      if (a.type === 'next' && a.checkOutcome && (c.kind !== 'refresh' || c.refreshChoice !== 'checked'))
+        throw new JournalConflict('Check the meaning before reporting what you remembered.');
       if (a.type === 'withdrawAdmission') {
         const session = p.session;
         if (!session) throw new Error('A practice card needs a session');
@@ -2959,9 +2970,7 @@ async function mutate(
         if (!p.session || !c.refresher || !c.followUp) throw new Error('Incomplete refresh card in session');
         c.refreshChoice = a.choice;
         putAsideCards(s, new Set(expressionForms(c)));
-        // Keep the learner's response with the sentence they saw. The reserved cloze belongs to the session.
-        const { followUp, ...opening } = c;
-        outbox.attemptChanges.append({ id: a.id, card: opening, answer: a.choice, result: { correct: null, feedback: '' } });
+        outbox.attemptChanges.append(refreshAttempt(a.id, c));
         outbox.events.push({
           id: a.id, at: now, kind: 'refresh', surface: 'practice', ref: c.id, text: a.choice, targets: c.targets,
           context: {
@@ -2974,6 +2983,17 @@ async function mutate(
       }
       if (c.kind === 'refresh') {
         if (a.type !== 'next' || !c.refreshChoice) throw new JournalConflict('Choose how much help you want before continuing.');
+        if (c.refreshChoice === 'checked') {
+          const attempt = s.attempts.findLast(item => item.card.id === c.id && item.answer === 'checked');
+          const checkOutcome = a.checkOutcome ?? 'confirmed';
+          if (attempt) {
+            attempt.checkOutcome = checkOutcome;
+            outbox.attemptChanges.edited.push(attempt);
+          } else {
+            // Early sessions kept the choice only on the card.
+            outbox.attemptChanges.append({ ...refreshAttempt(a.id, c), checkOutcome });
+          }
+        }
         completePracticeCard(s, now);
         return;
       }
