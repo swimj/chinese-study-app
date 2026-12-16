@@ -24,9 +24,18 @@ reaching the target. In Daily mix, **Wrap up** finishes the work already
 opened by lessons, refreshes, corrections and misses. Each open expression
 keeps its own follow-up.
 
-When the available evidence yields no eligible work, the tutor says “That’s
-enough for today” and points the learner toward reading or other time with
-Mandarin. This can happen before the daily target.
+The [tutor compares learning opportunities](design/practice-curation.md)
+in the background and prepares the strongest next steps. A question about
+several expressions in a poem can be one opportunity to understand the verse.
+A deliberate save from another reading may be a better use of practice time.
+Admission allows teaching an expression. The tutor decides whether to teach
+it and what the learner should be able to do afterwards.
+
+Daily mix honours work already begun and explicit practice requests. Each
+new opening takes the next eligible prepared card. If nothing is ready and
+there is no work left to finish, the learner sees
+**Nothing more ready right now**. This can happen before the daily target.
+They can check again later.
 
 ## Where this is going
 
@@ -60,13 +69,15 @@ show up in open answers, not only from exercises aimed at one target.
   interpretations of events that name the model and prompt that made them and
   can be rerun. The record is mostly invisible. [Traces on individual
   pieces](DESIGN.md#later) are a possibility for later.
-- **Internals**: what the system derives or has in progress: targets, the
-  priority estimate, practice queues, background jobs, materialized views.
+- **Opportunities** describe what the learner could learn, including a
+  particular sense, pattern or distinction. The record keeps the tutor’s
+  intentions, evidence and decisions even when practice never follows.
+- **Internals** include practice queues, background jobs and materialized views.
 - **Targets**: what the learner trains: words with their uses (senses),
   expressions and constructions (patterns with slots, such as 本来想…结果…),
   all first-class.
 - **Days**. The **waking day** starts at 4 a.m. in the learner’s time zone
-  and governs daily practice progress and the new-word allowance. Practice
+  and governs daily practice progress and pool renewal. Practice
   at 1 a.m. counts toward the preceding waking day. Recall schedules, clean
   days and other day-based learning rules use the learner’s local calendar
   day, which starts at midnight. The journal stores times as UTC instants and
@@ -112,10 +123,10 @@ retrying the same capture preserves the destinations already recorded.
 
 ## Principles
 
-1. **The log is the source of truth.** Events are immutable; everything else is
-   derived and rebuildable, including after targets are merged or split.
-   Performance comes later from materialized views chosen once access patterns
-   are known. *Rules out:* storing a target's state as primary data.
+1. **The log is the source of truth.** Learner events are immutable. Teaching
+   and curation decisions also belong to the record. Preserve what was known
+   and decided at the time. Rebuild current state from that evidence, including
+   after targets are merged or split. A target's state is always derived.
 2. **Priority, not memory.** The app does not exist to fight forgetting; with
    an explosion of possible targets that framing becomes a burden. Forgetting is
    fine while the overall trend rises. Priority comes from everything the
@@ -132,14 +143,18 @@ retrying the same capture preserves the destinations already recorded.
 4. **What the learner sees is decoupled from scheduling.** Open answers get
    feedback without a grade; judgments feed priority internally. Scheduling is
    an internal construct, never a product feature (the SRS mistake).
-5. **One tutor voice; judgment follows it.** The tutor teaches in the moment;
-   the background judgment is the slower path that updates state and steers
-   practice, and never speaks. It reads only language the tutor has already
-   responded to, and stays consistent with that response. Quick chats are Talk
-   threads. In Talk, **Reflect with tutor** reviews a stretch of conversation.
-   The background judgment can recognize uses throughout that stretch, but
-   records flaws and needs only where the reflection’s takeaways addressed
-   them. *Rules out:* drilling a point the learner was never taught.
+5. **One tutor voice.** The tutor responds in the moment. Later judgments
+   must respect what the tutor accepted or explained. In Talk, **Reflect
+   with tutor** reviews a stretch of conversation. The language notice can
+   recognize uses throughout that stretch, but records flaws and needs only
+   where the reflection’s takeaways addressed them.
+
+   The tutor may keep a private reserve of other possible refinements in
+   the learner’s own lines. Spotting a possibility creates no learner error,
+   grade or owed exercise. Introduce an unseen refinement in a small lesson
+   before testing it. Record teaching on a reply’s first confirmed display,
+   an explicit reveal or a finished lesson. A mention or undelivered reply
+   leaves teaching unconfirmed. Seeing an explanation leaves mastery open.
 
    The [two-character design](DESIGN.md#two-characters-where-structure-lives)
    also counts a partner’s explanation or recast as something the learner
@@ -196,11 +211,11 @@ retrying the same capture preserves the destinations already recorded.
      the journal can ask the learner to check what they entered. The answer
      stays hidden. Only the submission the learner keeps supplies evidence for
      priority and graduation.
-   - **A refresh asks how much help the learner wants.** A useful word that
-     is still unfamiliar can appear first in a fresh sentence using the sense
-     the learner encountered. The sentence highlights the expression. The
-     surrounding words are available for incidental lookup. **I know it**
-     moves on. **Let me check** shows the meaning, then the learner can
+   - **A refresh asks how much help the learner wants.** Reserve this for
+     unfamiliarity with the expression itself. Show it first in a fresh
+     sentence using the sense the learner encountered. Highlight the
+     expression. The surrounding words are available for incidental lookup.
+     **I know it** moves on. **Let me check** shows the meaning, then the learner can
      say **I had it right** or **I’d forgotten**. **Refresh my memory**
      adds a brief explanation and a callback to the reading, chat or word
      intake. Each response leaves one follow-up open.
@@ -238,13 +253,12 @@ retrying the same capture preserves the destinations already recorded.
      reading, then reveals the answer. **Knew it** and **Didn't know** record
      recognition only. Admission, recall strength, clean days, graduation and
      Past mistakes depend on their own evidence.
-   - **A reminder ends with recognition.** When stronger work runs short,
-     practice can show a saved, asked-about or repeatedly looked-up expression
-     with its meaning in the context where the learner met it. **Good reminder** leaves the piece
-     eligible for another reminder sooner. **I've got this** spaces it further
-     out. The response records how the learner wants to revisit that piece.
-     Recall admission, weakness, clean days and graduation depend on their
-     own evidence. The reminder opens no further work in the session.
+   - **A reminder ends with recognition.** A light reminder competes with
+     all other practice. It can bring back an expression, a pattern or a
+     distinction such as 感觉 and 觉得. It needs recorded teaching of that
+     precise point. Without it, teach the point first. **Good reminder**
+     brings it back sooner and **I've got this** spaces it further out.
+     Neither response earns recall credit or opens further work.
    - **Asking for a reveal is a recorded attempt.** On typed recall or choice,
      **Show me** reveals the expected answer immediately. The tutor offers one
      short memory hook for the expression. The record distinguishes a reveal
@@ -316,9 +330,10 @@ retrying the same capture preserves the destinations already recorded.
    sentence has pinyin, the learner can hover over or activate its pinyin
    control to reveal the reading, including when revisiting a lesson. Exercises are
    generated from where the word is in its lifecycle.
-9. **New words have backpressure and a bounded lifecycle.** Practice paces new
-   lessons by how many words are weak or settling and how many were taught on
-   the current waking day. It offers at most one new lesson every few cards.
+9. **The tutor sets the pace for new words.** Weigh a new lesson and its
+   follow-up against the value of other work, including words that are weak
+   or settling. There is no backlog threshold that blocks new learning, no
+   daily allowance and no fixed number of cards between new words.
    A new word returns in typed recall after two other cards. Practice completes
    that recall before opening another new-word lesson. If the learner leaves
    before a newly taught word's first recall, it is first in line when they
@@ -336,8 +351,8 @@ retrying the same capture preserves the destinations already recorded.
 
    A miss resets the schedule. Fourteen days after graduation, one typed recall
    checks every policy the same way. It is measurement, not maintenance, and a
-   miss reopens the word like any miss. Due recalls are best effort: they
-   compete by priority, ranked high, and a backlog never takes over a session.
+   miss reopens the word like any miss. Due recalls compete for practice time
+   once eligible. A backlog never takes over a session.
    Each policy reports its check-up pass rate and the recalls spent to
    graduate. Lifecycle state is derived from the record (principle 1).
 10. **Old structure is scaffolding.** It stays only while new policies are
@@ -351,7 +366,8 @@ retrying the same capture preserves the destinations already recorded.
     intermediate-to-advanced learner in situations they are likely to meet or
     want to discuss. One encounter can establish a reusable pattern. Meeting
     the expression elsewhere or reaching for it in conversation strengthens
-    its case. A curiosity can stay in the scrapbook and return as a reminder.
+    its case. A curiosity can stay in the scrapbook. An explanation the
+    learner saw can later support a reminder.
 
     A lookup shows that the learner needed help understanding a particular
     passage in Read, a line on a practice card, a message in Talk, or a tutor reply. Looking up text on a card
@@ -361,7 +377,8 @@ retrying the same capture preserves the destinations already recorded.
     judgment of its own. Meeting it in distinct readings, cards, or messages strengthens
     the case for practice. The judge considers whether the learner is likely to produce
     it. An expression judged recognition-only from its first encounter can
-    return in a read check or reminder. The evidence stays in the reader ledger.
+    return in a read check, or in a reminder after teaching. The evidence
+    stays in the reader ledger.
 
     When an expression loses its last admission, the journal retires that
     exact form from all practice. It drops queued cards and owed follow-ups
@@ -380,7 +397,7 @@ evidence, not produced language. Mistakes say more than correct recalls.
 
 | From the hosted app | Becomes |
 | --- | --- |
-| Words, chosen senses and recall history (counts, last miss, latest wrong answers) | Targets with a weak priority input (at most a tenth of a fresh need) |
+| Words, chosen senses and recall history (counts, last miss, latest wrong answers) | Targets with earlier learning evidence for the tutor to weigh |
 | Unstudied words in the stash | Words waiting to be taught, like journal saves |
 | Dismissals and production suppression | Learner preferences |
 | Sense policy: inventory of uses, default useful senses, how senses are introduced | Teaching policy |

@@ -93,9 +93,10 @@ differently. Each gives the learner a way back and access to the same tutor.
   the learner has reached. It reflects progress across short visits,
   including Past mistakes. Reaching the mark leaves the next card available
   when there is useful work. The learner can wrap up open work when ready to
-  leave. When the tutor runs out of useful cards, **That’s enough for today**
-  offers the Library and a way home. [Before the target](design/practice/before-target-phone.png)
-  · [Target met](design/practice/target-met-phone.png) · [End of the day](design/practice/enough-today-phone.png)
+  leave. When the pool has no eligible card ready and open work is
+  finished, **Nothing more ready right now** offers **Check again**, the
+  Library and a way home. [Before the target](design/practice/before-target-phone.png)
+  · [Target met](design/practice/target-met-phone.png) · [Earlier end screen](design/practice/enough-today-phone.png)
 - **Scrapbook** groups pieces around readings and conversations. The
   learner can browse the table, open a piece or switch to **List** from
   the journal menu.

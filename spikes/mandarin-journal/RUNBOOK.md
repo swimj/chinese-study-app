@@ -39,6 +39,11 @@ worktrees, which receive a copy of the root `.env`, stay on the offline tutor. W
 tutor. The startup line names the journal, the tutor mode, the path and the
 snapshot it just took.
 
+The server [curates Daily mix](#trace-practice-curation) in the background,
+including on startup. In live tutor mode this can send private journal evidence
+to the tutor and incur comparison and preparation charges before anyone opens
+Practice. Use `JOURNAL_DEMO=1 npm start` for a scripted comparison on the fixture.
+
 **After a merge:** stop the server, pull, run `npm ci`, and start it again.
 The snapshot taken at startup is the restore point from just before the new
 code opened the journal. Older journal shapes are upgraded when they are
@@ -321,8 +326,7 @@ configured location before the next start.
 - **Default:** [Fetch v1](#fetch-the-language-assets) in the branch’s checkout, then run `npm start`. On first start it builds
   the fixture by replaying a short week through the offline tutor, so the
   fixture always matches the branch's code. That week is two conversations with
-  reflections, a queued practice request, five words (including 屠龙之技 for a
-  reminder), reading progress with margin notes, seven lookups (including 一群 for a read check), practice in progress, and two offline pictures (报刊亭 placed,
+  reflections, a queued practice request, five words (including 屠龙之技), reading progress with margin notes, seven lookups (including 一群 for a read check), practice in progress, and two offline pictures (报刊亭 placed,
   鸟食 latent). `npm run journal:fixture` rebuilds it
   after it has been changed or after the journal shape changes.
 - **Against real data:** `npm run journal:copy-live` makes a consistent copy
@@ -342,8 +346,8 @@ configured location before the next start.
 ## Check daily practice
 
 Use a [disposable journal with the offline tutor](#try-a-noticed-correction-in-practice)
-or the branch’s [default fixture](#agents-and-branches). Start a fresh fixture
-to check a new day’s progress from zero.
+or the branch’s [default fixture](#agents-and-branches). An empty journal has no starter deck. Ask the
+tutor to queue practice or add learning material before checking progress.
 
 1. Open **Practice** and finish a few cards. Note the progress mark. Go Home and
    return to Practice. The mark carries over, and an unfinished card stays in
@@ -354,9 +358,9 @@ to check a new day’s progress from zero.
 3. On a recall with a pending retry, choose **Wrap up** in Daily mix. Finish
    the outstanding work. Check that the session closes after the follow-ups.
 4. With useful work available beyond ten minutes, verify that reaching the
-   target leaves another card available. On a fresh fixture, exhaust the
-   eligible material before the target to check **That’s enough for today**
-   and the reading suggestion.
+   target leaves another card available. On an empty disposable journal check
+   **Nothing more ready right now**, **Check again** and **Open Library**.
+   This can happen before the daily target.
 
 Practice completed before 4 a.m. local time counts toward the previous
 waking day. A finished card is credited to the waking day when it finishes.
@@ -370,7 +374,7 @@ fixture_dir=$(mktemp -d)
 JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4388 JOURNAL_DB="$fixture_dir/fixture.sqlite" npm start
 ```
 
-1. Open the printed address. In **Talk**, send **下乡这个事情并不能看待得那么绝对。** and choose **Reflect with tutor**. The background **Language notice** records the slip.
+1. Open the printed address. In **Talk**, send **窗台上搁着半杯茶。**, **门口挂着一桶伞，上面写着“没带伞就拿一把”。** and **下乡这个事情并不能看待得那么绝对。** as separate messages. Choose **Reflect with tutor**. After **Language notice** records the slip, wait for [background curation](#trace-practice-curation) or restart the same server with the same fixture path to trigger it. The first two lines supply other material for the gap.
 2. Open **Practice**. The first beat quotes your line and acknowledges the point you were making. Choose **Continue** to see **我觉得不能把下乡这件事看得太绝对。** alongside **你怎么看待下乡这件事？**
 3. Continue through two other cards. When asked about children using phones, type **把这件事看得太绝对** in the blank and choose **Check answer**. Reloading during the gap resumes the session.
 
@@ -401,22 +405,80 @@ recorded practice and judgments.
 cannot bring those words back. Explicitly saving the spelling again lets
 the journal consider it for practice.
 
+## Trace practice curation
+
+From `spikes/mandarin-journal/`, run `npm ci` once. Check the paths with
+`npm run journal:where`. Use the [fixture or an independent copy](#agents-and-branches).
+Opening an older journal upgrades it. Unseen automatic openings leave the
+deck. The current card, explicit requests and work owed on begun sequences
+survive. Earlier sessions have no retroactive assignments.
+
+The [worker](design/practice-curation.md#background-comparison-local-serving)
+runs after a session ends, after about ten quiet minutes following changes
+such as a save, lookup or new judgment, at the 4 a.m. local rollover and on
+restart. Only one pass runs for the journal at a time. There is no daily
+pass limit. Unchanged valid selections can carry across a restart or rollover
+after revalidation. In [Model activity](#inspect-model-activity), look for
+**Curate practice**, **Reading admission** and **Prepare curated practice**.
+One comparison can rank up to 36 openings. The worker aims to keep seven
+ready and replenishes in the background when fewer than three are available.
+
+To follow a session on a fresh fixture, open **Practice**, answer the queued
+choice with **只是**, then continue to **分心**. Choose **Refresh my memory**,
+continue and **Wrap up**. Answer the recall with **分心**. In a private
+terminal, run the following read-only reports.
+
+```sh
+node journal-cli.ts trace --session latest
+node journal-cli.ts trace --form 分心
+node journal-cli.ts trace --session latest --json
+```
+
+- `--session latest` uses the last recorded assignment. Replace `latest`
+  with a session ID to return to it. The explicit request has its own reason.
+  The prepared opening and its owed recall share a decision and pass. The
+  session report includes the competing alternatives and their reasons.
+- `--form 分心` finds every pass with that exact form as a member, including
+  declines, deferrals and failed comparisons. Quoted mentions alone don't
+  qualify. A form can belong to a larger group.
+- `--json` includes the frozen inputs, assessments, decisions, preparations,
+  card details and bypass reasons. Match `cards[].decision` to a decision
+  in `passes[].decisions`. Follow the group’s member IDs to `input.candidates`
+  and their event numbers to `input.evidence[].seq`. Check `presented`,
+  teaching and attempt events separately. An assignment can lack a display
+  receipt. [Record map](design/practice-curation.md#following-a-decision-back-from-practice)
+- Set `JOURNAL_PROFILE=copy` or `JOURNAL_DB` to inspect another copy.
+  The reports refuse the live journal. Keep both text and JSON private.
+  For retained reviews use a private directory outside the repository and
+  `umask 077` before redirecting output.
+
+If **Nothing more ready right now** appears, check whether preparation is
+in progress or a recent comparison failed. A comparison failure preserves
+valid plans. A `reserve` plan can serve under its original decision while a
+new batch is being prepared. A selected plan can be deferred if preparation cannot
+produce or grade the requested introduction. Read its preparation detail.
+A withdrawal or flag can invalidate a plan immediately. A later pass can
+replenish the pool. **Check again** uses whatever is ready then. There is
+no switch to a different selector. `journal:priority` reports target evidence
+and lifecycle information independently of serving.
+
 ## Preview tutor-led practice curation
 
-Use this report to compare [the tutor's proposed choices](design/practice-curation.md)
-with the current priority list. From `spikes/mandarin-journal/`, run `npm ci`
-once. Use `npm run journal:where` to check the paths. If the fixture is
-missing, build it with `npm run journal:fixture`. That separate command
-replaces an existing fixture.
+Use the [comparison](design/practice-curation.md#what-the-tutor-compares)
+on a closed snapshot to evaluate the tutor’s judgment separately from
+serving. To recover decisions that actually produced cards, [trace the
+session](#trace-practice-curation). Build a missing fixture with
+`npm run journal:fixture`. That command replaces an existing fixture.
 
 ```sh
 npm run journal:curate -- --dry-run
-JOURNAL_PROFILE=copy npm run journal:curate -- --dry-run --api --out .local/pass.json
+review_dir=$(mktemp -d "$HOME/mandarin-curation.XXXXXXXX")
+JOURNAL_PROFILE=copy npm run journal:curate -- --dry-run --api --out "$review_dir/pass.json"
 ```
 
-The first command uses the offline stub even with a key installed. It exercises
-grouping and reporting on scripted fixture examples. The second makes **one
-paid request** for the whole nonempty pool to the journal tutor
+The first command uses the offline preview even with a key installed. It
+exercises grouping and reporting on scripted fixture examples. The command
+with `--api` makes **one paid request** for the whole nonempty pool to the journal tutor
 (`JOURNAL_MODEL`, default `gpt-6.2-sol`). It reads `OPENAI_API_KEY` from the
 same environment files as `start:copy`. The request includes private text
 from encounters, tutor replies, corrections and lookup sentences. Run it only
@@ -441,12 +503,11 @@ passes. An invalid or incomplete result leaves the previous file intact.
 There is no apply mode, journal write or Model activity entry.
 
 To audit one choice, find its ID in `input.candidates`, then its membership
-in `groups`. Follow the candidate's `events`, any `lookupCardEvents` and the
-group's `taughtAt` to `input.evidence[].seq`. The latter is a proposed
-teaching citation. Check that the cited reply actually taught the
-point. `baseline` holds the old priority order. `input.excluded` can explain
-an absent form. Keep the report, detailed output and snapshot private and
-out of Git. Share aggregate counts and paraphrases only.
+in `groups`. Follow the candidate’s `events` and any `lookupCardEvents` to
+`input.evidence[].seq`. Match `taughtAt` to a member’s `teaching[].id` and
+read the delivered excerpt to verify that it covers the proposed focus.
+Check `input.excluded` for absent spellings. Keep sidecars and snapshots
+private. The preview makes no preparations or serving decisions.
 
 ## Rejudge saved words
 
@@ -679,8 +740,8 @@ Keep both the private decision directory (for example, `.local/fixture.sqlite.lo
 
 The hosted app's vocabulary can seed the journal's targets: each word's form,
 gloss, schedule, production-recall counts and latest wrong answers. Hosted
-answers are mostly single-word recall, so they count as a weak input to
-priority. Raw attempts stay in the hosted database.
+answers are mostly single-word recall. The tutor can weigh them alongside
+journal encounters. Raw attempts stay in the hosted database.
 
 1. Export one learner from the hosted machine. The script opens the database
    read-only and prints JSON; `EXPORT_LEARNER` defaults to the dogfood learner.
@@ -693,7 +754,7 @@ priority. Raw attempts stay in the hosted database.
    ```
 
 2. Import into a copy first: `npm run journal:import-hosted -- .local/hosted-export.json --copy`,
-   then `npm run journal:priority -- --copy` to see the ranking. Importing again
+   then `npm run journal:priority -- --copy` to inspect the target evidence. Importing again
    refreshes the summaries and keeps everything else.
 3. From the primary checkout, `--live` imports into the live journal. Take
    `npm run journal:backup` first.
