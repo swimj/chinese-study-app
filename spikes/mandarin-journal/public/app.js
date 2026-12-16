@@ -957,7 +957,7 @@ function renderSessionEnd(body, mode, done, session) {
   const failed = session.stopped === 'failed';
   const enough = exhaustedDailyMix(state.practice);
   const end = node('section', undefined, 'session-end');
-  const heading = node('h2', failed ? 'Practice paused' : enough ? 'That’s enough for today' : 'Session complete');
+  const heading = node('h2', failed ? 'Practice paused' : enough ? 'Nothing more ready right now' : 'Session complete');
   end.append(heading);
   if (enough && state.practice.daily?.spentSeconds > 0) {
     const minutes = Math.round(state.practice.daily.spentSeconds / 60);
@@ -967,7 +967,8 @@ function renderSessionEnd(body, mode, done, session) {
     end.append(node('p', count + ' · ' + session.spentMinutes + ' min', 'sub'));
   }
   const actions = node('div', undefined, 'session-actions');
-  if (enough) actions.append(link('Open Library', '#library'), link('Back home', '#home'));
+  if (enough) actions.append(practiceButton('P', 'Check again', () => startPractice(mode), 'primary', true),
+    link('Open Library', '#library'), link('Back home', '#home'));
   else if (failed) actions.append(practiceButton('P', 'Try again', () => startPractice(mode, true), 'primary', true));
   else actions.append(link('Back home', '#home'),
     practiceButton('P', 'Practice again', () => startPractice(mode, mode === 'Past mistakes'), 'text-button', true));

@@ -248,7 +248,7 @@ export function practiceOffer(view) {
   if (session?.waiting) return { practice: 'Return to your session', practiceTime };
   if (latestFeedbackId && Date.now() < reviewFeedbackUntil)
     return { practice: 'Review feedback', feedbackId: latestFeedbackId };
-  if (exhaustedDailyMix(view)) return { practice: 'Enough for today' };
+  if (exhaustedDailyMix(view)) return { practice: 'Nothing more ready right now' };
   if (done && !reviewFeedbackUntil) return { practice: 'Revisit your session' };
   return { practice: 'Start a session', practiceTime, start: true };
 }

@@ -43,8 +43,6 @@ export type Session = {
   /** The most recent removal can be undone until the learner passes the following card. */
   undoRemoval?: { withdrawalId: string; form: string };
   startedAt: string;
-  /** A new Daily mix has eligible reading lookups to review before preparing more cards. */
-  lookupReviewPending?: boolean;
   /** The learner asked to finish only the work already opened. */
   wrapRequested?: boolean;
   missedReviewBudget?: number;

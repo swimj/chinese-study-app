@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
+import { seedCatalogue } from '../test/queued.ts';
 import { buildFixture } from '../fixture.ts';
 
 const folder = mkdtempSync(join(tmpdir(), 'journal-composers-'));
@@ -12,10 +13,11 @@ process.on('SIGTERM', () => process.exit());
 process.env.JOURNAL_PROFILE = 'fixture';
 process.env.JOURNAL_DB = join(folder, 'fixture.sqlite');
 if (process.argv[2] === 'daily-target') {
-  // A fresh journal naturally exhausts its starter deck. Seed time from a
+  // Use three explicit queued cards. Seed time from a
   // previous sitting and the visible card so the browser can cross the target.
   const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
   try {
+    seedCatalogue(process.env.JOURNAL_DB);
     await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
   } finally {
     journal.close();
@@ -38,6 +40,7 @@ if (process.argv[2] === 'daily-target') {
     await journal.act({ id: 'reflect', type: 'reflect', source: '' });
     for (let i = 0; i < 150 && journal.busy(); i++) await new Promise(resolve => setTimeout(resolve, 20));
     if (journal.busy()) throw new Error('The fixture correction was still being prepared.');
+    await journal.curate();
   } finally {
     journal.close();
   }

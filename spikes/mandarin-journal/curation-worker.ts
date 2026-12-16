@@ -20,6 +20,7 @@ type Options = {
   path: string;
   zone: () => string;
   compare?: Compare;
+  review: (passId: string) => Promise<void>;
   background: <T>(name: string, ref: string, work: () => Promise<T>) => Promise<T>;
   prepare: (plan: Plan) => Promise<Prepared>;
   eligible: (plan: Plan, card: QueuedCard) => string | undefined;
@@ -139,7 +140,9 @@ export function curationWorker(options: Options) {
     });
   }
 
-  async function pass(why: string) {
+  async function pass(why: string, id: string) {
+    await options.review(id);
+    if (closed) return;
     const data = write(() => {
       const data = read();
       const seals = index(data);
@@ -155,7 +158,7 @@ export function curationWorker(options: Options) {
       return data;
     });
     if (!data) return;
-    const info = { id: randomUUID(), at: data.input.asOf, trigger: why, instructions, version,
+    const info = { id, at: data.input.asOf, trigger: why, instructions, version,
       day: practiceDay(data.input.asOf, data.input.zone), model: compare ? 'offline stub' : TUTOR_MODEL, effort: compare ? 'none' : 'medium' };
     let raw: unknown, usage: unknown;
     let groups: Group[] = [];
@@ -226,7 +229,8 @@ export function curationWorker(options: Options) {
         topUp = false;
         if (why) {
           dirtyAt = undefined;
-          await background('Curate practice', owner, () => pass(why));
+          const id = randomUUID();
+          await background('Curate practice', id, () => pass(why, id));
         }
         if (!closed) await replenish();
       }

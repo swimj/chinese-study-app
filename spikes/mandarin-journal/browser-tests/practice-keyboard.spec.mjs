@@ -214,7 +214,7 @@ fixtureTest.describe('daily practice target', () => {
     await button('观众往出口走，还有人哼着最后一首歌。').click();
     await practice.getByRole('button', { name: /Continue|Finish session/ }).click();
 
-    await expect(practice.getByRole('heading', { name: 'That’s enough for today' })).toBeVisible();
+    await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
     await expect(practice.getByRole('link', { name: 'Back home' })).toBeVisible();
     await expect(button('Practice again')).toHaveCount(0);
     const library = practice.getByRole('link', { name: 'Open Library' });
@@ -228,13 +228,13 @@ fixtureTest.describe('daily practice target', () => {
     const detail = page.locator('#attempt-detail');
     await expect(detail.locator('.prompt')).toBeVisible();
     await detail.getByRole('link', { name: 'Return to session summary' }).click();
-    await expect(practice.getByRole('heading', { name: 'That’s enough for today' })).toBeVisible();
+    await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
 
     await page.clock.fastForward(3_600_001);
     await practice.getByRole('link', { name: 'Back home' }).click();
-    await expect(ticket).toContainText('Enough for today');
+    await expect(ticket).toContainText('Nothing more ready right now');
     await ticket.click();
-    await expect(practice.getByRole('heading', { name: 'That’s enough for today' })).toBeVisible();
+    await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
     await tabTo(page, library);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();

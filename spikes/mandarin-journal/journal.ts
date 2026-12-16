@@ -349,7 +349,6 @@ type Outbox = PracticeInputs & {
   recentExternalMoments: (since: string, until: string) => RecordedEvent[];
   events: NewEvent[];
   judgments: JudgmentRecord[];
-  hasLookupCandidates: () => boolean;
   currentPracticeInputs: () => PracticeInputs;
   judge: (eventId: string, input: AdmissionInput) => Promise<JudgmentRecord>;
 };
@@ -1115,7 +1114,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     const correction = pick.correction;
     const ctx = context(s, 'correctionLesson', '', mode, correction.line);
     const { form, relatedForms, line, flawedForm, note } = correction;
-    ctx.correctionLesson = { form, relatedForms, line, flawedForm, note, previousPrompts: recentPracticePrompts(s) };
+    ctx.correctionLesson = { form, relatedForms, line, flawedForm, note: [note, intention].filter(Boolean).join('\n'), previousPrompts: recentPracticePrompts(s) };
     let pair: SituationOutput<'correctionLesson'>;
     try {
       pair = await consult(backend, 'correctionLesson', ctx);
@@ -1183,7 +1182,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     }
     return null;
   }
-  const forms: CardKind[] = pick.externalNoteId || pick.purpose === 'material' ? ['open'] : formsFor(pick.purpose, pick.contrast);
+  const forms: CardKind[] = pick.externalNoteId || (pick.purpose === 'material' && !pick.source) ? ['open'] : formsFor(pick.purpose, pick.contrast);
   const message = pick.externalNoteId
     ? 'For a material-based task, use the broader difficulty described in this note. Expressions marked as handled separately already have their own practice. Use openWriting to consider an everyday question when a change of topic would help.'
     : purposeMessage(pick.purpose, forms);
@@ -1227,8 +1226,8 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
   const { members, forms, group } = plan;
   const { objectives, focus } = group;
   const form = members.find(c => c.target)?.target?.form ?? forms[0];
-  const row = form && inputs.states().get(form);
-  const correction = inputs.corrections().introductions.get(form);
+  const row = members.some(c => c.target?.form === form) ? inputs.states().get(form) : undefined;
+  const correction = row && inputs.corrections().introductions.get(form);
   const taught = members.flatMap(c => c.teaching ?? []).find(t => t.id === group.taughtAt);
   const contrast = objectives.includes('contrast');
   const refinement = objectives.includes('refinement');
@@ -1248,7 +1247,7 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
       context: grouped ? undefined : reminderContext(encounterOf(s, piece, 'reminder') ?? lookup?.sentence, form) } };
   }
   if (group.introduction === 'lesson') {
-    if (correction) return { source: correction.line, purpose: 'teach', correction: { ...correction, note: correction.note + '\n' + point } };
+    if (correction) return { source: correction.line, purpose: 'teach', correction };
     if (refinement && form && row) {
       // Older observations can lack the newer structured correction. Require
       // attributable learner wording before giving the correction generator a line.
@@ -1524,7 +1523,6 @@ function startPractice(s: State, mode: string, retry: boolean, outbox: Outbox) {
   if (mode === 'Daily mix')
     s.pending = s.pending.filter(card => !outbox.retiredChoice(card) && supportedQueuedSense(card, outbox));
   const fresh = newSession(now);
-  if (mode === 'Daily mix' && outbox.hasLookupCandidates()) fresh.lookupReviewPending = true;
   s.practice = { started: true, mode, cards: [], index: 0, result: null, session: fresh,
     ...(p.topicPreferences && { topicPreferences: p.topicPreferences }) };
   if (!generates) {
@@ -3899,9 +3897,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       });
     }
   }
-  // Review at most one batch per new Daily mix, outside the action queue.
-  // The session marker and its judgments commit together, including on restart.
-  async function prepareLookupReviews(sessionId: string) {
+  // Review a batch before freezing the comparison. Serving never waits for admission.
+  async function prepareLookupReviews(passId: string) {
     const source = admissionSource(backend.mode);
     const events = recordEvents(db);
     const judgments = recordJudgments(db);
@@ -3910,35 +3907,24 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const plan: LookupReview[] = [];
     for (const encounter of candidates) {
       if (closed) return;
-      const body = await background('Reading admission', sessionId, async () => {
+      const body = await background('Reading admission', passId, async () => {
         const result = await judgeAdmission(lookupRequest(encounter, events, judgments), backend);
         activityOutcome(result.failed ? 'Failed' : 'Judged');
         return result;
       });
       plan.push({ encounter, source, at: new Date().toISOString(), body });
     }
-    await enqueue(() => {
-      if (closed) return;
-      db.exec('BEGIN IMMEDIATE');
-      try {
-        const snapshot = read('practice');
-        const session = snapshot.s.practice.session;
-        if (session?.id === sessionId && session.lookupReviewPending) {
-          // Feedback or an operator review can arrive while the model is working.
-          const current = new Map(lookupEncounters(path).map(e => [lookupKey(e), e]));
-          const reviewedSince = new Set(lookupReviews(db).slice(reviews.length).map(r => lookupKey(r.encounter)));
-          for (const review of plan) {
-            const key = lookupKey(review.encounter);
-            if (!reviewedSince.has(key) && isDeepStrictEqual(current.get(key), review.encounter))
-              storeLookupReview(db, review.encounter, source, review.body, review.at);
-          }
-          delete session.lookupReviewPending;
-          writePractice(db, snapshot);
+    if (!plan.length || closed) return;
+    transaction(db, 'BEGIN IMMEDIATE', () => {
+      // Feedback or an operator review can arrive while the model is working.
+      const current = new Map(lookupEncounters(path).map(e => [lookupKey(e), e]));
+      const reviewedSince = new Set(lookupReviews(db).slice(reviews.length).map(r => lookupKey(r.encounter)));
+      for (const review of plan) {
+        const key = lookupKey(review.encounter);
+        if (!reviewedSince.has(key) && isDeepStrictEqual(current.get(key), review.encounter)) {
+          storeLookupReview(db, review.encounter, source, review.body, review.at);
+          invalidatePractice(db);
         }
-        db.exec('COMMIT');
-      } catch (error) {
-        db.exec('ROLLBACK');
-        throw error;
       }
     });
   }
@@ -4016,11 +4002,6 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       const { s, inputs } = readPractice();
       const session = s.practice.session;
       if (!session) return;
-      if (session.lookupReviewPending) {
-        await prepareLookupReviews(session.id);
-        curation.dirty();
-        continue;
-      }
       const pick = legacySlot(s, inputs);
       if (!pick) {
         if (!currentCard(s.practice) && needsCard(s.practice)) {
@@ -4312,7 +4293,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return { wake, busy: () => running };
   }
   const curation = curationWorker({
-    db, path, zone: () => zoneOf(db), background,
+    db, path, zone: () => zoneOf(db), background, review: prepareLookupReviews,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
     prepare: plan => {
       const { s, inputs } = transaction(db, 'BEGIN', () => {
@@ -4428,7 +4409,6 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         if (input.explicit) outbox.events.push(...reopenSavedForms(input.forms.map(w => w.form), a.id, !!delivery));
         return judge(eventId, input);
       },
-      hasLookupCandidates: () => lookupCandidates(lookupEncounters(path), lookupReviews(db), admissionSource(backend.mode)).length > 0,
       admitted: () => outbox.judgments.length ? admittedOf(db, outbox.judgments, inputs.lookupOutcomes(), outbox.events) : inputs.admitted(),
     };
     const imported = delivery
@@ -4487,7 +4467,6 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         db.prepare('INSERT INTO reading_import_receipts VALUES (?,?)').run(a.id, imported.documentId);
       }
       if (activity) {
-        if (a.type === 'practice' && s.practice.session?.lookupReviewPending) activity.link('Reading admission', s.practice.session.id);
         if (a.type === 'answer' && s.practice.pendingRecall?.id === a.id) {
           activity.link('Practice miss feedback', a.id);
           if (recallShadow && s.practice.pendingRecall.card.kind === 'recall') activity.link(recallShadowJob, a.id);
@@ -4520,7 +4499,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (outbox.events.length || outbox.judgments.length || ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
       curation.dirty();
     if (!wasFinished && finished(s.practice)) void curation.wake('session end');
-    if (s.practice.session?.lookupReviewPending || needsCard(s.practice)) practice.wake();
+    if (needsCard(s.practice)) practice.wake();
     if (a.type === 'reveal') reveals.wake();
     if (s.practice.wordLapses?.some(l => l.pending.length)) variants.wake();
     return result(imported?.documentId);
