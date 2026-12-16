@@ -494,8 +494,21 @@ test('correction teaching quotes the actual slip and checks the concrete phrase 
     validateTurn('correctionLesson', { correctionLesson: { ...pair, ...changes } }, ctx);
   const { beats, recall } = validate({});
   assert.ok(beats[0].parts.some(part => part.text.includes(target.flawedForm)));
-  assert.ok(beats[1].parts.some(part => part.text === '我觉得不能把下乡这件事看得太绝对。'));
-  assert.ok(beats[1].parts.some(part => part.text === '你怎么看待下乡这件事？'));
+  assert.deepEqual(beats.slice(1), [
+    { id: 'the-change', parts: [
+      { kind: 'text', text: pair.change },
+      { kind: 'chinese', text: '我觉得不能把下乡这件事看得太绝对。' },
+    ] },
+    { id: 'contrast', parts: [
+      { kind: 'text', text: pair.contrast!.role },
+      { kind: 'chinese', text: '你怎么看待下乡这件事？' },
+      { kind: 'translation', text: pair.contrast!.meaning },
+    ] },
+  ]);
+  assert.deepEqual(validate({ contrast: null }).beats, beats.slice(0, 2));
+  assert.throws(() => validate({ contrast: { ...pair.contrast!, role: ' ' } }), /role/);
+  const unframed = { sentence: pair.contrast!.sentence, meaning: pair.contrast!.meaning };
+  assert.equal(situations.correctionLesson.schema.safeParse({ correctionLesson: { ...pair, contrast: unframed } }).success, false);
   assert.equal(recall.answer, '把这件事看得太绝对');
   assert.match(recall.prompt, /孩子/);
   for (const quote of ['下乡这件事不能看待得那么绝对', '下乡这个事情'])
@@ -504,7 +517,32 @@ test('correction teaching quotes the actual slip and checks the concrete phrase 
   assert.throws(() => validate({ recall: { ...recall, prompt: 'What would you tell the parents?' } }), /Mandarin cloze/);
   const copied = { ...recall, answer: '把下乡这件事看得太绝对', prompt: '我觉得不能____。 “I think we need some nuance.”' };
   assert.throws(() => validate({ recall: copied }), /fresh situation/);
+  const short = { ...recall, prompt: '你____？ “Are you taking too absolute a view of this?”' };
+  assert.equal(validate({ recall: short }).recall.prompt, short.prompt);
+  const comparison = { ...recall, prompt: '你怎么____下乡这件事？ “How do you view the experience?”' };
+  assert.throws(() => validate({ recall: comparison }), /fresh situation/);
   assert.throws(() => validateTurn('ask', { reply: 'OK', correctionLesson: pair }, base), /Only correction teaching/);
+});
+
+test('a correction recall avoids the comparison even when the blank hides the contrasting word', () => {
+  const ctx: TurnContext = { ...base, trigger: 'correctionLesson', correctionLesson: {
+    form: '又', relatedForms: ['再'], line: '昨天再下雨了。', flawedForm: '再',
+    note: 'The rain had already returned.', previousPrompts: [],
+  } };
+  const pair = demoTutor(ctx).correctionLesson!;
+  const validate = (prompt: string) => validateTurn('correctionLesson', {
+    correctionLesson: { ...pair, recall: { ...pair.recall, prompt } },
+  }, ctx);
+  assert.equal(validate(pair.recall.prompt).recall.answer, '又');
+  for (const prompt of [
+    '要是明天再下雨，我们就待在家里。今天它____坏了。 “It broke again today.”',
+    '要是明天____下雨，我们就待在家里。 “If it rains again tomorrow, we’ll stay home.”',
+    '先看看天气预报。要是明天____下雨，我们就待在家里。 “If it rains again tomorrow, we’ll stay home.”',
+  ]) assert.throws(() => validate(prompt), /fresh situation/);
+
+  const instructions = instructionsFor('correctionLesson');
+  assert.match(instructions, /Avoid the contrast’s scenario and register/);
+  assert.match(instructions, /If the contrast would also be a natural response, change the situation/);
 });
 
 test('refresh generates a self-contained pair, passes only its target material and owns no other effects', () => {

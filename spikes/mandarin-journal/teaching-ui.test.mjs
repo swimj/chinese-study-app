@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { Window } from 'happy-dom';
+import { correctionLesson, demoCorrectionLesson } from './situations/correction-lesson.ts';
 import { createTeaching } from './public/teaching.js';
 
 const first = { kind: 'chinese', text: '手机一响，我就容易分心。', pinyin: 'Shǒujī yì xiǎng, wǒ jiù róngyì fēnxīn.' };
@@ -10,17 +11,50 @@ const beats = [
   { parts: [first, second, { kind: 'chinese', text: '注意。' }] },
 ];
 
-function introduction(t, done = false) {
+function introduction(t, done = false, lesson = beats) {
   const window = new Window();
   globalThis.document = window.document;
   t.after(() => { delete globalThis.document; return window.happyDOM.close(); });
-  const teaching = createTeaching(beats, {
+  const teaching = createTeaching(lesson, {
     done,
     markPart(el, part) { el.dataset.annotationBlock = part; },
   });
   document.body.append(teaching.element);
   return { ...teaching, window };
 }
+
+test('the rain lesson reveals the comparison only after the correction, with its role first', t => {
+  const target = { form: '又', line: '昨天再下雨了。', flawedForm: '再', relatedForms: ['再'], note: '', previousPrompts: [] };
+  const pair = demoCorrectionLesson(target);
+  const { beats } = correctionLesson.validate({ correctionLesson: pair }, { correctionLesson: target });
+  const { element, control } = introduction(t, false, beats);
+  control.click();
+  assert.equal(element.querySelector('.current .beat-chinese').textContent, '昨天又下雨了。');
+  assert.doesNotMatch(element.textContent, /明天/);
+  control.click();
+  assert.match(element.textContent, /3 of 3/);
+  assert.match(element.querySelector('.current p').textContent, /Keep 又.*Use 再/);
+  assert.deepEqual([...element.querySelectorAll('.beat-chinese')].map(el => el.textContent),
+    ['昨天又下雨了。', '要是明天再下雨，我们就待在家里。']);
+  assert.equal(element.querySelector('.current .beat-translation').textContent, pair.contrast.meaning);
+});
+
+test('a saved two-beat correction keeps its inline comparison and original lookup positions', t => {
+  const saved = [
+    { id: 'your-line', parts: [{ kind: 'text', text: 'You wrote “昨天再下雨了”' }] },
+    { id: 'the-change', parts: [
+      { kind: 'text', text: 'Use 又 before 下雨 to say the rain had already returned.' },
+      { kind: 'chinese', text: '昨天又下雨了。' },
+      { kind: 'chinese', text: '要是明天再下雨，我们就待在家里。' },
+      { kind: 'text', text: 'Here 再 looks ahead to another possible shower.' },
+    ] },
+  ];
+  const { element, control } = introduction(t, false, saved);
+  control.click();
+  assert.match(element.textContent, /2 of 2/);
+  assert.equal(element.querySelector('[data-annotation-block="teaching-1-2"]').textContent, '要是明天再下雨，我们就待在家里。');
+  assert.match(element.textContent, /another possible shower/);
+});
 
 function assertExpanded(toggle, reading, open) {
   assert.equal(reading.hidden, !open);
