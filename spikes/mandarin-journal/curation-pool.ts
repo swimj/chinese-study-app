@@ -4,12 +4,13 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { isAdmission, type AdmissionBody } from './admission.ts';
+import { addPrior } from './curation-history.ts';
 import { learningDay } from './day.ts';
 import { admittedOf, practicePriorities, zoneOf } from './journal.ts';
 import { lookupOutcomes, lookupReviews } from './lookup-admission.ts';
 import { readingEvidence, type LookupEncounter } from './lookup-encounters.ts';
 import { practiceHistoryByForm } from './practice.ts';
-import { practiceContext } from './practice-storage.ts';
+import { hasPracticeSlice, practiceContext } from './practice-storage.ts';
 import { requireJournalCopy } from './private-report.ts';
 import { signalsFrom, type Signal } from './priority.ts';
 import { coolingReadForms, readCheckCandidates, type ReadCheck } from './read-checks.ts';
@@ -17,6 +18,7 @@ import { documentsFor } from './reading.ts';
 import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from './record.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { Notice } from './situations/notice.ts';
+import { evidenceOfTeaching } from './teaching-events.ts';
 
 type Source = 'target' | 'material' | 'observation' | 'noticed' | 'admitted' | 'admitted-unpractised' | 'word-piece' | 'explicit-save' | 'reading-save'
   | 'ask' | 'lookup' | 'external' | 'read-check';
@@ -29,6 +31,7 @@ export type Candidate = {
   prior?: { focus: string; rationale: string; decision: string; at: string; revision: string };
   teaching?: { id: number; objective: string; excerpt: string }[];
   material?: { source: string; reading?: boolean; externalNoteId?: string };
+  topicPreferences?: { description: string; at: string }[];
   observation?: { seq: number; line: string };
   practice?: {
     due?: string | null; stage?: string;
@@ -215,20 +218,24 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
   const sameGloss = (meaning?: string | null, pinyin?: string | null) =>
     (encounter: LookupEncounter) => encounter.gloss === meaning && (!pinyin || pinyin === encounter.pinyin);
   const senses = new Map<string, Candidate[]>();
+  const senseCounts = new Map<string, number>();
+  for (const { form } of encounters) senseCounts.set(form, (senseCounts.get(form) ?? 0) + 1);
   for (const encounter of encounters) {
     const { form, acceptedSenseId, gloss, pinyin } = encounter;
     if (excluded.has(form)) continue;
     const related = byForm.get(form);
     const anchored = related && !related.lookups && (
       (related.target && sameGloss(related.target.gloss, related.target.pinyin)(encounter)) ||
-      (related.sources.includes('reading-save') && !related.target && !related.admission &&
-        encounters.filter(e => e.form === form).length === 1));
+      (related.sources.includes('reading-save') && !related.target && !related.admission && senseCounts.get(form) === 1));
     const sense = acceptedSenseId ?? [pinyin, gloss];
-    const item = anchored ? related : create('lookup:' + JSON.stringify([form, sense]), form, [form]);
+    const key = 'lookup:' + JSON.stringify([form, sense]);
+    const item = anchored ? related : create(key, form, [form]);
+    // Admission creates a target for the same lookup, not a new encounter.
+    if (item.target?.origin === 'lookup') item.key = key;
     const alternatives = senses.get(form) ?? [];
     alternatives.push(item);
     senses.set(form, alternatives);
-    item.lookups = [{ ...encounter, sentence: excerpt(encounter.sentence) ?? '' }];
+    item.lookups = [encounter];
     link(item, 'lookup');
     // Feedback on a different target can explain the expression the learner
     // tapped. Link the card as context without counting its grade for this form.
@@ -249,10 +256,14 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     item.readCheck = check;
     link(item, 'read-check');
   }
-  for (const [form, item] of byForm) {
-    for (const event of history.get(form) ?? []) {
-      // A distractor isn't an attempt on this expression.
-      if (event.kind !== 'answer' || event.targets.includes(form)) link(item, undefined, event);
+  for (const [form, attempts] of history) {
+    for (const event of attempts) {
+      // Never attach one sense's recognition result to a different sense.
+      if (event.kind === 'answer' && !event.targets.includes(form)) continue;
+      const check = event.context.kind === 'read' && senses.get(form)?.find(c =>
+        c.lookups?.some(e => e.gloss === event.context.meaning && (!event.context.pinyin || e.pinyin === event.context.pinyin)));
+      const item = check || byForm.get(form);
+      if (item) link(item, undefined, event);
     }
   }
 
@@ -328,13 +339,31 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
       if (!position) continue;
       const paragraph = document.paragraphs.find(p => p.id === position);
       if (!paragraph) continue;
-      const item = create('reading:' + document.id, document.title);
-      item.material = { source: [document.title, excerpt(document.paragraphs[0].text, 220),
-        paragraph !== document.paragraphs[0] && excerpt(paragraph.text)].filter(Boolean).join(' · '), reading: true };
-      link(item, 'material');
+      for (const passage of new Set([document.paragraphs[0], paragraph])) {
+        const item = create('reading:' + JSON.stringify([document.id, passage.id]), document.title);
+        item.material = { source: document.title + ' · ' + excerpt(passage.text), reading: true };
+        link(item, 'material');
+      }
     }
   }
-  for (const item of candidates) item.events.sort((a, b) => a - b);
+  // An everyday question is itself a contender, never a source-free fallback.
+  const preferences = hasPracticeSlice(db)
+    ? db.prepare("SELECT practice -> '$.topicPreferences' AS prefs FROM practice_state WHERE id=1").get()?.prefs
+    : null;
+  const topics: Candidate['topicPreferences'] = preferences ? JSON.parse(String(preferences)) : undefined;
+  if (topics?.length || candidates.some(c => c.material)) {
+    const item = create('everyday', 'Start a fresh everyday conversation with an open question');
+    item.material = { source: '' };
+    if (topics?.length) item.topicPreferences = topics;
+    link(item, 'material');
+  }
+  const eventIds = new Map(ledger.map(e => [e.seq, e.id]));
+  for (const item of candidates) {
+    item.events.sort((a, b) => a - b);
+    const ids = [...item.events, ...(item.lookupCardEvents ?? [])].map(seq => eventIds.get(seq)!);
+    const teaching = evidenceOfTeaching(db, item.forms, ids);
+    if (teaching.length) item.teaching = teaching;
+  }
   const cited = new Set(candidates.flatMap(c => [...c.events, ...(c.lookupCardEvents ?? [])]));
   const citedEvents = ledger.filter(e => cited.has(e.seq));
   const input = {
@@ -375,7 +404,9 @@ export function curationPool(snapshot: string, now: Date) {
   }
   const db = new DatabaseSync(pathToFileURL(path).href + '?immutable=1', { readOnly: true });
   try {
-    return collectCuration(db, path, now, lookupLedger);
+    const snapshot = collectCuration(db, path, now, lookupLedger);
+    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='curation_passes'").get()) addPrior(db, snapshot.input);
+    return snapshot;
   } finally {
     db.close();
   }

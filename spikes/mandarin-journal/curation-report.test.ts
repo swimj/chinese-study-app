@@ -6,10 +6,9 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { curationPool, type CurationInput } from './curation-pool.ts';
+import { collectCuration, curationPool, type CurationInput } from './curation-pool.ts';
 import { curationReport, decisions } from './curation-report.ts';
 import { buildFixture } from './fixture.ts';
-import { PRESSING_LIMIT } from './priority.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, createRecordTables, upsertTarget } from './record.ts';
 import { setDecisionKey } from './test/decision-client.ts';
@@ -69,7 +68,7 @@ test('offline CLI compares the actual fixture without changing the database, led
 test('the pool recovers blocked admissions, links a common ask, and distinguishes observation from teaching', t => {
   const { path } = sandbox(t);
   seed(path, (db, at) => {
-    const forms = Array.from({ length: PRESSING_LIMIT }, (_, i) => '词' + i);
+    const forms = Array.from({ length: 12 }, (_, i) => '词' + i);
     for (const form of forms) upsertTarget(db, { form, origin: 'noticed', at });
     appendEvent(db, { id: 'q', kind: 'ask', at, text: 'What does this passage mean?', surface: 'home',
       context: { tutorSaid: 'A point about the first line.' } });
@@ -94,16 +93,15 @@ test('the pool recovers blocked admissions, links a common ask, and distinguishe
     appendEvent(db, { id: 'withdraw', at, kind: 'admissionWithdrawn', text: '', targets: ['何妨'], surface: 'practice' });
     appendEvent(db, { id: 'removed', at, kind: 'capture', surface: 'read', text: '何妨' });
   });
-  const { input, baseline, eventIds } = curationPool(path, new Date());
+  const { input, eventIds } = curationPool(path, new Date());
   const item = (form: string) => input.candidates.find(c => c.label === form);
-  assert.equal(baseline.length, PRESSING_LIMIT);
-  assert.ok(!baseline.some(b => b.form === '小瞧'));
+  assert.ok(item('小瞧')?.practice?.newLesson);
   assert.ok(item('小瞧')?.sources.includes('admitted-unpractised'));
   assert.equal(item('小瞧')?.admission, 'Useful verb');
   assert.deepEqual(item('定型')?.sources, ['reading-save']);
   assert.equal(item('何妨'), undefined);
   assert.equal(input.excluded['何妨'], 'withdrawn');
-  assert.ok(item('词0')?.sources.includes('priority'));
+  assert.ok(item('词0')?.sources.includes('target'));
   assert.ok(item('词1')?.sources.includes('noticed'));
   assert.deepEqual(item('词0')?.events.map(seq => eventIds[seq]), ['q', 'lesson']);
   assert.deepEqual(item('词1')?.events.map(seq => eventIds[seq]), ['q']);
@@ -112,7 +110,9 @@ test('the pool recovers blocked admissions, links a common ask, and distinguishe
   assert.ok(input.candidates.some(c => c.sources.includes('external')));
   assert.ok(input.evidence.some(e => e.tutorSaid === 'Use 又 here.'));
   assert.ok(Object.values(eventIds).includes('other'));
-  assert.ok(!Object.values(eventIds).some(id => id === 'flagged' || id === 'stale'));
+  assert.ok(Object.values(eventIds).includes('stale'));
+  assert.ok(!Object.values(eventIds).includes('flagged'));
+  assert.deepEqual(input.evidence.find(e => e.kind === 'ask')?.judgmentIds, ['notice']);
   assert.equal(input.lookupLedger, false);
 });
 
@@ -131,36 +131,42 @@ test('one strong tutor request across sources, with membership and objective che
   lookup('青');
   ledger.flag(lookup('清'));
   setDecisionKey(t, 'OPENAI_API_KEY', 'stub-key');
-  const head = { priority: 1, taughtAt: 2, value: 'high', focus: 'Distinguish color words', introduction: 'reminder',
+  const head = { taughtAt: null, value: 'high', focus: 'Distinguish color words', introduction: 'reminder',
+    reminder: 'Use the scene to tell blue from green.',
     objectives: ['contrast', 'refinement'], rationale: 'The save and question converge.' };
   const member = { join: 'C1', rationale: 'The question explains the selection.' };
-  let raw: unknown = { C1: head, C2: member };
+  const response = (rows: Record<string, unknown> = { C1: head, C2: member }, order = ['C1']) => ({
+    assessments: { ...rows, C3: { ...head, introduction: 'none', reminder: null, objectives: [], rationale: 'No fresh topic needed.' } }, order,
+  });
+  let raw: unknown = response();
   const http = t.mock.method(globalThis, 'fetch', async (_url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const request = JSON.parse(String(init?.body));
     assert.equal(request.model, TUTOR_MODEL);
     assert.equal(request.store, false);
     assert.equal(request.text.format.strict, true);
-    assert.deepEqual(request.text.format.schema.required, ['C1', 'C2']);
+    assert.deepEqual(request.text.format.schema.required, ['assessments', 'order']);
+    assert.deepEqual(request.text.format.schema.properties.assessments.required, ['C1', 'C2', 'C3']);
     const input: CurationInput = JSON.parse(request.input);
-    assert.deepEqual(input.candidates.map(c => c.sources), [['reading-save', 'lookup'], ['ask']]);
+    assert.deepEqual(input.candidates.map(c => c.sources), [['reading-save', 'lookup'], ['ask'], ['material']]);
     assert.equal(input.candidates[0].lookups?.[0].count, 1);
     return Response.json({ object: 'response', status: 'completed', usage: { input_tokens: 100, output_tokens: 10 },
       output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(raw) }] }] });
   });
   const summary = await curationReport(path, args);
   assert.equal(http.mock.callCount(), 1);
-  assert.match(summary, /C1 \+ C2 · contrast \+ refinement · reminder/);
+  assert.match(summary, /C1 \+ C2 · contrast \+ refinement · lesson/);
   assert.ok(!summary.includes('A private comparison'));
   const previous = readFileSync(out, 'utf8');
   const { input, usage } = JSON.parse(previous);
   assert.equal(usage.input, 100);
-  assert.throws(() => decisions(input, { C1: head, C2: head }), /Duplicate/);
-  assert.throws(() => decisions(input, { C1: { ...head, taughtAt: 99 }, C2: member }), /Teaching event/);
-  assert.throws(() => decisions(input, { C1: { ...head, taughtAt: null }, C2: member }), /Missing teaching event/);
-  assert.throws(() => decisions(input, { C1: head, C2: { ...member, join: 'C2' } }), /group/);
-  assert.throws(() => decisions(input, { C1: { ...head, objectives: [] }, C2: member }), /Inconsistent/);
-  assert.throws(() => decisions(input, { C1: head, C2: { ...member, rationale: ' ' } }), /assessment/);
-  raw = { C1: head, C3: member };
+  assert.ok(decisions(input, raw)[0].adjustment);
+  assert.throws(() => decisions(input, response(undefined, ['C1', 'C1'])), /Duplicate/);
+  assert.throws(() => decisions(input, response(undefined, ['C2'])), /group head/);
+  assert.throws(() => decisions(input, response({ C1: { ...head, taughtAt: 2 }, C2: member })), /Teaching event/);
+  assert.throws(() => decisions(input, response({ C1: head, C2: { ...member, join: 'C2' } })), /group/);
+  assert.throws(() => decisions(input, response({ C1: { ...head, objectives: [] }, C2: member })), /Inconsistent/);
+  assert.throws(() => decisions(input, response({ C1: head, C2: { ...member, rationale: ' ' } })), /assessment/);
+  raw = response({ C1: head, C4: member });
   await assert.rejects(curationReport(path, args), /every candidate ID/);
   assert.equal(readFileSync(out, 'utf8'), previous);
 });
@@ -270,8 +276,71 @@ test('a practice lookup can cite the source card’s feedback without inheriting
   assert.deepEqual(input.candidates[0].events, []);
   assert.deepEqual(input.candidates[0].lookupCardEvents, [1]);
   assert.deepEqual(input.evidence[0].targets, ['方法']);
-  const [group] = decisions(input, { C1: { priority: 'deferred', taughtAt: 1, value: 'medium',
+  const raw = { assessments: { C1: { taughtAt: 33, value: 'medium', reminder: '办法 is a way to solve a problem.',
     focus: 'Recall 办法 in context', objectives: ['recognition'], introduction: 'reminder',
-    rationale: 'The earlier feedback discussed the sense.' } });
-  assert.equal(group.taughtAt, 1);
+    rationale: 'The earlier feedback discussed the sense.' } }, order: [] };
+  assert.throws(() => decisions(input, raw), /Teaching event/);
+  input.candidates[0].teaching = [{ id: 33, objective: 'Understand 办法', excerpt: '办法 is a way to solve a problem.' }];
+  const [group] = decisions(input, raw);
+  assert.equal(group.taughtAt, 33);
+  assert.equal(group.introduction, 'reminder');
+  assert.equal(group.reminder, raw.assessments.C1.reminder);
+});
+
+test('lookup senses and private observations have stable identity independent of response order and no learning side effects', t => {
+  const { path } = sandbox(t);
+  const before = '2010-06-20T00:00:00Z';
+  seed(path, db => {
+    upsertTarget(db, { form: '词', origin: 'noticed', at: before });
+    appendEvent(db, { id: 'talk', kind: 'chat', at: before, surface: 'chat', text: '我老是 get distracted。' });
+    appendEvent(db, { id: 'writing', kind: 'answer', at: before, surface: 'practice',
+      text: '我太有怀旧感了。', context: { kind: 'open', tutorSaid: 'I understand your meaning.' } });
+  });
+  const ledger = readerLedger(path);
+  for (const [i, [pinyin, gloss]] of [['háng', 'a line of work'], ['xíng', 'acceptable']].entries()) {
+    ledger.record({ documentId: 'doc' + i, blockId: 'p', endBlockId: 'p', sourceEnd: 1,
+      input: { kind: 'tap', text: '行', start: 0, end: 1 }, startedAt: before,
+      result: { route: 'context', start: 0, end: 1, answer: { span: '行', pinyin, gloss }, evidence: {} } });
+  }
+  const db = new DatabaseSync(path);
+  try {
+    const read = () => collectCuration(db, path, new Date()).input.candidates;
+    const first = read();
+    const senses = first.filter(c => c.forms.includes('行'));
+    assert.equal(senses.length, 2);
+    assert.notEqual(senses[0].key, senses[1].key);
+    assert.ok(first.some(c => c.material?.source.includes('get distracted')));
+    assert.ok(first.some(c => c.observation?.line === '我太有怀旧感了。'));
+    appendEvent(db, { id: 'withdraw', kind: 'admissionWithdrawn', at: before, surface: 'practice', targets: ['词'], text: '' });
+    const second = read();
+    assert.deepEqual(second.map(c => c.key), first.slice(1).map(c => c.key));
+    assert.notEqual(second[0].id, senses[0].id);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM targets').get()!.n, 1);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM events').get()!.n, 3);
+    assert.equal(db.prepare('SELECT COUNT(*) n FROM judgments').get()!.n, 0);
+  } finally { db.close(); }
+});
+
+test('a full ordered pool competes with one grouped decision per receptive question and one reason per member', t => {
+  const { path } = sandbox(t);
+  seed(path, (db, at) => {
+    const forms = ['莫听', '何妨', '徐行', '喝西北风', '喝喝', ...Array.from({ length: 36 }, (_, i) => '词' + i)];
+    for (const form of forms) upsertTarget(db, { form, origin: 'noticed', at });
+  });
+  const { input } = curationPool(path, new Date());
+  const assessments = Object.fromEntries(input.candidates.map(({ id }, i) => [id,
+    i === 1 || i === 2 ? { join: 'C1', rationale: 'Another part of the same poem.' } :
+    i === 4 ? { join: 'C4', rationale: 'The joking answer depends on both forms.' } :
+    i < 3 ? { focus: 'Recognize an invitation to slow down.', objectives: ['recognition'], introduction: 'direct',
+      reminder: null, taughtAt: null, value: 'medium', rationale: 'Wait for another reading.' } :
+    i === 3 ? { focus: 'Understand the joke.', objectives: [], introduction: 'none',
+      reminder: null, taughtAt: null, value: 'low', rationale: 'Understanding this joke was enough.' } :
+    { focus: 'Reach for a useful expression.', objectives: ['production'], introduction: 'direct',
+      reminder: null, taughtAt: null, value: 'high', rationale: 'Useful across conversations.' }]));
+  const order = input.candidates.slice(5).map(c => c.id).reverse();
+  const groups = decisions(input, { assessments, order });
+  assert.deepEqual(groups.filter(g => g.decision === 'selected').map(g => g.id), order);
+  assert.equal(groups[35].rank, 36);
+  assert.deepEqual(groups.slice(36).map(g => [g.decision, g.members.length]), [['deferred', 3], ['declined', 2]]);
+  assert.throws(() => decisions(input, { assessments, order: [...order, 'C1'] }), /valid assessment/);
 });
