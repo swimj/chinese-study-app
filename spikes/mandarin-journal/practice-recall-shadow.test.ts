@@ -3,6 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { createActivity } from './activity.ts';
+import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { demoTutor, demoFriend } from './practice.ts';
 import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
@@ -22,6 +23,7 @@ async function cardFixture(t: TestContext, options: {
   const activity = createActivity(db);
   const tutorInputs: unknown[] = [];
   const journal = openJournal(':memory:', {
+    compare: demoCuration,
     recallShadow: options.recallShadow, mode: options.mode ?? 'demo', friend: async ctx => demoFriend(ctx),
     async tutor(ctx: TurnContext) {
       if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice',

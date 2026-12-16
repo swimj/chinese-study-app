@@ -6,6 +6,8 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
+import { demoCuration } from './demo-curation.ts';
+import { seedCatalogue } from './test/queued.ts';
 import { decisionResponse, stubDecision } from './test/decision-client.ts';
 import { activityStep, createActivity } from './activity.ts';
 import { openJournal } from './journal.ts';
@@ -38,7 +40,7 @@ test('word intake after restart and its media work belong to the original action
   const first = createActivity(new DatabaseSync(path));
   const original = openJournal(path, backend, first);
   await first.action('Add word', add.id, () => original.act(add));
-  const originalId = first.report(24).actions[0].id;
+  const originalId = first.report(24).actions.find(row => row.reference === add.id)!.id;
   original.close();
   first.db.close();
 
@@ -60,7 +62,7 @@ test('word intake after restart and its media work belong to the original action
     assert.deepEqual(spans.filter(span => span.kind === 'model').map(span => [span.label, span.parentId]), [
       ['wordIntake', word.id], ['admit', word.id], ['mediaConsider', media.id],
     ]);
-    const replay = activity.report(24).actions.find(action => action.id !== originalId)!;
+    const replay = activity.report(24).actions.find(action => action.reference === add.id && action.id !== originalId)!;
     assert.equal(replay.outcome, 'Receipt replay');
     assert.equal(replay.callCount, 0);
     assert.equal(JSON.stringify(activity.trace(originalId)).includes(add.text), false);
@@ -92,7 +94,7 @@ test('a pending external review resumes under its capture, with word intake and 
   const journal = openJournal(path, backend, activity);
   t.after(() => journal.close());
   await settled(() => !journal.busy());
-  const [action] = activity.report(24).actions;
+  const action = activity.report(24).actions.find(row => row.reference === capture.id)!;
   const { spans } = activity.trace(action.id)!;
   const review = spans.find(span => span.kind === 'job' && span.label === 'External tutor review')!;
   const intake = spans.find(span => span.kind === 'job' && span.label === 'Word intake')!;
@@ -296,11 +298,12 @@ for (const [label, source] of [
   assert.deepEqual(journal.get().attempts, attemptsBefore);
 });
 
-test('practice prepared ahead follows the action that opened each card position and notices follow their event', async () => {
+test('curation and generation run as background jobs while notices follow their event', async () => {
   const activity = createActivity(new DatabaseSync(':memory:'));
   let generated = 0;
   const journal = openJournal(':memory:', {
     ...backend,
+    compare: input => activityStep('model', 'Compare practice', () => demoCuration(input)),
     async tutor(ctx) {
       if (ctx.trigger !== 'practice') return backend.tutor(ctx);
       return activityStep('model', 'Generate exercise', async () => ({
@@ -318,13 +321,21 @@ test('practice prepared ahead follows the action that opened each card position 
     return activity.trace(row.id)!;
   };
   try {
-    await act({ type: 'chat', id: randomUUID(), message: '我想去外面透透气。', source: '' });
+    await settled(() => !journal.busy());
+    for (const place of ['公园', '河边', '广场', '学校', '超市', '商场', '湖边', '郊外'])
+      await act({ type: 'chat', id: randomUUID(), message: '我想去' + place + '透透气。', source: '' });
+    await journal.curate();
+    const before = generated;
+    assert.ok(before > 1, 'the pool prepared several cards');
+    assert.ok(activity.db.prepare("SELECT 1 FROM curation_preparations WHERE status='selected'").get(),
+      'more selections remain available for a top-up');
+    const comparison = activity.report(24).calls.find(call => call.label === 'Compare practice')!;
+    assert.equal(comparison.phase, 'background');
+    assert.equal(activity.trace(comparison.actionId)!.spans.find(s => s.id === comparison.parentId)?.label, 'Curate practice');
     const start = randomUUID();
     await act({ type: 'practice', id: start, mode: 'Daily mix' });
     await settled(() => !journal.busy());
-    const initial = trace(start);
-    assert.deepEqual(initial.spans.filter(s => s.kind === 'model').map(s => s.phase), ['foreground', 'background', 'background']);
-    assert.equal(initial.spans.filter(s => s.kind === 'job' && s.parentId === initial.action.id).length, 2);
+    assert.equal(trace(start).action.callCount, 0, 'the prepared exercise needs no foreground generation');
     const card = journal.get().practice.card!;
     await assert.rejects(act({ type: 'reveal', id: randomUUID(), cardId: card.id }));
     assert.equal(journal.get().attempts.length, 0);
@@ -335,10 +346,22 @@ test('practice prepared ahead follows the action that opened each card position 
     await settled(() => !journal.busy());
     assert.ok(trace(answer).spans.some(s => s.kind === 'model' && s.phase === 'foreground'));
     assert.ok(trace(answer).spans.some(s => s.label === 'Language notice' && s.phase === 'background'));
-    const replenished = trace(next);
-    assert.equal(replenished.action.callCount, 1);
-    assert.equal(replenished.spans[0].label, 'Prepare practice card');
-    assert.equal(replenished.spans[0].parentId, replenished.action.id);
+    assert.equal(trace(next).action.callCount, 0);
+    for (let i = 2; generated === before && i < before; i++) {
+      const current = journal.get().practice.card!;
+      await act({ type: 'answer', id: randomUUID(), cardId: current.id, answer: '我想去散步。' });
+      await act({ type: 'next', id: randomUUID(), cardId: current.id });
+      await settled(() => !journal.busy());
+    }
+    assert.ok(generated > before, 'practice replenished the pool');
+    const calls = activity.report(24).calls.filter(call => call.label === 'Generate exercise');
+    assert.equal(calls.length, generated);
+    for (const call of calls) {
+      const job = activity.trace(call.actionId)!.spans.find(s => s.id === call.parentId)!;
+      assert.equal(call.phase, 'background');
+      assert.equal(job.label, 'Prepare curated practice');
+      assert.ok(activity.db.prepare('SELECT 1 FROM curation_preparations WHERE decision=?').get(job.reference));
+    }
 
     const question = randomUUID();
     await act({ type: 'tutor', id: question, message: 'What does this mean?', surface: 'home', source: '' });
@@ -374,6 +397,7 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
   }, activity);
   const act = (a: Parameters<typeof journal.act>[0]) => activity.action(a.type, a.id, () => journal.act(a));
   try {
+    seedCatalogue(activity.db);
     const started = await act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
     const card = started.practice.card!;
     assert.equal(card.kind, 'choice');
