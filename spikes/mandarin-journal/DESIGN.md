@@ -156,7 +156,10 @@ The split between the characters is also the split between structure and
 openness, so the learner can tell which mode they're in by who is speaking.
 
 - **The tutor** is the structure: framing, beats, explanation, debrief,
-  practice. Its conversation spans rooms. In the proposed
+  practice. Its conversation spans rooms. English cues and explanations give
+  the meaning in everyday words while keeping the speaker’s tone. An English
+  idiom works when people actually say it, as in “go through the motions”
+  for 敷衍. In the proposed
   [project scenes](#projects-and-scenes), it would introduce and debrief
   a scene while the partner plays it.
 - **The partner** is the openness. It is inside the bubble with the learner

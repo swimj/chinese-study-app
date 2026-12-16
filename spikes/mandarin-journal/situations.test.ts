@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { instructionsFor, situationFor, situations, validateTurn } from './situations/index.ts';
+import { plainEnglish } from './situations/core.ts';
+import { instructionsFor, promptVersions, situationFor, situations, validateTurn, type SituationName } from './situations/index.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
 const base: TurnContext = {
@@ -289,6 +290,15 @@ test('a new open card needs a known format, chosen freely unless the comparison 
     assert.equal(situations.practiceGen.schema.safeParse({ action, reply: '' }).success, false);
   }
   assert.throws(() => validateTurn('practiceGen', { action: practice }, { ...ctx, requestedOpenFormat: 'revise' }), /revise/);
+});
+
+test('each situation with learner-facing English gets the rule once and a version in Model activity', () => {
+  const internal = new Set<SituationName>(['admit', 'mediaConsider', 'topicPreference']);
+  for (const name of Object.keys(situations) as SituationName[]) {
+    const copies = instructionsFor(name).split(plainEnglish).length - 1;
+    assert.equal(copies, internal.has(name) ? 0 : 1, name);
+    if (!internal.has(name)) assert.match(promptVersions[name], /-v\d+$/, name);
+  }
 });
 
 test('graded card explanations and miss feedback keep comparisons in the current encounter', () => {

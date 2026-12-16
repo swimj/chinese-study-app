@@ -51,7 +51,7 @@ import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
 import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
-import { validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
+import { promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
 import {
   addWord, addWordAction, clarifyWordAction, retryWordAction, resumeWord, reusableWord, finishWord, wordRequest,
@@ -71,7 +71,7 @@ import type { MediaOutcome } from './situations/media.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
 import { citedSpan, recordNoticedTargets } from './noticed-targets.ts';
-import type { NoticeRequest } from './situations/notice.ts';
+import { noticeSourcesFor, type NoticeRequest } from './situations/notice.ts';
 import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RetryJudgment } from './situations/feedback.ts';
 import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
@@ -3631,9 +3631,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   }
   const judgeFrom = meta(db, 'judge_from')!;
   const modelSource = 'model:' + (process.env.JOURNAL_MODEL || 'gpt-6.2-sol');
-  const noticeSources: [string, ...string[]] = backend.mode === 'live'
-    ? [modelSource + '/notice-v2', modelSource + '/notice-v1']
-    : ['demo:notice-v2', 'demo:notice-v1'];
+  const noticeSources = noticeSourcesFor(backend.mode === 'live' ? modelSource + '/' : 'demo:');
   let tail: Promise<unknown> = Promise.resolve();
   function enqueue<T>(operation: () => T | Promise<T>): Promise<T> {
     const result = tail.then(operation);
@@ -3700,7 +3698,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
               current.triage = trackMissAvailability(() => {
                 const triage = review ? routeExternalMoment(db, s, event, moment, review, at) : { status: 'failed' as const };
                 addJudgment(db, { id: randomUUID(), eventId: event.id, at,
-                  source: (backend.mode === 'live' ? modelSource : 'demo') + '/external-triage-v1',
+                  source: (backend.mode === 'live' ? modelSource : 'demo') + '/' + promptVersions.externalTriage,
                   body: review ?? { failed: 'External tutor review failed' } });
                 return triage;
               });

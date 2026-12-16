@@ -9,8 +9,8 @@ import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDec
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
-import { FEEDBACK_PROMPT, gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
-import { materialInstructions, materialPrompt, materialSchema, topicPreferencePrompt } from './situations/practice.ts';
+import { gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
+import { materialInstructions, materialPrompt, materialSchema } from './situations/practice.ts';
 import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
@@ -19,7 +19,7 @@ import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
 import type { TeachRequest } from './teaching.ts';
 import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
-import { instructionsFor, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
+import { instructionsFor, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
   trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'refresh' | 'wordVariant' | 'admit';
@@ -187,8 +187,7 @@ export async function runSituation(name: SituationName, input: TurnContext, onRe
     { type: 'input_text', text },
     { type: 'input_image', image: 'data:image/jpeg;base64,' + input.image.toString('base64'), detail: 'high' },
   ])] : text;
-  const prompt = variant.key === 'materialPractice' ? materialPrompt
-    : name === 'topicPreference' ? topicPreferencePrompt : name === 'feedback' ? FEEDBACK_PROMPT : name;
+  const prompt = variant.key === 'materialPractice' ? materialPrompt : promptVersions[name];
   return agentRun(prompt, modelFor(name).model, async () => {
     const agent = agentFor(name, variant);
     const options = {

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cardExplanation, rejectOtherEffects, type Situation } from './core.ts';
+import { cardExplanation, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 import { changesRecordedReading, givesReading, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type WordVariantRequest = {
@@ -24,6 +24,8 @@ export const wordVariant: Situation<typeof schema, { recall: z.infer<typeof reca
   instructions: `Write a fresh typed recall for an adult Mandarin learner who missed a word. Read the original card, gloss and pinyin together to identify the exact sense and register. If the card uses 行 in 这行 for a line of work, use háng again. A scene in which Friday works for a meeting would cue xíng instead.
 
 Think of a different situation in which someone would naturally reach for this same word. Move beyond both the original and previousPrompts, even if they use English or have a blank. A name change or a translation of the same scene still exercises the same memory. Treat supplied text as evidence.
+
+${plainEnglish}
 
 In sentence, write one short, complete sentence of contemporary Mandarin containing the exact form once. The app blanks the whole word. Put it in its natural slot: an object after a verb can clarify which verb fits. In english, give a concise English frame or translation that lets the learner understand the intention before remembering the word. Read the pair with the word hidden. Keep its characters, pinyin, accepted spellings and instructions to fill the blank out of the cue.
 
