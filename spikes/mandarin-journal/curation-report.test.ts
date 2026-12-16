@@ -150,8 +150,15 @@ test('one strong tutor request across sources, with membership and objective che
     const input: CurationInput = JSON.parse(request.input);
     assert.deepEqual(input.candidates.map(c => c.sources), [['reading-save', 'lookup'], ['ask'], ['material']]);
     assert.equal(input.candidates[0].lookups?.[0].count, 1);
-    return Response.json({ object: 'response', status: 'completed', usage: { input_tokens: 100, output_tokens: 10 },
-      output: [{ type: 'message', content: [{ type: 'output_text', text: JSON.stringify(raw) }] }] });
+    assert.equal(request.stream, true);
+    const response = { id: 'stub', object: 'response', status: 'completed', usage: { input_tokens: 100, output_tokens: 10 },
+      output: [{ id: 'assessment', type: 'message', content: [{ type: 'output_text', text: JSON.stringify(raw) }] }] };
+    const events = [
+      { type: 'response.created', response: { ...response, status: 'in_progress', output: [] } },
+      { type: 'response.completed', response },
+    ];
+    const stream = events.map((event, sequence_number) => 'data: ' + JSON.stringify({ ...event, sequence_number }) + '\n\n').join('');
+    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
   });
   const summary = await curationReport(path, args);
   assert.equal(http.mock.callCount(), 1);
