@@ -1,10 +1,10 @@
-// A snapshot for comparison, independent of the Daily mix queue and its limits.
+// The same evidence cutoff feeds background curation and the private preview.
 import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { isAdmission, type AdmissionBody } from './admission.ts';
-import { addDays, learningDay } from './day.ts';
+import { learningDay } from './day.ts';
 import { admittedOf, practicePriorities, zoneOf } from './journal.ts';
 import { lookupOutcomes, lookupReviews } from './lookup-admission.ts';
 import { readingEvidence, type LookupEncounter } from './lookup-encounters.ts';
@@ -13,18 +13,30 @@ import { practiceContext } from './practice-storage.ts';
 import { requireJournalCopy } from './private-report.ts';
 import { signalsFrom, type Signal } from './priority.ts';
 import { coolingReadForms, readCheckCandidates, type ReadCheck } from './read-checks.ts';
+import { documentsFor } from './reading.ts';
 import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from './record.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { Notice } from './situations/notice.ts';
 
-type Source = 'priority' | 'noticed' | 'admitted' | 'admitted-unpractised' | 'word-piece' | 'explicit-save' | 'reading-save'
+type Source = 'target' | 'material' | 'observation' | 'noticed' | 'admitted' | 'admitted-unpractised' | 'word-piece' | 'explicit-save' | 'reading-save'
   | 'ask' | 'lookup' | 'external' | 'read-check';
 export type Candidate = {
+  /** id is local to the model call. key follows the same evidence across calls. */
   id: string;
+  key: string;
   label: string;
+  forms: string[];
+  prior?: { focus: string; rationale: string; decision: string; at: string; revision: string };
+  teaching?: { id: number; objective: string; excerpt: string }[];
+  material?: { source: string; reading?: boolean; externalNoteId?: string };
+  observation?: { seq: number; line: string };
+  practice?: {
+    due?: string | null; stage?: string;
+    newLesson: boolean; correction: boolean; refresh: boolean; contrast: boolean;
+  };
   sources: Source[];
   events: number[];
-  target?: Pick<Target, 'id' | 'kind' | 'origin' | 'gloss' | 'correction'>;
+  target?: Target;
   admission?: string;
   lookups?: LookupEncounter[];
   lookupCardEvents?: number[];
@@ -56,7 +68,7 @@ function evidence(event: RecordedEvent, signals: Signal[], admission?: Admission
         context: excerpt(request?.context), replies: request?.replies.map(reply => excerpt(reply)),
         explanation: excerpt(request?.explanation), decisions: admission.decisions },
     }),
-    ...(kind === 'lesson' && { sentences: context.sentences, correction: context.correction }),
+    ...(kind === 'lesson' && { sentences: context.sentences, correction: context.correction, readingSense: context.readingSense, graduation: context.graduation }),
     ...(kind === 'refresh' && { sentence: context.sentence, help: context.choice }),
     ...(kind === 'reminder' && { form: context.form, meaning: context.meaning }),
     ...(kind === 'answer' && { exercise: context.kind, format: context.format, correct: context.correct, outcome: context.outcome,
@@ -83,27 +95,31 @@ function learningRecord(db: DatabaseSync) {
   const admissions = new Map<string, AdmissionBody>();
   const notices = new Map<string, Notice>();
   const triage = new Map<string, ExternalTriage>();
+  const judgmentIds = new Map<string, string[]>();
   // Judgments are in completion order. A failed rerun never replaces a result.
-  for (const { eventId, body, source } of interpretations) {
+  for (const { eventId, body, source, id } of interpretations) {
     if ((body as { failed?: string }).failed) continue;
+    const ids = judgmentIds.get(eventId) ?? [];
+    ids.push(id);
+    judgmentIds.set(eventId, ids);
     if (isAdmission(source)) admissions.set(eventId, body as AdmissionBody);
     if (/[:/]notice-v\d+$/u.test(source)) notices.set(eventId, body as Notice);
     if (/\/external-triage-v\d+$/u.test(source)) triage.set(eventId, body as ExternalTriage);
   }
-  return { ledger, flagged, history, byId, signals, admissions, notices, triage };
+  return { ledger, flagged, history, byId, signals, admissions, notices, triage, judgmentIds };
 }
 
 function candidatePool(excluded: ReadonlyMap<string, string>) {
   const candidates: Candidate[] = [];
   const byForm = new Map<string, Candidate>();
-  function create(label: string) {
-    const item: Candidate = { id: 'C' + (candidates.length + 1), label, sources: [], events: [] };
+  function create(key: string, label: string, forms: string[] = []) {
+    const item: Candidate = { id: 'C' + (candidates.length + 1), key, label, forms, sources: [], events: [] };
     candidates.push(item);
     return item;
   }
-  function formItem(form: string) {
+  function formItem(form: string, origin: string) {
     if (excluded.has(form)) return;
-    const item = byForm.get(form) ?? create(excerpt(form) ?? form);
+    const item = byForm.get(form) ?? create(origin, excerpt(form) ?? form, [form]);
     byForm.set(form, item);
     return item;
   }
@@ -114,24 +130,23 @@ function candidatePool(excluded: ReadonlyMap<string, string>) {
   return { candidates, byForm, create, formItem, link };
 }
 
-function collect(db: DatabaseSync, path: string, now: Date, lookupLedger: boolean) {
+export function collectCuration(db: DatabaseSync, path: string, now: Date, lookupLedger = !!statSync(path + '.lookups', { throwIfNoEntry: false })) {
   if (!hasRecord(db)) throw new Error('Use a snapshot with a journal learning record.');
   const zone = zoneOf(db);
-  const since = addDays(learningDay(now, zone), -6);
-  const recent = (at: string | null) => at && learningDay(at, zone) >= since;
   const reading = readingEvidence(path);
   const reviews = lookupReviews(db);
   const outcomes = lookupOutcomes(reading(), reviews);
+  const encounters = reading('read');
   const grants = admittedOf(db, [], outcomes);
-  const priority = practicePriorities(db, now, zone, outcomes);
-  const ranked = priority.ranked();
-  const rankedForms = new Set(ranked.map(r => r.target.form));
+  const { states, corrections, retired, learnerWithdrawals } = practicePriorities(db, now, zone, outcomes);
+  const status = new Map(states().map(row => [row.target.form, row]));
+  const { introductions } = corrections();
   const allTargets = targets(db);
   const excluded = new Map<string, string>();
   for (const t of allTargets) if (t.hosted?.dismissed) excluded.set(t.form, 'dismissed');
   for (const form of skippedPracticeForms(db, now, zone)) excluded.set(form, 'skipped today');
-  for (const form of priority.retired)
-    excluded.set(form, priority.learnerWithdrawals.has(form) ? 'withdrawn' : 'retired');
+  for (const form of retired)
+    excluded.set(form, learnerWithdrawals.has(form) ? 'withdrawn' : 'retired');
   if (!lookupLedger) {
     for (const { body, encounter } of reviews) {
       if (body.decisions.some(d => d.admit) && excluded.get(encounter.form) === 'retired')
@@ -139,23 +154,31 @@ function collect(db: DatabaseSync, path: string, now: Date, lookupLedger: boolea
     }
   }
 
-  const { ledger, flagged, history, byId, signals, admissions, notices, triage } = learningRecord(db);
+  const { ledger, flagged, history, byId, signals, admissions, notices, triage, judgmentIds } = learningRecord(db);
 
   const { candidates, byForm, create, formItem, link } = candidatePool(excluded);
-  // Ranking already applied backpressure. Recover admissions independently,
-  // including those with natural use but no exercise or lesson.
-  for (const { id, form, kind, origin, correction, gloss } of allTargets) {
-    if (!rankedForms.has(form) && !grants.has(form) && !correction && origin !== 'noticed' && origin !== 'saved') continue;
-    const item = formItem(form);
+  // The learner's targets and admissions are inputs regardless of scheduling
+  // or the size of the backlog. Backfill never mutates the learning record.
+  for (const target of allTargets) {
+    const { id, form, origin, correction } = target;
+    const item = formItem(form, 'target:' + id);
     if (!item) continue;
-    item.target = { id, kind, origin, gloss, correction };
-    if (rankedForms.has(form)) link(item, 'priority');
+    const row = status.get(form);
+    if (!row) throw new Error('Missing practice state for active target ' + id);
+    item.target = row.target;
+    if (correction && flagged.has(correction.eventId)) item.target = { ...row.target, correction: undefined };
+    item.practice = {
+      due: row.life?.due, stage: row.stage, newLesson: !!row.fresh,
+      correction: introductions.has(form), refresh: !!row.refresh, contrast: !!row.contrast,
+    };
+    link(item, 'target');
     if (origin === 'saved') link(item, 'word-piece');
     if (origin === 'noticed' || correction) link(item, 'noticed');
+    if (correction && !flagged.has(correction.eventId)) link(item, undefined, byId.get(correction.eventId));
   }
   const hostedAttempts = new Set(allTargets.filter(t => t.hosted?.attempts).map(t => t.form));
   for (const [form, reason] of grants) {
-    const item = formItem(form);
+    const item = formItem(form, 'admission:' + form);
     if (!item) continue;
     item.admission = reason;
     const trained = hostedAttempts.has(form) || history.get(form)?.some(e => e.kind === 'lesson' ||
@@ -164,23 +187,17 @@ function collect(db: DatabaseSync, path: string, now: Date, lookupLedger: boolea
   }
   const context = practiceContext(db);
   const threads = new Map((context.annotationThreads ?? []).map(thread => [thread.id, thread]));
-  const checks = readCheckCandidates(db, reading('read'), now, zone, (form, id) =>
+  const checks = readCheckCandidates(db, encounters, now, zone, (form, id) =>
     context.saved?.find(piece => piece.id === id && piece.title === form)?.word,
-    coolingReadForms(db, now, zone), priority.retired);
-  for (const check of checks) {
-    const item = formItem(check.form);
-    if (!item) continue;
-    item.readCheck = check;
-    link(item, 'read-check');
-  }
+    coolingReadForms(db, now, zone), retired);
   // A selection can be the only record of interest. It need not have a target.
   for (const e of ledger) {
     if (e.kind === 'addWord' && e.context.intent === 'save' && !admissions.has(e.id)) {
-      const item = formItem(e.text);
+      const item = formItem(e.text, 'event:' + e.seq);
       if (item) link(item, 'explicit-save', e);
     }
     if (e.kind === 'capture' && e.surface === 'read') {
-      const item = formItem(e.text);
+      const item = formItem(e.text, 'event:' + e.seq);
       if (item) link(item, 'reading-save', e);
     }
   }
@@ -188,17 +205,30 @@ function collect(db: DatabaseSync, path: string, now: Date, lookupLedger: boolea
   // capture event. Join the two representations of a selection by thread.
   for (const { id, capturedAt, anchor } of threads.values()) {
     if (anchor.surface !== 'read' || !capturedAt) continue;
-    const item = formItem(anchor.quote);
+    const item = formItem(anchor.quote, 'thread:' + id);
     if (!item) continue;
     link(item, 'reading-save');
     (item.readingSaves ??= []).push({ threadId: id, at: capturedAt });
   }
-  for (const encounter of reading('read')) {
-    if (!recent(encounter.lastAt) && !byForm.has(encounter.form) &&
-        !outcomes.some(o => o.encounter.form === encounter.form)) continue;
-    const item = formItem(encounter.form);
-    if (!item) continue;
-    (item.lookups ??= []).push({ ...encounter, sentence: excerpt(encounter.sentence) ?? '' });
+  // Keep distinct catalogue senses and contextual glosses as separate
+  // opportunities. Share an established focus only with matching evidence.
+  const sameGloss = (meaning?: string | null, pinyin?: string | null) =>
+    (encounter: LookupEncounter) => encounter.gloss === meaning && (!pinyin || pinyin === encounter.pinyin);
+  const senses = new Map<string, Candidate[]>();
+  for (const encounter of encounters) {
+    const { form, acceptedSenseId, gloss, pinyin } = encounter;
+    if (excluded.has(form)) continue;
+    const related = byForm.get(form);
+    const anchored = related && !related.lookups && (
+      (related.target && sameGloss(related.target.gloss, related.target.pinyin)(encounter)) ||
+      (related.sources.includes('reading-save') && !related.target && !related.admission &&
+        encounters.filter(e => e.form === form).length === 1));
+    const sense = acceptedSenseId ?? [pinyin, gloss];
+    const item = anchored ? related : create('lookup:' + JSON.stringify([form, sense]), form, [form]);
+    const alternatives = senses.get(form) ?? [];
+    alternatives.push(item);
+    senses.set(form, alternatives);
+    item.lookups = [{ ...encounter, sentence: excerpt(encounter.sentence) ?? '' }];
     link(item, 'lookup');
     // Feedback on a different target can explain the expression the learner
     // tapped. Link the card as context without counting its grade for this form.
@@ -211,6 +241,13 @@ function collect(db: DatabaseSync, path: string, now: Date, lookupLedger: boolea
         if (!sources.includes(event.seq)) sources.push(event.seq);
       }
     }
+  }
+  for (const check of checks) {
+    const item = senses.get(check.form)?.find(c => c.lookups?.some(sameGloss(check.meaning, check.pinyin))) ??
+      formItem(check.form, 'check:' + JSON.stringify([check.form, check.pinyin, check.meaning]));
+    if (!item) continue;
+    item.readCheck = check;
+    link(item, 'read-check');
   }
   for (const [form, item] of byForm) {
     for (const event of history.get(form) ?? []) {
@@ -232,7 +269,7 @@ function collect(db: DatabaseSync, path: string, now: Date, lookupLedger: boolea
     const associated = new Set((admission?.decisions ?? []).map(d => d.form));
     const explicit = admission?.request?.explicit ?? admission?.explicit ?? (e.context.intent === 'save');
     if (explicit) for (const form of associated) {
-      const item = formItem(form);
+      const item = formItem(form, 'save:' + JSON.stringify([e.seq, form]));
       if (item) link(item, 'explicit-save', e);
     }
     if (e.kind === 'addWord' && !associated.size) associated.add(e.text);
@@ -258,29 +295,57 @@ function collect(db: DatabaseSync, path: string, now: Date, lookupLedger: boolea
       if (e.surface === 'externalTutor' && e.ref) link(item, 'external', byId.get(e.ref));
       if (observed.some(s => s.form === form && (s.role === 'needed' || s.role === 'flawed'))) link(item, 'noticed');
     }
-    // Keep broader questions in play even when intake supplied no lexical target.
-    if ((external && (route?.material || !represented)) || (!represented && ask && recent(e.at))) {
+    if ((external && (route?.material || !represented)) || (!represented && (ask || e.kind === 'annotation'))) {
       if (!route?.material && associated.size && [...associated].every(form => excluded.has(form))) continue;
-      const item = create((external ? 'External note ' : 'Question ') + e.seq);
+      const item = create('event:' + e.seq, (external ? 'External note ' : 'Question ') + e.seq);
       link(item, external ? 'external' : 'ask', e);
-      if (external) for (const answer of ledger) {
-        if (answer.context.externalNoteId === e.id && !flagged.has(answer.id)) link(item, undefined, answer);
+      if (external) {
+        if (route?.material) {
+          const note = context.saved?.find(piece => piece.id === e.id);
+          item.material = { source: [note?.source, note?.title, note?.detail ?? e.text, 'Tutor review · ' + route.reason].join('\n'),
+            externalNoteId: e.id };
+        }
+        for (const answer of ledger) {
+          if (answer.context.externalNoteId === e.id && !flagged.has(answer.id)) link(item, undefined, answer);
+        }
+      } else item.material = { source: [e.text, excerpt(e.context.respondingTo)].filter(Boolean).join(' · '), reading: e.surface === 'read' };
+    }
+    // An extra teaching possibility remains private. It never becomes a
+    // notice, target, error, grade, or outstanding exercise by being spotted.
+    if (e.kind === 'chat' || (e.kind === 'answer' && e.context.kind === 'open')) {
+      const item = create('observation:' + e.seq, 'Learner line ' + e.seq);
+      item.observation = { seq: e.seq, line: e.text };
+      link(item, 'observation', e);
+      if (e.kind === 'chat') {
+        item.material = { source: [e.context.topic, e.text].filter(Boolean).join(' · ') };
+        link(item, 'material');
       }
+    }
+  }
+  if (context.reading) {
+    for (const document of documentsFor(context.reading)) {
+      const position = context.reading.positions[document.id];
+      if (!position) continue;
+      const paragraph = document.paragraphs.find(p => p.id === position);
+      if (!paragraph) continue;
+      const item = create('reading:' + document.id, document.title);
+      item.material = { source: [document.title, excerpt(document.paragraphs[0].text, 220),
+        paragraph !== document.paragraphs[0] && excerpt(paragraph.text)].filter(Boolean).join(' · '), reading: true };
+      link(item, 'material');
     }
   }
   for (const item of candidates) item.events.sort((a, b) => a - b);
   const cited = new Set(candidates.flatMap(c => [...c.events, ...(c.lookupCardEvents ?? [])]));
   const citedEvents = ledger.filter(e => cited.has(e.seq));
   const input = {
-    asOf: now.toISOString(), zone, recentSince: since, lookupLedger,
+    asOf: now.toISOString(), zone, today: learningDay(now, zone), cutoff: ledger.at(-1)?.seq ?? 0, lookupLedger,
     excluded: Object.fromEntries(excluded), candidates,
-    evidence: citedEvents.map(e => evidence(e, signals.get(e.id) ?? [], admissions.get(e.id),
-      notices.get(e.id), triage.get(e.id), replies.get(e.id))),
+    evidence: citedEvents.map(e => ({
+      ...evidence(e, signals.get(e.id) ?? [], admissions.get(e.id), notices.get(e.id), triage.get(e.id), replies.get(e.id)),
+      judgmentIds: judgmentIds.get(e.id) ?? [],
+    })),
   };
-  // Keep the old ordering for comparison after the run, out of the tutor prompt.
-  const baseline = ranked.map(({ target, purpose, stage, refresh, contrast, reasons }) =>
-    ({ form: target.form, purpose, stage, refresh: !!refresh, contrast, reasons }));
-  return { input, baseline, eventIds: Object.fromEntries(citedEvents.map(e => [e.seq, e.id])) };
+  return { input, eventIds: Object.fromEntries(citedEvents.map(e => [e.seq, e.id])) };
 }
 
 function hasLookupCopy(path: string) {
@@ -310,7 +375,7 @@ export function curationPool(snapshot: string, now: Date) {
   }
   const db = new DatabaseSync(pathToFileURL(path).href + '?immutable=1', { readOnly: true });
   try {
-    return collect(db, path, now, lookupLedger);
+    return collectCuration(db, path, now, lookupLedger);
   } finally {
     db.close();
   }
