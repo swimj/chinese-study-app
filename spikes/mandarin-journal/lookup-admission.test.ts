@@ -10,6 +10,7 @@ import { LOOKUP_REVIEWS_PER_PASS, lookupReviews } from './lookup-admission.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { appendEvent, events } from './record.ts';
+import { recordReadReveal } from './teaching-events.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
 function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demoTutor(ctx)) {
@@ -24,7 +25,7 @@ function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demo
   t.after(() => { j.close(); db.close(); rmSync(folder, { recursive: true, force: true }); });
   const ledger = readerLedger(path);
   let gestureTime = Date.now() - 60_000;
-  function tap(form: string, source: string | { cardId: string; part: string }, sentence = form + '。', sense: string | null = null, gloss = form + ' in English') {
+  function tap(form: string, source: string | { cardId: string; part: string }, sentence = form + '。', sense: string | null = null, gloss = 'A short English gloss.') {
     const start = sentence.indexOf(form);
     assert.ok(start >= 0);
     const end = start + form.length;
@@ -41,6 +42,7 @@ function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demo
     assert.ok(!j.busy());
   }
   async function start(mode: 'Daily mix' | 'Past mistakes' = 'Daily mix') {
+    if (mode === 'Daily mix') await j.curate();
     await j.act({ type: 'practice', id: randomUUID(), mode });
     await settle();
     return j.get().practice.card;
@@ -51,15 +53,23 @@ function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demo
 test('Daily mix teaches an admitted lookup and offers a declined lookup with its reading sentence', async t => {
   const { j, db, ledger, calls, tap, start } = setup(t);
   const sentence = '戏开场前，师傅把氍毹铺好。';
+  // Independent earlier read help, left before self-assessment. Repeated
+  // taps on a single reading do not themselves establish teaching.
+  const meaning = 'A carpet for a stage.';
+  recordReadReveal(db, { mode: 'Daily mix', index: 0, result: null, cards: [{
+    id: 'earlier', kind: 'read', readCheck: { form: '氍毹', meaning }, readRevealed: true,
+    choices: [], prompt: '氍毹', answer: '', explanation: '', source: 'Earlier reading',
+  }] });
   for (const doc of ['article', 'essay']) tap('散场', doc, '散场以后，我们一起回家。');
-  tap('氍毹', 'article', sentence);
-  tap('氍毹', 'article', sentence);
+  tap('氍毹', 'article', sentence, null, meaning);
+  tap('氍毹', 'article', sentence, null, meaning);
   tap('箱子', 'essay');
   const before = [...ledger.rows()];
   const lesson = await start();
   assert.equal(lesson?.kind, 'lesson');
   assert.equal(lesson.prompt, '散场');
-  assert.equal(calls.find(c => c.trigger === 'teach')?.teach?.encounter, '散场以后，我们一起回家。');
+  const encounter = calls.find(c => c.trigger === 'teach')?.teach?.encounter;
+  assert.match(encounter ?? '', /^散场以后，我们一起回家。\nTeaching intention: .+/);
   const reviews = lookupReviews(db);
   assert.deepEqual(reviews.map(r => [r.encounter.form, r.encounter.count, r.encounter.readingCount, r.body.decisions[0].admit]),
     [['散场', 2, 2, true], ['氍毹', 2, 1, false]]);
@@ -71,20 +81,21 @@ test('Daily mix teaches an admitted lookup and offers a declined lookup with its
   assert.equal(reminder?.kind, 'reminder');
   assert.equal(reminder.reminder?.form, '氍毹');
   assert.equal(reminder.reminder?.context, sentence);
+  assert.equal(reminder.reminder?.meaning, meaning);
   await j.act({ type: 'answer', cardId: reminder.id, answer: "I've got this", id: randomUUID() });
   assert.deepEqual(events(db).map(e => e.kind), ['lesson', 'reminder']);
   assert.deepEqual([...ledger.rows()], before);
 });
 
-test('a capped pass continues on the next session and reuses completed judgments on unchanged evidence', async t => {
-  const { db, tap, start } = setup(t);
+test('a capped review continues on the next comparison and reuses completed judgments on unchanged evidence', async t => {
+  const { j, db, tap, start } = setup(t);
   for (const form of ['兰花', '梅花', '桃花', '菊花']) {
     tap(form, 'a');
     tap(form, 'b');
   }
   await start();
   assert.equal(lookupReviews(db).length, LOOKUP_REVIEWS_PER_PASS);
-  await start(); // resume the same session
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' }); // resume without a fresh comparison
   assert.equal(lookupReviews(db).length, LOOKUP_REVIEWS_PER_PASS);
   await start('Past mistakes');
   await start();
@@ -138,14 +149,16 @@ test('an existing save sees individual reading senses even below the candidate t
   assert.deepEqual([reading.acceptedSenseId, reading.count, reading.sentence], ['notify', 1, '访客要向物业报备。']);
 });
 
-test('a flag arriving during judgment drops the stale candidate and leaves starter practice available', async t => {
-  const { tap, ledger, start, db } = setup(t, ctx => {
+test('a flag arriving during judgment drops the stale candidate and leaves the pool empty', async t => {
+  const { j, tap, ledger, start, db } = setup(t, ctx => {
     if (ctx.trigger === 'admit') ledger.flag(last);
     return demoTutor(ctx);
   });
   tap('值得', 'first');
   const last = tap('值得', 'second');
-  assert.equal((await start())?.kind, 'choice');
+  assert.equal(await start(), null);
+  assert.equal(j.get().practice.done, true);
+  assert.equal(j.get().practice.session?.stopped, 'exhausted');
   assert.deepEqual(lookupReviews(db), []);
 });
 
@@ -182,7 +195,9 @@ test('a later wrong flag withdraws a lookup grant and its unfinished lesson from
   ledger.flag(flagged);
   assert.equal(j.priority().length, 0);
   await start('Past mistakes');
-  assert.equal((await start())?.kind, 'choice');
+  assert.equal(await start(), null);
+  assert.equal(j.get().practice.done, true);
+  assert.equal(j.get().practice.session?.stopped, 'exhausted');
 });
 
 

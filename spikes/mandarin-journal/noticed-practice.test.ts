@@ -47,6 +47,7 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
     assert.ok(correction.relatedForms.includes('看待'));
     assert.deepEqual(targetByForm(db, '看待')?.correction, correction);
 
+    await journal.curate();
     const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const lesson = opened.practice.card!;
     assert.equal(lesson.kind, 'lesson');
@@ -110,6 +111,7 @@ test('an ordinary reach in learner writing still takes its usual practice route'
     const need = journal.priority().find(row => row.target.form === '分心')!;
     assert.equal(need.target.origin, 'noticed');
     assert.ok(!need.target.correction);
+    await journal.curate();
     const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(opened.practice.card?.kind, 'refresh');
   } finally {
@@ -137,6 +139,7 @@ test('an existing noticed construction with no stored source opens and practises
       communicated: 'clear', uses: [{ form, kind: 'construction', quality: 'flawed', note: '' }], intended: [], needs: [],
     } });
     assert.ok(!targetByForm(db, form)?.correction);
+    await journal.curate();
     const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const recall = opened.practice.card!;
     assert.equal(recall.kind, 'recall');
@@ -179,6 +182,7 @@ test('a feedback callback for the same expression leaves the pending correction 
     }
     await journal.act({ id: randomUUID(), type: 'reflect', source: '' });
     await settle(journal);
+    await journal.curate();
     const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const dinner = opened.practice.card!;
     assert.equal(dinner.prompt, 'Tell a friend why you loved dinner.');
@@ -214,6 +218,7 @@ test('an older miss on a filled-in construction waits for its noticed lesson', a
   } });
   t.after(() => journal.close());
   await journal.act({ id: randomUUID(), type: 'tutor', message: 'Queue some practice', surface: 'home', source: '' });
+  await journal.curate();
   const original = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   await journal.act({ id: randomUUID(), type: 'reveal', cardId: original.practice.card!.id });
   assert.ok(journal.get().practice.canReviewMisses);
@@ -224,6 +229,7 @@ test('an older miss on a filled-in construction waits for its noticed lesson', a
   assert.equal(journal.get().practice.canReviewMisses, false);
   const replay = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
   assert.equal(replay.practice.card, null);
+  await journal.curate();
   const reset = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.equal(reset.practice.card?.kind, 'lesson');
   await journal.act({ id: randomUUID(), type: 'next', cardId: reset.practice.card!.id });

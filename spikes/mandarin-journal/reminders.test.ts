@@ -49,10 +49,13 @@ async function saveQuietWord(j: Journal) {
   await settle(j);
   const piece = j.get().saved.find(item => item.title === quietForm);
   assert.ok(piece?.word?.meaning, 'the intake kept a word with its meaning');
+  const reply = j.get().tutor.at(-1)!;
+  assert.equal(j.confirmDisplay([{ kind: 'tutor', id: reply.id! }]), 1);
   return { pieceId: piece.id, form: quietForm, meaning: piece.word.meaning, context: encounter };
 }
 
 async function dailyMix(j: Journal) {
+  await j.curate();
   await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   await settle(j);
   return j.get().practice.card;
@@ -63,6 +66,27 @@ async function freshDailyMix(j: Journal) {
   assert.equal(past.practice.card, null, 'reminders never appear in Past mistakes');
   return dailyMix(j);
 }
+
+test('a generated reply allows no reminder until its first confirmed display', async t => {
+  const { j, record } = setup(t);
+  await j.act({ id: randomUUID(), type: 'capture', text: quietForm, context: encounter });
+  await settle(j);
+  const reply = j.get().tutor.at(-1)!;
+  assert.ok(reply.id && reply.text.includes(quietForm));
+  assert.equal(await dailyMix(j), null, 'the unseen explanation is not teaching');
+  assert.equal(j.get().practice.done, true);
+
+  const receipt = { kind: 'tutor' as const, id: reply.id };
+  assert.equal(j.confirmDisplay([receipt]), 1);
+  assert.equal(j.confirmDisplay([receipt]), 0, 'a second display does not create new evidence');
+  const card = await freshDailyMix(j);
+  assert.equal(card?.reminder?.form, quietForm);
+  const evidence = record.prepare(`SELECT t.excerpt FROM curation_servings s
+    JOIN curation_decisions d ON d.id=s.decision
+    JOIN opportunity_teaching o ON o.revision=d.revision AND o.teaching_id=d.body_json->>'$.taughtAt'
+    JOIN teaching_events t ON t.id=o.teaching_id WHERE s.card=?`).get(card.id);
+  assert.equal(evidence?.excerpt, reply.text, 'the served decision cites that exact explanation');
+});
 
 for (const [response, eligibleAt] of [
   [good, '2026-11-03T05:00:00Z'],
@@ -164,7 +188,7 @@ test('a reminder cannot block a lesson earned by a later encounter', async t => 
 
 test('a saved margin expression keeps the original Chinese passage and its own gloss', async t => {
   const { j } = setup(t, ctx => {
-    if (ctx.trigger === 'ask') return { reply: 'Saved.', action: {
+    if (ctx.trigger === 'ask') return { reply: '旧报刊亭 means an old newspaper kiosk.', action: {
       kind: 'stash', title: '旧报刊亭', detail: 'An old newspaper kiosk.', exercise: null,
     } };
     if (ctx.trigger === 'practice') return { reply: '', action: null };
@@ -174,10 +198,12 @@ test('a saved margin expression keeps the original Chinese passage and its own g
   const block = j.readingParagraphs(doc.id)![0];
   const quote = '旧报刊亭';
   const start = block.text.indexOf(quote);
-  await j.act({ id: randomUUID(), type: 'annotationPost', message: 'Save 旧报刊亭', askTutor: true,
+  const annotation = randomUUID();
+  await j.act({ id: annotation, type: 'annotationPost', message: 'Save 旧报刊亭', askTutor: true,
     anchor: { surface: 'read', ownerId: doc.id, startId: block.id, endId: block.id,
       startOffset: start, endOffset: start + quote.length, quote } });
   await settle(j);
+  assert.equal(j.confirmDisplay([{ kind: 'annotation', id: annotation, index: 1 }]), 1);
   const card = await dailyMix(j);
   assert.equal(card?.reminder?.context, block.text);
   assert.equal(card.reminder.meaning, 'An old newspaper kiosk.');
