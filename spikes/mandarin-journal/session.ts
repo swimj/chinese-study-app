@@ -22,7 +22,7 @@ export type CardKind = 'choice' | 'open' | 'recall';
  * of one expression.
  */
 export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
-  if (purpose === 'material') return ['recall', 'open'];
+  if (purpose === 'material') return ['open'];
   return contrast && purpose !== 'teach' && purpose !== 'settle' ? ['recall', 'choice'] : ['recall'];
 }
 
@@ -33,8 +33,6 @@ export const MISSED_REVIEW_SECONDS = 10 * 60;
 export const MORE_MISSED_SECONDS = 5 * 60;
 /** Cards kept ready beyond the one in front of the learner. */
 export const AHEAD = 2;
-/** At most one new word is taught in any run of this many session cards. */
-export const NEW_EVERY = 4;
 /** Usual number of other cards before a follow-up. Finishing owed work takes precedence. */
 export const RECALL_GAP = 2;
 /** Consecutive failed generations before the session stops asking. */
@@ -45,8 +43,6 @@ export type Session = {
   /** The most recent removal can be undone until the learner passes the following card. */
   undoRemoval?: { withdrawalId: string; form: string };
   startedAt: string;
-  /** A new Daily mix has eligible reading lookups to review before preparing more cards. */
-  lookupReviewPending?: boolean;
   /** The learner asked to finish only the work already opened. */
   wrapRequested?: boolean;
   missedReviewBudget?: number;
@@ -258,13 +254,13 @@ export function resume(session: Session, now: Date): void {
   session.lastAt = now.toISOString();
 }
 
-/** Space introductions throughout practice and allow only one outstanding new word at a time. */
+/** The tutor sets the pace. Keep only one outstanding new lesson at a time. */
 export function freshAllowed<C extends CardLike>(p: PracticeLike<C>): number {
-  if (pendingWork(p.cards).some(w => w.opener.kind === 'lesson')) return 0;
-  return p.cards.slice(-(NEW_EVERY - 1)).some(c => c.purpose === 'teach') ? 0 : 1;
+  return pendingWork(p.cards.slice(0, p.index)).some(w => w.opener.kind === 'lesson') ||
+    p.cards.slice(p.index).some(c => c.kind === 'lesson') ? 0 : 1;
 }
 
-/** Scheduled recalls compete by priority, but a backlog never takes more than about half the session. */
+/** Scheduled recalls compete for openings. A backlog never takes more than about half the session. */
 export function dueAllowed<C extends CardLike>(cards: C[]): number {
   const scheduled = cards.filter((c) => c.purpose === 'settle' && !c.followUpTo && c.stage !== 'first').length;
   return Math.max(0, 1 + Math.floor(cards.length / 2) - scheduled);

@@ -1,3 +1,4 @@
+import { trackDisplay } from './display.js';
 import { setComposerValue, watchComposer } from './composers.js';
 import { passageLookups } from './reader-lookup.js';
 
@@ -427,6 +428,7 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
       const row = element('div', 'an-entry');
       row.dataset.entry = stamp;
       row.append(element('span', 'an-author', m.role === 'assistant' ? 'Tutor' : 'You'), element('p', 'an-text', m.text));
+      if (m.role === 'assistant') trackDisplay(row.lastElementChild, { kind: 'annotation', id: thread.id, index });
       if (previous) previous.replaceWith(row);
       else messages.append(row);
     });

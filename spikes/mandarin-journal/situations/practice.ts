@@ -9,13 +9,13 @@ const schema = z.object({
     .nullable(),
 });
 
-export const materialPrompt = 'practiceGen-material-v4';
+export const materialPrompt = 'practiceGen-material-v5';
 export const materialSchema = schema.extend({ everydayQuestion: z.boolean() });
-export const materialInstructions = `For Daily mix, use openWriting to choose what would give this learner something fresh to say. When the material calls for typed recall, follow that intention. For open writing, compare the conversation the proposed task would invite with recentPrompts and the topics the learner asked to see less often. Different passages or speakers can still lead to the same conversation. Give older preferences progressively less weight. A fresh angle on the material is welcome.
+export const materialInstructions = `For Daily mix, use openWriting to choose what would give this learner something fresh to say. Stay with the selected writing intention. Compare the conversation the proposed task would invite with recentPrompts and the topics the learner asked to see less often. Different passages or speakers can still lead to the same conversation. Give older preferences progressively less weight. A fresh angle on the material is welcome.
 
 When openWriting.reading is true and you choose a material-based open exercise, put one accessible Mandarin sentence from the passage verbatim in exercise.prompt. The learner sees only that field. Choose a line whose meaning stands on its own, quote it, then give one concrete reason to write. For a passage containing 惟有到了夜深人静的时候，我才能安心读书。, the whole prompt could be: “惟有到了夜深人静的时候，我才能安心读书。” Tell a friend the same thing in words you'd actually say. Another option is to invite the learner to use a line's pattern for a situation in their own life. Leave the surrounding argument on the page.
 
-When the available material has already been used, or another task from it would revisit a recent or downplayed topic, you may ask a simple everyday question about a different part of the learner's life. With no material, choose this option if you can offer a fresh question. Imagine answering it yourself: a real habit, small choice or familiar detail should come to mind immediately. “你平时怎么记下要买的东西？” works whether someone keeps a list or remembers as they shop. Choose a fresh subject and a natural Mandarin question the learner can answer in their own way. Set everydayQuestion to true only for this fallback and use the open question format. Set it to false for a material-based exercise or an empty turn.`;
+If the selected material offers no fresh task, return an empty turn. When openWriting.material is none the tutor has chosen an everyday question. Imagine answering it yourself: a real habit, small choice or familiar detail should come to mind immediately. “你平时怎么记下要买的东西？” works whether someone keeps a list or remembers as they shop. Choose a fresh subject and a natural Mandarin question the learner can answer in their own way. Set everydayQuestion to true only for this selection and use the open question format. Set it to false for a material-based exercise or an empty turn.`;
 
 // One personalized exercise for a practice session, or none.
 export const practiceGen: Situation<typeof schema, { reply: string; action: TutorAction | null; everydayQuestion?: true }> = {

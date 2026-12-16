@@ -7,6 +7,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { test, type TestContext } from 'node:test';
+import { setTimeout as delay } from 'node:timers/promises';
 import { maxAttachmentBytes, saveJpeg } from './attachments.ts';
 import { devNotePage, devNotes } from './dev-notes.ts';
 
@@ -102,7 +103,12 @@ test('default server has no dev note routes, renderer or table', async t => {
 
 test('dev routes page notes in order and isolate screenshots and learner records', async t => {
   const { root, base, post, db, path, after } = await start(t, true);
-  const records = () => ['journal', 'practice_state', 'practice_attempts', 'events', 'receipts', 'activity_spans']
+  // Take the isolation baseline after the server's background startup pass.
+  const startup = db.prepare(`SELECT 1 FROM curation_passes WHERE trigger='restart' AND failure IS NULL
+    AND NOT EXISTS (SELECT 1 FROM activity_spans WHERE finishedAt IS NULL)`);
+  for (let i = 0; i < 100 && !startup.get(); i++) await delay(20);
+  assert.ok(startup.get(), 'startup curation finished');
+  const records = () => ['journal', 'practice_state', 'practice_attempts', 'events', 'receipts', 'activity_spans', 'curation_passes']
     .map(table => db.prepare('SELECT * FROM ' + table).all());
   const before = records();
   for (const cursor of ['-1', '1.2', 'invalid', '9007199254740992']) {

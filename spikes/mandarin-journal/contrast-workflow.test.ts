@@ -113,6 +113,7 @@ test('Daily mix retires a practised contrast across learner days and offers it a
     const before = priorityReport(path, fixedDate).ranked.find(row => row.target.form === form);
     assert.ok(before?.pressing);
 
+    await journal.curate();
     const choice = (await start()).practice.card;
     assert.equal(choice?.kind, 'choice');
     assert.deepEqual(choice.choices, choices);
@@ -152,6 +153,7 @@ test('Daily mix retires a practised contrast across learner days and offers it a
 
     t.mock.timers.setTime(Date.parse(laterPractice));
     await switchMode();
+    await journal.curate();
     const recall = (await start()).practice.card;
     assert.equal(recall?.kind, 'recall');
     const missId = randomUUID();
@@ -166,11 +168,13 @@ test('Daily mix retires a practised contrast across learner days and offers it a
     assert.notEqual(flagged.practice.card?.id, waiting, 'flagging restores retirement before advancing past the canceled retry');
 
     await switchMode();
+    await journal.curate();
     const anotherRecall = (await start()).practice.card;
     assert.equal(anotherRecall?.kind, 'recall');
     await journal.act({ type: 'answer', id: randomUUID(), cardId: anotherRecall.id, answer: distractor });
     await settle(journal);
     await switchMode();
+    await journal.curate();
     const reopened = (await start()).practice.card;
     assert.equal(reopened?.kind, 'choice', 'the matching recall miss reopened choice practice');
     assert.deepEqual(reopened.choices, choices);
@@ -209,6 +213,7 @@ test('a choice retry keeps its second correction when one option retires', async
     await journal.act({ type: 'timeZone', id: randomUUID(), timeZone: 'America/New_York' });
     await settle(journal);
     seedHistory(path, offered);
+    await journal.curate();
     const first = (await journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' })).practice.card;
     assert.equal(first?.kind, 'choice');
     assert.deepEqual(first.choices, offered);

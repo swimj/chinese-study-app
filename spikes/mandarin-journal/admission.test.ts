@@ -74,6 +74,7 @@ test('a word the judgment does not admit stays a piece and is never taught for r
     },
   });
   try {
+    await settle(j); // Let the restart comparison finish before the intake.
     await j.act({ id: randomUUID(), type: 'addWord', text: '报备' });
     await j.act(capture('图书馆'));
     await settle(j);
@@ -82,6 +83,8 @@ test('a word the judgment does not admit stays a piece and is never taught for r
     assert.deepEqual((judgment.body as AdmissionBody).decisions.map((d) => [d.form, d.admit]), [['图书馆', false]]);
     assert.ok(j.get().saved.some((item) => item.title === '图书馆'), 'it is a piece on the board');
     assert.deepEqual(teachable(j), ['报备']);
+    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
+    await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle(j);
     const lesson = j.get().practice.card;
@@ -244,9 +247,12 @@ test('a quiet save cannot become a recall through another meaning question or an
   t.after(() => { j.close(); box.done(); });
   await j.act(capture('save ' + form));
   await settle(j);
+  assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
+  await j.act({ type: 'chat', id: randomUUID(), message: '我在书上看过这个故事。', source: '' });
   await j.act({ type: 'tutor', id: randomUUID(), surface: 'home', source: form, message: 'What does that mean here?' });
   await settle(j);
   assert.ok(!j.priority().some(r => r.target.form === form));
+  await j.curate();
   await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   await settle(j);
   assert.ok(proposedRecalls > 0);

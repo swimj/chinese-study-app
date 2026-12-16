@@ -95,8 +95,8 @@ test('a word waiting for its first recall is first in line; a due recall ranks h
   const busy = Array.from({ length: 8 }, (_, i) => lesson('词' + i, 'C', at(1, 9)));
   const admitted = new Map(fresh.map((t) => [t.form, 'explicit save']));
   assert.ok(rank(fresh, [], day(1), 'UTC', admitted).some((r) => r.fresh), 'with nothing open, admitted new words are offered');
-  const blocked = rank([...fresh, ...busy.map((s) => target(s.form))], busy.flatMap((s) => [s, recalled(s.form, 1)]), day(1), 'UTC', admitted);
-  assert.equal(blocked.filter((r) => r.fresh).length, 0, 'settling words not yet due still hold back new ones');
+  const competing = rank([...fresh, ...busy.map((s) => target(s.form))], busy.flatMap((s) => [s, recalled(s.form, 1)]), day(1), 'UTC', admitted);
+  assert.equal(competing.filter((r) => r.fresh).length, fresh.length, 'settling words do not hide new admissions');
   const due = rank([target('透透气'), target('修复')], [lesson('透透气', 'B'), recalled('透透气', 2), ...needs], day(5), 'UTC');
   assert.deepEqual(due.map((r) => [r.target.form, r.stage]), [['透透气', 'scheduled'], ['修复', undefined]]);
   const checkup = rank([target('透透气')], [lesson('透透气', 'A'), recalled('透透气', 2), recalled('透透气', 3)], day(17), 'UTC');

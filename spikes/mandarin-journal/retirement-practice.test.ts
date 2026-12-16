@@ -11,6 +11,7 @@ import { openJournal, removablePracticeForms } from './journal.ts';
 import { catalogue, demoFriend, demoTutor, practiceHistoryByForm } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, events, judgments, upsertTarget } from './record.ts';
+import { seedCatalogue } from './test/queued.ts';
 import { newSession } from './session.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
@@ -61,6 +62,7 @@ test('a rejudged lesson and miss stay in history, leave practice, and return whe
   const { journal, db, path, start, rejudge, settle } = fixture(t);
   await journal.act({ id: randomUUID(), type: 'addWord', text: form });
   await settle();
+  await journal.curate();
   const lesson = await start();
   assert.ok(lesson?.kind === 'lesson' && lesson.prompt === form);
   await journal.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
@@ -99,6 +101,7 @@ test('a rejudged lesson and miss stay in history, leave practice, and return whe
   await settle();
   assert.equal(journal.get().practice.canReviewMisses, false);
   assert.equal(await start('Past mistakes'), null);
+  await journal.curate();
   const read = await start();
   assert.ok(read?.kind === 'read');
   assert.equal(read.readCheck?.form, '场');
@@ -164,6 +167,7 @@ test('removal uses the expressions being studied, including the members of a com
 
 test('retiring a competitor drops a queued choice, its retry and missed replay, while its partner can practise alone', async t => {
   const { db, journal, start, settle, earlierGrant, rejudge } = fixture(t);
+  seedCatalogue(db);
   const choice = await start();
   assert.equal(choice?.id, 'restore-data');
   await journal.act({ id: randomUUID(), type: 'reveal', cardId: choice!.id });
@@ -266,7 +270,8 @@ test('retiring a related form releases a correction group after its lesson and b
 });
 
 test('retirement excludes catalogue cards even when the starter asks for an English gloss', async t => {
-  const { start, rejudge, earlierGrant, settle } = fixture(t);
+  const { db, start, rejudge, earlierGrant, settle } = fixture(t);
+  seedCatalogue(db);
   for (const form of ['修复', '透透气']) earlierGrant(form);
   await settle();
   await rejudge();
@@ -276,6 +281,7 @@ test('retirement excludes catalogue cards even when the starter asks for an Engl
 
 test('removing one starter choice skips it without grading and Undo expires after the next card', async t => {
   const { journal, db, start } = fixture(t);
+  seedCatalogue(db);
   const card = await start();
   assert.equal(card?.id, 'restore-data');
   assert.deepEqual(journal.get().practice.removalForms, ['修理', '修复']);
@@ -308,6 +314,7 @@ test('removal from feedback cancels the lapse and Undo restores the original les
   const form = '散场';
   await journal.act({ id: randomUUID(), type: 'addWord', text: form });
   await settle();
+  await journal.curate();
   const lesson = await start();
   assert.ok(lesson?.kind === 'lesson' && lesson.prompt === form);
   await journal.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
@@ -380,7 +387,8 @@ test('a queued recall and a new feedback callback cannot serve the retired form'
 });
 
 test('resuming a session withdraws its unattempted current card without spending a slot', async t => {
-  const { start, journal, rejudge, earlierGrant } = fixture(t);
+  const { db, start, journal, rejudge, earlierGrant } = fixture(t);
+  seedCatalogue(db);
   const original = await start();
   assert.equal(original?.id, 'restore-data');
   earlierGrant('修复');
@@ -397,39 +405,57 @@ for (const fails of [false, true]) {
     let finish!: () => void;
     const started = new Promise<void>(resolve => { signalStarted = resolve; });
     const gate = new Promise<void>(resolve => { finish = resolve; });
-    let material = 0;
+    let paired = 0;
     const { journal, db, rejudge, settle, earlierGrant } = fixture(t, async ctx => {
       if (ctx.trigger === 'teach') {
         signalStarted();
         await gate;
         if (fails) throw new Error('Fixture lesson generation failed');
       }
-      if (ctx.trigger === 'ask' || ctx.trigger === 'practice') {
-        const cue = ctx.trigger === 'ask' ? 'A disk.' : 'A disk (practice ' + ++material + ').';
+      if (ctx.trigger === 'practice' && ctx.source.startsWith('Target: 散场')) {
+        paired++;
+        return { action: { kind: 'practice', title: 'Leaving the theater', detail: 'The show has ended.',
+          exercise: { kind: 'recall', prompt: '电影____以后，大家都走了。', choices: [], accepted: [], answer: '散场',
+            explanation: '散场 means that the audience is leaving.' },
+        } };
+      }
+      if (ctx.trigger === 'ask') {
         return { reply: 'Queued.', action: { kind: 'practice', title: 'Storage', detail: 'Storage vocabulary.',
-          exercise: { kind: 'recall', prompt: cue, choices: [], accepted: [], answer: '磁盘', explanation: 'A disk.' },
+          exercise: { kind: 'recall', prompt: 'A disk.', choices: [], accepted: [], answer: '磁盘', explanation: 'A disk.' },
         } };
       }
     });
+    await settle();
     earlierGrant('散场');
     await journal.act({ id: randomUUID(), type: 'tutor', message: 'Queue a recall', surface: 'home', source: '' });
+    await journal.act({ id: randomUUID(), type: 'chat', message: '数据损坏了，我要修复。', source: '' });
     await settle();
-    const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-    assert.equal(opened.practice.card?.prompt, 'A disk.');
-    await started;
+    const preparing = journal.curate();
     try {
+      await started;
+      const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+      assert.equal(opened.practice.card?.prompt, 'A disk.', 'the explicit request is served during generation');
       assert.deepEqual((await rejudge()).removed.map(r => r.form), ['散场']);
     } finally {
       finish();
     }
+    await preparing;
     await settle();
+    assert.equal(paired, fails ? 0 : 1, 'a successful lesson also prepared its recall');
+    const lesson = db.prepare("SELECT status, card FROM curation_preparations WHERE plan ->> '$.forms[0]'='散场'").get()!;
+    assert.equal(lesson.status, 'invalidated');
+    assert.equal(lesson.card, null);
+    const ready = db.prepare(`SELECT card ->> '$.kind' AS kind, card ->> '$.everydayQuestion' AS everyday
+      FROM curation_preparations WHERE status='ready' ORDER BY everyday`).all();
+    assert.deepEqual(ready.map(r => [r.kind, !!r.everyday]), [['open', false], ['open', true]],
+      'the writing task and everyday question remain available');
     const row = db.prepare("SELECT practice FROM practice_state WHERE id=1").get()!;
     const { cards, session }: { cards: { answer: string }[]; session: { attempts: number; errors?: unknown[]; skipped: string[] } } =
       JSON.parse(String(row.practice));
-    assert.deepEqual(cards.map(c => c.answer), ['磁盘', '磁盘', '磁盘']);
+    assert.deepEqual(cards.map(c => c.answer), ['磁盘'], 'unseen material stays in the prepared pool');
     assert.deepEqual(session.errors ?? [], []);
     assert.deepEqual(session.skipped, []);
-    assert.equal(session.attempts, 2, 'only the two material cards used a generation slot');
+    assert.equal(session.attempts, 0, 'speculative preparation uses no session generation slots');
   });
 }
 

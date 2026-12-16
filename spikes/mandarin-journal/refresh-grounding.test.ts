@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { demoCuration } from './demo-curation.ts';
+import type { CurationInput } from './curation-pool.ts';
 import { openJournal } from './journal.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
@@ -17,6 +19,7 @@ const at = new Date(lessonDay.setUTCHours(12, 0, 0, 0)).toISOString();
 const later = new Date(Date.parse(at) + 1000).toISOString();
 const live = {
   mode: 'live' as const,
+  compare: (input: CurationInput) => demoCuration(input, true),
   friend: async (ctx: TurnContext) => demoFriend(ctx),
   tutor: async (ctx: TurnContext) => demoTutor(ctx),
 };
@@ -77,6 +80,7 @@ test('a reflected need supplies its own sense even when the same spelling is alr
     });
   });
   try {
+    await box.j.curate();
     const state = await box.act({ type: 'practice', mode: 'Daily mix' });
     assert.equal(state.practice.card?.kind, 'refresh');
     assert.equal(box.requests[0].pinyin, null);
@@ -113,6 +117,7 @@ for (const linked of [true, false]) {
       });
     });
     try {
+      await box.j.curate();
       const state = await box.act({ type: 'practice', mode: 'Daily mix' });
       const opening = state.practice.card!;
       assert.equal(opening.kind, 'refresh');
@@ -154,6 +159,7 @@ for (const origin of ['imported', 'reading', 'intake'] as const) {
       });
     });
     try {
+      await box.j.curate();
       const state = await box.act({ type: 'practice', mode: 'Daily mix' });
       const opening = state.practice.card!;
       assert.equal(opening.kind, 'refresh');

@@ -1,3 +1,4 @@
+import { displayInput } from './teaching-events.ts';
 import { journalResponse } from './http-response.ts';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
@@ -61,6 +62,7 @@ const files = new Map([
   ['/operator/activity', ['model-activity.html', 'text/html']],
   ['/model-activity.js', ['model-activity.js', 'text/javascript']],
   ['/model-activity.css', ['model-activity.css', 'text/css']],
+  ['/display.js', ['display.js', 'text/javascript']],
   ['/app.js', ['app.js', 'text/javascript']],
   ['/journal.css', ['journal.css', 'text/css']],
   ['/composers.js', ['composers.js', 'text/javascript']],
@@ -317,10 +319,15 @@ const server = createServer(async (req, res) => {
       await json(200, req.url === '/api/state' ? journal.get() : journal.getForAttempt());
       return;
     }
-    if (req.method === 'POST' && ['/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/capture-guide','/api/action'].includes(req.url ?? '')) {
+    if (req.method === 'POST' && ['/api/display','/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/capture-guide','/api/action'].includes(req.url ?? '')) {
       if (req.headers['content-type']?.split(';')[0] !== 'application/json')
         throw new RequestError(415, 'Expected JSON.');
       const payload = await body(req);
+      if (req.url === '/api/display') {
+        journal.confirmDisplay(displayInput.parse(payload));
+        res.writeHead(204).end();
+        return;
+      }
       if (req.url === '/api/capture-guide') {
         const input = captureGuideRequest.parse(payload);
         await activity.action('Suggest Home actions', randomUUID(), async () => {
@@ -337,7 +344,11 @@ const server = createServer(async (req, res) => {
       if (req.url === '/api/reader-lookup/feedback') {
         const { id } = feedbackRequest.parse(payload);
         const flag = reader.prepareFlag(id);
-        await activity.action(flag.label, id, async () => json(200, flag.run()));
+        await activity.action(flag.label, id, async () => {
+          const result = flag.run();
+          journal.lookupFlagged();
+          return json(200, result);
+        });
         return;
       }
       if (req.url === '/api/reader-lookup') {

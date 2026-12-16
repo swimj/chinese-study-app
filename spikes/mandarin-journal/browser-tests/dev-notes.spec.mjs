@@ -56,7 +56,9 @@ test.describe('developer mode', () => {
     const state = await (await request.get(fixtureURL + '/api/state')).json();
     const posts = [];
     page.on('request', req => {
-      if (req.method() === 'POST') posts.push(new URL(req.url()).pathname);
+      // The practice card can independently confirm its first paint.
+      const path = new URL(req.url()).pathname;
+      if (req.method() === 'POST' && path !== '/api/display') posts.push(path);
     });
     await bubble(page).click();
     await expect(note(page)).toBeFocused();

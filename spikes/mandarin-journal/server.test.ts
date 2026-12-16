@@ -3,10 +3,14 @@ import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { createActivity } from './activity.ts';
 import { actionSchema, openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
+import { upsertTarget } from './record.ts';
 import { situations } from './situations/index.ts';
+import { seedCatalogue } from './test/queued.ts';
 import type { TurnContext } from './tutor.ts';
 const demo = {
   mode: 'demo' as const,
@@ -32,6 +36,7 @@ test('a real journal carries chat into practice and retains the served exercise 
     await Promise.all([j.act(request), j.act(request)]);
     assert.equal(j.get().chat.length, 2);
     await assert.rejects(j.act({ ...request, message: 'different' }), /different request/);
+    await j.curate();
     const practice = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(practice.practice.card?.kind, 'open');
     const cardId = practice.practice.card!.id;
@@ -103,13 +108,15 @@ test('stash and past mistakes use this learner’s own actions', async () => {
       source: src,
     });
     assert.equal(j.get().saved[0].title, '分心');
+    await settle(j);
+    await j.curate();
     let s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
     assert.equal(s.practice.card, null);
     s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     // The saved word is taught first, on a lesson card that asks nothing.
     assert.deepEqual([s.practice.card?.kind, s.practice.card?.prompt], ['lesson', '分心']);
     await j.act({ id: randomUUID(), type: 'next', cardId: s.practice.card!.id });
-    // Its recall follows a couple of other cards.
+    // Its prepared recall follows any available spacers.
     for (let i = 0; i < 4; i++) {
       await settle(j);
       const other = j.get().practice.card!;
@@ -212,6 +219,7 @@ test('a reflection belongs to one stretch and one thread across reopening and di
 });
 
 test('the tutor can confirm a queued exercise, discuss its exact attempt and continue with fresh prompts', async () => {
+  using db = new DatabaseSync(':memory:');
   let generated = 0;
   const inputs: TurnContext[] = [];
   const j = openJournal(':memory:', {
@@ -241,7 +249,7 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
         },
       };
     },
-  });
+  }, createActivity(db));
   try {
     const ask = (message: string, referenceId?: string) =>
       j.act({ id: randomUUID(), type: 'tutor', surface: 'home', source: '只是在等', message, referenceId });
@@ -254,7 +262,11 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
     const cardId = start.practice.card!.id;
     assert.equal(generated, 0, 'a queued card opens the session without a model call');
     await settle(j);
-    assert.equal(j.get().practice.session?.ready, 2, 'two cards are prepared ahead');
+    await j.curate();
+    const prepared = db.prepare(`SELECT p.card FROM curation_preparations p
+      JOIN curation_decisions d ON d.id=p.decision WHERE p.status='ready' ORDER BY d.rank`).all();
+    assert.equal(prepared.length, 2, 'two cards are prepared ahead in the pool');
+    assert.equal(j.get().practice.card?.id, cardId, 'comparison leaves the queued opener alone');
     const finish = await j.act({ id: randomUUID(), type: 'answer', cardId, answer: '我只在咖啡店外面等。' });
     const attempt = finish.attempts.at(-1)!;
     assert.equal(finish.practice.result?.feedback, '只放在地点前，很清楚。');
@@ -268,7 +280,8 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
     await ask('Why there?', attempt.id);
     assert.match(inputs.at(-1)!.source, /只放在地点前，很清楚/);
     const continued = await j.act({ id: randomUUID(), type: 'next', cardId });
-    assert.match(continued.practice.card!.prompt, /你在哪儿等？ 1/);
+    assert.match(continued.practice.card!.prompt, /你在哪儿等？/);
+    assert.equal(continued.practice.card?.id, JSON.parse(String(prepared[0].card)).id);
     assert.ok(inputs.find((ctx) => ctx.trigger === 'practice')?.previousPrompts?.includes('Where did you wait?'));
     // Changing mode keeps unattempted generated cards.
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
@@ -285,13 +298,13 @@ test('opening or revisiting a reading supplies recent material to the tutor and 
     ...demo, tutor: async ctx => { inputs.push(ctx); return demoTutor(ctx); },
   });
   try {
-    const docs = [];
+    const docs: { id: string; full: string; source: string }[] = [];
     for (const title of ['一', '二', '三', '四', '五']) {
       const text = title.repeat(219) + '𠀀尾';
       const { documentId } = await journal.importFromExtension({
         sourceUrl: 'https://example.org/' + title, title, paragraphs: [{ text }, { text: '还有一段。' }],
       });
-      docs.push({ id: documentId, source: title + ' · ' + title.repeat(219) + '𠀀…' });
+      docs.push({ id: documentId, full: title + ' · ' + text, source: title + ' · ' + title.repeat(219) + '𠀀…' });
     }
     for (const doc of [docs[0], docs[1], docs[2], docs[3], docs[0]]) {
       await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: doc.id, paragraphId: 'p1' });
@@ -299,9 +312,15 @@ test('opening or revisiting a reading supplies recent material to the tutor and 
     await journal.act({ id: randomUUID(), type: 'tutor', source: '', surface: 'home', message: 'What have I been reading?' });
     assert.deepEqual(situations.ask.buildInput(inputs[0]).recentReadings,
       [docs[0].source, docs[3].source, docs[2].source]);
+    await journal.curate();
+    const sources = inputs.filter(ctx => ctx.trigger === 'practice').map(ctx => {
+      const { source } = situations.practiceGen.buildInput(ctx);
+      assert.ok(typeof source === 'string');
+      return source;
+    });
+    for (const doc of docs.slice(0, 4)) assert.ok(sources.some(source => source.startsWith(doc.full)));
+    assert.ok(!sources.some(source => source.startsWith(docs[4].full)), 'the unopened reading stays out');
     await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-    const practice = inputs.find(ctx => ctx.trigger === 'practice')!;
-    assert.equal(situations.practiceGen.buildInput(practice).source, docs[0].source);
     assert.deepEqual(journal.get().saved, []);
   } finally {
     journal.close();
@@ -356,7 +375,6 @@ test('reading annotations survive a restart with a validated quote, position and
 });
 
 test('existing journals promote their original conversation and link prior feedback without losing attempts', async () => {
-  const { DatabaseSync } = await import('node:sqlite');
   const folder = mkdtempSync(join(tmpdir(), 'journal-legacy-'));
   const path = join(folder, 'journal.db');
   const legacy = new DatabaseSync(path);
@@ -635,11 +653,13 @@ test('saving a passage with a freeform note retains its context for later practi
     assert.equal(state.reading.annotations[0].text, capture.note);
     assert.equal(state.activity.length, 2);
     assert.equal(prompts.length, 0);
-    await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-    assert.equal(prompts.length, 1);
-    assert.ok(prompts[0].source.includes('Selected text: ' + anchor.quote));
-    assert.ok(prompts[0].source.includes('Learner annotation: ' + capture.note));
-    assert.ok(prompts[0].source.includes('Learner annotation: ' + another.note));
+    await journal.curate();
+    const discussion = prompts.filter(ctx => ctx.trigger === 'practice' && ctx.source.includes('Selected text: ' + anchor.quote));
+    assert.equal(discussion.length, 1);
+    assert.ok(discussion[0].source.includes('Learner annotation: ' + capture.note));
+    assert.ok(discussion[0].source.includes('Learner annotation: ' + another.note));
+    const practice = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    assert.equal(practice.practice.card?.kind, 'open');
   } finally {
     journal.close();
     rmSync(folder, { recursive: true });
@@ -647,7 +667,6 @@ test('saving a passage with a freeform note retains its context for later practi
 });
 
 test('old reading notes and reflection takeaways become stable, replyable threads without replaying history', async () => {
-  const { DatabaseSync } = await import('node:sqlite');
   const folder = mkdtempSync(join(tmpdir(), 'journal-annotations-'));
   const path = join(folder, 'journal.db');
   let journal = openJournal(path, demo);
@@ -790,7 +809,6 @@ test('a tutor’s practice rationale stays with its card and never returns as le
       };
     },
   };
-  const { DatabaseSync } = await import('node:sqlite');
   const body = () => {
     const db = new DatabaseSync(path);
     const parsed = JSON.parse(String(db.prepare('SELECT body FROM journal').get()!.body));
@@ -809,6 +827,7 @@ test('a tutor’s practice rationale stays with its card and never returns as le
     raw.prepare('UPDATE journal SET body=?').run(JSON.stringify(legacy));
     raw.close();
     j = openJournal(path, backend);
+    await j.curate();
     const start = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const cardId = start.practice.card!.id;
     await j.act({ id: randomUUID(), type: 'answer', cardId, answer: '我只是在等。' });
@@ -832,11 +851,13 @@ test('a tutor’s practice rationale stays with its card and never returns as le
 });
 
 test('a correct choice gives the expected form immediately and keeps the explanation available to Ask', async () => {
+  using db = new DatabaseSync(':memory:');
   const calls: TurnContext[] = [];
   const j = openJournal(':memory:', {
     ...demo, tutor: async ctx => { calls.push(ctx); return demoTutor(ctx); },
-  });
+  }, createActivity(db));
   try {
+    seedCatalogue(db);
     const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const card = catalogue[0]!;
     assert.equal(practice.card?.id, card.id);
@@ -855,6 +876,7 @@ test('a correct choice gives the expected form immediately and keeps the explana
 });
 
 test('a generated exercise matching a card from the replaced session is served, not reported as a failure', async () => {
+  using db = new DatabaseSync(':memory:');
   const catalogueCard = catalogue[0]!;
   const j = openJournal(':memory:', {
     ...demo,
@@ -872,16 +894,18 @@ test('a generated exercise matching a card from the replaced session is served, 
         },
       };
     },
-  });
+  }, createActivity(db));
   try {
-    // A fresh journal serves the starter catalogue.
+    seedCatalogue(db);
     const starter = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(starter.practice.card?.id, catalogueCard.id);
-    await j.act({ id: randomUUID(), type: 'chat', source: '', message: '数据坏了，要修复。' });
+    upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+    await j.curate();
     const next = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(next.notice, '');
-    assert.equal(next.practice.card?.prompt, catalogueCard.prompt);
+    assert.equal(next.practice.card?.kind, 'recall');
+    assert.equal(next.practice.card.prompt, catalogueCard.prompt);
     assert.notEqual(next.practice.card?.id, catalogueCard.id);
   } finally {
     j.close();

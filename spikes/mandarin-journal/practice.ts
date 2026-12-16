@@ -106,7 +106,10 @@ export function practiceHistoryByForm(events: RecordedEvent[]) {
     const forms = new Set(event.targets);
     if (event.kind === 'lesson' && event.context.correction)
       for (const form of correctionForms(event.context.correction as NoticedCorrection)) forms.add(form);
-    if (event.kind === 'reminder' && typeof event.context.form === 'string') forms.add(event.context.form);
+    if (event.kind === 'reminder') {
+      if (Array.isArray(event.context.forms)) for (const form of event.context.forms) forms.add(form);
+      else if (typeof event.context.form === 'string') forms.add(event.context.form);
+    }
     if (event.kind === 'answer' && (event.context.kind === 'choice' || event.context.kind === 'recall')) {
       const starter = catalogue.find(card => card.kind === 'choice' &&
         (card.id === event.ref || card.prompt === event.context.prompt));

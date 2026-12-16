@@ -1,5 +1,5 @@
-// Priority, version 0: what is worth practicing next. Derived entirely from the
-// record, so it can be recomputed whenever the policy or the judgments change.
+// Project lifecycle and teaching evidence from the learning record. The
+// original priority scores survive only for the journal:priority report.
 // New signals from the learner's journal dominate; the hosted app's SRS state
 // is a weaker input. A weakness gets a small, bounded repetition budget and
 // then graduates; nothing is maintained on a schedule forever.
@@ -21,7 +21,7 @@ import { correctionNotice } from './external-triage.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { ReadingSense } from './lookup-encounters.ts';
 import { answerContrast, competingForm, contrastsFrom, type Contrast } from './contrast.ts';
-import { learningDay, practiceDay } from './day.ts';
+import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
 import type { Notice } from './situations/notice.ts';
 import type { JudgmentRecord, RecordedEvent, Target } from './record.ts';
@@ -40,11 +40,6 @@ const HOSTED_WEIGHT = 0.3;
 const FIRST_RECALL = 10;
 /** A due settling recall or check-up: above a fresh need (about 3), so it competes high. */
 const DUE_RECALL = 3.5;
-/** New words taught per learner day, as the hosted app's default new-word limit. */
-export const NEW_PER_DAY = 5;
-/** With this many weaknesses and newly taught words still open, nothing new is taught. */
-export const PRESSING_LIMIT = 8;
-
 /**
  * correct: a correct typed recall. recognized: a correct choice, which shows
  * recognition only. avoided: an open answer that did without an intended form,
@@ -175,14 +170,15 @@ function hostedScore(t: Target, now: number): { score: number; reason?: string }
 }
 
 /**
- * Ranks targets by priority, highest first. Dismissed and zero-priority targets are left out.
+ * Project current lifecycle, contrast, teaching and evidence by target.
+ * Scores are diagnostic only. Curation gets no sorted or score-filtered list.
  * admitted: forms admitted to be taught, with the reason (admission.ts). A saved word that
  * was only asked about and not admitted is never offered for teaching; with no admissions
  * passed, none is.
  * zone: the learner's IANA time zone. Clean days, today's teaching and practice, and
  * recall due days are the learner's local days in it (day.ts).
  */
-export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zone: string, admitted: ReadonlyMap<string, string> = new Map(),
+export function targetStates(targetList: Target[], signals: Signal[], nowDate: Date, zone: string, admitted: ReadonlyMap<string, string> = new Map(),
   contrasts = contrastsFrom(signals, zone), retired: ReadonlySet<string> = new Set()): Ranked[] {
   const now = nowDate.getTime();
   const day = (at: string | number) => learningDay(at, zone);
@@ -194,10 +190,6 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
     byForm.set(s.form, list);
   }
   const ranked: Ranked[] = [];
-  // Open work for backpressure, counted whether or not it is due now.
-  let open = 0;
-  const intakeDay = practiceDay(nowDate, zone);
-  const taughtToday = new Set(signals.filter(s => s.role === 'taught' && s.at && practiceDay(s.at, zone) === intakeDay).map(s => s.form)).size;
   for (const t of targetList) {
     if (t.hosted?.dismissed || retired.has(t.form)) continue;
     const own = (byForm.get(t.form) ?? []).slice().sort((a, b) => ageDays(b.at, now) - ageDays(a.at, now));
@@ -277,9 +269,10 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
             (cleanDays ? ` · ${cleanDays} clean day since` : ''),
         );
       }
-    } else if (!own.length && (admitted.has(t.form) || (t.hosted?.inStash && t.hosted.mode === 'unstudied'))) {
-      // A word admitted to be taught and not studied yet waits to be taught, from the
-      // journal or from the old app's stash (an explicit save there) alike.
+    } else if (!own.some(s => s.role === 'taught' || s.exercise) &&
+        (admitted.has(t.form) || (t.hosted?.inStash && t.hosted.mode === 'unstudied'))) {
+      // A natural use or paraphrase is evidence for the tutor to weigh. Neither
+      // establishes that an admitted first lesson has already happened.
       score += decay(ageDays(t.createdAt, now), 21);
       fresh = true;
       purpose = 'teach';
@@ -302,7 +295,6 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
     // A due recall is not held back by practice today: the first recall belongs to
     // today's teaching, and a scheduled one is due at most once a day.
     score += settleScore;
-    if (pressing) open++;
     const refresh = refreshSource && t.kind !== 'construction'
       ? {
           eventId: refreshSource.eventId,
@@ -310,8 +302,7 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
           ...(refreshSource.gloss ? { gloss: refreshSource.gloss } : {}),
         }
       : undefined;
-    if (score > 0)
-      ranked.push({
+    ranked.push({
         target: t, score, reasons, signals: own.length, pressing, fresh, purpose,
         ...(pairs && { contrasts: pairs }),
         ...(contrast && purpose !== 'settle' ? { contrast } : {}),
@@ -321,9 +312,10 @@ export function rank(targetList: Target[], signals: Signal[], nowDate: Date, zon
         ...(refresh ? { refresh } : {}),
       });
   }
-  ranked.sort((a, b) => b.score - a.score);
-  // Backpressure on new words: a daily limit, and none while too much is still open.
-  const allowance = open >= PRESSING_LIMIT ? 0 : Math.max(0, NEW_PER_DAY - taughtToday);
-  let offered = 0;
-  return ranked.filter((r) => !r.fresh || offered++ < allowance);
+  return ranked;
+}
+
+/** Retained for historical reports and diagnostics only. */
+export function rank(...args: Parameters<typeof targetStates>): Ranked[] {
+  return targetStates(...args).filter(row => row.score > 0).sort((a, b) => b.score - a.score);
 }

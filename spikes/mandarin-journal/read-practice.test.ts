@@ -5,11 +5,13 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
+import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { lookupReviews } from './lookup-admission.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { eventById, events, judgments } from './record.ts';
+import { evidenceOfTeaching } from './teaching-events.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
 const known = 'Knew it';
@@ -22,6 +24,11 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
   const calls: TurnContext['trigger'][] = [];
   const j = openJournal(path, {
     mode: 'demo',
+    // Script read checks ahead of competing reminders so the tests exercise
+    // their cap and the exact-form reservations in both directions.
+    compare: input => demoCuration({ ...input, candidates: [
+      ...input.candidates.filter(c => c.readCheck), ...input.candidates.filter(c => !c.readCheck),
+    ] }),
     friend: async ctx => demoFriend(ctx),
     tutor: async ctx => {
       calls.push(ctx.trigger);
@@ -58,6 +65,7 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
     assert.equal(j.busy(), false, 'background work should finish');
   }
   async function start(mode: 'Daily mix' | 'Past mistakes' = 'Daily mix') {
+    if (mode === 'Daily mix') await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode });
     await settle();
     return j.get().practice.card;
@@ -76,9 +84,8 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
     return j.get().practice.card;
   }
   function prepared() {
-    const row = db.prepare('SELECT practice FROM practice_state WHERE id=1').get()!;
-    const practice: { cards: { id: string; kind: string; readCheck?: { form: string } }[] } = JSON.parse(String(row.practice));
-    return practice.cards;
+    return db.prepare("SELECT card FROM curation_preparations WHERE status='ready'").all()
+      .map(row => JSON.parse(String(row.card)) as { id: string; kind: string; readCheck?: { form: string } });
   }
   return { j, db, calls, tap, settle, start, freshDailyMix, reveal, next, prepared };
 }
@@ -106,6 +113,7 @@ test('a Read check needs distinct sources and records recognition only after rev
   assert.deepEqual(j.get().attempts, []);
   assert.deepEqual(events(db), []);
 
+  assert.deepEqual(evidenceOfTeaching(db, [form], []), [], 'a lookup and an assigned card teach nothing by themselves');
   const before = calls.length;
   const revealed = await reveal(card.id);
   assert.equal(revealed.practice.card?.id, card.id);
@@ -116,6 +124,8 @@ test('a Read check needs distinct sources and records recognition only after rev
   assert.deepEqual(revealed.attempts, []);
   assert.deepEqual(events(db), []);
 
+  const delivered = evidenceOfTeaching(db, [form], []);
+  assert.deepEqual(delivered.map(e => e.excerpt), [meaning], 'an explicit reveal teaches before any grade');
   const answered = await j.act(answer);
   assert.ok(answered.practice.result);
   assert.equal(answered.practice.result.correct, null);
@@ -144,6 +154,7 @@ test('a Read check needs distinct sources and records recognition only after rev
   const flagId = randomUUID();
   await j.act({ id: flagId, type: 'flagExercise', attemptId: flaggedAnswer });
   assert.equal(eventById(db, flagId)?.ref, flaggedAnswer);
+  assert.deepEqual(evidenceOfTeaching(db, [form], []), delivered, 'the flagged card no longer counts as teaching');
   assert.notEqual((await next(returned.id))?.kind, 'read', 'a flag still leaves the form served in this session');
 
   const afterFlag = await freshDailyMix();
@@ -183,6 +194,7 @@ test('removing a read check also retires its reminder after new reading evidence
   for (const word of [form, '蜘蛛']) {
     await j.act({ id: randomUUID(), type: 'addWord', text: word });
     await settle();
+    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
   }
   for (const source of ['first', 'second']) tap(form, source);
   const read = await start();
@@ -213,6 +225,7 @@ test('Read cards share forms with reminders and a resumed sitting keeps the same
   for (const form of [shared, ordinaryReminder]) {
     await j.act({ id: randomUUID(), type: 'addWord', text: form, context: '我看到了' + form + '。' });
     await settle();
+    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
   }
   assert.ok(j.get().saved.some(item => item.title === ordinaryReminder && item.word?.meaning));
   for (const form of reads) {
@@ -274,9 +287,12 @@ test('an open-answer callback takes the place of an already prepared Read on its
   await settle();
   const callback = events(db).find(event => event.kind === 'callback' && event.ref === answer);
   assert.deepEqual(callback?.targets, [form]);
-  assert.ok(!prepared().some(card => card.kind === 'read' && card.readCheck?.form === form),
-    'the prepared Read is withdrawn when the target has open recall work');
   const nextCard = await next(opener.id);
+  assert.ok(!db.prepare('SELECT 1 FROM curation_servings WHERE card=?').get(queued.id),
+    'the prepared Read is withheld when the target has open recall work');
   assert.ok(nextCard?.kind === 'recall');
   assert.equal(nextCard.prompt, cue);
+  const recalled = await j.act({ id: randomUUID(), type: 'answer', cardId: nextCard.id, answer: form });
+  assert.equal(recalled.practice.result?.correct, true);
+  assert.equal(await next(nextCard.id), null, 'the earlier Read cannot follow its callback in this sitting');
 });

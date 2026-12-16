@@ -1,3 +1,4 @@
+import { trackDisplay } from './display.js';
 import { replyTarget } from './capture.js';
 
 export function captureForReply(turns, index) {
@@ -52,6 +53,7 @@ export function createTutorPreviews({ get, ui, persist, openExchange }) {
     const turn = queue[0];
     preview.hidden = !turn;
     preview.firstElementChild.textContent = turn?.text || '';
+    if (turn) trackDisplay(preview.firstElementChild, { kind: 'tutor', id: turn.id });
     position();
     schedule();
   }

@@ -1,5 +1,5 @@
 // Journal timestamps are UTC instants. Schedules and clean days use the learner's
-// local calendar date; daily practice time and new-word intake use their waking day.
+// local calendar date; daily practice time uses their waking day.
 
 /** Whether the runtime knows this IANA zone name. */
 export function validZone(zone: string): boolean {
@@ -43,7 +43,7 @@ export function addDays(day: string, days: number): string {
   return new Date(Date.parse(day + 'T00:00:00Z') + days * 86_400_000).toISOString().slice(0, 10);
 }
 
-/** Daily practice and new-word intake roll over during the learner's early morning. */
+/** Daily practice rolls over during the learner's early morning. */
 export const PRACTICE_ROLLOVER_HOUR = 4;
 const localHours = new Map<string, Intl.DateTimeFormat>();
 

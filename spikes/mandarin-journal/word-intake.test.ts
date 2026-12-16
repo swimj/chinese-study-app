@@ -87,6 +87,7 @@ test('word submission acknowledges durably, keeps user actions during generation
     assert.equal(reuse.wordIntakes[1].status, 'ready');
     assert.deepEqual(reuse.wordIntakes[1].savedIds, ready.savedIds);
     assert.equal(intakes, 1);
+    await j.curate();
     const practice = await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
     assert.equal(practice.practice.card?.kind, 'lesson', 'the saved word is taught on a lesson card');
     assert.equal(practice.practice.card?.prompt, '报备');

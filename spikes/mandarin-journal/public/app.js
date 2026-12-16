@@ -1,3 +1,4 @@
+import { trackDisplay } from './display.js';
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
 import { createChatRail } from './chat-rail.js';
@@ -582,6 +583,8 @@ function messageNode(message, casual = false) {
       words.dataset.annotationBlock = message.id;
     } else if (message.role === 'assistant' && message.id) {
       annotations.tutorReply(words, message.id);
+      if (!message.lookingInto && !message.captureQuestionId)
+        trackDisplay(words, { kind: 'tutor', id: message.id });
     }
     el.append(words);
   }
@@ -702,7 +705,7 @@ function reflectionSummary(reflection) {
   el.id = 'reflection-' + reflection.id;
   const count = reflection.takeaways.length;
   el.append(node('summary', count ? 'Reflection · ' + count + (count === 1 ? ' note' : ' notes') : 'Reflection'));
-  el.append(node('p', reflection.overview));
+  el.append(trackDisplay(node('p', reflection.overview), { kind: 'reflection', id: reflection.id }));
   for (const takeaway of reflection.takeaways) {
     el.append(link('“' + takeaway.quote + '”', href('chat', 'annotation', takeaway.annotationId), 'reflection-quote'));
   }
@@ -752,14 +755,17 @@ function renderChat() {
   });
   setComposerValue(chatDraft, ui.chatDrafts?.[state.activeThreadId] || '');
 }
-function renderRevealHook(el, hook, card) {
+function renderRevealHook(el, hook, card, attemptId) {
   if (el.dataset.status === hook.status) return;
   const focused = el.parentElement?.querySelector('.feedback-actions :focus');
   const bounds = focused?.getBoundingClientRect();
   el.dataset.status = hook.status;
   el.replaceChildren(hook.status === 'ready' ? hook.text
     : hook.status === 'pending' ? practiceWait('Preparing a memory hook…') : 'The tutor couldn’t prepare a memory hook.');
-  if (hook.status === 'ready') annotations.practicePart(el, card, 'hook');
+  if (hook.status === 'ready') {
+    annotations.practicePart(el, card, 'hook');
+    trackDisplay(el, { kind: 'hook', id: attemptId });
+  }
   // A longer hook can push a visible, focused control behind the floating tutor.
   if (bounds && bounds.top >= 0 && bounds.top < innerHeight) focused.scrollIntoView({ block: 'nearest' });
 }
@@ -847,7 +853,7 @@ function attemptContent(attempt, card, result, next) {
     const answer = practiceText(card, 'feedback', 'p', result.feedback, 'answer-text', card.answerReading);
     const hook = node('p', undefined, 'reveal-hook');
     hook.setAttribute('role', 'status');
-    renderRevealHook(hook, result.hook, card);
+    renderRevealHook(hook, result.hook, card, attempt?.id);
     box.append(node('strong', 'Revealed'), answer, hook);
     if (next) {
       const hanzi = answer.querySelector('[lang="zh"]') ?? answer;
@@ -872,7 +878,10 @@ function attemptContent(attempt, card, result, next) {
     }
     box.append(verdict);
     if (tutorCredit) box.append(node('p', card.kind === 'revision' ? 'One possible revision' : 'The card’s answer', 'small'));
-    box.append(practiceText(card, 'feedback', 'p', text, 'result', card.answerReading));
+    const explanation = practiceText(card, 'feedback', 'p', text, 'result', card.answerReading);
+    if (attempt && !attempt.pendingFeedback && (!result.correct || tutorCredit))
+      trackDisplay(explanation, { kind: 'feedback', id: attempt.id });
+    box.append(explanation);
   }
   if (!attempt) {
     if (next) box.append(next);
@@ -948,7 +957,7 @@ function renderSessionEnd(body, mode, done, session) {
   const failed = session.stopped === 'failed';
   const enough = exhaustedDailyMix(state.practice);
   const end = node('section', undefined, 'session-end');
-  const heading = node('h2', failed ? 'Practice paused' : enough ? 'That’s enough for today' : 'Session complete');
+  const heading = node('h2', failed ? 'Practice paused' : enough ? 'Nothing more ready right now' : 'Session complete');
   end.append(heading);
   if (enough && state.practice.daily?.spentSeconds > 0) {
     const minutes = Math.round(state.practice.daily.spentSeconds / 60);
@@ -958,7 +967,8 @@ function renderSessionEnd(body, mode, done, session) {
     end.append(node('p', count + ' · ' + session.spentMinutes + ' min', 'sub'));
   }
   const actions = node('div', undefined, 'session-actions');
-  if (enough) actions.append(link('Open Library', '#library'), link('Back home', '#home'));
+  if (enough) actions.append(practiceButton('P', 'Check again', () => startPractice(mode), 'primary', true),
+    link('Open Library', '#library'), link('Back home', '#home'));
   else if (failed) actions.append(practiceButton('P', 'Try again', () => startPractice(mode, true), 'primary', true));
   else actions.append(link('Back home', '#home'),
     practiceButton('P', 'Practice again', () => startPractice(mode, mode === 'Past mistakes'), 'text-button', true));
@@ -1106,7 +1116,7 @@ function renderPractice() {
       session && { ...session, ready: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
-    if (hook) renderRevealHook((historical ? record : get('practice-body')).querySelector('.reveal-hook'), hook, historical ? attempt.card : card);
+    if (hook) renderRevealHook((historical ? record : get('practice-body')).querySelector('.reveal-hook'), hook, historical ? attempt.card : card, attempt?.id);
     return;
   }
   renderedPractice = stamp;
@@ -1158,6 +1168,7 @@ function renderPractice() {
     return;
   }
   renderPracticeCard(body, card, result, attempt, session, hadFocus, settleFocus);
+  if (session?.id) trackDisplay(body.firstElementChild, { kind: 'card', session: session.id, id: card.id });
   if (originalNote) body.append(link('Original tutor note ↗', originalNote, 'text-button'));
   if (!pendingRecall) appendPracticeFormActions(body, {
     card, skipItems: result ? skipItems : skipItems.slice(0, 1), removalForms, answered: !!result,

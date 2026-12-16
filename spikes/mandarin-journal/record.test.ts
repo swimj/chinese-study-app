@@ -219,6 +219,7 @@ test('daily mix teaches a saved word on a lesson card that asks nothing, and fin
     await j.act({ id: randomUUID(), type: 'addWord', text: '报备', context: '朋友说出去玩要跟男朋友报备' });
     await settle(j);
     assert.match(j.priority()[0].reasons.join(), /saved, not practiced yet/);
+    await j.curate();
     const s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const card = s.practice.card!;
     assert.equal(card.kind, 'lesson', 'the word is taught on a card of its own');
@@ -229,7 +230,7 @@ test('daily mix teaches a saved word on a lesson card that asks nothing, and fin
       form: '报备',
       pinyin: 'bàobèi',
       gloss: 'Notify someone for the record or to keep them informed.',
-      encounter: '朋友说出去玩要跟男朋友报备',
+      encounter: '朋友说出去玩要跟男朋友报备\nTeaching intention: 报备',
       savedExample: {
         text: '周末有访客，需要提前向物业报备。',
         translation: 'If you have visitors this weekend, you need to notify the property manager in advance.',
@@ -268,10 +269,13 @@ test('when teaching fails, no lesson is shown and the word stays new', async () 
   try {
     await j.act({ id: randomUUID(), type: 'addWord', text: '分心' });
     await settle(j);
+    await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle(j);
     const stored = j.get();
     assert.ok(!stored.practice.card || stored.practice.card.kind !== 'lesson');
+    assert.equal(read(box.path, db => db.prepare("SELECT status FROM curation_preparations WHERE detail LIKE '%offline%'").get()?.status),
+      'deferred', 'the failed preparation is retained for diagnosis');
     assert.equal(read(box.path, events).filter((e) => e.kind === 'lesson').length, 0);
     assert.equal(j.priority().find((r) => r.target.form === '分心')?.purpose, 'teach', 'the word is still waiting to be taught');
   } finally {
@@ -483,19 +487,22 @@ test('the newer notice queue skips judgments from an earlier notice version of t
   }
 });
 
-test('new words wait behind a daily limit and behind open work, and a taught word settles before it graduates', () => {
+test('admitted words remain available despite open work, and a taught word settles before it graduates', () => {
   const fresh = Array.from({ length: 7 }, (_, i) => target('新' + i, { origin: 'saved', createdAt: at(22) }));
   const all = new Map([...fresh, ...['甲', '乙', '丙'].map((f) => target(f))].map((t) => [t.form, 'explicit save']));
-  assert.equal(rank(fresh, [], now, 'UTC', all).length, 5, 'five new words a day, as the hosted default');
+  assert.equal(rank(fresh, [], now, 'UTC', all).length, fresh.length, 'all admitted words can compete');
   assert.equal(rank(fresh, [], now, 'UTC').length, 0, 'nothing unadmitted is taught');
+  const natural: Signal = { form: '新0', eventId: 'conversation', at: at(23), practice: false, role: 'used' };
+  assert.equal(rank(fresh, [natural], now, 'UTC', all).filter(row => row.fresh).length, fresh.length,
+    'a natural use is evidence for the comparison, not a prior lesson');
   const taught = (form: string, day: number): Signal => ({ form, role: 'taught', at: at(day), eventId: 'e-' + form, practice: true });
   const taughtToday = ['甲', '乙', '丙'].map((form) => taught(form, 23));
   const afterTeaching = rank([...fresh, ...['甲', '乙', '丙'].map((f) => target(f, { origin: 'saved' }))], taughtToday, now, 'UTC', all);
-  assert.equal(afterTeaching.filter((r) => r.fresh).length, 2, 'three taught today leave room for two');
+  assert.equal(afterTeaching.filter((r) => r.fresh).length, fresh.length, 'teaching earlier today does not reduce the field');
   assert.ok(afterTeaching.find((r) => r.target.form === '甲')?.pressing, 'a word taught today is still settling');
   const busy = Array.from({ length: 8 }, (_, i) => ({ form: '弱' + i, role: 'needed' as const, at: at(20), eventId: 'n' + i }));
-  const blocked = rank([...fresh, ...busy.map((s) => target(s.form))], busy, now, 'UTC', all);
-  assert.equal(blocked.filter((r) => r.fresh).length, 0, 'eight open weaknesses hold back new words');
+  const competing = rank([...fresh, ...busy.map((s) => target(s.form))], busy, now, 'UTC', all);
+  assert.equal(competing.filter((r) => r.fresh).length, fresh.length, 'eight open weaknesses do not veto new words');
   const settled = rank([target('甲')], [taught('甲', 18), { form: '甲', role: 'correct', at: at(19), eventId: 'c1' }, { form: '甲', role: 'used', at: at(21), eventId: 'c2' }], now, 'UTC');
   assert.equal(settled.length, 0, 'two clean days after teaching retire it');
 });
@@ -561,6 +568,7 @@ async function startTypoCheck(t: TestContext, missFeedback?: TutorResult) {
   } }, activity, reader.recallLexicon);
   t.after(() => { j.close(); db.close(); release.close(); box.done(); });
 
+  await j.curate();
   const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.equal(practice.card?.kind, 'recall');
   await settle(j);
@@ -657,6 +665,7 @@ test('an imported review accepts normalized forms immediately and sends an unlis
   db.close();
   const j = openJournal(box.path, demo);
   try {
+    await j.curate();
     let s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const formFor = (prompt: string) => (prompt.startsWith('to prevail') ? '战胜' : '难得');
     let card = s.practice.card!;

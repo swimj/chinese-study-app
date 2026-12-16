@@ -113,6 +113,7 @@ test('admission can teach a new word from an ask and keep a deliberate literary 
   const judgment = judgments(db, 'admission').find(entry => entry.eventId === quieter.id)!.body as AdmissionBody;
   assert.equal(judgment.explicit, true);
   assert.equal(judgment.decisions[0].admit, false);
+  await journal.curate();
   const opened = await journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   assert.equal(opened.practice.card?.kind, 'lesson');
   assert.equal(opened.practice.card.prompt, word);
@@ -125,6 +126,7 @@ test('an external word question and a deliberate word save obey practice withdra
   await settle(journal);
   assert.equal(admittedOf(db).has(word), true);
 
+  await journal.curate();
   const started = await journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   const lesson = started.practice.card;
   assert.equal(lesson?.kind, 'lesson');
@@ -164,6 +166,7 @@ test('an external word save finishing after a later withdrawal leaves the form w
   });
   await journal.act({ type: 'addWord', id: randomUUID(), text: word });
   await settle(journal);
+  await journal.curate();
   const started = await journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   const lesson = started.practice.card;
   assert.ok(lesson?.kind === 'lesson' && lesson.prompt === word);
@@ -207,6 +210,7 @@ test('an external correction teaches the exact wording and schedules fresh recal
   assert.equal(recorded.line, production);
   assert.equal(recorded.flawedForm, '再');
 
+  await f.journal.curate();
   const opened = await f.journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   const lesson = opened.practice.card;
   assert.equal(lesson?.kind, 'lesson');
@@ -214,10 +218,20 @@ test('an external correction teaches the exact wording and schedules fresh recal
   assert.ok(teaching?.includes('昨天再下雨了'));
   assert.equal(lesson.externalNoteId, moment.id);
   assert.ok(teaching?.includes('昨天又下雨了。'));
+  const receipt = f.db.prepare(`SELECT t.event_id, t.excerpt, o.objective, r.focus FROM curation_servings s
+    JOIN curation_decisions d ON d.id=s.decision
+    JOIN curation_revisions r ON r.id=d.revision
+    JOIN opportunity_teaching o ON o.revision=d.revision
+    JOIN teaching_events t ON t.id=o.teaching_id AND t.card_id=s.card WHERE t.kind='lesson' AND s.card=?`);
+  assert.equal(receipt.get(lesson.id), undefined, 'preparation and serving alone do not teach');
   const lessonEventId = randomUUID();
   await f.journal.act({ type: 'next', id: lessonEventId, cardId: lesson.id });
   await settle(f.journal);
   assert.deepEqual(eventById(f.db, lessonEventId)?.context.correction, recorded);
+  const taught = receipt.get(lesson.id);
+  assert.equal(taught?.event_id, lessonEventId);
+  assert.equal(taught.excerpt, teaching);
+  assert.equal(taught.objective, taught.focus, 'finishing teaches the focus of the assigned revision');
 
   f.reopen();
   for (let position = 0; position < RECALL_GAP; position++) {
@@ -250,6 +264,7 @@ for (const finish of ['wrap up', 'out of material'] as const) {
     }
     await f.journal.act(capture(production, { forms: ['再', '又'] }));
     await settle(f.journal);
+    await f.journal.curate();
     const opened = await f.journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const lesson = opened.practice.card!;
     assert.equal(lesson.kind, 'lesson');
@@ -261,7 +276,7 @@ for (const finish of ['wrap up', 'out of material'] as const) {
       assert.equal(f.journal.get().practice.card?.kind, 'open', 'a spacer is already on screen');
       await f.journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId });
     } else {
-      assert.equal(f.journal.get().practice.session?.stopped, 'exhausted');
+      assert.equal(f.journal.get().practice.session?.waiting, false, 'the prepared closer needs no further work');
     }
     const practice = f.journal.get().practice;
     assert.equal(practice.done, false);
@@ -276,6 +291,7 @@ for (const finish of ['wrap up', 'out of material'] as const) {
     assert.equal(answered.practice.result?.correct, true);
     const end = await f.journal.act({ id: randomUUID(), type: 'next', cardId: cue.id });
     assert.equal(end.practice.done, true);
+    if (finish === 'out of material') assert.equal(end.practice.session?.stopped, 'exhausted');
   });
 }
 
@@ -286,6 +302,7 @@ test('a first attributed slip on an existing word and a separate writing difficu
   await journal.act(mixed);
   await settle(journal);
   assert.equal(targetByForm(db, '又')?.correction?.eventId, mixed.id);
+  await journal.curate();
   const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.equal(opened.practice.card?.kind, 'lesson');
   await journal.act({ id: randomUUID(), type: 'next', cardId: opened.practice.card.id });
@@ -300,6 +317,7 @@ test('a later external intake leaves the earlier local card attributed to its or
   const { journal } = fixture(t);
   await journal.act({ type: 'addWord', id: randomUUID(), text: word });
   await settle(journal);
+  await journal.curate();
   const opened = await journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   const local = opened.practice.card!;
   const asked = capture(wordAsk, { forms: [word] });
@@ -331,6 +349,7 @@ test('broad material supplies one linked open exercise and a plain note stays ou
   assert.deepEqual(targets(db), []);
   assert.deepEqual(journal.get().wordIntakes, []);
 
+  await journal.curate();
   const started = await journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   const card = started.practice.card;
   assert.equal(card?.kind, 'open');
