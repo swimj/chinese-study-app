@@ -136,11 +136,13 @@ export async function curate(input: CurationInput) {
     instructions, input: JSON.stringify(input), max_output_tokens: 64000,
     text: { format: { type: 'json_schema' as const, name: 'practice_curation', strict: true, schema } },
   };
-  const client = new OpenAI({ maxRetries: 0, logLevel: 'off' });
-  const response = await client.responses.create(request).catch((error: unknown) => {
+  const client = new OpenAI({ maxRetries: 0, logLevel: 'off', timeout: 20 * 60_000 });
+  // A whole-journal response can outlast the HTTP client's header timeout.
+  // Streaming keeps the request alive. Only a complete result may be committed.
+  const response = await client.responses.stream(request).finalResponse().catch((error: unknown) => {
     // SDK errors may include private request or response content.
     const status = error instanceof OpenAI.APIError ? error.status : undefined;
-    throw new Error('Tutor curation request failed' + (status ? ' (HTTP ' + status + ')' : '') + '.');
+    throw new Error('Tutor curation request failed' + (status ? ' (HTTP ' + status + ')' : error instanceof Error ? ' (' + error.name + ')' : '') + '.');
   });
   if (response.status !== 'completed' || !response.output_text) throw new Error('Incomplete curation response.');
   let raw: unknown;

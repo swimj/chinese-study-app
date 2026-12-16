@@ -3,10 +3,10 @@
 import type { Candidate, CurationInput } from './curation-pool.ts';
 import type { Group } from './curation-report.ts';
 
-export async function demoCuration(input: CurationInput): Promise<Group[]> {
+export async function demoCuration(input: CurationInput, allRefreshes = false): Promise<Group[]> {
   let rank = 0;
   return input.candidates.map((candidate): Group => {
-    const pick = scripted(candidate);
+    const pick = scripted(candidate, allRefreshes);
     const selected = pick && rank < 36;
     const rationale = pick ? pick[2] : 'No matching lesson or exercise in this offline script.';
     return {
@@ -19,12 +19,12 @@ export async function demoCuration(input: CurationInput): Promise<Group[]> {
   });
 }
 
-function scripted(c: Candidate): [Group['introduction'], Group['objectives'][number], string, number?] | undefined {
+function scripted(c: Candidate, allRefreshes: boolean): [Group['introduction'], Group['objectives'][number], string, number?] | undefined {
   if (c.practice?.stage === 'first') return;
   if (c.practice?.correction) return ['lesson', 'refinement', 'Introduce the correction in the original line.'];
   if (c.practice?.newLesson) return ['lesson', 'production', 'Meet the saved expression before retrieving it.'];
-  if (c.practice?.refresh) return ['refresh', 'production', 'Recall this unfamiliar word after a sentence.'];
-  if (c.practice?.stage || c.target && (c.sources.includes('noticed') || c.target.hosted?.attempts || c.practice?.contrast))
+  if (c.practice?.refresh && (allRefreshes || ['分心','鸟食','透透气','报备','挪'].includes(c.label))) return ['refresh', 'production', 'Recall this unfamiliar word after a sentence.'];
+  if (c.practice?.stage || c.target && (c.target.origin === 'noticed' || c.sources.includes('noticed') && c.admission || c.target.hosted?.attempts || c.practice?.contrast))
     return ['direct', 'production', 'Try the expression in a new situation.'];
   if (c.readCheck) return ['direct', 'recognition', 'Check the encountered sense.'];
   const receipt = c.teaching?.find(t => !t.objective.startsWith('Expected answer only'));

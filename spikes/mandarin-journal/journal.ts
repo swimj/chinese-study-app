@@ -3935,6 +3935,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const p = s.practice;
     const session = p.session;
     if (!session || session.ended) return;
+    const shown = currentCard(p)?.id;
     const bypassed: { decision: string; reason: string }[] = [];
     if (p.mode === 'Daily mix' && !p.result && !p.pendingRecall) {
       if (!currentCard(p)) {
@@ -3950,7 +3951,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           const ready = takeReady(db, path, (plan, card) => planGap(plan, card, inputs, s, true),
             bypassed, () => void curation.wake());
           if (ready) p.cards.push(ready);
-          else if (!sessionRecalls(p, true).length) {
+          else if (!sessionRecalls(p, true).some(source => !session.skipped.includes(source.source))) {
             session.stopped = 'exhausted';
             scheduleReserved(p);
             placeCorrectionRecall(s, inputs, false);
@@ -3962,8 +3963,15 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       // let a reserved recall take the next position once the gap is filled.
       for (let card = nextQueued(s, inputs); card; card = nextQueued(s, inputs)) moveQueued(s, card, now);
     }
+    if (currentCard(p)?.id !== shown) presentPracticeCard(s, shown, inputs);
     const current = currentCard(p);
-    if (!current) return;
+    if (!current) {
+      if (wrappingUp(p) && !legacySlot(s, inputs)) {
+        session.stopped = 'exhausted';
+        settleWrap(p);
+      }
+      return;
+    }
     session.shownAt ??= now.toISOString();
     recordServing(db, s, current, {
       day: practiceDay(now, learnerZone(s.settings)), dueAllowed: dueAllowed(cardsInPracticeDay(p)),
@@ -4399,6 +4407,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const previousZone = a.type === 'timeZone' ? s.settings.timeZone : undefined;
     const priorSlots = new Set(openSlots(s.practice));
     let formerlyShown = currentCard(s.practice)?.id;
+    const parked = a.type === 'practice' && s.practice.mode === 'Daily mix' && a.mode !== s.practice.mode &&
+      !s.practice.result ? currentCard(s.practice)?.curation : undefined;
     const wasEnded = s.practice.session?.ended;
     const wasFinished = finished(s.practice);
     const outbox: Outbox = {
@@ -4447,6 +4457,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         if (event.kind === 'admissionWithdrawn' || event.kind === 'flag')
           invalidatePlans(db, event.targets ?? [], event.kind === 'flag' ? event.ref : undefined);
       }
+      if (parked) db.prepare("UPDATE curation_preparations SET status='ready',detail='Returned on mode change' WHERE decision=? AND status='assigned'")
+        .run(parked.decision);
       if (practiceAction || currentCard(s.practice)?.id !== formerlyShown) deal(s, currentInputs);
       const zoneChanged = a.type === 'timeZone' && a.timeZone !== previousZone;
       const admissionChanged = !practiceAction && outbox.judgments.length > 0;
