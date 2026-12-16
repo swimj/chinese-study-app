@@ -10,6 +10,10 @@ const responses = [
   { key: '2', label: 'Let me check', answer: 'checked' },
   { key: '3', label: 'Refresh my memory', answer: 'refreshed' },
 ];
+const checkOutcomes = [
+  { key: 'Space', label: 'I had it right', outcome: 'confirmed' },
+  { key: '2', label: 'I’d forgotten', outcome: 'forgotten' },
+];
 
 async function openRefresh(page, fixtureURL) {
   await page.goto(fixtureURL + '/#practice');
@@ -25,9 +29,12 @@ function nextRefreshResponse(page) {
     response.request().postDataJSON()?.type === 'refreshChoice');
 }
 
-for (const { key, label, answer } of responses) {
+const journeys = responses.flatMap(response => response.answer === 'checked'
+  ? checkOutcomes.map(check => ({ ...response, check }))
+  : [response]);
+for (const { key, label, answer, check } of journeys) {
   for (const input of ['keyboard', 'click']) {
-    fixtureTest(`refresh response ${label} by ${input} is saved and can be reopened`, async ({ page, request, fixtureURL, isMobile }, info) => {
+    fixtureTest(`refresh response ${check?.label ?? label} by ${input} is saved and can be reopened`, async ({ page, request, fixtureURL, isMobile }, info) => {
       const practice = await openRefresh(page, fixtureURL);
       if (input === 'click' && answer === 'checked') {
         if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
@@ -40,7 +47,7 @@ for (const { key, label, answer } of responses) {
       const prompt = practice.locator('.prompt');
       await expect(prompt).toContainText(sentence);
       await expect(practice.locator('.refresher-note')).toHaveCount(0);
-      if (input === 'keyboard' && answer === 'checked') {
+      if (input === 'keyboard' && check?.outcome === 'confirmed') {
         await page.screenshot({ path: info.outputPath('refresh-choices.png') });
       }
 
@@ -62,6 +69,12 @@ for (const { key, label, answer } of responses) {
         await expect(prompt.locator('mark')).toHaveText(target);
         await expect(meaning).toContainText(/distracted/i);
         if (answer === 'checked') {
+          for (const option of checkOutcomes) {
+            const button = practice.getByRole('button', { name: option.label, exact: true });
+            await expect(button).toHaveAttribute('aria-keyshortcuts', option.key);
+            await expect(button).toHaveAccessibleDescription(/distracted/i);
+          }
+          expect(await practice.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
           await expect(meaning).not.toContainText(/分心|fēn\s*xīn|audience/i);
           await expect(callback).toHaveCount(0);
           await expect(practice.getByRole('button', { name: 'Pinyin for 分心' })).toHaveCount(0);
@@ -73,6 +86,8 @@ for (const { key, label, answer } of responses) {
         if (input === 'keyboard') {
           await expect(next).toBeFocused();
           await page.screenshot({ path: info.outputPath('refresh-' + answer + '.png') });
+        } else if (check?.outcome === 'confirmed') {
+          await page.screenshot({ path: info.outputPath('refresh-checked-enlarged.png'), fullPage: true });
         }
         await page.reload();
         await expect(prompt.locator('mark')).toHaveText(target);
@@ -81,7 +96,8 @@ for (const { key, label, answer } of responses) {
         else await expect(callback).toContainText('在图书馆');
       }
 
-      const detail = await request.get(fixtureURL + '/api/practice/attempt?' + new URLSearchParams({ attemptId: action.id }));
+      const attemptURL = fixtureURL + '/api/practice/attempt?' + new URLSearchParams({ attemptId: action.id });
+      const detail = await request.get(attemptURL);
       await expect(detail).toBeOK();
       expect((await detail.json()).attempt).toMatchObject({
         answer,
@@ -96,10 +112,17 @@ for (const { key, label, answer } of responses) {
       if (answer !== 'remembered') {
         await expect(meaning).toBeVisible();
         await expect(next).toHaveAttribute('aria-keyshortcuts', 'Space');
-        if (input === 'keyboard') await next.press('Space');
+        if (input === 'keyboard') await next.press(check?.key ?? 'Space');
+        else if (check) await practice.getByRole('button', { name: check.label, exact: true }).click();
         else await next.click();
       }
       await expect(nextCard).toBeVisible();
+      if (check) {
+        const saved = await request.get(attemptURL);
+        expect((await saved.json()).attempt).toMatchObject({ answer, checkOutcome: check.outcome });
+        await page.goto(fixtureURL + '/#practice/attempt/' + action.id);
+        await expect(history.locator('.practice-judgment')).toHaveText(check.label);
+      }
     });
   }
 }

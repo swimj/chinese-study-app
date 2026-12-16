@@ -785,6 +785,7 @@ function practiceText(card, part, tag, text, cls, reading) {
 }
 
 const refreshLabels = { remembered: 'I know it', checked: 'Let me check', refreshed: 'Refresh my memory' };
+const checkLabels = { confirmed: 'I had it right', forgotten: 'I’d forgotten' };
 
 function refreshPrompt(card, tag) {
   const prompt = node(tag, undefined, 'prompt');
@@ -837,7 +838,9 @@ function attemptContent(attempt, card, result, next) {
   const revealed = result.outcome === 'revealed';
   if (selfReported) {
     if (attempt) {
-      const response = card.kind === 'refresh' ? refreshLabels[attempt.answer] : attempt.answer;
+      const response = card.kind === 'refresh'
+        ? checkLabels[attempt.checkOutcome] ?? refreshLabels[attempt.answer]
+        : attempt.answer;
       box.append(practiceText(card, 'response', 'p', response, 'practice-judgment'));
     }
   } else if (revealed) {
@@ -1260,10 +1263,18 @@ function renderRefresh(card, continueLabel) {
     callback.id = 'refresher-callback';
     details.append(callback);
   }
-  const next = practiceNext(card, continueLabel);
-  next.setAttribute('aria-describedby', [...details.children].map(part => part.id).join(' '));
-  const actions = node('div', undefined, 'feedback-actions');
-  actions.append(next);
+  const checked = card.refreshChoice === 'checked';
+  const actions = node('div', undefined, checked ? 'options refresh-choices' : 'feedback-actions');
+  if (checked) {
+    actions.append(
+      practiceButton('Space', checkLabels.confirmed, () => submit({ type: 'next', cardId: card.id }), 'practice-next', true),
+      practiceButton('2', checkLabels.forgotten, () => submit({ type: 'next', cardId: card.id, checkOutcome: 'forgotten' }), '', true),
+    );
+  } else {
+    actions.append(practiceNext(card, continueLabel));
+  }
+  const description = [...details.children].map(part => part.id).join(' ');
+  for (const action of actions.children) action.setAttribute('aria-describedby', description);
   body.append(details, actions);
   return body;
 }
