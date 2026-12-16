@@ -62,10 +62,11 @@ test('two senses remain independent, and a failed pass preserves membership with
   initializeHistory(db);
   const pool = snapshot(item('C1', '行', 'sense:row'), item('C2', '行', 'sense:okay'));
   pool.input.candidates[0].teaching = [{ id: 7, objective: 'Read a row', excerpt: '一行' }];
-  const one = defer('Read a row', 'C1');
+  pool.input.candidates[1].teaching = pool.input.candidates[0].teaching;
+  const one = { ...defer('Read a row', 'C1'), taughtAt: 7 };
   const [row, okay] = appendPass(db, pool, pass('first'), [one, defer('Express agreement', 'C2')]);
   assert.notEqual(row.revision, okay.revision);
-  assert.equal(db.prepare('SELECT revision FROM opportunity_teaching WHERE teaching_id=7').get()!.revision, row.revision);
+  assert.deepEqual(db.prepare('SELECT revision FROM opportunity_teaching WHERE teaching_id=7').all().map(r => r.revision), [row.revision]);
   assert.throws(() => appendPass(db, pool, pass('incomplete'), [one]), /Unassessed/);
   assert.deepEqual(appendPass(db, pool, { ...pass('retry'), failure: 'Timed out' }, []), []);
   assert.equal(db.prepare("SELECT previous FROM curation_passes WHERE id='retry'").get()!.previous, 'first');

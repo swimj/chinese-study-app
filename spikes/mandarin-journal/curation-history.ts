@@ -63,6 +63,7 @@ function history(db: DatabaseSync, input: CurationInput) {
     const selections = c.target || c.admission ? [
       ...c.events.flatMap(seq => ['event:' + seq, 'save:' + JSON.stringify([seq, c.forms[0]])]),
       ...(c.readingSaves ?? []).map(s => 'thread:' + s.threadId),
+      ...(c.lookups ?? []).map(e => 'lookup:' + JSON.stringify([e.form, e.acceptedSenseId ?? [e.pinyin, e.gloss]])),
     ] : [];
     return read.get(JSON.stringify([c.key, ...selections.filter(key => !keys.has(key))]), JSON.stringify(c.forms), c.key);
   };
@@ -111,9 +112,6 @@ function recordRevision(db: DatabaseSync, pass: string, members: Candidate[], gr
   db.prepare('INSERT INTO curation_revisions VALUES (?,?,?,?,?,?,?,?,?,?)').run(
     revision, opportunity, pass, JSON.stringify(predecessors), group.rationale,
     forms, evidence, group.focus, objectives, group.introduction);
-  const link = db.prepare('INSERT OR IGNORE INTO opportunity_teaching VALUES (?,?,?)');
-  for (const member of members)
-    for (const receipt of member.teaching ?? []) link.run(revision, receipt.id, receipt.objective);
   return revision;
 }
 
@@ -148,6 +146,13 @@ export function appendPass(db: DatabaseSync, snapshot: Snapshot, info: Pass, gro
       const id = randomUUID();
       const revision = recordRevision(db, info.id, members, group, snapshot, read);
       decide.run(id, info.id, revision, group.decision, group.rank, JSON.stringify(group));
+      // Other delivered excerpts can concern a different sense of this spelling.
+      // Keep those in the pass input, without certifying this objective as taught.
+      if (group.taughtAt !== null) {
+        const receipt = members.flatMap(c => c.teaching ?? []).find(t => t.id === group.taughtAt);
+        if (!receipt) throw new Error('Teaching receipt outside the selected opportunity');
+        db.prepare('INSERT OR IGNORE INTO opportunity_teaching VALUES (?,?,?)').run(revision, receipt.id, group.focus);
+      }
       members.forEach((member, i) => record.run(info.id, member.id, member.key, JSON.stringify(member.forms),
         id, group.members[i].rationale));
       return { id, revision, group, members };

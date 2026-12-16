@@ -235,6 +235,18 @@ fixtureTest.describe('daily practice target', () => {
     await expect(ticket).toContainText('Nothing more ready right now');
     await ticket.click();
     await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
+    await page.setViewportSize({ width: 430, height: 800 });
+    await page.addStyleTag({ content: '.session-end { font-size: 125% } .session-end h2, .session-actions > * { font-size: 1.25em }' });
+    const again = button('Check again');
+    await expect(again).toBeVisible();
+    const summary = practice.locator('.session-end');
+    expect(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    const checked = page.waitForResponse(response => response.url().endsWith('/api/action') &&
+      response.request().postDataJSON()?.type === 'practice');
+    await again.press('Enter');
+    expect((await checked).ok()).toBe(true);
+    await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
+    await page.screenshot({ path: info.outputPath('empty-pool-enlarged.png') });
     await tabTo(page, library);
     await page.keyboard.press('Enter');
     await expect(page.getByRole('heading', { name: 'Library' })).toBeVisible();

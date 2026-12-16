@@ -344,7 +344,11 @@ const server = createServer(async (req, res) => {
       if (req.url === '/api/reader-lookup/feedback') {
         const { id } = feedbackRequest.parse(payload);
         const flag = reader.prepareFlag(id);
-        await activity.action(flag.label, id, async () => json(200, flag.run()));
+        await activity.action(flag.label, id, async () => {
+          const result = flag.run();
+          journal.lookupFlagged();
+          return json(200, result);
+        });
         return;
       }
       if (req.url === '/api/reader-lookup') {

@@ -260,7 +260,7 @@ export function freshAllowed<C extends CardLike>(p: PracticeLike<C>): number {
     p.cards.slice(p.index).some(c => c.kind === 'lesson') ? 0 : 1;
 }
 
-/** Scheduled recalls compete by priority, but a backlog never takes more than about half the session. */
+/** Scheduled recalls compete for openings. A backlog never takes more than about half the session. */
 export function dueAllowed<C extends CardLike>(cards: C[]): number {
   const scheduled = cards.filter((c) => c.purpose === 'settle' && !c.followUpTo && c.stage !== 'first').length;
   return Math.max(0, 1 + Math.floor(cards.length / 2) - scheduled);

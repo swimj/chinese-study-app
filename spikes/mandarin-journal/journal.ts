@@ -803,7 +803,7 @@ function exerciseCard(a: TutorAction | null, ctx: TurnContext): QueuedCard | und
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 /** taughtWith: the sentences a settling word was taught with, so its recall can move to a fresh situation. */
 type PracticeSource = {
-  reading?: boolean;
+  reading?: boolean; writingOnly?: boolean;
   source: string; externalNoteId?: string; purpose: TutorPurpose; target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
 } | { source: string; purpose: 'remind'; reminder: Reminder; stage?: never }
   | { source: string; purpose: 'read'; readCheck: ReadCheck; stage?: never };
@@ -825,7 +825,7 @@ function exerciseForm(card: QueuedCard): string {
 /** The word(s) this card asks the learner to study. A gloss, an illustrative
  * sentence and the sample reply to an open question are not word targets. */
 export function removablePracticeForms(card: QueuedCard): string[] {
-  if (card.curation && card.curation.forms.length > 1) return card.curation.forms;
+  if (card.curation?.forms.length && (card.curation.forms.length > 1 || card.kind === 'open')) return card.curation.forms;
   if (card.kind === 'reminder') return [card.reminder.form];
   if (card.kind === 'read') return [card.readCheck.form];
   if (card.kind === 'lesson' && card.correction) return correctionForms(card.correction);
@@ -1053,7 +1053,7 @@ const purposeMessages: Record<Exclude<TutorPurpose, 'teach'>, string> = {
   weakness:
     'The learner reached for or misused the expression named in the supplied source in their own Chinese. Test it with typed recall. Evoke what they were trying to say and make sure the learner has to supply the part they missed. The learner sees only the exercise, so never call it “the target”.',
   material:
-    'When the source itself is a word the learner saved, or shows them reaching for or misusing one expression, test that expression with typed recall. Otherwise choose an open writing task from this material or an everyday question using the openWriting context. Choose the format that gives the learner a clear reason to speak.',
+    'Offer an open writing task on the supplied teaching intention. Use an everyday question when the tutor chose that opening. Give the learner a clear reason to speak.',
 };
 const contrastMessage =
   ' The learner has missed this expression more than once, or slipped on it in their own Chinese and has since had a recall. When the evidence shows exactly which forms they confused, as when they wrote one look-alike for another, a choice among those forms now fits: it shows whether they can tell them apart. When it shows no such confusion, use recall again.';
@@ -1182,8 +1182,10 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     }
     return null;
   }
-  const forms: CardKind[] = pick.externalNoteId || (pick.purpose === 'material' && !pick.source) ? ['open'] : formsFor(pick.purpose, pick.contrast);
-  const message = pick.externalNoteId
+  const forms: CardKind[] = pick.writingOnly || pick.externalNoteId || (pick.purpose === 'material' && !pick.source) ? ['open'] : formsFor(pick.purpose, pick.contrast);
+  const message = pick.writingOnly
+    ? 'Invite open writing on the supplied teaching intention. Give a concrete reason to use the expression and a natural example in the reference answer. Accept other natural ways to express the same idea.'
+    : pick.externalNoteId
     ? 'For a material-based task, use the broader difficulty described in this note. Expressions marked as handled separately already have their own practice. Use openWriting to consider an everyday question when a change of topic would help.'
     : purposeMessage(pick.purpose, forms);
   const ctx = context(s, 'practice', message, mode, pick.source);
@@ -1201,14 +1203,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const card = exerciseCard(response.action, ctx);
   // A repeat of a served or queued prompt is skipped like an empty turn, not a failure.
   if (!card || previousPrompts.includes(card.prompt)) return null;
-  // An untargeted reading or chat can mention a quiet word. The generator
-  // can draw a scene from it, but cannot turn that word into a recall answer.
-  if (pick.purpose === 'material' && card.kind === 'recall') {
-    const answer = card.answer.trim();
-    if (cardsInPracticeDay(s.practice).some(c => c.reminder?.form === answer || c.readCheck?.form === answer) ||
-        ((s.saved.some(item => item.kind === 'Word' && item.title === answer) ||
-          inputs.lookupOutcomes().some(({ decision }) => decision.form === answer)) && !inputs.admitted().has(answer))) return null;
-  }
+  // A writing selection cannot authorize an independent lexical drill.
+  if (pick.purpose === 'material' && card.kind !== 'open') return null;
   card.purpose = pick.purpose;
   if (response.everydayQuestion) {
     card.everydayQuestion = true;
@@ -1276,7 +1272,6 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
     if (!check || grouped) return 'No eligible recognition check for this sense';
     return { source: check.form, purpose: 'read', readCheck: check };
   }
-  if (refinement && !taught) return 'Refinement needs teaching before independent retrieval';
   if (grouped && !contrast) return 'One typed answer cannot demonstrate this group of objectives';
   if (row && (row.target.origin !== 'saved' && row.target.origin !== 'lookup' || row.life || row.pressing || inputs.admitted().has(form))) {
     if (row.life && !row.stage || row.stage === 'first') return 'Recall outside its due window or already owed';
@@ -1285,6 +1280,12 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
       purpose: row.purpose === 'teach' ? 'review' : row.purpose, target: row.target, readingSense: row.readingSense,
       stage: row.stage, taughtWith: row.taughtWith, contrast: row.contrast, openForms };
   }
+  // A deliberately saved passage can support writing in context even when
+  // the expression has never entered the vocabulary lifecycle.
+  const selection = members.flatMap(c => c.readingSaves ?? []).find(save => save.source);
+  if (selection?.source && !grouped && !contrast && objectives.includes('production'))
+    return { purpose: 'material', reading: true, writingOnly: true,
+      source: selection.source.sentence + '\nTeaching intention: ' + point };
   const material = members.find(c => c.material)?.material;
   if (!material || contrast || refinement || forms.length) return 'No supported production target or writing source';
   return { ...material, purpose: 'material', source: material.source ? material.source + '\nTeaching intention: ' + point : '' };
@@ -1308,6 +1309,8 @@ async function preparePlan(plan: Plan, state: State, backend: Backend, inputs: P
       return { gap: 'No matching fresh first recall for the lesson' };
     card.followUp = { ...recall, followUpTo: card.id };
   }
+  if ('writingOnly' in source && source.writingOnly && (card.kind !== 'open' || !citedSpan(card.answer, plan.forms[0])))
+    return { gap: 'Writing task lost the selected expression in context' };
   if (card.kind === 'recall' && card.targets && !card.targets.some(form => citedSpan(card.answer, form)))
     return { gap: 'The cue tests a different expression' };
   if (plan.group.objectives.includes('contrast') && plan.forms.length > 1 && card.kind !== 'reminder' &&
@@ -1835,7 +1838,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
   }
   if (c.kind === 'reminder') return {
     id: attempt.id, at, kind: 'reminder', surface: 'practice', ref: c.id, text: attempt.answer,
-    context: { ...c.reminder },
+    context: { ...c.reminder, ...(c.curation && { forms: c.curation.forms }) },
   };
   return {
     id: attempt.id, at, kind: 'answer', surface: 'practice', ref: c.id, text: attempt.answer,
@@ -3387,8 +3390,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     let states: Map<string, Ranked> | undefined;
     let correctionSnapshot: CorrectionPractice | undefined;
     return {
-      corrections: () => correctionSnapshot ??= db.prepare('SELECT 1 FROM targets WHERE correction_json IS NOT NULL LIMIT 1').get()
-        ? priorities().corrections() : { introductions: new Map(), heldForms: new Set(), waiting: [] },
+      // A lesson on an older observation can carry its own correction and
+      // owed recall even without a structured correction on a target row.
+      corrections: () => correctionSnapshot ??= priorities().corrections(),
       target: form => targetByForm(db, form),
       states: () => states ??= new Map(priorities().states().map(row => [row.target.form, row])),
       skippedForms,
@@ -3451,8 +3455,25 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (outbox.events.length) syncTeaching(db);
   }
   createRecordTables(db);
-  initializeCuration(db);
-  initializeTeaching(db);
+  transaction(db, 'BEGIN IMMEDIATE', () => {
+    const upgrading = !db.prepare("SELECT 1 FROM sqlite_master WHERE name='curation_worker'").get();
+    initializeCuration(db);
+    initializeTeaching(db);
+    if (!upgrading) return;
+    // The old generator stocked the deck ahead of the learner. Protect the
+    // visible card, explicit requests and every closer of a begun sequence.
+    const snapshot = read('practice');
+    const { s } = snapshot;
+    const p = s.practice;
+    const speculative = (card: QueuedCard) => (!!card.purpose || catalogue.some(seed => seed.id === card.id)) && !card.curation &&
+      !firstRecall(card) && !card.retryOf && !card.followUpTo;
+    const pending = s.pending.length;
+    s.pending = s.pending.filter(card => !speculative(card));
+    const removed = p.mode === 'Daily mix' && discardUnattempted(p,
+      p.index + Number(!!currentCard(p) && !p.session?.ended), (card, owed) => !owed && speculative(card));
+    if (removed || pending !== s.pending.length) writePractice(db, snapshot);
+    if (p.session && !p.session.ended && currentCard(p)) recordServing(db, s, currentCard(p)!, { resumed: true });
+  });
   if (!activity) initializeRecallShadows(db);
   const targetReading = db.prepare('SELECT pinyin FROM targets WHERE form=?');
   // An operator can apply a rejudge between requests, including while a deck
@@ -4313,7 +4334,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       });
       return preparePlan(plan, s, backend, inputs);
     },
-    eligible: (plan, card) => planGap(plan, card, practiceInputs(), read('practice').s, false),
+    checks: () => {
+      const inputs = practiceInputs();
+      const { s } = read('practice');
+      return (plan, card, serving) => planGap(plan, card, inputs, s, serving);
+    },
   });
   const triage = worker(triageExternalNotes);
   const words = worker(prepareWords);
@@ -4580,6 +4605,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   if (initialState.practice.pendingRecall || initialState.attempts.some(a => a.pendingFeedback)) feedbackRecovery.wake();
   return {
     curate: () => curation.wake('manual'),
+    lookupFlagged: () => curation.recheck(),
     confirmDisplay: (receipt: Parameters<typeof confirmDisplay>[1]) => confirmDisplay(db, receipt),
     get: () => reconciled('journal', fullView),
     getThread(id: string) {

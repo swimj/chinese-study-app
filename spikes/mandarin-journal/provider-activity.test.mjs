@@ -59,7 +59,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
     await tutorTurn({ ...practice, openWriting });
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['practiceGen-v4', 'practiceGen-material-v4']);
+    ['practiceGen-v4', 'practiceGen-material-v5']);
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {

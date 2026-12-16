@@ -15,6 +15,7 @@ import type { z } from 'zod';
 import type { learningMomentSchema } from './external-learning-moment.ts';
 import type { openJournal } from './journal.ts';
 import { maxAttachmentBytes } from './attachments.ts';
+import { seedCatalogue } from './test/queued.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 
 const checkout = fileURLToPath(new URL('.', import.meta.url));
@@ -264,6 +265,7 @@ test('practice actions and revision polls return only the displayed exercise and
   assert.equal(afterThread.practiceRevision, full.practiceRevision);
   assert.deepEqual(await request('/api/practice?revision=' + full.practiceRevision), { status: 304, text: '' });
   assert.equal((await request('/api/practice?revision=bad')).status, 400);
+  seedCatalogue(join(spike, '.local', 'live-copy.sqlite'));
   const startSession = await request('/api/action', { id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.ok(JSON.parse(startSession.text).reading);
   const before = await compact('/api/practice?revision=' + full.practiceRevision);

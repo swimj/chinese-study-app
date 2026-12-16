@@ -23,7 +23,7 @@ type Options = {
   review: (passId: string) => Promise<void>;
   background: <T>(name: string, ref: string, work: () => Promise<T>) => Promise<T>;
   prepare: (plan: Plan) => Promise<Prepared>;
-  eligible: (plan: Plan, card: QueuedCard) => string | undefined;
+  checks: () => (plan: Plan, card: QueuedCard, serving: boolean) => string | undefined;
 };
 const QUIET_MS = 10 * 60_000;
 const LOW = 3;
@@ -74,7 +74,7 @@ type Row = { status: string; plan: Plan; card: QueuedCard | null };
 function pool(db: DatabaseSync): Row[] {
   return db.prepare(`SELECT p.status,p.plan,p.card FROM curation_preparations p
     JOIN curation_decisions d ON d.id=p.decision
-    WHERE p.status IN ('selected','ready') ORDER BY d.rank`).all().map(row => ({
+    WHERE p.status IN ('selected','ready','reserve') ORDER BY p.status='reserve', d.rank`).all().map(row => ({
       status: String(row.status), plan: JSON.parse(String(row.plan)), card: row.card ? JSON.parse(String(row.card)) : null,
     }));
 }
@@ -91,20 +91,25 @@ export function invalidatePlans(db: DatabaseSync, forms: string[], event?: strin
   }
 }
 
-// A new successful comparison replaces speculative work atomically. Carry a
-// prepared card only for the same evidence and teaching intention.
+// Keep the last usable batch while replacements are being generated. Only
+// carry the actual exercise into a new decision for an identical revision.
 function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[], current: ReturnType<typeof index>) {
   const original = index(data);
   const previous = pool(db);
-  for (const row of previous) change(db, row.plan.id, 'superseded', 'Later comparison');
+  for (const row of previous) {
+    if (row.card && row.plan.fingerprint === current.for(row.plan.members))
+      change(db, row.plan.id, 'reserve', 'Waiting for replacement batch');
+    else change(db, row.plan.id, 'superseded', 'Later comparison');
+  }
   const insert = db.prepare('INSERT INTO curation_preparations VALUES (?,?,?,?,?,?,?)');
   for (const item of history) {
     if (item.group.decision !== 'selected') continue;
     const plan = makePlan(item, data, original);
     const stale = current.for(item.members) !== plan.fingerprint;
     const reused = !stale && previous.find(row => row.card && row.plan.fingerprint === plan.fingerprint &&
-      row.plan.revision === item.revision)?.card;
-    const card = reused ? { ...reused, curation: { decision: item.id, forms: plan.forms } } : undefined;
+      row.plan.revision === item.revision);
+    if (reused) change(db, reused.plan.id, 'superseded', 'Carried into a later comparison');
+    const card = reused && reused.card ? { ...reused.card, curation: { decision: item.id, forms: plan.forms } } : undefined;
     insert.run(item.id, item.revision, stale ? 'invalidated' : card ? 'ready' : 'selected', new Date().toISOString(),
       stale ? 'Evidence changed during comparison' : card ? 'Carried over' : 'Awaiting preparation',
       card ? JSON.stringify(card) : null, JSON.stringify(plan));
@@ -140,24 +145,34 @@ export function curationWorker(options: Options) {
     });
   }
 
+  function recheck() {
+    const data = read();
+    const seals = index(data);
+    const check = options.checks();
+    for (const { plan, card } of pool(db)) {
+      if (plan.fingerprint !== seals.for(plan.members) || card && check(plan, card, false))
+        change(db, plan.id, 'invalidated', 'Stale evidence or eligibility');
+    }
+    return data;
+  }
+
   async function pass(why: string, id: string) {
     await options.review(id);
     if (closed) return;
-    const data = write(() => {
-      const data = read();
-      const seals = index(data);
-      for (const { plan, card } of pool(db)) {
-        if (plan.fingerprint !== seals.for(plan.members) || card && options.eligible(plan, card))
-          change(db, plan.id, 'invalidated', 'Stale evidence or eligibility');
-      }
-      // A restart or clock tick with no evidence or due-state change only
-      // replenishes the existing selections. Session ends still get a fresh vote.
+    const frozen = write(() => {
+      const data = recheck();
+      observed = stamp();
+      // A new date can move a due window, but it does not itself require
+      // another model judgment. Remove stale plans and use the remaining
+      // ranked work. A changed journal or a depleted queue gets a full pass.
+      const compared = hash([version, observed, data.input.zone]);
       if ((why === 'restart' || why === 'rollover') &&
-          db.prepare('SELECT compared FROM curation_worker').get()?.compared === seals.whole && pool(db).length) return;
+          db.prepare('SELECT compared FROM curation_worker').get()?.compared === compared && pool(db).length) return;
       addPrior(db, data.input);
-      return data;
+      return { data, compared };
     });
-    if (!data) return;
+    if (!frozen) return;
+    const { data, compared } = frozen;
     const info = { id, at: data.input.asOf, trigger: why, instructions, version,
       day: practiceDay(data.input.asOf, data.input.zone), model: compare ? 'offline stub' : TUTOR_MODEL, effort: compare ? 'none' : 'medium' };
     let raw: unknown, usage: unknown;
@@ -179,20 +194,29 @@ export function curationWorker(options: Options) {
     }
     if (closed) return;
     write(() => {
-      const current = index(read());
+      const current = index(recheck());
       const history = appendPass(db, data, { ...info, usage, raw }, groups);
       publish(db, data, history, current);
-      const compared = index(data).whole;
-      if (compared !== current.whole) dirtyAt = Date.now();
+      if (index(data).whole !== current.whole) dirtyAt = Date.now();
       db.prepare('UPDATE curation_worker SET compared=?').run(compared);
     });
   }
 
   async function replenish() {
     while (!closed) {
-      const rows = pool(db);
-      if (rows.filter(row => row.card).length >= READY) return;
-      const next = rows.find(row => !row.card);
+      const next = write(() => {
+        const rows = pool(db);
+        const check = options.checks();
+        const ready = rows.filter(row => row.status === 'ready' && row.card && !check(row.plan, row.card, true));
+        const next = rows.find(row => !row.card);
+        if (next && ready.length < READY) return next;
+        // Never strand the learner if all generation calls failed. Once the
+        // replacement is usable the previous decisions are historical only.
+        if (ready.length || !rows.some(row => row.status === 'reserve') ||
+            !db.prepare(`SELECT 1 FROM curation_decisions WHERE pass=(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1)
+              AND disposition='selected'`).get())
+          for (const row of rows) if (row.status === 'reserve') change(db, row.plan.id, 'superseded', 'Later comparison');
+      });
       if (!next) return;
       const { plan } = next;
       let result: Prepared;
@@ -211,7 +235,7 @@ export function curationWorker(options: Options) {
           return;
         }
         if ('gap' in result) return change(db, plan.id, 'deferred', result.gap);
-        const reason = options.eligible(plan, result.card);
+        const reason = options.checks()(plan, result.card, false);
         if (reason) return change(db, plan.id, 'deferred', reason);
         result.card.curation = { decision: plan.id, forms: plan.forms };
         change(db, plan.id, 'ready', 'Validated', result.card);
@@ -254,7 +278,9 @@ export function curationWorker(options: Options) {
   function stamp() {
     const counts = db.prepare(`SELECT (SELECT max(seq) FROM events) AS e,
       (SELECT max(rowid) FROM judgments) AS j, (SELECT max(id) FROM teaching_events) AS t,
-      (SELECT max(id) FROM targets) AS f`).get();
+      (SELECT max(id) FROM targets) AS f, (SELECT revision FROM journal) AS journal`).get();
+    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='lookup_admissions'").get())
+      Object.assign(counts!, db.prepare('SELECT max(rowid) AS admission FROM lookup_admissions').get());
     return JSON.stringify(counts) + '/' + statSync(path + '.lookups', { throwIfNoEntry: false, bigint: true })?.mtimeNs;
   }
   let observed = stamp();
@@ -277,6 +303,7 @@ export function curationWorker(options: Options) {
   timer.unref();
   void wake('restart');
   return {
+    recheck() { write(recheck); observed = stamp(); dirtyAt = Date.now(); },
     dirty() { observed = stamp(); dirtyAt = Date.now(); },
     wake, tick, busy: () => !!running,
     close() { closed = true; clearInterval(timer); },
@@ -289,24 +316,28 @@ export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan,
   const rows = pool(db);
   if (!rows.length) return;
   const seals = index(snapshot(db, path, new Date()));
-  let remaining = rows.filter(row => row.card).length;
+  let ready: QueuedCard | undefined;
+  let remaining = 0;
   for (const { plan, card } of rows) {
     if (seals.for(plan.members) !== plan.fingerprint) {
       change(db, plan.id, 'invalidated', 'Changed since preparation');
-      bypassed.push({ decision: plan.id, reason: 'Stale evidence' });
-      if (card) remaining--;
+      if (!ready) bypassed.push({ decision: plan.id, reason: 'Stale evidence' });
       continue;
     }
     const reason = card ? eligible(plan, card) : 'Still preparing';
     if (reason || !card) {
-      bypassed.push({ decision: plan.id, reason: reason ?? 'Unavailable' });
+      if (!ready) bypassed.push({ decision: plan.id, reason: reason ?? 'Unavailable' });
+      continue;
+    }
+    if (ready) {
+      if (++remaining >= LOW) break;
       continue;
     }
     change(db, plan.id, 'assigned', 'Taken from ready pool');
-    if (--remaining < LOW) replenish();
-    return card;
+    ready = card;
   }
-  if (remaining < LOW || rows.some(r => !r.card)) replenish();
+  if (remaining < LOW) replenish();
+  return ready;
 }
 
 export function recordServing(db: DatabaseSync, s: State, card: QueuedCard, detail: object) {
