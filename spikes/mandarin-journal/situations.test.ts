@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { plainEnglish } from './situations/core.ts';
+import { constructionBoundary, plainEnglish, recallFraming } from './situations/core.ts';
 import { instructionsFor, promptVersions, situationFor, situations, validateTurn, type SituationName } from './situations/index.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
@@ -263,6 +263,54 @@ test('feedback on an open answer judges whether it landed; a miss is not judged 
   assert.throws(() => validateTurn('ask', { reply: 'Hi.', action: null, landed: true }, base), /Only exercise feedback can judge/);
 });
 
+test('recall writers share construction boundaries while only flexible formats offer standalone English', () => {
+  for (const name of ['ask', 'practiceGen', 'feedback', 'refresh', 'wordVariant', 'correctionLesson'] as const) {
+    const instructions = instructionsFor(name);
+    assert.equal(instructions.split(constructionBoundary).length, 2, name);
+    assert.equal(instructions.includes(recallFraming), name !== 'wordVariant' && name !== 'correctionLesson', name);
+  }
+});
+
+test('scheduled and requested demo recalls keep the construction together and concrete nouns concise', () => {
+  for (const [title, meaning, prompt] of [
+    ['被认为是', 'To be considered a …', '这部电影____中国电影史上的一部经典之作。 This film is considered a classic of Chinese cinema.'],
+    ['有所', 'To some extent', '这个月的菜价____下降。 Vegetable prices have fallen somewhat this month.'],
+    ['烛芯剪', 'A tool for trimming wicks', 'Wick trimmer.'],
+  ]) {
+    const ask = { ...base, message: 'Queue practice for ' + title };
+    const ctx: TurnContext = { ...base, trigger: 'practice', message: '', exerciseForms: ['recall'],
+      practiceWord: { title, meaning, pinyin: '', example: '', translation: '' } };
+    const exercise = validateTurn('practiceGen', demoTutor(ctx), ctx).action?.exercise;
+    assert.equal(exercise?.kind, 'recall');
+    assert.equal(exercise?.prompt, prompt);
+    assert.equal(exercise?.answer, title);
+    if (title === '被认为是') assert.deepEqual(exercise.accepted, ['被認為是']);
+    assert.deepEqual(validateTurn('ask', demoTutor(ask), ask).action?.exercise, exercise);
+    const repeated = { ...ctx, previousPrompts: [prompt] };
+    assert.equal(validateTurn('practiceGen', demoTutor(repeated), repeated).action, null);
+  }
+});
+
+test('a shorter written alternative can fit the whole blank', () => {
+  const ctx: TurnContext = { ...base, trigger: 'wordVariant', wordVariant: {
+    form: '只是', gloss: 'Merely', original: { prompt: 'Just waiting.', explanation: 'Merely waiting.' }, previousPrompts: [],
+  } };
+  const { recall } = validateTurn('wordVariant', demoTutor(ctx), ctx);
+  assert.deepEqual(recall.accepted, ['只']);
+});
+
+test('a known target cannot straddle the blank and its visible context', () => {
+  const ctx: TurnContext = { ...base, trigger: 'practice', exerciseForms: ['recall'],
+    practiceWord: { title: '被认为是', meaning: 'be considered', pinyin: '', example: '', translation: '' } };
+  const check = (prompt: string, answer: string, accepted: string[] = []) =>
+    validateTurn('practiceGen', { action: { ...practice, exercise: { kind: 'recall', choices: [],
+      prompt, answer, accepted, explanation: 'Link the film to its status as a classic.' } } }, ctx);
+  assert.throws(() => check('这部电影____是一部经典。 A classic.', '被认为'), /outside the blank/);
+  assert.throws(() => check('这部电影被____一部经典。 A classic.', '认为是'), /outside the blank/);
+  assert.throws(() => check('这部电影____是一部经典。 A classic.', '被认为是', ['被认为']), /outside the blank/);
+  check('这部电影____一部经典。 A classic.', '被认为是', ['被認為是']);
+});
+
 test('practice generation keeps to the forms its purpose allows', () => {
   const recallOnly = { ...base, trigger: 'practice' as const, exerciseForms: ['recall' as const] };
   const recall = { ...open, kind: 'recall' as const, prompt: 'Just; merely.', answer: '只是' };
@@ -480,6 +528,17 @@ test('offline teaching opens with a scene for the fixture words and falls back t
   assert.deepEqual(beats.map((b) => b.parts[0].kind), ['text', 'chinese', 'translation', 'note']);
   // The saved example has no sentence reading. The headword's pinyin belongs to the word alone.
   assert.deepEqual(beats[1].parts[0], { kind: 'chinese', text: '墙上有一只蜘蛛。' });
+});
+
+test('a correction cloze must leave the missed 是 for the learner to supply', () => {
+  const ctx: TurnContext = { ...base, trigger: 'correctionLesson', correctionLesson: {
+    form: '被认为是', line: '会被认为荣誉', flawedForm: '被认为荣誉', relatedForms: [], note: 'An honor.', previousPrompts: [],
+  } };
+  const lesson = { quote: '会被认为荣誉', meaning: 'It would be an honor.', change: 'Use 是 before the noun phrase.',
+    corrected: '这会被认为是一种荣誉。', contrast: null };
+  const recall = { prompt: '这部电影____是一部经典。 This film is considered a classic.', answer: '被认为',
+    accepted: [], explanation: 'The film is regarded as a classic.' };
+  assert.throws(() => validateTurn('correctionLesson', { correctionLesson: { ...lesson, recall } }, ctx), /outside the blank/);
 });
 
 test('correction teaching quotes the actual slip and checks the concrete phrase in a different situation', () => {

@@ -155,8 +155,15 @@ retrying the same capture preserves the destinations already recorded.
    - **Bounded exercises test targets.** Typed recall is the default for a new
      word, a word being reviewed or settling, and a weakness from the
      learner’s own language. For example, the slip 有意思的避开下乡 can lead
-     to a recall of 有意. The main answer and listed alternatives are graded
-     by rule. For any other submission, on a first attempt or a retry, the
+     to a recall of 有意. A short English cue like “Wick trimmer” can directly
+     evoke 烛芯剪. For a construction or collocation, prefer a natural Mandarin
+     sentence with a single blank and a short English frame. The surrounding
+     words give the learner the rhythm of the sentence. After 会被认为荣誉,
+     the tutor can explain the role of 是, then ask the learner to supply all
+     of 被认为是 in 这部电影____中国电影史上的一部经典之作。
+
+     The main answer and listed alternatives are graded by rule. For any
+     other submission, on a first attempt or a retry, the
      tutor judges whether the wording fits the full cue and demonstrates the
      intended skill. On a card practising 把…看得太绝对, 把事情看得太绝对
      supplies the construction with a different object. 一概而论 conveys a

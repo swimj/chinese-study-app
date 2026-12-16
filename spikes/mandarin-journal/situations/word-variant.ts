@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cardExplanation, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
+import { cardExplanation, constructionBoundary, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 import { changesRecordedReading, givesReading, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type WordVariantRequest = {
@@ -27,7 +27,7 @@ Think of a different situation in which someone would naturally reach for this s
 
 ${plainEnglish}
 
-In sentence, write one short, complete sentence of contemporary Mandarin containing the exact form once. The app blanks the whole word. Put it in its natural slot: an object after a verb can clarify which verb fits. In english, give a concise English frame or translation that lets the learner understand the intention before remembering the word. Read the pair with the word hidden. Keep its characters, pinyin, accepted spellings and instructions to fill the blank out of the cue.
+In sentence, write one short, complete sentence of contemporary Mandarin containing the exact form once. The app replaces the whole form with one blank. For a standalone word, an object after a verb can clarify which verb fits. For a construction or collocation, choose a sentence that brings out its rhythm. ${constructionBoundary} Supply the sentence with the form filled in. In english, give a concise English frame or translation that lets the learner understand the intention before remembering the word. Read the pair with the word hidden. Keep its characters, pinyin, accepted spellings and instructions to fill the blank out of the cue.
 
 Give the word’s reading here in tone-marked pinyin. In accepted, include other written forms that work in this sentence, such as its Traditional spelling. Consider the new wording before accepting alternatives from an earlier card. ${cardExplanation} Keep all learner-facing wording about this card alone.`,
   schema,

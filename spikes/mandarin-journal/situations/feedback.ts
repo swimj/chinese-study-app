@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { cardExplanation, earlierEncounter, rejectOtherEffects, type Situation } from './core.ts';
+import { cardExplanation, earlierEncounter, recallFraming, rejectOtherEffects, type Situation } from './core.ts';
 import { normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 import { revisionCallback, validRevision } from './revision.ts';
 import type { TurnContext } from '../tutor.ts';
@@ -9,7 +9,7 @@ export type RecallCallback = z.infer<typeof recallCallback>;
 const callbackSchema = z.union([revisionCallback, recallCallback]);
 export type CorrectionCallback = z.infer<typeof callbackSchema>;
 
-export const FEEDBACK_PROMPT = 'feedback-v7';
+export const FEEDBACK_PROMPT = 'feedback-v8';
 const description = z.string().trim().refine(text => text.length > 0 && text.length <= 400);
 const alternative = z.strictObject({ answer: z.string(), reason: description });
 const verdict = alternative.nullable().describe('Credit for an unlisted recall that demonstrates the target or a natural revision that resolves the point. Copy message exactly into answer.');
@@ -78,7 +78,7 @@ For contrast, use callback to supply the new typed recall. Name retryTarget in y
 
 On an open answer, when the point you just explained is about repairing a sentence, consider whether applying it once in a new situation would help. Most feedback needs no callback. If callbackAvailable and another turn is worthwhile, use kind="revision". Copy your brief explanation of the issue into point. Write one fresh, short Chinese sentence with the same flaw and different content from the learner's answer and previousPrompts. In issueParts quote the smallest Chinese fragment, or ordered fragments, that show the fault in both sentences. In fixes give close edits that preserve the intended meaning and break that faulty pattern. The grading tutor can credit freer rewrites. Use a single short English instruction when context helps, otherwise null. For the redundant question markers above, try 我可不可以明天再交吗？ with “Make the request sound natural.” The issueParts are 可不可以 and 吗. Either 我可不可以明天再交？ or 我可以明天再交吗？ works. Keep the later sentence and fixes out of your reply. The original answer's aptness is a separate judgment.
 
-If a later retrieval would earn the learner’s time, put one Mandarin expression from your reply in callback.form. Give a short reason grounded in this attempt. Prepare one typed recall in which the learner needs that same use of the expression. If you supplied 赶不上 when someone struggled to explain missing a bus, a friend at a museum could ask whether you can still make the last tour. Give the expression its natural slot. For instance, “The museum tour starts in two minutes and we’re ten minutes away. 我们恐怕____最后一场讲解了。 (‘won’t make it in time for the last tour’)”. An object after the blank distinguishes 赶不上 from 来不及, which would need another verb there. The answer is 赶不上. Choose your own scene for this learner. Move away from the original exercise, your correction and previousPrompts. Use a brief English circumstance or a short Mandarin cloze with one ____ for the entire expression and an English frame. Leave the expression, its pinyin and accepted answers out of the cue. Read the cue as the learner will see it. If several expressions fit equally well, sharpen the situation or its sentence frame. Include other written forms of the expression that fit in accepted. ${cardExplanation} Keep the reason and the later cue out of reply.`,
+If a later retrieval would earn the learner’s time, put one Mandarin expression from your reply in callback.form. Give a short reason grounded in this attempt. Prepare one typed recall in which the learner needs that same use of the expression. If you supplied 赶不上 when someone struggled to explain missing a bus, a friend at a museum could ask whether you can still make the last tour. Give the expression its natural slot. For instance, “The museum tour starts in two minutes and we’re ten minutes away. 我们恐怕____最后一场讲解了。 (‘won’t make it in time for the last tour’)”. An object after the blank distinguishes 赶不上 from 来不及, which would need another verb there. The answer is 赶不上. Choose your own scene for this learner. Move away from the original exercise, your correction and previousPrompts. ${recallFraming} Leave the expression, its pinyin and accepted answers out of the cue. Read the cue as the learner will see it. If the intended meaning is unclear, sharpen the situation or its sentence frame. Include other written forms of the expression that fit in accepted. ${cardExplanation} Keep the reason and the later cue out of reply.`,
   schema,
   buildInput: (input) => ({
     trigger: input.trigger,
