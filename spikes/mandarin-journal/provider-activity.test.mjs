@@ -48,6 +48,20 @@ test('Model activity identifies the prompt used for open-answer feedback', async
   assert.equal(trace(store).find(row => row.kind === 'model')?.label, FEEDBACK_PROMPT);
 });
 
+test('Model activity distinguishes ordinary practice and the Daily mix material prompt', async t => {
+  const store = fixture(t);
+  const practice = { ...input, trigger: 'practice', surface: 'Daily mix' };
+  const openWriting = { material: 'none', reading: false, recentPrompts: [], preferences: [] };
+  const result = { reply: '', action: null, everydayQuestion: false };
+  t.mock.method(globalThis, 'fetch', async () => Response.json(completed([message(JSON.stringify(result))], 100)));
+  await store.action('Prepare practice', 'practice-1', async () => {
+    await tutorTurn(practice);
+    await tutorTurn({ ...practice, openWriting });
+  });
+  assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
+    ['practiceGen-v3', 'practiceGen-material-v3']);
+});
+
 test('screenshot classification and its tutor answer send pixels and meter both calls without retaining content in the trace', async t => {
   const store = fixture(t);
   const image = Buffer.from('private synthetic pixels');
@@ -75,7 +89,7 @@ test('screenshot classification and its tutor answer send pixels and meter both 
     assert.equal(content[1].detail, 'high');
   }
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => [row.label, row.inputTokens]),
-    [['capture', 118], ['ask', 118]]);
+    [['capture-v2', 118], ['ask-v2', 118]]);
   const recorded = JSON.stringify({ trace: trace(store), report: store.report(24) });
   assert.ok(!recorded.includes(image.toString('base64')));
   assert.doesNotMatch(recorded, /private|本月预算|data:image/i);

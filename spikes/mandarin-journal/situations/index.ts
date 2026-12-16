@@ -2,13 +2,13 @@ import type { TurnContext, TutorResult } from '../tutor.ts';
 import { capture } from './capture.ts';
 import { externalTriage } from './external-triage.ts';
 import { ask } from './ask.ts';
-import { feedback } from './feedback.ts';
+import { feedback, FEEDBACK_PROMPT } from './feedback.ts';
 import { reveal } from './reveal.ts';
-import { practiceGen, topicPreference } from './practice.ts';
+import { practiceGen, topicPreference, topicPreferencePrompt } from './practice.ts';
 import { reflect } from './reflect.ts';
 import { wordIntake } from './word-intake.ts';
 import { mediaConsider } from './media.ts';
-import { notice } from './notice.ts';
+import { notice, NOTICE_PROMPT } from './notice.ts';
 import { wordVariant } from './word-variant.ts';
 import { refresh } from './refresh.ts';
 import { correctionLesson } from './correction-lesson.ts';
@@ -22,6 +22,26 @@ export type { Reflection } from './reflect.ts';
 export const situations = { ask, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, mediaConsider, notice, teach, correctionLesson, refresh, wordVariant, admit };
 export type SituationName = keyof typeof situations;
 export type SituationOutput<K extends SituationName> = ReturnType<(typeof situations)[K]['validate']>;
+
+// Model activity used the bare situation name before its first version bump.
+export const promptVersions: Record<SituationName, string> = {
+  ask: 'ask-v2',
+  capture: 'capture-v2',
+  externalTriage: 'external-triage-v2',
+  wordIntake: 'wordIntake-v2',
+  reflect: 'reflect-v2',
+  feedback: FEEDBACK_PROMPT,
+  reveal: 'reveal-v2',
+  practiceGen: 'practiceGen-v3',
+  topicPreference: topicPreferencePrompt,
+  mediaConsider: 'mediaConsider',
+  notice: NOTICE_PROMPT,
+  teach: 'teach-v2',
+  correctionLesson: 'correctionLesson-v2',
+  refresh: 'refresh-v2',
+  wordVariant: 'wordVariant-v2',
+  admit: 'admit',
+};
 
 export function situationFor(trigger: TurnContext['trigger']): SituationName {
   switch (trigger) {

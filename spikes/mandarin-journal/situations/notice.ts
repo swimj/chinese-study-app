@@ -1,6 +1,13 @@
 import { z } from 'zod';
 import type { TurnContext } from '../tutor.ts';
-import { rejectOtherEffects, type Situation } from './core.ts';
+import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
+
+export const NOTICE_PROMPT = 'notice-v3';
+
+/** Older judgments from this model still count as completed work. */
+export function noticeSourcesFor(prefix: string): [string, ...string[]] {
+  return [prefix + NOTICE_PROMPT, prefix + 'notice-v2', prefix + 'notice-v1'];
+}
 
 /** One piece of the learner's own language, as the record holds it. */
 export type NoticeRequest = {
@@ -67,11 +74,13 @@ export type Notice = Omit<ModelNotice, 'confusions'> & {
 
 const han = /\p{Script=Han}/u;
 
-// Reads one stretch of the learner's language for the record. Never shown to the learner.
+// Reads one stretch of the learner's language for the record. A refresh can show the learner a need's gloss.
 export const notice: Situation<typeof schema, Notice> = {
   standalone: true,
   tools: [],
-  instructions: `You read one piece of an adult Mandarin learner's own language and record what it shows. Nothing you write is shown to the learner. The journal uses your notes to decide what is worth practicing next, so a false need costs a wasted exercise and a missed need costs a missed chance. The learner is intermediate to advanced; there is always more to learn, so record what this text actually shows rather than everything that could be taught.
+  instructions: `You read one piece of an adult Mandarin learner's own language and record what it shows. The learner may see the gloss from needs when checking a meaning in practice. Other notes are internal. The journal uses your notes to decide what is worth practicing next, so a false need costs a wasted exercise and a missed need costs a missed chance. The learner is intermediate to advanced; there is always more to learn, so record what this text actually shows rather than everything that could be taught.
+
+${plainEnglish}
 
 The text may be the learner's lines from one stretch of casual conversation (kind reflect, one line per row), a question to the tutor, a note on a reading passage, or an answer to an exercise. respondingTo is what they were responding to; it is evidence about context, not the learner's words. Judge only the learner's text.
 

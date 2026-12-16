@@ -14,7 +14,7 @@ import { openReaderCatalog } from './reader-catalog.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { addJudgment, appendEvent, createRecordTables, events, judgments, nextUnjudged, targets, type RecordedEvent, type Target } from './record.ts';
-import { notice } from './situations/notice.ts';
+import { notice, noticeSourcesFor } from './situations/notice.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
@@ -68,7 +68,7 @@ test('chat is read through its reflection, so a reach the learner was shown link
     assert.match(String(event.context.tutorSaid), /分心/, 'the judgment sees the takeaways the learner read');
     const [judgment] = read(box.path, judgments);
     assert.equal(judgment.eventId, event.id);
-    assert.equal(judgment.source, 'demo:notice-v2');
+    assert.equal(judgment.source, 'demo:notice-v3');
     const target = read(box.path, targets).find((t) => t.form === '分心')!;
     assert.equal(target.origin, 'imported', 'the need attaches to the imported word rather than creating another');
     const top = j.priority()[0];
@@ -473,7 +473,8 @@ test('the newer notice queue skips judgments from an earlier notice version of t
     appendEvent(db, { ...event, id: 'same-model' });
     addJudgment(db, { at: at(22), id: 'old', eventId: 'same-model', source: 'model:x/notice-v1', body: { failed: 'timeout' } });
     addJudgment(db, { at: at(22), id: 'other', eventId: 'other-model', source: 'model:y/notice-v1', body: {} });
-    const sources: [string, string] = ['model:x/notice-v2', 'model:x/notice-v1'];
+    const sources = noticeSourcesFor('model:x/');
+    assert.equal(sources[0], 'model:x/notice-v3');
     assert.equal(nextUnjudged(db, sources, at(21))?.id, 'other-model');
     addJudgment(db, { at: at(22), id: 'judged', eventId: 'other-model', source: 'model:x/notice-v2', body: {} });
     assert.equal(nextUnjudged(db, sources, at(21))?.id, 'new');
@@ -583,7 +584,7 @@ test('a tutor-endorsed recall retains its feedback and earns the correct priorit
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
     kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: true,
-    model: 'demo', prompt: 'feedback-v6',
+    model: 'demo', prompt: 'feedback-v7',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
   assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);

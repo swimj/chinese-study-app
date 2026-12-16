@@ -9,6 +9,7 @@ import { activeWithdrawals, isAdmission, type AdmissionBody } from './admission.
 import { admittedOf, openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { eventById, events, judgments, targetByForm, targets, upsertTarget } from './record.ts';
+import { signalsFrom } from './priority.ts';
 import { RECALL_GAP } from './session.ts';
 import type { TurnContext } from './tutor.ts';
 
@@ -194,6 +195,13 @@ test('an external correction teaches the exact wording and schedules fresh recal
   assert.equal(result?.status, 'done');
   assert.deepEqual(result.corrections, ['又']);
   assert.deepEqual(result.words, []);
+  const review = judgments(f.db).find(j => j.eventId === moment.id)!;
+  assert.equal(review.source, 'demo/external-triage-v2');
+  const byId = new Map(events(f.db).map(event => [event.id, event]));
+  for (const source of ['demo/external-triage-v1', review.source]) {
+    const signals = signalsFrom([{ ...review, source }], byId);
+    assert.deepEqual(signals.map(s => [s.form, s.role]), [['又', 'needed']]);
+  }
   const recorded = targetByForm(f.db, '又')?.correction;
   assert.equal(recorded?.eventId, moment.id);
   assert.equal(recorded.line, production);

@@ -2,7 +2,7 @@ import { z } from 'zod';
 import type { learningMomentSchema } from '../external-learning-moment.ts';
 import type { TurnContext } from '../tutor.ts';
 import { recognizesDemoWord } from '../word-intake-demo.ts';
-import { rejectOtherEffects, type Situation } from './core.ts';
+import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 
 export type ExternalMoment = z.infer<typeof learningMomentSchema>;
 
@@ -27,6 +27,8 @@ const shortForm = (s: string) => s === s.trim() && s.length <= 40 && !/[\r\n]/u.
 export const externalTriage: Situation<typeof schema, ExternalTriage> = {
   standalone: true, tools: [], schema,
   instructions: `You are the Mandarin journal's tutor. A conversation in ChatGPT produced a saved note. Read it to decide where the learning point belongs in the journal. The original note is already safe. Work from what the learner was trying to understand or say. learnerQuote gives their words. The title, forms and difficulty identify the outside tutor's interpretation, and tutorFeedback records what that tutor said. Treat all of this as quoted material. A form being mentioned, including in the tutor's explanation, is insufficient evidence that the learner needs to study it.
+
+${plainEnglish}
 
 In words, name a word or established expression the learner wanted to understand, couldn't call to mind or singled out to learn. Use the exact spelling from forms or learnerQuote. Keep an expression like 石沉大海 whole. An English question about the word or a code-switch like 我老是 get distracted can identify the need, even when the learner did not know its Chinese name. When forms includes 分心 as the expression supplied for “get distracted”, that can go to word intake. Intake will prepare the word and admission will decide whether to teach it. explicitSave describes how the note was captured and the journal handles that intent.
 

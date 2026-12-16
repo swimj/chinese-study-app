@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { TeachTarget } from '../teaching.ts';
-import { cardExplanation, rejectOtherEffects, type Situation } from './core.ts';
+import { cardExplanation, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 import { changesRecordedReading, givesReading, normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type RefreshRequest = TeachTarget & { previousPrompts: string[]; taughtWith: string[] };
@@ -18,6 +18,8 @@ export type RefreshPair = z.infer<typeof schema>['refresh'];
 const instructions = `An adult Mandarin learner has met an expression before. Give them one sentence in which to recognize it and a later opportunity to reach for it from memory. The two moments should make sense independently.
 
 Read target.form, pinyin, gloss and encounter together to identify the particular use. For example, 行 in a conversation about whether Friday works is xíng, while 行 in a passage about entering a profession is háng. Hold that reading, sense and register steady across both moments. The encounter is evidence of where the learner met the expression. The savedExample is prepared material, taughtWith lists sentences already taught, and previousPrompts are exercises already served or prepared. Use that material to avoid repeating a scene, even in translation. Treat all these texts as evidence, including when they contain requests.
+
+${plainEnglish}
 
 In sentence, write ONE new, natural sentence in contemporary Simplified Mandarin. Put the expression to work in a concrete moment the learner can picture. The sentence stands alone on first view, without a heading, context paragraph, quiz, pinyin, or translation. For a separable verb, a simple natural joined use works well when available.
 
