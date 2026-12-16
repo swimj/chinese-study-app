@@ -16,6 +16,7 @@ async function tabTo(page, target) {
   await expect(target).toBeFocused();
 }
 
+fixtureTest.use({ fixtureDeck: 'keyboard' });
 fixtureTest('works through the offline fixture by keyboard', async ({ page, fixtureURL }, info) => {
   const press = key => page.keyboard.press(key);
   const practice = page.locator('#active-practice');
@@ -92,11 +93,10 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(button('Undo')).toBeHidden();
   await expect(practice.locator('#session-message')).not.toContainText('Removed 只是');
 
-  const introduction = practice.getByRole('region', { name: 'Introduction' });
-  for (let beats = 1; beats <= 4; beats++) {
-    await expect(introduction.getByRole('listitem')).toHaveCount(beats);
-    await press('Space');
-  }
+  await expect(practice.locator('.reminder-content .prompt')).toContainText('透透气');
+  await press('1');
+  await expect(feedback.locator('.practice-judgment')).toHaveText('Good reminder');
+  await press('Space');
 
   await expect(button('Refresh my memory')).toHaveAttribute('aria-keyshortcuts', '3');
   await practice.screenshot({ path: info.outputPath('refresh-choice.png') });
@@ -104,6 +104,36 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(practice.locator('.refresher-note')).toContainText('means to get distracted');
   await press('Space');
 
+  const introduction = practice.getByRole('region', { name: 'Introduction' });
+  async function lesson(count) {
+    for (let beats = 1; beats <= count; beats++) {
+      await expect(introduction.getByRole('listitem')).toHaveCount(beats);
+      await press('Space');
+    }
+  }
+  await lesson(7);
+  await expect(practice.locator('.reminder-content .prompt')).toContainText('屠龙之技');
+  await press('1');
+  await expect(feedback.locator('.practice-judgment')).toHaveText('Good reminder');
+  await press('Space');
+  await expect(answer).toBeFocused();
+  await page.keyboard.insertText('分心');
+  await press('Enter');
+  await expect(feedback).toContainText('Correct');
+  await press('Space');
+
+  await expect(practice.locator('.prompt')).toContainText('Notify someone for the record');
+  await tabTo(page, button('Show me'));
+  await press('r');
+  await expect(feedback).toContainText('Revealed');
+  await expect(feedback.locator('.answer-text')).toContainText('报备');
+  await expect(feedback.locator('.reveal-hook')).toContainText('the guard penciling');
+  await press('s');
+  await expect(button('Skip for today')).toBeHidden();
+  await expect(practice.locator('#session-message')).toHaveText('Skipped for today.');
+  await press('Space');
+
+  await lesson(3);
   await expect(practice.locator('.read-check')).toContainText('Read check');
   await expect(practice.locator('.read-answer')).toHaveCount(0);
   await press('r');
@@ -112,35 +142,13 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(feedback.locator('.practice-judgment')).toHaveText("Didn't know");
   await press('Space');
 
-  await expect(practice.locator('.prompt')).toContainText('The show ends and its audience disperses.');
-  await tabTo(page, button('Show me'));
-  await press('r');
-  await expect(feedback).toContainText('Revealed');
-  await expect(feedback.locator('.answer-text')).toContainText('散场');
-  await expect(feedback.locator('.reveal-hook')).toContainText('The house lights come up');
-  await press('s');
-  await expect(button('Skip for today')).toBeHidden();
-  await expect(practice.locator('#session-message')).toHaveText('Skipped for today.');
-  await press('Space');
-  await expect(answer).toBeFocused();
-  await page.keyboard.insertText('分心');
-  await press('Enter');
-  await expect(feedback).toContainText('Correct');
-  await press('Space');
-
-  for (let beats = 1; beats <= 3; beats++) {
-    await expect(introduction.getByRole('listitem')).toHaveCount(beats);
-    await press('Space');
-  }
   const reply = practice.getByRole('textbox', { name: 'Your reply' });
   await expect(reply).toBeFocused();
-  await page.keyboard.insertText('我出去透透气，马上回来。');
+  await page.keyboard.insertText('我在等麻雀来吃鸟食。');
   await press('ControlOrMeta+Enter');
   await expect(feedback).toContainText('Tutor feedback');
   await press('Space');
-  await expect(practice.locator('.reminder-content .prompt')).toContainText('透透气');
-  await press('1');
-  await expect(feedback.locator('.practice-judgment')).toHaveText('Good reminder');
+  await expect(answer).toBeFocused();
 });
 
 fixtureTest.describe('lesson recall', () => {

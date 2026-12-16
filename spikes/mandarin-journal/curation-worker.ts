@@ -207,12 +207,18 @@ export function curationWorker(options: Options) {
       const next = write(() => {
         const rows = pool(db);
         const check = options.checks();
-        const ready = rows.filter(row => row.status === 'ready' && row.card && !check(row.plan, row.card, true));
-        const next = rows.find(row => !row.card);
-        if (next && ready.length < READY) return next;
+        // Count distinct usable openings in *this order*. Carried cards
+        // below the first unprepared pick cannot displace a new top pick.
+        const ready = new Set<string>();
+        for (const row of rows) {
+          if (row.status === 'reserve') continue;
+          if (!row.card) return row;
+          if (!check(row.plan, row.card, true)) ready.add(row.card.prompt);
+          if (ready.size >= READY) break;
+        }
         // Never strand the learner if all generation calls failed. Once the
         // replacement is usable the previous decisions are historical only.
-        if (ready.length || !rows.some(row => row.status === 'reserve') ||
+        if (ready.size || !rows.some(row => row.status === 'reserve') ||
             !db.prepare(`SELECT 1 FROM curation_decisions WHERE pass=(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1)
               AND disposition='selected'`).get())
           for (const row of rows) if (row.status === 'reserve') change(db, row.plan.id, 'superseded', 'Later comparison');

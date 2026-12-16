@@ -47,13 +47,27 @@ if (process.argv[2] === 'daily-target') {
 } else if (process.argv[2] === 'open-writing') {
   const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
   try {
+    await journal.act({ id: 'practice-material', type: 'chat', source: '', message: '我最近在阳台上放了一些鸟食。' });
     await journal.act({ type: 'tutor', id: 'queue-writing', message: 'Queue practice for this passage.',
       surface: 'read', referenceId: 'riverside-kiosk/opening', source: '' });
+    await journal.curate();
     await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
   } finally {
     journal.close();
   }
 } else await buildFixture(process.env.JOURNAL_DB);
+if (process.argv[2] === 'keyboard') {
+  // This journey opens the tutor halfway through practice. Model a learner
+  // who already read these replies, so viewport height cannot change which
+  // previously taught points are eligible for the reminder shortcuts.
+  const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
+  try {
+    journal.confirmDisplay(journal.get().tutor.filter(m => m.role === 'assistant').map(m => ({ kind: 'tutor', id: m.id })));
+    await journal.curate();
+  } finally {
+    journal.close();
+  }
+}
 if (process.argv[2] === 'legacy-reading') {
   // Keep the week's bookmark as it was stored before journals tracked sittings.
   const db = new DatabaseSync(process.env.JOURNAL_DB);
