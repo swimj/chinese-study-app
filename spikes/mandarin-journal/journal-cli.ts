@@ -5,6 +5,7 @@ import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 import { answerEvidenceReport } from './answer-evidence-report.ts';
 import { dictionaryReport } from './reader-catalog-report.ts';
+import { glossReport } from './reader-gloss-report.ts';
 import { readerDecisionReport } from './reader-decision-report.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
@@ -17,11 +18,15 @@ const [command, ...args] = process.argv.slice(2);
 const force = args.includes('--force');
 
 async function main() {
-  if (command === 'lookups' || command === 'dictionary' || command === 'answer-evidence' || command === 'decision-outcomes') {
+  if (['glosses', 'lookups', 'dictionary', 'answer-evidence', 'decision-outcomes'].includes(command)) {
     const profile = process.env.JOURNAL_PROFILE || 'fixture';
     const paths: Record<string,string> = { fixture: fixturePath(checkout), copy: copyPath(checkout), live: livePath() };
     const db = process.env.JOURNAL_DB || paths[profile];
     if (!db) throw new Error('Unknown JOURNAL_PROFILE.');
+    if (command === 'glosses') {
+      console.log(await glossReport(db, args));
+      return;
+    }
     if (command === 'decision-outcomes') {
       if (db === livePath() || (existsSync(db) && existsSync(livePath()) && realpathSync(db) === realpathSync(livePath()))) {
         throw new Error('Use a copy of the live journal with its lookup and catalog sidecars.');
@@ -72,7 +77,7 @@ Live copy        ${copyPath(checkout)}${existsSync(copyPath(checkout)) ? '' : ' 
     console.log('Rebuilt ' + fixturePath(checkout));
     return;
   }
-  throw new Error('Usage: journal-cli.ts where | lookups | decision-outcomes [--samples N] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
+  throw new Error('Usage: journal-cli.ts where | lookups | glosses [--api] [--limit N] [--out FILE] | decision-outcomes [--samples N] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
 }
 main().catch((err) => {
   console.error(err.message);

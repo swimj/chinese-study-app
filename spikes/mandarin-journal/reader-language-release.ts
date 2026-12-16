@@ -41,6 +41,7 @@ export type LanguageRelease = {
     dictionary: Dictionary; lexDigest: string; wordCount: number; senseCount: number;
     sensesFor(form: string): readonly ReaderSense[];
     senseById(id: string): ReaderSense | undefined;
+    readingsForSenses(ids: readonly string[]): Map<string, { forms: string[]; pinyin: string }>;
     search(query: string, limit: number): WordEntry[];
     resolveHistorical(id: string): HistoricalSense | undefined;
   };
@@ -221,6 +222,20 @@ function generatedBase(lex: DatabaseSync, catalog: DatabaseSync, manifest: Manif
     lexDigest: manifest.binaries['lex.sqlite'].sha256, sensesFor,
     senseById(id: string) { const row = byId.get(id); return row ? readerSense(row) : undefined; },
     wordCount: manifest.counts.words, senseCount: manifest.counts.senses, resolveHistorical: history,
+    readingsForSenses(ids: readonly string[]) {
+      // A reading's spellings can differ by sense. Fetch only the requested mappings in one query.
+      const readings = new Map<string, { forms: string[]; pinyin: string }>();
+      if (ids.length) {
+        const rows = catalog.prepare(`SELECT f.senseId, f.form, w.pinyin ${menuTables}
+          WHERE f.senseId IN (SELECT value FROM json_each(?)) ORDER BY f.form`).iterate(JSON.stringify(ids));
+        for (const row of rows) {
+          const id = String(row.senseId);
+          if (!readings.has(id)) readings.set(id, { forms: [], pinyin: String(row.pinyin) });
+          readings.get(id)!.forms.push(String(row.form));
+        }
+      }
+      return readings;
+    },
     search(query: string, limit: number): WordEntry[] {
       if (!Number.isSafeInteger(limit) || limit < 0) throw new RangeError('Invalid catalog search limit');
       if (!limit) return [];

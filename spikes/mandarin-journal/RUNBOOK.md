@@ -540,6 +540,34 @@ The headline counts below-threshold decisions for which Sol answered and growth 
 
 Growth can also link a different sense, add a sense, or keep the answer with the passage. An accepted card normally has no stronger-model comparison answer. If the learner checked again, the report pairs the latest unflagged successful answer with the original menu, counting the fast decision once. An eligible Sol answer awaiting a receipt in the copied catalog appears as pending. Seed and pre-release lookups, dictionary cards, flagged answers and missing evidence are outside the comparable count. Each category shows up to three private lookup samples. Use `--samples 0` for counts you can share.
 
+### Review the English in encountered glosses
+
+From the journal directory, use the fixture or a private copy with matching
+`*.lookups/` and `*.catalog.json` sidecars. A SQLite-only copy lacks this
+history. Set `JOURNAL_DB` for a custom snapshot. The live journal is refused.
+
+```sh
+npm run journal:glosses
+JOURNAL_PROFILE=copy npm run journal:glosses -- --limit 10
+JOURNAL_PROFILE=copy npm run journal:glosses -- --api --limit 10
+```
+
+By default the command gathers pending senses without calling a model. Ask
+Codex to review the private `<journal>.glosses.json` file using its instructions.
+Edit only each pending `verdict`. Use `"ok"` for natural English,
+`{"reason":"Literal translation","rewrite":"be broke"}` for a flag, or
+`null` to defer. Rerun to validate edits and print all current flags.
+`--out FILE` selects a different report and cache. Reuse that path for the
+same journal and run one reviewer at a time.
+
+`--api` sends only unreviewed IDs, spellings, readings and glosses to the
+reader’s strong model using `OPENAI_API_KEY`. Each batch saves its verdicts.
+`--limit N` caps new work in either mode. **Met** counts distinct selected,
+offered and growth-linked IDs with a gloss in the active release or learned
+catalog. Unresolved IDs count separately. **Checked** and **flagged** include
+cached verdicts for the same ID and exact gloss. A fresh fixture’s authored
+lookups have no sense IDs. No command here applies rewrites.
+
 ### Select, install or roll back a language release
 
 Set `JOURNAL_LANGUAGE_RELEASE` in the journal directory’s ignored `.env` and restart the server. The startup line, **Reader dictionary**, and **Model activity** identify the active release.
