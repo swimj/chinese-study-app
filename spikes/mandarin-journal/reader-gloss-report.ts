@@ -1,6 +1,4 @@
-import { randomUUID } from 'node:crypto';
-import { existsSync, lstatSync, readFileSync, realpathSync, renameSync, rmSync, statSync, writeFileSync } from 'node:fs';
-import { basename, dirname, join, resolve } from 'node:path';
+import { existsSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
 import { lookupEvidence } from './reader-catalog-report.ts';
@@ -9,7 +7,7 @@ import { openLanguageRelease } from './reader-language-release.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { runReaderModel } from './reader-model.ts';
 import { plainEnglish } from './situations/core.ts';
-import { livePath } from './storage.ts';
+import { reportPath, saveReport } from './private-report.ts';
 
 export function metGlosses(db: string, catalog: ReaderCatalogStore) {
   const ids = new Map<string, ReturnType<typeof decisionRelease>>();
@@ -82,16 +80,6 @@ const apiJudge: Judge = async batch => {
   return answer;
 };
 
-function saveReport(path: string, report: Report) {
-  const temp = path + '.' + randomUUID() + '.tmp';
-  try {
-    writeFileSync(temp, JSON.stringify(report, null, 2) + '\n', { mode: 0o600, flag: 'wx', flush: true });
-    renameSync(temp, path);
-  } finally {
-    rmSync(temp, { force: true });
-  }
-}
-
 export async function reviewGlosses({ senses, unresolved }: ReturnType<typeof metGlosses>, path: string,
   limit: number, judge?: Judge) {
   const cache = readCache(path);
@@ -134,24 +122,6 @@ export async function reviewGlosses({ senses, unresolved }: ReturnType<typeof me
   return report;
 }
 
-function reportPath(db: string, out?: string) {
-  const journal = statSync(db, { throwIfNoEntry: false });
-  if (!journal?.isFile()) throw new Error('Journal does not exist at ' + db);
-  const live = statSync(livePath(), { throwIfNoEntry: false });
-  if (live && live.dev === journal.dev && live.ino === journal.ino) {
-    throw new Error('Use a copy of the live journal with its lookup and catalog sidecars.');
-  }
-
-  const path = resolve(out ?? db + '.glosses.json');
-  const target = join(realpathSync(dirname(path)), basename(path));
-  const existing = lstatSync(target, { throwIfNoEntry: false });
-  if ((existing && (!existing.isFile() || existing.nlink !== 1)) ||
-      target === realpathSync(db) || /\.sqlite$|\.catalog\.json(\.bak)?$|\.lookups\/|\/language-assets\//iu.test(target)) {
-    throw new Error('Choose a separate report file outside the journal, its sidecars and the release.');
-  }
-  return path;
-}
-
 export async function glossReport(db: string, args: string[]) {
   const { values } = parseArgs({ args, options: {
     api: { type: 'boolean' }, limit: { type: 'string' }, out: { type: 'string' },
@@ -160,7 +130,7 @@ export async function glossReport(db: string, args: string[]) {
   if (values.limit !== undefined && (!Number.isSafeInteger(limit) || limit < 0 || !/^\d+$/u.test(values.limit))) {
     throw new Error('--limit needs a nonnegative integer.');
   }
-  const path = reportPath(db, values.out);
+  const path = reportPath(db, 'glosses', values.out);
   const release = openLanguageRelease();
   let met;
   try {
