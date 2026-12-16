@@ -3963,7 +3963,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       // let a reserved recall take the next position once the gap is filled.
       for (let card = nextQueued(s, inputs); card; card = nextQueued(s, inputs)) moveQueued(s, card, now);
     }
-    if (currentCard(p)?.id !== shown) presentPracticeCard(s, shown, inputs);
+    if (currentCard(p)?.id !== shown && currentCard(p)?.retryOf) presentPracticeCard(s, shown, inputs);
     const current = currentCard(p);
     if (!current) {
       if (wrappingUp(p) && !legacySlot(s, inputs)) {
