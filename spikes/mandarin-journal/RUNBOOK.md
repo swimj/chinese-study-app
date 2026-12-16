@@ -401,6 +401,53 @@ recorded practice and judgments.
 cannot bring those words back. Explicitly saving the spelling again lets
 the journal consider it for practice.
 
+## Preview tutor-led practice curation
+
+Use this report to compare [the tutor's proposed choices](design/practice-curation.md)
+with the current priority list. From `spikes/mandarin-journal/`, run `npm ci`
+once. Use `npm run journal:where` to check the paths. If the fixture is
+missing, build it with `npm run journal:fixture`. That separate command
+replaces an existing fixture.
+
+```sh
+npm run journal:curate -- --dry-run
+JOURNAL_PROFILE=copy npm run journal:curate -- --dry-run --api --out .local/pass.json
+```
+
+The first command uses the offline stub even with a key installed. It exercises
+grouping and reporting on scripted fixture examples. The second makes **one
+paid request** for the whole nonempty pool to the journal tutor
+(`JOURNAL_MODEL`, default `gpt-6.2-sol`). It reads `OPENAI_API_KEY` from the
+same environment files as `start:copy`. The request includes private text
+from encounters, tutor replies, corrections and lookup sentences. Run it only
+on a copy suitable for sending to the tutor. The request can take several
+minutes. No language release or journal server is required.
+
+Use a closed, standalone SQLite snapshot. The [copy procedure](#agents-and-branches)
+produces one. For a different snapshot set `JOURNAL_DB` to its path. Include
+its matching `<snapshot>.lookups/` directory for lookup evidence. The ordinary
+SQLite copy omits it. The report warns when it is missing and cannot verify
+admissions that depend on it. Follow the [sidecar backup procedure](#select-install-or-roll-back-a-language-release)
+for a matched set. Use independent files. The command refuses the live database,
+linked inputs and snapshots with a nonempty WAL or rollback journal.
+
+The summary gives group counts, selected IDs in order, objectives and
+introductions. Add `--details` to print the selected teaching points and reasons in a
+private terminal. The full record goes to `<snapshot>.curation.json` unless
+you specify `--out FILE`. Use an existing private directory outside the
+journal's sidecars. A successful run atomically replaces an earlier curation
+report at that path with a mode `0600` file. Choose separate paths to compare
+passes. An invalid or incomplete result leaves the previous file intact.
+There is no apply mode, journal write or Model activity entry.
+
+To audit one choice, find its ID in `input.candidates`, then its membership
+in `groups`. Follow the candidate's `events`, any `lookupCardEvents` and the
+group's `taughtAt` to `input.evidence[].seq`. The latter is a proposed
+teaching citation. Check that the cited reply actually taught the
+point. `baseline` holds the old priority order. `input.excluded` can explain
+an absent form. Keep the report, detailed output and snapshot private and
+out of Git. Share aggregate counts and paraphrases only.
+
 ## Rejudge saved words
 
 From the journal directory, preview how the current tutor judges deliberate
