@@ -1,3 +1,4 @@
+import { trackDisplay } from './display.js';
 // Home as a scrapbook: the learner's material, clustered by what it is about.
 // Everything here is derived from journal state; nothing is invented or stored.
 
@@ -603,7 +604,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
       el.append(node('q', scrap.quote, 'yours zh-line'));
     } else if (scrap.kind === 'takeaway') {
       el.append(node('q', scrap.quote, 'yours zh-line'));
-      el.append(tutorLine(scrap.text));
+      el.append(trackDisplay(tutorLine(scrap.text), { kind: 'annotation', id: scrap.id, index: 0 }));
     } else if (scrap.kind === 'note') {
       el.append(node('mark', scrap.quote, 'zh-line'));
       if (scrap.text) el.append(scrap.voice === 'tutor' ? tutorLine(scrap.text) : node('p', scrap.text, 'yours-note'));
@@ -628,7 +629,11 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
         createPhotoFocus(open).set(scrap.focus);
         el.append(open);
       }
-      if (scrap.meaning) el.append(node('p', scrap.meaning, 'gloss' + (scrap.triage ? ' external-quote' : '')));
+      if (scrap.meaning) {
+        const meaning = node('p', scrap.meaning, 'gloss' + (scrap.triage ? ' external-quote' : ''));
+        if (scrap.triage) trackDisplay(meaning, { kind: 'external', id: scrap.id });
+        el.append(meaning);
+      }
       if (list && scrap.example) {
         const ex = node('p', scrap.example, 'example');
         ex.lang = 'zh';
@@ -645,7 +650,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
       if (scrap.also.length) el.append(node('small', 'also in ' + scrap.also.map((a) => a.title).join(', '), 'also'));
     } else if (scrap.kind === 'observation') {
       if (scrap.quote) el.append(node('mark', scrap.quote, 'zh-line'));
-      el.append(tutorLine(scrap.text));
+      el.append(trackDisplay(tutorLine(scrap.text), { kind: 'tutor', id: scrap.id }));
     }
     for (const el2 of el.querySelectorAll('.zh-line')) el2.lang = 'zh';
     return el;
@@ -693,7 +698,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
         head.append(bar);
       }
     }
-    if (c.overview) head.append(tutorLine(c.overview));
+    if (c.overview) head.append(trackDisplay(tutorLine(c.overview), { kind: 'reflection', id: c.reflectionId }));
     const count = node('span', c.scraps.length + (c.scraps.length === 1 ? ' piece' : ' pieces'), 'far-count');
     count.setAttribute('aria-hidden', 'true');
     head.append(count);
