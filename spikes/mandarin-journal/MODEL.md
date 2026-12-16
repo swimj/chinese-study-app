@@ -179,9 +179,12 @@ retrying the same capture preserves the destinations already recorded.
      notice identifies a flawed use in the learner’s own writing and creates a
      target for it, its first practice card quotes their wording, acknowledges
      the point they were making and shows the change in context. One slip can
-     introduce both a construction and the word the learner used. After two
-     other cards, Daily mix asks them to use the construction or expression
-     from memory in a fresh situation. The gap carries across sessions.
+     introduce both a construction and the word the learner used. When a
+     comparison helps, a separate step explains which pattern fits their point
+     and shows how the other wording works for a different intention. After two
+     other cards, Daily mix asks them to recall the corrected pattern in a fresh
+     situation that avoids the comparison’s setting and register. The gap
+     carries across sessions.
    - **A possible typing slip gets one pause.** Before grading a typed recall,
      the journal can ask the learner to check what they entered. The answer
      stays hidden. Only the submission the learner keeps supplies evidence for

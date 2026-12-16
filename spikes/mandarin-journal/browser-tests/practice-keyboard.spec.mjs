@@ -146,7 +146,7 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
 fixtureTest.describe('lesson recall', () => {
   fixtureTest.use({ fixtureDeck: 'correction-lesson' });
 
-  fixtureTest('wraps immediately after a lesson and resumes its recall on reload', async ({ page, fixtureURL }) => {
+  fixtureTest('steps through the comparison, wraps up and resumes the recall on reload', async ({ page, fixtureURL, isMobile }, info) => {
     await page.goto(fixtureURL);
     await page.locator('#wall-practice').click();
     const practice = page.locator('#active-practice');
@@ -155,6 +155,19 @@ fixtureTest.describe('lesson recall', () => {
     const advance = introduction.getByRole('button', { name: 'Continue' });
     await advance.click();
     await expect(introduction).toContainText('我觉得不能把下乡这件事看得太绝对');
+    await expect(introduction).not.toContainText('你怎么看待');
+    await advance.press('Space');
+    const comparison = introduction.getByRole('listitem').nth(2);
+    await expect(comparison.locator('p').first()).toHaveText(/Keep 把…看得太绝对.*Use 看待/);
+    await expect(comparison).toContainText('你怎么看待下乡这件事？');
+    await expect(comparison).toContainText('How do you see');
+    await page.screenshot({ path: info.outputPath('correction-contrast.png'), fullPage: true });
+    if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
+    await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
+    expect(await introduction.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await introduction.screenshot({ path: info.outputPath('correction-enlarged.png') });
+    await page.reload();
+    await expect(comparison).toBeVisible();
     await advance.click();
     await expect(introduction).toBeHidden();
     await practice.getByRole('button', { name: 'Wrap up' }).click();
