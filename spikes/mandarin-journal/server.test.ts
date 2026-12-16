@@ -8,6 +8,7 @@ import test from 'node:test';
 import { createActivity } from './activity.ts';
 import { actionSchema, openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
+import { upsertTarget } from './record.ts';
 import { situations } from './situations/index.ts';
 import { seedCatalogue } from './test/queued.ts';
 import type { TurnContext } from './tutor.ts';
@@ -898,12 +899,13 @@ test('a generated exercise matching a card from the replaced session is served, 
     seedCatalogue(db);
     const starter = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(starter.practice.card?.id, catalogueCard.id);
-    await j.act({ id: randomUUID(), type: 'chat', source: '', message: '数据坏了，要修复。' });
+    upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
     await j.curate();
     const next = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(next.notice, '');
-    assert.equal(next.practice.card?.prompt, catalogueCard.prompt);
+    assert.equal(next.practice.card?.kind, 'recall');
+    assert.equal(next.practice.card.prompt, catalogueCard.prompt);
     assert.notEqual(next.practice.card?.id, catalogueCard.id);
   } finally {
     j.close();

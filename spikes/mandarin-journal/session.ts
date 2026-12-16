@@ -22,7 +22,7 @@ export type CardKind = 'choice' | 'open' | 'recall';
  * of one expression.
  */
 export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
-  if (purpose === 'material') return ['recall', 'open'];
+  if (purpose === 'material') return ['open'];
   return contrast && purpose !== 'teach' && purpose !== 'settle' ? ['recall', 'choice'] : ['recall'];
 }
 

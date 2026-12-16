@@ -405,7 +405,6 @@ for (const fails of [false, true]) {
     let finish!: () => void;
     const started = new Promise<void>(resolve => { signalStarted = resolve; });
     const gate = new Promise<void>(resolve => { finish = resolve; });
-    let material = 0;
     let paired = 0;
     const { journal, db, rejudge, settle, earlierGrant } = fixture(t, async ctx => {
       if (ctx.trigger === 'teach') {
@@ -420,17 +419,16 @@ for (const fails of [false, true]) {
             explanation: '散场 means that the audience is leaving.' },
         } };
       }
-      if (ctx.trigger === 'ask' || ctx.trigger === 'practice') {
-        const cue = ctx.trigger === 'ask' ? 'A disk.' : 'A disk (practice ' + ++material + ').';
+      if (ctx.trigger === 'ask') {
         return { reply: 'Queued.', action: { kind: 'practice', title: 'Storage', detail: 'Storage vocabulary.',
-          exercise: { kind: 'recall', prompt: cue, choices: [], accepted: [], answer: '磁盘', explanation: 'A disk.' },
+          exercise: { kind: 'recall', prompt: 'A disk.', choices: [], accepted: [], answer: '磁盘', explanation: 'A disk.' },
         } };
       }
     });
     await settle();
     earlierGrant('散场');
     await journal.act({ id: randomUUID(), type: 'tutor', message: 'Queue a recall', surface: 'home', source: '' });
-    await journal.act({ id: randomUUID(), type: 'chat', message: '我要备份。', source: '' });
+    await journal.act({ id: randomUUID(), type: 'chat', message: '数据损坏了，我要修复。', source: '' });
     await settle();
     const preparing = journal.curate();
     try {
@@ -447,8 +445,10 @@ for (const fails of [false, true]) {
     const lesson = db.prepare("SELECT status, card FROM curation_preparations WHERE plan ->> '$.forms[0]'='散场'").get()!;
     assert.equal(lesson.status, 'invalidated');
     assert.equal(lesson.card, null);
-    const ready = db.prepare("SELECT card ->> '$.answer' AS answer FROM curation_preparations WHERE status='ready'").all();
-    assert.deepEqual(ready.map(r => r.answer), ['磁盘', '磁盘']);
+    const ready = db.prepare(`SELECT card ->> '$.kind' AS kind, card ->> '$.everydayQuestion' AS everyday
+      FROM curation_preparations WHERE status='ready' ORDER BY everyday`).all();
+    assert.deepEqual(ready.map(r => [r.kind, !!r.everyday]), [['open', false], ['open', true]],
+      'the writing task and everyday question remain available');
     const row = db.prepare("SELECT practice FROM practice_state WHERE id=1").get()!;
     const { cards, session }: { cards: { answer: string }[]; session: { attempts: number; errors?: unknown[]; skipped: string[] } } =
       JSON.parse(String(row.practice));
