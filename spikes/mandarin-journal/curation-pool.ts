@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { isAdmission, type AdmissionBody } from './admission.ts';
+import { describeAnnotation, JournalConflict } from './annotations.ts';
 import { addPrior } from './curation-history.ts';
 import { learningDay } from './day.ts';
 import { admittedOf, practicePriorities, zoneOf } from './journal.ts';
@@ -291,6 +292,26 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     }
   }
 
+  // A reader's note can ask for an open writing exercise on an entire
+  // passage, even when there is no lexical target to admit. Keep the note,
+  // surrounding turns and quoted text together under the original thread.
+  const discussions = new Map<string, Candidate>();
+  for (const thread of threads.values()) {
+    const { id, anchor, messages } = thread;
+    if (!messages.some(m => m.role === 'user') || !anchor.ownerId || excluded.has(anchor.quote)) continue;
+    let source: string;
+    try {
+      source = describeAnnotation(context, thread);
+    } catch (error) {
+      // A removed passage can outlive its source in a historical journal.
+      if (error instanceof JournalConflict) continue;
+      throw error;
+    }
+    const item = create('discussion:' + id, 'Discussion of ' + excerpt(anchor.quote, 90));
+    item.material = { source, reading: anchor.surface === 'read' };
+    link(item, 'material');
+    discussions.set(id, item);
+  }
   const replies = new Map<string, string>();
   for (const e of ledger) {
     if (flagged.has(e.id)) continue;
@@ -300,6 +321,9 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
       const reply = i >= 0 && thread.messages[i + 1];
       if (reply && reply.role === 'assistant') replies.set(e.id, reply.text);
     }
+    const discussion = thread && discussions.get(thread.id);
+    if (discussion && (e.kind === 'annotation' || e.kind === 'capture'))
+      link(discussion, replies.has(e.id) ? 'ask' : undefined, e);
     const admission = admissions.get(e.id);
     const associated = new Set((admission?.decisions ?? []).map(d => d.form));
     const explicit = admission?.request?.explicit ?? admission?.explicit ?? (e.context.intent === 'save');
@@ -321,7 +345,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     const route = triage.get(e.id);
     if (route) for (const form of route.words) associated.add(form);
     const ask = e.kind === 'ask' || replies.has(e.id) || e.context.intent === 'ask';
-    let represented = false;
+    let represented = !!discussion && e.kind === 'annotation';
     for (const form of associated) {
       const item = byForm.get(form);
       if (!item) continue;
