@@ -10,6 +10,7 @@ import { collectCuration, curationPool, type CurationInput } from './curation-po
 import { curationReport, decisions } from './curation-report.ts';
 import { buildFixture } from './fixture.ts';
 import { readerLedger } from './reader-ledger.ts';
+import { initializeTeaching } from './teaching-events.ts';
 import { addJudgment, appendEvent, createRecordTables, upsertTarget } from './record.ts';
 import { setDecisionKey } from './test/decision-client.ts';
 import { TUTOR_MODEL } from './tutor.ts';
@@ -343,4 +344,45 @@ test('a full ordered pool competes with one grouped decision per receptive quest
   assert.equal(groups[35].rank, 36);
   assert.deepEqual(groups.slice(36).map(g => [g.decision, g.members.length]), [['deferred', 3], ['declined', 2]]);
   assert.throws(() => decisions(input, { assessments, order: [...order, 'C1'] }), /valid assessment/);
+});
+
+test('the exact saved occurrence, open reading sources and teaching receipts survive a closed-copy preview', t => {
+  const { path } = sandbox(t);
+  seed(path, (db, at) => {
+    const reading = { positions: { paper: 'last' }, imports: [{ id: 'paper', title: 'Design notes',
+      paragraphs: [{ id: 'first', text: '开始画图。' }, { id: 'last', text: '他们刚到。这个设计还没定型。' }] }] };
+    const annotationThreads = [{ id: 'selection', capturedAt: at, messages: [], anchor: {
+      surface: 'read', ownerId: 'paper', quote: '定型', startId: 'last', startOffset: 11, endId: 'last', endOffset: 13,
+    } }];
+    db.prepare("UPDATE journal SET body = json_set(body, '$.annotationThreads', json(?), '$.reading', json(?))")
+      .run(JSON.stringify(annotationThreads), JSON.stringify(reading));
+    appendEvent(db, { id: 'lesson', ref: 'card', kind: 'lesson', at, text: '', targets: ['定型'], surface: 'practice',
+      context: { sentences: ['这个方案还没有定型。'] } });
+    initializeTeaching(db);
+  });
+  const { candidates } = curationPool(path, new Date()).input;
+  const selected = candidates.find(c => c.forms.includes('定型'));
+  assert.equal(selected?.teaching?.[0].excerpt, '这个方案还没有定型。');
+  assert.deepEqual(selected?.readingSaves?.[0].source,
+    { documentId: 'paper', title: 'Design notes', sentence: '这个设计还没定型。' });
+  assert.deepEqual(candidates.filter(c => c.material?.reading).map(c => c.material?.source),
+    ['Design notes · 开始画图。', 'Design notes · 他们刚到。这个设计还没定型。']);
+  assert.equal(candidates.filter(c => c.material?.source === '').length, 1);
+});
+
+test('a lookup flag invalidates the evidence cache between snapshots on the same journal handle', t => {
+  const { path } = sandbox(t);
+  seed(path, () => {});
+  const db = new DatabaseSync(path);
+  try {
+    const read = () => collectCuration(db, path, new Date()).input.candidates;
+    const lookup = readerLedger(path);
+    const id = lookup.record({ documentId: 'doc', blockId: 'p', endBlockId: 'p', sourceEnd: 1,
+      input: { kind: 'tap', text: '行', start: 0, end: 1 }, startedAt: new Date().toISOString(),
+      result: { route: 'context', start: 0, end: 1, answer: { span: '行', pinyin: 'xíng', gloss: 'ok' }, evidence: {} } });
+    assert.equal(read()[0].label, '行');
+    assert.equal(read()[0].lookups?.length, 1);
+    lookup.flag(id);
+    assert.deepEqual(read(), []);
+  } finally { db.close(); }
 });

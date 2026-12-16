@@ -44,7 +44,10 @@ export type Candidate = {
   lookups?: LookupEncounter[];
   lookupCardEvents?: number[];
   readCheck?: ReadCheck;
-  readingSaves?: { threadId: string; at: string }[];
+  readingSaves?: {
+    threadId: string; at: string;
+    source?: { documentId: string; title: string; sentence: string };
+  }[];
 };
 
 function excerpt(value: unknown, limit = 400) {
@@ -133,10 +136,24 @@ function candidatePool(excluded: ReadonlyMap<string, string>) {
   return { candidates, byForm, create, formItem, link };
 }
 
+// Model commit checks and local serving revisit the same ledger. Share the
+// reader's directory-version cache for the lifetime of this journal handle.
+const readers = new WeakMap<DatabaseSync, { path: string; read: ReturnType<typeof readingEvidence> }>();
+function lookupReader(db: DatabaseSync, path: string) {
+  let reader = readers.get(db);
+  if (!reader || reader.path !== path) {
+    reader = { path, read: readingEvidence(path) };
+    readers.set(db, reader);
+  }
+  return reader.read;
+}
+
+const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
+
 export function collectCuration(db: DatabaseSync, path: string, now: Date, lookupLedger = !!statSync(path + '.lookups', { throwIfNoEntry: false })) {
   if (!hasRecord(db)) throw new Error('Use a snapshot with a journal learning record.');
   const zone = zoneOf(db);
-  const reading = readingEvidence(path);
+  const reading = lookupReader(db, path);
   const reviews = lookupReviews(db);
   const outcomes = lookupOutcomes(reading(), reviews);
   const encounters = reading('read');
@@ -190,6 +207,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
   }
   const context = practiceContext(db);
   const threads = new Map((context.annotationThreads ?? []).map(thread => [thread.id, thread]));
+  const documents = new Map(context.reading ? documentsFor(context.reading).map(doc => [doc.id, doc]) : []);
   const checks = readCheckCandidates(db, encounters, now, zone, (form, id) =>
     context.saved?.find(piece => piece.id === id && piece.title === form)?.word,
     coolingReadForms(db, now, zone), retired);
@@ -211,7 +229,13 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     const item = formItem(anchor.quote, 'thread:' + id);
     if (!item) continue;
     link(item, 'reading-save');
-    (item.readingSaves ??= []).push({ threadId: id, at: capturedAt });
+    // The sentence can be the only evidence for a sense. An older save
+    // without a resolvable position still carries its quote and thread.
+    const doc = documents.get(anchor.ownerId);
+    const paragraph = doc?.paragraphs.find(p => p.id === anchor.startId);
+    const sentence = paragraph && sentences.segment(paragraph.text).containing(anchor.startOffset)?.segment.trim();
+    (item.readingSaves ??= []).push({ threadId: id, at: capturedAt,
+      ...(doc && sentence && { source: { documentId: doc.id, title: doc.title, sentence } }) });
   }
   // Keep distinct catalogue senses and contextual glosses as separate
   // opportunities. Share an established focus only with matching evidence.
@@ -334,7 +358,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     }
   }
   if (context.reading) {
-    for (const document of documentsFor(context.reading)) {
+    for (const document of documents.values()) {
       const position = context.reading.positions[document.id];
       if (!position) continue;
       const paragraph = document.paragraphs.find(p => p.id === position);
