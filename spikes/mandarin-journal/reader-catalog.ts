@@ -243,6 +243,20 @@ export function openReaderCatalog(databasePath: string, release = openLanguageRe
 
   return {
     path, release: release.identity, search,
+    readingsForSenses(ids: ReadonlySet<string>) {
+      const { view } = current();
+      const readings = new Map<string, { forms: string[]; pinyin: string }>();
+      for (const { forms, pinyin, senses } of view.entries) {
+        for (const { senseId } of senses) {
+          if (ids.has(senseId)) readings.set(senseId, { forms: [...forms], pinyin });
+        }
+      }
+      if (release.generated) {
+        const base = [...ids].filter(id => !readings.has(id));
+        for (const [id, reading] of release.generated.readingsForSenses(base)) readings.set(id, reading);
+      }
+      return readings;
+    },
     summary() {
       const { file, view } = current();
       return {

@@ -5,7 +5,7 @@ import { decisionRelease, openReaderCatalog, type GrowthReceipt, type ReaderCata
 import { readerLedger, type ReaderDecisionRow } from './reader-ledger.ts';
 
 const displayLimit = 50;
-const lookupEvidence = z.object({
+export const lookupEvidence = z.object({
   selectedSenseId: z.string().nullish(),
   candidates: z.array(z.union([z.string(), z.object({ senseId: z.string(), label: z.string().optional() })])).default([]),
 });
