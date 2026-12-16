@@ -8,8 +8,9 @@ import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { appendEvent, upsertTarget } from './record.ts';
+import { newSession } from './session.ts';
 import { seedCatalogue } from './test/queued.ts';
 
 type Journal = ReturnType<typeof openJournal>;
@@ -183,4 +184,117 @@ test('a selected unsupported introduction is an explicit preparation gap and nev
   const result = await start(j);
   assert.ok(result.practice.done);
   assert.equal(result.practice.card, null);
+});
+
+test('carried cards cannot fill the preparation target ahead of a new number one', async t => {
+  const { tutor, count } = writing();
+  let promote = false;
+  const { db, j } = fixture(t, { ...demo, tutor, async compare(input) {
+    const groups = await demoCuration(input);
+    if (promote) {
+      const newHead = groups[8];
+      for (const group of groups) group.rank = group === newHead ? 1 : group.rank! + 1;
+    }
+    return groups;
+  } });
+  material(db, 9);
+  await idle(j);
+  assert.equal(count(), 7);
+  promote = true;
+  await j.curate();
+  assert.equal(count(), 8, 'prepare the new leader and reuse the rest');
+  const opening = (await start(j)).practice.card!;
+  assert.match(opening.prompt, / 8$/);
+  assert.equal(db.prepare('SELECT rank FROM curation_decisions d JOIN curation_servings s ON d.id=s.decision').get()?.rank, 1);
+});
+
+test('the last usable preparation stays available during a slow replacement and after a provider failure', async t => {
+  const entered = gate();
+  const release = gate();
+  let replace = false;
+  const { tutor } = writing(async () => {
+    if (replace) {
+      entered.resolve();
+      await release.promise;
+      throw new Error('Provider unavailable');
+    }
+  });
+  const { db, j } = fixture(t, { ...demo, tutor, async compare(input) {
+    const groups = await demoCuration(input);
+    if (replace) for (const group of groups) group.focus += ' with a new situation';
+    return groups;
+  } });
+  material(db, 3);
+  await idle(j);
+  const original = db.prepare("SELECT card->>'id' AS id FROM curation_preparations WHERE status='ready' ORDER BY rowid").all();
+  replace = true;
+  const work = j.curate();
+  try {
+    await entered.promise;
+    assert.equal((await start(j)).practice.card!.id, original[0].id);
+  } finally { release.resolve(); }
+  await work;
+  assert.ok(db.prepare("SELECT 1 FROM curation_preparations WHERE status='deferred' AND detail LIKE '%Provider unavailable%'").get());
+  const cardId = j.get().practice.card!.id;
+  await j.act({ type: 'answer', cardId, id: randomUUID(), answer: '我想去散步。' });
+  const next = await j.act({ type: 'next', id: randomUUID(), cardId });
+  assert.equal(next.practice.card!.id, original[1].id);
+});
+
+test('a reading selection can support open writing without creating an admission, target, lesson or grade', async t => {
+  const { db, j } = fixture(t, { ...demo, async compare(input) {
+    const groups = await demoCuration(input);
+    const selected = input.candidates.find(c => c.forms.includes('定型'))!;
+    return groups.map(g => g.id === selected.id
+      ? { ...g, rank: 1, decision: 'selected', objectives: ['production', 'refinement'], introduction: 'direct', focus: 'A design taking shape' }
+      : { ...g, rank: null, decision: 'deferred' });
+  }, async tutor(ctx) {
+    if (ctx.trigger !== 'practice') return demoTutor(ctx);
+    assert.deepEqual(ctx.exerciseForms, ['open']);
+    assert.match(ctx.source, /这个设计还没定型。/);
+    return { reply: '', action: { kind: 'practice', title: 'Design', detail: 'New plan', exercise: {
+      kind: 'open', format: 'express', prompt: '这个设计还没定型。 Tell a colleague if the layout has settled.',
+      answer: '版式已经定型了。', accepted: [], choices: [], explanation: 'Give an update.' } } };
+  } });
+  const reading = { positions: { paper: 'p' }, imports: [{ id: 'paper', title: 'Plans',
+    paragraphs: [{ id: 'p', text: '这个设计还没定型。' }] }] };
+  const threads = [{ id: 'selection', capturedAt: new Date().toISOString(), messages: [], anchor: {
+    surface: 'read', ownerId: 'paper', quote: '定型', startId: 'p', endId: 'p', startOffset: 6, endOffset: 8 } }];
+  db.prepare("UPDATE journal SET body=json_set(body,'$.reading',json(?),'$.annotationThreads',json(?))")
+    .run(JSON.stringify(reading), JSON.stringify(threads));
+  await idle(j);
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.kind, 'open');
+  assert.match(card.prompt, /这个设计还没定型/);
+  for (const table of ['targets', 'events', 'judgments', 'teaching_events'])
+    assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get()?.n, 0);
+});
+
+test('first upgrade discards unseen mechanical picks while keeping the visible card and a personal request', async t => {
+  const root = mkdtempSync(join(tmpdir(), 'journal-cutover-'));
+  const path = join(root, 'copy.sqlite');
+  t.after(() => rmSync(root, { recursive: true }));
+  openJournal(path, demo).close();
+  using db = new DatabaseSync(path);
+  db.exec('DROP TABLE curation_worker');
+  const old = { ...catalogue[1], purpose: 'review', id: 'prior-pick' };
+  const request = { ...catalogue[1], id: 'asked-for-it' };
+  const session = newSession(new Date());
+  const practice = { started: true, mode: 'Daily mix', session: { ...session, shownAt: session.startedAt },
+    cards: [catalogue[0], old, catalogue[2]], index: 0, result: null };
+  db.prepare('UPDATE practice_state SET practice=?,pending=?').run(JSON.stringify(practice),
+    JSON.stringify([{ ...old, id: 'parked-pick' }, request]));
+  const j = openJournal(path, demo);
+  try {
+    await idle(j);
+    assert.equal(db.prepare('SELECT count(*) AS n FROM events').get()!.n, 0);
+    const cardId = j.get().practice.card!.id;
+    assert.equal(cardId, catalogue[0].id);
+    await j.act({ type: 'answer', id: randomUUID(), answer: catalogue[0].answer, cardId });
+    const next = (await j.act({ type: 'next', id: randomUUID(), cardId })).practice.card!;
+    assert.equal(next.id, request.id);
+    await j.act({ type: 'answer', id: randomUUID(), answer: request.answer, cardId: next.id });
+    assert.equal((await j.act({ type: 'next', id: randomUUID(), cardId: next.id })).practice.done, true);
+    assert.deepEqual(db.prepare('SELECT card FROM curation_servings ORDER BY rowid').all().map(row => row.card), [cardId, next.id]);
+  } finally { j.close(); }
 });

@@ -293,6 +293,10 @@ test('a practice lookup can cite the source card’s feedback without inheriting
   assert.equal(group.taughtAt, 33);
   assert.equal(group.introduction, 'reminder');
   assert.equal(group.reminder, raw.assessments.C1.reminder);
+  input.candidates[0].teaching = [{ id: 33, objective: 'Expected answer only', excerpt: '办法' }];
+  const [bare] = decisions(input, raw);
+  assert.equal(bare.introduction, 'lesson', 'the answer alone did not teach this distinction');
+  assert.equal(bare.reminder, undefined);
 });
 
 test('lookup senses and private observations have stable identity independent of response order and no learning side effects', t => {

@@ -492,6 +492,9 @@ test('admitted words remain available despite open work, and a taught word settl
   const all = new Map([...fresh, ...['甲', '乙', '丙'].map((f) => target(f))].map((t) => [t.form, 'explicit save']));
   assert.equal(rank(fresh, [], now, 'UTC', all).length, fresh.length, 'all admitted words can compete');
   assert.equal(rank(fresh, [], now, 'UTC').length, 0, 'nothing unadmitted is taught');
+  const natural: Signal = { form: '新0', eventId: 'conversation', at: at(23), practice: false, role: 'used' };
+  assert.equal(rank(fresh, [natural], now, 'UTC', all).filter(row => row.fresh).length, fresh.length,
+    'a natural use is evidence for the comparison, not a prior lesson');
   const taught = (form: string, day: number): Signal => ({ form, role: 'taught', at: at(day), eventId: 'e-' + form, practice: true });
   const taughtToday = ['甲', '乙', '丙'].map((form) => taught(form, 23));
   const afterTeaching = rank([...fresh, ...['甲', '乙', '丙'].map((f) => target(f, { origin: 'saved' }))], taughtToday, now, 'UTC', all);

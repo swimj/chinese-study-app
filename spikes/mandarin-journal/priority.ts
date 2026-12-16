@@ -1,5 +1,5 @@
-// Priority, version 0: what is worth practicing next. Derived entirely from the
-// record, so it can be recomputed whenever the policy or the judgments change.
+// Project lifecycle and teaching evidence from the learning record. The
+// original priority scores survive only for the journal:priority report.
 // New signals from the learner's journal dominate; the hosted app's SRS state
 // is a weaker input. A weakness gets a small, bounded repetition budget and
 // then graduates; nothing is maintained on a schedule forever.
@@ -269,9 +269,10 @@ export function targetStates(targetList: Target[], signals: Signal[], nowDate: D
             (cleanDays ? ` · ${cleanDays} clean day since` : ''),
         );
       }
-    } else if (!own.length && (admitted.has(t.form) || (t.hosted?.inStash && t.hosted.mode === 'unstudied'))) {
-      // A word admitted to be taught and not studied yet waits to be taught, from the
-      // journal or from the old app's stash (an explicit save there) alike.
+    } else if (!own.some(s => s.role === 'taught' || s.exercise) &&
+        (admitted.has(t.form) || (t.hosted?.inStash && t.hosted.mode === 'unstudied'))) {
+      // A natural use or paraphrase is evidence for the tutor to weigh. Neither
+      // establishes that an admitted first lesson has already happened.
       score += decay(ageDays(t.createdAt, now), 21);
       fresh = true;
       purpose = 'teach';

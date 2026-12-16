@@ -114,9 +114,9 @@ for ownership and recovery.
 
 A comparison failure records the failed pass and preserves valid plans.
 A successful comparison publishes the new order atomically. A prepared card
-can carry forward for the same revision and evidence. Other valid cards
-stay in reserve behind the new selections while replacements are being
-prepared. If every generation fails, the reserve remains available under
+can carry forward for the same revision and evidence. Other valid cards for the same selected group and introduction
+stay in reserve while replacements are being prepared. A changed introduction,
+regrouping or decision to decline retires the old card. If every generation fails, the reserve remains available under
 its original decisions. A successful comparison that selects nothing
 retires the previous pool.
 

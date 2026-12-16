@@ -96,21 +96,25 @@ export function invalidatePlans(db: DatabaseSync, forms: string[], event?: strin
 function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[], current: ReturnType<typeof index>) {
   const original = index(data);
   const previous = pool(db);
-  for (const row of previous) {
-    if (row.card && row.plan.fingerprint === current.for(row.plan.members))
-      change(db, row.plan.id, 'reserve', 'Waiting for replacement batch');
-    else change(db, row.plan.id, 'superseded', 'Later comparison');
+  const selected = history.filter(item => item.group.decision === 'selected').map(item => makePlan(item, data, original));
+  for (const { plan, card } of previous) {
+    // A deliberate decline, regrouping or change of introduction must also
+    // stop the old card. In particular an obsolete refresh cannot stand in
+    // for a lesson the tutor now wants to teach.
+    if (card && plan.fingerprint === current.for(plan.members) && selected.some(next =>
+      next.fingerprint === plan.fingerprint && next.group.introduction === plan.group.introduction))
+      change(db, plan.id, 'reserve', 'Waiting for replacement batch');
+    else change(db, plan.id, 'superseded', 'Later comparison');
   }
   const insert = db.prepare('INSERT INTO curation_preparations VALUES (?,?,?,?,?,?,?)');
-  for (const item of history) {
-    if (item.group.decision !== 'selected') continue;
-    const plan = makePlan(item, data, original);
-    const stale = current.for(item.members) !== plan.fingerprint;
+  for (const plan of selected) {
+    const stale = current.for(plan.members) !== plan.fingerprint;
     const reused = !stale && previous.find(row => row.card && row.plan.fingerprint === plan.fingerprint &&
-      row.plan.revision === item.revision);
+      row.plan.revision === plan.revision && row.plan.group.taughtAt === plan.group.taughtAt &&
+      row.plan.group.reminder === plan.group.reminder);
     if (reused) change(db, reused.plan.id, 'superseded', 'Carried into a later comparison');
-    const card = reused && reused.card ? { ...reused.card, curation: { decision: item.id, forms: plan.forms } } : undefined;
-    insert.run(item.id, item.revision, stale ? 'invalidated' : card ? 'ready' : 'selected', new Date().toISOString(),
+    const card = reused && reused.card ? { ...reused.card, curation: { decision: plan.id, forms: plan.forms } } : undefined;
+    insert.run(plan.id, plan.revision, stale ? 'invalidated' : card ? 'ready' : 'selected', new Date().toISOString(),
       stale ? 'Evidence changed during comparison' : card ? 'Carried over' : 'Awaiting preparation',
       card ? JSON.stringify(card) : null, JSON.stringify(plan));
   }
@@ -218,10 +222,9 @@ export function curationWorker(options: Options) {
         }
         // Never strand the learner if all generation calls failed. Once the
         // replacement is usable the previous decisions are historical only.
-        if (ready.size || !rows.some(row => row.status === 'reserve') ||
-            !db.prepare(`SELECT 1 FROM curation_decisions WHERE pass=(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1)
-              AND disposition='selected'`).get())
-          for (const row of rows) if (row.status === 'reserve') change(db, row.plan.id, 'superseded', 'Later comparison');
+        if (ready.size) for (const row of rows) {
+          if (row.status === 'reserve') change(db, row.plan.id, 'superseded', 'Later comparison');
+        }
       });
       if (!next) return;
       const { plan } = next;
@@ -311,7 +314,7 @@ export function curationWorker(options: Options) {
   return {
     recheck() { write(recheck); observed = stamp(); dirtyAt = Date.now(); },
     dirty() { observed = stamp(); dirtyAt = Date.now(); },
-    wake, tick, busy: () => !!running,
+    wake, busy: () => !!running,
     close() { closed = true; clearInterval(timer); },
   };
 }
@@ -323,7 +326,7 @@ export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan,
   if (!rows.length) return;
   const seals = index(snapshot(db, path, new Date()));
   let ready: QueuedCard | undefined;
-  let remaining = 0;
+  const remaining = new Set<string>();
   for (const { plan, card } of rows) {
     if (seals.for(plan.members) !== plan.fingerprint) {
       change(db, plan.id, 'invalidated', 'Changed since preparation');
@@ -336,13 +339,14 @@ export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan,
       continue;
     }
     if (ready) {
-      if (++remaining >= LOW) break;
+      if (card.prompt !== ready.prompt && !(ready.kind === 'lesson' && card.kind === 'lesson')) remaining.add(card.prompt);
+      if (remaining.size >= LOW) break;
       continue;
     }
     change(db, plan.id, 'assigned', 'Taken from ready pool');
     ready = card;
   }
-  if (remaining < LOW) replenish();
+  if (remaining.size < LOW) replenish();
   return ready;
 }
 

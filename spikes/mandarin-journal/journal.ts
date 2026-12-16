@@ -825,7 +825,13 @@ function exerciseForm(card: QueuedCard): string {
 /** The word(s) this card asks the learner to study. A gloss, an illustrative
  * sentence and the sample reply to an open question are not word targets. */
 export function removablePracticeForms(card: QueuedCard): string[] {
-  if (card.curation?.forms.length && (card.curation.forms.length > 1 || card.kind === 'open')) return card.curation.forms;
+  if (card.curation?.forms.length && (card.curation.forms.length > 1 || card.kind === 'open')) {
+    const forms = new Set(card.curation.forms);
+    if (card.kind === 'choice' && choiceForms(exerciseForm(card), card.answer, card.choices).length)
+      for (const choice of card.choices) forms.add(choice.trim());
+    if (card.correction) for (const form of correctionForms(card.correction)) forms.add(form);
+    return [...forms];
+  }
   if (card.kind === 'reminder') return [card.reminder.form];
   if (card.kind === 'read') return [card.readCheck.form];
   if (card.kind === 'lesson' && card.correction) return correctionForms(card.correction);
@@ -1294,9 +1300,6 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
 async function preparePlan(plan: Plan, state: State, backend: Backend, inputs: PracticeInputs) {
   const source = introduction(plan, state, inputs);
   if (typeof source === 'string') return { gap: source };
-  // Freeze evidence used for post-generation checks before releasing the snapshot.
-  inputs.lookupOutcomes();
-  inputs.admitted();
   const card = await generateCard(state, source, backend, inputs, plan.group.focus);
   if (!card) return { gap: 'No usable exercise from the selected renderer' };
   if (card.kind === 'lesson' && !card.correction) {
@@ -4330,6 +4333,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         const inputs = practiceInputs();
         inputs.states();
         inputs.corrections();
+        // A paired first recall also uses the prompts as of lesson preparation.
+        void s.attempts;
         return { s, inputs };
       });
       return preparePlan(plan, s, backend, inputs);
@@ -4652,7 +4657,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     act: (a: Action, onChatText?: (text: string) => void) => act(a, () => transaction(db, 'BEGIN', () => fullView(read())), onChatText),
     actPractice: (a: Extract<Action, { type: 'answer' | 'reveal' | 'next' | 'skipForToday' }>) =>
       act(a, () => transaction(db, 'BEGIN', () => recentPracticeView(read('practice'), a.id))),
-    /** What is worth practicing next, with reasons. */
+    /** Legacy target diagnostics, independent of the tutor's selections. */
     priority: (now?: Date) => priorityOf(db, now),
     close() {
       curation.close();
