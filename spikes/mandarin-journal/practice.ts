@@ -814,6 +814,8 @@ function demoTurn(input: TurnContext): TutorResult {
     case 'correctionLesson':
       if (!input.correctionLesson) throw new Error('Missing correction lesson target');
       return { correctionLesson: demoCorrectionLesson(input.correctionLesson) };
+    case 'reminderRepair':
+      throw new Error('No scripted reminder repair for this comparison');
     case 'refresh': {
       if (!input.refresh) throw new Error('Missing refresh target');
       const refresh = demoRefresh(input.refresh);

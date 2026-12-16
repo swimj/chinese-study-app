@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -6,12 +7,15 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
+import { fileURLToPath } from 'node:url';
+import { invalidatePlans } from './curation-worker.ts';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { seedCatalogue } from './test/queued.ts';
+import type { TurnContext } from './tutor.ts';
 
 type Journal = ReturnType<typeof openJournal>;
 type Backend = NonNullable<Parameters<typeof openJournal>[1]>;
@@ -52,6 +56,124 @@ function writing(onGenerate: (count: number) => Promise<void> = async () => {}) 
   };
   return { tutor, count: () => count };
 }
+
+const draft = '通用 means something works across contexts. 互换 means to swap.';
+const repaired = '通用 describes broad use. 这两个词基本上可以互换 says the words can usually replace each other.';
+function contrastFixture(t: TestContext, rewrite: () => string) {
+  const calls: TurnContext[] = [];
+  const result = fixture(t, { ...demo, async compare(input) {
+    const groups = await demoCuration(input);
+    const targets = input.candidates.filter(c => c.target);
+    const members = targets.map(({ id }) => ({ id, rationale: 'One contrast' }));
+    const others = groups.filter(g => !members.some(m => m.id === g.id));
+    return [{ ...groups[0], id: members[0].id, members, rank: 1, decision: 'selected', introduction: 'reminder',
+      objectives: ['contrast'], focus: 'When two expressions are interchangeable', reminder: draft,
+      taughtAt: targets[0].teaching![0].id }, ...others.map(g => ({ ...g, decision: 'deferred' as const, rank: null }))];
+  }, async tutor(ctx) {
+    calls.push(ctx);
+    return { reply: rewrite() };
+  } });
+  const at = new Date().toISOString();
+  const forms = ['通用', '互换', '基本上可以互换'];
+  for (const form of forms) upsertTarget(result.db, { form, origin: 'noticed', at });
+  result.db.prepare(`INSERT INTO teaching_events(receipt,kind,at,objective,excerpt,forms_json)
+    VALUES ('shown','reply',?,'Compare usage',?,?)`).run(at, '通用 vs 互换. 这两个词基本上可以互换。', JSON.stringify(forms));
+  return { ...result, calls };
+}
+
+test('a reminder repair keeps the cited contrast and both attempts survive assignment in CLI trace', async t => {
+  const { db, j, path, calls } = contrastFixture(t, () => repaired);
+  await idle(j);
+  assert.equal(calls.length, 1, 'the comparison wrote attempt one');
+  assert.equal(calls[0].trigger, 'reminderRepair');
+  assert.equal(calls[0].reminderRepair?.draft, draft);
+  assert.match(calls[0].reminderRepair!.teaching, /基本上可以互换/);
+  const row = db.prepare('SELECT status, attempts FROM curation_preparations').get()!;
+  assert.equal(row.status, 'ready');
+  const [first, retry] = JSON.parse(String(row.attempts));
+  assert.match(first.reason, /基本上可以互换/);
+  assert.ok(calls[0].preparationFeedback?.includes(first.reason));
+  assert.equal(retry.outcome, 'ready');
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.kind, 'reminder');
+  assert.equal(card.reminder?.meaning, repaired);
+  const trace = execFileSync(process.execPath, [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)),
+    'trace', '--form', '通用'], { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
+  assert.match(trace, /Attempt 1 · rejected · .*基本上可以互换/);
+  assert.match(trace, /Attempt 2 · ready · Validated/);
+  assert.match(trace, /assigned · Taken from ready pool/);
+});
+
+test('a second miss defers the same decision with both reasons and no substitute', async t => {
+  const { db, j, calls } = contrastFixture(t, () => '这两个词基本上可以互换。');
+  await idle(j);
+  assert.equal(calls.length, 1);
+  const row = db.prepare('SELECT status,detail,card FROM curation_preparations').get()!;
+  assert.equal(row.status, 'deferred');
+  assert.match(String(row.detail), /First attempt failed .*基本上可以互换.*Retry failed .*通用/);
+  assert.equal(row.card, null);
+  assert.equal((await start(j)).practice.card, null);
+  // Exhausting a session can trigger a new comparison with a new decision.
+  await idle(j);
+  for (const attempt of db.prepare('SELECT json_array_length(attempts) AS count FROM curation_preparations').all())
+    assert.equal(attempt.count, 2);
+});
+
+test('a cooling reminder is final even when the draft also missed a form', async t => {
+  const { db, j, calls } = contrastFixture(t, () => repaired);
+  const keys = db.prepare('SELECT id FROM targets').all().map(row => 'target:' + row.id).sort();
+  appendEvent(db, { kind: 'reminder', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
+    text: 'Good reminder', context: { pieceId: 'focus:' + keys.join('/') + '/1' } });
+  await idle(j);
+  assert.equal(calls.length, 0);
+  const row = db.prepare('SELECT status,detail FROM curation_preparations').get()!;
+  assert.equal(row.status, 'deferred');
+  assert.equal(row.detail, 'Reminder is cooling down');
+});
+
+test('a second connection can change evidence during repair and invalidate the result', async t => {
+  const { db, j, calls } = contrastFixture(t, () => {
+    appendEvent(db, { kind: 'admissionWithdrawn', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
+      text: '', targets: ['互换'] });
+    return repaired;
+  });
+  await idle(j);
+  assert.equal(calls.length, 1);
+  const row = db.prepare('SELECT status,card,attempts FROM curation_preparations').get()!;
+  assert.equal(row.status, 'invalidated');
+  assert.equal(row.card, null);
+  assert.match(String(row.attempts), /基本上可以互换.*Evidence changed during preparation/);
+});
+
+test('a repair cannot overwrite a withdrawn selection even if the fingerprint still matches', async t => {
+  const { db, j } = contrastFixture(t, () => {
+    invalidatePlans(db, ['通用']);
+    return repaired;
+  });
+  await idle(j);
+  const row = db.prepare('SELECT status,detail,card,attempts FROM curation_preparations').get()!;
+  assert.equal(row.status, 'invalidated');
+  assert.equal(row.detail, 'Withdrawn form');
+  assert.equal(row.card, null);
+  assert.match(String(row.attempts), /基本上可以互换.*Withdrawn form/);
+});
+
+test('a direct recall retries a rejected cue once with the validator feedback', async t => {
+  const calls: TurnContext[] = [];
+  const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.trigger !== 'practice' || !ctx.source.includes('修复')) return demoTutor(ctx);
+    calls.push(ctx);
+    return { reply: '', action: { kind: 'practice', title: 'Recover', detail: 'Data',
+      exercise: { kind: 'recall', prompt: calls.length === 1 ? '修复' : 'Restore corrupted data.',
+        choices: [], answer: '修复', accepted: [], explanation: 'Repair.' } } };
+  } });
+  upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });
+  await idle(j);
+  assert.equal(calls.length, 2);
+  assert.equal(calls[0].preparationFeedback, undefined);
+  assert.match(calls[1].preparationFeedback!, /A recall cue gives away its answer/);
+  assert.equal((await start(j)).practice.card!.kind, 'recall');
+});
 
 test('a journal has one comparison across handles, releases SQLite, and rejects a withdrawal during comparison', { timeout: 5000 }, async t => {
   const entered = gate();
@@ -174,11 +296,12 @@ test('a selected unsupported introduction is an explicit preparation gap and nev
   }, async tutor() { assert.fail('no generator for standalone revision'); } });
   material(db);
   await idle(j);
-  const gaps = db.prepare('SELECT status,detail,card FROM curation_preparations').all();
+  const gaps = db.prepare('SELECT status,detail,card,json_array_length(attempts) AS count FROM curation_preparations').all();
   assert.ok(gaps.length);
   for (const row of gaps) {
     assert.equal(row.status, 'deferred');
     assert.match(String(row.detail), /revision/);
+    assert.equal(row.count, 1);
     assert.equal(row.card, null);
   }
   const result = await start(j);

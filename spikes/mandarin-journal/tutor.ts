@@ -22,7 +22,7 @@ import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
 import { instructionsFor, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminderRepair' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes supplied only to a screenshot capture or its tutor answer. */
   image?: Buffer;
   focus?: CaptureFocus;
@@ -33,6 +33,8 @@ export interface TurnContext {
   teach?: TeachRequest;
   correctionLesson?: CorrectionLessonRequest;
   refresh?: RefreshRequest;
+  reminderRepair?: { focus: string; forms: string[]; teaching: string; draft: string };
+  preparationFeedback?: string;
   wordVariant?: WordVariantRequest;
   reveal?: RevealCard;
   notice?: NoticeRequest;
@@ -182,7 +184,8 @@ function agentFor(name: SituationName, { key, outputType, extraInstructions }: A
 /** Runs one tutor situation through the SDK. The caller validates the result. */
 export async function runSituation(name: SituationName, input: TurnContext, onReplyText?: (text: string) => void): Promise<TutorResult> {
   const variant = variantFor(name, input);
-  const text = JSON.stringify(situations[name].buildInput(input));
+  const request = situations[name].buildInput(input);
+  const text = JSON.stringify({ ...request, preparationFeedback: input.preparationFeedback });
   const messages = input.image ? [user([
     { type: 'input_text', text },
     { type: 'input_image', image: 'data:image/jpeg;base64,' + input.image.toString('base64'), detail: 'high' },

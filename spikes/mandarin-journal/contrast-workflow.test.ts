@@ -76,6 +76,35 @@ async function settle(journal: ReturnType<typeof openJournal>) {
   assert.equal(journal.busy(), false);
 }
 
+test('a rejected recall stays a recall even when the original plan also permits a choice', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(firstPractice) });
+  const folder = mkdtempSync(join(tmpdir(), 'journal-contrast-repair-'));
+  const path = join(folder, 'journal.sqlite');
+  const calls: TurnContext[] = [];
+  const journal = openJournal(path, {
+    mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => {
+      if (ctx.trigger !== 'practice' || ctx.practiceWord?.title !== form) return demoTutor(ctx);
+      calls.push(ctx);
+      const exercise = calls.length === 1
+        ? { kind: 'recall' as const, prompt: 'Often.', choices: [], answer: distractor }
+        : { kind: 'choice' as const, prompt: '我不常看电影，只____去电影院。', choices, answer: form };
+      return { action: { kind: 'practice', title: 'Frequency', detail: 'How often?', exercise: {
+        ...exercise, explanation, accepted: [],
+      } } };
+    },
+  });
+  t.after(() => { journal.close(); rmSync(folder, { recursive: true, force: true }); });
+  seedHistory(path);
+  await settle(journal);
+  assert.deepEqual(calls.map(c => c.exerciseForms), [['recall', 'choice'], ['recall']]);
+  assert.match(calls[1].preparationFeedback!, /The cue tests a different expression/);
+  using db = new DatabaseSync(path, { readOnly: true });
+  const row = db.prepare("SELECT status, card, detail FROM curation_preparations WHERE plan->>'$.forms[0]'=?").get(form)!;
+  assert.equal(row.status, 'deferred');
+  assert.match(String(row.detail), /cannot take the choice form/);
+  assert.equal(row.card, null);
+});
+
 test('Daily mix retires a practised contrast across learner days and offers it again after the same miss', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse(firstPractice) });
   const folder = mkdtempSync(join(tmpdir(), 'journal-contrast-'));

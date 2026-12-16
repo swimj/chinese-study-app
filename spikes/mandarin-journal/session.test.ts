@@ -1960,7 +1960,13 @@ test('Daily mix can ask an everyday question after every candidate gave an empty
   await j.curate();
   await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   await settle(j);
-  assert.deepEqual(calls.slice(0, 4).map(ctx => ctx.openWriting!.material), ['fresh', 'fresh', 'fresh', 'none']);
+  for (let i = 0; i < 6; i += 2) {
+    assert.equal(calls[i].openWriting!.material, 'fresh');
+    assert.equal(calls[i + 1].source, calls[i].source);
+    assert.match(calls[i + 1].preparationFeedback!, /No usable exercise from the selected renderer/);
+  }
+  assert.equal(calls[6].openWriting!.material, 'none');
+  assert.equal(calls[6].preparationFeedback, undefined);
   assert.match(j.get().practice.card!.prompt, /早上.*吃什么/);
 });
 

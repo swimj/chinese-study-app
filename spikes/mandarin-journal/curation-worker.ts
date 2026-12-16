@@ -9,12 +9,17 @@ import { curate, decisions, instructions, version, type Group } from './curation
 import { practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
 import { transaction } from './practice-storage.ts';
+import type { CardKind } from './session.ts';
 import { TUTOR_MODEL } from './tutor.ts';
 
 type Snapshot = ReturnType<typeof collectCuration>;
 export type Compare = (input: CurationInput) => Promise<Group[]>;
 export type Plan = HistoricalDecision & { forms: string[]; fingerprint: string; events: string[] };
-type Prepared = { card: QueuedCard } | { gap: string };
+export type Rejection = { reason: string; kind?: CardKind };
+export type Gap = { gap: string; retryable: boolean; kind?: CardKind };
+export const contentGap = (gap: string, kind?: CardKind): Gap => ({ gap, retryable: true, kind });
+export const finalGap = (gap: string): Gap => ({ gap, retryable: false });
+type Prepared = { card: QueuedCard } | Gap;
 type Options = {
   db: DatabaseSync;
   path: string;
@@ -22,8 +27,8 @@ type Options = {
   compare?: Compare;
   review: (passId: string) => Promise<void>;
   background: <T>(name: string, ref: string, work: () => Promise<T>) => Promise<T>;
-  prepare: (plan: Plan) => Promise<Prepared>;
-  checks: () => (plan: Plan, card: QueuedCard, serving: boolean) => string | undefined;
+  prepare: (plan: Plan, rejection?: Rejection) => Promise<Prepared>;
+  checks: () => (plan: Plan, card: QueuedCard, serving: boolean) => Gap | undefined;
 };
 const QUIET_MS = 10 * 60_000;
 const LOW = 3;
@@ -36,7 +41,8 @@ export function initializeCuration(db: DatabaseSync) {
   db.exec(`
     CREATE TABLE IF NOT EXISTS curation_preparations(
       decision TEXT PRIMARY KEY REFERENCES curation_decisions(id), revision TEXT NOT NULL,
-      status TEXT NOT NULL, at TEXT NOT NULL, detail TEXT NOT NULL, card TEXT, plan TEXT NOT NULL);
+      status TEXT NOT NULL, at TEXT NOT NULL, detail TEXT NOT NULL, card TEXT, plan TEXT NOT NULL,
+      attempts TEXT NOT NULL DEFAULT '[]');
     CREATE INDEX IF NOT EXISTS curation_prepared ON curation_preparations(status);
     CREATE TABLE IF NOT EXISTS curation_servings(
       session TEXT NOT NULL, card TEXT NOT NULL, position INTEGER NOT NULL, at TEXT NOT NULL,
@@ -46,6 +52,10 @@ export function initializeCuration(db: DatabaseSync) {
       id INTEGER PRIMARY KEY CHECK (id=1), pid INTEGER, owner TEXT, compared TEXT);
     INSERT OR IGNORE INTO curation_worker(id) VALUES (1);
   `);
+  // Queue status changes on assignment and replacement. Keep the completed
+  // attempts separately, including the rejection if we restart mid-retry.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_preparations') WHERE name='attempts'").get())
+    db.exec("ALTER TABLE curation_preparations ADD COLUMN attempts TEXT NOT NULL DEFAULT '[]'");
 }
 
 function snapshot(db: DatabaseSync, path: string, now: Date) {
@@ -70,12 +80,14 @@ function makePlan(d: HistoricalDecision, data: Snapshot, seals: ReturnType<typeo
     fingerprint: seals.for(d.members) };
 }
 
-type Row = { status: string; plan: Plan; card: QueuedCard | null };
+type Row = { status: string; rejection?: Rejection; plan: Plan; card: QueuedCard | null };
 function pool(db: DatabaseSync): Row[] {
-  return db.prepare(`SELECT p.status,p.plan,p.card FROM curation_preparations p
+  return db.prepare(`SELECT p.status,p.plan,p.card,
+      CASE WHEN p.status='selected' THEN p.attempts->0 END AS rejection FROM curation_preparations p
     JOIN curation_decisions d ON d.id=p.decision
     WHERE p.status IN ('selected','ready','reserve') ORDER BY p.status='reserve', d.rank`).all().map(row => ({
-      status: String(row.status), plan: JSON.parse(String(row.plan)), card: row.card ? JSON.parse(String(row.card)) : null,
+      status: String(row.status), rejection: row.rejection ? JSON.parse(String(row.rejection)) : undefined,
+      plan: JSON.parse(String(row.plan)), card: row.card ? JSON.parse(String(row.card)) : null,
     }));
 }
 
@@ -106,7 +118,8 @@ function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[]
       change(db, plan.id, 'reserve', 'Waiting for replacement batch');
     else change(db, plan.id, 'superseded', 'Later comparison');
   }
-  const insert = db.prepare('INSERT INTO curation_preparations VALUES (?,?,?,?,?,?,?)');
+  const insert = db.prepare(`INSERT INTO curation_preparations(decision,revision,status,at,detail,card,plan)
+    VALUES (?,?,?,?,?,?,?)`);
   for (const plan of selected) {
     const stale = current.for(plan.members) !== plan.fingerprint;
     const reused = !stale && previous.find(row => row.card && row.plan.fingerprint === plan.fingerprint &&
@@ -227,26 +240,43 @@ export function curationWorker(options: Options) {
         }
       });
       if (!next) return;
-      const { plan } = next;
+      const { plan, rejection } = next;
       let result: Prepared;
       try {
         // prepare reads its inputs synchronously before its first model await.
-        result = await background('Prepare curated practice', plan.id, () => options.prepare(plan));
+        result = await background('Prepare curated practice', plan.id, () => options.prepare(plan, rejection));
       } catch (error) {
-        result = { gap: error instanceof Error ? error.message.slice(0, 200) : 'Generation failed' };
+        result = finalGap(error instanceof Error ? error.message.slice(0, 200) : 'Generation failed');
       }
       if (closed) return;
       write(() => {
-        if (!db.prepare("SELECT 1 FROM curation_preparations WHERE decision=? AND status='selected'").get(plan.id)) return;
+        function record(outcome: string, reason: string, kind?: CardKind) {
+          db.prepare(`UPDATE curation_preparations SET attempts=json_insert(attempts,'$[#]',json(?)) WHERE decision=?`)
+            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, kind }), plan.id);
+        }
+        const row = db.prepare('SELECT status,detail FROM curation_preparations WHERE decision=?').get(plan.id)!;
+        if (row.status !== 'selected') return record(String(row.status), String(row.detail));
         if (index(read()).for(plan.members) !== plan.fingerprint) {
-          change(db, plan.id, 'invalidated', 'Evidence changed during preparation');
+          const reason = 'Evidence changed during preparation';
+          record('invalidated', reason);
+          change(db, plan.id, 'invalidated', reason);
           dirtyAt = Date.now();
           return;
         }
-        if ('gap' in result) return change(db, plan.id, 'deferred', result.gap);
-        const reason = options.checks()(plan, result.card, false);
-        if (reason) return change(db, plan.id, 'deferred', reason);
+        function reject({ gap, retryable, kind }: Gap) {
+          if (retryable && !rejection) {
+            // Leave this pick selected at the head of the unprepared queue.
+            record('rejected', gap, kind);
+            return change(db, plan.id, 'selected', 'Retrying after rejection · ' + gap);
+          }
+          record('deferred', gap);
+          return change(db, plan.id, 'deferred', rejection ? `First attempt failed · ${rejection.reason}. Retry failed · ${gap}` : gap);
+        }
+        if ('gap' in result) return reject(result);
+        const failure = options.checks()(plan, result.card, false);
+        if (failure) return reject(failure);
         result.card.curation = { decision: plan.id, forms: plan.forms };
+        record('ready', 'Validated');
         change(db, plan.id, 'ready', 'Validated', result.card);
       });
     }

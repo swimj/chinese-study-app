@@ -167,18 +167,19 @@ function passTrace(db: DatabaseSync, id: string) {
   const input: CurationInput = JSON.parse(String(row.input_json));
   const members = db.prepare('SELECT candidate, key, decision, assessment FROM curation_members WHERE pass=?').all(id);
   const links = db.prepare('SELECT teaching_id, objective FROM opportunity_teaching WHERE revision=?');
-  const decisions = db.prepare(`SELECT d.id, d.revision, d.body_json, r.opportunity, r.predecessors_json,
-    r.reason, r.forms_json, r.evidence_json, p.status, p.at, p.detail, p.card, p.plan
+  const decisions = db.prepare(`SELECT d.id, d.revision AS decisionRevision, d.body_json, r.opportunity, r.predecessors_json,
+    r.reason, r.forms_json, r.evidence_json, p.*
     FROM curation_decisions d JOIN curation_revisions r ON r.id=d.revision
     LEFT JOIN curation_preparations p ON p.decision=d.id
     WHERE d.pass=? ORDER BY d.rank NULLS LAST, d.rowid`).all(id).map(d => {
     const group: Group = JSON.parse(String(d.body_json));
     const forms: string[] = JSON.parse(String(d.forms_json));
     return {
-      id: String(d.id), revision: String(d.revision), opportunity: d.opportunity,
+      id: String(d.id), revision: String(d.decisionRevision), opportunity: d.opportunity,
       predecessors: JSON.parse(String(d.predecessors_json)), reason: d.reason, forms, group,
-      evidence: JSON.parse(String(d.evidence_json)), teaching: links.all(d.revision),
+      evidence: JSON.parse(String(d.evidence_json)), teaching: links.all(d.decisionRevision),
       preparation: d.status === null ? null : { status: d.status, at: d.at, detail: d.detail,
+        attempts: JSON.parse(String(d.attempts ?? '[]')) as { at: string; outcome: string; reason: string }[],
         card: JSON.parse(String(d.card)), plan: JSON.parse(String(d.plan)) },
     };
   });
@@ -254,7 +255,11 @@ export function traceReport(path: string, args: string[]) {
         lines.push(`  ${group.rank ? 'selected #' + group.rank : group.decision} · ${label} · ${group.focus} · ${group.introduction}`,
           `    decision ${id} · revision ${revision} · ${group.rationale}`);
         for (const member of group.members.slice(1)) lines.push(`    ${member.id} · ${member.rationale}`);
-        if (preparation) lines.push(`    ${preparation.status} · ${preparation.detail}`);
+        if (preparation) {
+          preparation.attempts.forEach(({ outcome, reason }, i) =>
+            lines.push(`    Attempt ${i + 1} · ${outcome} · ${reason}`));
+          lines.push(`    ${preparation.status} · ${preparation.detail}`);
+        }
       }
     }
     return lines.join('\n');
