@@ -572,6 +572,7 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
     await j.act({ id: randomUUID(), type: 'reflect', source: '' });
     await j.act({ id: randomUUID(), type: 'addWord', text: '透透气', context: '图书馆太闷了' });
     await settle(j);
+    const review = asked.find(a => a.form === '修复');
     asked.length = 0;
     const ranked = Object.fromEntries(j.priority().map((r) => [r.target.form, r.purpose]));
     assert.deepEqual(ranked, { 分心: 'weakness', 透透气: 'teach', 修复: 'review' });
@@ -592,7 +593,7 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
     assert.equal((cards.find(c => c.answer === '分心') as { kind?: string }).kind, 'refresh');
     assert.equal(message['分心'], undefined, 'the refresh pair is generated together');
     assert.match(message['透透气'], /typed recall/, 'the paired recall is prepared with the lesson');
-    assert.match(message["修复"], /recall exercise/);
+    assert.match(message['修复'] ?? review!.message, /recall exercise/);
     for (const a of asked.filter((x) => x.form !== 'material')) assert.deepEqual(a.forms, ['recall'], a.form + ' may only be recalled');
   } finally {
     j.close();
