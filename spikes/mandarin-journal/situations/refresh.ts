@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import type { TeachTarget } from '../teaching.ts';
-import { cardExplanation, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
+import { cardExplanation, plainEnglish, recallFraming, rejectOtherEffects, type Situation } from './core.ts';
 import { changesRecordedReading, givesReading, normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type RefreshRequest = TeachTarget & { previousPrompts: string[]; taughtWith: string[] };
@@ -25,7 +25,7 @@ In sentence, write ONE new, natural sentence in contemporary Simplified Mandarin
 
 In note, start with the Chinese form, its reading in parentheses and a short English gloss for what it means here. Give at most one brief use detail that helps the sentence click. The journal supplies the reference to the original encounter itself. Write only the lexical help here.
 
-In recall.prompt, move to a different occasion: what would someone need to say then? A cue should make sense to someone who has temporarily forgotten the word. Supply either a compact English circumstance and the intended meaning, or a short Mandarin cloze with one ____ for the WHOLE expression and a clear English frame. Write the words a person needs to express (or the gap in the words they are saying), without asking “What is the Mandarin word for …?” If an English scene leaves several ideas to name, give the phrase a slot: a child finding a cricket in their sleeve could evoke surprise, fear, or disgust; 我最____虫子了 makes “be afraid of” the missing idea. Ask for just the expression, never a whole translated sentence. Leave its written form, pinyin, and other accepted answers out of the cue. Do not blank out the opening sentence, translate it, or merely swap a name. If the encounter uses 挪 to move a table, an opening about shifting a potted plant into the shade might show 把花盆挪到树荫下. Later someone might need a chair moved so a wheelchair can get through: 麻烦您把椅子往旁边____一下。 Use material appropriate to this learner's word, not these particular examples.
+In recall.prompt, move to a different occasion: what would someone need to say then? A cue should make sense to someone who has temporarily forgotten the word. ${recallFraming} Write the words a person needs to express (or the gap in the words they are saying), without asking “What is the Mandarin word for …?” If an English scene leaves several ideas to name, give the phrase a slot: a child finding a cricket in their sleeve could evoke surprise, fear, or disgust; 我最____虫子了 makes “be afraid of” the missing idea. Ask for just the expression, never a whole translated sentence. Leave its written form, pinyin, and other accepted answers out of the cue. Do not blank out the opening sentence, translate it, or merely swap a name. If the encounter uses 挪 to move a table, an opening about shifting a potted plant into the shade might show 把花盆挪到树荫下. Later someone might need a chair moved so a wheelchair can get through: 麻烦您把椅子往旁边____一下。 Use material appropriate to this learner's word, not these particular examples.
 
 The saved form is already the answer. In accepted list other written forms of this same expression that fit this cue, such as a Traditional spelling. Use an empty list when there are none. ${cardExplanation} Read the cue without looking at the explanation and make sure it evokes this use.`;
 

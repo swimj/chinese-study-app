@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { citedSpan } from '../noticed-targets.ts';
 import type { Beat } from '../teaching.ts';
-import { cardExplanation, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
+import { cardExplanation, constructionBoundary, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 import { normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type CorrectionLessonRequest = {
@@ -32,7 +32,7 @@ Read the learner's line for the point they were making. flawedForm is the wordin
 
 ${plainEnglish}
 
-In quote, copy a short, contiguous excerpt of line verbatim, including flawedForm. Give enough to recognize the moment. In meaning, acknowledge the specific idea in one short English sentence addressed to the learner. In corrected, give one natural Mandarin sentence that says it. In change, explain the one change that makes the phrasing work in this context. Keep the learner's stance and register. Write your explanations in English, including change and the later recall explanation. Write the example sentences in contemporary Simplified Mandarin.
+In quote, copy a short, contiguous excerpt of line verbatim, including flawedForm. Give enough to recognize the moment. In meaning, acknowledge the specific idea in one short English sentence addressed to the learner. In corrected, give one natural Mandarin sentence that says it. In change, explain the one change that makes the phrasing work in this context. Explain the grammar directly when that helps. Keep the learner's stance and register. Write your explanations in English, including change and the later recall explanation. Write the example sentences in contemporary Simplified Mandarin.
 
 Use null for contrast unless seeing how their wording works for a different intention would help the learner choose. When it helps, write contrast.role as a short English lead-in to the comparison. Name the pattern to keep for their original point and what would have to change for the other wording to fit. In contrast.sentence, show that other intention naturally in the original setting. Give its short English translation in contrast.meaning.
 
@@ -40,7 +40,7 @@ For example, in 下乡这个事情并不能看待得那么绝对, the speaker wa
 
 For recall, choose a different situation where someone has a reason to say the same thing with form. Read the learner's line, your examples and previousPrompts together so the new situation stands on its own. Avoid the contrast’s scenario and register. Check that the cue alone calls for the corrected pattern. If the contrast would also be a natural response, change the situation. For example, if 当中，哪一个最适合 asks which expression to choose for a formal email, avoid another email or a request to pick the best word. Have a friend ask how two everyday expressions differ in use to elicit 在用法上有什么区别.
 
-In recall.prompt, put both a short Mandarin cloze with one ____ for the expression and an English frame conveying the intended meaning. Include any detail needed to fill a slot. The cue supplies the rest of the sentence; the learner types just the missing expression. For a word like 修复, leave its object visible. For a pattern with an internal slot, blank out the whole pattern, including its filled slot. Present the English frame as something someone might say, without a label or instructions. For example, if they learned 把…看得太绝对, 孩子该不该用手机？我觉得不能____，还得看孩子多大。 with the frame “take too absolute a view of this issue” makes 把这件事看得太绝对 a precise answer. Keep Chinese answers and their readings out of the cue. In answer, give the actual Mandarin words to type. For a construction such as 越…越…, fill its slots with what the speaker would say in this cue. In accepted, include other written answers that express this same construction and fit the cue. Leave citation placeholders out of the answers. ${cardExplanation}`;
+In recall.prompt, put both a short Mandarin cloze with one ____ for the expression and an English frame conveying the intended meaning. Include any detail needed to fill a slot. ${constructionBoundary} For a word like 修复, leave its object visible. For a pattern with an internal slot, blank out the whole pattern, including its filled slot. Present the English frame as something someone might say, without a label or instructions. For example, if they learned 把…看得太绝对, 孩子该不该用手机？我觉得不能____，还得看孩子多大。 with the frame “take too absolute a view of this issue” makes 把这件事看得太绝对 a precise answer. Keep Chinese answers and their readings out of the cue. In answer, give the actual Mandarin words to type. For a construction such as 越…越…, fill its slots with what the speaker would say in this cue. In accepted, include other written answers that express this same construction and fit the cue. Leave citation placeholders out of the answers. ${cardExplanation}`;
 
 // The contrast can be quoted inside a longer cue or copied with the other wording
 // blanked out. Try the noticed forms there so a shared fragment like 你____？ alone
@@ -78,7 +78,7 @@ export const correctionLesson: Situation<typeof schema, { beats: Beat[]; recall:
       throw new Error('A correction recall must exercise the noticed construction');
     if (!recall.prompt.includes('____') || !/\p{Script=Han}/u.test(recall.prompt))
       throw new Error('A correction recall needs a Mandarin cloze for the missing expression');
-    const error = recallCueError(recall.answer, recall);
+    const error = recallCueError(recall.answer, recall, target.form);
     if (error) throw new Error(error);
     if (repeatsRecall(recall.answer, recall.prompt, [target.line, corrected, contrast?.sentence ?? '', ...target.previousPrompts]) ||
         (contrast && echoesContrast(recall.prompt, contrast.sentence, target)))

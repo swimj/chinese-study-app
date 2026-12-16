@@ -35,7 +35,20 @@ export function repeatsRecall(form: string, prompt: string, material: string[]):
     (phrase && phrase !== normalizedCue(form) && text.includes(phrase)));
 }
 
-export function recallCueError(form: string, recall: z.infer<typeof recallCue>): string | undefined {
+/** A literal edge of the target is already printed beside the gap (e.g. ____是 + 被认为).
+ * A shorter alternative alone says nothing about whether a particle is required. */
+export function splitsRecallTarget(target: string, prompt: string, answers: string[]): boolean {
+  const [before, after] = prompt.split('____');
+  if (after === undefined || !/^\p{Script=Han}+$/u.test(target)) return false;
+  return answers.some(text => {
+    const answer = text.trim();
+    if (!answer || answer.length >= target.length) return false;
+    return (target.startsWith(answer) && after.trimStart().startsWith(target.slice(answer.length))) ||
+      (target.endsWith(answer) && before.trimEnd().endsWith(target.slice(0, -answer.length)));
+  });
+}
+
+export function recallCueError(form: string, recall: z.infer<typeof recallCue>, target = form): string | undefined {
   const prompt = recall.prompt.trim();
   if (!prompt || !recall.explanation.trim() || !/\p{Script=Latin}/u.test(prompt)
       || recall.accepted.some(answer => !/\p{Script=Han}/u.test(answer)))
@@ -43,6 +56,8 @@ export function recallCueError(form: string, recall: z.infer<typeof recallCue>):
   const blanks = prompt.match(/_+/g) ?? [];
   if (blanks.length > 1 || (blanks.length && blanks[0] !== '____') || (/\p{Script=Han}/u.test(prompt) && !blanks.length))
     return 'A Mandarin recall cue needs one blank for the whole expression';
+  if (splitsRecallTarget(target, prompt, [form, ...recall.accepted]))
+    return 'A recall cloze leaves part of the target outside the blank';
   if ([form, ...recall.accepted].some(answer => normalizedCue(prompt).includes(normalizedCue(answer))))
     return 'A recall cue gives away its answer';
 }

@@ -151,7 +151,7 @@ function recall(prompt: string, answer: string, explanation: string, accepted: s
   return { kind: 'recall', prompt, choices: [], answer, explanation, accepted };
 }
 
-type Series = { match: RegExp; title: string; introduction: string; exercises: Exercise[] };
+type Series = { target?: string; match: RegExp; title: string; introduction: string; exercises: Exercise[] };
 const unrelatedReports = recall(
   '两份报告____。 The two reports have nothing to do with each other.',
   '毫不相关', '毫不相关 describes two things with no connection at all.',
@@ -257,7 +257,24 @@ const series: Series[] = [
     exercises: [emptyStation],
   },
   {
-    match: /看得太绝对/, title: 'Taking too rigid a view', introduction: 'Try giving your take on when children should use phones.',
+    target: '被认为是', match: /被认为是|会被认为荣誉/, title: 'A film classic',
+    introduction: 'Try describing a film’s reputation.',
+    exercises: [recall('这部电影____中国电影史上的一部经典之作。 This film is considered a classic of Chinese cinema.',
+      '被认为是', '是 links 被认为 to the noun phrase that tells us what the film is considered to be.', ['被認為是'])],
+  },
+  {
+    target: '有所', match: /有所/, title: 'A change in prices',
+    introduction: 'Try describing the extent of a change.',
+    exercises: [recall('这个月的菜价____下降。 Vegetable prices have fallen somewhat this month.',
+      '有所', '有所 qualifies 下降 without saying exactly how much prices fell.')],
+  },
+  {
+    target: '烛芯剪', match: /烛芯剪/, title: 'Candle care',
+    introduction: 'Recall the name of a tool for candles.',
+    exercises: [recall('Wick trimmer.', '烛芯剪', 'A pair of 烛芯剪 trims the wick of a candle.', ['燭芯剪'])],
+  },
+  {
+    target: '把…看得太绝对', match: /看得太绝对/, title: 'Taking too rigid a view', introduction: 'Try giving your take on when children should use phones.',
     exercises: [phoneUse],
   },
   {
@@ -557,11 +574,25 @@ function recentEvidence(input: TurnContext): string[] {
   ];
 }
 
+function scriptedPractice(item: Series, exercise: Exercise): TutorResult {
+  return response(item.introduction, {
+    kind: 'practice',
+    title: item.title,
+    detail: item.introduction,
+    exercise: { ...exercise, choices: [...exercise.choices], accepted: [...exercise.accepted] },
+  });
+}
+
 function practice(input: TurnContext): TutorResult {
   const allowed = (kind: Exercise['kind']) => !input.exerciseForms || input.exerciseForms.includes(kind);
-  // A target is tested by typed recall from a short English cue.
+  // Use the same scripted cues for scheduled targets and direct requests.
   if (input.practiceWord && input.exerciseForms?.includes('recall') && input.practiceWord.meaning) {
     const w = input.practiceWord;
+    const scripted = series.find(item => item.target === w.title);
+    if (scripted) {
+      const exercise = scripted.exercises.find(e => e.kind === 'recall' && !input.previousPrompts?.includes(e.prompt));
+      return exercise ? scriptedPractice(scripted, exercise) : response('');
+    }
     const cue = w.meaning.replace(/\.$/, '') + '.';
     // A settling word comes back on later days, so its cue varies.
     const prompt = [cue, 'From memory: ' + cue, 'Once more: ' + cue].find((p) => !input.previousPrompts?.includes(p));
@@ -632,12 +663,7 @@ function practice(input: TurnContext): TutorResult {
       const exercise = item.exercises.find(candidate => fits(candidate) && (!offersWriting ||
         (candidate.kind === 'open' && writing.material !== 'revisited' && freshTopic(scriptedTopic(candidate.prompt) ?? item.title))));
       if (!exercise) continue;
-      return response(item.introduction, {
-        kind: 'practice',
-        title: item.title,
-        detail: item.introduction,
-        exercise: { ...exercise, choices: [...exercise.choices], accepted: [...exercise.accepted] },
-      });
+      return scriptedPractice(item, exercise);
     }
   }
   if (writing && (writing.material === 'revisited' || hasScriptedWriting)) return everyday();

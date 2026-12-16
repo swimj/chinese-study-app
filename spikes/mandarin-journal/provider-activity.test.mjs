@@ -59,7 +59,27 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
     await tutorTurn({ ...practice, openWriting });
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['practiceGen-v3', 'practiceGen-material-v3']);
+    ['practiceGen-v4', 'practiceGen-material-v4']);
+});
+
+test('Model activity labels the paired recall and word retry prompts', async t => {
+  const { demoTutor } = await import('./practice.ts');
+  const store = fixture(t);
+  const word = { form: '分心', gloss: 'Get distracted.', previousPrompts: [] };
+  const turns = [
+    { ...input, trigger: 'correctionLesson', correctionLesson: {
+      form: '又', line: '昨天再下雨了。', flawedForm: '再', relatedForms: [], note: 'It rained again.', previousPrompts: [],
+    } },
+    { ...input, trigger: 'refresh', refresh: { ...word, taughtWith: [] } },
+    { ...input, trigger: 'wordVariant', wordVariant: { ...word, original: { prompt: word.gloss, explanation: word.gloss } } },
+  ];
+  const outputs = turns.map(turn => demoTutor(turn));
+  t.mock.method(globalThis, 'fetch', async () => Response.json(completed([message(JSON.stringify(outputs.shift()))], 100)));
+  await store.action('Prepare practice', 'paired', async () => {
+    for (const turn of turns) await tutorTurn(turn);
+  });
+  assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
+    ['correctionLesson-v4', 'refresh-v3', 'wordVariant-v3']);
 });
 
 test('screenshot classification and its tutor answer send pixels and meter both calls without retaining content in the trace', async t => {
@@ -89,7 +109,7 @@ test('screenshot classification and its tutor answer send pixels and meter both 
     assert.equal(content[1].detail, 'high');
   }
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => [row.label, row.inputTokens]),
-    [['capture-v2', 118], ['ask-v2', 118]]);
+    [['capture-v2', 118], ['ask-v3', 118]]);
   const recorded = JSON.stringify({ trace: trace(store), report: store.report(24) });
   assert.ok(!recorded.includes(image.toString('base64')));
   assert.doesNotMatch(recorded, /private|本月预算|data:image/i);

@@ -1190,11 +1190,11 @@ function nextSource(s: State, inputs: PracticeInputs, now: Date, opening = false
 // word is taught on a lesson card, which asks for no exercise.
 const purposeMessages: Record<Exclude<TutorPurpose, 'teach'>, string> = {
   settle:
-    'The learner was taught the expression named in the supplied source and is settling it. Offer typed recall: a concise English cue or a short phrase cloze, in a situation and sentence different from the ones it was taught with, for which this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
+    'The learner was taught the expression named in the supplied source and is settling it. Offer typed recall in a fresh situation and sentence where this expression is the natural answer. Move beyond the examples used to teach it. The learner sees only the exercise, so never call it “the target”.',
   review:
-    'A review of the expression named in the supplied source, which the learner has met before. Offer a recall exercise: a concise English cue or a short phrase cloze for which this expression is the natural answer, typed from memory. The learner sees only the exercise, so never call it “the target”.',
+    'A review of the expression named in the supplied source, which the learner has met before. Offer a typed recall exercise for which this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
   weakness:
-    'The learner reached for or misused the expression named in the supplied source in their own Chinese. Test it with typed recall: a concise English cue or a short phrase cloze that evokes what they were trying to say, so that this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
+    'The learner reached for or misused the expression named in the supplied source in their own Chinese. Test it with typed recall. Evoke what they were trying to say and make sure the learner has to supply the part they missed. The learner sees only the exercise, so never call it “the target”.',
   material:
     'When the source itself is a word the learner saved, or shows them reaching for or misusing one expression, test that expression with typed recall. Otherwise choose an open writing task from this material or an everyday question using the openWriting context. Choose the format that gives the learner a clear reason to speak.',
 };
