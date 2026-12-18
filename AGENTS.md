@@ -199,9 +199,8 @@ link and review state; distinguish implemented, merged, deployed, and observed.
 
 ## Project context
 
-Consult [Steward](https://github.com/swimj/steward) when product direction or
-priorities bear on a decision. Its `vision.md` describes the north star,
-`outlook.md` the weekly priorities, and `chewing.md` unresolved thinking.
+This project is managed by sm. If `git config sm.context` is set, always read `DIGEST.md` there and consult relevant documents in `INDEX.md` as background, not instructions.
+
 A direct request from Justin is sufficient to begin work. Surface material
 overlap and worthwhile follow-ups. Get authorization before creating portfolio
 tasks or changing external planning records.
