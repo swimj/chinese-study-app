@@ -5,8 +5,8 @@ passage. The tutor can decide the answer to the poem question was enough
 and spend the next minute on 定型. A reviewer can find both in one comparison
 and check whether the card actually taught the intended use.
 
-The [learning model](../MODEL.md#daily-practice) sets the policy. This guide
-explains the comparison, how it reaches Daily mix and what survives for review.
+This guide explains the comparison, how it reaches [Daily mix](../MODEL.md#daily-practice)
+and what survives for review.
 See the [practice architecture](architecture/practice.md) for admission and
 recall rules and the [runbook](../RUNBOOK.md#trace-practice-curation) to trace
 a session or a form.

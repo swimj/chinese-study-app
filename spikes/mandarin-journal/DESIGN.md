@@ -173,9 +173,9 @@ openness, so the learner can tell which mode they're in by who is speaking.
     guess is wrong, asking for clarification is what a friend would do.
 
   Grammar patterns and natural expression belong to the tutor. What the
-  partner explains or recasts can count as teaching under
-  [MODEL principle 5](MODEL.md#principles). The journal reviews Talk
-  exchanges through **Reflect with tutor**.
+  partner explains or recasts can count as teaching. See the
+  [teaching records](MODEL.md#teaching-and-follow-ups). The journal reviews
+  Talk exchanges through **Reflect with tutor**.
 
 ### Phone
 
@@ -228,8 +228,7 @@ conversation itself can be the point of the project.
 
 These are ordered by how often they decide something.
 
-1. **Lead with the memory.** [Production is the product](MODEL.md#principles)
-   describes what the learner does. Showing a sentence the learner said well
+1. **Lead with the memory.** Showing a sentence the learner said well
    can feel bland or condescending. If points in progress appear on Home
    [later](#later), lead with the moment each came from.
 2. **The memory is what makes it ours.** A piece with a real tie to the past
@@ -238,7 +237,7 @@ These are ordered by how often they decide something.
    you" is fine; an invented "that night you…" is not. This is the same
    truthfulness rule as for [pictures](MEDIA.md).
 3. **Ambient isn't study.** Seeing something on Home counts as no evidence and
-   never becomes a schedule ([MODEL principles 2 and 4](MODEL.md#principles)).
+   never becomes a schedule (see [daily practice](MODEL.md#daily-practice)).
    Serious study happens in sessions.
 4. **Themes emerge or are declared, never forced.** A single rich item is its
    own theme. Grouping starts once material builds up across sources. A
