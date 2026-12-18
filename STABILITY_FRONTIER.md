@@ -24,9 +24,7 @@ to it. For the Mandarin Journal's product direction and principles, see the
 [project context](AGENTS.md#project-context). The journal's
 [learning model](spikes/mandarin-journal/MODEL.md) covers practice mechanics.
 
-The [Steward workspace](AGENTS.md#11-project-context-and-task-scope) and direct
-task instructions carry current product priorities. This frontier describes
-the architectural boundary for implementation.
+For project background, see [Project context](AGENTS.md#project-context).
 
 ## Safe implementation assumptions
 
