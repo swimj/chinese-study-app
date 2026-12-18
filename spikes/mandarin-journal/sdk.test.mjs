@@ -81,6 +81,17 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.equal(ask.readingContext, input.readingContext);
   assert.equal(ask.recentChatTurns, undefined);
   assert.equal(ask.previousPrompts, undefined);
+  const reminderRepair = { focus: 'Interchangeable words', forms: ['通用', '互换', '基本上可以互换'],
+    teaching: '这两个词基本上可以互换。', draft: 'Compare 通用 and 互换.' };
+  const preparationFeedback = 'Your previous attempt was rejected: missing 基本上可以互换.';
+  const repair = { ...input, trigger: 'reminderRepair', reminderRepair, preparationFeedback };
+  const reminder = '通用 describes broad use. 这两个词基本上可以互换 means these words are usually interchangeable.';
+  replies = [structured({ reply: reminder })];
+  assert.equal(validateTurn('reminderRepair', await tutorTurn(repair), repair), reminder);
+  assert.deepEqual(userPayload(requests.at(-1)), { ...reminderRepair, preparationFeedback });
+  assert.deepEqual(required(requests.at(-1)), ['reply']);
+  assert.deepEqual(requests.at(-1).tools ?? [], []);
+
   const captureInput = {
     ...input, trigger: 'capture', surface: 'home', message: '这本书值得再读一遍。', source: 'Book club',
   };

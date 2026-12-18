@@ -456,7 +456,10 @@ If **Nothing more ready right now** appears, check whether preparation is
 in progress or a recent comparison failed. A comparison failure preserves
 valid plans. A `reserve` plan can serve under its original decision while a
 new batch is being prepared. A selected plan can be deferred if preparation cannot
-produce or grade the requested introduction. Read its preparation detail.
+produce or grade the requested introduction. Look for `Attempt 1` and
+`Attempt 2` under the decision. A rejected draft gets one retry with the
+reason shown. In JSON, `preparation.attempts` keeps both outcomes even after
+assignment. Plans prepared before attempt recording have an empty list.
 A withdrawal or flag can invalidate a plan immediately. A later pass can
 replenish the pool. **Check again** uses whatever is ready then. There is
 no switch to a different selector. `journal:priority` reports target evidence

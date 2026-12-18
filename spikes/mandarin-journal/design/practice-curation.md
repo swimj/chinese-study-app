@@ -96,6 +96,16 @@ and its reason. For example, a standalone sentence revision has no renderer.
 Revisions reserved by open writing feedback follow their own session rules.
 There is no generic refresh fallback.
 
+When generated content misses the selected point, the worker gives the
+generator the rejection reason and tries the same plan once more. For
+example, the comparison writes the first reminder. If it leaves out one
+of the grouped expressions, a [reminder rewrite](../situations/reminder.ts)
+gets the draft, missing wording, focus, expressions and cited teaching.
+It can change only the reminder text. Both attempts face the same checks.
+A second failure defers the plan with both reasons. Missing sources,
+eligibility restrictions and provider errors get no retry. A change in
+evidence can invalidate either attempt.
+
 The December 16 read-only trial illustrates why citations matter. One
 comparison proposed a reminder for 定型 based on a save and a lookup. A second
 on the same snapshot reported no teaching and proposed direct recognition.
@@ -158,7 +168,7 @@ Each comparison adds decisions without rewriting any previous ones.
 | `curation_members` | Each pass-local ID, stable key, forms, assessment or grouping reason and linked decision. Failed comparisons retain members without decisions. |
 | `curation_opportunities` and `curation_revisions` | Stable group ID, predecessors, reason, forms, evidence references including sense or construction where known, teaching intention, objectives and introduction. |
 | `curation_decisions` | Pass and revision, value, rationale, chosen introduction, teaching citation, disposition and rank. |
-| `curation_preparations` | Current status and detail for each selected plan, including generation gaps, invalidation, replacement or the prepared card. |
+| `curation_preparations` | Current status, detail and prepared card for each selected plan. Completed preparation attempts keep their times, outcomes and reasons through later status changes. |
 | `curation_servings` | Session, position, card, reason, assignment time, open claims, applicable limits, higher selections bypassed and the decision when one applies. Follow-ups can inherit the opener's decision. |
 | `practice_presentations`, `teaching_events` and `opportunity_teaching` | Confirmed card display, delivered teaching and links to revisions and objectives. A crash after assignment can leave display unconfirmed. |
 | `events` and `practice_attempts` | Actions, answers, feedback, callbacks and flags linked by card or event ID. |
