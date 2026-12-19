@@ -645,24 +645,36 @@ test('a stalled top-up cannot block the next opening and a failed pass retains t
   assert.ok(count() > 8);
 });
 
-test('a selected unsupported introduction is an explicit preparation gap and never a refresh', async t => {
-  const { j, db } = fixture(t, { ...demo, async compare(input) {
-    const groups = await demoCuration(input);
-    return groups.map(g => ({ ...g, introduction: 'revision' as const }));
-  }, async tutor() { assert.fail('no generator for standalone revision'); } });
-  material(db);
+test('a saved standalone revision is deferred on restart without generating a substitute', async t => {
+  const { db, j, path } = contrastFixture(t, () => repaired);
   await idle(j);
-  const gaps = db.prepare('SELECT status,detail,card,json_array_length(attempts) AS count FROM curation_preparations').all();
-  assert.ok(gaps.length);
-  for (const row of gaps) {
-    assert.equal(row.status, 'deferred');
-    assert.match(String(row.detail), /revision/);
-    assert.equal(row.count, 1);
-    assert.equal(row.card, null);
-  }
-  const result = await start(j);
-  assert.ok(result.practice.done);
-  assert.equal(result.practice.card, null);
+  // A new prompt triggers comparison. If it fails, the old queue still reaches preparation.
+  db.exec(`UPDATE curation_worker SET compared='older prompt';
+    UPDATE curation_preparations SET status='selected', card=NULL, attempts='[]',
+      plan=json_set(plan, '$.group.introduction', 'revision', '$.group.value', 'high')`);
+  const calls: TurnContext[] = [];
+  const resumed = openJournal(path, {
+    ...demo,
+    async compare() { throw new Error('Comparison unavailable'); },
+    async tutor(ctx) {
+      calls.push(ctx);
+      return demoTutor(ctx);
+    },
+  });
+  try {
+    await idle(resumed);
+    assert.equal(db.prepare('SELECT failure FROM curation_passes ORDER BY seq DESC LIMIT 1').get()!.failure,
+      'Comparison unavailable');
+    assert.equal(calls.length, 0);
+    const gap = db.prepare('SELECT status,detail,card,json_array_length(attempts) AS count FROM curation_preparations').get()!;
+    assert.equal(gap.status, 'deferred');
+    assert.match(String(gap.detail), /revision/);
+    assert.equal(gap.count, 1);
+    assert.equal(gap.card, null);
+    const result = await start(resumed);
+    assert.ok(result.practice.done);
+    assert.equal(result.practice.card, null);
+  } finally { resumed.close(); }
 });
 
 test('carried cards cannot fill the preparation target ahead of a new number one', async t => {
