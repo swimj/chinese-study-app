@@ -441,9 +441,11 @@ node journal-cli.ts trace --session latest --json
 - `--form 分心` finds every pass with that exact form as a member, including
   declines, deferrals and failed comparisons. Quoted mentions alone don't
   qualify. A form can belong to a larger group.
-- `--json` includes the frozen inputs, assessments, decisions, preparations,
-  card details and bypass reasons. Match `cards[].decision` to a decision
-  in `passes[].decisions`. Follow the group’s member IDs to `input.candidates`
+- `--json` includes assessments, decisions, preparations, card details and
+  bypass reasons. Each pass's `input` is the frozen comparison data. From
+  `curate-v6` onward, `snapshot` holds the full journal evidence separately.
+  Earlier passes sent the full snapshot as `input`. Match `cards[].decision`
+  to a decision in `passes[].decisions`. Follow the group’s member IDs to `input.candidates`
   and their event numbers to `input.evidence[].seq`. Check `presented`,
   teaching and attempt events separately. An assignment can lack a display
   receipt. [Record map](design/practice-curation.md#following-a-decision-back-from-practice)
@@ -511,12 +513,21 @@ report at that path with a mode `0600` file. Choose separate paths to compare
 passes. An invalid or incomplete result leaves the previous file intact.
 There is no apply mode, journal write or Model activity entry.
 
+Open a saved preview with `node journal-cli.ts trace --report FILE`. Add
+`--json` for the complete record. This reads versions 1–3 without contacting
+the model or opening the journal. The `input` field holds the comparison data
+as recorded at the time. Version 3 keeps the full pool in `snapshot` and the
+event ID map in `eventIds`. In versions 1 and 2 the whole pool was the input.
+Offline previews use scripted decisions.
+
 To audit one choice, find its ID in `input.candidates`, then its membership
 in `groups`. Follow the candidate’s `events` and any `lookupCardEvents` to
 `input.evidence[].seq`. Match `taughtAt` to a member’s `teaching[].id` and
 read the delivered excerpt to verify that it covers the proposed focus.
-Check `input.excluded` for absent spellings. Keep sidecars and snapshots
-private. The preview makes no preparations or serving decisions.
+Check `input.excluded` for absent spellings and `snapshot.excluded` for
+the reasons. Older records include the reasons in `input.excluded`.
+Keep sidecars and snapshots private. The preview makes no preparations
+or serving decisions.
 
 ## Rejudge saved words
 

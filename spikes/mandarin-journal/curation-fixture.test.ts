@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { fileURLToPath } from 'node:url';
 import type { CurationInput } from './curation-pool.ts';
+import type { CurationView } from './curation-view.ts';
 import type { Group } from './curation-report.ts';
 import { buildFixture } from './fixture.ts';
 import { openJournal } from './journal.ts';
@@ -21,7 +22,7 @@ type Trace = {
     events: { id: string }[]; teaching: { event_id: string }[];
   }[];
   passes: {
-    id: string; input: CurationInput;
+    id: string; input: CurationView; snapshot: CurationInput;
     members: { candidate: string; key: string; decision: string; assessment: string }[];
     decisions: { id: string; revision: string; forms: string[]; group: Group }[];
   }[];
@@ -88,7 +89,7 @@ test('the fixture CLI separates queued practice and traces a prepared opening an
   assert.ok(chosen.group.rationale.trim());
   assert.ok(pass.decisions.some(d => d.group.decision === 'declined'), 'the report includes unchosen alternatives');
   assert.equal(pass.members.length, pass.input.candidates.length);
-  for (const { id, key } of pass.input.candidates) {
+  for (const { id, key } of pass.snapshot.candidates) {
     const member = pass.members.find(m => m.candidate === id && m.key === key)!;
     const decision = pass.decisions.find(d => d.id === member.decision)!;
     assert.ok(member.assessment.trim());
@@ -102,7 +103,7 @@ test('the fixture CLI separates queued practice and traces a prepared opening an
   // Compare the form search against all frozen inputs, including passes that served no cards.
   using db = new DatabaseSync(path, { readOnly: true });
   const frozen = db.prepare('SELECT id, input_json FROM curation_passes ORDER BY seq').all().map(row => ({
-    id: row.id, input: JSON.parse(String(row.input_json)) as CurationInput,
+    id: row.id, input: JSON.parse(String(row.input_json)) as CurationView,
   }));
   assert.deepEqual(pass.input, frozen.find(p => p.id === pass.id)?.input);
   const expected = frozen.filter(p => p.input.candidates.some(c => c.forms.includes('分心')));

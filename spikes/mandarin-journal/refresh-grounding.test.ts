@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { demoCuration } from './demo-curation.ts';
-import type { CurationInput } from './curation-pool.ts';
+import type { CurationView } from './curation-view.ts';
 import { openJournal } from './journal.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
@@ -19,7 +19,7 @@ const at = new Date(lessonDay.setUTCHours(12, 0, 0, 0)).toISOString();
 const later = new Date(Date.parse(at) + 1000).toISOString();
 const live = {
   mode: 'live' as const,
-  compare: (input: CurationInput) => demoCuration(input, true),
+  compare: (input: CurationView) => demoCuration(input, true),
   friend: async (ctx: TurnContext) => demoFriend(ctx),
   tutor: async (ctx: TurnContext) => demoTutor(ctx),
 };

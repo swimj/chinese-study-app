@@ -1,17 +1,19 @@
 // The comparison history belongs to the journal. Plans may expire, but no
 // later preparation, lesson or change of mind rewrites the tutor's decision.
 import { createHash, randomUUID } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import type { Candidate, CurationInput, curationPool } from './curation-pool.ts';
 import type { Group } from './curation-report.ts';
+import type { CurationView } from './curation-view.ts';
 import { transaction } from './practice-storage.ts';
 import { requireJournalCopy } from './private-report.ts';
 
 type Snapshot = ReturnType<typeof curationPool>;
 type Pass = {
   id: string; at: string; day: string; trigger: string; model: string; version: string; instructions: string;
-  effort: string; usage?: unknown; raw?: unknown; failure?: string;
+  input: CurationView; effort: string; usage?: unknown; raw?: unknown; failure?: string;
 };
 export type HistoricalDecision = { id: string; revision: string; group: Group; members: Candidate[] };
 
@@ -41,6 +43,9 @@ export function initializeHistory(db: DatabaseSync) {
       revision TEXT NOT NULL REFERENCES curation_revisions(id), teaching_id INTEGER NOT NULL, objective TEXT NOT NULL,
       PRIMARY KEY(revision,teaching_id));
   `);
+  // Older passes sent the complete input_json. Leave those records untouched.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_passes') WHERE name='snapshot_json'").get())
+    db.exec('ALTER TABLE curation_passes ADD COLUMN snapshot_json TEXT');
   for (const table of ['curation_passes', 'curation_opportunities', 'curation_revisions', 'curation_decisions', 'curation_members'])
     for (const verb of ['UPDATE', 'DELETE'])
       db.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_no_${verb} BEFORE ${verb} ON ${table}
@@ -120,11 +125,11 @@ export function appendPass(db: DatabaseSync, snapshot: Snapshot, info: Pass, gro
     const { input, eventIds } = snapshot;
     const lookups = input.candidates.filter(c => c.lookups).map(c => [c.key, c.lookups]);
     db.prepare(`INSERT INTO curation_passes(id,at,day,trigger,previous,model,version,instructions,prompt_hash,effort,
-      usage_json,raw_json,failure,input_json,event_ids_json,lookup_hash)
-      VALUES (?,?,?,?,(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1),?,?,?,?,?,?,?,?,?,?,?)`).run(
+      usage_json,raw_json,failure,input_json,event_ids_json,lookup_hash,snapshot_json)
+      VALUES (?,?,?,?,(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1),?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       info.id, info.at, info.day, info.trigger, info.model, info.version, info.instructions, hash(info.instructions), info.effort,
       JSON.stringify(info.usage ?? null), JSON.stringify(info.raw ?? null), info.failure ?? null,
-      JSON.stringify(input), JSON.stringify(eventIds), hash(JSON.stringify(lookups)));
+      JSON.stringify(info.input), JSON.stringify(eventIds), hash(JSON.stringify(lookups)), JSON.stringify(input));
     const record = db.prepare('INSERT INTO curation_members VALUES (?,?,?,?,?,?)');
     if (info.failure !== undefined) {
       if (groups.length) throw new Error('A failed pass cannot publish decisions');
@@ -164,7 +169,8 @@ export function appendPass(db: DatabaseSync, snapshot: Snapshot, info: Pass, gro
 
 function passTrace(db: DatabaseSync, id: string) {
   const row = db.prepare('SELECT * FROM curation_passes WHERE id=?').get(id)!;
-  const input: CurationInput = JSON.parse(String(row.input_json));
+  const input: CurationView | CurationInput = JSON.parse(String(row.input_json));
+  const snapshot: CurationInput | undefined = row.snapshot_json ? JSON.parse(String(row.snapshot_json)) : undefined;
   const members = db.prepare('SELECT candidate, key, decision, assessment FROM curation_members WHERE pass=?').all(id);
   const links = db.prepare('SELECT teaching_id, objective FROM opportunity_teaching WHERE revision=?');
   const decisions = db.prepare(`SELECT d.id, d.revision AS decisionRevision, d.body_json, r.opportunity, r.predecessors_json,
@@ -187,7 +193,7 @@ function passTrace(db: DatabaseSync, id: string) {
     id, at: row.at, day: row.day, trigger: row.trigger, previous: row.previous, failure: row.failure,
     status: row.failure === null ? 'complete' : 'failed', model: row.model, prompt: row.instructions, version: row.version, promptHash: row.prompt_hash,
     effort: row.effort, usage: JSON.parse(String(row.usage_json)), lookupHash: row.lookup_hash,
-    input, eventIds: JSON.parse(String(row.event_ids_json)), members, decisions,
+    input, snapshot, eventIds: JSON.parse(String(row.event_ids_json)), members, decisions,
   };
 }
 
@@ -225,13 +231,35 @@ function trace(db: DatabaseSync, session?: string, form?: string) {
   return { session, form, cards, passes };
 }
 
+export const previewFormat = 'journal-curation-v3';
+export function isPreviewFormat(format: unknown) {
+  return format === previewFormat || format === 'journal-curation-v2' || format === 'journal-curation-v1';
+}
+
+// Historical previews contain the input used at the time. Never run today's
+// projection over an older comparison.
+function tracePreview(path: string, json: boolean) {
+  requireJournalCopy(path);
+  let report;
+  try { report = JSON.parse(readFileSync(path, 'utf8')); } catch { /* Avoid quoting private file contents. */ }
+  if (!isPreviewFormat(report?.format) || !report.input || !Array.isArray(report.groups))
+    throw new Error('Expected a private curation report.');
+  if (json) return JSON.stringify(report, null, 2);
+  const groups: Group[] = report.groups;
+  return ['Dry run · ' + report.model + ' · ' + report.version, ...groups.map(g =>
+    g.members.map(m => m.id).join(' + ') + ' · ' + (g.rank ? 'selected #' + g.rank : g.decision) +
+      ' · ' + g.focus + ' · ' + g.rationale)].join('\n');
+}
+
 // This is a private diagnostic. The text view follows cards to decisions and
 // alternatives. JSON additionally includes each complete frozen model input.
 export function traceReport(path: string, args: string[]) {
   const { values } = parseArgs({ args, options: {
-    session: { type: 'string' }, form: { type: 'string' }, json: { type: 'boolean' },
+    report: { type: 'string' }, session: { type: 'string' }, form: { type: 'string' }, json: { type: 'boolean' },
   } });
-  if (!!values.session === !!values.form) throw new Error('Use trace --session ID (or latest) or --form FORM [--json].');
+  if ([values.session, values.form, values.report].filter(Boolean).length !== 1)
+    throw new Error('Use trace (--session ID (or latest) | --form FORM | --report FILE) [--json].');
+  if (values.report) return tracePreview(values.report, !!values.json);
   requireJournalCopy(path);
   const db = new DatabaseSync(path, { readOnly: true });
   try {

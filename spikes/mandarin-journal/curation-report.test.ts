@@ -6,8 +6,11 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { traceReport } from './curation-history.ts';
+import { curationWorker, initializeCuration } from './curation-worker.ts';
 import { collectCuration, curationPool, type CurationInput } from './curation-pool.ts';
 import { curationReport, decisions } from './curation-report.ts';
+import { curationView, type CurationView } from './curation-view.ts';
 import { buildFixture } from './fixture.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { initializeTeaching } from './teaching-events.ts';
@@ -51,7 +54,7 @@ test('offline CLI compares the actual fixture without changing the database, led
   assert.equal(report.counts.deferred, 1);
   assert.ok(report.counts.declined > 0);
   assert.equal(report.counts.groups, report.counts.candidates - 1);
-  const input: CurationInput = report.input;
+  const input: CurationView = report.input;
   assert.deepEqual(decisions(input, report.raw), report.groups);
   const members = decisions(input, report.raw).flatMap(group => group.members);
   assert.deepEqual(members.map(m => m.id).sort(), input.candidates.map(c => c.id).sort());
@@ -102,6 +105,7 @@ test('the pool recovers blocked admissions, links a common ask, and distinguishe
   assert.deepEqual(item('定型')?.sources, ['reading-save']);
   assert.equal(item('何妨'), undefined);
   assert.equal(input.excluded['何妨'], 'withdrawn');
+  assert.deepEqual(curationView(input).excluded, ['何妨']);
   assert.ok(item('词0')?.sources.includes('target'));
   assert.ok(item('词1')?.sources.includes('noticed'));
   assert.deepEqual(item('词0')?.events.map(seq => eventIds[seq]), ['q', 'lesson']);
@@ -116,6 +120,17 @@ test('the pool recovers blocked admissions, links a common ask, and distinguishe
   assert.deepEqual(input.evidence.find(e => e.kind === 'ask')?.judgmentIds, ['notice']);
   assert.equal(input.lookupLedger, false);
 });
+
+function streamed(raw: unknown) {
+  const response = { id: 'stub', object: 'response', status: 'completed', usage: { input_tokens: 100, output_tokens: 10 },
+    output: [{ id: 'assessment', type: 'message', content: [{ type: 'output_text', text: JSON.stringify(raw) }] }] };
+  const events = [
+    { type: 'response.created', response: { ...response, status: 'in_progress', output: [] } },
+    { type: 'response.completed', response },
+  ];
+  const stream = events.map((event, sequence_number) => 'data: ' + JSON.stringify({ ...event, sequence_number }) + '\n\n').join('');
+  return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
+}
 
 test('one strong tutor request across sources, with membership and objective checks before replacement', async t => {
   const { path, root } = sandbox(t);
@@ -146,18 +161,11 @@ test('one strong tutor request across sources, with membership and objective che
     assert.equal(request.text.format.strict, true);
     assert.deepEqual(request.text.format.schema.required, ['assessments', 'order']);
     assert.deepEqual(request.text.format.schema.properties.assessments.required, ['C1', 'C2', 'C3']);
-    const input: CurationInput = JSON.parse(request.input);
+    const input: CurationView = JSON.parse(request.input);
     assert.deepEqual(input.candidates.map(c => c.sources), [['reading-save', 'lookup'], ['ask'], ['material']]);
     assert.equal(input.candidates[0].lookups?.[0].count, 1);
     assert.equal(request.stream, true);
-    const response = { id: 'stub', object: 'response', status: 'completed', usage: { input_tokens: 100, output_tokens: 10 },
-      output: [{ id: 'assessment', type: 'message', content: [{ type: 'output_text', text: JSON.stringify(raw) }] }] };
-    const events = [
-      { type: 'response.created', response: { ...response, status: 'in_progress', output: [] } },
-      { type: 'response.completed', response },
-    ];
-    const stream = events.map((event, sequence_number) => 'data: ' + JSON.stringify({ ...event, sequence_number }) + '\n\n').join('');
-    return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
+    return streamed(raw);
   });
   const summary = await curationReport(path, args);
   assert.equal(http.mock.callCount(), 1);
@@ -305,16 +313,16 @@ test('a practice lookup can cite the source card’s feedback without inheriting
   const raw = { assessments: { C1: { taughtAt: 33, value: 'medium',
     focus: 'Recall 办法 in context', objectives: ['recognition'], introduction: 'reminder',
     rationale: 'The earlier feedback discussed the sense.' } }, order: [] };
-  assert.throws(() => decisions(input, raw), /Teaching event/);
+  assert.throws(() => decisions(curationView(input), raw), /Teaching event/);
   input.candidates[0].teaching = [{ id: 33, objective: 'Understand 办法', excerpt: '办法 is a way to solve a problem.' }];
-  const [group] = decisions(input, raw);
+  const [group] = decisions(curationView(input), raw);
   assert.equal(group.taughtAt, 33);
   assert.equal(group.introduction, 'reminder');
   assert.ok(!('reminder' in group));
-  assert.throws(() => decisions(input, { ...raw, assessments: { C1: { ...raw.assessments.C1, reminder: 'old text' } } }),
+  assert.throws(() => decisions(curationView(input), { ...raw, assessments: { C1: { ...raw.assessments.C1, reminder: 'old text' } } }),
     /valid assessment/);
   input.candidates[0].teaching = [{ id: 33, objective: 'Expected answer only', excerpt: '办法' }];
-  const [bare] = decisions(input, raw);
+  const [bare] = decisions(curationView(input), raw);
   assert.equal(bare.introduction, 'lesson', 'the answer alone did not teach this distinction');
 });
 
@@ -369,11 +377,11 @@ test('a full ordered pool competes with one grouped decision per receptive quest
     { focus: 'Reach for a useful expression.', objectives: ['production'], introduction: 'direct',
       taughtAt: null, value: 'high', rationale: 'Useful across conversations.' }]));
   const order = input.candidates.slice(5).map(c => c.id).reverse();
-  const groups = decisions(input, { assessments, order });
+  const groups = decisions(curationView(input), { assessments, order });
   assert.deepEqual(groups.filter(g => g.decision === 'selected').map(g => g.id), order);
   assert.equal(groups[35].rank, 36);
   assert.deepEqual(groups.slice(36).map(g => [g.decision, g.members.length]), [['deferred', 3], ['declined', 2]]);
-  assert.throws(() => decisions(input, { assessments, order: [...order, 'C1'] }), /valid assessment/);
+  assert.throws(() => decisions(curationView(input), { assessments, order: [...order, 'C1'] }), /valid assessment/);
 });
 
 test('the exact saved occurrence, open reading sources and teaching receipts survive a closed-copy preview', t => {
@@ -390,8 +398,11 @@ test('the exact saved occurrence, open reading sources and teaching receipts sur
       context: { sentences: ['这个方案还没有定型。'] } });
     initializeTeaching(db);
   });
-  const { candidates } = curationPool(path, new Date()).input;
+  const { input } = curationPool(path, new Date());
+  const { candidates } = curationView(input);
   const selected = candidates.find(c => c.forms.includes('定型'));
+  assert.ok(selected?.readingSaves?.[0].at);
+  assert.ok(!('threadId' in selected.readingSaves[0]));
   assert.equal(selected?.teaching?.[0].excerpt, '这个方案还没有定型。');
   assert.deepEqual(selected?.readingSaves?.[0].source,
     { documentId: 'paper', title: 'Design notes', sentence: '这个设计还没定型。' });
@@ -415,4 +426,97 @@ test('a lookup flag invalidates the evidence cache between snapshots on the same
     lookup.flag(id);
     assert.deepEqual(read(), []);
   } finally { db.close(); }
+});
+
+test('preview and worker send and record identical evidence while history retains the full snapshot', async t => {
+  const { path } = sandbox(t);
+  await buildFixture(path);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const at = new Date().toISOString();
+  const correction = { line: '昨天再下雨了', flawedForm: '再', form: '又', relatedForms: [], note: 'Already happened.' };
+  {
+    using db = new DatabaseSync(path);
+    db.prepare("UPDATE practice_state SET practice=json_set(practice,'$.topicPreferences',json(?)) WHERE id=1")
+      .run(JSON.stringify([{ description: 'Weekend plans', at }]));
+    appendEvent(db, { id: 'slip', kind: 'reflect', surface: 'talk', at, text: correction.line });
+    addJudgment(db, { id: 'notice', eventId: 'slip', source: 'demo/notice-v3', at, body: {
+      uses: [], intended: [], needs: [{ form: '又', evidence: correction.line, note: correction.note }],
+    } });
+    upsertTarget(db, { form: '又', origin: 'noticed', at, gloss: 'again', correction: { ...correction, eventId: 'slip' } });
+    db.prepare(`INSERT INTO teaching_events(receipt,event_id,kind,at,objective,excerpt,forms_json)
+      VALUES ('shown','slip','reply',?,'Repetition','昨天又下雨了','["又"]')`).run(at);
+  }
+  const { input: snapshot } = curationPool(path, new Date());
+  const requests: string[] = [];
+  setDecisionKey(t, 'OPENAI_API_KEY', 'stub-key');
+  t.mock.method(globalThis, 'fetch', async (_url: Parameters<typeof fetch>[0], init?: RequestInit) => {
+    requests.push(JSON.parse(String(init?.body)).input);
+    return streamed({ assessments: Object.fromEntries(snapshot.candidates.map(({ id }) => [id, {
+      focus: 'Context', rationale: 'No more practice', taughtAt: null, value: 'low', objectives: [], introduction: 'none',
+    }])), order: [] });
+  });
+  await curationReport(path, ['--dry-run', '--api']);
+  const preview = JSON.parse(traceReport(path, ['--report', path + '.curation.json', '--json']));
+  using db = new DatabaseSync(path);
+  const worker = curationWorker({
+    path, db, zone: () => snapshot.zone, review: async () => {}, background: (_, __, work) => work(),
+    checks: () => () => undefined, prepare: async () => { throw new Error('Nothing selected'); },
+  });
+  try { await worker.wake('session'); } finally { worker.close(); }
+  const pass = JSON.parse(traceReport(path, ['--form', '又', '--json'])).passes.at(-1);
+  assert.equal(pass.failure, null);
+  assert.equal(requests.length, 2);
+  assert.equal(requests[0], requests[1]);
+  assert.equal(requests[0], JSON.stringify(preview.input));
+  assert.equal(requests[1], JSON.stringify(pass.input));
+  assert.deepEqual(pass.snapshot, JSON.parse(JSON.stringify(snapshot)));
+  assert.deepEqual(preview.snapshot, pass.snapshot);
+  assert.ok(snapshot.evidence.some(e => e.judgmentIds.length));
+  assert.ok(snapshot.candidates.some(c => c.prior?.revision));
+  assert.doesNotMatch(requests[0], /"(key|revision|judgmentIds|lookupLedger|cutoff|eventId|graduation)":/);
+  const input: CurationView = pass.input;
+  const recorded: CurationInput = pass.snapshot;
+  assert.deepEqual(input.candidates.map(c => c.id), snapshot.candidates.map(c => c.id));
+  assert.deepEqual(input.evidence.map(e => e.seq), snapshot.evidence.map(e => e.seq));
+  const item = input.candidates.find(c => c.label === '又')!;
+  assert.deepEqual(item.target, { kind: 'word', gloss: 'again', pinyin: null, origin: 'noticed', createdAt: at, correction });
+  assert.ok(item.practice?.correction);
+  assert.equal(typeof item.practice.contrast, 'boolean');
+  assert.deepEqual(input.candidates.map(c => c.practice), recorded.candidates.map(c => c.practice));
+  assert.ok(item.events.some(seq => input.evidence.find(e => e.seq === seq)?.text === correction.line));
+  assert.deepEqual(item.teaching, snapshot.candidates.find(c => c.id === item.id)?.teaching);
+  assert.ok(item.teaching?.[0].id);
+  assert.ok(input.candidates.some(c => c.prior?.decision && c.prior.rationale && c.prior.focus && c.prior.at));
+  assert.ok(input.candidates.some(c => c.practice?.newLesson));
+  assert.ok(input.candidates.some(c => c.practice?.refresh));
+  assert.ok(input.candidates.some(c => c.readCheck?.meaning && c.lookups?.[0].sentence));
+  assert.ok(input.candidates.some(c => c.observation?.line && c.material?.source));
+  assert.deepEqual(input.candidates.flatMap(c => c.lessOfTheseTopics ?? []), [{ description: 'Weekend plans', at }]);
+  assert.ok(input.evidence.some(e => e.tutorSaid));
+});
+
+test('trace reads original inputs from older previews and passes before and after journal upgrade', t => {
+  const { path, root } = sandbox(t);
+  seed(path, (db, at) => {
+    appendEvent(db, { id: 'save', kind: 'capture', surface: 'read', text: '定型', at });
+    initializeTeaching(db);
+    initializeCuration(db);
+    db.exec('ALTER TABLE curation_passes DROP COLUMN snapshot_json');
+  });
+  const { input } = curationPool(path, new Date());
+  const original = JSON.parse(JSON.stringify(input));
+  const file = join(root, 'old.json');
+  for (const format of ['journal-curation-v1', 'journal-curation-v2']) {
+    writeFileSync(file, JSON.stringify({ format, input, groups: [] }));
+    assert.deepEqual(JSON.parse(traceReport(path, ['--report', file, '--json'])).input, original);
+  }
+  using db = new DatabaseSync(path);
+  db.prepare(`INSERT INTO curation_passes(id,at,day,trigger,model,version,instructions,prompt_hash,effort,
+    input_json,event_ids_json,lookup_hash) VALUES ('old',?,?,'restart','stub','curate-v5','','','none',?,'{}','')`)
+    .run(input.asOf, input.today, JSON.stringify(input));
+  db.exec(`INSERT INTO curation_members VALUES ('old','C1','event:1','["定型"]',NULL,NULL)`);
+  const trace = () => JSON.parse(traceReport(path, ['--form', '定型', '--json'])).passes[0];
+  assert.deepEqual(trace().input, original);
+  initializeCuration(db);
+  assert.deepEqual(trace().input, original);
 });
