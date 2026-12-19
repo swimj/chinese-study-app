@@ -35,6 +35,7 @@ const action = {
   kind: 'action dispatch', title: 'item or card title', detail: 'saved detail, unused for practice',
   exercise: { ...recall, kind: 'card renderer', format: 'writing renderer', choices: 'choice buttons', answer: 'grader and review' },
 };
+const contrastExample = { use: 'when it fits', sentence: 'lesson example', translation: 'example meaning' };
 const preparationRetry = { step: 'unused', reason: 'repair instruction', rejectedDraft: 'raw draft to repair' };
 const writer = { focus: 'teaching objective', earlierTeaching: 'build on prior explanation', preparationRetry };
 const previousPrompts = 'avoid repeated tasks';
@@ -192,6 +193,13 @@ export const modelCalls = {
     purpose: 'Introduce one expression through a short lesson.',
     input: { trigger: 'unused', target: { ...target, encounter: 'original use' }, ...writer },
     output: { beats: { id: 'beat validation', parts: { kind: 'lesson layout', text: 'lesson copy', pinyin: 'reading aid' } } },
+  },
+  contrastLesson: {
+    purpose: 'Teach a distinction anchored in an encounter and check it later in a new situation.',
+    input: { forms: 'ordered pair', focus: 'specific distinction', encounter: 'original context', previousPrompts, preparationRetry },
+    output: { contrastLesson: { first: contrastExample, second: contrastExample, overlap: 'shared uses',
+      quiz: { prompt: 'choice card', firstFits: 'answer and ambiguity check', secondFits: 'answer and ambiguity check',
+        explanation: 'answer review' } } },
   },
   correctionLesson: {
     purpose: 'Teach a repair to the learner’s own line and test it later.',

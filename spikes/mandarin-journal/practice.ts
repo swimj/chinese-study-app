@@ -5,6 +5,7 @@ import { choiceForms } from './contrast.ts';
 import { correctionForms } from './noticed-lessons.ts';
 import { demoIntake, demoStashGlosses, isDemoWord } from './word-intake-demo.ts';
 import { demoWordVariant } from './demo-word-variant.ts';
+import { demoContrastLesson } from './situations/contrast-lesson.ts';
 import { demoCorrectionLesson } from './situations/correction-lesson.ts';
 import { demoRefresh } from './demo-refresh.ts';
 import { demoAdmission } from './situations/admit.ts';
@@ -829,6 +830,9 @@ function demoTurn(input: TurnContext): TutorResult {
       if (!input.wordVariant) throw new Error('Missing word retry target');
       return { wordVariant: demoWordVariant(input.wordVariant) };
     }
+    case 'contrastLesson':
+      if (!input.contrastLesson) throw new Error('Missing contrast lesson');
+      return { contrastLesson: demoContrastLesson(input.contrastLesson) };
     case 'correctionLesson':
       if (!input.correctionLesson) throw new Error('Missing correction lesson target');
       return { correctionLesson: demoCorrectionLesson(input.correctionLesson) };

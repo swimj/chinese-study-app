@@ -73,6 +73,9 @@ test('Model activity labels the paired recall and word retry prompts', async t =
     { ...input, trigger: 'correctionLesson', correctionLesson: {
       form: '又', line: '昨天再下雨了。', flawedForm: '再', relatedForms: [], note: 'It rained again.', previousPrompts: [],
     } },
+    { ...input, trigger: 'contrastLesson', contrastLesson: {
+      forms: ['只', '只是'], focus: 'Add a reservation', encounter: '我只买了一张票。', previousPrompts: [],
+    } },
     { ...input, trigger: 'refresh', refresh: { ...word, taughtWith: [] } },
     { ...input, trigger: 'wordVariant', wordVariant: { ...word, original: { prompt: word.gloss, explanation: word.gloss } } },
   ];
@@ -82,7 +85,7 @@ test('Model activity labels the paired recall and word retry prompts', async t =
     for (const turn of turns) await tutorTurn(turn);
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['correctionLesson-v7', 'refresh-v6', 'wordVariant-v4']);
+    ['correctionLesson-v7', 'contrastLesson-v1', 'refresh-v6', 'wordVariant-v4']);
 });
 
 test('Model activity distinguishes screenshot routing, direct answers and guided answers without retaining pixels', async t => {

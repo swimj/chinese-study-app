@@ -14,6 +14,7 @@ import { gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.
 import { materialInstructions, materialPrompt, materialSchema } from './situations/practice.ts';
 import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
+import type { ContrastLessonRequest, ContrastLesson } from './situations/contrast-lesson.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
 import type { ReminderRequest, ReminderCopy } from './situations/reminder.ts';
 import type { RawBeat } from './situations/teach.ts';
@@ -40,7 +41,7 @@ export class RejectedDraft extends Error {
 }
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes supplied only to a screenshot capture or its tutor answer. */
   image?: Buffer;
   focus?: CaptureFocus;
@@ -50,6 +51,7 @@ export interface TurnContext {
   wordIntake?: WordRequest;
   teach?: TeachRequest;
   correctionLesson?: CorrectionLessonRequest;
+  contrastLesson?: ContrastLessonRequest;
   refresh?: RefreshRequest;
   reminder?: ReminderRequest;
   preparationRetry?: PreparationRetry;
@@ -124,6 +126,7 @@ export type TutorResult = {
   reminder?: ReminderCopy;
   beats?: RawBeat[] | null;
   correctionLesson?: CorrectionLesson | null;
+  contrastLesson?: ContrastLesson | null;
   refresh?: RefreshPair | null;
   wordVariant?: WordVariantExample | null;
   admission?: { decisions: AdmissionDecision[] } | null;
@@ -182,7 +185,7 @@ export const TUTOR_MODEL = process.env.JOURNAL_MODEL || 'gpt-6.2-sol';
  * JOURNAL_MODEL stays the model for every other situation.
  */
 export const TEACH_MODEL = process.env.JOURNAL_TEACH_MODEL || 'gpt-6-luna';
-const isTeaching = (name: SituationName) => name === 'teach' || name === 'correctionLesson';
+const isTeaching = (name: SituationName) => name === 'teach' || name === 'correctionLesson' || name === 'contrastLesson';
 const modelFor = (name: SituationName) =>
   isTeaching(name) ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
 type AgentKey = SituationName | 'materialPractice' | 'gradedFeedback' | 'screenshotCapture' | 'screenshotAsk' | 'screenshotGuidedAsk';
@@ -264,7 +267,7 @@ export async function runSituation(name: SituationName, input: TurnContext, onRe
     let invalid: RejectedDraft | undefined;
     const result = await journalRunner.run(agent, messages, {
       ...options,
-      errorHandlers: input.writer || input.reminder ? {
+      errorHandlers: input.writer || input.reminder || input.contrastLesson ? {
         invalidFinalOutput({ runData }) {
           const message = runData.rawResponses.at(-1)?.output.findLast(item => item.type === 'message');
           const raw = message?.type === 'message' && message.role === 'assistant'
