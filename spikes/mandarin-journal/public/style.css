@@ -286,10 +286,16 @@ textarea {
   font: 500 clamp(26px, 3.4vw, 38px) / 1.25 var(--serif);
   margin: 18px 0 4px;
 }
+#mix-message {
+  max-width: 47ch;
+  margin: .7rem 0 1rem;
+  font: 1.2rem/1.5 var(--serif);
+  text-wrap: pretty;
+}
 .session-end .sub {
   margin: 0 0 18px;
 }
-.session-actions a {
+.session-actions a:not(.primary) {
   padding: 8px 2px;
 }
 .result {

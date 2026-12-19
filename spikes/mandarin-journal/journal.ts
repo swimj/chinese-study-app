@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
 import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, takeReady, waitingExercises,
-  type Compare, type Gap, type Plan, type Preparation, type Selection, type WriterAttempt } from './curation-worker.ts';
+  type Availability, type Compare, type Gap, type Plan, type Preparation, type Selection, type WriterAttempt } from './curation-worker.ts';
 import { requested } from './curation-supply.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
 import type { ExerciseAction } from './situations/core.ts';
@@ -598,7 +598,8 @@ function practiceCardView(s: State, readingFor?: (form: string, targeted: boolea
 }
 
 function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>, unavailableMiss: (card: QueuedCard) => boolean,
-  withdrawals: () => ReadonlyMap<string, string>, attemptTime: AttemptTime, cards = practiceCardView(s)) {
+  withdrawals: () => ReadonlyMap<string, string>, attemptTime: AttemptTime, cards = practiceCardView(s),
+  availability?: () => Availability) {
   const now = new Date();
   const zone = learnerZone(s.settings);
   const today = practiceDay(now, zone);
@@ -661,6 +662,8 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
       session: session
         ? {
             id: session.id,
+            ...(p.mode === 'Daily mix' && !ended && !current && session.stopped === 'exhausted' &&
+              { availability: availability?.() }),
             wrappingUp: wrappingUp(p),
             spentMinutes: Math.round(session.spent / 60),
             finished: p.index,
@@ -1722,8 +1725,12 @@ function supportedQueuedSense(card: QueuedCard, inputs: PracticeInputs) {
 }
 
 function nextQueued(s: State, inputs: PracticeInputs): QueuedCard | undefined {
+  if (needsCard(s.practice) && !wrappingUp(s.practice)) return eligibleQueued(s, inputs);
+}
+
+function eligibleQueued(s: State, inputs: PracticeInputs): QueuedCard | undefined {
+  if (!s.pending.length) return;
   const p = s.practice;
-  if (!needsCard(p) || wrappingUp(p) || !s.pending.length) return;
   const unavailable = unavailableCard(inputs);
   const eligible = s.pending.filter(card => !matchesForms(card, inputs.skippedForms()) &&
     !unavailable(card) && supportedQueuedSense(card, inputs));
@@ -1733,6 +1740,10 @@ function nextQueued(s: State, inputs: PracticeInputs): QueuedCard | undefined {
 
   return eligible.find(card => card.kind !== 'lesson' || (lessonAvailable(p, inputs) &&
     (card.correction || inputs.states().get(card.answer)?.fresh)));
+}
+
+function hasValidQueued(s: State, inputs: PracticeInputs) {
+  return s.pending.some(card => !retiredCard(card, inputs) && !inputs.retiredChoice(card) && supportedQueuedSense(card, inputs));
 }
 
 function moveQueued(s: State, card: QueuedCard, now: Date) {
@@ -3800,11 +3811,12 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   function inspectPractice(scope: Scope) {
     const snapshot = read(scope);
     const inputs = practiceInputs();
+    const wasFinished = finished(snapshot.s.practice);
     const shown = currentCard(snapshot.s.practice)?.id;
     const newDay = rollPracticeDay(snapshot.s.practice, new Date(), learnerZone(snapshot.s.settings));
     const changed = discardRetiredPractice(snapshot.s, inputs) || newDay;
     if (changed) presentPracticeCard(snapshot.s, shown, inputs);
-    return { snapshot: { ...snapshot, inputs }, changed };
+    return { snapshot: { ...snapshot, inputs }, changed, wasFinished };
   }
   // Pure polls share a WAL snapshot with their projection. When the deck
   // needs repair, acquire the writer lock and recheck against current inputs.
@@ -3815,11 +3827,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     });
     if (probe) return probe.value;
     return transaction(db, 'BEGIN IMMEDIATE', () => {
-      const { snapshot, changed } = inspectPractice(scope);
+      const { snapshot, changed, wasFinished } = inspectPractice(scope);
       if (changed) {
         deal(snapshot.s, snapshot.inputs);
         writePractice(db, snapshot);
-        if (finished(snapshot.s.practice)) void curation.wake('session end');
+        if (!wasFinished) checkSessionEnd(snapshot.s);
         if (needsCard(snapshot.s.practice)) practice.wake();
       }
       return project(snapshot);
@@ -3847,7 +3859,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     });
   }
   function practiceView({ s, practiceRevision, inputs = practiceInputs() }: Snapshot, attempts: Attempt[]): PracticeView {
-    const practice = publicPractice(s, attempts, inputs.skippedForms(), unavailableCard(inputs), inputs.learnerWithdrawals, attemptTime, cardView(s));
+    const practice = publicPractice(s, attempts, inputs.skippedForms(), unavailableCard(inputs), inputs.learnerWithdrawals,
+      attemptTime, cardView(s), () => eligibleQueued(s, inputs) ? 'ready' : curation.availability(hasValidQueued(s, inputs)));
     return { revision: practiceRevision, ...practice };
   }
 
@@ -4386,7 +4399,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
             const snapshot = readPractice();
             deal(snapshot.s, snapshot.inputs);
             writePractice(db, snapshot);
-            if (finished(snapshot.s.practice)) void curation.wake('session end');
+            checkSessionEnd(snapshot.s);
           });
         }
         return;
@@ -4407,7 +4420,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
             presentPracticeCard(latest, shown, current);
             deal(latest, current);
             writePractice(db, snapshot);
-            if (finished(latest.practice)) void curation.wake('session end');
+            checkSessionEnd(latest);
           });
         });
       });
@@ -4735,6 +4748,13 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   function finished(p: Practice) {
     return !!p.session && (p.session.ended || (!currentCard(p) && (p.mode === 'Past mistakes' || p.session.stopped === 'exhausted')));
   }
+  function checkSessionEnd(s: State) {
+    const p = s.practice;
+    if (!finished(p)) return;
+    const exhausted = p.mode === 'Daily mix' && !p.session?.ended;
+    if (exhausted && (!p.index || hasValidQueued(s, practiceInputs()))) return;
+    curation.sessionEnd(exhausted);
+  }
   function appendObservations(observations: Message[]) {
     for (const message of observations)
       db.prepare("UPDATE journal SET body=json_insert(body,'$.tutor[#]',json(?)),revision=revision+1 WHERE id=1")
@@ -4904,7 +4924,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length || ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
       curation.dirty();
     if (outbox.practiceRequest) void curation.wake('request');
-    else if (finished(s.practice) && (!wasFinished || a.type === 'practice')) void curation.wake('session end');
+    // Check again may claim ready work, but an unchanged stop is not a new session end.
+    else if (!wasFinished || (a.type === 'practice' && a.mode === 'Past mistakes')) checkSessionEnd(s);
     if (needsCard(s.practice)) practice.wake();
     if (a.type === 'reveal') reveals.wake();
     if (s.practice.wordLapses?.some(l => l.pending.length)) variants.wake();

@@ -231,29 +231,36 @@ fixtureTest.describe('daily practice target', () => {
     await button('观众往出口走，还有人哼着最后一首歌。').click();
     await practice.getByRole('button', { name: /Continue|Finish session/ }).click();
 
-    await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
-    await expect(practice.getByRole('link', { name: 'Back home' })).toBeVisible();
+    const heading = practice.getByRole('heading', { name: 'Good time for a break' });
+    await expect(heading).toBeFocused();
+    await expect(heading).toHaveAccessibleDescription(/You’ve finished the practice I had ready.*what I saw today/);
+    await expect(practice.getByText(/min of practice today/)).toBeVisible();
     await expect(button('Practice again')).toHaveCount(0);
     const library = practice.getByRole('link', { name: 'Open Library' });
     await expect(library).toBeVisible();
-    await page.screenshot({ path: info.outputPath('enough-today.png') });
+    await page.screenshot({ path: info.outputPath('practice-break.png'), scale: 'css' });
 
     await practice.getByRole('link', { name: 'Back home' }).click();
     const ticket = page.locator('#wall-practice');
-    await expect(ticket).toContainText('Review feedback');
+    await expect(ticket).toContainText('Good time for a break');
+    await page.reload();
+    await expect(ticket).toHaveAccessibleName('Practice Good time for a break');
+    await page.screenshot({ path: info.outputPath('break-home.png'), scale: 'css' });
     await ticket.click();
+    await expect(heading).toBeVisible();
+    await practice.getByRole('link', { name: 'Recent feedback' }).click();
     const detail = page.locator('#attempt-detail');
     await expect(detail.locator('.prompt')).toBeVisible();
     await detail.getByRole('link', { name: 'Return to session summary' }).click();
-    await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
+    await expect(heading).toBeVisible();
 
     await page.clock.fastForward(3_600_001);
     await practice.getByRole('link', { name: 'Back home' }).click();
-    await expect(ticket).toContainText('Nothing more ready right now');
+    await expect(ticket).toContainText('Good time for a break');
     await ticket.click();
-    await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
-    await page.setViewportSize({ width: 430, height: 800 });
-    await page.addStyleTag({ content: '.session-end { font-size: 125% } .session-end h2, .session-actions > * { font-size: 1.25em }' });
+    await expect(heading).toBeVisible();
+    await page.setViewportSize({ width: 390, height: 800 });
+    await page.addStyleTag({ content: ':root { font-size: 150% } .session-end h2 { font-size: 1.5rem }' });
     const again = button('Check again');
     await expect(again).toBeVisible();
     const summary = practice.locator('.session-end');
@@ -262,7 +269,7 @@ fixtureTest.describe('daily practice target', () => {
       response.request().postDataJSON()?.type === 'practice');
     await again.press('Enter');
     expect((await checked).ok()).toBe(true);
-    await expect(practice.getByRole('heading', { name: 'Nothing more ready right now' })).toBeVisible();
+    await expect(heading).toBeFocused();
     await page.screenshot({ path: info.outputPath('empty-pool-enlarged.png') });
     await tabTo(page, library);
     await page.keyboard.press('Enter');
@@ -279,6 +286,75 @@ async function scenario({ page, request }, practice) {
 }
 
 const recall = { id: 'tomorrow', kind: 'recall', prompt: 'How do you say tomorrow?' };
+
+test('Daily mix distinguishes later, failed and first visit on Home and in Practice', async ({ page, request, isMobile }, info) => {
+  if (!isMobile) {
+    await page.setViewportSize({ width: 900, height: 740 });
+    await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
+  }
+  const state = await scenario({ page, request }, { done: true });
+  await page.route('**/api/practice', route => route.fulfill({ json: {
+    revision: state.practiceRevision, practice: state.practice, attempts: [], observations: [],
+  } }));
+  const ticket = page.locator('#wall-practice');
+  const summary = page.locator('.session-end');
+  for (const [availability, heading, detail, offer = heading] of [
+    ['later', 'More practice later', /set aside.*later/],
+    ['failed', 'Practice unavailable', /couldn’t prepare the next exercises/, 'Couldn’t prepare exercises'],
+    ['empty', 'No practice ready yet', /ask me for practice/],
+  ]) {
+    state.practice.session = { stopped: 'exhausted', finished: availability === 'empty' ? 0 : 1, availability };
+    await page.goto('/#home');
+    await page.reload();
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    await expect(ticket).toHaveAccessibleName('Practice ' + offer);
+    expect(await ticket.locator('.offer').evaluate(el => el.scrollHeight <= el.clientHeight + 1)).toBe(true);
+    await ticket.click();
+    await expect(summary.getByRole('heading', { name: heading })).toBeVisible();
+    await page.reload();
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    await expect(summary.getByRole('heading', { name: heading })).toHaveAccessibleDescription(detail);
+    await expect(summary).not.toContainText(/finished|preparing|break/i);
+    await expect(summary.getByRole('button', { name: 'Check again' })).toBeVisible();
+    expect(await summary.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+    await page.screenshot({ path: info.outputPath(availability + '-enlarged.png') });
+  }
+});
+
+for (const room of ['practice', 'home']) {
+  test('the learner can continue from ' + room + ' when a refill finishes', async ({ page, request }) => {
+    await page.clock.install();
+    const state = await scenario({ page, request }, {
+      done: true, session: { id: 'mix', stopped: 'exhausted', finished: 3, availability: 'preparing' },
+    });
+    const writes = [];
+    await page.route('**/api/practice', route => route.fulfill({ json: {
+      revision: state.practiceRevision, practice: state.practice, attempts: [], observations: [],
+    } }));
+    await page.route('**/api/action', route => {
+      writes.push(route.request().postDataJSON());
+      const practice = { ...state.practice, card: recall, session: { id: 'mix' }, done: false };
+      return route.fulfill({ json: { ...state, practiceRevision: state.practiceRevision + 1, practice } });
+    });
+    await page.goto('/#' + room);
+    const ticket = page.locator('#wall-practice');
+    const summary = page.locator('.session-end');
+    if (room === 'practice') {
+      await expect(summary).toContainText('I’m using what I saw today');
+      await summary.getByRole('link', { name: 'Open Library' }).focus();
+    } else await expect(ticket).toContainText('Good time for a break');
+    state.practice.session.availability = 'ready';
+    await page.clock.fastForward(5_001);
+    await expect(room === 'practice' ? summary : ticket).toContainText('More practice is ready');
+    expect(writes).toEqual([]);
+    if (room === 'practice') {
+      await expect(summary.getByRole('link', { name: 'Open Library' })).toBeFocused();
+      await summary.getByRole('button', { name: 'Continue practice' }).click();
+    } else await ticket.click();
+    await expect(page.locator('#practice-body .prompt')).toHaveText(recall.prompt);
+    expect(writes).toMatchObject([{ type: 'practice', mode: 'Daily mix' }]);
+  });
+}
 
 test('choice labels and keycaps fit with enlarged text', async ({ page, request, isMobile }, info) => {
   if (!isMobile) {

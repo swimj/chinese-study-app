@@ -235,20 +235,41 @@ export function curationWorker(options: Options) {
   }
 
   function recheck() {
-    const retired = options.retirement();
-    const check = options.checks();
     const held: { decision: string; reason: string }[] = [];
-    const rows = pool(db).filter(({ plan, card }) => {
-      const reason = retired(plan) ?? (card && check.invalid(plan, card)?.gap);
+    const rows: Row[] = [];
+    for (const { row, reason, wait } of inspectPool(db, options.retirement(), options.checks())) {
       if (reason) {
-        change(db, plan.id, 'invalidated', reason);
-        return false;
+        change(db, row.plan.id, 'invalidated', reason);
+        continue;
       }
-      const wait = card && check.hold(plan, card);
-      if (wait) held.push({ decision: plan.id, reason: wait });
-      return true;
-    });
+      if (wait) held.push({ decision: row.plan.id, reason: wait });
+      rows.push(row);
+    }
     return { rows, held, ...inventory(rows, dailyOpenings(db, options.zone())) };
+  }
+
+  // Reading a summary never assigns, retires or requests a card. A comparison
+  // can be in flight on another handle before it has published any selections.
+  function availability(held: boolean): Availability {
+    for (const { row, reason, wait } of inspectPool(db, options.retirement(), options.checks())) {
+      if (reason || !row.card) continue;
+      if (!wait) return 'ready';
+      held = true;
+    }
+    const worker = db.prepare('SELECT pid,owner FROM curation_worker').get()!;
+    if (!held && worker.owner && alive(Number(worker.pid), String(worker.owner))) return 'preparing';
+    if (!held && trigger) return 'checking';
+    // A short or empty selection is a valid judgment. A batch that tried to
+    // write cards and produced none is different, including rejected retries.
+    const latest = db.prepare('SELECT id,failure FROM curation_passes ORDER BY seq DESC LIMIT 1').get();
+    if (latest) {
+      const failed = db.prepare(`SELECT count(*) FROM curation_decisions d
+        JOIN curation_preparations p ON p.decision=d.id WHERE d.pass=?
+        HAVING count(p.card)=0 AND
+          sum(p.status='failed' OR (p.status='deferred' AND json_array_length(p.attempts)>0))>0`).get(latest.id);
+      if (latest.failure !== null || failed) return 'failed';
+    }
+    return held ? 'later' : 'empty';
   }
 
   function due(why: Trigger) {
@@ -432,20 +453,35 @@ export function curationWorker(options: Options) {
   return {
     recheck() { write(recheck); observed = stamp(); dirtyAt = Date.now(); },
     dirty() { observed = stamp(); dirtyAt = Date.now(); },
-    wake, busy: () => !!running,
+    sessionEnd(exhausted: boolean) {
+      // takeReady has already retired invalid cards. A hold or a selection
+      // still being written is not consumption of the last prepared card.
+      if (exhausted && db.prepare("SELECT 1 FROM curation_preparations WHERE status IN ('ready','selected') LIMIT 1").get()) return;
+      void wake('session end');
+    },
+    availability, wake, busy: () => !!running,
     close() { closed = true; clearInterval(timer); },
   };
+}
+
+export type Availability = 'checking' | 'preparing' | 'failed' | 'later' | 'ready' | 'empty';
+
+function* inspectPool(db: DatabaseSync, retired: ReturnType<Options['retirement']>, check: ReturnType<Options['checks']>) {
+  for (const row of pool(db)) {
+    const { plan, card } = row;
+    const reason = retired(plan) ?? (card && check.invalid(plan, card)?.gap);
+    const wait = !reason && card ? check.hold(plan, card) : undefined;
+    yield { row, reason, wait };
+  }
 }
 
 type Bypass = { decision: string; reason: string };
 export function takeReady(db: DatabaseSync, retired: ReturnType<Options['retirement']>,
   check: ReturnType<Options['checks']>, bypassed: Bypass[]) {
-  for (const { plan, card } of pool(db)) {
-    const reason = retired(plan) ?? (card && check.invalid(plan, card)?.gap);
+  for (const { row: { plan, card }, reason, wait } of inspectPool(db, retired, check)) {
     if (reason) change(db, plan.id, 'invalidated', reason);
-    const wait = reason ?? (card ? check.hold(plan, card) : 'Still preparing');
-    if (wait || !card) {
-      bypassed.push({ decision: plan.id, reason: wait ?? 'Still preparing' });
+    if (reason || wait || !card) {
+      bypassed.push({ decision: plan.id, reason: reason ?? wait ?? 'Still preparing' });
       continue;
     }
     change(db, plan.id, 'assigned', 'Taken from ready pool');

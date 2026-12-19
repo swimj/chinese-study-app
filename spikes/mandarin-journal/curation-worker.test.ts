@@ -20,7 +20,7 @@ import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { situations } from './situations/index.ts';
-import { seedCatalogue } from './test/queued.ts';
+import { seedCatalogue, seedQueued } from './test/queued.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
 type Journal = ReturnType<typeof openJournal>;
@@ -175,8 +175,8 @@ test('a second miss defers the same decision with both reasons and no substitute
   assert.match(String(row.detail), /First attempt failed .*基本上可以互换.*Retry failed .*通用/);
   assert.equal(row.card, null);
   assert.equal((await start(j)).practice.card, null);
-  // Exhausting a session can trigger a new comparison with a new decision.
   await idle(j);
+  assert.equal(calls.length, 2);
   for (const attempt of db.prepare('SELECT json_array_length(attempts) AS count FROM curation_preparations').all())
     assert.equal(attempt.count, 2);
 });
@@ -190,10 +190,41 @@ test('a cooling reminder repairs content once and waits without being discarded'
   assert.equal(calls.length, 2);
   const row = db.prepare('SELECT status,card FROM curation_preparations').get()!;
   assert.equal(row.status, 'ready');
-  assert.equal((await start(j)).practice.card, null);
+  // Even below one day's supply, reaching a held card after practice
+  // does not start a second comparison. Checking again is also local.
+  seedCatalogue(db);
+  await start(j);
+  for (const card of catalogue.slice(0, 3)) {
+    await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: card.answer });
+    await j.act({ type: 'next', id: randomUUID(), cardId: card.id });
+  }
+  await idle(j);
+  assert.equal(j.get().practice.session?.availability, 'later');
+  assert.equal((await start(j)).practice.session?.availability, 'later');
   await idle(j);
   assert.equal(calls.length, 2);
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
   assert.equal(db.prepare("SELECT card FROM curation_preparations WHERE status='ready'").get()?.card, row.card);
+});
+
+test('a queued card skipped today waits until midnight and can then be claimed', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T23:59:00Z') });
+  const { db, j } = fixture(t, { ...demo, compare: selectLines });
+  await idle(j);
+  await j.act({ type: 'timeZone', timeZone: 'UTC', id: randomUUID() });
+  const [first, second] = catalogue;
+  seedQueued(db, [first, second]);
+  appendEvent(db, { kind: 'skip', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
+    text: '', targets: ['透透气'] });
+  assert.equal((await start(j)).practice.card?.id, first.id);
+  await j.act({ type: 'answer', id: randomUUID(), cardId: first.id, answer: first.answer });
+  await j.act({ type: 'next', id: randomUUID(), cardId: first.id });
+  await idle(j);
+  assert.equal(j.get().practice.session?.availability, 'later');
+  t.mock.timers.setTime(Date.now() + 120_000);
+  assert.equal(j.get().practice.session?.availability, 'ready');
+  assert.equal((await start(j)).practice.card?.id, second.id);
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
 });
 
 test('a pending correction holds a covered form until its recall closes', async t => {
@@ -739,6 +770,54 @@ test('no top-up while practising, including restart and quiet time, then one bat
   assert.equal(calls, 2);
   assert.equal(writer.count(), 3 + 18);
   assert.match(traceReport(path, ['--pass', 'latest']), /Supply 0 · daily average 8.6 · target 18/);
+  assert.equal(j.get().practice.session?.availability, 'ready');
+  assert.equal(j.getPractice()!.practice.session?.availability, 'ready');
+  assert.ok((await start(j)).practice.card);
+  assert.equal(calls, 2);
+});
+
+test('checking during and after a failed refill never requests another batch', async t => {
+  const entered = gate(), release = gate();
+  let comparisons = 0;
+  const writer = writing();
+  const { j, db } = fixture(t, { ...demo, tutor: writer.tutor, async compare(input) {
+    if (++comparisons === 1) return selectLines(input);
+    entered.resolve();
+    await release.promise;
+    throw new Error('Provider unavailable');
+  } });
+  material(db);
+  await idle(j);
+  const cardId = (await start(j)).practice.card!.id;
+  await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '我想去散步。' });
+  const end = await j.act({ type: 'next', id: randomUUID(), cardId });
+  assert.equal(end.practice.session?.availability, 'checking');
+  await entered.promise;
+  try {
+    assert.equal(j.get().practice.session?.availability, 'preparing');
+    assert.equal((await start(j)).practice.session?.availability, 'preparing');
+  } finally { release.resolve(); }
+  await idle(j);
+  for (let i = 0; i < 2; i++) {
+    assert.equal(j.get().practice.session?.availability, 'failed');
+    assert.equal(j.getPractice()!.practice.session?.availability, 'failed');
+    assert.equal((await start(j)).practice.session?.availability, 'failed');
+    await idle(j);
+  }
+  assert.equal(comparisons, 2);
+  assert.equal(writer.count(), 1);
+});
+
+test('opening and rechecking an empty Daily mix leaves the worker idle', async t => {
+  const { j, db } = fixture(t, { ...demo, compare: selectLines });
+  await idle(j);
+  for (let i = 0; i < 2; i++) {
+    const { practice } = await start(j);
+    assert.equal(practice.session?.finished, 0);
+    assert.equal(practice.session?.availability, 'empty');
+    await idle(j);
+  }
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
 });
 
 test('a failed comparison retains every valid card and waits for another check', async t => {
@@ -1263,6 +1342,10 @@ test('a failed batch uses one retry per card and waits for an independent check'
   let calls = 0;
   const { db, j, path } = fixture(t, { ...demo, compare: selectLines, async tutor() { calls++; return { action: null }; } });
   material(db, 3);
+  await idle(j);
+  assert.equal(calls, 6);
+  assert.equal((await start(j)).practice.session?.availability, 'failed');
+  assert.equal((await start(j)).practice.session?.availability, 'failed');
   await idle(j);
   assert.equal(calls, 6);
   assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);

@@ -254,9 +254,20 @@ Only one lesson can await its first recall or quiz. Eligible requested practice
 comes after owed recalls and before discretionary work. Each remaining slot takes
 the first ready selection that passes fresh checks, including exact forms,
 cooldowns, duplicates, outstanding work and deck limits. When no opening is
-ready, the session finishes any remaining obligations and shows
-**Nothing more ready right now**. Past mistakes replays earlier attempts
-independently.
+ready, the session finishes any remaining obligations. Past mistakes replays
+earlier attempts independently.
+
+Finishing the last available exercise with no valid supply left triggers
+one session-end check. A hold alone, an empty first visit, a reload or
+**Check again** does not trigger a refill. The usual restart, rollover,
+quiet-time and explicit request checks still apply.
+
+Home and Practice read the same Daily mix status. An eligible card can
+be claimed immediately. A live worker can be comparing or writing before
+any exercise is ready. A failed comparison or a batch that rejected its
+exercises without producing a card counts as a failure. A successful
+comparison that selected nothing is a valid stopping point. Valid held
+cards stay available for later. [How the browser checks](practice-storage.md#reading-a-surface)
 
 ## Following a decision back from practice
 

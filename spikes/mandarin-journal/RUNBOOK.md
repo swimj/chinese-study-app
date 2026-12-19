@@ -359,9 +359,13 @@ tutor for practice or add learning material. Wait for background curation or res
 3. On a recall with a pending retry, choose **Wrap up** in Daily mix. Finish
    the outstanding work. Check that the session closes after the follow-ups.
 4. With useful work available beyond ten minutes, verify that reaching the
-   target leaves another card available. On an empty disposable journal check
-   **Nothing more ready right now**, **Check again** and **Open Library**.
-   This can happen before the daily target.
+   target leaves another card available. Finish the last prepared exercise
+   and its follow-ups. Look for **Good time for a break**, today’s time,
+   **Check again**, **Open Library** and **Back home**. This can happen
+   before the daily target. Check the Home ticket after reloading.
+5. On an empty disposable journal with no preparation underway, open Practice
+   and check for **No practice ready yet**. Choose **Check again** twice.
+   The [curation trace](#trace-practice-curation) should show no additional pass.
 
 Practice completed before 4 a.m. local time counts toward the previous
 waking day. A finished card is credited to the waking day when it finishes.
@@ -482,8 +486,10 @@ node journal-cli.ts trace --session latest --json
   For retained reviews use a private directory outside the repository and
   `umask 077` before redirecting output.
 
-If **Nothing more ready right now** appears, check whether preparation is
-in progress or a recent comparison failed. A comparison failure preserves
+For **More practice later**, inspect the holds on valid plans. For
+**Practice unavailable**, check the latest pass for a comparison failure
+or rejected preparations with no successful card. **Check again** looks for
+a playable exercise without starting a new pass. A comparison failure preserves
 valid plans. A prepared card retains its original decision during a refill. A selected plan can be deferred if preparation cannot
 produce or grade the requested introduction. Look for `Attempt 1` and
 `Attempt 2` under the decision. The failed step appears beside its reason.
