@@ -42,7 +42,7 @@ export const promptVersions: Record<SituationName, string> = {
   notice: NOTICE_PROMPT,
   teach: 'teach-v5',
   correctionLesson: 'correctionLesson-v7',
-  contrastLesson: 'contrastLesson-v1',
+  contrastLesson: 'contrastLesson-v2',
   reminder: 'reminder-v2',
   refresh: 'refresh-v6',
   wordVariant: 'wordVariant-v4',

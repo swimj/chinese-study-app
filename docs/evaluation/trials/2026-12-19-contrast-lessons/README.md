@@ -109,3 +109,27 @@ possibilities without asking the listener to choose. Reject a claim that
 the learner studied both words or confused them. The quiz needs a new
 setting with only one natural reading. Rerun the two earlier selections
 with both encounters marked to check for regressions.
+
+### First check of the explicit evidence signal
+
+In [three comparisons](alternatives.jsonl) with `curate-v10`, the tutor
+chose 还是 / 或者 **2/3** times. Both selections cited the repeated
+lookups of 还是 and the change from listing travel options to asking
+which one someone wants. The other run judged that the passage itself
+had done enough. All three treated the lookup as evidence for 还是 alone.
+
+The [v2 drafts](lessons-v2.jsonl) used the first matching selection and
+the two previous selections. The writer received `onlyFirstMet` alongside
+the encounter so it could tell which word the learner had looked up even
+when both appeared in the passage. The new lesson led with 还是 and used
+或者 to explain what changes when listing available options. Its choice
+technically passed the fit check, but 普通票或者学生票两种票价 sounds
+strained. A writer enumerating both prices would more naturally use 和.
+The gym and unsuccessful project situations in the other two quizzes
+made the intended distinction clear.
+
+For the next version, keep the same three inputs and expectations.
+Check that the completed sentence sounds like something a speaker
+would choose freely. A cue for which a third word is clearly more natural
+fails review even if one option is better than the other. Apply the
+same standard to the examples.

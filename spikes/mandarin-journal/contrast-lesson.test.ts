@@ -9,7 +9,7 @@ import { validateTurn } from './situations/index.ts';
 import type { TurnContext } from './tutor.ts';
 
 const request: ContrastLessonRequest = {
-  forms: ['只', '只是'], focus: 'Limit the action or introduce a reservation',
+  forms: ['只', '只是'], onlyFirstMet: true, focus: 'Limit the action or introduce a reservation',
   encounter: '我只买了一张票。', previousPrompts: ['我____想试试。'],
 };
 const context: TurnContext = {
@@ -65,7 +65,7 @@ test('the encounter comes from the learner’s action, even when the group has n
     text: 'What does 只是 mean here?', targets: [], context: { tutorSaid: '只 can also mean only.' } };
   const forms: Pair = ['只', '只是'];
   const encounter = (change: Partial<RecordedEvent>) => contrastEncounter(forms, [item], [{ ...event, ...change }]);
-  assert.deepEqual(encounter({}), { forms: ['只是', '只'], encounter: event.text });
+  assert.deepEqual(encounter({}), { forms: ['只是', '只'], onlyFirstMet: true, encounter: event.text });
   assert.equal(encounter({ text: 'What does it mean?' }), undefined);
   assert.equal(encounter({ kind: 'answer', text: '只是', context: { kind: 'choice' } }), undefined);
   assert.equal(encounter({ kind: 'annotation', text: 'Here?', context: { respondingTo: '只是' } })?.encounter, '只是');
@@ -74,5 +74,8 @@ test('the encounter comes from the learner’s action, even when the group has n
   const saved: Candidate = { ...item, forms: ['只'], sources: ['reading-save'],
     readingSaves: [{ at: '', threadId: '1', source: { documentId: 'doc', title: 'Story', sentence: '他只带了一把伞。' } }] };
   assert.equal(contrastEncounter(forms, [saved], [])?.encounter, '他只带了一把伞。');
+  assert.deepEqual(contrastEncounter(['或者', '还是'], [{ ...saved, forms: ['还是'],
+    readingSaves: [{ at: '', threadId: '2', source: { documentId: 'doc', title: 'Trip', sentence: '坐地铁或者打车。你选地铁还是出租车？' } }],
+  }], []), { forms: ['还是', '或者'], onlyFirstMet: true, encounter: '坐地铁或者打车。你选地铁还是出租车？' });
   assert.equal(contrastEncounter(forms, [{ ...item, forms, sources: ['target'] }], []), undefined);
 });

@@ -158,7 +158,10 @@ extra contrast lessons keep a recorded deferral reason. The
 compares lookups, weaker encounters and reading material alone.
 
 The [writer](../situations/contrast-lesson.ts) receives the two expressions,
-the precise focus, the encounter separately and prompts to avoid. It gives
+the precise focus, the encounter separately and prompts to avoid. When
+`onlyFirstMet` is true, the first expression is the subject of the lesson.
+The second usage note explains what the comparison clarifies about the
+first, even when both words occur in the supplied passage. The writer gives
 each form a natural sentence, translation and usage explanation and notes
 real overlap. It assesses each substitution in a new two-way choice. The
 journal rejects the whole draft if both or neither fit according to that

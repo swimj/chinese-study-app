@@ -51,5 +51,5 @@ export function contrastEncounter(pair: Pair, members: Candidate[], events: Reco
   const [first, second] = evidence;
   if (!first && !second) return;
   const forms: Pair = first ? pair : [pair[1], pair[0]];
-  return { forms, encounter: [...new Set(evidence.filter(Boolean))].join('\n') };
+  return { forms, onlyFirstMet: !first || !second, encounter: [...new Set(evidence.filter(Boolean))].join('\n') };
 }

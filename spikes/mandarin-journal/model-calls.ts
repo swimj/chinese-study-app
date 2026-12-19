@@ -196,7 +196,7 @@ export const modelCalls = {
   },
   contrastLesson: {
     purpose: 'Teach a distinction anchored in an encounter and check it later in a new situation.',
-    input: { forms: 'ordered pair', focus: 'specific distinction', encounter: 'original context', previousPrompts, preparationRetry },
+    input: { forms: 'ordered pair', onlyFirstMet: 'anchor the comparison in the first expression', focus: 'specific distinction', encounter: 'original context', previousPrompts, preparationRetry },
     output: { contrastLesson: { first: contrastExample, second: contrastExample, overlap: 'shared uses',
       quiz: { prompt: 'choice card', firstFits: 'answer and ambiguity check', secondFits: 'answer and ambiguity check',
         explanation: 'answer review' } } },

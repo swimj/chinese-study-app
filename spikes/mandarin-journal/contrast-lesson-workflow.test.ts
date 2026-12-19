@@ -73,6 +73,7 @@ test('two lookups teach before a spaced choice, repair an ambiguous draft and ne
   assert.equal(writers.length, 2);
   assert.match(writers[1].preparationRetry!.reason, /Both expressions fit/);
   assert.equal(writers[1].preparationRetry!.step, 'contrastLesson');
+  assert.equal(writers[1].contrastLesson!.onlyFirstMet, false);
   assert.equal(writers[1].contrastLesson!.encounter, '我只买了一张票。\n她想去，只是没空。');
   const lesson = (await start(j)).practice.card!;
   assert.equal(lesson.kind, 'lesson');
@@ -114,6 +115,7 @@ for (const quiz of [false, true]) test('already known on ' + (quiz ? 'the quiz' 
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const options = { lookups: ['只是'], pair: ['只', '只是'] };
   const { j, db, writers, reopen, decision } = await fixture(t, options);
+  assert.equal(writers[0].contrastLesson!.onlyFirstMet, true);
   assert.deepEqual(writers[0].contrastLesson!.forms, ['只是', '只']);
   await start(j);
   if (quiz) {
