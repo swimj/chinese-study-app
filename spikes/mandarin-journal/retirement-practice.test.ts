@@ -195,13 +195,13 @@ for (const timing of ['before feedback', 'after feedback'] as const) {
     const target = '修复';
     const competitor = '修理';
     const cue = 'Restore the damaged data.';
-    const contrast = 'The deleted file still has a backup: 小张帮我____了文件。 (“restored”)';
+    const contrast = '小张帮我____了文件。';
     const { db, journal, earlierGrant, rejudge, settle, start } = fixture(t, ctx => {
       if (ctx.trigger === 'miss') return {
         reply: '修复 can restore damaged data.',
         retry: { choice: 'contrast', reason: 'Distinguish restoration from fixing a machine.' },
         callback: { form: target, reason: 'Words for restoring files.', recall: {
-          prompt: contrast, accepted: [], explanation: '修复 restores the file.',
+          prompt: contrast, hint: 'restored', translation: 'Xiao Zhang restored the file for me.', accepted: [], explanation: '修复 restores the file.',
         } },
       };
       if (ctx.trigger === 'wordVariant' || ctx.trigger === 'practice') return { action: null };
@@ -368,7 +368,7 @@ test('a queued recall and a new feedback callback cannot serve the retired form'
           answer: '我想去散步。', explanation: 'Tell your friend your plans.' },
     } };
     if (ctx.trigger === 'answer') return { reply: 'You can say 我想出去透透气。', landed: true, callback: {
-      form, reason: 'Practice getting fresh air.', recall: { prompt: '我想出去____。 (get some fresh air)', accepted: [], explanation: 'Take a break.' },
+      form, reason: 'Practice getting fresh air.', recall: { prompt: '我想出去____。', hint: 'get some fresh air', translation: 'I want to go out for some fresh air.', accepted: [], explanation: 'Take a break.' },
     } };
     if (ctx.trigger === 'practice') return { reply: '', action: null };
   });
@@ -415,7 +415,7 @@ for (const fails of [false, true]) {
       if (ctx.trigger === 'practice' && ctx.source.startsWith('Target: 散场')) {
         paired++;
         return { action: { kind: 'practice', title: 'Leaving the theater', detail: 'The show has ended.',
-          exercise: { kind: 'recall', prompt: '电影____以后，大家都走了。', choices: [], accepted: [], answer: '散场',
+          exercise: { kind: 'recall', prompt: '电影____以后，大家都走了。', hint: 'let out', translation: 'Everyone left after the film ended.', choices: [], accepted: [], answer: '散场',
             explanation: '散场 means that the audience is leaving.' },
         } };
       }

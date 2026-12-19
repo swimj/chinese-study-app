@@ -1136,7 +1136,7 @@ function renderPractice() {
         attempt.card.kind === 'reminder' ? reminderContent(attempt.card, 'h2')
           : attempt.card.kind === 'read' ? readCheckContent(attempt.card, 'h2')
           : attempt.card.kind === 'refresh' ? refreshPrompt(attempt.card, 'h2')
-          : practiceText(attempt.card, 'prompt', 'h2', attempt.card.prompt, 'prompt'),
+          : exercisePrompt(attempt.card, 'h2', true),
         attemptContent(attempt, attempt.card, attempt.result));
       if (originalNote) record.append(link('Original tutor note ↗', originalNote, 'text-button'));
     } else {
@@ -1291,6 +1291,37 @@ function renderRefresh(card, continueLabel) {
 get('undo-removal').onclick = () => submit({
   type: 'undoAdmissionWithdrawal', withdrawalId: state.practice.undoRemoval.withdrawalId,
 });
+function exercisePrompt(card, tag, answered) {
+  const sentence = practiceText(card, 'prompt', tag, card.prompt, 'prompt');
+  if (!card.hint) return sentence;
+  sentence.lang = 'zh';
+  const cue = node('div', undefined, 'cloze');
+  cue.append(node('p', card.hint, 'cloze-hint'), sentence);
+  if (answered) cue.append(node('p', card.translation, 'cloze-translation'));
+  return cue;
+}
+
+function translationDisclosure(card, draft, saveDraft) {
+  const box = node('div', undefined, 'translation-disclosure');
+  const text = node('p', card.translation, 'cloze-translation');
+  text.id = 'practice-translation';
+  const toggle = practiceButton('T', '', () => {
+    draft.translationVisible = text.hidden;
+    if (draft.translationVisible) draft.translationOpened = true;
+    saveDraft();
+    update();
+  }, 'text-button');
+  toggle.setAttribute('aria-controls', text.id);
+  function update() {
+    text.hidden = !draft.translationVisible;
+    toggle.setAttribute('aria-expanded', String(!text.hidden));
+    toggle.textContent = text.hidden ? 'Show translation' : 'Hide translation';
+  }
+  update();
+  box.append(toggle, text);
+  return box;
+}
+
 function renderExercise(card, result, attempt, continueLabel) {
   const body = node('div', undefined, 'exercise');
   const reminder = card.kind === 'reminder';
@@ -1299,7 +1330,7 @@ function renderExercise(card, result, attempt, continueLabel) {
   else if (read) body.append(readCheckContent(card, 'p'));
   else {
     if (card.kind === 'revision') body.append(node('p', card.instruction, 'small card-type'));
-    body.append(practiceText(card, 'prompt', 'p', card.prompt, 'prompt'));
+    body.append(exercisePrompt(card, 'p', result || state.practice.pendingRecall));
   }
   if (result) {
     body.append(attemptContent(attempt, card, result, practiceNext(card, continueLabel)));
@@ -1315,12 +1346,17 @@ function renderExercise(card, result, attempt, continueLabel) {
     body.append(status);
     return body;
   }
-  const draft = currentPracticeDraft(card);
+  const draft = { ...currentPracticeDraft(card), id: card.id, shownAt: card.shownAt };
+  const evidence = () => card.hint ? { translationOpened: !!draft.translationOpened } : {};
+  function saveDraft() {
+    ui.practiceDraft = draft;
+    persist();
+  }
   function answer(value) {
-    if (value.trim()) return submit({ type: 'answer', cardId: card.id, answer: value.trim(),
+    if (value.trim()) return submit({ type: 'answer', cardId: card.id, answer: value.trim(), ...evidence(),
       ...(card.shownAt && { shownAt: card.shownAt }), ...(draft.pausedAnswer && { afterTypoPause: true }) });
   }
-  const reveal = () => practiceButton('R', read ? 'Reveal answer' : 'Show me', () => submit({ type: 'reveal', cardId: card.id }), 'text-button show-me', true);
+  const reveal = () => practiceButton('R', read ? 'Reveal answer' : 'Show me', () => submit({ type: 'reveal', cardId: card.id, ...evidence() }), 'text-button show-me', true);
   if (read && !card.readRevealed) {
     body.append(reveal());
   } else if (card.kind === 'choice' || reminder || read) {
@@ -1362,9 +1398,9 @@ function renderExercise(card, result, attempt, continueLabel) {
       else field.setAttribute('aria-describedby', note.id);
     }
     field.oninput = () => {
-      ui.practiceDraft = { ...draft, id: card.id, shownAt: card.shownAt, text: field.value };
+      draft.text = field.value;
       updatePause();
-      persist();
+      saveDraft();
     };
     send.setAttribute('aria-keyshortcuts', recall ? 'Enter' : 'Control+Enter Meta+Enter');
     if (!recall) {
@@ -1378,6 +1414,7 @@ function renderExercise(card, result, attempt, continueLabel) {
     }
     label.append(field);
     form.append(label);
+    if (card.hint) form.append(translationDisclosure(card, draft, saveDraft));
     if (recall) {
       if (note) {
         note.id = 'recall-typo-note';
@@ -1810,7 +1847,7 @@ async function runAction(action) {
     if (action.type === 'capture') tutorPreviews.track(updated.captureResult);
     if (action.type === 'tutor' && action.wordReplyTo && ui.wordReplies) delete ui.wordReplies[action.wordReplyTo.intakeId];
     if (action.type === 'answer' && recallPaused) {
-      ui.practiceDraft = { id: action.cardId, shownAt: state.practice.card.shownAt, text: action.answer, pausedAnswer: action.answer };
+      ui.practiceDraft = { ...currentPracticeDraft(state.practice.card), id: action.cardId, shownAt: state.practice.card.shownAt, text: action.answer, pausedAnswer: action.answer };
     } else if (action.type === 'answer' || action.type === 'reveal' ||
         (['skipForToday', 'withdrawAdmission'].includes(action.type) && ui.practiceDraft?.id === action.cardId)) {
       delete ui.practiceDraft;

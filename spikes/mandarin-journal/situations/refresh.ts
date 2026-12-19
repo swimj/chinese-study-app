@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import type { TeachTarget } from '../teaching.ts';
 import { cardExplanation, plainEnglish, recallFraming, rejectOtherEffects, type Situation } from './core.ts';
-import { changesRecordedReading, givesReading, normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
+import { changesRecordedReading, normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type RefreshRequest = TeachTarget & { previousPrompts: string[]; taughtWith: string[] };
 
@@ -57,7 +57,7 @@ export function refreshTargetRanges(sentence: string, form: string) {
 export function repeatsRefreshMaterial(target: RefreshRequest, pair: RefreshPair): boolean {
   const seen = [...target.taughtWith, ...target.previousPrompts, target.encounter ?? '', target.savedExample?.text ?? ''];
   return seen.some(text => normalizedCue(text.replace('____', target.form)).includes(normalizedCue(pair.sentence))) ||
-    repeatsRecall(target.form, pair.recall.prompt, [...seen, pair.sentence]);
+    repeatsRecall(target.form, pair.recall, [...seen, pair.sentence]);
 }
 
 export const refresh: Situation<typeof schema, { refresh: RefreshPair }> = {
@@ -84,10 +84,8 @@ export const refresh: Situation<typeof schema, { refresh: RefreshPair }> = {
       throw new Error('A refresh needs a brief note beginning with the expression, its reading and meaning');
     if (changesRecordedReading(target.pinyin, reading.pinyin))
       throw new Error('A refresh must preserve the saved reading');
-    const cueError = recallCueError(form, recall);
+    const cueError = recallCueError(form, recall, form, reading.pinyin);
     if (cueError) throw new Error(cueError);
-    if (givesReading(recall.prompt, reading.pinyin, form))
-      throw new Error('A refresh recall cue gives away its answer');
     if (repeatsRefreshMaterial(target, result.refresh)) throw new Error('A refresh needs fresh situations for both moments');
     return { refresh: result.refresh };
   },

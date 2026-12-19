@@ -34,7 +34,9 @@ test('one word variant blanks the target and grades the written forms for its ne
   assert.deepEqual(recall.accepted, ['報備']);
   assert.deepEqual(validateTurn('wordVariant', { wordVariant: { ...result.wordVariant!, accepted: ['报备', '報備', ' 報備 '] } }, ctx).recall.accepted, ['報備']);
   assert.equal(recall.prompt.split('____').length, 2);
-  assert.equal(recall.prompt.replace('____', target.form), result.wordVariant!.sentence + ' ' + result.wordVariant!.english);
+  assert.equal(recall.prompt.replace('____', target.form), result.wordVariant!.sentence);
+  assert.equal(recall.translation, result.wordVariant!.translation);
+  assert.equal(recall.hint, 'report in advance');
   assert.doesNotMatch(recall.prompt, /报备|報備|bào bèi/iu);
   assert.throws(() => validateTurn('wordVariant', { ...result, landed: false }, ctx), /Only exercise feedback/);
   assert.throws(() => validateTurn('wordVariant', { ...result, reply: 'Hello' }, ctx), /one example/);
@@ -58,9 +60,9 @@ test('invalid clozes, reading changes and leaked answer forms leave the saved ex
   const validate = (patch: Partial<WordVariantExample>) => validateTurn('wordVariant', { wordVariant: { ...good, ...patch } }, ctx);
   for (const sentence of ['报备。', '公司要求提前登记。', '我需要报备，再报备一次。', '他们明天出发。今天要报备。', '去____报备。'])
     assert.throws(() => validate({ sentence }), /one Mandarin sentence/);
-  assert.throws(() => validate({ english: '报备的意思？' }), /English frame/);
-  assert.throws(() => validate({ english: 'Report the change (bàobèi).' }), /gives away/);
-  assert.throws(() => validate({ english: 'Report the change (bao bei).' }), /gives away/);
+  assert.throws(() => validate({ hint: '报备的意思？' }), /gives away/);
+  assert.throws(() => validate({ translation: 'Report the change (bàobèi).' }), /gives away/);
+  assert.throws(() => validate({ translation: 'Report the change (bao bei).' }), /gives away/);
   assert.throws(() => validate({ sentence: '他忘了报备，把通知上的報備两个字都看漏了。' }), /gives away/);
   assert.throws(() => validate({ pinyin: 'bǎobèi' }), /preserve the recorded reading/);
   assert.throws(() => validate({ explanation: '' }), /complete typed recall/);

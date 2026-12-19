@@ -1,6 +1,6 @@
 # Can a fast model recognize a valid typed-recall alternative?
 
-The journal’s `recall-shadow-v2` sends **meaning-binary** to `gpt-6-luna` on OpenAI Decisions (`OPENAI_API_KEY`) and **meaning-graded** to `liquid/d1-ultra` on OpenRouter (`OPENROUTER_API_KEY`). A winning option reaches the confidence cutoff at probability ≥ 0.85. Model activity compares binary P(yes) with tutor endorsement and shows the four-way winning labels. The feedback tutor supplies the learner’s grade on submitted rule nonmatches. [Journal runbook](../../RUNBOOK.md#inspect-model-activity)
+The journal’s `recall-shadow-v3` sends **meaning-binary** to `gpt-6-luna` on OpenAI Decisions (`OPENAI_API_KEY`) and **meaning-graded** to `liquid/d1-ultra` on OpenRouter (`OPENROUTER_API_KEY`). For new clozes, the live comparison uses the sentence and hint directly. It includes the full translation when the learner saw it. Archived trial inputs keep their original cue. A winning option reaches the confidence cutoff at probability ≥ 0.85. Model activity compares binary P(yes) with tutor endorsement and shows the four-way winning labels. The feedback tutor supplies the learner’s grade on submitted rule nonmatches. [Journal runbook](../../RUNBOOK.md#inspect-model-activity)
 
 ## 2026-12-10 · Direct Decisions on the 50-card panel
 

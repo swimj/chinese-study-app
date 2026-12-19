@@ -233,7 +233,7 @@ test('withdrawal through a queued exercise immediately retires a matching ready 
   const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
     if (ctx.trigger !== 'practice') return demoTutor(ctx);
     return { reply: '', action: { kind: 'practice', title: 'Recover', detail: 'Data',
-      exercise: { kind: 'recall', prompt: '修好这份文件。', choices: [], answer: '修复', accepted: [], explanation: 'Repair.' } } };
+      exercise: { kind: 'recall', prompt: 'Restore a damaged document.', choices: [], answer: '修复', accepted: [], explanation: 'Repair.' } } };
   } });
   upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });
   await idle(j);

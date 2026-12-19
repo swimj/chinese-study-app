@@ -4,10 +4,12 @@ import { finishRecallShadowCall } from './recall-shadow-activity.ts';
 import {
   recallShadowArms, recallShadowPolicy, type RecallShadowProvider, type RecallShadowResult,
 } from './recall-shadow-provider.ts';
+import type { Cue } from './situations/recall.ts';
 
-// Practice stores one display prompt. For a bilingual cloze, use its Mandarin
+// Only legacy cards need parsing. For a bilingual cloze, use its Mandarin
 // frame and the surrounding cue. Keep the full context for mixed-script frames.
-function recallInput(prompt: string, accepted: string[], answer: string) {
+function recallInput({ prompt, hint, translation }: Cue, accepted: string[], answer: string) {
+  if (hint) return { sentence: prompt, cue: hint, ...(translation && { translation }), accepted, answer };
   const cloze = /\S*[_＿]+\S*/u.exec(prompt);
   if (!cloze) return { sentence: '____', cue: prompt, accepted, answer };
   const rest = [prompt.slice(0, cloze.index).trim(), prompt.slice(cloze.index + cloze[0].length).trim()]
@@ -20,8 +22,8 @@ function recallInput(prompt: string, accepted: string[], answer: string) {
 }
 
 export async function runPracticeRecallShadow(db: DatabaseSync, provider: RecallShadowProvider,
-  answerId: string, prompt: string, forms: string[], answer: string) {
-  const input = recallInput(prompt, forms, answer);
+  answerId: string, cue: Cue, forms: string[], answer: string) {
+  const input = recallInput(cue, forms, answer);
   const calls = recallShadowArms.map(arm => activityStep('model', 'Typed recall · ' + arm, async span => {
     const started = performance.now();
     let result: RecallShadowResult;

@@ -21,9 +21,10 @@ const unlisted = '把事情看得太绝对';
 const avoidsConstruction = '一概而论';
 const phoneCue = '孩子该不该用手机？我觉得不能____，还得看孩子多大。';
 const exercises = [
-  { answer: expected, prompt: phoneCue, accepted: [listed], explanation: 'Use 把…看得太绝对 (to see something in overly absolute terms).' },
-  { answer: '晾干', prompt: '把刚洗的衣服＿＿。 (air-dry)', accepted: [], explanation: '晾干 means to air-dry.' },
-  { answer: '归还', prompt: '今天要把借来的书＿＿。 (return)', accepted: [], explanation: '归还 means to return something borrowed.' },
+  { answer: expected, prompt: phoneCue, hint: 'take too absolute a view of this issue',
+    translation: 'Should children use phones? I don’t think we can take such an absolute view of it. It depends on their age.', accepted: [listed], explanation: 'Use 把…看得太绝对 (to see something in overly absolute terms).' },
+  { answer: '晾干', prompt: '把刚洗的衣服____。', hint: 'air-dry', translation: 'Air-dry the freshly washed clothes.', accepted: [], explanation: '晾干 means to air-dry.' },
+  { answer: '归还', prompt: '今天要把借来的书____。', hint: 'return', translation: 'I need to return the borrowed book today.', accepted: [], explanation: '归还 means to return something borrowed.' },
 ];
 const offline = { mode: 'demo' as const, friend: async (ctx: TurnContext) => demoFriend(ctx) };
 
@@ -135,6 +136,9 @@ test('an unlisted rendering stays pending until the tutor accepts it and earns f
 
     assert.equal(calls[0].message, unlisted);
     const cue = JSON.parse(calls[0].source);
+    assert.equal(cue.hint, exercises[0].hint);
+    assert.ok(!('translation' in cue));
+    assert.ok(!JSON.stringify(calls[0]).includes(exercises[0].translation));
     assert.deepEqual({ prompt: cue.prompt, expected: cue.expected, accepted: cue.accepted, targets: cue.targets },
       { prompt: phoneCue, expected, accepted: [listed], targets: [construction] });
     replay = journal.act(action);
@@ -321,7 +325,7 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
     const dir = mkdtempSync(join(tmpdir(), 'journal-retry-callback-'));
     const path = join(dir, 'fixture.sqlite');
     const form = '让人觉得';
-    const fresh = 'You have never seen the house. Report a visitor’s impression: 听说那间屋子____很温暖。';
+    const fresh = '听说那间屋子____很温暖。';
     const journal = openJournal(path, { mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => {
       if (ctx.trigger !== 'miss') return demoTutor(ctx);
       const choice = decision === 'keep' ? 'keep' : 'contrast';
@@ -330,6 +334,7 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
         ...(decision !== 'omit' && { retry: { choice, reason: 'Practise the general impression.' } }),
         callback: { form, reason: 'Report the reaction of other visitors.', recall: {
           prompt: decision === 'invalid contrast' ? fresh.replace('____', form) : fresh,
+          hint: 'makes visitors feel', translation: 'I hear the house makes people feel warm.',
           accepted: [], explanation: '让人觉得 describes how a visitor feels.',
         } },
       };

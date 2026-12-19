@@ -12,7 +12,9 @@ import { feedback } from './situations/feedback.ts';
 import { events } from './record.ts';
 import type { TurnContext } from './tutor.ts';
 
-const prompt = '两份报告____。 The two reports have nothing to do with each other.';
+const prompt = '两份报告____。';
+const hint = 'completely unrelated';
+const translation = 'The two reports have nothing to do with each other.';
 const submitted = '毫无关系';
 const tutorReply = '毫无关系 also conveys that the reports are unrelated.';
 
@@ -29,7 +31,7 @@ async function cardFixture(t: TestContext, options: {
       if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice',
         title: 'Two reports', detail: 'Describe the relationship.', exercise: {
           ...(options.kind === 'open' ? { kind: 'open', format: 'express' } as const : { kind: options.kind ?? 'recall' }),
-          prompt: options.prompt ?? prompt, answer: '毫不相关', explanation: 'Completely unrelated.',
+          prompt: options.prompt ?? prompt, ...(!options.kind && !options.prompt && { hint, translation }), answer: '毫不相关', explanation: 'Completely unrelated.',
           choices: options.kind === 'choice' ? ['毫不相关', submitted] : [], accepted: options.kind ? [] : ['不相干'] } } };
       if (ctx.trigger === 'miss') {
         tutorInputs.push({ context: structuredClone(ctx), request: feedback.buildInput(ctx) });
@@ -44,7 +46,7 @@ async function cardFixture(t: TestContext, options: {
   await journal.act({ id: 'queue', type: 'tutor', message: 'Queue recall.', surface: 'home', source: '' });
   const { practice } = await journal.act({ id: 'start', type: 'practice', mode: 'Daily mix' });
   assert.equal(practice.card?.kind, options.kind ?? 'recall');
-  const answer = (id: string, text: string) => journal.act({ id, type: 'answer', cardId: practice.card!.id, answer: text });
+  const answer = (id: string, text: string, translationOpened = false) => journal.act({ id, type: 'answer', cardId: practice.card!.id, answer: text, translationOpened });
   return { answer, activity, tutorInputs, journal, db };
 }
 
@@ -79,17 +81,21 @@ test('a tutor-credited answer returns with feedback while both shadow requests a
     return decisionResponse({ type: 'choice', choice: 'fits', probabilities: graded });
   });
   const { answer, activity, tutorInputs, db } = await cardFixture(t, { mode: 'live' });
-  const state = await answer('miss-1', submitted);
+  const state = await answer('miss-1', submitted, true);
   assert.equal(state.practice.result?.correct, true);
   assert.ok(state.practice.result.feedback.endsWith(tutorReply));
   assert.doesNotMatch(JSON.stringify(state), /recall-shadow|probabilities|meaning-graded|shadow-model/i);
   assert.equal(tutorInputs.length, 1);
+  assert.equal(state.attempts.find(a => a.id === 'miss-1')?.translationOpened, true);
+  assert.ok(JSON.stringify(tutorInputs).includes(translation));
+  assert.doesNotMatch(JSON.stringify(tutorInputs), /translationOpened/);
+  assert.doesNotMatch(JSON.stringify(events(db)), /translationOpened/);
   assert.doesNotMatch(JSON.stringify(tutorInputs), /shadow|liquid\/d1|probabilities|meaning-binary|meaning-graded|0\.87/i);
   await until(() => states.length === 2);
   for (const state of states) assert.deepEqual(state, { passage: '两份报告**毫无关系**。',
-    cue: 'The two reports have nothing to do with each other.', accepted: ['毫不相关', '不相干'] });
+    cue: hint, translation, accepted: ['毫不相关', '不相干'] });
   const action = activity.report(1).actions.find(row => row.reference === 'miss-1')!;
-  await answer('miss-1', submitted); // Lost response and a retry during shadow work.
+  await answer('miss-1', submitted, true); // Lost response and a retry during shadow work.
   release();
   await until(() => !!activity.trace(action.id)?.typedRecallShadow?.fourWay);
   const { typedRecallShadow: shadow, spans } = activity.trace(action.id)!;
@@ -141,16 +147,22 @@ test('a missing OpenAI key records a binary error while the four-way call and tu
   setDecisionKey(t, 'OPENROUTER_API_KEY', 'test-openrouter');
   const http = t.mock.method(globalThis, 'fetch', async () =>
     decisionResponse({ type: 'choice', choice: 'fits', probabilities: graded }));
-  const { answer, activity, journal, db } = await cardFixture(t, { mode: 'live' });
+  const { answer, activity, journal, db, tutorInputs } = await cardFixture(t, { mode: 'live' });
   const state = await answer('missing-openai', submitted);
   assert.equal(state.practice.result?.correct, true);
   assert.ok(state.practice.result.feedback.endsWith(tutorReply));
   await until(() => !journal.busy());
   assert.equal(http.mock.callCount(), 1);
   assert.equal(http.mock.calls[0].arguments[0], openRouter);
+  const hidden = JSON.stringify([tutorInputs, http.mock.calls[0].arguments[1]!.body]);
+  assert.ok(hidden.includes(hint));
+  assert.ok(!hidden.includes(translation));
+  assert.ok(!hidden.includes('translationOpened'));
+  assert.equal(state.attempts.at(-1)?.translationOpened, false);
+  assert.equal(state.attempts.at(-1)?.card.translation, translation);
   const action = activity.report(1).actions.find(row => row.reference === 'missing-openai')!;
   const shadow = activity.trace(action.id)!.typedRecallShadow!;
-  assert.equal(shadow.version, 'recall-shadow-v2');
+  assert.equal(shadow.version, 'recall-shadow-v3');
   assert.equal(shadow.binary?.provider, 'openai');
   assert.equal(shadow.binary?.model, 'gpt-6-luna');
   assert.equal(shadow.binary?.error, 'Missing OPENAI_API_KEY');

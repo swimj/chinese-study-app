@@ -1,6 +1,6 @@
 import type { Tool } from '@openai/agents';
 import { z } from 'zod';
-import { splitsRecallTarget } from './recall.ts';
+import { clozeFields, recallCueError } from './recall.ts';
 import type { TurnContext, TutorResult } from '../tutor.ts';
 
 export const plainEnglish = `In all English for the learner, give the meaning in plain words or a common equivalent. Keep the tone. Never translate word for word or copy Chinese-sounding glosses. For a 成语 or other idiom, use an English idiom only if people say it in everyday conversation. For 喝西北风, say “have nothing to live on” or “be broke”. Avoid “live on thin air”.`;
@@ -21,7 +21,9 @@ export const cardExplanation = `In explanation, briefly show why the expected fo
 
 export const constructionBoundary = `Read the completed sentence aloud for rhythm. Keep the surrounding words visible and put exactly what the learner needs to reproduce in the blank, including any small function word they missed. If they wrote 会被认为荣誉, “to be considered a …” leaves it unclear where to stop. In 这部电影____中国电影史上的一部经典之作。 (“This film is considered a classic of Chinese cinema.”), the answer is 被认为是. The learner supplies 是 along with 被认为. Check each alternative in accepted against the same gap and the same learning point.`;
 
-export const recallFraming = `First decide what the learner needs to retrieve. For a standalone word, use a concise English equivalent or a brief circumstance when that evokes it directly. “Wick trimmer.” is enough for 烛芯剪. For a construction, collocation or expression whose use depends on its frame, prefer a short, natural Mandarin sentence with one ____ and a concise English frame. For 有所, “情况____改善。 The situation improved somewhat.” leaves the change visible. ${constructionBoundary} Give just the cue, without response instructions. Leave room for natural alternatives in accepted without trying to rule out every synonym.`;
+export const clozeEnglish = `The learner sees hint first, then the Mandarin with its blank. In hint, give the shortest natural English that brings the missing idea to mind. Keep the tone and any detail needed to choose the form. Include a little surrounding meaning when that reads better, and convey the object inside a pattern like 把…看得太绝对. For 被认为是, “is considered” can be enough. In translation, faithfully translate the entire completed sentence into English. The learner can request it. Read just the hint and Mandarin. If another expression fits fairly, add the deciding detail there or include the alternative in accepted. Keep answers and their pinyin out of the hint, translation and visible Mandarin around the gap. Give no labels or response instructions.`;
+
+export const recallFraming = `First decide what the learner needs to retrieve. For a standalone word, use only prompt with a concise English equivalent or a brief circumstance when that evokes it directly. “Wick trimmer.” is enough for 烛芯剪. For a construction, collocation or expression whose use depends on its frame, put only a short, natural Mandarin sentence with one ____ in prompt. ${constructionBoundary} ${clozeEnglish} For 有所, use hint “somewhat”, prompt “情况____改善。” and translation “The situation has improved somewhat.”`;
 
 // Exercise guidance for the two situations that can design one: a direct
 // request to queue practice (ask) and practice generation.
@@ -33,7 +35,7 @@ Return a practice action for the exercise. Its title is a brief learner-facing l
 • open lets the learner communicate something in their own conversational Chinese. Choose it for material that offers something to say without requiring a particular word or sentence frame.
 How to write each form:
 • choice: give ONE natural containing context with a clearly evoked slot, then 2–4 distinct short expressions that compete to fill it. The answer is an exact member. Never give one word and ask which of two situations exemplifies it. 修理 vs 修复 can work in 技术员正在___损坏的数据。 With 区别 and 区分 many contexts genuinely allow both: if the alternatives could both fit, choose a different intention or format. Never force a dubious near-synonym distinction.
-• recall: the learner types one expression from memory, as on a flashcard. A good recall cue is graspable before the answer is remembered: the learner understands what it is getting at even while searching for the word. ${recallFraming} Explain the grammar explicitly when teaching if that helps. Let the rhythm of the sentence guide production in the exercise itself. When a pattern has an internal slot, include its actual words in the blank and convey them in the English frame. For 把…看得太绝对 the learner might type 把这件事看得太绝对. Start with the meaning in plain English or a common English equivalent. Keep the expressive character that makes the word useful, such as register, attitude or emotional force (“Go through the motions; do something perfunctorily.” for 敷衍). “Scarf.” already evokes 围巾; a scene of wrapping fabric adds reading without improving the association. Read the cue without supplying the answer: the expression itself must be the natural answer, not a consequence of it or a larger expression containing it (“Sharp — of a blade.” for 锋利, not “Cut something easily.”). Keep the expression's Chinese and pinyin out of an English cue; a cloze may keep another occurrence in natural context. Keep choices empty. The answer is the expression exactly as it should be typed.
+• recall: the learner types one expression from memory, as on a flashcard. A good recall cue is graspable before the answer is remembered: the learner understands what it is getting at even while searching for the word. ${recallFraming} Explain the grammar explicitly when teaching if that helps. Let the rhythm of the sentence guide production in the exercise itself. When a pattern has an internal slot, include its actual words in the blank and convey them in the hint. For 把…看得太绝对 the learner might type 把这件事看得太绝对. Start with the meaning in plain English or a common English equivalent. Keep the expressive character that makes the word useful, such as register, attitude or emotional force (“Go through the motions; do something perfunctorily.” for 敷衍). “Scarf.” already evokes 围巾; a scene of wrapping fabric adds reading without improving the association. Read the cue without supplying the answer: the expression itself must be the natural answer, not a consequence of it or a larger expression containing it (“Sharp — of a blade.” for 锋利, not “Cut something easily.”). Keep the expression's Chinese and pinyin out of an English cue; keep them out of the sentence too. Keep choices empty. The answer is the expression exactly as it should be typed.
 • open: choose the format that best fits a specific detail in the source. Set format to the one you chose. Put the whole task in the prompt, short enough to grasp at a glance. The learner sees just this card; name any earlier encounter you refer to.
   question — Ask a focused question in natural Mandarin. Include the detail that makes it answerable: “你昨晚说要早点睡，怎么两点还在线？” invites a concrete explanation.
   express — Give a thought or intention in plain English or simple framing. For a night spent browsing photos: “Tell your friend you meant to look at just one old photo and lost track of time.” Leave the wording to the learner.
@@ -54,6 +56,7 @@ const exerciseFields = z.object({
 });
 
 export const exerciseSchema = z.union([
+  z.strictObject({ ...clozeFields, ...exerciseFields.shape, kind: z.literal('recall') }),
   exerciseFields.extend({ kind: z.enum(['choice', 'recall']) }),
   exerciseFields.extend({ kind: z.literal('open'), format: openFormat }),
 ]);
@@ -116,7 +119,7 @@ export function rejectOtherEffects(result: TutorResult, allowed: StructuredField
   }
 }
 
-export function checkAction(action: TutorAction | null | undefined, target?: string): TutorAction | null {
+export function checkAction(action: TutorAction | null | undefined, target?: string, reading?: string): TutorAction | null {
   if (!action) return null;
   if (!action.title.trim() || !action.detail.trim()) throw new Error('Tutor returned an incomplete action');
   if (action.kind !== 'practice') {
@@ -143,11 +146,8 @@ export function checkAction(action: TutorAction | null | undefined, target?: str
   }
   if (exercise.kind === 'recall') {
     if (exercise.choices.length) throw new Error('Recall cannot include choices');
-    const blanks = exercise.prompt.split('____').length - 1;
-    if (blanks > 1) throw new Error('A recall cloze has one blank');
-    if (splitsRecallTarget(target ?? exercise.answer, exercise.prompt, [exercise.answer, ...exercise.accepted]))
-      throw new Error('A recall cloze leaves part of the target outside the blank');
-    if (!blanks && exercise.prompt.includes(exercise.answer.trim())) throw new Error('A recall cue gives away its answer');
+    const error = recallCueError(exercise.answer, exercise, target, reading);
+    if (error) throw new Error(error);
   }
   if (exercise.kind !== 'recall' && exercise.accepted.length) throw new Error('Only recall lists accepted forms');
   return action;

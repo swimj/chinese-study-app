@@ -56,7 +56,7 @@ test('each arm sends the frozen meaning question to its provider and retains the
     }
     assert.equal(result.arm, arm);
     assert.equal(result.model, body.model);
-    assert.equal(result.policyVersion, 'recall-shadow-v2');
+    assert.equal(result.policyVersion, 'recall-shadow-v3');
     assert.equal(result.error, null);
     assert.ok(result.elapsedMs >= 0);
     assert.equal(result.inputTokens, 170);

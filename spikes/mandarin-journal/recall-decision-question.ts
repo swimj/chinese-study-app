@@ -3,7 +3,7 @@ import type { DecisionOption } from './lookup-experiment/decision-provider.ts';
 export const meaningRecallArms = ['meaning-binary', 'meaning-graded'] as const;
 export const recallArms = ['blank-binary', 'blank-graded', 'speaker-binary', 'speaker-graded', ...meaningRecallArms] as const;
 export type RecallArm = typeof recallArms[number];
-export type RecallQuestionInput = { sentence: string; cue: string; accepted: readonly string[]; answer: string };
+export type RecallQuestionInput = { sentence: string; cue: string; translation?: string; accepted: readonly string[]; answer: string };
 
 const binary = [{ id: 'yes', label: 'Fits as written' }, { id: 'no', label: 'Does not fit as written' }] as const;
 const graded = [
@@ -22,11 +22,11 @@ const framings = {
 };
 
 // The recorded trial hashes depend on the exact question, options and state.
-export function recallQuestion(arm: RecallArm, { sentence, cue, accepted, answer }: RecallQuestionInput) {
+export function recallQuestion(arm: RecallArm, { sentence, cue, translation, accepted, answer }: RecallQuestionInput) {
   const framing = arm.startsWith('blank-') ? 'blank' : arm.startsWith('speaker-') ? 'speaker' : 'meaning';
   return {
     question: context + '\n' + framings[framing],
     options: arm.endsWith('-binary') ? binary : graded,
-    state: { passage: sentence.replace('____', () => '**' + answer + '**'), cue, accepted },
+    state: { passage: sentence.replace('____', () => '**' + answer + '**'), cue, ...(translation && { translation }), accepted },
   };
 }

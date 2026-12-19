@@ -1,6 +1,7 @@
 import { Agent, tool, user, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-activity.ts';
 import { z } from 'zod';
+import type { Cue } from './situations/recall.ts';
 import type { OpenFormat } from './situations/core.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import { tutorReplyStream } from './tutor-reply-stream.ts';
@@ -56,8 +57,8 @@ export interface TurnContext {
   topic?: string;
   otherChatHistory?: TurnContext['chatHistory'];
   practiceStatus?: {
-    pending: { title: string; prompt: string }[];
-    active: { title: string; prompt: string }[];
+    pending: (Cue & { title: string })[];
+    active: (Cue & { title: string })[];
   };
   previousPrompts?: string[];
   openWriting?: {

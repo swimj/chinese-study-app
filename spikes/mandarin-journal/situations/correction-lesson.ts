@@ -1,8 +1,8 @@
 import { z } from 'zod';
 import { citedSpan } from '../noticed-targets.ts';
 import type { Beat } from '../teaching.ts';
-import { cardExplanation, constructionBoundary, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
-import { normalizedCue, recallCue, recallCueError, repeatsRecall } from './recall.ts';
+import { cardExplanation, clozeEnglish, constructionBoundary, plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
+import { normalizedCue, clozeCue, recallCueError, repeatsRecall } from './recall.ts';
 
 export type CorrectionLessonRequest = {
   form: string;
@@ -19,7 +19,7 @@ const correction = z.object({
   change: z.string(),
   corrected: z.string(),
   contrast: z.object({ role: z.string(), sentence: z.string(), meaning: z.string() }).nullable(),
-  recall: recallCue.extend({ answer: z.string() }),
+  recall: clozeCue.extend({ answer: z.string() }),
 });
 export type CorrectionLesson = z.infer<typeof correction>;
 const schema = z.object({ correctionLesson: correction });
@@ -40,7 +40,7 @@ For example, in 下乡这个事情并不能看待得那么绝对, the speaker wa
 
 For recall, choose a different situation where someone has a reason to say the same thing with form. Read the learner's line, your examples and previousPrompts together so the new situation stands on its own. Avoid the contrast’s scenario and register. Check that the cue alone calls for the corrected pattern. If the contrast would also be a natural response, change the situation. For example, if 当中，哪一个最适合 asks which expression to choose for a formal email, avoid another email or a request to pick the best word. Have a friend ask how two everyday expressions differ in use to elicit 在用法上有什么区别.
 
-In recall.prompt, put both a short Mandarin cloze with one ____ for the expression and an English frame conveying the intended meaning. Include any detail needed to fill a slot. ${constructionBoundary} For a word like 修复, leave its object visible. For a pattern with an internal slot, blank out the whole pattern, including its filled slot. Present the English frame as something someone might say, without a label or instructions. For example, if they learned 把…看得太绝对, 孩子该不该用手机？我觉得不能____，还得看孩子多大。 with the frame “take too absolute a view of this issue” makes 把这件事看得太绝对 a precise answer. Keep Chinese answers and their readings out of the cue. In answer, give the actual Mandarin words to type. For a construction such as 越…越…, fill its slots with what the speaker would say in this cue. In accepted, include other written answers that express this same construction and fit the cue. Leave citation placeholders out of the answers. ${cardExplanation}`;
+In recall.prompt, put only a short Mandarin cloze with one ____ for the expression. ${clozeEnglish} ${constructionBoundary} For a word like 修复, leave its object visible. For a pattern with an internal slot, blank out the whole pattern, including its filled slot. For example, if they learned 把…看得太绝对, 孩子该不该用手机？我觉得不能____，还得看孩子多大。 with the hint “take too absolute a view of this issue” makes 把这件事看得太绝对 a precise answer. Keep Chinese answers and their readings out of the cue. In answer, give the actual Mandarin words to type. For a construction such as 越…越…, fill its slots with what the speaker would say in this cue. In accepted, include other written answers that express this same construction and fit the cue. Leave citation placeholders out of the answers. ${cardExplanation}`;
 
 // The contrast can be quoted inside a longer cue or copied with the other wording
 // blanked out. Try the noticed forms there so a shared fragment like 你____？ alone
@@ -80,7 +80,7 @@ export const correctionLesson: Situation<typeof schema, { beats: Beat[]; recall:
       throw new Error('A correction recall needs a Mandarin cloze for the missing expression');
     const error = recallCueError(recall.answer, recall, target.form);
     if (error) throw new Error(error);
-    if (repeatsRecall(recall.answer, recall.prompt, [target.line, corrected, contrast?.sentence ?? '', ...target.previousPrompts]) ||
+    if (repeatsRecall(recall.answer, recall, [target.line, corrected, contrast?.sentence ?? '', ...target.previousPrompts]) ||
         (contrast && echoesContrast(recall.prompt, contrast.sentence, target)))
       throw new Error('A correction recall needs a fresh situation');
     const beats: Beat[] = [
@@ -113,7 +113,8 @@ export function demoCorrectionLesson(target: CorrectionLessonRequest): Correctio
       meaning: 'If it rains again tomorrow, we’ll stay home.',
     },
     recall: {
-      prompt: '昨天修好了，今天早上它____坏了。 “It broke again this morning.”',
+      prompt: '昨天修好了，今天早上它____坏了。', hint: 'again',
+      translation: 'It was fixed yesterday, but it broke again this morning.',
       answer: '又', accepted: [], explanation: '又 marks another breakdown that has already happened.',
     },
   };
@@ -130,7 +131,8 @@ export function demoCorrectionLesson(target: CorrectionLessonRequest): Correctio
       meaning: 'How do you see the experience of being sent to the countryside?',
     },
     recall: {
-      prompt: '孩子该不该用手机？我觉得不能____，还得看孩子多大。 “We can’t take such an absolute view of this.”',
+      prompt: '孩子该不该用手机？我觉得不能____，还得看孩子多大。', hint: 'take too absolute a view of this issue',
+      translation: 'Should children use phones? I think we can’t take too absolute a view of this issue. It depends on the child’s age.',
       answer: '把这件事看得太绝对',
       accepted: ['把这事看得太绝对', '把这个问题看得太绝对', '把這件事看得太絕對'],
       explanation: '把这件事看得太绝对 means taking a blanket view of phone use regardless of the child’s age.',
