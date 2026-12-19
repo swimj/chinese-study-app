@@ -41,3 +41,53 @@ fixture omits four lookup candidates. Count its first A request as a pilot
 and use the complete fixture with its matching ledger for all six measured
 runs. The same three learner lines (events 11–13) are now C20–C22.
 The backup has no matching ledger.
+
+## Runs on 19 December 2026
+
+The journal's `--dry-run --api` path used OpenAI Responses,
+`gpt-6.2-sol`, medium reasoning and `store: false`. Each arm ran in a
+temporary source copy with the dry run's `curationPool` date pinned to
+`2026-12-19T08:50:00.000Z`. Only the Zod `value` line differed between
+the two requests' schema sources. Costs below are USD estimates from
+[the journal meter](../../../spikes/mandarin-journal/activity-pricing.ts)
+using returned token counts, rounded per row. The excluded SQLite-only
+pilot cost $0.0596 (29 candidates, 8 selected).
+
+### Fixture
+
+The 33 candidates included the lookup ledger. The order shows numeric
+parts of candidate IDs. A plus joins members of one group, head first.
+
+| Run | Selected | Deferred | Declined | USD | Order |
+| --- | ---: | ---: | ---: | ---: | --- |
+| A1 | 11 | 7 | 5 | 0.0713 | 3+28 4 1+16+20 7 12 14 15 2+30 10 11+17+31 5+23 |
+| A2 | 10 | 7 | 7 | 0.0712 | 3+28 4 1+16+20 12 7 14 15 2+30 10 11 |
+| A3 | 9 | 7 | 7 | 0.0716 | 3+28 4 7 1+16+20 14 15 12 2+30 5+23 |
+| B1 | 9 | 7 | 7 | 0.0670 | 3+28 4 1+16+20 7 14 15 12 2+30 10 |
+| B2 | 10 | 6 | 7 | 0.0722 | 3+28 4 1+16+20 14 15 7 12 2+30 10 32 |
+| B3 | 10 | 6 | 7 | 0.0710 | 3+28 4 14 15 1+16+20 12 7 2+30 10 32 |
+
+All six chose 分心 for a refresh first and 报备 for a lesson second.
+Each kept 只 and 只是 together and deferred the comparison with a reason
+to teach both uses together. None drilled the three natural answers on
+their own. C20 supplied evidence for the requested 让人觉得 practice.
+Two A runs included 鸟食, already used naturally. Two B runs instead
+ended on an open writing opportunity from another passage. Both arms
+picked 散场 every time. B consistently proposed checking recognition
+after lookups in two readings, while A twice proposed teaching the word.
+The dry run stops before card generation or grading.
+
+### Follow-up rule set after the first six copy runs
+
+The private pool crossed the order threshold. Within-arm prefix agreement
+fell from 0.891 to 0.647. Seven heads appeared in every top ten and every
+top-three choice came from those seven. Strong cases stayed in the top ten,
+but the first few ranks matter when practice can stop after a single card.
+
+Repeat on this same copy with three more runs per arm. Report the first and
+second batches separately and all six runs per arm together. Keep the
+rating with a defined use if the order drop above 0.15 recurs in the
+second batch or persists in the combined scores, or if the other checks
+raise unresolved concerns. If it does neither and the strong and weak
+checks remain clean, treat the initial drop as insufficient evidence of
+a meaningful loss.
