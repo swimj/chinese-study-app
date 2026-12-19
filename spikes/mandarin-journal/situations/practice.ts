@@ -9,7 +9,7 @@ const schema = z.object({
     .nullable(),
 });
 
-export const materialPrompt = 'practiceGen-material-v6';
+export const materialPrompt = 'practiceGen-material-v7';
 export const materialSchema = schema.extend({ everydayQuestion: z.boolean() });
 export const materialInstructions = `For Daily mix, use openWriting to choose what would give this learner something fresh to say. Stay with the selected writing intention. Compare the conversation the proposed task would invite with recentPrompts and the topics the learner asked to see less often. Different passages or speakers can still lead to the same conversation. Give older preferences progressively less weight. A fresh angle on the material is welcome.
 
@@ -19,17 +19,14 @@ If the selected material offers no fresh task, return an empty turn. When openWr
 
 // One personalized exercise for a practice session, or none.
 export const practiceGen: Situation<typeof schema, { reply: string; action: TutorAction | null; everydayQuestion?: true }> = {
-  instructions: `On practice, select one teachable intention anchored to the source or learner evidence. If nothing warrants a follow-up, keep action null and reply empty. Honor the requested mode and the concrete target in the supplied source, including a saved word, a past mistake, a selected takeaway or the learner’s own phrasing. previousPrompts are exercises already served: vary both the scene and the expressive task, keeping the actual learning intention. Never repeat one. Merely changing a name or swapping a noun does not make a new task. Consult recall if history would inform that choice. allowedForms lists the exercise forms this card may take, chosen by the journal from what the card is for; use one of them, and when several are allowed pick the one this intention calls for. When requestedOpenFormat is supplied for a comparison, make one open card in that format. ${exerciseDesign} When choiceContrast is supplied, a choice tests the named target against one or more of the listed confusedForms. Use the target as the answer and those forms as the only distractors. If they cannot make a clear choice in this cue, use typed recall. For practice supply a complete exercise. Honor the limited output contract: no schedule changes, fabricated identities, or promise of ongoing work.`,
+  instructions: `On practice, select one teachable intention anchored to the source or learner evidence. If nothing warrants a follow-up, keep action null and reply empty. Honor the requested mode and the concrete target in the supplied source, including a saved word, a past mistake, a selected takeaway or the learner’s own phrasing. previousPrompts are exercises already served: vary both the scene and the expressive task, keeping the actual learning intention. Never repeat one. Merely changing a name or swapping a noun does not make a new task. allowedForms lists the exercise forms this card may take, chosen by the journal from what the card is for; use one of them, and when several are allowed pick the one this intention calls for. When requestedOpenFormat is supplied for a comparison, make one open card in that format. ${exerciseDesign} For an English-only recall cue, omit hint and translation entirely. Empty strings in those fields would mark the card as a cloze. When choiceContrast is supplied, a choice tests the named target against one or more of the listed confusedForms. Use the target as the answer and those forms as the only distractors. If they cannot make a clear choice in this cue, use typed recall. For practice supply a complete exercise. Honor the limited output contract: no schedule changes, fabricated identities, or promise of ongoing work.`,
+  tools: [],
   schema,
   buildInput: (input) => ({
     trigger: input.trigger,
     practiceWord: input.practiceWord,
     surface: input.surface,
     source: input.source,
-    recentTutorTurns: input.tutorHistory.slice(-8),
-    recentChatTurns: input.chatHistory.slice(-6),
-    topic: input.topic,
-    readingContext: input.readingContext,
     previousPrompts: input.previousPrompts,
     allowedForms: input.exerciseForms,
     choiceContrast: input.choiceContrast,

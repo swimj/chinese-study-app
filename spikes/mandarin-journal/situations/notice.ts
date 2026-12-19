@@ -2,11 +2,11 @@ import { z } from 'zod';
 import type { TurnContext } from '../tutor.ts';
 import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 
-export const NOTICE_PROMPT = 'notice-v3';
+export const NOTICE_PROMPT = 'notice-v4';
 
 /** Older judgments from this model still count as completed work. */
 export function noticeSourcesFor(prefix: string): [string, ...string[]] {
-  return [prefix + NOTICE_PROMPT, prefix + 'notice-v2', prefix + 'notice-v1'];
+  return [prefix + NOTICE_PROMPT, prefix + 'notice-v3', prefix + 'notice-v2', prefix + 'notice-v1'];
 }
 
 /** One piece of the learner's own language, as the record holds it. */

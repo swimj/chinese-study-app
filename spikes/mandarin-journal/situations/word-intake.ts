@@ -16,16 +16,12 @@ For a clear exact word, return wordDecision.kind=ready with one word. Give its p
 The explanation is what the learner reads first, so it answers what they came for. Say what the expression means here, in the context they gave when they gave one, and its register: who says it, how it sounds, and where it would be odd. If where they met it raises a question of its own, such as why a friend wrote it or what joke it makes, answer that. 绝了 under a friend's food photo is gushing praise, roughly "this is amazing"; it is casual and online-flavored, fine among friends and out of place in a work email. Without context, explain the everyday use and register. Two to four sentences, English by default with Chinese where it helps; do not restate the gloss as a heading. Do not mention saving, vocabulary lists or practice: whether this item is practiced is decided separately and reported after your explanation. saveRequested is true only when a reply in the history explicitly asks to save, keep, learn, study or practice the expression; otherwise false.
 
 If spelling, reading, intended meaning or word boundary changes the target materially, return wordDecision.kind=clarify. Ask one focused question that explains the choice. Ask which expression or reading they mean, not whether to save it. Offer a few directly usable replies (a compound, labeled reading, or smaller expression); for a piece better studied in parts, offer its useful units and a combined selection when appropriate. The learner can answer in their own words. Ask for the source sentence when no honest candidate is available. Do not substitute, split or accumulate alternatives without their choice. A learner may confirm several proposed expressions in one reply; return one contextual word for each. Keep questions and glosses in English by default with Chinese examples.`,
+  tools: [],
   schema,
-  buildInput: (input) => ({
-    trigger: input.trigger,
-    wordIntake: input.wordIntake,
-    surface: input.surface,
-    source: input.source,
-    topic: input.topic,
-    readingContext: input.readingContext,
-    message: input.message,
-  }),
+  buildInput({ wordIntake }) {
+    if (!wordIntake) throw new Error('Missing word intake');
+    return { wordIntake };
+  },
   validate(result) {
     rejectOtherEffects(result, ['wordDecision']);
     if (!result.wordDecision) throw new Error('Expected one word intake decision');

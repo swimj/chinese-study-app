@@ -769,6 +769,9 @@ function logActivity(s: State, text: string, source: string, reference?: Referen
 function pendingCards(s: State) {
   return s.pending.map(card => ({ title: card.title ?? card.source, ...cueContext(card) }));
 }
+function taskContext(trigger: TurnContext['trigger'], surface: string, message = '', source = ''): TurnContext {
+  return { trigger, surface, message, source, tutorHistory: [], chatHistory: [], saved: [] };
+}
 function context(
   s: State,
   trigger: TurnContext['trigger'],
@@ -1278,7 +1281,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     : pick.externalNoteId
     ? 'For a material-based task, use the broader difficulty described in this note. Expressions marked as handled separately already have their own practice. Use openWriting to consider an everyday question when a change of topic would help.'
     : purposeMessage(pick.purpose, forms);
-  const ctx = context(s, 'practice', message, mode, pick.source);
+  const ctx = taskContext('practice', mode, message, pick.source);
   ctx.exerciseForms = forms;
   if (pick.purpose === 'material') ctx.openWriting = openWritingContext(s, pick.source, pick.reading ?? false);
   if (forms.includes('choice') && target && pick.openForms?.length)
@@ -1755,6 +1758,7 @@ async function postAnnotation(
   if (!thread || deletedPiece(s.board, 'annotation', thread.id)) throw new JournalConflict('This annotation is unavailable.');
   const reference = annotationReference(s, thread);
   const at = new Date().toISOString();
+  let tutorSaid: string | undefined;
   if (askTutor) {
     const source = describeAnnotation(s, thread);
     const selectedChat =
@@ -1762,6 +1766,7 @@ async function postAnnotation(
     const ctx = context(s, 'ask', message, thread.anchor.surface, source, selectedChat);
     if (thread.anchor.surface === 'read') ctx.readingContext = source;
     const response = await consult(backend, 'ask', ctx);
+    tutorSaid = response.reply;
     thread.messages.push(
       { id: action.id, role: 'user', text: message, at },
       { role: 'assistant', text: response.reply, at: new Date().toISOString() },
@@ -1774,7 +1779,7 @@ async function postAnnotation(
   if (anchor) s.annotationThreads.push(thread);
   outbox.events.push({
     id: action.id, at, kind: 'annotation', surface: thread.anchor.surface, ref: thread.id,
-    text: message, context: { respondingTo: thread.anchor.quote },
+    text: message, context: { respondingTo: thread.anchor.quote, tutorSaid },
   });
   const activity = askTutor
     ? 'Discussed a selection in '
@@ -2005,7 +2010,7 @@ function feedbackContext(s: State, card: QueuedCard, answer: string, opened?: bo
   // for a meaning. Grade a repeated cue against the same teaching objective.
   const original = card.retryOf && s.attempts.find(a => a.card.id === card.retryOf && a.card.prompt === card.prompt);
   const objective = original ? original.card : card;
-  const ctx = context(s, card.kind === 'open' ? 'answer' : 'miss', answer, 'practice', JSON.stringify({
+  const ctx = taskContext(card.kind === 'open' ? 'answer' : 'miss', 'practice', answer, JSON.stringify({
     kind: card.kind, ...gradingCue(card, opened), expected: card.answer,
     ...(card.format && { format: card.format }),
     ...(card.kind === 'revision' && { instruction: card.instruction }),
@@ -2016,7 +2021,6 @@ function feedbackContext(s: State, card: QueuedCard, answer: string, opened?: bo
     explanation: card.explanation, source: card.source,
   }));
   ctx.callbackAvailable = card.kind !== 'revision' && !!s.practice.session;
-  delete ctx.practiceStatus;
   if (ctx.callbackAvailable) {
     // The active card and its earlier retries can also occur in the callback exclusion list.
     ctx.previousPrompts = recentPracticePrompts(s).filter(text => text !== card.translation);
@@ -3842,7 +3846,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       const job = s.wordIntakes.find((item) => item.status === 'pending');
       if (!job) return;
       await background('Word intake', job.requestId, async () => {
-        const ctx = context(s, 'wordIntake', job.text, 'Add word', job.context || '');
+        const ctx = taskContext('wordIntake', 'Add word');
         ctx.wordIntake = wordRequest(job, s.saved);
         let decision: WordDecision | undefined;
         let failure: string | undefined;
@@ -4008,19 +4012,18 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       const event = nextUnjudged(db, noticeSources, judgeFrom);
       if (!event) return;
       await background('Language notice', event.id, async () => {
-        const { s } = read();
         const forms = recordTargets(db).map((t) => t.form);
         const c = event.context as { respondingTo?: string; tutorSaid?: string; kind?: string; prompt?: string; reference?: string; explanation?: string };
         const request: NoticeRequest = {
           kind: event.kind as NoticeRequest['kind'],
           text: event.text,
           respondingTo: c.respondingTo,
-          tutorSaid: c.tutorSaid || undefined,
+          ...(c.tutorSaid && { tutorSaid: c.tutorSaid }),
           exercise: event.kind === 'answer' ? { prompt: c.prompt ?? '', reference: c.reference ?? '', explanation: c.explanation ?? '' } : undefined,
           intended: event.targets,
           knownInText: formsIn(event.text, forms),
         };
-        const ctx = context(s, 'notice', event.text, event.surface, '');
+        const ctx = taskContext('notice', event.surface);
         ctx.notice = request;
         let body: SituationOutput<'notice'> | { failed: string };
         try {
@@ -4393,7 +4396,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         const card = attempt.card;
         const targets = card.targets ?? [];
         const saved = s.saved.find(item => item.kind === 'Word' && (targets.includes(item.title) || item.title === card.answer));
-        const ctx = context(s, 'reveal', '', 'practice', card.source);
+        const ctx = taskContext('reveal', 'practice');
         ctx.reveal = {
           ...cueContext(card), expected: card.answer, explanation: card.explanation,
           targets, encounter: card.followUpTo ? card.source : encounterOf(s, saved) ?? card.source,

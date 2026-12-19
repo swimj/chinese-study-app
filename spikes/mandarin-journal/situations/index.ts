@@ -16,7 +16,7 @@ import { correctionLesson } from './correction-lesson.ts';
 import { teach } from './teach.ts';
 import { admit } from './admit.ts';
 
-import { voice } from './core.ts';
+import { conversationVoice, voice } from './core.ts';
 export { voice, type TutorAction } from './core.ts';
 export type { Reflection } from './reflect.ts';
 
@@ -29,11 +29,11 @@ export const promptVersions: Record<SituationName, string> = {
   ask: 'ask-v4',
   capture: 'capture-v2',
   externalTriage: 'external-triage-v2',
-  wordIntake: 'wordIntake-v2',
+  wordIntake: 'wordIntake-v3',
   reflect: 'reflect-v2',
   feedback: FEEDBACK_PROMPT,
-  reveal: 'reveal-v2',
-  practiceGen: 'practiceGen-v5',
+  reveal: 'reveal-v3',
+  practiceGen: 'practiceGen-v6',
   topicPreference: topicPreferencePrompt,
   mediaConsider: 'mediaConsider',
   notice: NOTICE_PROMPT,
@@ -87,7 +87,9 @@ export function situationFor(trigger: TurnContext['trigger']): SituationName {
 
 export function instructionsFor(name: SituationName): string {
   const situation: { instructions: string; standalone?: boolean } = situations[name];
-  return situation.standalone ? situation.instructions : voice + '\n\n' + situation.instructions;
+  if (situation.standalone) return situation.instructions;
+  const prefix = name === 'ask' || name === 'reflect' ? conversationVoice : voice;
+  return prefix + '\n\n' + situation.instructions;
 }
 
 const validators: { [K in SituationName]: (result: TutorResult, input: TurnContext) => SituationOutput<K> } = {

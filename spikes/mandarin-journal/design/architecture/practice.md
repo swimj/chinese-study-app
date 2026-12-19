@@ -12,7 +12,9 @@ Trace a card from stored evidence through admission, eligibility and assignment.
 | `judgments` | Join `event_id` to `events.id`. Each row has its own ID, time, source and JSON body. A grade and a [tutor interpretation](tutor.md#typed-recall-and-the-answer-evidence-ledger) can cite the same submission. |
 | `targets` | Match the unique `form` to event forms or referenced material. The row carries origin, kind, gloss, pinyin and any hosted summary or attributed correction. |
 
-The [notice worker](../../situations/notice.ts) can append judgments after a reflection, question, annotation or open answer. [Reader decisions](reader.md#catalog-growth-and-learner-evidence) stay in a separate file ledger and enter practice through lookup summaries.
+The [notice worker](../../situations/notice.ts) can append judgments after a reflection, question, annotation or open answer. For a margin question, the event separates the learner’s words (`text`), selection (`respondingTo`) and reply (`tutorSaid`). Plain notes and older questions have no recorded reply on the event. Earlier judgments still count.
+
+[Reader decisions](reader.md#catalog-growth-and-learner-evidence) stay in a separate file ledger and enter practice through lookup summaries.
 
 ## Admission and rejudge
 

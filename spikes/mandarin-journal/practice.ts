@@ -841,7 +841,7 @@ function demoTurn(input: TurnContext): TutorResult {
       return { admission: { decisions: demoAdmission(input, (form) => isDemoWord(form) && form !== '图书馆') } };
     case 'wordIntake':
       if (!input.wordIntake) throw new Error('Missing word intake');
-      return { reply: '', action: null, wordDecision: demoIntake(input.wordIntake) };
+      return { wordDecision: demoIntake(input.wordIntake) };
     case 'reflect':
       return reflect(input);
     case 'practice':
