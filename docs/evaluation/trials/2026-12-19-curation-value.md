@@ -35,3 +35,9 @@ independent SQLite backup copy, both without lookup sidecars.
   explicit guidance and a reader if evidence is missing, a concern remains
   unexplained or a repeatable regression appears. A single swap is weak
   evidence. These are practical thresholds for a small trial.
+
+**Fixture correction before sampling the full pool.** The SQLite-only
+fixture omits four lookup candidates. Count its first A request as a pilot
+and use the complete fixture with its matching ledger for all six measured
+runs. The same three learner lines (events 11–13) are now C20–C22.
+The backup has no matching ledger.
