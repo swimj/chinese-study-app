@@ -65,9 +65,9 @@ export const refresh: Situation<typeof schema, { refresh: RefreshPair }> = {
   tools: [],
   instructions,
   schema,
-  buildInput({ refresh, writer }) {
+  buildInput({ refresh, writer, preparationRetry }) {
     if (!refresh) throw new Error('A refresh needs its target');
-    return { target: refresh, ...writer };
+    return { target: refresh, ...writer, ...(preparationRetry && { preparationRetry }) };
   },
   validate(result, input) {
     rejectOtherEffects(result, ['refresh']);

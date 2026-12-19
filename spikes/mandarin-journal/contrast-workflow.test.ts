@@ -97,7 +97,12 @@ test('a rejected recall stays a recall even when the original plan also permits 
   seedHistory(path);
   await settle(journal);
   assert.deepEqual(calls.map(c => c.exerciseForms), [['recall', 'choice'], ['recall']]);
-  assert.match(calls[1].preparationFeedback!, /The cue tests a different expression/);
+  assert.match(calls[1].preparationRetry!.reason, /The cue tests a different expression/);
+  assert.deepEqual(calls[1].preparationRetry?.rejectedDraft, { action: {
+    kind: 'practice', title: 'Frequency', detail: 'How often?', exercise: {
+      kind: 'recall', prompt: 'Often.', choices: [], answer: distractor, explanation, accepted: [],
+    },
+  } });
   using db = new DatabaseSync(path, { readOnly: true });
   const row = db.prepare("SELECT status, card, detail FROM curation_preparations WHERE plan->>'$.forms[0]'=?").get(form)!;
   assert.equal(row.status, 'deferred');

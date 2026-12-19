@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
 import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, takeReady,
-  type Compare, type Gap, type Plan, type Rejection } from './curation-worker.ts';
+  type Compare, type Gap, type Plan, type Preparation, type WriterAttempt } from './curation-worker.ts';
 import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
 import { z } from 'zod';
@@ -54,8 +54,8 @@ import { assignPolicy } from './lifecycle.ts';
 import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day.ts';
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
-import { friendTurn, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
-import { promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
+import { friendTurn, RejectedDraft, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
+import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
 import {
   addWord, addWordAction, clarifyWordAction, retryWordAction, resumeWord, reusableWord, finishWord, wordRequest,
@@ -1159,39 +1159,49 @@ function openWritingContext(s: State, key: string, reading: boolean): NonNullabl
   };
 }
 
-class RejectedExercise extends Error {
-  kind?: CardKind;
-  reminderDraft?: Rejection['reminderDraft'];
-  constructor(reason: string, kind?: CardKind, reminderDraft?: Rejection['reminderDraft']) {
-    super(reason);
-    this.kind = kind;
-    this.reminderDraft = reminderDraft;
-  }
-}
+// A schema failure elsewhere in the response must not lose a readable kind.
+const attemptedExercise = z.object({
+  action: z.object({ exercise: z.object({ kind: z.enum(['choice', 'recall', 'open']) }) }),
+});
 
 /**
  * One model call for one card. Null when the tutor offered nothing new. Reads s, never writes it.
  * A new word gets a lesson card: teaching beats and nothing to answer.
  */
 async function generateCard(s: State, pick: PracticeSource, backend: Backend, inputs: PracticeInputs,
-  preparation?: { plan: Plan; rejection?: Rejection }): Promise<QueuedCard | null> {
+  preparation?: Preparation): Promise<QueuedCard | null> {
   const plan = preparation?.plan;
   const writer = plan && { focus: plan.group.focus, earlierTeaching: selectedTeaching(plan)?.excerpt };
   const rejection = preparation?.rejection;
-  async function render<K extends SituationName>(name: K, ctx: TurnContext): Promise<SituationOutput<K>> {
+  async function render<K extends keyof typeof preparationSteps>(
+    name: K, ctx: TurnContext,
+  ): Promise<SituationOutput<K>> {
     if (!preparation) return consult(backend, name, ctx);
-    if (rejection)
-      ctx.preparationFeedback = `Your previous attempt was rejected: ${rejection.reason}. Keep the selected focus and fix this issue.`;
-    // Only a rejected model output can be repaired. Provider failures and
-    // missing inputs must reach the worker as final failures.
-    const result = await backend.tutor(ctx);
+    const { acceptedLesson } = preparation;
+    const step = acceptedLesson ? 'firstRecall' : preparationSteps[name];
+    if (rejection?.step === step) {
+      const { reason, rejectedDraft } = rejection;
+      ctx.preparationRetry = { step, reason, ...(rejectedDraft !== undefined && { rejectedDraft }) };
+    }
+    const attempt: WriterAttempt = { step, acceptedLesson };
+    preparation.attempt = attempt;
+    // Capture before validation or conversion can trim or discard fields.
+    function capture(draft: unknown) {
+      if (draft && typeof draft === 'object' && Object.values(draft).every(v => v == null || v === '' || v === false)) return;
+      attempt.rejectedDraft = draft;
+      const kind = ctx.exerciseForms && attemptedExercise.safeParse(draft).data?.action.exercise.kind;
+      if (kind && ctx.exerciseForms?.includes(kind)) attempt.kind = kind;
+    }
+    const result = await backend.tutor(ctx).catch(error => {
+      if (error instanceof RejectedDraft) capture(error.draft);
+      throw error;
+    });
+    capture(result);
     try {
       return validateTurn(name, result, ctx);
     } catch (error) {
       if (!(error instanceof Error) || error.constructor !== Error) throw error;
-      const kind = result.action?.exercise?.kind;
-      throw new RejectedExercise(error.message, kind && ctx.exerciseForms?.includes(kind) ? kind : undefined,
-        name === 'reminder' ? result.reminder : undefined);
+      throw new RejectedDraft(error.message, result);
     }
   }
 
@@ -1202,9 +1212,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   }
   if (pick.purpose === 'remind') {
     const ctx = taskContext('reminder', s.practice.mode);
-    ctx.reminder = rejection?.reminderDraft
-      ? { ...pick.request, previousAttempt: rejection.reminderDraft }
-      : pick.request;
+    ctx.reminder = pick.request;
     const { headline, body } = await render('reminder', ctx);
     return { id: randomUUID(), kind: 'reminder', purpose: 'remind', prompt: headline,
       choices: [...reminderResponses], ...fromEncounter(pick.request.encounter), answer: '', explanation: '',
@@ -1322,7 +1330,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   // Curated preparations can ask for a fresh prompt. Other callers skip repeats.
   if (!card) return null;
   if (repeatsCard(card, previousPrompts)) {
-    if (preparation) throw new RejectedExercise('The exercise repeated a previous prompt', response.action?.exercise?.kind);
+    if (preparation) throw new RejectedDraft('The exercise repeated a previous prompt');
     return null;
   }
   // A writing selection cannot authorize an independent lexical drill.
@@ -1433,26 +1441,32 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
     difficulty: external ? recordedText(external.context.difficulty) : undefined };
 }
 
-async function preparePlan(plan: Plan, state: State, backend: Backend, inputs: PracticeInputs, rejection?: Rejection) {
+async function preparePlan(preparation: Preparation, state: State, backend: Backend, inputs: PracticeInputs) {
   try {
-    return await renderPlan(plan, state, backend, inputs, rejection);
+    return await renderPlan(preparation, state, backend, inputs);
   } catch (error) {
-    if (error instanceof RejectedExercise) return { ...contentGap(error.message, error.kind), reminderDraft: error.reminderDraft };
+    if (error instanceof RejectedDraft) return contentGap(error.message);
     throw error;
   }
 }
 
-async function renderPlan(plan: Plan, state: State, backend: Backend, inputs: PracticeInputs, rejection?: Rejection) {
+async function renderPlan(preparation: Preparation, state: State, backend: Backend, inputs: PracticeInputs) {
+  const { plan, rejection } = preparation;
   const source = introduction(plan, state, inputs);
   if (typeof source === 'string') return finalGap(source);
-  const card = await generateCard(state, source, backend, inputs, { plan, rejection });
+  const kept = rejection?.step === 'firstRecall' ? rejection.acceptedLesson : undefined;
+  if (rejection?.step === 'firstRecall' && !kept) throw new Error('Missing accepted lesson for first recall retry');
+  if (kept && (source.purpose !== 'teach' || source.target?.form !== kept.answer || source.correction))
+    return finalGap('Lesson target changed before recall retry');
+  const card = kept ?? await generateCard(state, source, backend, inputs, preparation);
   if (!card) return contentGap('No usable exercise from the selected renderer');
   if (card.kind === 'lesson' && !card.correction) {
     if (source.purpose !== 'teach' || !source.target) throw new Error('Missing lesson target');
+    preparation.acceptedLesson = card;
     const recall = await generateCard(state, {
       purpose: 'settle', target: source.target, key: source.key, encounter: card.source,
       stage: 'first', taughtWith: taughtSentences(card.teaching ?? []), readingSense: source.readingSense,
-    }, backend, inputs, { plan, rejection });
+    }, backend, inputs, preparation);
     if (!recall || recall.kind !== 'recall' || !citedSpan(recall.answer, card.answer))
       return contentGap('No matching fresh first recall for the lesson');
     card.followUp = { ...recall, followUpTo: card.id };
@@ -1482,17 +1496,14 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
       .some(check => check.form === card.readCheck.form && check.meaning === card.readCheck.meaning))
     return finalGap('Recognition check is no longer eligible');
   if (card.kind === 'recall' && card.targets && !card.targets.some(form => citedSpan(card.answer, form)))
-    return contentGap('The cue tests a different expression', card.kind);
+    return contentGap('The cue tests a different expression');
   if (plan.group.objectives.includes('contrast') && plan.forms.length > 1 &&
       (card.kind === 'choice' || card.kind === 'recall' || card.kind === 'open') &&
       !plan.forms.every(form => card.explanation.includes(form)))
-    return contentGap('The explanation lost the selected contrast', card.kind);
+    return contentGap('The explanation lost the selected contrast');
   if (card.kind === 'reminder' && plan.forms.length > 1) {
     const missing = plan.forms.filter(form => !card.reminder.meaning.includes(form));
-    if (missing.length) return {
-      ...contentGap('The reminder omitted the selected wording: ' + missing.join(' / ')),
-      reminderDraft: { headline: card.prompt, body: card.reminder.meaning },
-    };
+    if (missing.length) return contentGap('The reminder omitted the selected wording: ' + missing.join(' / '));
   }
   if (!serving) return;
   const p = state.practice;
@@ -4502,7 +4513,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   const curation = curationWorker({
     db, path, zone: () => zoneOf(db), background, review: prepareLookupReviews,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
-    prepare: (plan, rejection) => {
+    prepare: preparation => {
       const { s, inputs } = transaction(db, 'BEGIN', () => {
         const { s } = read();
         const inputs = practiceInputs();
@@ -4512,7 +4523,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         void s.attempts;
         return { s, inputs };
       });
-      return preparePlan(plan, s, backend, inputs, rejection);
+      return preparePlan(preparation, s, backend, inputs);
     },
     checks: () => {
       const inputs = practiceInputs();

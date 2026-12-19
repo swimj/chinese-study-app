@@ -10,7 +10,8 @@ import { demoRefresh } from './demo-refresh.ts';
 import { demoAdmission } from './situations/admit.ts';
 import { demoMedia } from './media/demo.ts';
 import { demoNotice } from './situations/notice.ts';
-import type { OpenFormat } from './situations/core.ts';
+import { exerciseSchema, type OpenFormat } from './situations/core.ts';
+import { z } from 'zod';
 import type { RevealCard } from './situations/reveal.ts';
 import type { Beat, BeatPart, TeachTarget } from './teaching.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -590,7 +591,12 @@ function scriptedPractice(item: Series, exercise: Exercise): TutorResult {
   });
 }
 
+const previousExercise = z.object({ action: z.object({ exercise: exerciseSchema }) });
+
 function practice(input: TurnContext): TutorResult {
+  // Try another scripted cue without treating the draft as a served card.
+  const rejected = input.preparationRetry && previousExercise.safeParse(input.preparationRetry.rejectedDraft).data;
+  const avoid = new Set([...(input.previousPrompts ?? []), ...(rejected ? cueParts(rejected.action.exercise) : [])]);
   const allowed = (kind: Exercise['kind']) => !input.exerciseForms || input.exerciseForms.includes(kind);
   // Use the same scripted cues for scheduled targets and direct requests.
   if (input.practiceWord && input.exerciseForms?.includes('recall') && input.practiceWord.meaning) {
@@ -598,12 +604,12 @@ function practice(input: TurnContext): TutorResult {
     const scripted = series.find(item => item.target === w.title);
     if (scripted) {
       const exercise = scripted.exercises.find(e => e.kind === 'recall' &&
-        !cueParts(e).some(part => input.previousPrompts?.includes(part)) && !repeatsRecall(w.title, e, input.taughtWith ?? []));
+        !cueParts(e).some(part => avoid.has(part)) && !repeatsRecall(w.title, e, input.taughtWith ?? []));
       return exercise ? scriptedPractice(scripted, exercise) : response('');
     }
     const cue = w.meaning.replace(/\.$/, '') + '.';
     // A settling word comes back on later days, so its cue varies.
-    const prompt = [cue, 'From memory: ' + cue, 'Once more: ' + cue].find((p) => !input.previousPrompts?.includes(p));
+    const prompt = [cue, 'From memory: ' + cue, 'Once more: ' + cue].find((p) => !avoid.has(p));
     if (!prompt || cue.includes(w.title)) return response('');
     // A word being taught gets a short introduction, the fallback when teaching beats fail.
     const introduction = /^Teach /.test(input.message) ? w.title + (w.pinyin ? ' (' + w.pinyin + ')' : '') + ' · ' + w.meaning : '';
@@ -617,7 +623,7 @@ function practice(input: TurnContext): TutorResult {
   if (input.practiceWord?.example && allowed('open') && !input.openWriting) {
     const w = input.practiceWord;
     const prompt = 'How would you say this in Mandarin? “' + w.translation + '”';
-    if (input.previousPrompts?.includes(prompt)) return response('');
+    if (avoid.has(prompt)) return response('');
     return response(w.title + ' (' + w.pinyin + ') · ' + w.meaning, {
       kind: 'practice',
       title: w.title,
@@ -634,7 +640,7 @@ function practice(input: TurnContext): TutorResult {
     });
   }
   const writing = allowed('open') ? input.openWriting : undefined;
-  const seen = new Set([...(input.previousPrompts ?? []), ...(writing?.recentPrompts ?? [])]);
+  const seen = new Set([...avoid, ...(writing?.recentPrompts ?? [])]);
   const recentTopics = new Set(writing?.recentPrompts.map(scriptedTopic));
   const fits = (exercise: Exercise) => allowed(exercise.kind) && !cueParts(exercise).some(part => seen.has(part)) &&
     (!input.requestedOpenFormat || (exercise.kind === 'open' && exercise.format === input.requestedOpenFormat));

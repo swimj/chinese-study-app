@@ -457,9 +457,15 @@ in progress or a recent comparison failed. A comparison failure preserves
 valid plans. A `reserve` plan can serve under its original decision while a
 new batch is being prepared. A selected plan can be deferred if preparation cannot
 produce or grade the requested introduction. Look for `Attempt 1` and
-`Attempt 2` under the decision. A rejected draft gets one retry with the
-reason shown. In JSON, `preparation.attempts` keeps both outcomes even after
-assignment. Plans prepared before attempt recording have an empty list.
+`Attempt 2` under the decision. The failed step appears beside its reason.
+For example, `firstRecall` means the tutor kept the word lesson and retried
+only its recall. A plan gets one retry for rejected content.
+
+In private JSON, `preparation.attempts` keeps both outcomes even after
+assignment. A rejection can include `step`, `rejectedDraft` and, for a first
+recall, `acceptedLesson`. Older attempts can lack a step or use
+`reminderDraft`. Plans prepared before attempt recording have an empty list.
+
 A withdrawal or flag can invalidate a plan immediately. A later pass can
 replenish the pool. **Check again** uses whatever is ready then. There is
 no switch to a different selector. `journal:priority` reports target evidence

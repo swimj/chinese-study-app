@@ -56,9 +56,9 @@ export const correctionLesson: Situation<typeof schema, { beats: Beat[]; recall:
   tools: [],
   instructions,
   schema,
-  buildInput({ correctionLesson, writer }) {
+  buildInput({ correctionLesson, writer, preparationRetry }) {
     if (!correctionLesson) throw new Error('A correction lesson needs a noticed use');
-    return { target: correctionLesson, ...writer };
+    return { target: correctionLesson, ...writer, ...(preparationRetry && { preparationRetry }) };
   },
   validate(result, input) {
     rejectOtherEffects(result, ['correctionLesson']);

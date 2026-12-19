@@ -162,8 +162,8 @@ test('a rejected incomplete card goes back to the writer with its original wordi
   await saveQuietWord(j);
   await j.curate();
   assert.equal(requests.length, 2);
-  assert.deepEqual(requests[1].reminder?.previousAttempt, previousAttempt);
-  assert.match(requests[1].preparationFeedback!, /headline and a body/);
+  assert.deepEqual(requests[1].preparationRetry?.rejectedDraft, { reminder: previousAttempt });
+  assert.match(requests[1].preparationRetry!.reason, /headline and a body/);
 });
 
 test('a flagged reminder response has no effect on when its piece can return', async t => {

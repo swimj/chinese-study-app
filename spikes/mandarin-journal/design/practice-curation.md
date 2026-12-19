@@ -110,16 +110,25 @@ The tracked form and group members still identify the expressions for
 lookup, withdrawal, skipping and duplicate checks. The piece, lookup sense
 or taught focus keeps its return interval even when the headline changes.
 
-When generated content misses the selected point, the worker gives the
-generator the rejection reason and tries the same plan once more. For
-example, if a reminder omits a grouped expression from its body, the
-same writer gets the rejected headline and body along with the missing
-wording and writes the whole card again. The first rejection stores that
-draft with its reason so a restart can resume the retry. Both attempts
-face the same checks.
-A second failure defers the plan with both reasons. Missing sources,
-eligibility restrictions and provider errors get no retry. A change in
-evidence can invalidate either attempt.
+A selected plan has one retry for rejected content. Only the writer whose
+output failed gets the reason and its rejected draft. This applies both to
+a response that fails its schema and to a rendered card that misses the
+selected point or repeats a prompt. Without a readable draft the writer
+gets the reason alone. An exercise keeps its attempted form when eligible.
+
+A word lesson and its first recall have separate writers. If the lesson
+fails, its writer revises it. The recall writer then gets the new lesson's
+examples in the usual way. If only the recall fails, the worker keeps the
+accepted lesson and asks for a new recall. A correction lesson or refresh
+comes from a single call, so its writer gets the whole pair back. A reminder
+writer likewise gets both headline and body.
+
+The private attempt record lets a restart resume the same step. A rejected
+draft stays out of card history, teaching receipts and all other prompts.
+Both attempts face the same eligibility and evidence checks. A withdrawal
+or a change in evidence can invalidate the plan before serving. A second
+failure defers the plan with both reasons, even if a different step failed.
+Missing sources, eligibility restrictions and provider errors get no retry.
 
 The December 16 read-only trial illustrates why citations matter. One
 comparison proposed a reminder for 定型 based on a save and a lookup. A second
@@ -183,7 +192,7 @@ Each comparison adds decisions without rewriting any previous ones.
 | `curation_members` | Each pass-local ID, stable key, forms, assessment or grouping reason and linked decision. Failed comparisons retain members without decisions. |
 | `curation_opportunities` and `curation_revisions` | Stable group ID, predecessors, reason, forms, evidence references including sense or construction where known, teaching intention, objectives and introduction. |
 | `curation_decisions` | Pass and revision, value, rationale, chosen introduction, teaching citation, disposition and rank. |
-| `curation_preparations` | Current status, detail and prepared card for each selected plan. Completed preparation attempts keep their times, outcomes and reasons through later status changes. |
+| `curation_preparations` | Current status, detail and prepared card for each selected plan. Attempts retain their times, outcomes, reasons and any failed step, rejected draft and accepted lesson through later status changes. |
 | `curation_servings` | Session, position, card, reason, assignment time, open claims, applicable limits, higher selections bypassed and the decision when one applies. Follow-ups can inherit the opener's decision. |
 | `practice_presentations`, `teaching_events` and `opportunity_teaching` | Confirmed card display, delivered teaching and links to revisions and objectives. A crash after assignment can leave display unconfirmed. |
 | `events` and `practice_attempts` | Actions, answers, feedback, callbacks and flags linked by card or event ID. |

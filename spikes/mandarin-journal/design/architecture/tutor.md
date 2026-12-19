@@ -54,6 +54,8 @@ The live path uses the Agents SDK. An ordinary `ask` turn can retrieve journal c
 
 Practice generation, feedback, reveal and word intake have no journal search, recent conversation window or Talk topic. Practice writers get the encounter separately from the target, focus, earlier teaching, expressions to compare and sentences to avoid. The [writer trial](../../../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) shows which fields each writer uses. Feedback gets the card and attempt. Reveal gets the card. [Word intake](../../situations/word-intake.ts) gets one submission with its context, clarification exchanges and matching local words.
 
+During [practice preparation](../practice-curation.md), only the failed writer receives `preparationRetry`. Its `step`, `reason` and optional `rejectedDraft` sit apart from the encounter and examples. The SDK can reject a structured answer before `validateTurn` runs. The [runner](../../tutor.ts) uses `invalidFinalOutput` to recover the JSON draft when readable. Refusals and failed requests stay final.
+
 ## Typed recall and the answer-evidence ledger
 
 [Recall writers](../../situations/core.ts) put the blanked Mandarin sentence in `prompt` and supply `hint` and `translation` separately. A word retry starts with a complete sentence and [blanks the target locally](../../situations/word-variant.ts). [Cue checks](../../situations/recall.ts) cover the English fields as well as the sentence. For spellings without a saved reading, including accepted forms, pinyin-pro supplies a local pronunciation check.

@@ -179,7 +179,7 @@ function passTrace(db: DatabaseSync, id: string) {
       predecessors: JSON.parse(String(d.predecessors_json)), reason: d.reason, forms, group,
       evidence: JSON.parse(String(d.evidence_json)), teaching: links.all(d.decisionRevision),
       preparation: d.status === null ? null : { status: d.status, at: d.at, detail: d.detail,
-        attempts: JSON.parse(String(d.attempts ?? '[]')) as { at: string; outcome: string; reason: string }[],
+        attempts: JSON.parse(String(d.attempts ?? '[]')) as { at: string; outcome: string; reason: string; step?: string }[],
         card: JSON.parse(String(d.card)), plan: JSON.parse(String(d.plan)) },
     };
   });
@@ -256,8 +256,8 @@ export function traceReport(path: string, args: string[]) {
           `    decision ${id} · revision ${revision} · ${group.rationale}`);
         for (const member of group.members.slice(1)) lines.push(`    ${member.id} · ${member.rationale}`);
         if (preparation) {
-          preparation.attempts.forEach(({ outcome, reason }, i) =>
-            lines.push(`    Attempt ${i + 1} · ${outcome} · ${reason}`));
+          preparation.attempts.forEach(({ outcome, reason, step }, i) =>
+            lines.push(`    Attempt ${i + 1} · ${outcome} · ${step ? step + ' · ' : ''}${reason}`));
           lines.push(`    ${preparation.status} · ${preparation.detail}`);
         }
       }
