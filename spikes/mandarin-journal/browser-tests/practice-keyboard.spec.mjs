@@ -57,9 +57,12 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   const removalMenu = removals.locator('summary');
   await expect(removalMenu).toHaveAttribute('aria-keyshortcuts', 'N');
   await press('n');
+  await expect(button('Not worth studying · 只')).toBeFocused();
+  await press('n');
   await expect(button('Not worth studying · 只是')).toBeFocused();
   await press('n');
   await expect(button('Not worth studying · 才刚')).toBeFocused();
+  await pressTab(page, true);
   await pressTab(page, true);
   await pressTab(page, true);
   await expect(removalMenu).toBeFocused();
@@ -85,6 +88,8 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(feedback).toContainText('Flagged · won’t count');
 
   await press('n');
+  await expect(button('Not worth studying · 只')).toBeFocused();
+  await press('n');
   await expect(button('Not worth studying · 只是')).toBeFocused();
   await press('Enter');
   await expect(practice.locator('#session-message')).toContainText('Removed 只是 from practice.');
@@ -92,11 +97,6 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await press('u');
   await expect(button('Undo')).toBeHidden();
   await expect(practice.locator('#session-message')).not.toContainText('Removed 只是');
-
-  await expect(practice.locator('.reminder-content .prompt')).toContainText('透透气');
-  await press('1');
-  await expect(feedback.locator('.practice-judgment')).toHaveText('Good reminder');
-  await press('Space');
 
   await expect(button('Refresh my memory')).toHaveAttribute('aria-keyshortcuts', '3');
   await practice.screenshot({ path: info.outputPath('refresh-choice.png') });
@@ -111,7 +111,7 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
       await press('Space');
     }
   }
-  await lesson(7);
+  await lesson(5);
   await expect(practice.locator('.reminder-content .prompt')).toContainText('屠龙之技');
   await press('1');
   await expect(feedback.locator('.practice-judgment')).toHaveText('Good reminder');
@@ -122,18 +122,13 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(feedback).toContainText('Correct');
   await press('Space');
 
-  await expect(practice.locator('.prompt')).toContainText('Notify someone for the record');
-  await tabTo(page, button('Show me'));
-  await press('r');
-  await expect(feedback).toContainText('Revealed');
-  await expect(feedback.locator('.answer-text')).toContainText('报备');
-  await expect(feedback.locator('.reveal-hook')).toContainText('the guard penciling');
-  await press('s');
-  await expect(button('Skip for today')).toBeHidden();
-  await expect(practice.locator('#session-message')).toHaveText('Skipped for today.');
+  await expect(answer).toBeFocused();
+  await page.keyboard.insertText('透透气');
+  await press('Enter');
+  await expect(feedback).toContainText('Correct');
   await press('Space');
 
-  await lesson(3);
+  await lesson(7);
   await expect(practice.locator('.read-check')).toContainText('Read check');
   await expect(practice.locator('.read-answer')).toHaveCount(0);
   await press('r');
@@ -149,6 +144,17 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(feedback).toContainText('Tutor feedback');
   await press('Space');
   await expect(answer).toBeFocused();
+
+  await expect(practice.locator('.prompt')).toContainText('Notify someone for the record');
+  await tabTo(page, button('Show me'));
+  await press('r');
+  await expect(feedback).toContainText('Revealed');
+  await expect(feedback.locator('.answer-text')).toContainText('报备');
+  await expect(feedback.locator('.reveal-hook')).toContainText('the guard penciling');
+  await press('s');
+  await expect(button('Skip for today')).toBeHidden();
+  await expect(practice.locator('#session-message')).toHaveText('Skipped for today.');
+  await press('Space');
 });
 
 fixtureTest.describe('lesson recall', () => {
