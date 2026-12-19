@@ -34,7 +34,7 @@ and keeps **Tutor** at the far right.
 
 | Room | What Home offers |
 | --- | --- |
-| **Practice** | Start or resume a session, revisit it or review recent feedback. |
+| **Practice** | Start or resume a session, see the Daily mix status or review recent feedback. |
 | **Read** | Resume a reading, open the latest visible import or bring a reading. **Library** opens the full list. |
 | **Talk** | Continue the conversation shown or start talking without naming a topic. |
 | **Scrapbook** | Open the collection. When a piece is available, **Revisit** goes straight to it. |
@@ -93,10 +93,23 @@ differently. Each gives the learner a way back and access to the same tutor.
   the learner has reached. It reflects progress across short visits,
   including Past mistakes. Reaching the mark leaves the next card available
   when there is useful work. The learner can wrap up open work when ready to
-  leave. When the pool has no eligible card ready and open work is
-  finished, **Nothing more ready right now** offers **Check again**, the
-  Library and a way home. [Before the target](design/practice/before-target-phone.png)
-  · [Target met](design/practice/target-met-phone.png) · [Earlier end screen](design/practice/enough-today-phone.png)
+  leave. [Before the target](design/practice/before-target-phone.png)
+  · [Target met](design/practice/target-met-phone.png)
+
+  After the last prepared exercise and its follow-ups, **Good time for a
+  break** explains how the pause helps the tutor plan the next exercises.
+  **Back home** is the main action. **Check again**, **Open Library** and
+  today’s practice time stay in view. Home’s ticket echoes the status, even
+  when recent feedback is available. Both surfaces distinguish exercises
+  saved for later, preparation failure and a first visit with no exercises.
+  When an exercise becomes available, **Continue practice** or the Home
+  ticket starts it.
+
+  | After Daily mix | Desktop | Phone |
+  | --- | --- | --- |
+  | Practice | [Break](design/practice/break-desktop.png) | [Break](design/practice/break-phone.png) |
+  | Home | [Ticket](design/practice/break-home-desktop.png) | [Ticket](design/practice/break-home-phone.png) |
+
 - **Scrapbook** groups pieces around readings and conversations. The
   learner can browse the table, open a piece or switch to **List** from
   the journal menu.

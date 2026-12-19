@@ -85,7 +85,7 @@ article.home-room > .home-room-link::after {
 }
 #wall-read .offer, #wall-talk .offer, .home-room--read .offer-detail,
 .home-conversation-preview { height: 2lh; }
-#wall-practice :is(.offer, .offer-detail) { min-height: 1lh; }
+#wall-practice :is(.offer, .offer-detail) { min-height: 1lh; -webkit-line-clamp: unset; }
 @container home (max-width: 21rem) {
   /* In one column there is no neighbouring Read tile to absorb a wrapped ticket. */
   #wall-practice :is(.offer, .offer-detail) { min-height: 2lh; }

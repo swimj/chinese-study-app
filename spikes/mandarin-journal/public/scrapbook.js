@@ -236,7 +236,29 @@ export function readingOffer(state) {
 }
 
 export function exhaustedDailyMix({ mode, done, session }) {
-  return mode === 'Daily mix' && done && session?.stopped === 'exhausted';
+  return mode === 'Daily mix' && done && session?.stopped === 'exhausted' && !session.ended;
+}
+
+export function dailyMixSummary({ availability, finished }) {
+  if (availability === 'ready') return {
+    heading: 'More practice is ready', message: 'You can pick up again whenever you like.', start: true,
+  };
+  if (availability === 'failed') return {
+    heading: 'Practice unavailable', message: 'I couldn’t prepare the next exercises.',
+    ticket: 'Couldn’t prepare exercises',
+  };
+  if (availability === 'later') return {
+    heading: 'More practice later', message: 'I’ve set aside your next exercises for later.',
+  };
+  if (!finished) return availability === 'preparing'
+    ? { heading: 'Preparing practice', message: 'I’m getting some exercises ready.' }
+    : { heading: 'No practice ready yet', message: 'You can ask me for practice on something you’d like to work on.' };
+  return {
+    heading: 'Good time for a break',
+    message: 'You’ve finished the practice I had ready. ' + (availability === 'preparing'
+      ? 'While you take a break, I’m using what I saw today to tailor your next exercises.'
+      : 'A break gives me time to tailor your next exercises to what I saw today.'),
+  };
 }
 
 // The ticket and a bare Practice URL make the same offer, even on a tab left open overnight.
@@ -246,9 +268,12 @@ export function practiceOffer(view) {
   const practiceTime = !done && remaining > 0 ? remaining + ' min to target' : '';
   if (card) return { practice: result ? 'Continue after feedback' : 'Resume practice', practiceTime };
   if (session?.waiting) return { practice: 'Return to your session', practiceTime };
+  if (exhaustedDailyMix(view)) {
+    const { heading, ticket, start } = dailyMixSummary(session);
+    return { practice: ticket || heading, start };
+  }
   if (latestFeedbackId && Date.now() < reviewFeedbackUntil)
     return { practice: 'Review feedback', feedbackId: latestFeedbackId };
-  if (exhaustedDailyMix(view)) return { practice: 'Nothing more ready right now' };
   if (done && !reviewFeedbackUntil) return { practice: 'Revisit your session' };
   return { practice: 'Start a session', practiceTime, start: true };
 }

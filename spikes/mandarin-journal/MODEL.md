@@ -114,8 +114,15 @@ Daily mix preserves the current card and work already opened. After owed
 recalls, eligible requested cards come first. Showing a requested card
 fulfills that request. For each remaining slot it takes the first eligible prepared card
 in the tutor's order. Serving never waits for a comparison or generation of
-a new opening. With no eligible card or outstanding work, Daily mix shows
-**Nothing more ready right now**.
+a new opening.
+
+Once the learner finishes the prepared exercises and their follow-ups,
+Daily mix suggests a break. The tutor uses the pause to plan exercises
+around what it just saw. Running out triggers one background supply
+check. When valid exercises are waiting for later, Daily mix says so
+and leaves them in place. A failed comparison or batch gets a plain
+explanation. A first visit with no exercises gets its own message.
+The learner can check again without triggering another comparison.
 
 Lessons, refreshes, corrections and misses can each leave work open.
 Normally two cards intervene before a follow-up. **Wrap up** parks unrelated

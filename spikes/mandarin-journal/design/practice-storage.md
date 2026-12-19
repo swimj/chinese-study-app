@@ -35,6 +35,12 @@ On upgrade, validated cards keep their decisions and IDs. Legacy `reserve` becom
 
 `GET /api/state` assembles the journal body, session state, pending cards and ordered attempts into the existing full view. The full response lists legacy pending cards. The tutor’s on-demand lookup also sees ready curated cards and open requests. The response exposes the original practice and attempt shapes, a separate `practiceRevision`, and a full `revision` equal to the sum of the two monotonic revisions. The browser polls with `practiceRevision` and refreshes the full state when leaving Practice so it can pick up another tab’s edits.
 
+The Daily mix summary includes a read-only availability status. Pool changes
+leave the deck revision alone. While a refill is starting or running, Home
+and the summary read `GET /api/practice` without a revision until the
+worker finishes or an exercise becomes available. Reading the summary
+leaves the exercise unassigned.
+
 ## Proposed next slices
 
 1. **Talk.** Give threads and turns their own tables and revision. Appending one turn should write one row. Keep the active thread and reflection anchors addressable by their existing IDs.

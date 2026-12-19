@@ -10,7 +10,7 @@ import { appendPracticeFormActions } from './practice-form-actions.js';
 import { attachmentUrl, createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
-import { createScrapbook, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
+import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
 import { compose } from './media-policy.js';
 import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
@@ -307,7 +307,8 @@ function loadReadingPreviews() {
 let practiceTicketTimer;
 function renderPracticeTicket({ practice, practiceTime, feedbackId } = practiceOffer(state.practice)) {
   const ticket = get('wall-practice');
-  ticket.querySelector('.offer').textContent = practiceTime || practice;
+  const offer = ticket.querySelector('.offer');
+  if (offer.textContent !== (practiceTime || practice)) offer.textContent = practiceTime || practice;
   ticket.querySelector('.offer-detail').textContent = practiceTime ? practice : '';
   clearTimeout(practiceTicketTimer);
   if (feedbackId) practiceTicketTimer = setTimeout(() => {
@@ -933,6 +934,20 @@ function renderSessionProgress({ daily, mode, done, session, pendingRecall }) {
   meter.setAttribute('aria-valuetext', label);
   meter.title = label;
 }
+// Update the live text without moving focus off the action or either link.
+function updateDailyMixSummary(end, session) {
+  const { heading, message, start } = dailyMixSummary(session);
+  const title = end.querySelector('h2');
+  const detail = end.querySelector('#mix-message');
+  const check = end.querySelector('button');
+  if (title.textContent !== heading) title.textContent = heading;
+  if (detail.textContent !== message) detail.textContent = message;
+  const label = start ? 'Continue practice' : 'Check again';
+  if (check.textContent !== label) check.textContent = label;
+  check.className = start ? 'primary' : 'text-button';
+  end.querySelector('a[href="#home"]').classList.toggle('primary', !start);
+}
+
 // The state of practice with no card in front of the learner. Returns the element to focus.
 function renderSessionEnd(body, mode, done, session) {
   if (session?.waiting) {
@@ -954,11 +969,20 @@ function renderSessionEnd(body, mode, done, session) {
     return start;
   }
   const failed = session.stopped === 'failed';
-  const enough = exhaustedDailyMix(state.practice);
+  const exhausted = exhaustedDailyMix(state.practice);
   const end = node('section', undefined, 'session-end');
-  const heading = node('h2', failed ? 'Practice paused' : enough ? 'Nothing more ready right now' : 'Session complete');
-  end.append(heading);
-  if (enough && state.practice.daily?.spentSeconds > 0) {
+  const heading = node('h2', failed ? 'Practice paused' : 'Session complete');
+  if (exhausted) {
+    const status = node('div');
+    status.setAttribute('aria-live', 'polite');
+    status.setAttribute('aria-atomic', 'true');
+    const detail = node('p');
+    detail.id = 'mix-message';
+    heading.setAttribute('aria-describedby', detail.id);
+    status.append(heading, detail);
+    end.append(status);
+  } else end.append(heading);
+  if (exhausted && state.practice.daily?.spentSeconds > 0) {
     const minutes = Math.round(state.practice.daily.spentSeconds / 60);
     end.append(node('p', (minutes || '<1') + ' min of practice today', 'sub'));
   } else if (session.exercises) {
@@ -966,12 +990,15 @@ function renderSessionEnd(body, mode, done, session) {
     end.append(node('p', count + ' · ' + session.spentMinutes + ' min', 'sub'));
   }
   const actions = node('div', undefined, 'session-actions');
-  if (enough) actions.append(practiceButton('P', 'Check again', () => startPractice(mode), 'primary', true),
-    link('Open Library', '#library'), link('Back home', '#home'));
+  if (exhausted) actions.append(link('Back home', '#home'),
+    practiceButton('P', 'Check again', async () => {
+      if (await startPractice(mode) && heading.isConnected && page === 'practice') focusTarget(heading);
+    }, 'text-button', true), link('Open Library', '#library'));
   else if (failed) actions.append(practiceButton('P', 'Try again', () => startPractice(mode, true), 'primary', true));
   else actions.append(link('Back home', '#home'),
     practiceButton('P', 'Practice again', () => startPractice(mode, mode === 'Past mistakes'), 'text-button', true));
   end.append(actions);
+  if (exhausted) updateDailyMixSummary(end, session);
   body.append(end);
   return heading;
 }
@@ -1039,7 +1066,9 @@ function mergePracticeView({ revision, practice, attempts, notice, observations 
 }
 function schedulePracticePoll() {
   const target = route();
-  if (!practiceWaiting || page !== 'practice' || target.page !== 'practice' || busy || ui.pending || actionRequests) {
+  const refill = (page === 'home' || page === 'practice' && target.kind !== 'attempt') &&
+    ['checking', 'preparing'].includes(state?.practice.session?.availability);
+  if ((!refill && (!practiceWaiting || page !== 'practice')) || target.page !== page || busy || ui.pending || actionRequests) {
     cancelPracticePoll();
     return;
   }
@@ -1053,7 +1082,9 @@ function schedulePracticePoll() {
     try {
       if (target.kind === 'attempt') updated = await readAttempt(target.id, controller.signal);
       else {
-        const response = await fetch('/api/practice?revision=' + revision, { cache: 'no-store', signal: controller.signal });
+        // Pool writes are independent of the deck revision. Only watch an active refill.
+        const url = refill ? '/api/practice' : '/api/practice?revision=' + revision;
+        const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
         if (response.status !== 304) updated = await responseJson(response);
       }
     } catch { /* Retry while this card still needs a result. */ }
@@ -1064,7 +1095,7 @@ function schedulePracticePoll() {
       else mergePracticeView(updated);
       renderPractice();
     } else schedulePracticePoll();
-  }, 900);
+  }, refill && state.practice.session.availability === 'preparing' ? 5000 : 900);
   practicePoll = { hash, revision, timer, controller };
 }
 // A missed exercise can return with the same card ID in a later review.
@@ -1112,9 +1143,10 @@ function renderPractice() {
   const exhausted = exhaustedDailyMix(state.practice);
   const content = historical ? [target.id, attempt, originalNote, attemptPage?.olderId, attemptPage?.newerId, attemptError, canResume, exhausted]
     : [mode, card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, preferredFeedback, currentPracticeDraft(card).pausedAnswer,
-      session && { ...session, ready: undefined }];
+      session && { ...session, ready: undefined, availability: undefined }];
   const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
+    if (!historical && exhausted) updateDailyMixSummary(get('practice-body'), session);
     if (hook) renderRevealHook((historical ? record : get('practice-body')).querySelector('.reveal-hook'), hook, historical ? attempt.card : card, attempt?.id);
     return;
   }
@@ -1583,6 +1615,7 @@ async function navigate(initial = false) {
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
   }
   if (!state) return;
+  if (page === 'home') schedulePracticePoll();
   if (zoneReportDue && !(page === 'practice' && target.kind === 'attempt')) {
     zoneReportDue = false;
     reportTimeZone();
