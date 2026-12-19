@@ -10,10 +10,13 @@ import { setImmediate as turn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createActivity } from './activity.ts';
 import { traceReport } from './curation-history.ts';
+import { decisions } from './curation-report.ts';
+import type { CurationView } from './curation-view.ts';
 import { invalidatePlans } from './curation-worker.ts';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
+import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { situations } from './situations/index.ts';
@@ -550,7 +553,9 @@ test('a new judgment ID alone can invalidate a selection while the comparison is
   const { db, j } = fixture(t, { ...demo, async compare(input) {
     entered.resolve();
     await release.promise;
-    return demoCuration(input);
+    // Even a structurally unsupported pick follows the stale-evidence path.
+    const lines = new Set(input.candidates.filter(c => c.observation).map(c => c.id));
+    return (await demoCuration(input)).map(g => lines.has(g.id) ? { ...g, objectives: ['contrast'] } : g);
   } });
   const at = new Date().toISOString();
   appendEvent(db, { id: 'line', kind: 'chat', surface: 'talk', text: '周末我要去散步。', at });
@@ -859,6 +864,125 @@ const ask = (message: string, source = '') => ({ id: randomUUID(), type: 'tutor'
 const requestRows = (db: DatabaseSync) => db.prepare(`SELECT r.event,r.title,r.encounter,p.status,p.card,p.plan,p.attempts
   FROM practice_requests r LEFT JOIN curation_preparations p ON p.decision=r.decision ORDER BY r.rowid`).all();
 
+test('a targetless contrast loses its rank until a request joins the same lookup and learner line', async t => {
+  const focus = 'Distinguish 级别 from 档次';
+  const rationale = 'The learner is comparing two kinds of level.';
+  const line = '这家酒店是什么级别？';
+  const inputs: CurationView[] = [];
+  const writers: TurnContext[] = [];
+  const writingTutor = writing();
+  const { db, path, j } = fixture(t, { ...demo, async compare(input) {
+    inputs.push(input);
+    const lookup = input.candidates.find(c => c.lookups)!;
+    const otherLines = input.candidates.filter(c => c.observation && c.observation.line !== line);
+    const assessments = Object.fromEntries(input.candidates.map(c => {
+      const direct = { value: 'high', introduction: 'direct', taughtAt: null };
+      if (c === lookup) return [c.id, { ...direct, focus, rationale, objectives: ['contrast'] }];
+      if (c.learnerRequest || c.observation?.line === line) return [c.id, { join: lookup.id, rationale: 'Same comparison.' }];
+      if (c.observation) return [c.id, { ...direct, focus: c.observation.line, rationale: 'Practise writing.', objectives: ['production'] }];
+      return [c.id, { ...direct, focus: c.label, introduction: 'none', objectives: [], rationale: 'No need.' }];
+    }));
+    return decisions(input, { assessments, order: [otherLines[1].id, lookup.id, otherLines[0].id] });
+  }, async tutor(ctx) {
+    if (ctx.trigger === 'practice') {
+      writers.push(ctx);
+      if (!ctx.learnerRequests) return writingTutor.tutor(ctx);
+    }
+    return demoTutor(ctx);
+  } });
+  const at = new Date().toISOString();
+  readerLedger(path).record({ documentId: 'doc', blockId: 'p', endBlockId: 'p', sourceEnd: 2,
+    input: { kind: 'tap', text: '档次', start: 0, end: 1 }, startedAt: at,
+    result: { route: 'context', start: 0, end: 2, answer: { span: '档次', pinyin: 'dàngcì', gloss: 'tier' }, evidence: {} } });
+  appendEvent(db, { kind: 'chat', surface: 'talk', text: line, id: 'line', at });
+  material(db, 2);
+  await idle(j);
+
+  const reason = 'A direct contrast needs an eligible practice target in the group';
+  const trace = traceReport(path, ['--form', '档次']);
+  assert.match(trace, /deferred · value high · 档次/);
+  assert.ok(trace.includes('Cannot prepare · ' + reason));
+  const deferred = JSON.parse(traceReport(path, ['--form', '档次', '--json'])).passes[0].decisions
+    .find((d: { group: { focus: string } }) => d.group.focus === focus);
+  assert.equal(deferred.preparation, null);
+  assert.equal(deferred.group.rank, null);
+  assert.equal(deferred.group.decision, 'deferred');
+  assert.equal(deferred.group.infeasibilityReason, reason);
+  assert.equal(deferred.group.rationale, rationale);
+  assert.deepEqual(deferred.group.objectives, ['contrast']);
+  assert.equal(deferred.group.members[1].rationale, 'Same comparison.');
+  assert.equal(db.prepare("SELECT rank FROM curation_decisions WHERE disposition='deferred'").get()!.rank, null);
+  const ordered = db.prepare(`SELECT d.rank, d.body_json ->> '$.focus' AS focus, p.status FROM curation_decisions d
+    JOIN curation_preparations p ON p.decision=d.id ORDER BY d.rank`).all();
+  assert.deepEqual(ordered.map(r => [r.rank, r.focus, r.status]), [[1, '周末我要去散步。1', 'ready'], [2, '周末我要去散步。0', 'ready']]);
+  assert.deepEqual(writers.map(ctx => ctx.writer?.focus), ordered.map(r => r.focus));
+  assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
+
+  await j.act(ask('Can I practise 级别 vs 档次?'));
+  await idle(j);
+  await j.curate();
+  const previous = inputs[1].candidates.filter(c => c.lookups || c.observation?.line === line);
+  assert.equal(previous.length, 2);
+  for (const { prior } of previous) {
+    assert.equal(prior?.decision, 'deferred');
+    assert.equal(prior?.focus, focus);
+    assert.equal(prior?.rationale, rationale);
+    assert.equal(prior?.infeasibilityReason, reason);
+  }
+  const [request] = requestRows(db);
+  assert.equal(request.status, 'ready');
+  const { group } = JSON.parse(String(request.plan));
+  assert.equal(group.members.length, 3);
+  assert.equal(group.decision, 'selected');
+  assert.equal(group.rank, 2);
+  assert.equal(group.infeasibilityReason, undefined);
+  assert.deepEqual(JSON.parse(String(request.card)).choices, ['级别', '档次']);
+  assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
+});
+
+for (const [introduction, objective, reason] of [
+  ['direct', 'production', 'Recall outside its due window or already owed'],
+  ['refresh', 'production', 'Refresh outside its due window'],
+  ['direct', 'recognition', 'Recognition check is cooling down'],
+] as const) {
+  test('timing alone leaves the selection ranked · ' + reason, async t => {
+    const { j, db } = fixture(t, { ...demo, async compare(input) {
+      return (await demoCuration(input)).map(g => ({ ...g, introduction, objectives: [objective] }));
+    } });
+    const at = new Date().toISOString();
+    const targets = ['修复'];
+    upsertTarget(db, { form: targets[0], origin: 'noticed', at, gloss: 'restore' });
+    appendEvent(db, { kind: 'lesson', id: 'lesson', surface: 'practice', text: '', at, targets,
+      context: { graduation: { policy: 'A', version: 'graduation-v1' }, sentences: ['修复文件。'] } });
+    appendEvent(db, { kind: 'answer', id: 'answer', surface: 'practice', text: targets[0], at, targets,
+      context: { kind: 'recall' } });
+    addJudgment(db, { id: 'grade', eventId: 'answer', at, source: 'rule:recall-v1', body: { correct: true, targets } });
+    if (objective === 'recognition') appendEvent(db, { kind: 'answer', id: 'known', surface: 'practice', text: '', at, targets,
+      context: { kind: 'read', recognition: 'known', meaning: 'restore' } });
+    await idle(j);
+    const row = db.prepare(`SELECT d.disposition,d.rank,p.status,p.detail FROM curation_decisions d
+      JOIN curation_preparations p ON p.decision=d.id`).get()!;
+    assert.equal(row.disposition, 'selected');
+    assert.equal(row.rank, 1);
+    assert.equal(row.status, 'deferred');
+    assert.equal(row.detail, reason);
+  });
+}
+
+test('a refresh without a usable encounter is deferred before preparation', async t => {
+  const { j, db } = fixture(t, demo);
+  const at = new Date().toISOString();
+  const targets = ['挪'];
+  upsertTarget(db, { form: targets[0], origin: 'noticed', at });
+  appendEvent(db, { kind: 'answer', id: 'miss', surface: 'practice', text: '', at, targets, context: { kind: 'recall' } });
+  addJudgment(db, { id: 'grade', eventId: 'miss', at, source: 'rule:recall-v1', body: { correct: false, targets } });
+  await idle(j);
+  const row = db.prepare("SELECT disposition,body_json ->> '$.infeasibilityReason' AS reason FROM curation_decisions").get()!;
+  assert.equal(row.disposition, 'deferred');
+  assert.equal(row.reason, 'No recorded encounter for this refresh');
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_preparations').get()!.n, 0);
+});
+
 test('Tutor, unguided Home and margin requests reach the same writer without established targets', async t => {
   const writers: TurnContext[] = [];
   const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
@@ -899,7 +1023,6 @@ test('Tutor, unguided Home and margin requests reach the same writer without est
 });
 
 test('a decline or deferral of the group head cannot veto a request that joined it', async t => {
-  const { decisions } = await import('./curation-report.ts');
   const { db, j } = fixture(t, { ...demo, async compare(input) {
     const request = input.candidates.find(c => c.learnerRequest);
     if (!request) return demoCuration(input);

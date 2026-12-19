@@ -146,6 +146,7 @@ export type Ranked = {
   stage?: 'first' | 'scheduled' | 'checkup'; life?: Lifecycle; taughtWith?: string[];
   readingSense?: ReadingSense;
   refresh?: { eventId: string; evidence?: string; gloss?: string };
+  refreshWhenDue?: Ranked['refresh'];
 };
 const production = new Set<Role>(['needed', 'flawed']);
 /** Signals from a rule-judged (bounded) exercise. */
@@ -222,8 +223,8 @@ export function targetStates(targetList: Target[], signals: Signal[], nowDate: D
         purpose = 'settle';
         stage = life.state === 'first' ? 'first' : life.state === 'graduated' ? 'checkup' : 'scheduled';
         settleScore = stage === 'first' ? FIRST_RECALL : DUE_RECALL;
-        if (stage === 'scheduled' && life.clean === 0) refreshSource = lesson;
       }
+      if (life.state === 'settling' && life.clean === 0) refreshSource = lesson;
       reasons.push(
         `policy ${life.policy} · ` +
           (life.state === 'first' ? 'taught, first recall not done yet'
@@ -309,7 +310,8 @@ export function targetStates(targetList: Target[], signals: Signal[], nowDate: D
         ...(stage ? { stage } : {}),
         ...(life ? { life, taughtWith: lesson!.sentences ?? [] } : {}),
         ...(purpose === 'settle' && lesson?.readingSense ? { readingSense: lesson.readingSense } : {}),
-        ...(refresh ? { refresh } : {}),
+        // Retain the source while waiting without offering a refresh early.
+        ...(refresh && (life && !stage ? { refreshWhenDue: refresh } : { refresh })),
       });
   }
   return ranked;

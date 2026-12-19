@@ -17,7 +17,8 @@ import { TUTOR_MODEL, type PreparationRetry } from './tutor.ts';
 
 type Snapshot = ReturnType<typeof collectCuration>;
 export type Compare = (input: CurationView) => Promise<Group[]>;
-export type Plan = HistoricalDecision & { forms: string[]; fingerprint: string; events: string[] };
+export type Selection = Pick<HistoricalDecision, 'group' | 'members'> & { forms: string[]; events: string[] };
+export type Plan = Selection & Pick<HistoricalDecision, 'id' | 'revision'> & { fingerprint: string };
 // Only the writer's own output goes back into a request. The accepted lesson
 // belongs to the worker until it can publish the complete card.
 export type WriterAttempt = Omit<PreparationRetry, 'reason'> & { kind?: CardKind; acceptedLesson?: QueuedCard };
@@ -43,6 +44,7 @@ type Options = {
   review: (passId: string) => Promise<void>;
   background: ActivityStore['background'];
   link?: ActivityStore['link'];
+  feasibility: () => (selection: Selection) => string | undefined;
   prepare: (preparation: Preparation) => Promise<Prepared>;
   checks: () => (plan: Plan, card: QueuedCard, serving: boolean) => Gap | undefined;
 };
@@ -92,7 +94,8 @@ function snapshot(db: DatabaseSync, path: string, now: Date) {
 // source, flag, judgment, eligibility or receipt changes this member's seal.
 function index(data: Snapshot) {
   const evidence = new Map(data.input.evidence.map(e => [e.seq, e]));
-  const seals = new Map(data.input.candidates.map(({ id, prior, ...c }) => [c.key,
+  // A private explanation for an absent check does not change the evidence.
+  const seals = new Map(data.input.candidates.map(({ id, prior, readCheckCooling, ...c }) => [c.key,
     hash([c, [...c.events, ...(c.lookupCardEvents ?? [])].map(seq => evidence.get(seq))])]));
   return {
     whole: hash([version, data.input.zone, [...seals], data.input.excluded]),
@@ -100,10 +103,31 @@ function index(data: Snapshot) {
   };
 }
 
-function makePlan(d: HistoricalDecision, data: Snapshot, seals: ReturnType<typeof index>): Plan {
-  return { ...d, forms: [...new Set(d.members.flatMap(c => c.forms))],
-    events: d.members.flatMap(c => [...c.events, ...(c.lookupCardEvents ?? [])].map(seq => data.eventIds[seq])),
-    fingerprint: seals.for(d.members) };
+function selection(group: Selection['group'], members: Candidate[], data: Snapshot): Selection {
+  return { group, members, forms: [...new Set(members.flatMap(c => c.forms))],
+    events: members.flatMap(c => [...c.events, ...(c.lookupCardEvents ?? [])].map(seq => data.eventIds[seq])) };
+}
+
+function checkedGroups(groups: Group[], data: Snapshot, original: ReturnType<typeof index>, current: ReturnType<typeof index>,
+  check: ReturnType<Options['feasibility']>): Group[] {
+  const candidates = new Map(data.input.candidates.map(c => [c.id, c]));
+  let rank = 0;
+  return groups.toSorted((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity)).map(group => {
+    if (group.decision !== 'selected') return group;
+    const members = group.members.map(({ id }) => {
+      const member = candidates.get(id);
+      if (!member) throw new Error('Missing curation candidate ' + id);
+      return member;
+    });
+    const pick = selection(group, members, data);
+    // Changed evidence belongs to publication's invalidation path. Never
+    // explain the frozen choice using a different set of evidence.
+    if (!requested(pick) && original.for(members) === current.for(members)) {
+      const infeasibilityReason = check(pick);
+      if (infeasibilityReason) return { ...group, decision: 'deferred', rank: null, infeasibilityReason };
+    }
+    return { ...group, rank: ++rank };
+  });
 }
 
 // Older records stored only a reason, an optional exercise kind and,
@@ -118,7 +142,7 @@ function resumeAttempt(json: string, plan: Plan): Rejection {
     rejectedDraft: prior.reminderDraft && { reminder: prior.reminderDraft } };
 }
 
-export function requested(plan: Plan) {
+export function requested(plan: Pick<Selection, 'members'>) {
   return plan.members.some(c => c.request);
 }
 
@@ -164,11 +188,13 @@ export function invalidatePlans(db: DatabaseSync, forms: string[], event?: strin
 
 // Keep the last usable batch while replacements are being generated. Only
 // carry the actual exercise into a new decision for an identical revision.
-function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[], current: ReturnType<typeof index>) {
-  const original = index(data);
+function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[],
+  original: ReturnType<typeof index>, current: ReturnType<typeof index>) {
   // A request owns its original preparation through retry, assignment or failure.
   const previous = pool(db).filter(row => !requested(row.plan));
-  const selected = history.filter(item => item.group.decision === 'selected').map(item => makePlan(item, data, original));
+  const selected = history.filter(item => item.group.decision === 'selected').map((item): Plan => ({
+    ...item, ...selection(item.group, item.members, data), fingerprint: original.for(item.members),
+  }));
   for (const { plan, card } of previous) {
     // A deliberate decline, regrouping or change of introduction must also
     // stop the old card. In particular an obsolete refresh cannot stand in
@@ -279,9 +305,11 @@ export function curationWorker(options: Options) {
     if (closed) return;
     const selected = write(() => {
       const current = index(recheck());
-      const history = appendPass(db, data, { ...info, usage, raw }, groups);
-      const plans = publish(db, data, history, current);
-      if (index(data).whole !== current.whole) dirtyAt = Date.now();
+      const original = index(data);
+      const checked = checkedGroups(groups, data, original, current, options.feasibility());
+      const history = appendPass(db, data, { ...info, usage, raw }, checked);
+      const plans = publish(db, data, history, original, current);
+      if (original.whole !== current.whole) dirtyAt = Date.now();
       db.prepare('UPDATE curation_worker SET compared=?').run(compared);
       return plans;
     });

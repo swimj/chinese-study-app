@@ -452,7 +452,10 @@ node journal-cli.ts trace --session latest --json
   comparisons lacked that explicit scale.
 - `--form 分心` finds every pass with that exact form as a member, including
   declines, deferrals and failed comparisons. Quoted mentions alone don't
-  qualify. A form can belong to a larger group.
+  qualify. A form can belong to a larger group. **Cannot prepare** gives the
+  journal’s reason for deferring an unsupported selection. In JSON, look for
+  `group.infeasibilityReason` alongside the tutor’s `group.rationale`.
+  These decisions have no rank or preparation.
 - `--json` includes assessments, decisions, preparations, card details and
   bypass reasons. Each pass's `input` is the frozen comparison data. From
   `curate-v6` onward, `snapshot` holds the full journal evidence separately.
@@ -517,7 +520,9 @@ for a matched set. Use independent files. The command refuses the live database,
 linked inputs and snapshots with a nonempty WAL or rollback journal.
 
 The summary gives group counts, selected IDs in order, objectives and
-introductions. Add `--details` to print each selected rating, focus and reason in a
+introductions. The preview skips the worker’s feasibility check
+(`feasibilityChecked: false`), so the recorded order could have fewer picks.
+Add `--details` to print each selected rating, focus and reason in a
 private terminal. The full record goes to `<snapshot>.curation.json` unless
 you specify `--out FILE`. Use an existing private directory outside the
 journal's sidecars. A successful run atomically replaces an earlier curation

@@ -243,7 +243,8 @@ export const modelCalls = {
         readingSaves: { at: 'save recency', source: { documentId: 'match lookup', title: 'reading', sentence: 'saved usage' } },
         lookups: { ...lookups, source: lookupSource }, lookupCardEvents: 'related attempts',
         teaching: { id: 'cite receipt', objective: 'match focus', excerpt: 'what was taught' },
-        prior: { at: 'decision age', decision: 'previous disposition', focus: 'prior goal', rationale: 'previous reasoning' },
+        prior: { at: 'decision age', decision: 'previous disposition', focus: 'prior goal', rationale: 'previous reasoning',
+          infeasibilityReason: 'why the journal could not prepare that selection, to reconsider grouping or introduction' },
       },
       evidence: {
         seq: 'event link', at: 'recency', kind: 'event type', surface: 'setting', text: 'learner contribution',

@@ -6,7 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { traceReport } from './curation-history.ts';
+import { addPrior, traceReport } from './curation-history.ts';
 import { curationWorker, initializeCuration } from './curation-worker.ts';
 import { collectCuration, curationPool, type CurationInput } from './curation-pool.ts';
 import { curationReport, decisions } from './curation-report.ts';
@@ -45,12 +45,14 @@ test('offline CLI compares the actual fixture without changing the database, led
     [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)), 'curate', '--dry-run'],
     { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
   assert.match(output, /offline stub.*candidates/);
+  assert.match(output, /Card feasibility was not checked/);
   assert.match(output, /production · lesson/);
   assert.deepEqual(inputs(), before);
   const file = path + '.curation.json';
   const report = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(statSync(file).mode & 0o777, 0o600);
   assert.equal(report.version, 'curate-v8');
+  assert.equal(report.feasibilityChecked, false);
   assert.equal(report.counts.selected, 1);
   const trace = traceReport(path, ['--report', file]);
   assert.match(trace, /selected #1 · value high · Say that something distracts you/);
@@ -474,7 +476,7 @@ test('preview and worker send and record identical evidence while history retain
   using db = new DatabaseSync(path);
   const worker = curationWorker({
     path, db, zone: () => snapshot.zone, review: async () => {}, background: (_, __, work) => work(),
-    checks: () => () => undefined, prepare: async () => { throw new Error('Nothing selected'); },
+    feasibility: () => () => undefined, checks: () => () => undefined, prepare: async () => { throw new Error('Nothing selected'); },
   });
   try { await worker.wake('session end'); } finally { worker.close(); }
   const pass = JSON.parse(traceReport(path, ['--form', '又', '--json'])).passes.at(-1);
@@ -547,5 +549,8 @@ test('trace reads original inputs from older previews and passes before and afte
   initializeCuration(db);
   assert.deepEqual(trace().input, original);
   assert.deepEqual(trace().decisions[0].group, group);
+  addPrior(db, input);
+  assert.equal(input.candidates[0].prior?.decision, 'selected');
+  assert.equal(input.candidates[0].prior?.infeasibilityReason, undefined);
   assert.match(traceReport(path, ['--form', '定型']), /selected #1 · value high · 定型 · Revise a sentence · revision/);
 });

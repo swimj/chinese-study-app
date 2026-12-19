@@ -63,6 +63,7 @@ export function initializeHistory(db: DatabaseSync) {
 function history(db: DatabaseSync, input: CurationInput) {
   const keys = new Set(input.candidates.map(c => c.key));
   const read = db.prepare(`SELECT d.revision, d.disposition, r.focus, p.at, d.body_json ->> '$.rationale' AS rationale,
+      d.body_json ->> '$.infeasibilityReason' AS infeasibilityReason,
       coalesce((SELECT e.value ->> '$.identity' FROM json_each(r.evidence_json) e
         WHERE e.value ->> '$.key'=m.key), m.key) AS identity
     FROM curation_members m JOIN curation_passes p ON p.id=m.pass
@@ -86,6 +87,7 @@ export function addPrior(db: DatabaseSync, input: CurationInput) {
     if (row) candidate.prior = {
       revision: String(row.revision), at: String(row.at), decision: String(row.disposition),
       focus: String(row.focus), rationale: String(row.rationale),
+      ...(row.infeasibilityReason && { infeasibilityReason: String(row.infeasibilityReason) }),
     };
   }
 }
@@ -256,7 +258,7 @@ function tracePreview(path: string, json: boolean) {
     throw new Error('Expected a private curation report.');
   if (json) return JSON.stringify(report, null, 2);
   const groups: RecordedGroup[] = report.groups;
-  return ['Dry run · ' + report.model + ' · ' + report.version, ...groups.map(g =>
+  return ['Dry run · ' + report.model + ' · ' + report.version, 'Card feasibility was not checked.', ...groups.map(g =>
     g.members.map(m => m.id).join(' + ') + ' · ' + verdict(g) +
       ' · ' + g.focus + ' · ' + g.rationale)].join('\n');
 }
@@ -292,6 +294,7 @@ export function traceReport(path: string, args: string[]) {
         const label = forms.join(' / ') || group.members.map(m => m.id).join(' + ');
         lines.push(`  ${verdict(group)} · ${label} · ${group.focus} · ${group.introduction}`,
           `    decision ${id} · revision ${revision} · ${group.rationale}`);
+        if (group.infeasibilityReason) lines.push('    Cannot prepare · ' + group.infeasibilityReason);
         for (const member of group.members.slice(1)) lines.push(`    ${member.id} · ${member.rationale}`);
         if (preparation) {
           preparation.attempts.forEach(({ outcome, reason, step }, i) =>
