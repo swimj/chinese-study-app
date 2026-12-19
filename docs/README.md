@@ -155,8 +155,8 @@ important decisions or link their rationale. Use
 question. Accepted decisions and useful reasons should be linked from the
 current explanatory document.
 
-[Steward](../AGENTS.md#11-project-context-and-task-scope) maintains current
-vision and priorities. The older in-repo vision copies remain to be assessed
+[Project context](../AGENTS.md#project-context) explains where contributors can
+find project background. The older in-repo vision copies remain to be assessed
 for useful rationale and historical context.
 
 ## Known adoption gaps
