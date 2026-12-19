@@ -19,10 +19,36 @@ function duration(ms) {
   if (ms < 60_000) return Number((ms / 1000).toFixed(2)) + ' s';
   return Math.floor(ms / 60_000) + 'm ' + Math.floor(ms % 60_000 / 1000) + 's';
 }
-const clock = new Intl.DateTimeFormat('en-GB', {
-  timeZone: 'UTC', month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
-});
-function utc(iso) { return clock.format(new Date(iso)); }
+const zoneKey = 'model-activity.timeZone';
+
+function setupTimeZone(select) {
+  const device = Intl.DateTimeFormat().resolvedOptions().timeZone ?? 'UTC';
+  const supported = Intl.supportedValuesOf?.('timeZone') ?? [];
+  const zones = new Set(['UTC', device, ...supported]);
+  for (const zone of zones) {
+    const label = zone === device ? zone + ' (this device)' : zone;
+    select.append(new Option(label, zone));
+  }
+  try {
+    const saved = localStorage.getItem(zoneKey);
+    if (zones.has(saved)) select.value = saved;
+  } catch {
+    // Storage may be blocked. UTC is the first option.
+  }
+}
+
+export function activityClock(timeZone) {
+  return new Intl.DateTimeFormat('en-GB', {
+    timeZone, month: 'short', day: 'numeric', year: 'numeric', hour: '2-digit', minute: '2-digit', second: '2-digit',
+  });
+}
+
+function timestamp(iso, className) {
+  const time = node('time', undefined, className);
+  time.dateTime = iso;
+  return time;
+}
+
 function count(value) { return value === null ? 'Unknown' : value.toLocaleString(); }
 function outcome(row) { return row.outcome ?? (row.finishedAt ? 'Finished' : 'No finish recorded'); }
 function identity(row) { return [row.provider, row.model].filter(Boolean).join(' · ') || 'Model unknown'; }
@@ -361,9 +387,7 @@ export function recallShadowAnswer(shadow) {
 
 function slowLookup(lookup) {
   const item = node('li', undefined, 'lookup-result');
-  const started = node('time', utc(lookup.startedAt) + ' UTC');
-  started.dateTime = lookup.startedAt;
-  item.append(node('strong', lookup.route), started);
+  item.append(node('strong', lookup.route), timestamp(lookup.startedAt));
   note(item, comparisonNote(lookup.comparison));
   item.append(lookupTimings(lookup.timings));
   if (lookup.calls.length) {
@@ -382,7 +406,7 @@ function slowLookup(lookup) {
   }
   const target = node('div');
   const trace = traceButton('View action trace', lookup.actionId, target, 'lookup-trace-' + lookup.actionId);
-  trace.setAttribute('aria-label', 'View action trace for ' + lookup.route + ', ' + started.textContent);
+  trace.dataset.route = lookup.route;
   item.append(trace, target);
   return item;
 }
@@ -437,9 +461,44 @@ function startPage() {
   const order = { actions: 'latest', calls: 'latest' };
   const switches = document.querySelectorAll('button[data-view]');
 
+  const zone = byId('time-zone');
+  setupTimeZone(zone);
+  let clock = activityClock(zone.value);
+
+  // Reformat in place so open traces and the current ledger page survive a change.
+  function paintTimes(root) {
+    const heading = 'Start (' + zone.value + ')';
+    const header = root.querySelector('#start-heading');
+    if (header) header.textContent = heading;
+    for (const time of root.querySelectorAll('time')) {
+      const formatted = clock.format(new Date(time.dateTime));
+      if (time.classList.contains('ledger-start')) {
+        time.parentElement.dataset.label = heading;
+        time.textContent = formatted;
+      } else {
+        time.textContent = formatted + ' ' + zone.value;
+      }
+    }
+    for (const button of root.querySelectorAll('button[data-route]')) {
+      const started = button.parentElement.querySelector('time');
+      button.setAttribute('aria-label', 'View action trace for ' + button.dataset.route + ', ' + started.textContent);
+    }
+  }
+
+  zone.addEventListener('change', () => {
+    clock = activityClock(zone.value);
+    paintTimes(byId('activity-data'));
+    try {
+      localStorage.setItem(zoneKey, zone.value);
+    } catch {
+      // The selection still works for this visit.
+    }
+  });
+
   function paintSummary(hours) {
     const summary = data.summary;
-    byId('since').textContent = 'Started since ' + utc(data.since) + ' UTC';
+    byId('since').replaceChildren('Started since ', timestamp(data.since));
+    paintTimes(byId('since'));
     byId('action-count').textContent = count(summary.actions);
     byId('call-count').textContent = count(summary.calls);
     const hourly = (summary.calls / hours).toLocaleString(undefined, { maximumFractionDigits: 3 });
@@ -569,6 +628,7 @@ function startPage() {
     paintLookupStages();
     const list = byId('lookup-slowest-list');
     list.replaceChildren(...latency.slowest.map(slowLookup));
+    paintTimes(list);
   }
 
   function paintList(from = 0) {
@@ -576,8 +636,8 @@ function startPage() {
     const rows = sortRows(data[view], order[view], actions);
     const total = data.summary[view];
     const table = byId('ledger');
-    const headers = actions ? ['App action', 'Start (UTC)', 'Model calls', 'Server reply', 'Model spend']
-      : ['Model call', 'App action', 'Start (UTC)', 'Input / output tokens', 'Latency', 'Model spend'];
+    const headers = actions ? ['App action', 'Start', 'Model calls', 'Server reply', 'Model spend']
+      : ['Model call', 'App action', 'Start', 'Input / output tokens', 'Latency', 'Model spend'];
     if (from === 0) {
       disclosure.close(table);
       table.replaceChildren();
@@ -585,6 +645,7 @@ function startPage() {
       const header = table.createTHead().insertRow();
       headers.forEach((label, i) => {
         const th = node('th', label, i >= (actions ? 2 : 3) ? 'numeric' : '');
+        if (label === 'Start') th.id = 'start-heading';
         th.scope = 'col'; header.append(th);
       });
       table.createTBody();
@@ -609,7 +670,7 @@ function startPage() {
       if (!actions) pick.dataset.call = row.id;
       if (actions) {
         note(cell(pick, outcome(row)), comparisonNote(row.comparison));
-        cell(utc(row.startedAt));
+        cell(timestamp(row.startedAt, 'ledger-start'));
         cell(count(row.callCount));
         cell(row.phase === 'background' ? '—' : duration(elapsed(row)), row.phase === 'background' ? 'Background action' : '');
         cell(actionSpend(row), row.unpriced ? count(row.unpriced) + ' unpriced' : '');
@@ -617,12 +678,13 @@ function startPage() {
         const model = cell(pick, identity(row));
         noteProvider(model, row);
         cell(row.actionLabel, row.phase);
-        cell(utc(row.startedAt));
+        cell(timestamp(row.startedAt, 'ledger-start'));
         cell(count(row.inputTokens) + ' / ' + count(row.outputTokens));
         cell(duration(elapsed(row)), outcome(row));
         cell(money(row.costUsd), row.costUsd === null ? '' : row.costSource);
       }
     });
+    paintTimes(table);
     const truncated = actions ? data.truncatedActions : data.truncatedCalls;
     const noun = actions ? 'actions' : 'model calls';
     byId('row-count').textContent = rows.length === 0 ? 'No ' + noun + ' started in this period.'
@@ -635,8 +697,11 @@ function startPage() {
   function paintTrace(content, { action, spans, lookup, lookupDecisionId, typedRecallShadow }, callId) {
     const { entries, throughMs } = traceLayout(action, spans);
     content.append(node('h2', action.label));
-    const info = [action.reference, utc(action.startedAt) + ' UTC', outcome(action)];
-    content.append(node('div', info.filter(Boolean).join(' · '), 'byline'));
+    const info = node('div', undefined, 'byline');
+    if (action.reference) info.append(action.reference + ' · ');
+    info.append(timestamp(action.startedAt), ' · ' + outcome(action));
+    paintTimes(info);
+    content.append(info);
     const annotations = [];
     if (action.phase === 'foreground' && action.finishedAt) annotations.push('Server reply ' + duration(elapsed(action)));
     annotations.push(duration(throughMs) + ' through latest recorded event', count(action.callCount) + ' model calls', actionSpend(action) + ' model spend');

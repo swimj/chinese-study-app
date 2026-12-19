@@ -1,6 +1,14 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actionSpend, createTraceDisclosure, money, recallShadowAnswer, recallShadowVersion, sortRows, traceLayout } from './public/model-activity.js';
+import { actionSpend, activityClock, createTraceDisclosure, money, recallShadowAnswer, recallShadowVersion, sortRows, traceLayout } from './public/model-activity.js';
+
+test('activity times use the local date and the zone offset at each instant', () => {
+  const clock = activityClock('America/New_York');
+  const winter = new Date('2026-01-01T02:03:04Z');
+  assert.equal(activityClock('UTC').format(winter), '1 Jan 2026, 02:03:04');
+  assert.equal(clock.format(winter), '31 Dec 2025, 21:03:04');
+  assert.equal(clock.format(new Date('2026-07-01T02:03:04Z')), '30 Jun 2026, 22:03:04');
+});
 
 test('model spend preserves zero, small amounts, partial coverage and missing prices', () => {
   const action = { callCount: 3, unpriced: 1, knownUsd: 0.00002 };
