@@ -68,6 +68,27 @@ if (process.argv[2] === 'keyboard') {
     journal.close();
   }
 }
+if (process.argv[2] === 'saved-lesson') {
+  // Reopen a lesson stored before target ranges were added to the practice view.
+  const form = '形成闭环';
+  const lesson = {
+    id: 'feedback-loop', kind: 'lesson', purpose: 'teach', targets: [form], prompt: form, answer: form,
+    source: 'Chat', explanation: 'Close the loop', choices: [],
+    teaching: [
+      { id: 'scene', parts: [{ kind: 'text', text: 'Your team collects customer feedback, but nobody checks what happens next.' }] },
+      { id: 'example', parts: [{ kind: 'chinese', text: '每条反馈都有人跟进，才能形成闭环。',
+        pinyin: 'Měi tiáo fǎnkuì dōu yǒu rén gēnjìn, cái néng xíngchéng bìhuán.' }] },
+      { id: 'meaning', parts: [{ kind: 'translation', text: 'We can only close the loop if someone follows up on every comment.' }] },
+    ],
+  };
+  const db = new DatabaseSync(process.env.JOURNAL_DB);
+  try {
+    db.prepare("UPDATE practice_state SET practice=json_set(practice, '$.cards[0]', json(?)), revision=revision+1 WHERE id=1")
+      .run(JSON.stringify(lesson));
+  } finally {
+    db.close();
+  }
+}
 if (process.argv[2] === 'legacy-reading') {
   // Keep the week's bookmark as it was stored before journals tracked sittings.
   const db = new DatabaseSync(process.env.JOURNAL_DB);

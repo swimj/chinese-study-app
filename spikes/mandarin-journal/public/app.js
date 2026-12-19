@@ -12,7 +12,7 @@ import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
 import { createScrapbook, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
 import { compose } from './media-policy.js';
-import { createTeaching } from './teaching.js';
+import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
 const get = (id) => document.getElementById(id);
@@ -796,12 +796,7 @@ const checkLabels = { confirmed: 'I had it right', forgotten: 'I’d forgotten' 
 function refreshPrompt(card, tag) {
   const prompt = node(tag, undefined, 'prompt');
   prompt.lang = 'zh';
-  let offset = 0;
-  for (const { start, end } of card.refreshTargetRanges) {
-    prompt.append(card.prompt.slice(offset, start), node('mark', card.prompt.slice(start, end)));
-    offset = end;
-  }
-  prompt.append(card.prompt.slice(offset));
+  appendMarkedText(prompt, card.prompt, card.refreshTargetRanges);
   return annotations.practicePart(prompt, card, 'prompt');
 }
 

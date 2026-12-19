@@ -104,7 +104,7 @@ html:root {
   & .practice-paper :is(.practice-skip-actions button, .feedback-actions button.quiet, .pinyin-toggle) {
     color: var(--solid);
   }
-  & .practice-paper .prompt mark,
+  & .practice-paper :is(.prompt, .beat-chinese) mark,
   & .scrap mark { background: #fff2a7; border-radius: 0; }
   & .session-progress progress,
   & .session-progress progress::-webkit-progress-bar { border-radius: 0; }

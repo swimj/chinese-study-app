@@ -10,19 +10,24 @@ type Slip = Pick<NoticedCorrection, 'line' | 'flawedForm'>;
 /** Locate the words of a citation such as 把…看得太绝对 in their written order. */
 export function citedSpan(line: string, form: string): string | undefined {
   if (line.includes(form)) return form;
+  const ranges = citationRanges(line, form);
+  if (ranges.length) return line.slice(ranges[0].start, ranges.at(-1)!.end);
+}
+
+/** Only the fixed words of a construction, leaving its intervening argument unmarked. */
+export function citationRanges(line: string, form: string) {
   const parts = form.split(/…+|\.{3,}/u);
-  if (parts.length === 1) return;
-  const anchors = parts.filter(Boolean);
-  if (!anchors.length) return;
-  const start = line.indexOf(anchors[0]);
-  if (start < 0) return;
-  let end = start + anchors[0].length;
-  for (const anchor of anchors.slice(1)) {
-    const next = line.indexOf(anchor, end);
-    if (next < 0) return;
-    end = next + anchor.length;
+  if (parts.length === 1) return [];
+  const ranges = [];
+  let end = 0;
+  for (const anchor of parts) {
+    if (!anchor) continue;
+    const start = line.indexOf(anchor, end);
+    if (start < 0) return [];
+    end = start + anchor.length;
+    ranges.push({ start, end });
   }
-  return line.slice(start, end);
+  return ranges;
 }
 
 export function recordNoticedTargets(db: DatabaseSync, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string,

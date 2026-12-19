@@ -8,17 +8,29 @@ function node(tag, text, cls) {
   return el;
 }
 
+// Preserve the complete source text and its UTF-16 offsets for word lookup.
+export function appendMarkedText(element, text, ranges = []) {
+  let offset = 0;
+  for (const { start, end } of ranges) {
+    element.append(text.slice(offset, start), node('mark', text.slice(start, end)));
+    offset = end;
+  }
+  element.append(text.slice(offset));
+}
+
 /** One beat as a list item. */
 export function renderBeat(beat, beatIndex, markPart) {
   const item = node('li', undefined, 'beat');
   for (const [partIndex, part] of beat.parts.entries()) {
-    const text = node('p', part.text, 'beat-' + part.kind);
+    const text = node('p', undefined, 'beat-' + part.kind);
+    if (part.kind === 'chinese') appendMarkedText(text, part.text, part.targetRanges);
+    else text.textContent = part.text;
     markPart?.(text, `teaching-${beatIndex}-${partIndex}`);
     if (part.kind === 'chinese') {
       const sentence = node('div', undefined, 'beat-sentence');
       text.lang = 'zh-Hans';
       sentence.append(text);
-      if (part.pinyin) sentence.append(pinyinDisclosure({ form: part.text, pinyin: part.pinyin }));
+      if (part.pinyin?.trim()) sentence.append(pinyinDisclosure({ form: part.text, pinyin: part.pinyin }, text));
       item.append(sentence);
     } else item.append(text);
   }

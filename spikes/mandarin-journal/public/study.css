@@ -141,7 +141,7 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
 .reminder-content + .options { margin-top: 1.25rem; }
 .practice-paper .reminder-content .prompt { margin-bottom: .35rem; }
 .reminder-meaning, .practice-judgment { margin: 0; }
-.practice-paper .prompt mark {
+.practice-paper :is(.prompt, .beat-chinese) mark {
   background: #f5e6ae;
   color: inherit;
   border-radius: .12em;
@@ -184,11 +184,7 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
   font: .86rem/1.5 var(--sans);
   color: var(--quiet);
 }
-.beat-sentence > .pinyin-disclosure {
-  display: inline-block;
-  max-width: 100%;
-  margin-inline-start: 0;
-}
+.pinyin-disclosure > [aria-hidden="true"] { display: none; }
 .pinyin-toggle {
   min-height: 2rem;
   padding: .2rem .25rem;
@@ -202,6 +198,40 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
 }
 @media (pointer: coarse) {
   .pinyin-toggle { min-height: 2.75rem; min-width: 2.75rem; }
+}
+.beat-chinese mark { font-weight: bold; }
+.beat-sentence:has(.pinyin-disclosure) {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: .5rem;
+  align-items: center;
+}
+.beat-sentence .beat-chinese { width: fit-content; }
+.beat-sentence .pinyin-disclosure { display: contents; }
+.beat-sentence .pinyin-toggle {
+  padding-inline: .5rem;
+  text-decoration: none;
+  background: var(--tint);
+}
+.beat-sentence .pinyin-toggle[aria-expanded="true"] {
+  box-shadow: inset 0 -2px currentColor;
+}
+@media (hover: hover) and (pointer: fine) and (not (any-pointer: coarse)) {
+  .beat-sentence .pinyin-toggle:not(:focus-visible) {
+    opacity: 0;
+    pointer-events: none;
+  }
+}
+.beat-sentence .pinyin-disclosure > [lang="zh-Latn-pinyin"] {
+  grid-column: 1 / -1;
+  margin: 0;
+  font: 1rem/1.4 var(--sans);
+  color: var(--quiet);
+}
+/* Reserve the actual wrapped height, including at larger text sizes. */
+.beat-sentence .pinyin-disclosure > [aria-hidden="true"] {
+  display: block;
+  visibility: hidden;
 }
 .refresher-note {
   margin: 0;

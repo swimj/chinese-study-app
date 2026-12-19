@@ -74,7 +74,7 @@ import { OfflineMediaUnavailable } from './media/demo.ts';
 import type { MediaOutcome } from './situations/media.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
-import { citedSpan, recordNoticedTargets } from './noticed-targets.ts';
+import { citationRanges, citedSpan, recordNoticedTargets } from './noticed-targets.ts';
 import { noticeSourcesFor, type NoticeRequest } from './situations/notice.ts';
 import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RetryJudgment } from './situations/feedback.ts';
 import {
@@ -489,6 +489,24 @@ function feedbackNeighbors(s: State, id: string, attemptTime: AttemptTime) {
   return { olderId: recent(feedback[index - 1]), newerId: recent(feedback[index + 1]) };
 }
 
+// Derive marks at display time so saved lessons use the same positions as new ones.
+function teachingView(card: QueuedCard) {
+  if (card.kind !== 'lesson') return card.teaching;
+  return card.teaching?.map(beat => {
+    // Earlier corrections put the contrast directly after the corrected sentence.
+    if (card.correction && beat.id !== 'the-change') return beat;
+    const corrected = beat.parts.find(part => part.kind === 'chinese');
+    const parts = beat.parts.map(part => {
+      if (part.kind !== 'chinese' || (card.correction && part !== corrected)) return part;
+      const targetRanges = /…|\.{3}/u.test(card.answer)
+        ? citationRanges(part.text, card.answer)
+        : refreshTargetRanges(part.text, card.answer);
+      return { ...part, targetRanges };
+    });
+    return { ...beat, parts };
+  });
+}
+
 function refreshView(card: QueuedCard): {
   refreshTargetRanges: ReturnType<typeof refreshTargetRanges>;
   refreshChoice?: QueuedCard['refreshChoice'];
@@ -583,7 +601,7 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
             prompt: current.prompt,
             choices: current.choices,
             purpose: current.purpose,
-            teaching: current.teaching,
+            teaching: teachingView(current),
             ...(current.kind === 'recall' && { shownAt: session?.shownAt }),
             answerReading: cards.answerReading(current, !!p.result),
             lookupParts: practiceLookupParts(current, !!p.result),

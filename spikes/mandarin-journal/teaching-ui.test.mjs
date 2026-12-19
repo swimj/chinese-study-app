@@ -57,7 +57,7 @@ test('a saved two-beat correction keeps its inline comparison and original looku
 });
 
 function assertExpanded(toggle, reading, open) {
-  assert.equal(reading.hidden, !open);
+  assert.equal(reading.getAttribute('aria-hidden'), String(!open));
   assert.equal(toggle.getAttribute('aria-expanded'), String(open));
   assert.equal(toggle.getAttribute('aria-describedby'), open ? reading.id : null);
 }
@@ -72,8 +72,8 @@ test('advancing a lesson reveals the Chinese sentence and an optional pinyin but
   assert.equal(reading.lang, 'zh-Latn-pinyin');
   assertExpanded(toggle, reading, false);
 
-  const disclosure = toggle.closest('[data-lookup-ignore]');
-  const hover = (type, pointerType) => disclosure.dispatchEvent(new window.PointerEvent(type, { pointerType }));
+  const sentence = element.querySelector('.beat-chinese');
+  const hover = (type, pointerType) => sentence.dispatchEvent(new window.PointerEvent(type, { pointerType }));
   hover('pointerenter', 'touch');
   assertExpanded(toggle, reading, false);
   hover('pointerenter', 'mouse');
