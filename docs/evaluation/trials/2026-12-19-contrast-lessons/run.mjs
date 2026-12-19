@@ -22,6 +22,7 @@ const cases = {
   passage1: [passage(limiting + reservation)],
   passage2: [passage(finallyDone + relief)],
   reservation: [lookup('只是', reservation, 'it’s just that')],
+  alternatives: [lookup('还是', '我们可以坐地铁或者打车。你想坐地铁还是打车？', 'or, when asking which')],
 };
 for (const [name, pool] of Object.entries(cases)) {
   if (process.argv[2] && name !== process.argv[2]) continue;

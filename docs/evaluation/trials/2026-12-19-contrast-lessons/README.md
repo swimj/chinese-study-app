@@ -89,3 +89,23 @@ make paid model calls and print JSON lines. Neither opens a journal.
 The [workflow tests](../../../../spikes/mandarin-journal/contrast-lesson-workflow.test.ts)
 separately force unsupported selections, including one with zero matching
 lookups, and exercise the worker, retries and session behavior offline.
+
+## Follow-up expectations for one encounter
+
+In a new synthetic pool, the learner looked up 还是 several times in a
+question offering two alternatives. The preceding sentence contains 或者.
+Only 还是 has evidence of learner interest. Count whether the tutor
+volunteers this pair in three runs. Passing is reasonable. A selection
+should explain what 或者 clarifies about asking someone to choose with
+还是. General importance, common confusion or the mere presence of 或者
+in the text would all fail.
+
+Check the revised writer on this case even if the comparison passes.
+Use the first matching selection, or supply the same focus directly if
+none is selected. Count a forced draft separately. The first example must
+teach 还是 as the way to ask which of two options someone wants. The
+other example must make that use clearer by showing how 或者 presents
+possibilities without asking the listener to choose. Reject a claim that
+the learner studied both words or confused them. The quiz needs a new
+setting with only one natural reading. Rerun the two earlier selections
+with both encounters marked to check for regressions.
