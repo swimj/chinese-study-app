@@ -6,12 +6,14 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import { createActivity } from './activity.ts';
 import { addPrior, traceReport } from './curation-history.ts';
 import { curationWorker, initializeCuration } from './curation-worker.ts';
 import { collectCuration, curationPool, type CurationInput } from './curation-pool.ts';
 import { curationReport, decisions } from './curation-report.ts';
 import { curationView, type CurationView } from './curation-view.ts';
 import { buildFixture } from './fixture.ts';
+import { openJournal } from './journal.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { initializeTeaching } from './teaching-events.ts';
 import { addJudgment, appendEvent, createRecordTables, upsertTarget } from './record.ts';
@@ -128,16 +130,110 @@ test('the pool recovers blocked admissions, links a common ask, and distinguishe
   assert.equal(input.lookupLedger, false);
 });
 
-function streamed(raw: unknown) {
-  const response = { id: 'stub', object: 'response', status: 'completed', usage: { input_tokens: 100, output_tokens: 10 },
-    output: [{ id: 'assessment', type: 'message', content: [{ type: 'output_text', text: JSON.stringify(raw) }] }] };
+const usage = { input_tokens: 100, input_tokens_details: { cached_tokens: 20 },
+  output_tokens: 10, output_tokens_details: { reasoning_tokens: 3 } };
+
+function streamed(raw: unknown, status = 'completed') {
+  const text = typeof raw === 'string' ? raw : JSON.stringify(raw);
+  const response = { id: 'stub', object: 'response', status, usage, model: 'gpt-6.2-sol',
+    output: text ? [{ id: 'assessment', type: 'message', content: [{ type: 'output_text', text }] }] : [] };
   const events = [
-    { type: 'response.created', response: { ...response, status: 'in_progress', output: [] } },
-    { type: 'response.completed', response },
+    { type: 'response.created', response: { ...response, status: 'in_progress', usage: null, output: [] } },
+    { type: 'response.' + status, response },
   ];
   const stream = events.map((event, sequence_number) => 'data: ' + JSON.stringify({ ...event, sequence_number }) + '\n\n').join('');
   return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
 }
+
+const declined = { assessments: { C1: { focus: 'Context', rationale: 'Private rationale', taughtAt: null,
+  value: 'low', objectives: [], introduction: 'none' } }, order: [] };
+
+async function comparison(t: TestContext, respond: () => Response, trigger = '') {
+  setDecisionKey(t, 'OPENAI_API_KEY', 'stub-key');
+  const http = t.mock.method(globalThis, 'fetch', async () => respond());
+  const db = new DatabaseSync(':memory:');
+  const activity = createActivity(db);
+  const journal = openJournal(':memory:', {
+    mode: 'live', tutor: async () => assert.fail('Unexpected writer'), friend: async () => assert.fail('Unexpected chat'),
+  }, activity);
+  t.after(() => { journal.close(); db.close(); });
+  upsertTarget(db, { form: '私密', origin: 'noticed', at: new Date().toISOString() });
+  if (trigger) db.exec(trigger);
+  await journal.curate();
+  assert.equal(http.mock.callCount(), 1);
+  const passes = db.prepare('SELECT failure, usage_json, raw_json FROM curation_passes').all();
+  assert.equal(passes.length, 1);
+  const [pass] = passes;
+  const report = activity.report(1);
+  const trace = activity.trace(report.actions[0].id)!;
+  assert.doesNotMatch(JSON.stringify([trace, report, pass.failure]), /私密|Private|stub-key/);
+  return { pass, report, trace };
+}
+
+test('live curation counts the streamed comparison once under the worker job and in Model activity', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const { pass, report, trace } = await comparison(t, () => {
+    t.mock.timers.tick(240_000);
+    return streamed(declined);
+  });
+  assert.equal(pass.failure, null);
+  const cost = 0.000262; // 80 uncached + 20 cached input tokens and 10 output tokens
+  assert.equal(JSON.parse(String(pass.usage_json)).input, 100);
+  assert.equal(report.calls.length, 1);
+  const [call] = report.calls;
+  const job = trace.spans.find(row => row.id === call.parentId)!;
+  assert.equal(job.kind, 'job');
+  assert.equal(job.label, 'Curate practice');
+  assert.equal(call.actionId, trace.action.id);
+  assert.equal(call.phase, 'background');
+  assert.equal(call.label, 'Compare practice');
+  assert.equal(call.provider, 'openai');
+  assert.equal(call.model, 'gpt-6.2-sol');
+  assert.equal(call.outcome, 'ok');
+  assert.ok(call.finishedAt);
+  assert.equal(Date.parse(call.finishedAt) - Date.parse(call.startedAt), 240_000);
+  assert.deepEqual([call.inputTokens, call.cachedTokens, call.outputTokens, call.reasoningTokens], [100, 20, 10, 3]);
+  assert.equal(call.costUsd, cost);
+  assert.equal(call.costSource, 'estimated');
+  assert.deepEqual([trace.action.callCount, trace.action.knownUsd], [1, cost]);
+  assert.deepEqual([report.summary.calls, report.summary.backgroundCalls, report.summary.knownUsd], [1, 1, cost]);
+});
+
+for (const [name, respond, failure, priced] of [
+  ['HTTP failure', () => new Response('Private error', { status: 503 }), /HTTP 503/, false],
+  ['HTTP failure with usage', () => Response.json({ error: { message: 'Private error' }, model: 'gpt-6.2-sol', usage },
+    { status: 429 }), /HTTP 429/, true],
+  ['transport failure', () => { throw new Error('Private connection error'); }, /request failed/, false],
+  ['failed response', () => streamed('Private output', 'failed'), /Incomplete/, true],
+  ['incomplete response', () => streamed('Private output', 'incomplete'), /Incomplete/, true],
+  ['empty output', () => streamed(''), /Incomplete/, true],
+  ['invalid JSON', () => streamed('Private output'), /request failed|Invalid curation JSON/, true],
+  ['invalid decisions', () => streamed({ order: ['Private output'] }), /valid assessment/, true],
+] as const) {
+  test('live comparison records an error and available usage for ' + name, async t => {
+    const { pass, report } = await comparison(t, respond);
+    assert.match(String(pass.failure), failure);
+    assert.equal(report.calls.length, 1);
+    const [call] = report.calls;
+    assert.equal(call.outcome, 'error');
+    assert.ok(call.finishedAt);
+    assert.equal(call.inputTokens, priced ? 100 : null);
+    assert.equal(call.costUsd, priced ? 0.000262 : null);
+    assert.equal(report.summary.unpriced, priced ? 0 : 1);
+    assert.equal(report.summary.knownUsd, priced ? 0.000262 : 0);
+    if (name === 'invalid decisions') assert.deepEqual(JSON.parse(String(pass.raw_json)), { order: ['Private output'] });
+  });
+}
+
+test('failed activity writes cannot discard or repeat a paid comparison', async t => {
+  const { pass, report } = await comparison(t, () => streamed(declined), `CREATE TRIGGER reject_usage
+    BEFORE UPDATE OF inputTokens ON activity_spans BEGIN SELECT RAISE(ABORT, 'Private failure'); END`);
+  assert.equal(pass.failure, null);
+  assert.equal(report.calls[0].inputTokens, null);
+  assert.equal(report.calls[0].outcome, 'ok');
+  assert.deepEqual(JSON.parse(String(pass.raw_json)), declined);
+  assert.equal(JSON.parse(String(pass.usage_json)).input, 100);
+});
 
 test('one strong tutor request across sources, with membership and objective checks before replacement', async t => {
   const { path, root } = sandbox(t);

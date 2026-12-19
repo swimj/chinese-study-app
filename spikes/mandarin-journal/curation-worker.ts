@@ -6,7 +6,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ActivityStore } from './activity.ts';
 import { addPrior, appendPass, initializeHistory, type HistoricalDecision } from './curation-history.ts';
 import { collectCuration, type Candidate } from './curation-pool.ts';
-import { curate, decisions, honorRequests, instructions, version, type Group } from './curation-report.ts';
+import { curate, honorRequests, instructions, version, type Group } from './curation-report.ts';
 import { curationView, type CurationView } from './curation-view.ts';
 import { practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
@@ -297,10 +297,11 @@ export function curationWorker(options: Options) {
       if (input.candidates.length) {
         if (compare) groups = honorRequests(input, await compare(input));
         else {
-          const result = await curate(input);
-          raw = result.raw;
-          usage = result.usage;
-          groups = decisions(input, raw);
+          const result = await curate(input, (response, metered) => {
+            raw = response;
+            usage = metered;
+          });
+          groups = result.groups;
         }
       }
     } catch (error) {
