@@ -13,7 +13,7 @@ flowchart TD
     T -->|reflect on new turns| O["journal.ts · reflect<br/>observation in journal.body.tutor"]
 ```
 
-A quick thread has a `quickChatAt` timestamp. Its first message gives it a title. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open in Talk** selects that same conversation, where the learner can look up text, annotate it or reflect on it. Reflection gives the tutor a stretch of turns and returns an observation with links to the thread. Closing a chat window leaves the turns in SQLite. Drafts and panel state belong to the browser tab. The Talk partner receives the selected thread’s topic and recent turns. Tutor can use the current room or a referenced reading, reflection or attempt. Opening a quick chat leaves that room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../journal.ts)
+A quick thread has a `quickChatAt` timestamp. Its first message gives it a title. Quick sends name the thread and expected last turn, leaving the full Talk room's active thread in place. The bar fetches history with `GET /api/threads/:id`. **Open in Talk** selects that same conversation, where the learner can look up text, annotate it or reflect on it. Reflection gives the tutor a stretch of turns and returns an observation with links to the thread. Closing a chat window leaves the turns in SQLite. Drafts and panel state belong to the browser tab. Opening a quick chat leaves the Tutor’s room context in place. [Quick-chat controls](../../public/chat-rail.js) · [Talk and reflection](../../journal.ts)
 
 ```mermaid
 flowchart TD
@@ -28,11 +28,11 @@ flowchart TD
 
 Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor options** calls the [guide](../../capture-guide.ts) at `POST /api/capture-guide`. This can suggest actions without submitting the capture. **Just keep it** writes a note and capture event with the same ID and any selected region. An explicit word save starts or reuses intake. A direct question goes to `ask`. Choosing a question about a line or photo creates a `captureTask`. For a guided photo the capture situation first records image evidence.
 
-[Guided answers](../../situations/guided-ask.ts) appear as `guided-ask-v1` in Model activity. The tutor receives the chosen task, any supplied wording or photo note and its context, and the image and selection when present. It answers from that material alone, without journal search, Talk topic, recent readings or exercise state. The schema allows only a reply. The journal records the same `ask` event and Tutor exchange as before. [Before and after examples](../../../../docs/evaluation/trials/2026-12-19-guided-questions/README.md)
+[Guided answers](../../situations/guided-ask.ts) appear as `guided-ask-v1` in Model activity. A guided answer cannot request a journal action. The journal records the same `ask` event and Tutor exchange as before. [Before and after examples](../../../../docs/evaluation/trials/2026-12-19-guided-questions/README.md)
 
 Free input hands a bare web URL to the reading importer. The later `importReading` action saves the reading. Other free submissions use the capture situation to select word intake, a tutor exchange or clarification. A clarification waits in Tutor, where the response resumes the original capture. Capture and a direct answer can see the image, and the extracted wording can then accompany a word intake. [Capture composer](../../public/capture.js) · [Capture situation](../../situations/capture.ts) · [Tutor input](../../situations/ask.ts)
 
-Home captures are classified and answered without a recent Tutor message window. A clarification reply carries the original submission and its clarification question. The exchange appears in Tutor and counts toward the last eight turns supplied on an ordinary Tutor ask. On ordinary questions the tutor can search past exchanges with `recall`.
+Home captures are classified and answered without a recent Tutor message window. A clarification reply carries the original submission and its clarification question. The exchange appears in Tutor and counts toward the last eight turns supplied on an ordinary Tutor ask.
 
 The browser tracks Home submissions by receipt ID, waiting for the actual word response when intake is pending. The [preview](../../public/tutor-previews.js) queues replies by turn ID. Opening a preview selects that turn even if another answer has arrived. An outstanding clarification retains its reply target after the new-question cue clears.
 
@@ -40,7 +40,9 @@ Talk, quick chats and ordinary Tutor questions can stream provisional text. `ser
 
 ## Tutor situations
 
-Each situation defines the input, instructions, tools and output schema for one tutor task. Its validator checks the result before the journal applies it. One SDK run can make several model calls around a tool invocation. For example, `ask` can return a reply and a requested action, `teach` returns lesson beats, and `admit` returns a decision per candidate form. A model can propose a change. The journal owns its transaction. [Situation registry](../../situations/index.ts) · [Shared contract](../../situations/core.ts)
+The [model call list](../../model-calls.ts) names each call’s purpose, what each input serves, who reads each output and which tools are available. Update it alongside a request or schema change. Run `node --test model-calls.test.ts` from the journal directory to [check both directions](../../model-calls.test.ts) offline.
+
+Each [situation](../../situations/index.ts) defines one tutor task. Its [validator](../../situations/core.ts) checks the result before the journal applies it. One SDK run can make several model calls around a tool invocation. A model can propose a change. The journal owns its transaction.
 
 ```mermaid
 flowchart TD
@@ -52,11 +54,11 @@ flowchart TD
     V --> O["journal.ts<br/>apply validated reply, evidence or action"]
 ```
 
-The live path uses the Agents SDK. An ordinary `ask` turn can retrieve journal context with the `recall` tool. For a reading reference or margin question, `source` supplies the passage and any selection. When it contains a recent reading’s opening paragraph, the recent list keeps just that title for the visit. A background situation such as external-note triage receives a narrower input and its own tool policy. Most situations default to `gpt-6.2-sol`. Teaching and correction lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`. [Runner, models and tools](../../tutor.ts) · [Teaching](../../situations/teach.ts) · [Triage](../../situations/external-triage.ts)
+The [live runner](../../tutor.ts) uses the Agents SDK. Most situations default to `gpt-6.2-sol`. Teaching and correction lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`.
 
-Practice generation, feedback, reveal and word intake have no journal search, recent conversation window or Talk topic. Practice writers get the encounter separately from the target, focus, earlier teaching, expressions to compare and sentences to avoid. The [writer trial](../../../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) shows which fields each writer uses. Feedback gets the card and attempt. Reveal gets the card. [Word intake](../../situations/word-intake.ts) gets one submission with its context, clarification exchanges and matching local words.
+When a reading reference or margin question includes a recent reading’s opening paragraph, the recent list keeps just that title for the visit. The [writer trial](../../../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) illustrates how practice writers distinguish an encounter from teaching and exercise material.
 
-During [practice preparation](../practice-curation.md), only the failed writer receives `preparationRetry`. Its `step`, `reason` and optional `rejectedDraft` sit apart from the encounter and examples. The SDK can reject a structured answer before `validateTurn` runs. The [runner](../../tutor.ts) uses `invalidFinalOutput` to recover the JSON draft when readable. Refusals and failed requests stay final.
+During [practice preparation](../practice-curation.md), only the failed writer receives `preparationRetry`. The SDK can reject a structured answer before `validateTurn` runs. The [runner](../../tutor.ts) uses `invalidFinalOutput` to recover the JSON draft when readable. Refusals and failed requests stay final.
 
 ## Typed recall and the answer-evidence ledger
 
