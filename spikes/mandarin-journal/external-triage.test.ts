@@ -190,6 +190,7 @@ test('an external word save finishing after a later withdrawal leaves the form w
 test('an external correction teaches the exact wording and schedules fresh recall after two cards', async t => {
   const f = fixture(t);
   const moment = capture(production, { forms: ['再', '又'], tutorFeedback: 'For a repeat that already happened, use 又.' });
+  await settle(f.journal); // Compare only once all evidence for this batch is present.
   // Unrelated Talk supplies enough open material to fill the correction recall gap.
   for (const message of ['窗台上搁着半杯茶。', '门口挂着一桶伞，上面写着“没带伞就拿一把”。'])
     await f.journal.act({ id: randomUUID(), type: 'chat', message, source: '' });
@@ -260,6 +261,7 @@ test('an external correction teaches the exact wording and schedules fresh recal
 for (const finish of ['wrap up', 'out of material'] as const) {
   test(`a correction lesson serves its prepared recall immediately on ${finish}`, async t => {
     const f = fixture(t);
+    await settle(f.journal);
     if (finish === 'wrap up') {
       await f.journal.act({ id: randomUUID(), type: 'chat', message: '窗台上搁着半杯茶。', source: '' });
     }

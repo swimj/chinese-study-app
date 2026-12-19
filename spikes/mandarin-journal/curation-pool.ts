@@ -6,6 +6,7 @@ import { pathToFileURL } from 'node:url';
 import { isAdmission, type AdmissionBody } from './admission.ts';
 import { describeAnnotation, JournalConflict } from './annotations.ts';
 import { addPrior } from './curation-history.ts';
+import { previewSupply } from './curation-supply.ts';
 import { learningDay } from './day.ts';
 import { admittedOf, practicePriorities, zoneOf } from './journal.ts';
 import { lookupOutcomes, lookupReviews } from './lookup-admission.ts';
@@ -159,7 +160,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
   const zone = zoneOf(db);
   const reading = lookupReader(db, path);
   const reviews = lookupReviews(db);
-  const outcomes = lookupOutcomes(reading(), reviews);
+  const outcomes = lookupOutcomes(reading(), reviews, reading.supports);
   const encounters = reading('read');
   const grants = admittedOf(db, [], outcomes);
   const { states, corrections, retired, learnerWithdrawals } = practicePriorities(db, now, zone, outcomes);
@@ -475,7 +476,8 @@ export function curationPool(snapshot: string, now: Date) {
   try {
     const snapshot = collectCuration(db, path, now, lookupLedger);
     if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='curation_passes'").get()) addPrior(db, snapshot.input);
-    return snapshot;
+    const planning = previewSupply(db, snapshot.input.zone, snapshot.input.candidates);
+    return { ...snapshot, planning };
   } finally {
     db.close();
   }

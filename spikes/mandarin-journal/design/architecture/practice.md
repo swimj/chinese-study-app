@@ -27,7 +27,8 @@ The [notice worker](../../situations/notice.ts) can append judgments after a ref
   and accepted sense ID (possibly null). Both gestures can come from one
   reading. `storeLookupReview` appends the encounter and decision to
   `lookup_admissions` without an intake event and upserts admitted targets.
-  The last completed decision counts only while its evidence matches.
+  A positive judgment can survive more taps on the same sense while
+  its original support remains available.
 
 An active withdrawal overrides both paths until undo or a later explicit save. Losing the last grant retires the form and clears queued and owed work while preserving attempts.
 
@@ -59,9 +60,9 @@ empty. The lesson's teaching receipt names both forms. A `knownContrast`
 event suppresses that pair in either order even if a directional comparison
 is open. Explicit learner requests can still use it.
 
-The [collector](../../curation-pool.ts) combines these states with [confirmed teaching](../../teaching-events.ts) and other evidence. The [comparison](../../curation-report.ts) proposes an order. The numeric `journal:priority` ranking is diagnostic only.
+The [collector](../../curation-pool.ts) combines these states with [confirmed teaching](../../teaching-events.ts) and other evidence. The [comparison](../../curation-report.ts) proposes additions within [available space](../practice-curation.md#background-comparison-local-serving). The numeric `journal:priority` ranking is diagnostic only.
 
-Before [`appendPass`](../../curation-history.ts) records decisions, the [worker](../../curation-worker.ts) checks discretionary selections with the same [`supportedIntroduction`](../../journal.ts) rules used in preparation. For example, a lookup and a learner’s line can motivate a direct contrast without supplying a practice target. The worker records that group as deferred, keeps the tutor’s rationale, and supplies the journal’s reason as `prior.infeasibilityReason` on each returning member. The remaining selections keep their relative order. If evidence changed during comparison, the worker invalidates the stale plan as before.
+Before [`appendPass`](../../curation-history.ts) records decisions, the [worker](../../curation-worker.ts) checks discretionary selections with the same [`supportedIntroduction`](../../journal.ts) rules used in preparation. For example, a lookup and a learner’s line can motivate a direct contrast without supplying a practice target. The worker records that group as deferred, keeps the tutor’s rationale, and supplies the journal’s reason as `prior.infeasibilityReason` on each returning member. The remaining selections keep their relative order. Withdrawal, lost support or a changed sense can retire a selection during comparison or writing. More activity alone leaves valid plans in place.
 
 [`preparePlan`](../../journal.ts) checks the introduction again and builds the selected card and any paired recall outside the deck. A recall waiting for its due window keeps its selection and faces the timing check here. The worker retries a content rejection once with feedback and records deferral reasons. See the [curation design](../practice-curation.md) for preparation and recovery.
 
@@ -83,6 +84,6 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 [Daily mix](../../journal.ts) keeps the current card. When a slot opens, `deal` places ready reservations and prepared lesson follow-ups, then checks `nextQueued` and `owedRecall`. A due first recall takes precedence over requested practice. Existing pending exercises keep their original IDs and remain playable. The lesson event can restore its cue. Older lessons without one can require background generation.
 
-[`takeReady`](../../curation-worker.ts) checks eligible requested openings before discretionary ones, in rank order within each set. Assignment closes the request in the same transaction as the deck change. `planGap` rechecks exclusions, senses, cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
+[`takeReady`](../../curation-worker.ts) checks eligible requested openings before discretionary ones, in rank order within each set. Assignment closes the request in the same transaction as the deck change. `planGap` checks validity. `planHold` checks cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
 
 [`curation_servings`](../practice-curation.md#following-a-decision-back-from-practice) records the assignment reason, decision when applicable and bypassed plans. **Past mistakes** groups each exercise with its retries in `practice_attempts`. It offers eligible exercises whose latest attempt was an unflagged miss or reveal. [Trace a session](../../RUNBOOK.md#trace-practice-curation)

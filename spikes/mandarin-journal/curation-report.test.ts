@@ -48,24 +48,22 @@ test('offline CLI compares the actual fixture without changing the database, led
     { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
   assert.match(output, /offline stub.*candidates/);
   assert.match(output, /Card feasibility was not checked/);
-  assert.match(output, /production · lesson/);
+  assert.match(output, /prepared · .* vacancies/);
   assert.deepEqual(inputs(), before);
   const file = path + '.curation.json';
   const report = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(report.version, 'curate-v10');
+  assert.equal(report.version, 'curate-v11');
   assert.equal(report.feasibilityChecked, false);
-  assert.equal(report.counts.selected, 1);
+  assert.equal(report.counts.selected, 0, 'the scripted lesson is already covered');
   const trace = traceReport(path, ['--report', file]);
-  assert.match(trace, /selected #1 · value high · Say that something distracts you/);
-  assert.match(trace, /deferred · value medium · Picture the stage props/);
-  assert.equal(report.counts.deferred, 1);
-  assert.ok(report.counts.declined > 0);
-  assert.equal(report.counts.groups, report.counts.candidates - 1);
+  assert.doesNotMatch(trace, /selected #/);
+  assert.ok(report.counts.candidates > report.counts.groups);
+  assert.ok(report.input.prepared.length);
   const input: CurationView = report.input;
   assert.deepEqual(decisions(input, report.raw), report.groups);
   const members = decisions(input, report.raw).flatMap(group => group.members);
-  assert.deepEqual(members.map(m => m.id).sort(), input.candidates.map(c => c.id).sort());
+  assert.ok(members.every(m => input.candidates.some(c => c.id === m.id)));
   assert.ok(members.every(m => m.rationale.trim()));
   assert.ok(input.candidates.find(c => c.label === '散场')?.sources.includes('lookup'));
   assert.ok(input.candidates.find(c => c.label === '一群')?.readCheck);
@@ -73,7 +71,7 @@ test('offline CLI compares the actual fixture without changing the database, led
   assert.ok(!output.includes('Queue practice for this passage'));
   const first = statSync(file);
   const details = await curationReport(path, ['--dry-run', '--details']);
-  assert.match(details, /value high · Say that something distracts you/);
+  assert.match(details, /0 selected/);
   assert.notEqual(statSync(file).ino, first.ino);
   assert.deepEqual(inputs(), before);
 });
@@ -145,8 +143,7 @@ function streamed(raw: unknown, status = 'completed') {
   return new Response(stream, { headers: { 'Content-Type': 'text/event-stream' } });
 }
 
-const declined = { assessments: { C1: { focus: 'Context', rationale: 'Private rationale', taughtAt: null,
-  value: 'low', objectives: [], introduction: 'none' } }, order: [] };
+const declined = { additions: [] };
 
 async function comparison(t: TestContext, respond: () => Response, trigger = '') {
   setDecisionKey(t, 'OPENAI_API_KEY', 'stub-key');
@@ -208,7 +205,7 @@ for (const [name, respond, failure, priced] of [
   ['incomplete response', () => streamed('Private output', 'incomplete'), /Incomplete/, true],
   ['empty output', () => streamed(''), /Incomplete/, true],
   ['invalid JSON', () => streamed('Private output'), /request failed|Invalid curation JSON/, true],
-  ['invalid decisions', () => streamed({ order: ['Private output'] }), /valid assessment/, true],
+  ['invalid decisions', () => streamed({ order: ['Private output'] }), /valid additions/, true],
 ] as const) {
   test('live comparison records an error and available usage for ' + name, async t => {
     const { pass, report } = await comparison(t, respond);
@@ -250,12 +247,9 @@ test('one strong tutor request across sources, with membership and objective che
   lookup('青');
   ledger.flag(lookup('清'));
   setDecisionKey(t, 'OPENAI_API_KEY', 'stub-key');
-  const head = { taughtAt: null, value: 'high', focus: 'Distinguish color words', introduction: 'reminder',
+  const head = { taughtAt: null, focus: 'Distinguish color words', introduction: 'reminder',
     objectives: ['contrast', 'refinement'], rationale: 'The save and question converge.' };
-  const member = { join: 'C1', rationale: 'The question explains the selection.' };
-  const response = (rows: Record<string, unknown> = { C1: head, C2: member }, order = ['C1']) => ({
-    assessments: { ...rows, C3: { ...head, introduction: 'none', objectives: [], rationale: 'No fresh topic needed.' } }, order,
-  });
+  const response = (overrides: object = {}) => ({ additions: [{ ...head, members: ['C1', 'C2'], ...overrides }] });
   let raw: unknown = response();
   const http = t.mock.method(globalThis, 'fetch', async (_url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const request = JSON.parse(String(init?.body));
@@ -264,8 +258,8 @@ test('one strong tutor request across sources, with membership and objective che
     assert.equal(request.text.format.strict, true);
     assert.doesNotMatch(JSON.stringify(request.text.format.schema), /"revision"/);
     assert.doesNotMatch(request.instructions, /standalone sentence revision/i);
-    assert.deepEqual(request.text.format.schema.required, ['assessments', 'order']);
-    assert.deepEqual(request.text.format.schema.properties.assessments.required, ['C1', 'C2', 'C3']);
+    assert.deepEqual(request.text.format.schema.required, ['additions']);
+    assert.equal(request.text.format.schema.properties.additions.maxItems, 20);
     const input: CurationView = JSON.parse(request.input);
     assert.deepEqual(input.candidates.map(c => c.sources), [['reading-save', 'lookup'], ['ask'], ['material']]);
     assert.equal(input.candidates[0].lookups?.[0].count, 1);
@@ -280,21 +274,13 @@ test('one strong tutor request across sources, with membership and objective che
   const { input, usage } = JSON.parse(previous);
   assert.equal(usage.input, 100);
   assert.ok(decisions(input, raw)[0].adjustment);
-  assert.throws(() => decisions(input, response({ C1: { ...head, introduction: 'revision' }, C2: member })), /assessment/);
-  const unsupported = { ...head, introduction: 'lesson', rationale: 'No learner line for this comparison yet.' };
-  const [deferred] = decisions(input, response({ C1: unsupported, C2: member }, []));
-  assert.equal(deferred.decision, 'deferred');
-  assert.equal(deferred.value, 'high');
-  assert.equal(deferred.rationale, unsupported.rationale);
-  assert.deepEqual(deferred.objectives, unsupported.objectives);
-  assert.throws(() => decisions(input, response(undefined, ['C1', 'C1'])), /Duplicate/);
-  assert.throws(() => decisions(input, response(undefined, ['C2'])), /group head/);
-  assert.throws(() => decisions(input, response({ C1: { ...head, taughtAt: 2 }, C2: member })), /Teaching event/);
-  assert.throws(() => decisions(input, response({ C1: head, C2: { ...member, join: 'C2' } })), /group/);
-  assert.throws(() => decisions(input, response({ C1: { ...head, objectives: [] }, C2: member })), /Inconsistent/);
-  assert.throws(() => decisions(input, response({ C1: head, C2: { ...member, rationale: ' ' } })), /assessment/);
-  raw = response({ C1: head, C4: member });
-  await assert.rejects(curationReport(path, args), /every candidate ID/);
+  assert.throws(() => decisions(input, response({ introduction: 'revision' })), /valid additions/);
+  assert.throws(() => decisions(input, response({ members: ['C1', 'C1'] })), /repeated/);
+  assert.throws(() => decisions(input, response({ taughtAt: 2 })), /Teaching event/);
+  assert.throws(() => decisions(input, response({ objectives: [] })), /valid additions/);
+  assert.throws(() => decisions(input, response({ rationale: ' ' })), /valid additions/);
+  raw = response({ members: ['C1', 'C4'] });
+  await assert.rejects(curationReport(path, args), /Unknown/);
   assert.equal(readFileSync(out, 'utf8'), previous);
 });
 
@@ -403,7 +389,7 @@ test('an empty pool publishes a private empty record without contacting the tuto
   seed(path, () => {});
   const http = t.mock.method(globalThis, 'fetch', () => assert.fail('Unexpected request'));
   const output = await curationReport(path, ['--dry-run', '--api']);
-  assert.match(output, /0 candidates in 0 groups/);
+  assert.match(output, /0 candidates/);
   assert.match(output, /No lookup ledger/);
   assert.equal(http.mock.callCount(), 0);
   assert.deepEqual(JSON.parse(readFileSync(path + '.curation.json', 'utf8')).groups, []);
@@ -422,17 +408,17 @@ test('a practice lookup can cite the source card’s feedback without inheriting
   assert.deepEqual(input.candidates[0].events, []);
   assert.deepEqual(input.candidates[0].lookupCardEvents, [1]);
   assert.deepEqual(input.evidence[0].targets, ['方法']);
-  const raw = { assessments: { C1: { taughtAt: 33, value: 'medium',
+  const raw = { additions: [{ members: ['C1'], taughtAt: 33,
     focus: 'Recall 办法 in context', objectives: ['recognition'], introduction: 'reminder',
-    rationale: 'The earlier feedback discussed the sense.' } }, order: [] };
+    rationale: 'The earlier feedback discussed the sense.' }] };
   assert.throws(() => decisions(curationView(input), raw), /Teaching event/);
   input.candidates[0].teaching = [{ id: 33, objective: 'Understand 办法', excerpt: '办法 is a way to solve a problem.' }];
   const [group] = decisions(curationView(input), raw);
   assert.equal(group.taughtAt, 33);
   assert.equal(group.introduction, 'reminder');
   assert.ok(!('reminder' in group));
-  assert.throws(() => decisions(curationView(input), { ...raw, assessments: { C1: { ...raw.assessments.C1, reminder: 'old text' } } }),
-    /valid assessment/);
+  assert.throws(() => decisions(curationView(input), { additions: [{ ...raw.additions[0], reminder: 'old text' }] }),
+    /valid additions/);
   input.candidates[0].teaching = [{ id: 33, objective: 'Expected answer only', excerpt: '办法' }];
   const [bare] = decisions(curationView(input), raw);
   assert.equal(bare.introduction, 'lesson', 'the answer alone did not teach this distinction');
@@ -472,28 +458,21 @@ test('lookup senses and private observations have stable identity independent of
   } finally { db.close(); }
 });
 
-test('a full ordered pool competes with one grouped decision per receptive question and one reason per member', t => {
+test('a large pool permits only the vacancies and excludes existing coverage even with a different focus', t => {
   const { path } = sandbox(t);
   seed(path, (db, at) => {
-    const forms = ['莫听', '何妨', '徐行', '喝西北风', '喝喝', ...Array.from({ length: 36 }, (_, i) => '词' + i)];
-    for (const form of forms) upsertTarget(db, { form, origin: 'noticed', at });
+    for (let i = 0; i < 40; i++) upsertTarget(db, { form: '词' + i, origin: 'noticed', at });
   });
   const { input } = curationPool(path, new Date());
-  const assessments = Object.fromEntries(input.candidates.map(({ id }, i) => [id,
-    i === 1 || i === 2 ? { join: 'C1', rationale: 'Another part of the same poem.' } :
-    i === 4 ? { join: 'C4', rationale: 'The joking answer depends on both forms.' } :
-    i < 3 ? { focus: 'Recognize an invitation to slow down.', objectives: ['recognition'], introduction: 'direct',
-      taughtAt: null, value: 'medium', rationale: 'Wait for another reading.' } :
-    i === 3 ? { focus: 'Understand the joke.', objectives: [], introduction: 'none',
-      taughtAt: null, value: 'low', rationale: 'Understanding this joke was enough.' } :
-    { focus: 'Reach for a useful expression.', objectives: ['production'], introduction: 'direct',
-      taughtAt: null, value: 'high', rationale: 'Useful across conversations.' }]));
-  const order = input.candidates.slice(5).map(c => c.id).reverse();
-  const groups = decisions(curationView(input), { assessments, order });
-  assert.deepEqual(groups.filter(g => g.decision === 'selected').map(g => g.id), order);
-  assert.equal(groups[35].rank, 36);
-  assert.deepEqual(groups.slice(36).map(g => [g.decision, g.members.length]), [['deferred', 3], ['declined', 2]]);
-  assert.throws(() => decisions(curationView(input), { assessments, order: [...order, 'C1'] }), /valid assessment/);
+  const view = curationView(input, { vacancies: 2, prepared: [{ candidates: ['C1'], forms: ['词0'],
+    focus: 'An earlier description', objectives: ['production'], exercise: 'recall' }] });
+  const pick = (...members: string[]) => ({ members, focus: 'Express the thought in a new conversation',
+    introduction: 'direct', objectives: ['production'], taughtAt: null, rationale: 'Useful in everyday conversation.' });
+  const result = decisions(view, { additions: [pick('C2', 'C3'), pick('C40')] });
+  assert.deepEqual(result.map(g => g.members.map(m => m.id)), [['C2', 'C3'], ['C40']]);
+  assert.deepEqual(decisions(view, { additions: [pick('C3', 'C1')] }), []);
+  assert.throws(() => decisions(view, { additions: [pick('C2'), pick('C3'), pick('C4')] }), /vacancy limit/);
+  assert.throws(() => decisions(view, { additions: [pick('C2'), pick('C3', 'C2')] }), /repeated/);
 });
 
 test('the exact saved occurrence, open reading sources and teaching receipts survive a closed-copy preview', t => {
@@ -563,18 +542,17 @@ test('preview and worker send and record identical evidence while history retain
   setDecisionKey(t, 'OPENAI_API_KEY', 'stub-key');
   t.mock.method(globalThis, 'fetch', async (_url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     requests.push(JSON.parse(String(init?.body)).input);
-    return streamed({ assessments: Object.fromEntries(snapshot.candidates.map(({ id }) => [id, {
-      focus: 'Context', rationale: 'No more practice', taughtAt: null, value: 'low', objectives: [], introduction: 'none',
-    }])), order: [] });
+    return streamed({ additions: [] });
   });
   await curationReport(path, ['--dry-run', '--api']);
   const preview = JSON.parse(traceReport(path, ['--report', path + '.curation.json', '--json']));
   using db = new DatabaseSync(path);
   const worker = curationWorker({
     path, db, zone: () => snapshot.zone, review: async () => {}, background: (_, __, work) => work(),
-    feasibility: () => () => undefined, checks: () => () => undefined, prepare: async () => { throw new Error('Nothing selected'); },
+    sitting: () => false, retirement: () => () => undefined, feasibility: () => () => undefined,
+    checks: () => ({ invalid: () => undefined, hold: () => undefined }), prepare: async () => { throw new Error('Nothing selected'); },
   });
-  try { await worker.wake('session end'); } finally { worker.close(); }
+  try { await worker.wake('manual'); } finally { worker.close(); }
   const pass = JSON.parse(traceReport(path, ['--form', '又', '--json'])).passes.at(-1);
   assert.equal(pass.failure, null);
   assert.equal(requests.length, 2);

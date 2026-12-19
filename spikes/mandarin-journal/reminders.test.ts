@@ -45,6 +45,7 @@ async function settle(j: Journal) {
 }
 
 async function saveQuietWord(j: Journal) {
+  await settle(j); // Avoid preparing other material before intake finishes.
   await j.act({ id: randomUUID(), type: 'capture', text: quietForm, context: encounter });
   await settle(j);
   const piece = j.get().saved.find(item => item.title === quietForm);
@@ -69,6 +70,7 @@ async function freshDailyMix(j: Journal) {
 
 test('a generated reply allows no reminder until its first confirmed display', async t => {
   const { j, record } = setup(t);
+  await settle(j);
   await j.act({ id: randomUUID(), type: 'capture', text: quietForm, context: encounter });
   await settle(j);
   const reply = j.get().tutor.at(-1)!;
@@ -192,6 +194,7 @@ test('a flagged reminder response has no effect on when its piece can return', a
 });
 
 test('skipping a tracked word today excludes an already written reminder with a different headline', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T18:00:00Z') });
   const { j, record } = setup(t);
   await saveQuietWord(j);
   await j.curate();
@@ -202,6 +205,10 @@ test('skipping a tracked word today excludes an already written reminder with a 
   appendEvent(record, { id: randomUUID(), at: new Date().toISOString(), kind: 'skip',
     surface: 'practice', text: '', targets: [quietForm] });
   assert.equal((await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card, null);
+  await settle(j);
+  assert.equal(record.prepare("SELECT card->>'id' id FROM curation_preparations WHERE status='ready'").get()?.id, card.id);
+  t.mock.timers.tick(86_400_000);
+  assert.equal((await dailyMix(j))?.id, card.id);
 });
 
 test('a reminder cannot block a lesson earned by a later encounter', async t => {

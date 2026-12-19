@@ -61,14 +61,21 @@ export function lookupRequest(encounter: LookupEncounter, events: RecordedEvent[
 
 /** Use a completed judgment only for the evidence it assessed. In particular, a
  * new contextual answer may change the meaning even when both sense IDs are null. */
-export function lookupOutcomes(encounters: LookupEncounter[], reviews: LookupReview[]): LookupOutcome[] {
+export function lookupOutcomes(encounters: LookupEncounter[], reviews: LookupReview[], supports?: (sample: LookupEncounter) => boolean): LookupOutcome[] {
   const completed = new Map<string, LookupReview>();
   for (const review of reviews) {
     if (!review.body.failed) completed.set(lookupKey(review.encounter), review);
   }
   return encounters.flatMap(encounter => {
     const review = completed.get(lookupKey(encounter));
-    if (!review || encounter.count < MIN_LOOKUPS || !sameAdmissionEvidence(encounter, review.encounter)) return [];
+    if (!review || encounter.count < MIN_LOOKUPS) return [];
+    // More taps on the same sense can merit another review. Until then
+    // keep the previous grant and its actual teaching sample.
+    const prior = review.encounter;
+    if (review.body.decisions[0].admit && encounter.count > prior.count && encounter.firstAt === prior.firstAt &&
+        encounter.gloss === prior.gloss && encounter.pinyin === prior.pinyin && supports?.(prior))
+      return [{ encounter: prior, decision: review.body.decisions[0] }];
+    if (!sameAdmissionEvidence(encounter, prior)) return [];
     return [{ encounter, decision: review.body.decisions[0] }];
   });
 }

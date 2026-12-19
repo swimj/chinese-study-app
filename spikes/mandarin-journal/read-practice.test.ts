@@ -19,7 +19,7 @@ const known = 'Knew it';
 const notKnown = "Didn't know";
 
 function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | undefined,
-  catalogReading?: (form: string) => string | undefined) {
+  catalogReading?: (form: string) => string | undefined, recognitionOnly = false) {
   const dir = mkdtempSync(join(tmpdir(), 'journal-read-practice-'));
   const path = join(dir, 'fixture.sqlite');
   const calls: TurnContext['trigger'][] = [];
@@ -28,7 +28,7 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
     // Script read checks ahead of competing reminders so the tests exercise
     // their cap and the exact-form reservations in both directions.
     compare: input => demoCuration({ ...input, candidates: [
-      ...input.candidates.filter(c => c.readCheck), ...input.candidates.filter(c => !c.readCheck),
+      ...input.candidates.filter(c => c.readCheck), ...input.candidates.filter(c => !recognitionOnly && !c.readCheck),
     ] }),
     friend: async ctx => demoFriend(ctx),
     tutor: async ctx => {
@@ -94,7 +94,9 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
 test('a Read check needs distinct sources and records recognition only after reveal', async t => {
   // The learner starts on October 31, before the clocks change in New York.
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-01T03:30:00Z') });
-  const { j, db, calls, tap, start, freshDailyMix, reveal, next } = setup(t);
+  // Keep the scripted comparison on recognition. A reminder prepared
+  // during cooldown would still cover this sense after the wait.
+  const { j, db, calls, tap, start, freshDailyMix, reveal, next } = setup(t, undefined, undefined, true);
   await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
   const form = '氍毹';
   const meaning = 'A carpet used on a stage.';

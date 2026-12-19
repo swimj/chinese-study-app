@@ -102,6 +102,14 @@ and prepares a card in the background. A deliberate request always earns
 a preparation attempt. If preparation fails, Journal activity names the
 request. A question about meaning or practice status alone creates no request.
 
+Daily mix keeps about two days of prepared openings. A day’s worth is the
+mean number of distinct tutor-picked openings on the last five practice
+days with such openings, counting ten for each missing day. Requests,
+follow-ups, retries and Past mistakes contribute nothing to this measure.
+Below one day’s worth, the next check outside a sitting prompts a refill.
+[A valid card](design/practice-curation.md#background-comparison-local-serving)
+keeps its place even when temporarily unavailable.
+
 Daily mix preserves the current card and work already opened. After owed
 recalls, eligible requested cards come first. Showing a requested card
 fulfills that request. For each remaining slot it takes the first eligible prepared card

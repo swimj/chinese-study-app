@@ -8,6 +8,7 @@ import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { openJournal, practicePriorities } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
+import { dailyOpenings } from './curation-supply.ts';
 import { traceReport } from './curation-history.ts';
 import { appendEvent, events, upsertTarget } from './record.ts';
 import { comparePair, lookupPair } from './test/contrast.ts';
@@ -38,8 +39,9 @@ async function fixture(t: TestContext, options: {
     async compare(input) {
       const groups = comparePair(input, options.pair);
       if (options.compete) for (const c of input.candidates) {
-        const group = groups.find(g => g.id === c.id);
-        if (!group) continue;
+        if (!['终于', '分心'].includes(c.label)) continue;
+        const group = { ...groups[0], pair: undefined, id: c.id, members: [{ id: c.id, rationale: 'Another possibility.' }] };
+        groups.push(group);
         if (c.label === '终于') Object.assign(group, { introduction: 'contrastLesson', pair: ['终于', '总算'],
           objectives: ['contrast'], decision: 'selected', rank: 2 });
         if (c.label === '分心') Object.assign(group, { introduction: 'lesson',
@@ -94,6 +96,7 @@ test('two lookups teach before a spaced choice, repair an ambiguous draft and ne
   assert.deepEqual(quiz.choices, ['只', '只是']);
   assert.match(quiz.prompt, /房租/);
   assert.equal(quiz.canDismissContrast, true);
+  assert.equal(dailyOpenings(db, 'UTC'), 8.2, 'the lesson and quiz consume one opening');
   const answered = await resumed.act({ id: randomUUID(), type: 'answer', cardId: quiz.id, answer: '只是' });
   assert.equal(answered.practice.result?.correct, true);
   assert.ok(!answered.practice.card?.canDismissContrast);
@@ -200,7 +203,7 @@ const hosted = { mode: 'unstudied', inStash: true, dismissed: false, addedAt: nu
   dueAt: null, intervalHours: null, attempts: 0, incorrect: 0, lastIncorrectAt: null, recentMistakes: [] };
 
 test('the second contrast loses its rank and an unrelated vocabulary lesson waits until the quiz closes', async t => {
-  const { j, db } = await fixture(t, { compete: true, seed(db) {
+  const { j, db, path } = await fixture(t, { compete: true, seed(db) {
     const at = new Date().toISOString();
     appendEvent(db, { id: 'save', kind: 'capture', surface: 'read', text: '终于', at });
     upsertTarget(db, { form: '分心', origin: 'imported', gloss: 'get distracted', at, hosted });
@@ -212,7 +215,16 @@ test('the second contrast loses its rank and an unrelated vocabulary lesson wait
   assert.equal((await start(j)).practice.card!.kind, 'lesson');
   const quiz = (await next(j)).practice.card!;
   assert.equal(quiz.kind, 'choice');
-  assert.equal((await feedback(j, 'known')).practice.card?.prompt, '分心');
+  const waiting = db.prepare("SELECT card->>'id' AS id FROM curation_preparations WHERE status='ready'").get()!;
+  await j.curate();
+  const pass = JSON.parse(traceReport(path, ['--pass', 'latest', '--json'])).passes[0];
+  assert.equal(pass.summary.supply, 1);
+  assert.equal(pass.summary.held, 1);
+  assert.equal(pass.stock.held[0].reason, 'One lesson already outstanding');
+  assert.equal(pass.summary.written, 0);
+  const lesson = (await feedback(j, 'known')).practice.card!;
+  assert.equal(lesson.id, waiting.id);
+  assert.equal(lesson.prompt, '分心');
 });
 
 test('the tutor cannot supply an excluded companion from outside the group', async t => {

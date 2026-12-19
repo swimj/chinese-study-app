@@ -34,6 +34,7 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
   } });
   const db = new DatabaseSync(path, { readOnly: true });
   try {
+    await settle(journal); // Finish startup before building the comparison pool.
     const line = '下乡这个事情并不能看待得那么绝对。';
     const construction = '把…看得太绝对';
     // Other lines provide journal material during the gap and test which line the lesson quotes.
@@ -117,6 +118,7 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
 test('an ordinary reach in learner writing still takes its usual practice route', async () => {
   const journal = openJournal(':memory:', demo);
   try {
+    await settle(journal);
     await journal.act({ id: randomUUID(), type: 'chat', message: '我在图书馆老是 get distracted。', source: '' });
     await journal.act({ id: randomUUID(), type: 'reflect', source: '' });
     await settle(journal);

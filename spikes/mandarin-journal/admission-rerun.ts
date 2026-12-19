@@ -14,7 +14,7 @@ import { engine, judgeAdmission, readAdmissionHistory } from './journal.ts';
 import {
   admittedWithLookups, lookupCandidates, lookupOutcomes, lookupRequest, lookupReviews, storeLookupReview, type LookupReview,
 } from './lookup-admission.ts';
-import { describeLookupSources, lookupEncounters } from './lookup-encounters.ts';
+import { describeLookupSources, readingEvidence } from './lookup-encounters.ts';
 import { demoTutor, practiceHistoryByForm } from './practice.ts';
 import {
   addJudgment, appendEvent, events, hasRecord, judgments, meta, targets,
@@ -40,13 +40,14 @@ function readBasis(db: DatabaseSync, path: string) {
   const row = db.prepare('SELECT revision FROM journal WHERE id=1').get();
   if (!row) throw new Error('This database has no journal.');
   const targetList = targets(db);
+  const read = readingEvidence(path);
   const basis = {
     revision: row.revision, eventList: events(db), judgmentList: judgments(db), targetList,
     admitFrom: meta(db, 'admit_from'), legacyTargets: legacySaves(db, targetList),
-    lookups: lookupEncounters(path), reviews: lookupReviews(db),
+    lookups: read(), reviews: lookupReviews(db),
   };
   const fingerprint = createHash('sha256').update(JSON.stringify(basis)).digest('hex');
-  return { ...basis, fingerprint };
+  return { ...basis, fingerprint, supports: read.supports };
 }
 
 function readSnapshot(path: string) {
@@ -224,7 +225,7 @@ export async function rejudgeAdmissions(path: string, {
   const { eventList, judgmentList, legacyTargets, fingerprint, lookups, reviews } = snapshot;
   const source = admissionSource(backend.mode);
   const withdrawn = activeWithdrawals(eventList);
-  const before = admittedWithLookups(admitted(judgmentList, legacyTargets), lookupOutcomes(lookups, reviews), withdrawn);
+  const before = admittedWithLookups(admitted(judgmentList, legacyTargets), lookupOutcomes(lookups, reviews, snapshot.supports), withdrawn);
   const plan: Planned[] = [];
   for (const candidate of candidates(snapshot)) {
     // A multi-form encounter has one replacement judgment. Preserve its full
@@ -243,7 +244,7 @@ export async function rejudgeAdmissions(path: string, {
     lookupPlan.push({ encounter, source, body, at: new Date().toISOString() });
   }
   const afterEvents = admitted([...judgmentList, ...plan.map(({ judgment }) => judgment)], legacyTargets);
-  const after = admittedWithLookups(afterEvents, lookupOutcomes(lookups, [...reviews, ...lookupPlan]), withdrawn);
+  const after = admittedWithLookups(afterEvents, lookupOutcomes(lookups, [...reviews, ...lookupPlan], snapshot.supports), withdrawn);
   const rejected = new Map<string, Set<string>>();
   const failures = [];
   const results = [

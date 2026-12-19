@@ -215,3 +215,23 @@ test('a fresh positive lookup review cannot readmit a learner-removed spelling',
   assert.notEqual(shown?.readCheck?.form, form);
   assert.deepEqual(events(db).map(e => e.kind), ['admissionWithdrawn']);
 });
+
+test('an additional lookup preserves a prepared lesson, but flagging its source retires it', async t => {
+  const { j, db, ledger, tap, settle, calls } = setup(t);
+  tap('散场', 'article', '散场以后，我们一起回家。');
+  const source = tap('散场', 'essay', '散场以后，我们一起回家。');
+  await settle();
+  const plan = db.prepare("SELECT decision,card FROM curation_preparations WHERE status='ready' AND card->>'kind'='lesson'");
+  const first = plan.get()!;
+  assert.ok(first);
+  tap('散场', 'book', '刚散场，大家都还没走。');
+  j.lookupFlagged(); // Recheck the ledger before the new encounter gets a review.
+  assert.deepEqual(plan.get(), first);
+  await j.curate();
+  assert.deepEqual(plan.get(), first);
+  assert.equal(calls.filter(c => c.teach).length, 1);
+  ledger.flag(source);
+  j.lookupFlagged();
+  assert.equal(plan.get(), undefined);
+  assert.equal(db.prepare('SELECT status FROM curation_preparations WHERE decision=?').get(first.decision)?.status, 'invalidated');
+});

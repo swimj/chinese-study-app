@@ -110,6 +110,7 @@ function collect(groups: Map<string, Group>, key: string, hit: Occurrence, retai
  * to the span or sense. Failed and flagged rechecks leave an earlier valid
  * answer in place. The time of the encounter is the time of the original tap. */
 function collectLookups(path: string, includeRead: boolean) {
+  const samples = new Set<string>();
   const gestures: ReaderDecisionRow[] = [];
   const rechecks = new Map<string, ReaderDecisionRow[]>();
   for (const row of readerLedger(path).rows()) {
@@ -145,6 +146,7 @@ function collectLookups(path: string, includeRead: boolean) {
     const hit: Occurrence = { form: answer.span, acceptedSenseId, at: gesture.startedAt,
       ...('source' in gesture ? { source: gesture.source } : { documentId: gesture.documentId }),
       ...encounteredSentence(row, answer.span), pinyin: answer.pinyin, gloss: answer.gloss };
+    if (includeRead) samples.add(sampleKey(hit));
     collect(groups, key, hit);
     if (includeRead) {
       // Contextual answers without a catalog ID can describe unrelated senses.
@@ -152,7 +154,7 @@ function collectLookups(path: string, includeRead: boolean) {
       collect(readGroups, readKey, hit, true);
     }
   }
-  return { encounters: Array.from(groups.values(), group => group.evidence),
+  return { samples, encounters: Array.from(groups.values(), group => group.evidence),
     read: Array.from(readGroups.values(), group => group.evidence) };
 }
 
@@ -160,14 +162,24 @@ export function lookupEncounters(path: string): LookupEncounter[] {
   return collectLookups(path, false).encounters;
 }
 
+// The newest lookup may replace the representative sentence without
+// invalidating the older example used to prepare a card.
+function sampleKey(hit: Occurrence | LookupEncounter) {
+  return JSON.stringify([hit.form, hit.acceptedSenseId, hit.gloss, hit.pinyin, hit.sentence,
+    'source' in hit ? hit.source : hit.documentId]);
+}
+
 /** Published decisions and feedback are immutable directory entries. Share the
  * aggregate across card selections until a lookup or flag changes the directory. */
 export function readingEvidence(path: string) {
   const directory = readerLedger(path).directory;
   let cached: { modified?: bigint } & ReturnType<typeof collectLookups> | undefined;
-  return (use: 'encounters' | 'read' = 'encounters') => {
+  function evidence() {
     const modified = statSync(directory, { throwIfNoEntry: false, bigint: true })?.mtimeNs;
     if (!cached || cached.modified !== modified) cached = { modified, ...collectLookups(path, true) };
-    return cached[use];
-  };
+    return cached;
+  }
+  const read = (use: 'encounters' | 'read' = 'encounters') => evidence()[use];
+  read.supports = (sample: LookupEncounter) => evidence().samples.has(sampleKey(sample));
+  return read;
 }
