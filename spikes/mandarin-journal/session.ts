@@ -16,9 +16,9 @@ export type CardKind = 'choice' | 'open' | 'recall';
 /**
  * The exercise forms a card may take, by why it was asked for. An expression being
  * settled, reviewed or repaired is tested by typed recall. A choice only shows
- * recognition, so it is offered only for a contrast the learner has demonstrably
- * confused (contrast), and never for a word settling after teaching, where only typed
- * recall counts. Open production is conversation drawn from material, not the test
+ * recognition. Independent discretionary choices need evidence of confusion.
+ * A contrast lesson supplies its own choice outside this generator. Settling
+ * a word after teaching always requires typed recall. Open production is conversation drawn from material, not the test
  * of one expression.
  */
 export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
@@ -79,6 +79,7 @@ type CardLike = {
   /** A noticed lesson keeps its prepared cue in the event record. */
   correctionRecall?: { id: string };
   correction?: unknown;
+  contrastPair?: string[];
   skippedLessonForms?: string[];
 };
 type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
@@ -178,15 +179,16 @@ export function wrappingUp<C extends CardLike>(p: PracticeLike<C>): boolean {
   return !!s && !s.ended && !!s.wrapRequested;
 }
 
-/** A noticed lesson's prepared recall is placed from its recorded lesson event. */
-const dueCorrection = (card?: CardLike) => card?.kind === 'recall' && !!card.correction && !!card.followUpTo;
+/** A correction or contrast lesson keeps its prepared follow-up on the lesson event. */
+const dueLessonRecall = (card?: CardLike) => !!card?.followUpTo &&
+  (card.kind === 'recall' && !!card.correction || card.kind === 'choice' && !!card.contrastPair);
 
 /** While wrapping up, other prepared cards stay parked. */
 export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefined {
   if (p.session?.ended) return undefined;
   const card = p.cards[p.index];
   if (card?.id && p.session?.releasedCardId === card.id) return card;
-  return wrappingUp(p) && !dueCorrection(card) && !closesAny(openWork(p), card) ? undefined : card;
+  return wrappingUp(p) && !dueLessonRecall(card) && !closesAny(openWork(p), card) ? undefined : card;
 }
 
 /** Whether the background worker should prepare another card now. */
@@ -227,7 +229,7 @@ export function settleWrap<C extends CardLike>(p: PracticeLike<C>): void {
   const open = openWork(p);
   // Oldest obligation first, so another miss goes behind the other expressions.
   const at = open.map(work => p.cards.findIndex((c, i) => i >= p.index && closesWork(work, c)))
-    .find(i => i >= p.index) ?? p.cards.findIndex((c, i) => i >= p.index && dueCorrection(c));
+    .find(i => i >= p.index) ?? p.cards.findIndex((c, i) => i >= p.index && dueLessonRecall(c));
   if (at > p.index) p.cards.splice(p.index, 0, ...p.cards.splice(at, 1));
   // An unprepared lesson recall can still arrive, or be retried after a failure.
   if (at < 0 && (!open.length || session.stopped === 'exhausted')) session.ended = true;
@@ -235,7 +237,7 @@ export function settleWrap<C extends CardLike>(p: PracticeLike<C>): void {
 
 /** Whether finishing the card in front of the learner ends the session. */
 export function finishesSession<C extends CardLike>(p: PracticeLike<C>): boolean {
-  return wrappingUp(p) && !!p.cards[p.index] && !p.cards.slice(p.index + 1).some(dueCorrection) && !openWork({ ...p, index: p.index + 1 }).length;
+  return wrappingUp(p) && !!p.cards[p.index] && !p.cards.slice(p.index + 1).some(dueLessonRecall) && !openWork({ ...p, index: p.index + 1 }).length;
 }
 
 /** Errors kept per session: enough to see why it stopped. */

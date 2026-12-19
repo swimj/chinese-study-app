@@ -134,6 +134,16 @@ exercise. Teach an unseen refinement before testing it.
   completed lesson records the teaching, example sentences, source sense
   when available, graduation assignment and paired first recall. Finish the
   first recall before opening another lesson.
+- **Contrast lesson.** When the learner has met at least one expression,
+  the tutor can offer two examples that show where the expressions differ
+  and where they overlap. No error or vocabulary target is required.
+  After two other cards, a fresh situation asks which expression fits.
+  Wrap up or a shortage of cards can bring that choice forward.
+  **I already know this** on either step before answering closes the pair
+  without a grade. The tutor remembers this in either order across days.
+  The learner can still request that comparison or practise either word.
+  **Skip for today** sets both words aside until local midnight. **Not
+  worth studying** lets the learner choose which word to withdraw.
 - **Sentence-first refresh.** Show the expression in a new sentence in the
   encountered sense. **I know it** advances, **Let me check** reveals the
   meaning and **Refresh my memory** adds a note and source callback. The
@@ -180,6 +190,11 @@ A choice is graded against the expected option. Correct choices count for
 recognition and can close session work. Each pair of target and competing form
 has its own [contrast history](contrast.ts). Correct choices on two distinct
 local days retire the pair. A later substitution reopens it and resets its count.
+
+The [contrast lesson](design/practice-curation.md#contrast-lessons) checks
+recognition of one difference. Its lesson and quiz create no vocabulary
+targets, graduation schedules or word retries. The quiz records the
+chosen answer and grade. A miss can return in Past mistakes.
 
 **Show me** on recall or choice records an incorrect attempt with outcome
 `revealed`. It differs from a submitted wrong answer but has the same

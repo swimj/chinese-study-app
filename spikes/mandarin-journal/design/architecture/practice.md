@@ -53,6 +53,12 @@ flowchart TD
 
 [Contrast replay](../../contrast.ts) tracks each directional pair separately. Repeated misses or a slip followed by a bounded exercise can enable choice. Correct choices on two distinct local days retire a pair. Substituting that competitor again reopens it. Settling still requires typed recall.
 
+[Contrast lessons](../practice-curation.md#contrast-lessons) have their own
+pair on the lesson and answer events. Both leave the vocabulary target list
+empty. The lesson's teaching receipt names both forms. A `knownContrast`
+event suppresses that pair in either order even if a directional comparison
+is open. Explicit learner requests can still use it.
+
 The [collector](../../curation-pool.ts) combines these states with [confirmed teaching](../../teaching-events.ts) and other evidence. The [comparison](../../curation-report.ts) proposes an order. The numeric `journal:priority` ranking is diagnostic only.
 
 Before [`appendPass`](../../curation-history.ts) records decisions, the [worker](../../curation-worker.ts) checks discretionary selections with the same [`supportedIntroduction`](../../journal.ts) rules used in preparation. For example, a lookup and a learner’s line can motivate a direct contrast without supplying a practice target. The worker records that group as deferred, keeps the tutor’s rationale, and supplies the journal’s reason as `prior.infeasibilityReason` on each returning member. The remaining selections keep their relative order. If evidence changed during comparison, the worker invalidates the stale plan as before.
@@ -67,16 +73,16 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 ## Read checks, reminders and open work
 
-**Read checks** require two [distinct lookup sources](../../lookup-encounters.ts) for a sense or a non-correction lesson within the last 14 local calendar days. Each reading, practice card or individual Tutor or Talk message counts once. Without a sense ID, lookup samples must agree on reading and meaning. [Selection](../../read-checks.ts) keeps the latest eligible sense per form and uses a matching example when available. **Knew it** suppresses checks and reminders for that form for seven local days. **Didn't know** adds no cooldown. Daily mix allows up to three checks in the current deck per waking day.
+**Read checks** require two [distinct lookup sources](../../lookup-encounters.ts) for a sense or a vocabulary lesson within the last 14 local calendar days. Each reading, practice card or individual Tutor or Talk message counts once. Without a sense ID, lookup samples must agree on reading and meaning. [Selection](../../read-checks.ts) keeps the latest eligible sense per form and uses a matching example when available. **Knew it** suppresses checks and reminders for that form for seven local days. **Didn't know** adds no cooldown. Daily mix allows up to three checks in the current deck per waking day.
 
 **Reminders** require a teaching citation for the focus. [The journal](../../journal.ts) writes a `reminder` event. [Return intervals](../../reminders.ts) use the latest unflagged response per piece, lookup group or taught focus. **Good reminder** sets three days and **I've got this** sets 21. Flags also discount read-check responses.
 
 ### Following through on open work
 
-[`openWork`](../../session.ts) scans the completed deck prefix. Reserved follow-ups and retries match by card ID. An unreserved first recall matches by lesson form unless skipped. [Correction lessons](../../noticed-lessons.ts) reconstruct waiting recalls from events across sessions. Two intervening cards normally separate each pair. Wrap up parks unrelated cards and, like exhaustion, can shorten the gap. The stored deck preserves wrap-up on restart.
+[`openWork`](../../session.ts) scans the completed deck prefix. Reserved follow-ups and retries match by card ID. An unreserved first recall matches by lesson form unless skipped. [Correction and contrast lessons](../../noticed-lessons.ts) reconstruct waiting recalls and quizzes from events across sessions. Two intervening cards normally separate each pair. Wrap up parks unrelated cards and, like exhaustion, can shorten the gap. The stored deck preserves wrap-up on restart.
 
-[Daily mix](../../journal.ts) keeps the current card. When a slot opens, `deal` places ready reservations and correction recalls, then checks `nextQueued` and `owedRecall`. A due first recall takes precedence over requested practice. Existing pending exercises keep their original IDs and remain playable. The lesson event can restore its cue. Older lessons without one can require background generation.
+[Daily mix](../../journal.ts) keeps the current card. When a slot opens, `deal` places ready reservations and prepared lesson follow-ups, then checks `nextQueued` and `owedRecall`. A due first recall takes precedence over requested practice. Existing pending exercises keep their original IDs and remain playable. The lesson event can restore its cue. Older lessons without one can require background generation.
 
-[`takeReady`](../../curation-worker.ts) checks eligible requested openings before discretionary ones, in rank order within each set. Assignment closes the request in the same transaction as the deck change. `planGap` rechecks exclusions, senses, cooldowns, duplicates and deck limits. Only one lesson can await its first recall. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
+[`takeReady`](../../curation-worker.ts) checks eligible requested openings before discretionary ones, in rank order within each set. Assignment closes the request in the same transaction as the deck change. `planGap` rechecks exclusions, senses, cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
 
 [`curation_servings`](../practice-curation.md#following-a-decision-back-from-practice) records the assignment reason, decision when applicable and bypassed plans. **Past mistakes** groups each exercise with its retries in `practice_attempts`. It offers eligible exercises whose latest attempt was an unflagged miss or reveal. [Trace a session](../../RUNBOOK.md#trace-practice-curation)

@@ -35,6 +35,7 @@ const action = {
   kind: 'action dispatch', title: 'item or card title', detail: 'saved detail, unused for practice',
   exercise: { ...recall, kind: 'card renderer', format: 'writing renderer', choices: 'choice buttons', answer: 'grader and review' },
 };
+const contrastExample = { use: 'when it fits', sentence: 'lesson example', translation: 'example meaning' };
 const preparationRetry = { step: 'unused', reason: 'repair instruction', rejectedDraft: 'raw draft to repair' };
 const writer = { focus: 'teaching objective', earlierTeaching: 'build on prior explanation', preparationRetry };
 const previousPrompts = 'avoid repeated tasks';
@@ -193,6 +194,13 @@ export const modelCalls = {
     input: { trigger: 'unused', target: { ...target, encounter: 'original use' }, ...writer },
     output: { beats: { id: 'beat validation', parts: { kind: 'lesson layout', text: 'lesson copy', pinyin: 'reading aid' } } },
   },
+  contrastLesson: {
+    purpose: 'Teach a distinction anchored in an encounter and check it later in a new situation.',
+    input: { forms: 'ordered pair', onlyFirstMet: 'anchor the comparison in the first expression', focus: 'specific distinction', encounter: 'original context', previousPrompts, preparationRetry },
+    output: { contrastLesson: { first: contrastExample, second: contrastExample, overlap: 'shared uses',
+      quiz: { prompt: 'choice card', firstFits: 'answer and ambiguity check', secondFits: 'answer and ambiguity check',
+        explanation: 'answer review' } } },
+  },
   correctionLesson: {
     purpose: 'Teach a repair to the learner’s own line and test it later.',
     input: { target: { ...correction, previousPrompts }, ...writer },
@@ -227,7 +235,7 @@ export const modelCalls = {
   curate: {
     purpose: 'Group and rank worthwhile next steps for Daily mix.',
     input: {
-      asOf: 'evidence cutoff', today: 'learning day', excluded: 'unavailable forms',
+      asOf: 'evidence cutoff', today: 'learning day', excluded: 'unavailable forms', knownContrasts: 'pairs the learner already knows',
       candidates: {
         id: 'assessment key', learnerRequest: 'required practice aim', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
         target: { kind: 'expression type', gloss: 'meaning', pinyin: 'reading', origin: 'provenance', createdAt: 'age', correction,
@@ -263,7 +271,7 @@ export const modelCalls = {
       },
     },
     output: { assessments: { focus: 'writer objective', taughtAt: 'teaching receipt check', value: 'curation report',
-      objectives: 'practice planning', introduction: 'renderer choice', rationale: 'decision history', join: 'group assembly' },
+      objectives: 'practice planning', introduction: 'renderer choice', pair: 'two expressions to teach together', rationale: 'decision history', join: 'group assembly' },
       order: 'selection and rank' },
   },
   judgeImport: {

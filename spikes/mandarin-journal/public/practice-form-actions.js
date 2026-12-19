@@ -1,6 +1,6 @@
 // Every active card uses this footer, including lessons and cards with teaching beats.
 export function appendPracticeFormActions(container, { card, skipItems, removalForms, answered }, submit) {
-  if (!skipItems.length && !removalForms.length) return;
+  if (!card.canDismissContrast && !skipItems.length && !removalForms.length) return;
   const actions = document.createElement('div');
   actions.className = 'practice-skip-actions';
   function actionButton(key, label, fields) {
@@ -18,6 +18,12 @@ export function appendPracticeFormActions(container, { card, skipItems, removalF
     word.lang = 'zh';
     word.textContent = form;
     return word;
+  }
+  if (card.canDismissContrast && !answered) {
+    actions.append(
+      actionButton('K', 'I already know this', { type: 'contrastFeedback', response: 'known' }),
+      actionButton('S', 'Skip for today', { type: 'contrastFeedback', response: 'skip' }),
+    );
   }
   for (const { form, attemptId } of skipItems) {
     const skip = actionButton('S', 'Skip for today', { type: 'skipForToday', attemptId, form });

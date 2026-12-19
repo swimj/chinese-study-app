@@ -107,6 +107,7 @@ const unexpected: Record<StructuredField, string> = {
   notice: 'Only a notice can record what the learner\'s language shows',
   reminder: 'Only a reminder can return reminder copy',
   beats: 'Only teaching can return beats',
+  contrastLesson: 'Only contrast teaching can return a paired comparison',
   correctionLesson: 'Only correction teaching can return a noticed lesson and its recall',
   wordVariant: 'Only a word retry can prepare an alternative example',
   refresh: 'Only a refresh can return a sentence and its paired recall',

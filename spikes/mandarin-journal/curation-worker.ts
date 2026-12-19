@@ -98,13 +98,13 @@ function index(data: Snapshot) {
   const seals = new Map(data.input.candidates.map(({ id, prior, readCheckCooling, ...c }) => [c.key,
     hash([c, [...c.events, ...(c.lookupCardEvents ?? [])].map(seq => evidence.get(seq))])]));
   return {
-    whole: hash([version, data.input.zone, [...seals], data.input.excluded]),
+    whole: hash([version, data.input.zone, [...seals], data.input.excluded, data.input.knownContrasts]),
     for: (members: Candidate[]) => hash(members.map(c => seals.get(c.key))),
   };
 }
 
 function selection(group: Selection['group'], members: Candidate[], data: Snapshot): Selection {
-  return { group, members, forms: [...new Set(members.flatMap(c => c.forms))],
+  return { group, members, forms: group.pair ?? [...new Set(members.flatMap(c => c.forms))],
     events: members.flatMap(c => [...c.events, ...(c.lookupCardEvents ?? [])].map(seq => data.eventIds[seq])) };
 }
 
@@ -112,6 +112,7 @@ function checkedGroups(groups: Group[], data: Snapshot, original: ReturnType<typ
   check: ReturnType<Options['feasibility']>): Group[] {
   const candidates = new Map(data.input.candidates.map(c => [c.id, c]));
   let rank = 0;
+  let contrastSelected = false;
   return groups.toSorted((a, b) => (a.rank ?? Infinity) - (b.rank ?? Infinity)).map(group => {
     if (group.decision !== 'selected') return group;
     const members = group.members.map(({ id }) => {
@@ -125,6 +126,11 @@ function checkedGroups(groups: Group[], data: Snapshot, original: ReturnType<typ
     if (!requested(pick) && original.for(members) === current.for(members)) {
       const infeasibilityReason = check(pick);
       if (infeasibilityReason) return { ...group, decision: 'deferred', rank: null, infeasibilityReason };
+    }
+    if (group.introduction === 'contrastLesson') {
+      if (contrastSelected) return { ...group, decision: 'deferred', rank: null,
+        infeasibilityReason: 'Only one contrast lesson per pass' };
+      contrastSelected = true;
     }
     return { ...group, rank: ++rank };
   });

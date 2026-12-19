@@ -49,7 +49,7 @@ grouping or introduction with that constraint in view.
 The everyday conversation candidate identifies topics the learner
 asked to see less often.
 
-In `curate-v8`, a `learnerRequest` requires an attempt. The tutor chooses
+In `curate-v10`, a `learnerRequest` requires an attempt. The tutor chooses
 its focus, introduction, companions and order. If the tutor declines or
 defers the group, the journal selects it anyway. A decline with no usable
 objective becomes direct practice on the requested aim. A comparison like
@@ -115,12 +115,13 @@ that the selected form can teach or test that particular point.
 | Direct practice | A read check tests recognition of an eligible sense. Typed recall can elicit a distinction such as 通用 versus 互换 in a fresh situation. A discretionary choice needs evidence of confusion. Material can support open writing. |
 | Light reminder | A short comparison of 感觉 and 觉得 can recall an earlier explanation. Reminders compete on their own merits and open no follow-up. The tutor must cite a teaching event in the group that covers this focus. An answer alone cannot justify a reminder. |
 | Small lesson | Use the learner’s line to teach a refinement involving 怀旧 or 水瓶. Keep the intended meaning and show the change in context. A first vocabulary lesson needs a suitable grant or an unstudied imported stash word. A new lesson includes the first recall. |
+| [Contrast lesson](#contrast-lessons) | Teach a specific difference between two expressions, then ask which fits a fresh situation. One encounter in the group can anchor the pair. |
 | Vocabulary refresh | When the expression itself is unfamiliar, show a sentence in the encountered sense and offer help before a fresh recall. A distinction or a problem combining familiar words needs its own treatment. |
 
 A reminder without a citation, or citing only an expected answer, becomes
 a request for a lesson. The decision records the adjustment.
-From `curate-v7` the tutor can choose only the four introductions above
-or decline with `none`. A saved plan for standalone
+The tutor can choose one of the five introductions above or decline with
+`none`. A saved plan for standalone
 sentence revision still defers at preparation. Revisions reserved by open
 writing feedback follow their own session rules.
 There is no generic refresh fallback.
@@ -138,6 +139,41 @@ A recall or refresh outside its due window and a recognition check on
 cooldown keep their ranks. Preparation and serving enforce those limits.
 A selection can therefore have a deferred preparation while the decision
 itself remains selected.
+
+### Contrast lessons
+
+The tutor can select at most one discretionary `contrastLesson` per pass.
+It names both expressions in `pair`, uses the contrast objective alone and
+cites what the learner looked up, saved, wrote or asked about. Prefer
+evidence for both. If the learner met only 只是 in 时间倒是有，只是路太远,
+bringing in 只 should clarify how 只是 introduces a reservation here.
+Common textbook pairings have no weight by themselves. A requested
+comparison goes straight to an exercise.
+
+The [evidence check](../contrast-lessons.ts) looks for a matching action
+inside the selected group. A tutor suggestion or occurrence on a reading
+page alone cannot support either expression. Unsupported selections and
+extra contrast lessons keep a recorded deferral reason. The
+[synthetic trial](../../../docs/evaluation/trials/2026-12-19-contrast-lessons/README.md)
+compares lookups, weaker encounters and reading material alone.
+
+The [writer](../situations/contrast-lesson.ts) receives the two expressions,
+the precise focus, the encounter separately and prompts to avoid. When
+`onlyFirstMet` is true, the first expression is the subject of the lesson.
+The second usage note explains what the comparison clarifies about the
+first, even when both words occur in the supplied passage. The writer gives
+each form a natural sentence, translation and usage explanation and notes
+real overlap. It assesses each substitution in a new two-way choice. The
+journal rejects the whole draft if both or neither fit according to that
+judgment. It also checks the examples, blank and reuse of earlier sentences.
+
+Finishing the lesson records the prepared quiz. **I already know this**
+on the lesson or unanswered choice records a `knownContrast` event for the
+pair and ends any outstanding quiz. Later comparisons receive
+`knownContrasts`. The journal checks either order before preparing or
+serving discretionary work. No individual expression is excluded.
+
+### Reminders and preparation retries
 
 For a reminder, the comparison selects the focus and cites the teaching.
 The [reminder writer](../situations/reminder.ts) receives the cited excerpt,
@@ -162,8 +198,8 @@ gets the reason alone. An exercise keeps its attempted form when eligible.
 A word lesson and its first recall have separate writers. If the lesson
 fails, its writer revises it. The recall writer then gets the new lesson's
 examples in the usual way. If only the recall fails, the worker keeps the
-accepted lesson and asks for a new recall. A correction lesson or refresh
-comes from a single call, so its writer gets the whole pair back. A reminder
+accepted lesson and asks for a new recall. A correction lesson, contrast lesson or
+refresh comes from a single call, so its writer gets the whole pair back. A reminder
 writer likewise gets both headline and body.
 
 The private attempt record lets a restart resume the same step. A rejected
@@ -217,7 +253,7 @@ comparison or waits for generation of an opening.
 [Daily mix](../journal.ts) preserves a card in progress, explicit requests,
 begun sequences, retries and owed recalls. [Session rules](../session.ts)
 control gaps, due dates and Wrap up. Scheduled reviews compete once due.
-Only one lesson can await its first recall. Eligible requested practice
+Only one lesson can await its first recall or quiz. Eligible requested practice
 comes after owed recalls and before discretionary work. Each remaining slot takes
 the first ready selection that passes fresh checks, including exact forms,
 cooldowns, duplicates, outstanding work and deck limits. When no opening is

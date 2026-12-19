@@ -4,9 +4,11 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
+import { comparePair, lookupPair } from '../test/contrast.ts';
 import { seedCatalogue } from '../test/queued.ts';
 import { buildFixture } from '../fixture.ts';
 
+const demo = { mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => demoTutor(ctx) };
 const folder = mkdtempSync(join(tmpdir(), 'journal-composers-'));
 process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 process.on('SIGTERM', () => process.exit());
@@ -15,7 +17,7 @@ process.env.JOURNAL_DB = join(folder, 'fixture.sqlite');
 if (process.argv[2] === 'daily-target') {
   // Use three explicit queued cards. Seed time from a
   // previous sitting and the visible card so the browser can cross the target.
-  const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
+  const journal = openJournal(process.env.JOURNAL_DB, demo);
   try {
     seedCatalogue(process.env.JOURNAL_DB);
     await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
@@ -31,8 +33,20 @@ if (process.argv[2] === 'daily-target') {
   } finally {
     db.close();
   }
+} else if (process.argv[2] === 'contrast-lesson') {
+  const path = process.env.JOURNAL_DB;
+  const journal = openJournal(path, {
+    ...demo, compare: async input => comparePair(input),
+  });
+  try {
+    lookupPair(path);
+    await journal.curate();
+    await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
+  } finally {
+    journal.close();
+  }
 } else if (process.argv[2] === 'correction-lesson') {
-  const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
+  const journal = openJournal(process.env.JOURNAL_DB, demo);
   try {
     for (const message of ['窗台上搁着半杯茶。', '下乡这个事情并不能看待得那么绝对。']) {
       await journal.act({ id: crypto.randomUUID(), type: 'chat', source: '', message });
@@ -45,7 +59,7 @@ if (process.argv[2] === 'daily-target') {
     journal.close();
   }
 } else if (process.argv[2] === 'open-writing') {
-  const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
+  const journal = openJournal(process.env.JOURNAL_DB, demo);
   try {
     await journal.act({ id: 'practice-material', type: 'chat', source: '', message: '我最近在阳台上放了一些鸟食。' });
     await journal.act({ type: 'tutor', id: 'queue-writing', message: 'Queue practice for this passage.',
@@ -60,7 +74,7 @@ if (process.argv[2] === 'keyboard') {
   // This journey opens the tutor halfway through practice. Model a learner
   // who already read these replies, so viewport height cannot change which
   // previously taught points are eligible for the reminder shortcuts.
-  const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });
+  const journal = openJournal(process.env.JOURNAL_DB, demo);
   try {
     journal.confirmDisplay(journal.get().tutor.filter(m => m.role === 'assistant').map(m => ({ kind: 'tutor', id: m.id })));
     await journal.curate();

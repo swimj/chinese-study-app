@@ -207,6 +207,7 @@ test('serialized SDK messages, tools and selected schemas', async t => {
     choiceContrast: { target: text, confusedForms: [] },
     practiceWord: { title: text, pinyin: text, meaning: text, example: text, translation: text },
     teach: { form: text, gloss: text, pinyin: text },
+    contrastLesson: { forms: ['只', '只是'], onlyFirstMet: false, encounter: text, focus: text, previousPrompts: [] },
     correctionLesson: { form: text, relatedForms: [], line: text, flawedForm: text, note: text, previousPrompts: [] },
     refresh: { form: text, gloss: text, pinyin: text, previousPrompts: [], taughtWith: [] },
     reminder: { focus: text, forms: [], teaching: text, encounter: text },

@@ -17,9 +17,9 @@ function sense({ pinyin, gloss, sentence, contextStart, source }: ReadingSense) 
   return { pinyin, gloss, sentence, contextStart, source: sourceOf(source) };
 }
 
-export function curationView({ asOf, today, excluded, candidates, evidence }: CurationInput) {
+export function curationView({ asOf, today, excluded, knownContrasts, candidates, evidence }: CurationInput) {
   return {
-    asOf, today, excluded: Object.keys(excluded),
+    asOf, today, excluded: Object.keys(excluded), ...(knownContrasts && { knownContrasts }),
     candidates: candidates.map(c => {
       const { id, label, forms, sources, events, target, practice, prior, material } = c;
       const hosted = target?.hosted;

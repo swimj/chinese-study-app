@@ -476,7 +476,11 @@ new batch is being prepared. A selected plan can be deferred if preparation cann
 produce or grade the requested introduction. Look for `Attempt 1` and
 `Attempt 2` under the decision. The failed step appears beside its reason.
 For example, `firstRecall` means the tutor kept the word lesson and retried
-only its recall. A plan gets one retry for rejected content.
+only its recall. For `contrastLesson` the writer retries both the lesson
+and the choice in one call. A plan gets one retry for rejected content.
+Use either expression with `--form` to find the comparison, including
+a companion supplied by the tutor. Look for `knownContrast` on the lesson
+or quiz if later selections of that pair are deferred.
 
 In private JSON, `preparation.attempts` keeps both outcomes even after
 assignment. A rejection can include `step`, `rejectedDraft` and, for a first
