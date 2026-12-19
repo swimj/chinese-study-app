@@ -53,7 +53,7 @@ test('offline CLI compares the actual fixture without changing the database, led
   const file = path + '.curation.json';
   const report = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(report.version, 'curate-v11');
+  assert.equal(report.version, 'curate-v12');
   assert.equal(report.feasibilityChecked, false);
   assert.equal(report.counts.selected, 0, 'the scripted lesson is already covered');
   const trace = traceReport(path, ['--report', file]);
@@ -549,7 +549,7 @@ test('preview and worker send and record identical evidence while history retain
   using db = new DatabaseSync(path);
   const worker = curationWorker({
     path, db, zone: () => snapshot.zone, review: async () => {}, background: (_, __, work) => work(),
-    sitting: () => false, retirement: () => () => undefined, feasibility: () => () => undefined,
+    sitting: () => false, reviews: () => [], retirement: () => () => undefined, feasibility: () => () => undefined,
     checks: () => ({ invalid: () => undefined, hold: () => undefined }), prepare: async () => { throw new Error('Nothing selected'); },
   });
   try { await worker.wake('manual'); } finally { worker.close(); }

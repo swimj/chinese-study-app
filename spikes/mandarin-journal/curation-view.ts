@@ -36,7 +36,11 @@ export function curationView({ asOf, today, excluded, knownContrasts, candidates
             recentMistakes: hosted.recentMistakes,
           } : undefined,
         },
-        practice, admission: c.admission, readCheck: c.readCheck,
+        practice: practice && {
+          newLesson: practice.newLesson, correction: practice.correction, contrast: practice.contrast,
+          refresh: practice.refresh && !practice.due,
+          ...(practice.due && { recallScheduled: true }),
+        }, admission: c.admission, readCheck: c.readCheck,
         material: material && { source: material.source, reading: material.reading },
         // These are requests for less of a topic, even when the description
         // itself just names the subject.

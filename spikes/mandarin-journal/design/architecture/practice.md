@@ -47,6 +47,7 @@ flowchart TD
     C --> T
     A["Targets, grants and exclusions"] --> T
     T --> P["curation-pool.ts · collectCuration"]
+    T --> R["journal.ts · reviews"]
     H["Teaching excerpts, encounters and writing material"] --> P
 ```
 
@@ -64,7 +65,7 @@ The [collector](../../curation-pool.ts) combines these states with [confirmed te
 
 Before [`appendPass`](../../curation-history.ts) records decisions, the [worker](../../curation-worker.ts) checks discretionary selections with the same [`supportedIntroduction`](../../journal.ts) rules used in preparation. For example, a lookup and a learner’s line can motivate a direct contrast without supplying a practice target. The worker records that group as deferred, keeps the tutor’s rationale, and supplies the journal’s reason as `prior.infeasibilityReason` on each returning member. The remaining selections keep their relative order. Withdrawal, lost support or a changed sense can retire a selection during comparison or writing. More activity alone leaves valid plans in place.
 
-[`preparePlan`](../../journal.ts) checks the introduction again and builds the selected card and any paired recall outside the deck. A recall waiting for its due window keeps its selection and faces the timing check here. The worker retries a content rejection once with feedback and records deferral reasons. See the [curation design](../practice-curation.md) for preparation and recovery.
+[`preparePlan`](../../journal.ts) checks the introduction again and builds the selected card and any paired recall outside the deck. The worker also takes due recalls directly from target states and publishes [local schedule decisions](../practice-curation.md#scheduled-reviews) into the same pool. The worker retries a content rejection once with feedback and records deferral reasons. See the [curation design](../practice-curation.md) for preparation and recovery.
 
 An explicit request enters the comparison once under its learner event. The [collector](../../curation-pool.ts) supplies the aim as `learnerRequest` and links the original message and source through the evidence. A group containing that candidate must be selected, including when the learner’s request joined another head. Publication links the request to that preparation. Further passes leave the preparation and its grouped evidence together. A failed comparison leaves the request available for the next pass.
 
@@ -84,6 +85,6 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 [Daily mix](../../journal.ts) keeps the current card. When a slot opens, `deal` places ready reservations and prepared lesson follow-ups, then checks `nextQueued` and `owedRecall`. A due first recall takes precedence over requested practice. Existing pending exercises keep their original IDs and remain playable. The lesson event can restore its cue. Older lessons without one can require background generation.
 
-[`takeReady`](../../curation-worker.ts) checks eligible requested openings before discretionary ones, in rank order within each set. Assignment closes the request in the same transaction as the deck change. `planGap` checks validity. `planHold` checks cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
+[`takeReady`](../../curation-worker.ts) checks ready requests first, then alternates eligible scheduled openings with tutor picks in rank order. Assignment closes the request in the same transaction as the deck change. `planGap` checks validity. `planHold` checks cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
 
 [`curation_servings`](../practice-curation.md#following-a-decision-back-from-practice) records the assignment reason, decision when applicable and bypassed plans. **Past mistakes** groups each exercise with its retries in `practice_attempts`. It offers eligible exercises whose latest attempt was an unflagged miss or reveal. [Trace a session](../../RUNBOOK.md#trace-practice-curation)

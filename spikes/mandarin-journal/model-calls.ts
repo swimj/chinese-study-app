@@ -243,7 +243,7 @@ export const modelCalls = {
         target: { kind: 'expression type', gloss: 'meaning', pinyin: 'reading', origin: 'provenance', createdAt: 'age', correction,
           hosted: { addedAt: 'first save', lastPractisedAt: 'recency', dueAt: 'review timing', attempts: 'exposure',
             incorrect: 'error count', lastIncorrectAt: 'last miss', recentMistakes: 'error pattern' } },
-        practice: { due: 'review timing', stage: 'progress', newLesson: 'lesson available', correction: 'repair available',
+        practice: { recallScheduled: 'journal owns recall and refresh', newLesson: 'lesson available', correction: 'repair available',
           refresh: 'refresh available', contrast: 'contrast available' },
         admission: 'prior eligibility', readCheck: { form: 'recognition target', meaning: 'sense', pinyin: 'reading',
           context: 'recognition cue', contextStart: 'which occurrence' },
