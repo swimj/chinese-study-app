@@ -109,9 +109,9 @@ export const teach: Situation<typeof schema, { beats: Beat[] }> = {
   tools: [],
   instructions,
   schema,
-  buildInput: (input) => {
-    if (!input.teach) throw new Error('Missing teaching target');
-    return { trigger: input.trigger, target: input.teach, ...input.writer };
+  buildInput({ trigger, teach, writer, preparationRetry }) {
+    if (!teach) throw new Error('Missing teaching target');
+    return { trigger, target: teach, ...writer, ...(preparationRetry && { preparationRetry }) };
   },
   validate(result) {
     rejectOtherEffects(result, ['beats']);

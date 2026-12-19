@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 
-export type ReminderRequest = { focus: string; forms: string[]; teaching: string; encounter?: string; previousAttempt?: ReminderCopy };
+export type ReminderRequest = { focus: string; forms: string[]; teaching: string; encounter?: string };
 const schema = z.object({ reminder: z.object({ headline: z.string(), body: z.string() }) });
 export type ReminderCopy = z.infer<typeof schema>['reminder'];
 
@@ -17,12 +17,12 @@ Give that point a short headline. A word can name a simple meaning. For a distin
 
 In a sentence or two of plain English with a natural Simplified Mandarin example, make the point usable. Let each example supply its own situation. A sentence may do that on its own. For a contrast, show what changes the choice and respect genuine overlap. When several forms were selected, include each verbatim in the body so both sides of the comparison are there.
 
-Read just the headline and body as someone who has forgotten the encounter. Can you tell why the example is here, who is doing what and how it illustrates the headline? Revise them together until you can. If given preparationFeedback, address it in the new card. Keep the writing process private.
+Read just the headline and body as someone who has forgotten the encounter. Can you tell why the example is here, who is doing what and how it illustrates the headline? Revise them together until you can. Keep the writing process private.
 
 ${plainEnglish}`,
-  buildInput({ reminder }) {
+  buildInput({ reminder, preparationRetry }) {
     if (!reminder) throw new Error('Missing reminder focus and teaching');
-    return reminder;
+    return { ...reminder, ...(preparationRetry && { preparationRetry }) };
   },
   validate(result) {
     rejectOtherEffects(result, ['reminder']);

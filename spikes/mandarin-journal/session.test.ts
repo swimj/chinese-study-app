@@ -2019,10 +2019,12 @@ test('Daily mix can ask an everyday question after every candidate gave an empty
   for (let i = 0; i < 6; i += 2) {
     assert.equal(calls[i].openWriting!.material, 'fresh');
     assert.equal(calls[i + 1].source, calls[i].source);
-    assert.match(calls[i + 1].preparationFeedback!, /No usable exercise from the selected renderer/);
+    assert.deepEqual(calls[i + 1].preparationRetry, {
+      step: 'exercise', reason: 'No usable exercise from the selected renderer',
+    });
   }
   assert.equal(calls[6].openWriting!.material, 'none');
-  assert.equal(calls[6].preparationFeedback, undefined);
+  assert.equal(calls[6].preparationRetry, undefined);
   assert.match(j.get().practice.card!.prompt, /早上.*吃什么/);
 });
 

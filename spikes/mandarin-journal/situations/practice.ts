@@ -9,7 +9,7 @@ const schema = z.object({
     .nullable(),
 });
 
-export const materialPrompt = 'practiceGen-material-v8';
+export const materialPrompt = 'practiceGen-material-v9';
 export const materialSchema = schema.extend({ everydayQuestion: z.boolean() });
 export const materialInstructions = `For Daily mix, use openWriting to choose what would give this learner something fresh to say. Stay with the selected writing intention. Compare the conversation the proposed task would invite with recentPrompts and the topics the learner asked to see less often. Different passages or speakers can still lead to the same conversation. Give older preferences progressively less weight. A fresh angle on the material is welcome.
 
@@ -31,6 +31,7 @@ export const practiceGen: Situation<typeof schema, { reply: string; action: Tuto
       savedExample: input.practiceWord.example ? { text: input.practiceWord.example, translation: input.practiceWord.translation } : undefined,
     },
     ...input.writer,
+    preparationRetry: input.preparationRetry,
     difficulty: input.difficulty,
     compareForms: input.compareForms,
     taughtWith: input.taughtWith,

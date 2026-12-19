@@ -21,7 +21,23 @@ import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
 import type { TeachRequest } from './teaching.ts';
 import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
-import { instructionsFor, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
+import { instructionsFor, type preparationSteps, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
+
+export type PreparationRetry = {
+  step: (typeof preparationSteps)[keyof typeof preparationSteps] | 'firstRecall';
+  reason: string;
+  // Even a schema-invalid response can be useful to its writer.
+  rejectedDraft?: unknown;
+};
+
+/** An invalid writer response, distinct from a failed request. */
+export class RejectedDraft extends Error {
+  draft?: unknown;
+  constructor(reason: string, draft?: unknown) {
+    super(reason);
+    this.draft = draft;
+  }
+}
 
 export interface TurnContext {
   trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
@@ -36,7 +52,7 @@ export interface TurnContext {
   correctionLesson?: CorrectionLessonRequest;
   refresh?: RefreshRequest;
   reminder?: ReminderRequest;
-  preparationFeedback?: string;
+  preparationRetry?: PreparationRetry;
   wordVariant?: WordVariantRequest;
   reveal?: RevealCard;
   notice?: NoticeRequest;
@@ -188,11 +204,20 @@ function agentFor(name: SituationName, { key, outputType, extraInstructions }: A
   return agent;
 }
 
+function schemaRejection(raw: string | undefined, schema: z.ZodObject) {
+  let draft: unknown;
+  try { if (raw) draft = JSON.parse(raw); } catch { /* No readable JSON draft. */ }
+  if (draft == null) return new RejectedDraft('No readable JSON output');
+  const issue = schema.safeParse(draft).error?.issues[0];
+  const detail = issue ? ` at ${issue.path.join('.') || 'root'}: ${issue.message}` : '';
+  return new RejectedDraft('Output did not match the schema' + detail, draft);
+}
+
 /** Runs one tutor situation through the SDK. The caller validates the result. */
 export async function runSituation(name: SituationName, input: TurnContext, onReplyText?: (text: string) => void): Promise<TutorResult> {
   const variant = variantFor(name, input);
   const request = situations[name].buildInput(input);
-  const text = JSON.stringify({ ...request, preparationFeedback: input.preparationFeedback });
+  const text = JSON.stringify(request);
   const messages = input.image ? [user([
     { type: 'input_text', text },
     { type: 'input_image', image: 'data:image/jpeg;base64,' + input.image.toString('base64'), detail: 'high' },
@@ -218,7 +243,20 @@ export async function runSituation(name: SituationName, input: TurnContext, onRe
       stream.complete(output.reply);
       return output;
     }
-    const result = await journalRunner.run(agent, messages, options);
+    // The SDK checks structured output before returning it. Observe only that
+    // failure, leaving refusals and transport errors on the normal error path.
+    let invalid: RejectedDraft | undefined;
+    const result = await journalRunner.run(agent, messages, {
+      ...options,
+      errorHandlers: input.writer || input.reminder ? {
+        invalidFinalOutput({ runData }) {
+          const message = runData.rawResponses.at(-1)?.output.findLast(item => item.type === 'message');
+          const raw = message?.type === 'message' && message.role === 'assistant'
+            ? message.content.filter(part => part.type === 'output_text').map(part => part.text).join('') : undefined;
+          invalid = schemaRejection(raw, variant.outputType);
+        },
+      } : undefined,
+    }).catch(error => { throw invalid ?? error; });
     if (!result.finalOutput) throw new Error('Tutor returned no completed turn');
     return variant.outputType.parse(result.finalOutput);
   });

@@ -797,7 +797,7 @@ test('a tutor’s practice rationale stays with its card and never returns as le
         action: {
           kind: 'practice' as const,
           title: 'Only while waiting',
-          detail: rationale,
+          detail: ctx.openWriting?.material === 'none' ? 'Private everyday draft.' : rationale,
           exercise: {
             kind: 'open' as const,
             format: 'express' as const,
@@ -836,7 +836,15 @@ test('a tutor’s practice rationale stays with its card and never returns as le
     const continued = await j.act({ id: randomUUID(), type: 'next', cardId });
     assert.ok(continued.practice.card);
     assert.ok(inputs.some((ctx) => ctx.trigger === 'practice'));
-    for (const ctx of inputs) assert.doesNotMatch(JSON.stringify(ctx), /probably confuses|Legacy rationale/);
+    for (const ctx of inputs) {
+      assert.doesNotMatch(JSON.stringify(ctx), /probably confuses|Legacy rationale/);
+      const { preparationRetry, ...evidence } = ctx;
+      assert.doesNotMatch(JSON.stringify(evidence), /Private everyday draft/);
+      if (preparationRetry) {
+        assert.equal(ctx.openWriting?.material, 'none');
+        assert.match(JSON.stringify(preparationRetry.rejectedDraft), /Private everyday draft/);
+      }
+    }
     assert.equal('learning' in j.get(), false);
     j.close();
     const stored = body();

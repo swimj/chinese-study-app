@@ -9,17 +9,27 @@ import { curate, decisions, instructions, version, type Group } from './curation
 import { practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
 import { transaction } from './practice-storage.ts';
-import type { ReminderCopy } from './situations/reminder.ts';
 import type { CardKind } from './session.ts';
-import { TUTOR_MODEL } from './tutor.ts';
+import { TUTOR_MODEL, type PreparationRetry } from './tutor.ts';
 
 type Snapshot = ReturnType<typeof collectCuration>;
 export type Compare = (input: CurationInput) => Promise<Group[]>;
 export type Plan = HistoricalDecision & { forms: string[]; fingerprint: string; events: string[] };
-type RetryContext = { kind?: CardKind; reminderDraft?: ReminderCopy };
-export type Rejection = RetryContext & { reason: string };
-export type Gap = RetryContext & { gap: string; retryable: boolean };
-export const contentGap = (gap: string, kind?: CardKind): Gap => ({ gap, retryable: true, kind });
+// Only the writer's own output goes back into a request. The accepted lesson
+// belongs to the worker until it can publish the complete card.
+export type WriterAttempt = Omit<PreparationRetry, 'reason'> & { kind?: CardKind; acceptedLesson?: QueuedCard };
+// Older attempts can lack a step.
+type Rejection = Partial<WriterAttempt> & { reason: string };
+export type Preparation = {
+  plan: Plan;
+  rejection?: Rejection;
+  acceptedLesson?: QueuedCard;
+  // Kept until the worker finishes checking the rendered card. Only a
+  // rejection persists the draft in the private attempt log.
+  attempt?: WriterAttempt;
+};
+export type Gap = { gap: string; retryable: boolean };
+export const contentGap = (gap: string): Gap => ({ gap, retryable: true });
 export const finalGap = (gap: string): Gap => ({ gap, retryable: false });
 type Prepared = { card: QueuedCard } | Gap;
 type Options = {
@@ -29,7 +39,7 @@ type Options = {
   compare?: Compare;
   review: (passId: string) => Promise<void>;
   background: <T>(name: string, ref: string, work: () => Promise<T>) => Promise<T>;
-  prepare: (plan: Plan, rejection?: Rejection) => Promise<Prepared>;
+  prepare: (preparation: Preparation) => Promise<Prepared>;
   checks: () => (plan: Plan, card: QueuedCard, serving: boolean) => Gap | undefined;
 };
 const QUIET_MS = 10 * 60_000;
@@ -82,15 +92,30 @@ function makePlan(d: HistoricalDecision, data: Snapshot, seals: ReturnType<typeo
     fingerprint: seals.for(d.members) };
 }
 
+// Older records stored only a reason, an optional exercise kind and,
+// for reminders, the copy. Never guess which half of a word lesson failed.
+function resumeAttempt(json: string, plan: Plan): Rejection {
+  const prior: Rejection & { reminderDraft?: unknown } = JSON.parse(json);
+  if (prior.step) return prior;
+  const { introduction } = plan.group;
+  const step = introduction === 'reminder' || introduction === 'refresh' ? introduction
+    : introduction === 'lesson' ? undefined : 'exercise';
+  return { step, reason: prior.reason, kind: prior.kind,
+    rejectedDraft: prior.reminderDraft && { reminder: prior.reminderDraft } };
+}
+
 type Row = { status: string; rejection?: Rejection; plan: Plan; card: QueuedCard | null };
 function pool(db: DatabaseSync): Row[] {
   return db.prepare(`SELECT p.status,p.plan,p.card,
       CASE WHEN p.status='selected' THEN p.attempts->0 END AS rejection FROM curation_preparations p
     JOIN curation_decisions d ON d.id=p.decision
-    WHERE p.status IN ('selected','ready','reserve') ORDER BY p.status='reserve', d.rank`).all().map(row => ({
-      status: String(row.status), rejection: row.rejection ? JSON.parse(String(row.rejection)) : undefined,
-      plan: JSON.parse(String(row.plan)), card: row.card ? JSON.parse(String(row.card)) : null,
-    }));
+    WHERE p.status IN ('selected','ready','reserve') ORDER BY p.status='reserve', d.rank`).all().map(row => {
+      const plan: Plan = JSON.parse(String(row.plan));
+      return { plan,
+        status: String(row.status), rejection: row.rejection ? resumeAttempt(String(row.rejection), plan) : undefined,
+        card: row.card ? JSON.parse(String(row.card)) : null,
+      };
+    });
 }
 
 function change(db: DatabaseSync, id: string, status: string, detail: string, card?: QueuedCard) {
@@ -242,18 +267,21 @@ export function curationWorker(options: Options) {
       });
       if (!next) return;
       const { plan, rejection } = next;
+      const preparation: Preparation = { plan, rejection };
       let result: Prepared;
+      let failedWriter: WriterAttempt | undefined;
       try {
         // prepare reads its inputs synchronously before its first model await.
-        result = await background('Prepare curated practice', plan.id, () => options.prepare(plan, rejection));
+        result = await background('Prepare curated practice', plan.id, () => options.prepare(preparation));
       } catch (error) {
+        if (preparation.attempt) failedWriter = { step: preparation.attempt.step };
         result = finalGap(error instanceof Error ? error.message.slice(0, 200) : 'Generation failed');
       }
       if (closed) return;
       write(() => {
-        function record(outcome: string, reason: string, retry?: RetryContext) {
+        function record(outcome: string, reason: string, attempt?: WriterAttempt) {
           db.prepare(`UPDATE curation_preparations SET attempts=json_insert(attempts,'$[#]',json(?)) WHERE decision=?`)
-            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, ...retry }), plan.id);
+            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, ...attempt }), plan.id);
         }
         const row = db.prepare('SELECT status,detail FROM curation_preparations WHERE decision=?').get(plan.id)!;
         if (row.status !== 'selected') return record(String(row.status), String(row.detail));
@@ -264,13 +292,15 @@ export function curationWorker(options: Options) {
           dirtyAt = Date.now();
           return;
         }
-        function reject({ gap, retryable, ...retry }: Gap) {
+        function reject({ gap, retryable }: Gap) {
+          const attempt = retryable ? preparation.attempt : failedWriter;
+          if (retryable && !attempt) throw new Error('Content rejection without a writer');
           if (retryable && !rejection) {
             // Leave this pick selected at the head of the unprepared queue.
-            record('rejected', gap, retry);
+            record('rejected', gap, attempt);
             return change(db, plan.id, 'selected', 'Retrying after rejection · ' + gap);
           }
-          record('deferred', gap);
+          record('deferred', gap, attempt);
           return change(db, plan.id, 'deferred', rejection ? `First attempt failed · ${rejection.reason}. Retry failed · ${gap}` : gap);
         }
         if ('gap' in result) return reject(result);

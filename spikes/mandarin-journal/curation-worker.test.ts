@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { traceReport } from './curation-history.ts';
 import { invalidatePlans } from './curation-worker.ts';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
@@ -16,7 +17,7 @@ import { appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { situations } from './situations/index.ts';
 import { seedCatalogue } from './test/queued.ts';
-import type { TurnContext } from './tutor.ts';
+import type { TurnContext, TutorResult } from './tutor.ts';
 
 type Journal = ReturnType<typeof openJournal>;
 type Backend = NonNullable<Parameters<typeof openJournal>[1]>;
@@ -72,7 +73,7 @@ function contrastFixture(t: TestContext, rewrite: () => string) {
       taughtAt: targets[0].teaching![0].id }, ...others.map(g => ({ ...g, decision: 'deferred' as const, rank: null }))];
   }, async tutor(ctx) {
     calls.push(ctx);
-    return { reminder: ctx.preparationFeedback
+    return { reminder: ctx.preparationRetry
       ? { headline: 'When words can trade places', body: rewrite() }
       : { headline: 'Two expressions', body: draft } };
   } });
@@ -88,16 +89,16 @@ test('the same writer retries the cited contrast and both attempts survive assig
   const { db, j, path, calls } = contrastFixture(t, () => repaired);
   await idle(j);
   assert.deepEqual(calls.map(c => c.trigger), ['reminder', 'reminder']);
-  assert.equal(calls[0].preparationFeedback, undefined);
-  assert.equal(calls[0].reminder?.previousAttempt, undefined);
-  assert.deepEqual(calls[1].reminder, { ...calls[0].reminder, previousAttempt: { headline: 'Two expressions', body: draft } });
+  assert.equal(calls[0].preparationRetry, undefined);
+  assert.deepEqual(calls[1].reminder, calls[0].reminder);
+  assert.deepEqual(calls[1].preparationRetry?.rejectedDraft, { reminder: { headline: 'Two expressions', body: draft } });
   assert.equal(calls[0].reminder?.focus, 'When two expressions are interchangeable');
   assert.match(calls[0].reminder!.teaching, /基本上可以互换/);
   const row = db.prepare('SELECT status, attempts FROM curation_preparations').get()!;
   assert.equal(row.status, 'ready');
   const [first, retry] = JSON.parse(String(row.attempts));
   assert.match(first.reason, /基本上可以互换/);
-  assert.ok(calls[1].preparationFeedback?.includes(first.reason));
+  assert.equal(calls[1].preparationRetry?.reason, first.reason);
   assert.equal(retry.outcome, 'ready');
   const card = (await start(j)).practice.card!;
   assert.equal(card.kind, 'reminder');
@@ -108,7 +109,7 @@ test('the same writer retries the cited contrast and both attempts survive assig
   assert.equal(j.get().practice.card, null);
   const trace = execFileSync(process.execPath, [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)),
     'trace', '--form', '通用'], { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
-  assert.match(trace, /Attempt 1 · rejected · .*基本上可以互换/);
+  assert.match(trace, /Attempt 1 · rejected · reminder · .*基本上可以互换/);
   assert.match(trace, /Attempt 2 · ready · Validated/);
   assert.match(trace, /assigned · Taken from ready pool/);
 });
@@ -126,10 +127,31 @@ test('a restart before retry recovers the rejected headline, body and reason tog
   try {
     await idle(restarted);
     assert.equal(retries.length, 1);
-    assert.deepEqual(retries[0].reminder?.previousAttempt, { headline: 'Two expressions', body: draft });
-    assert.match(retries[0].preparationFeedback!, /omitted.*基本上可以互换/);
+    assert.deepEqual(retries[0].preparationRetry?.rejectedDraft, { reminder: { headline: 'Two expressions', body: draft } });
+    assert.match(retries[0].preparationRetry!.reason, /omitted.*基本上可以互换/);
     assert.equal(db.prepare('SELECT status FROM curation_preparations').get()!.status, 'ready');
   } finally { restarted.close(); }
+});
+
+test('trace and a pending retry can still read a reminder recorded before step attribution', async t => {
+  const { db, j, path } = contrastFixture(t, () => repaired);
+  await idle(j);
+  const reminderDraft = { headline: 'Two expressions', body: draft };
+  const old = { at: new Date().toISOString(), outcome: 'rejected', reason: 'Earlier rejection', reminderDraft };
+  db.prepare("UPDATE curation_preparations SET status='selected', card=NULL, attempts=?").run(JSON.stringify([old]));
+  assert.match(traceReport(path, ['--form', '通用']), /Attempt 1 · rejected · Earlier rejection/);
+  const calls: TurnContext[] = [];
+  const resumed = openJournal(path, { ...demo, async tutor(ctx) {
+    calls.push(ctx);
+    return { reminder: { headline: 'A contrast', body: repaired } };
+  } });
+  try {
+    await idle(resumed);
+    assert.deepEqual(calls.map(c => c.preparationRetry), [
+      { step: 'reminder', reason: old.reason, rejectedDraft: { reminder: reminderDraft } },
+    ]);
+    assert.match(traceReport(path, ['--form', '通用']), /Attempt 2 · ready · Validated/);
+  } finally { resumed.close(); }
 });
 
 test('a second miss defers the same decision with both reasons and no substitute', async t => {
@@ -292,13 +314,201 @@ test('a direct recall retries a rejected cue once with the validator feedback', 
   upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });
   await idle(j);
   assert.equal(calls.length, 2);
-  assert.equal(calls[0].preparationFeedback, undefined);
+  assert.equal(calls[0].preparationRetry, undefined);
   assert.equal(calls[0].source, '');
   assert.equal(calls[0].writer?.focus, '修复');
-  assert.match(calls[1].preparationFeedback!, /A recall cue gives away its answer/);
+  assert.match(calls[1].preparationRetry!.reason, /A recall cue gives away its answer/);
+  assert.equal(calls[1].preparationRetry?.step, 'exercise');
+  assert.deepEqual(calls[1].preparationRetry?.rejectedDraft, { reply: '', action: {
+    kind: 'practice', title: 'Recover', detail: 'Data', exercise: { kind: 'recall', prompt: '修复',
+      choices: [], answer: '修复', accepted: [], explanation: 'Repair.' },
+  } });
   assert.equal(db.prepare("SELECT card->>'source' AS source FROM curation_preparations WHERE card->>'answer'='修复'").get()?.source, '');
   assert.equal((await start(j)).practice.card!.kind, 'recall');
 });
+
+const word = '透透气';
+const badRecall = { reply: '', action: { kind: 'practice', title: 'Private draft', detail: 'Recall', exercise: {
+  kind: 'recall', prompt: 'Get distracted.', answer: '分心', choices: [], accepted: [], explanation: 'Losing focus.',
+} } } as const satisfies TutorResult;
+
+async function prepareWord(j: Journal) {
+  await idle(j);
+  await j.act({ type: 'addWord', id: randomUUID(), text: word, context: '图书馆太闷了' });
+  await idle(j);
+  await j.curate();
+  await idle(j);
+}
+
+test('a rejected lesson goes only to its writer, then a clean first recall uses the replacement', async t => {
+  const calls: TurnContext[] = [];
+  const rejected: TutorResult = { beats: [{ id: 'bad', parts: [{ kind: 'note', text: 'Private draft' }] }] };
+  const { j, db } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.teach || ctx.practiceWord) calls.push(ctx);
+    return ctx.teach && calls.length === 1 ? rejected : demoTutor(ctx);
+  } });
+  await prepareWord(j);
+  assert.deepEqual(calls.map(c => c.trigger), ['teach', 'teach', 'practice']);
+  assert.deepEqual(calls[1].preparationRetry, {
+    step: 'wordLesson', reason: 'Teaching opens with a scene, not a note', rejectedDraft: rejected,
+  });
+  assert.deepEqual(situations.teach.buildInput(calls[1]).preparationRetry, calls[1].preparationRetry);
+  assert.equal(calls[2].preparationRetry, undefined);
+  assert.deepEqual(calls[2].taughtWith, ['屋里太闷了，我出去透透气。']);
+  assert.doesNotMatch(JSON.stringify(calls[2]), /Private draft/);
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.kind, 'lesson');
+  await j.act({ type: 'next', cardId: card.id, id: randomUUID() });
+  await idle(j);
+  assert.doesNotMatch(JSON.stringify(j.get()), /Private draft/);
+  assert.doesNotMatch(JSON.stringify(db.prepare('SELECT excerpt FROM teaching_events').all()), /Private draft/);
+});
+
+test('the original lesson survives a mismatched recall and a restart before its replacement', async t => {
+  const calls: TurnContext[] = [];
+  const { j, db, path } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.teach || ctx.practiceWord) calls.push(ctx);
+    if (ctx.practiceWord && !ctx.preparationRetry) return badRecall;
+    // Snapshot the committed rejection before any replacement has returned.
+    if (ctx.preparationRetry) db.prepare('VACUUM INTO ?').run(path + '.restart');
+    return demoTutor(ctx);
+  } });
+  await prepareWord(j);
+  assert.deepEqual(calls.map(c => c.trigger), ['teach', 'practice', 'practice']);
+  const retry = { step: 'firstRecall', reason: 'No matching fresh first recall for the lesson', rejectedDraft: badRecall };
+  assert.deepEqual(calls[2], { ...calls[1], preparationRetry: retry });
+  assert.deepEqual(situations.practiceGen.buildInput(calls[2]).preparationRetry, retry);
+  const verify = (connection: DatabaseSync) => {
+    const row = connection.prepare("SELECT status,attempts,card FROM curation_preparations WHERE status='ready'").get()!;
+    const [first, second] = JSON.parse(String(row.attempts));
+    assert.equal(first.step, retry.step);
+    assert.deepEqual(first.rejectedDraft, badRecall);
+    assert.equal(first.reason, retry.reason);
+    assert.equal(second.outcome, 'ready');
+    const { followUp, curation, ...lesson } = JSON.parse(String(row.card));
+    assert.deepEqual(lesson, first.acceptedLesson);
+    assert.equal(followUp.followUpTo, lesson.id);
+    assert.equal(followUp.answer, word);
+    assert.doesNotMatch(String(row.card), /Private draft/);
+    return lesson.id;
+  };
+  const id = verify(db);
+  const resumed: TurnContext[] = [];
+  const restarted = openJournal(path + '.restart', { ...demo, async tutor(ctx) {
+    resumed.push(ctx);
+    return demoTutor(ctx);
+  } });
+  try {
+    await idle(restarted);
+    assert.deepEqual(resumed, [calls[2]]);
+    using copy = new DatabaseSync(path + '.restart', { readOnly: true });
+    assert.equal(verify(copy), id);
+    assert.equal((await start(restarted)).practice.card?.id, id);
+    assert.doesNotMatch(JSON.stringify(restarted.get()), /Private draft/);
+  } finally { restarted.close(); }
+});
+
+test('a second rejection in a different step still spends the same plan retry', async t => {
+  const calls: TurnContext[] = [];
+  const { j, db, path } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.teach || ctx.practiceWord) calls.push(ctx);
+    if (ctx.teach && !ctx.preparationRetry) return { beats: [] };
+    if (ctx.practiceWord) return badRecall;
+    return demoTutor(ctx);
+  } });
+  await prepareWord(j);
+  assert.deepEqual(calls.map(c => c.trigger), ['teach', 'teach', 'practice']);
+  assert.equal(calls[2].preparationRetry, undefined);
+  const row = db.prepare("SELECT detail,card FROM curation_preparations WHERE status='deferred'").get()!;
+  assert.equal(row.card, null);
+  assert.match(String(row.detail), /Teaching needs .*Retry failed .*No matching fresh first recall/);
+  const trace = traceReport(path, ['--form', word]);
+  assert.match(trace, /rejected · wordLesson · Teaching needs/);
+  assert.match(trace, /deferred · firstRecall · No matching fresh first recall/);
+});
+
+test('withdrawal between attempts invalidates the saved lesson before a restart can reuse it', async t => {
+  const { j, db, path } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.practiceWord && !ctx.preparationRetry) return badRecall;
+    if (ctx.preparationRetry) db.prepare('VACUUM INTO ?').run(path + '.withdrawn');
+    return demoTutor(ctx);
+  } });
+  await prepareWord(j);
+  using copy = new DatabaseSync(path + '.withdrawn');
+  const decision = copy.prepare("SELECT decision FROM curation_preparations WHERE status='selected'").get()!.decision;
+  appendEvent(copy, { kind: 'admissionWithdrawn', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
+    text: '', targets: [word] });
+  const calls: TurnContext[] = [];
+  const resumed = openJournal(path + '.withdrawn', { ...demo, async tutor(ctx) {
+    calls.push(ctx);
+    return demoTutor(ctx);
+  } });
+  try {
+    await idle(resumed);
+    const original = copy.prepare('SELECT status,card FROM curation_preparations WHERE decision=?').get(decision)!;
+    assert.equal(original.status, 'invalidated');
+    assert.equal(original.card, null);
+    assert.ok(!calls.some(c => c.preparationRetry));
+    assert.notEqual((await start(resumed)).practice.card?.kind, 'lesson');
+  } finally { resumed.close(); }
+});
+
+test('a repeated cue gets its original exercise back and the demo writer avoids it', async t => {
+  const calls: TurnContext[] = [];
+  const repeated = { ...badRecall, action: { ...badRecall.action, exercise: {
+    ...badRecall.action.exercise, answer: '修复', prompt: 'Restore damaged data.',
+  } } };
+  const { j, db } = fixture(t, { ...demo, async tutor(ctx) {
+    if (!ctx.practiceWord) return demoTutor(ctx);
+    calls.push(ctx);
+    return calls.length === 1 ? repeated : demoTutor(ctx);
+  } });
+  db.prepare('UPDATE practice_state SET pending=?').run(JSON.stringify([{ ...catalogue[1], prompt: repeated.action.exercise.prompt }]));
+  upsertTarget(db, { form: '修复', origin: 'noticed', gloss: 'Restore damaged data.', at: new Date().toISOString() });
+  await idle(j);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[1].preparationRetry, {
+    step: 'exercise', reason: 'The exercise repeated a previous prompt', rejectedDraft: repeated,
+  });
+  assert.equal(db.prepare("SELECT status FROM curation_preparations").get()?.status, 'ready');
+  const fresh = { ...calls[1], previousPrompts: [] };
+  assert.equal(demoTutor({ ...fresh, preparationRetry: undefined }).action?.exercise?.prompt, repeated.action.exercise.prompt);
+  assert.equal(demoTutor(fresh).action?.exercise?.prompt, 'From memory: Restore damaged data.');
+});
+
+for (const step of ['refresh', 'correctionLesson'] as const) {
+  test(step + ' gets the whole rejected pair when its recall fails', async t => {
+    const calls: TurnContext[] = [];
+    let rejected: TutorResult | undefined;
+    const { j, db } = fixture(t, { ...demo, async tutor(ctx) {
+      const result = demoTutor(ctx);
+      if (!ctx[step] || ctx.writer?.focus !== (step === 'refresh' ? '分心' : '把…看得太绝对')) return result;
+      calls.push(ctx);
+      if (calls.length === 1) {
+        rejected = structuredClone(result);
+        rejected[step]!.recall.prompt = 'Private draft';
+        rejected[step]!.recall.explanation = '';
+        return rejected;
+      }
+      return result;
+    } });
+    await idle(j);
+    const message = step === 'refresh' ? '我在图书馆老是 get distracted。' : '下乡这个事情并不能看待得那么绝对。';
+    await j.act({ type: 'chat', id: randomUUID(), message, source: '' });
+    await j.act({ type: 'reflect', id: randomUUID(), source: '' });
+    await idle(j);
+    await j.curate();
+    await idle(j);
+    assert.equal(calls.length, 2);
+    assert.equal(calls[1].preparationRetry?.step, step);
+    assert.deepEqual(calls[1].preparationRetry?.rejectedDraft, rejected);
+    assert.match(calls[1].preparationRetry!.reason, /cloze|explanation/i);
+    assert.deepEqual(situations[step].buildInput(calls[1]).preparationRetry, calls[1].preparationRetry);
+    const card = db.prepare("SELECT card FROM curation_preparations WHERE status='ready' AND attempts->0->>'step'=?").get(step);
+    assert.ok(card);
+    assert.doesNotMatch(String(card.card), /Private draft/);
+  });
+}
 
 test('a journal has one comparison across handles, releases SQLite, and rejects a withdrawal during comparison', { timeout: 5000 }, async t => {
   const entered = gate();

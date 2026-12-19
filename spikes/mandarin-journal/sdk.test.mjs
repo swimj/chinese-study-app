@@ -89,14 +89,14 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.equal(ask.recentChatTurns, undefined);
   assert.equal(ask.previousPrompts, undefined);
   const reminderInput = { focus: 'Interchangeable words', forms: ['通用', '互换', '基本上可以互换'],
-    teaching: '这两个词基本上可以互换。', encounter: 'Can I swap these words?',
-    previousAttempt: { headline: 'Word choice', body: 'Compare 通用 and 互换.' } };
-  const preparationFeedback = 'Your previous attempt was rejected: missing 基本上可以互换.';
-  const retry = { ...input, trigger: 'reminder', reminder: reminderInput, preparationFeedback };
+    teaching: '这两个词基本上可以互换。', encounter: 'Can I swap these words?' };
+  const preparationRetry = { step: 'reminder', reason: 'Missing 基本上可以互换.',
+    rejectedDraft: { reminder: { headline: 'Word choice', body: 'Compare 通用 and 互换.' } } };
+  const retry = { ...input, trigger: 'reminder', reminder: reminderInput, preparationRetry };
   const copy = { headline: 'Can you swap them?', body: '通用 describes broad use. 这两个词基本上可以互换 means these words are usually interchangeable.' };
   replies = [structured({ reminder: copy })];
   assert.deepEqual(validateTurn('reminder', await tutorTurn(retry), retry), copy);
-  assert.deepEqual(userPayload(requests.at(-1)), { ...reminderInput, preparationFeedback });
+  assert.deepEqual(userPayload(requests.at(-1)), { ...reminderInput, preparationRetry });
   assert.deepEqual(required(requests.at(-1)), ['reminder']);
   assert.deepEqual(requests.at(-1).tools ?? [], []);
 

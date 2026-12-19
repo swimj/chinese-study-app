@@ -1,4 +1,7 @@
 import assert from 'node:assert/strict';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { createActivity } from './activity.ts';
@@ -59,7 +62,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
     await tutorTurn({ ...practice, openWriting });
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['practiceGen-v7', 'practiceGen-material-v8']);
+    ['practiceGen-v8', 'practiceGen-material-v9']);
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {
@@ -79,7 +82,7 @@ test('Model activity labels the paired recall and word retry prompts', async t =
     for (const turn of turns) await tutorTurn(turn);
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['correctionLesson-v6', 'refresh-v5', 'wordVariant-v4']);
+    ['correctionLesson-v7', 'refresh-v6', 'wordVariant-v4']);
 });
 
 test('screenshot classification and its tutor answer send pixels and meter both calls without retaining content in the trace', async t => {
@@ -251,3 +254,48 @@ test('failed and interrupted chat streams close their attempt, preserving any te
   assert.equal(terminal.inputTokens, 22);
   assert.equal(terminal.outcome, 'failed');
 });
+
+for (const failure of ['schema-invalid', 'unreadable', 'incomplete']) {
+  test('practice preparation through the SDK handles ' + failure + ' output', async t => {
+    const { openJournal } = await import('./journal.ts');
+    const { upsertTarget } = await import('./record.ts');
+    const { demoCuration } = await import('./demo-curation.ts');
+    const root = mkdtempSync(join(tmpdir(), 'journal-sdk-repair-'));
+    const path = join(root, 'fixture.sqlite');
+    const requests = [];
+    const action = { kind: 'practice', title: 'Restore', detail: 'Data', exercise: {
+      kind: 'recall', prompt: 'Restore corrupted data.', choices: [], answer: '修复', accepted: [], explanation: 'Repair.',
+    } };
+    const draft = { action }; // Missing the required reply.
+    t.mock.method(globalThis, 'fetch', async (_url, init) => {
+      requests.push(JSON.parse(init.body));
+      const output = requests.length > 1 ? JSON.stringify({ reply: '', action })
+        : failure === 'unreadable' ? '{' : JSON.stringify(draft);
+      const response = completed([message(output)], 100);
+      if (failure === 'incomplete') response.status = 'incomplete';
+      return Response.json(response);
+    });
+    const journal = openJournal(path, { mode: 'live', tutor: tutorTurn, compare: input => demoCuration(input) });
+    const db = new DatabaseSync(path);
+    t.after(() => { journal.close(); db.close(); rmSync(root, { recursive: true }); });
+    upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });
+    for (let i = 0; i < 200 && journal.busy(); i++) await new Promise(resolve => setImmediate(resolve));
+    assert.equal(journal.busy(), false);
+    const row = db.prepare('SELECT status, attempts FROM curation_preparations').get();
+    if (failure === 'incomplete') {
+      assert.equal(requests.length, 1);
+      assert.equal(row.status, 'deferred');
+      assert.deepEqual(JSON.parse(row.attempts).map(a => a.step), ['exercise']);
+      return;
+    }
+    assert.equal(requests.length, 2);
+    const payloads = requests.map(r => JSON.parse(r.input.find(item => item.role === 'user').content));
+    assert.equal(payloads[0].preparationRetry, undefined);
+    const retry = payloads[1].preparationRetry;
+    assert.equal(retry.step, 'exercise');
+    assert.match(retry.reason, failure === 'schema-invalid' ? /schema.*reply/ : /No readable JSON/);
+    if (failure === 'schema-invalid') assert.deepEqual(retry.rejectedDraft, draft);
+    else assert.ok(!('rejectedDraft' in retry));
+    assert.equal(row.status, 'ready');
+  });
+}
