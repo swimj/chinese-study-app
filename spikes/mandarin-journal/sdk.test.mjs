@@ -46,7 +46,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
     message: 'fixture',
     surface: 'read',
     source: 'example',
-    tutorHistory: [],
+    tutorHistory: [{ role: 'user', text: 'tutor-only context' }],
     chatHistory: [{ role: 'user', text: 'chat-only context' }],
     topic: 'Watching birds',
     practiceStatus: { pending: [{ title: 'An exercise', prompt: 'queued example' }], active: [] },
@@ -57,6 +57,12 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   };
   const required = (req) => req.text.format.schema.required.toSorted();
   const userPayload = (req) => JSON.parse(req.input.find((item) => item.role === 'user').content);
+  function assertFocusedRequest(req) {
+    assert.deepEqual(req.tools ?? [], []);
+    assert.doesNotMatch(req.instructions, /Use recall when|Consult recall|recent tutor exchanges|earlier tutor exchanges/);
+    assert.doesNotMatch(JSON.stringify(req.input), /tutor-only context|chat-only context|Watching birds|selected paragraph/);
+    for (const key of ['recentTutorTurns', 'recentChatTurns', 'topic']) assert.ok(!(key in userPayload(req)));
+  }
   replies = [
     {
       type: 'function_call',
@@ -77,6 +83,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.doesNotMatch(requests[0].instructions, /On reflect|On wordIntake|On miss|On practice,/);
   assert.match(JSON.stringify(requests[1].input), /sample observation/);
   const ask = userPayload(requests[0]);
+  assert.deepEqual(ask.recentTutorTurns, input.tutorHistory);
   assert.deepEqual(ask.practiceStatus, input.practiceStatus);
   assert.equal(ask.readingContext, input.readingContext);
   assert.equal(ask.recentChatTurns, undefined);
@@ -127,6 +134,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.equal(judged.landed, true);
   assert.deepEqual(judged.callback, callback);
   assert.equal(judged.valid_alternative, null);
+  assertFocusedRequest(requests.at(-1));
   assert.equal(userPayload(requests.at(-1)).callbackAvailable, true);
   assert.deepEqual(required(requests.at(-1)), ['ambiguous_cue', 'callback', 'landed', 'observation', 'reply', 'retry', 'valid_alternative']);
   assert.match(requests.at(-1).instructions, /On miss the learner is still practicing/);
@@ -152,6 +160,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
     assert.deepEqual(output.valid_alternative, alternativeOutput);
     assert.deepEqual(output.ambiguous_cue, expectedCue);
   }
+  assertFocusedRequest(requests.at(-1));
   assert.equal(userPayload(requests.at(-1)).source, miss.source);
   for (const invalid of [{ answer: miss.message, reason: 5 }, { answer: miss.message, reason: ' ' }]) {
     replies = [structured({ ...modelFeedback, valid_alternative: invalid, ambiguous_cue: null })];
@@ -189,10 +198,10 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.deepEqual(validateTurn('reveal', await tutorTurn(reveal), reveal), hook);
   const revealRequest = requests.at(-1);
   assert.equal(requests.length, beforeReveal + 1);
-  assert.deepEqual(revealRequest.tools ?? [], []);
+  assertFocusedRequest(revealRequest);
   assert.deepEqual(required(revealRequest), ['reply']);
   assert.ok(revealRequest.instructions.startsWith(voice));
-  assert.deepEqual(userPayload(revealRequest), { card: reveal.reveal, recentTutorTurns: input.tutorHistory });
+  assert.deepEqual(userPayload(revealRequest), { card: reveal.reveal });
   const reflectionTurns = Array.from({ length: 15 }, (_, i) => ({
     id: 'anchor-' + i,
     text: 'Learner message ' + i,
@@ -234,6 +243,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.throws(() => validateTurn('practiceGen', invalid, practice), /invalid contrast/);
   assert.deepEqual(required(requests.at(-1)), ['action', 'reply']);
   assert.match(JSON.stringify(requests.at(-1).text.format.schema), /"const":"practice"|"enum":\["practice"\]/);
+  assertFocusedRequest(requests.at(-1));
   assert.deepEqual(userPayload(requests.at(-1)).previousPrompts, input.previousPrompts);
   const silentCard = {
     kind: 'practice',
@@ -257,6 +267,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   replies = [structured({ reply: '', action: silentCard, everydayQuestion: true })];
   assert.equal(validateTurn('practiceGen', await tutorTurn(material), material).everydayQuestion, true);
   assert.deepEqual(required(requests.at(-1)), ['action', 'everydayQuestion', 'reply']);
+  assertFocusedRequest(requests.at(-1));
   assert.deepEqual(userPayload(requests.at(-1)).openWriting, openWriting);
   const nudge = { ...input, trigger: 'topicPreference', source: '你常去哪里散步？', previousPrompts: ['出门买菜之前，你会列清单吗？'] };
   replies = [structured({ topicDescription: 'Taking walks' })];
@@ -265,12 +276,18 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   const wordIntake = { text: '蜘', context: '蜘蛛', history: [], localWords: [] };
   const wordDecision = { kind: 'clarify', question: 'Study the whole word 蜘蛛?', suggestions: ['蜘蛛'] };
   replies = [structured({ wordDecision })];
-  const intake = { ...input, trigger: 'wordIntake', wordIntake };
+  const intake = { ...input, trigger: 'wordIntake', message: wordIntake.text, source: wordIntake.context, wordIntake };
   assert.deepEqual(validateTurn('wordIntake', await tutorTurn(intake), intake).wordDecision, wordDecision);
   assert.deepEqual(required(requests.at(-1)), ['wordDecision']);
-  assert.deepEqual(userPayload(requests.at(-1)).wordIntake, wordIntake);
-  assert.equal(userPayload(requests.at(-1)).recentTutorTurns, undefined);
+  assertFocusedRequest(requests.at(-1));
+  assert.deepEqual(userPayload(requests.at(-1)), { wordIntake });
   assert.doesNotMatch(JSON.stringify(requests.at(-1).text.format.schema), /"oneOf"/);
+  const clarified = { ...wordIntake, history: [{ question: wordDecision.question, suggestions: wordDecision.suggestions, reply: 'Yes' }] };
+  const ready = { kind: 'ready', words: [{ title: '蜘蛛', pinyin: 'zhīzhū', meaning: 'spider', example: '有蜘蛛。',
+    translation: 'There is a spider.', reuseId: null }], explanation: '蜘蛛 means spider.', saveRequested: false };
+  replies = [structured({ wordDecision: ready })];
+  assert.deepEqual((await tutorTurn({ ...intake, wordIntake: clarified })).wordDecision, ready);
+  assert.deepEqual(userPayload(requests.at(-1)), { wordIntake: clarified });
   // Split the structured response on every character, including JSON escapes.
   // The note itself stays internal even when a whole action was returned.
   const note = { kind: 'note', title: 'Internal title', detail: 'Internal detail', exercise: null };

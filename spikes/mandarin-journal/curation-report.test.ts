@@ -222,6 +222,25 @@ test('live names, aliases, journal sidecars and unsafe destinations fail before 
   assert.equal(readFileSync(unrelated, 'utf8'), 'unrelated');
 });
 
+test('margin evidence pairs each question with one reply, including events predating tutorSaid', t => {
+  const { path } = sandbox(t);
+  seed(path, (db, at) => {
+    const messages = [
+      { id: 'old', role: 'user', text: 'What does 徐行 mean?' }, { role: 'assistant', text: 'Walk slowly.' },
+      { id: 'new', role: 'user', text: 'Is it formal?' }, { role: 'assistant', text: 'Yes, try 慢慢走 in conversation.' },
+    ];
+    db.prepare("UPDATE journal SET body = json_set(body, '$.annotationThreads', json(?))")
+      .run(JSON.stringify([{ id: 'thread', anchor: { surface: 'read', quote: '徐行' }, messages }]));
+    const event = { at, kind: 'annotation' as const, surface: 'read', ref: 'thread' };
+    appendEvent(db, { ...event, id: 'old', text: messages[0].text });
+    appendEvent(db, { ...event, id: 'new', text: messages[2].text, context: { tutorSaid: messages[3].text } });
+  });
+  const { input } = curationPool(path, new Date());
+  assert.deepEqual(input.evidence.map(e => [e.text, e.tutorSaid]), [
+    ['What does 徐行 mean?', 'Walk slowly.'], ['Is it formal?', 'Yes, try 慢慢走 in conversation.'],
+  ]);
+});
+
 test('a saved margin discussion can lack a capture event and a new save can precede admission', t => {
   const { path } = sandbox(t);
   seed(path, (db, at) => {

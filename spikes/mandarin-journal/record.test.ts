@@ -68,7 +68,7 @@ test('chat is read through its reflection, so a reach the learner was shown link
     assert.match(String(event.context.tutorSaid), /分心/, 'the judgment sees the takeaways the learner read');
     const [judgment] = read(box.path, judgments);
     assert.equal(judgment.eventId, event.id);
-    assert.equal(judgment.source, 'demo:notice-v3');
+    assert.equal(judgment.source, 'demo:notice-v4');
     const target = read(box.path, targets).find((t) => t.form === '分心')!;
     assert.equal(target.origin, 'imported', 'the need attaches to the imported word rather than creating another');
     const top = j.priority()[0];
@@ -79,6 +79,40 @@ test('chat is read through its reflection, so a reach the learner was shown link
     j.close();
     box.done();
   }
+});
+
+test('each margin notice sees the selection and only the reply to that question', async t => {
+  const box = sandbox();
+  const requests: Record<string, unknown>[] = [];
+  const reply = 'Yes, 只是 works here. You could also say 就.';
+  const j = openJournal(box.path, {
+    ...demo,
+    async tutor(ctx) {
+      if (ctx.trigger === 'ask') return { reply, action: null };
+      if (ctx.trigger === 'notice') requests.push(notice.buildInput(ctx));
+      return demoTutor(ctx);
+    },
+  });
+  t.after(() => { j.close(); box.done(); });
+  const quote = '旧报刊亭';
+  const ownerId = 'riverside-kiosk';
+  const block = j.readingParagraphs(ownerId)![0];
+  const startOffset = block.text.indexOf(quote);
+  const id = randomUUID();
+  const question = 'Can I say 我只是看了一眼？';
+  const note = 'I remember that kiosk.';
+  await j.act({ type: 'annotationPost', id, message: question, askTutor: true,
+    anchor: { surface: 'read', ownerId, startId: block.id, endId: block.id, startOffset, endOffset: startOffset + quote.length, quote } });
+  await settle(j);
+  await j.act({ type: 'annotationPost', id: randomUUID(), annotationId: id, message: note, askTutor: false });
+  await settle(j);
+  const [asked, written] = read(box.path, events);
+  assert.deepEqual(asked.context, { respondingTo: quote, tutorSaid: reply });
+  assert.deepEqual(written.context, { respondingTo: quote });
+  assert.ok(!('tutorSaid' in requests[1]));
+  assert.deepEqual(requests.map(r => [r.kind, r.text, r.respondingTo, r.tutorSaid]), [
+    ['annotation', question, quote, reply], ['annotation', note, quote, undefined],
+  ]);
 });
 
 test('ChatGPT capture preserves the original evidence once across concurrent calls, retries and restart', async t => {
@@ -477,8 +511,10 @@ test('the newer notice queue skips judgments from an earlier notice version of t
     appendEvent(db, { ...event, id: 'same-model' });
     addJudgment(db, { at: at(22), id: 'old', eventId: 'same-model', source: 'model:x/notice-v1', body: { failed: 'timeout' } });
     addJudgment(db, { at: at(22), id: 'other', eventId: 'other-model', source: 'model:y/notice-v1', body: {} });
+    appendEvent(db, { ...event, id: 'margin', kind: 'annotation' });
+    addJudgment(db, { at: at(22), id: 'prior', eventId: 'margin', source: 'model:x/notice-v3', body: {} });
     const sources = noticeSourcesFor('model:x/');
-    assert.equal(sources[0], 'model:x/notice-v3');
+    assert.equal(sources[0], 'model:x/notice-v4');
     assert.equal(nextUnjudged(db, sources, at(21))?.id, 'other-model');
     addJudgment(db, { at: at(22), id: 'judged', eventId: 'other-model', source: 'model:x/notice-v2', body: {} });
     assert.equal(nextUnjudged(db, sources, at(21))?.id, 'new');
@@ -592,7 +628,7 @@ test('a tutor-endorsed recall retains its feedback and earns the correct priorit
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
     kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: true,
-    model: 'demo', prompt: 'feedback-v9',
+    model: 'demo', prompt: 'feedback-v10',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
   assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);

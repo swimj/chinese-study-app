@@ -9,7 +9,7 @@ export type RecallCallback = z.infer<typeof recallCallback>;
 const callbackSchema = z.union([revisionCallback, recallCallback]);
 export type CorrectionCallback = z.infer<typeof callbackSchema>;
 
-export const FEEDBACK_PROMPT = 'feedback-v9';
+export const FEEDBACK_PROMPT = 'feedback-v10';
 const description = z.string().trim().refine(text => text.length > 0 && text.length <= 400);
 const alternative = z.strictObject({ answer: z.string(), reason: description });
 const verdict = alternative.nullable().describe('Credit for an unlisted recall that demonstrates the target or a natural revision that resolves the point. Copy message exactly into answer.');
@@ -52,7 +52,7 @@ function validatedCallback(result: unknown, reply: string, input: TurnContext): 
 
 // A reaction to a missed choice or recall (miss) or an open response (answer).
 export const feedback: Situation<typeof schema, z.infer<typeof schema>> = {
-  instructions: `On miss the learner is still practicing. The source is a JSON string containing the card's kind, full prompt, expected answer, accepted forms, explanation, and encounter source. On recall it also includes targets, which may be empty. The message is the expression the learner typed on recall or the option they chose on a choice card. Ground your reply in this card's cue, its expected and accepted forms, and the learner's current answer. Only contrast an alternative the learner actually typed or chose on this card. ${earlierEncounter} Do not frame feedback as an answer to a question or doubt the learner has not raised here; earlier tutor exchanges are background, not the topic of this reply. Never lecture through a succession of routine misses.
+  instructions: `On miss the learner is still practicing. The source is a JSON string containing the card's kind, full prompt, expected answer, accepted forms, explanation, and encounter source. On recall it also includes targets, which may be empty. The message is the expression the learner typed on recall or the option they chose on a choice card. Ground your reply in this card's cue, its expected and accepted forms, and the learner's current answer. Only contrast an alternative the learner actually typed or chose on this card. ${earlierEncounter} Never lecture through a succession of routine misses.
 
 On a choice miss, offer one short reply if a precise cue, distinction or remembered example adds something to the revealed answer. Explain the option the learner actually chose, for example what it would say in this sentence. When the app has already supplied everything helpful, return reply="".
 
@@ -79,14 +79,11 @@ For contrast, use callback to supply the new typed recall. Name retryTarget in y
 On an open answer, when the point you just explained is about repairing a sentence, consider whether applying it once in a new situation would help. Most feedback needs no callback. If callbackAvailable and another turn is worthwhile, use kind="revision". Copy your brief explanation of the issue into point. Write one fresh, short Chinese sentence with the same flaw and different content from the learner's answer and previousPrompts. In issueParts quote the smallest Chinese fragment, or ordered fragments, that show the fault in both sentences. In fixes give close edits that preserve the intended meaning and break that faulty pattern. The grading tutor can credit freer rewrites. Use a single short English instruction when context helps, otherwise null. For the redundant question markers above, try 我可不可以明天再交吗？ with “Make the request sound natural.” The issueParts are 可不可以 and 吗. Either 我可不可以明天再交？ or 我可以明天再交吗？ works. Keep the later sentence and fixes out of your reply. The original answer's aptness is a separate judgment.
 
 If a later retrieval would earn the learner’s time, put one Mandarin expression from your reply in callback.form. Give a short reason grounded in this attempt. Prepare one typed recall in which the learner needs that same use of the expression. If you supplied 赶不上 when someone struggled to explain missing a bus, a friend at a museum could ask whether you can still make the last tour. Give the expression its natural slot. For instance, use hint “won’t make it in time for”, prompt “我们恐怕____最后一场讲解了。” and translation “I’m afraid we won’t make it in time for the last tour.”. An object after the blank distinguishes 赶不上 from 来不及, which would need another verb there. The answer is 赶不上. Choose your own scene for this learner. Move away from the original exercise, your correction and previousPrompts. ${recallFraming} Leave the expression, its pinyin and accepted answers out of the cue. Read the cue as the learner will see it. If the intended meaning is unclear, sharpen the situation or its sentence frame. Include other written forms of the expression that fit in accepted. ${cardExplanation} Keep the reason and the later cue out of reply.`,
+  tools: [],
   schema,
   buildInput: (input) => ({
     trigger: input.trigger,
-    surface: input.surface,
     source: input.source,
-    recentTutorTurns: input.tutorHistory.slice(-8),
-    topic: input.topic,
-    readingContext: input.readingContext,
     message: input.message,
     callbackAvailable: !!input.callbackAvailable,
     retryTarget: input.retryTarget,
