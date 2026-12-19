@@ -67,11 +67,13 @@ function contrastFixture(t: TestContext, rewrite: () => string) {
     const members = targets.map(({ id }) => ({ id, rationale: 'One contrast' }));
     const others = groups.filter(g => !members.some(m => m.id === g.id));
     return [{ ...groups[0], id: members[0].id, members, rank: 1, decision: 'selected', introduction: 'reminder',
-      objectives: ['contrast'], focus: 'When two expressions are interchangeable', reminder: draft,
+      objectives: ['contrast'], focus: 'When two expressions are interchangeable',
       taughtAt: targets[0].teaching![0].id }, ...others.map(g => ({ ...g, decision: 'deferred' as const, rank: null }))];
   }, async tutor(ctx) {
     calls.push(ctx);
-    return { reply: rewrite() };
+    return { reminder: ctx.preparationFeedback
+      ? { headline: 'When words can trade places', body: rewrite() }
+      : { headline: 'Two expressions', body: draft } };
   } });
   const at = new Date().toISOString();
   const forms = ['通用', '互换', '基本上可以互换'];
@@ -81,22 +83,27 @@ function contrastFixture(t: TestContext, rewrite: () => string) {
   return { ...result, calls };
 }
 
-test('a reminder repair keeps the cited contrast and both attempts survive assignment in CLI trace', async t => {
+test('the same writer retries the cited contrast and both attempts survive assignment in CLI trace', async t => {
   const { db, j, path, calls } = contrastFixture(t, () => repaired);
   await idle(j);
-  assert.equal(calls.length, 1, 'the comparison wrote attempt one');
-  assert.equal(calls[0].trigger, 'reminderRepair');
-  assert.equal(calls[0].reminderRepair?.draft, draft);
-  assert.match(calls[0].reminderRepair!.teaching, /基本上可以互换/);
+  assert.deepEqual(calls.map(c => c.trigger), ['reminder', 'reminder']);
+  assert.equal(calls[0].preparationFeedback, undefined);
+  assert.deepEqual(calls[1].reminder, calls[0].reminder);
+  assert.equal(calls[0].reminder?.focus, 'When two expressions are interchangeable');
+  assert.match(calls[0].reminder!.teaching, /基本上可以互换/);
   const row = db.prepare('SELECT status, attempts FROM curation_preparations').get()!;
   assert.equal(row.status, 'ready');
   const [first, retry] = JSON.parse(String(row.attempts));
   assert.match(first.reason, /基本上可以互换/);
-  assert.ok(calls[0].preparationFeedback?.includes(first.reason));
+  assert.ok(calls[1].preparationFeedback?.includes(first.reason));
   assert.equal(retry.outcome, 'ready');
   const card = (await start(j)).practice.card!;
   assert.equal(card.kind, 'reminder');
+  assert.equal(card.prompt, 'When words can trade places');
   assert.equal(card.reminder?.meaning, repaired);
+  assert.deepEqual(j.get().practice.removalForms, calls[0].reminder?.forms);
+  await j.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: card.id, form: '互换' });
+  assert.equal(j.get().practice.card, null);
   const trace = execFileSync(process.execPath, [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)),
     'trace', '--form', '通用'], { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
   assert.match(trace, /Attempt 1 · rejected · .*基本上可以互换/);
@@ -107,7 +114,7 @@ test('a reminder repair keeps the cited contrast and both attempts survive assig
 test('a second miss defers the same decision with both reasons and no substitute', async t => {
   const { db, j, calls } = contrastFixture(t, () => '这两个词基本上可以互换。');
   await idle(j);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   const row = db.prepare('SELECT status,detail,card FROM curation_preparations').get()!;
   assert.equal(row.status, 'deferred');
   assert.match(String(row.detail), /First attempt failed .*基本上可以互换.*Retry failed .*通用/);
@@ -125,27 +132,27 @@ test('a cooling reminder is final even when the draft also missed a form', async
   appendEvent(db, { kind: 'reminder', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
     text: 'Good reminder', context: { pieceId: 'focus:' + keys.join('/') + '/1' } });
   await idle(j);
-  assert.equal(calls.length, 0);
+  assert.equal(calls.length, 1);
   const row = db.prepare('SELECT status,detail FROM curation_preparations').get()!;
   assert.equal(row.status, 'deferred');
   assert.equal(row.detail, 'Reminder is cooling down');
 });
 
-test('a second connection can change evidence during repair and invalidate the result', async t => {
+test('a second connection can change evidence during the second draft and invalidate the result', async t => {
   const { db, j, calls } = contrastFixture(t, () => {
     appendEvent(db, { kind: 'admissionWithdrawn', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
       text: '', targets: ['互换'] });
     return repaired;
   });
   await idle(j);
-  assert.equal(calls.length, 1);
+  assert.equal(calls.length, 2);
   const row = db.prepare('SELECT status,card,attempts FROM curation_preparations').get()!;
   assert.equal(row.status, 'invalidated');
   assert.equal(row.card, null);
   assert.match(String(row.attempts), /基本上可以互换.*Evidence changed during preparation/);
 });
 
-test('a repair cannot overwrite a withdrawn selection even if the fingerprint still matches', async t => {
+test('a retry cannot overwrite a withdrawn selection even if the fingerprint still matches', async t => {
   const { db, j } = contrastFixture(t, () => {
     invalidatePlans(db, ['通用']);
     return repaired;

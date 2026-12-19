@@ -51,7 +51,7 @@ async function saveQuietWord(j: Journal) {
   assert.ok(piece?.word?.meaning, 'the intake kept a word with its meaning');
   const reply = j.get().tutor.at(-1)!;
   assert.equal(j.confirmDisplay([{ kind: 'tutor', id: reply.id! }]), 1);
-  return { pieceId: piece.id, form: quietForm, meaning: piece.word.meaning, context: encounter };
+  return { pieceId: piece.id, form: quietForm };
 }
 
 async function dailyMix(j: Journal) {
@@ -102,10 +102,12 @@ for (const [response, eligibleAt] of [
     const before = j.get();
     const callsBefore = calls.length;
 
-    const card = await dailyMix(j);
+    await j.curate();
+    assert.deepEqual(calls.slice(callsBefore), ['reminder'], 'background preparation writes the card');
+    const card = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card;
     assert.ok(card?.kind === 'reminder');
-    assert.equal(card.prompt, quietForm);
-    assert.deepEqual(card.reminder, reminder);
+    assert.notEqual(card.prompt, quietForm);
+    assert.deepEqual(card.reminder, { ...reminder, meaning: 'Imagine training for years to slay dragons. With no dragons to fight, that skill is 屠龙之技.' });
     assert.deepEqual(card.answerReading, { form: quietForm, pinyin: 'túlóngzhījì' });
     assert.deepEqual(card.choices, [good, known]);
     assert.equal(cardSeconds(card), 15);
@@ -113,6 +115,7 @@ for (const [response, eligibleAt] of [
     await assert.rejects(j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: quietForm }), /reminder response/);
     const answer = { id: randomUUID(), type: 'answer' as const, cardId: card.id, answer: response };
     const answered = await j.act(answer);
+    assert.deepEqual(calls.slice(callsBefore), ['reminder'], 'serving and answering use the prepared card');
     assert.ok(answered.practice.result, 'the choice reaches the normal result state');
     assert.equal(answered.practice.result.correct ?? null, null, 'neither response has a grade');
     assert.equal(answered.attempts.at(-1)?.id, answer.id, 'the response can be flagged through its attempt');
@@ -135,7 +138,8 @@ for (const [response, eligibleAt] of [
     assert.deepEqual(j.priority(), []);
     assert.deepEqual(j.get().tutor, before.tutor, 'a reminder starts no tutor follow-up');
     assert.equal(j.get().notice, before.notice);
-    assert.deepEqual(calls.slice(callsBefore), [], 'selecting and answering a quiet reminder needs no model call');
+    assert.equal(event.context.form, quietForm);
+    assert.equal(event.context.headline, card.prompt);
     assert.notEqual(j.get().practice.card?.kind, 'reminder', 'the session does not repeat its only reminder');
 
     t.mock.timers.setTime(Date.parse(eligibleAt) - 60_000);
@@ -148,7 +152,10 @@ for (const [response, eligibleAt] of [
 }
 
 test('a flagged reminder response has no effect on when its piece can return', async t => {
-  const { j, record } = setup(t);
+  let drafts = 0;
+  const { j, record } = setup(t, ctx => ctx.trigger === 'reminder'
+    ? { reminder: { headline: 'A useless skill ' + ++drafts, body: '屠龙之技 describes a skill with no practical use.' } }
+    : demoTutor(ctx));
   const piece = await saveQuietWord(j);
   const card = await dailyMix(j);
   assert.ok(card?.kind === 'reminder');
@@ -160,11 +167,26 @@ test('a flagged reminder response has no effect on when its piece can return', a
   assert.ok(flagged.attempts.find(attempt => attempt.id === attemptId)?.flagged);
   assert.equal(eventById(record, flagId)?.ref, attemptId);
   assert.equal(eventById(record, attemptId)?.kind, 'reminder', 'flagging preserves the response in the record');
+  await j.curate();
+  assert.ok(drafts > 1, 'another headline was prepared for the same word');
   await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
   await settle(j);
   assert.notEqual(j.get().practice.card?.kind, 'reminder', 'flagging does not repeat the card in the same session');
   assert.equal((await freshDailyMix(j))?.reminder?.pieceId, piece.pieceId);
   assert.deepEqual(j.priority(), []);
+});
+
+test('skipping a tracked word today excludes an already written reminder with a different headline', async t => {
+  const { j, record } = setup(t);
+  await saveQuietWord(j);
+  await j.curate();
+  const prepared = record.prepare("SELECT card FROM curation_preparations WHERE status='ready'").get()!;
+  const card = JSON.parse(String(prepared.card));
+  assert.notEqual(card.prompt, quietForm);
+  assert.equal(card.reminder.form, quietForm);
+  appendEvent(record, { id: randomUUID(), at: new Date().toISOString(), kind: 'skip',
+    surface: 'practice', text: '', targets: [quietForm] });
+  assert.equal((await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card, null);
 });
 
 test('a reminder cannot block a lesson earned by a later encounter', async t => {
@@ -186,8 +208,13 @@ test('a reminder cannot block a lesson earned by a later encounter', async t => 
   assert.equal(lesson?.prompt, quietForm);
 });
 
-test('a saved margin expression keeps the original Chinese passage and its own gloss', async t => {
+test('a saved margin passage informs the writer without appearing between headline and body', async t => {
   const { j } = setup(t, ctx => {
+    if (ctx.trigger === 'reminder') {
+      assert.ok(ctx.reminder?.encounter?.includes(block.text));
+      assert.equal(ctx.reminder?.teaching, '旧报刊亭 means an old newspaper kiosk.');
+      return { reminder: { headline: 'An old newsstand', body: '那家旧报刊亭还在卖报纸。 The old kiosk still sells newspapers.' } };
+    }
     if (ctx.trigger === 'ask') return { reply: '旧报刊亭 means an old newspaper kiosk.', action: {
       kind: 'stash', title: '旧报刊亭', detail: 'An old newspaper kiosk.', exercise: null,
     } };
@@ -205,8 +232,10 @@ test('a saved margin expression keeps the original Chinese passage and its own g
   await settle(j);
   assert.equal(j.confirmDisplay([{ kind: 'annotation', id: annotation, index: 1 }]), 1);
   const card = await dailyMix(j);
-  assert.equal(card?.reminder?.context, block.text);
-  assert.equal(card.reminder.meaning, 'An old newspaper kiosk.');
+  assert.equal(card?.prompt, 'An old newsstand');
+  assert.equal(card.reminder?.form, quote);
+  assert.equal(card.reminder.context, undefined);
+  assert.match(card.reminder.meaning, /still sells newspapers/);
 });
 
 test('a due recall comes first and the newly taught word’s read check preserves its schedule', async t => {

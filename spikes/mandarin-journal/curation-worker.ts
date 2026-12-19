@@ -123,8 +123,7 @@ function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[]
   for (const plan of selected) {
     const stale = current.for(plan.members) !== plan.fingerprint;
     const reused = !stale && previous.find(row => row.card && row.plan.fingerprint === plan.fingerprint &&
-      row.plan.revision === plan.revision && row.plan.group.taughtAt === plan.group.taughtAt &&
-      row.plan.group.reminder === plan.group.reminder);
+      row.plan.revision === plan.revision && row.plan.group.taughtAt === plan.group.taughtAt);
     if (reused) change(db, reused.plan.id, 'superseded', 'Carried into a later comparison');
     const card = reused && reused.card ? { ...reused.card, curation: { decision: plan.id, forms: plan.forms } } : undefined;
     insert.run(plan.id, plan.revision, stale ? 'invalidated' : card ? 'ready' : 'selected', new Date().toISOString(),
@@ -230,7 +229,7 @@ export function curationWorker(options: Options) {
         for (const row of rows) {
           if (row.status === 'reserve') continue;
           if (!row.card) return row;
-          if (!check(row.plan, row.card, true)) ready.add(row.card.prompt);
+          if (!check(row.plan, row.card, true)) ready.add(openingKey(row.card));
           if (ready.size >= READY) break;
         }
         // Never strand the learner if all generation calls failed. Once the
@@ -349,6 +348,9 @@ export function curationWorker(options: Options) {
   };
 }
 
+// Count the same openings even when their display headlines differ.
+const openingKey = (card: QueuedCard) => card.reminder?.form ?? card.prompt;
+
 type Bypass = { decision: string; reason: string };
 export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan, card: QueuedCard) => string | undefined,
   bypassed: Bypass[], replenish: () => void) {
@@ -369,7 +371,7 @@ export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan,
       continue;
     }
     if (ready) {
-      if (card.prompt !== ready.prompt && !(ready.kind === 'lesson' && card.kind === 'lesson')) remaining.add(card.prompt);
+      if (openingKey(card) !== openingKey(ready) && !(ready.kind === 'lesson' && card.kind === 'lesson')) remaining.add(openingKey(card));
       if (remaining.size >= LOW) break;
       continue;
     }

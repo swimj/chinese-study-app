@@ -199,3 +199,14 @@ export function evidenceOfTeaching(db: DatabaseSync, forms: string[], eventIds: 
     return [{ id: Number(row.id), objective: String(row.objective), excerpt }];
   });
 }
+
+/** The question or attempt behind this particular explanation, even when
+ * other encounters with the same spelling belong to the group. */
+export function teachingEncounter(db: DatabaseSync, teachingId: number): string | undefined {
+  const row = db.prepare('SELECT event_id FROM teaching_events WHERE id=?').get(teachingId);
+  if (typeof row?.event_id !== 'string') return;
+  const event = eventById(db, row.event_id);
+  if (!event) return;
+  const prompt = event.context.respondingTo ?? event.context.prompt;
+  return [typeof prompt === 'string' && prompt, event.text].filter(Boolean).join('\n') || undefined;
+}

@@ -10,7 +10,7 @@ import { wordIntake } from './word-intake.ts';
 import { mediaConsider } from './media.ts';
 import { notice, NOTICE_PROMPT } from './notice.ts';
 import { wordVariant } from './word-variant.ts';
-import { reminderRepair } from './reminder.ts';
+import { reminder } from './reminder.ts';
 import { refresh } from './refresh.ts';
 import { correctionLesson } from './correction-lesson.ts';
 import { teach } from './teach.ts';
@@ -20,7 +20,7 @@ import { voice } from './core.ts';
 export { voice, type TutorAction } from './core.ts';
 export type { Reflection } from './reflect.ts';
 
-export const situations = { ask, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, mediaConsider, notice, teach, correctionLesson, reminderRepair, refresh, wordVariant, admit };
+export const situations = { ask, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, mediaConsider, notice, teach, correctionLesson, reminder, refresh, wordVariant, admit };
 export type SituationName = keyof typeof situations;
 export type SituationOutput<K extends SituationName> = ReturnType<(typeof situations)[K]['validate']>;
 
@@ -39,7 +39,7 @@ export const promptVersions: Record<SituationName, string> = {
   notice: NOTICE_PROMPT,
   teach: 'teach-v3',
   correctionLesson: 'correctionLesson-v4',
-  reminderRepair: 'reminderRepair-v1',
+  reminder: 'reminder-v1',
   refresh: 'refresh-v3',
   wordVariant: 'wordVariant-v3',
   admit: 'admit',
@@ -72,8 +72,8 @@ export function situationFor(trigger: TurnContext['trigger']): SituationName {
       return 'notice';
     case 'wordVariant':
       return 'wordVariant';
-    case 'reminderRepair':
-      return 'reminderRepair';
+    case 'reminder':
+      return 'reminder';
     case 'refresh':
       return 'refresh';
     case 'correctionLesson':
@@ -104,7 +104,7 @@ const validators: { [K in SituationName]: (result: TutorResult, input: TurnConte
   notice: notice.validate,
   teach: teach.validate,
   correctionLesson: correctionLesson.validate,
-  reminderRepair: reminderRepair.validate,
+  reminder: reminder.validate,
   refresh: refresh.validate,
   wordVariant: wordVariant.validate,
   admit: admit.validate,

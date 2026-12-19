@@ -80,7 +80,8 @@ test('Daily mix teaches an admitted lookup and offers a declined lookup with its
   const reminder = next.practice.card;
   assert.equal(reminder?.kind, 'reminder');
   assert.equal(reminder.reminder?.form, '氍毹');
-  assert.equal(reminder.reminder?.context, sentence);
+  assert.equal(calls.find(c => c.trigger === 'reminder' && c.reminder?.forms.includes('氍毹'))?.reminder?.encounter, sentence);
+  assert.equal(reminder.reminder?.context, undefined);
   assert.equal(reminder.reminder?.meaning, meaning);
   await j.act({ type: 'answer', cardId: reminder.id, answer: "I've got this", id: randomUUID() });
   assert.deepEqual(events(db).map(e => e.kind), ['lesson', 'reminder']);

@@ -808,11 +808,15 @@ function refreshPrompt(card, tag) {
 function reminderContent(card, headingTag) {
   const body = node('div', undefined, 'reminder-content');
   const { form, meaning, context } = card.reminder;
-  const heading = practiceText(card, 'form', headingTag, form, 'prompt', card.answerReading);
-  heading.lang = 'zh';
+  // Older reminders used the tracked form as their prompt and could show a source line.
+  const headline = card.prompt || form;
+  const inHeading = headline.includes(form);
+  const heading = practiceText(card, 'form', headingTag, headline, 'prompt', inHeading ? card.answerReading : undefined);
+  if (headline === form) heading.lang = 'zh';
   body.append(heading);
   if (context) body.append(practiceText(card, 'context', 'p', context, 'sub'));
-  body.append(practiceText(card, 'meaning', 'p', meaning, 'reminder-meaning'));
+  body.append(practiceText(card, 'meaning', 'p', meaning, 'reminder-meaning',
+    !inHeading && meaning.includes(form) ? card.answerReading : undefined));
   return body;
 }
 function readCheckContent(card, headingTag) {

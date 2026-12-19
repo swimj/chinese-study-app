@@ -7,7 +7,7 @@ import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJour
 import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, takeReady,
   type Compare, type Gap, type Plan, type Rejection } from './curation-worker.ts';
 import { demoCuration } from './demo-curation.ts';
-import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal } from './teaching-events.ts';
+import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
 import { z } from 'zod';
 import { activityOutcome, observeActivityWrite, type ActivityStore } from './activity.ts';
 import { attachmentIdSchema, readAttachment } from './attachments.ts';
@@ -330,6 +330,7 @@ export type PracticeInputs = {
   readChecks: (s: State, now: Date, zone: string, cooling: ReadonlySet<string>) => ReadCheck[];
   coolingReadForms: (now: Date, zone: string) => Set<string>;
   catalogReading: (form: string) => string | undefined;
+  teachingEncounter: (id: number) => string | undefined;
   reminderDays: (zone: string) => Map<string, string>;
   event: (id: string) => RecordedEvent | undefined;
   refreshSentences: (form: string) => string[];
@@ -806,13 +807,13 @@ type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 type PracticeSource = {
   reading?: boolean; writingOnly?: boolean;
   source: string; externalNoteId?: string; purpose: TutorPurpose; target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
-} | { source: string; purpose: 'remind'; teaching: string; reminder: Reminder; stage?: never }
+} | { source: string; purpose: 'remind'; form: string; request: NonNullable<TurnContext['reminder']>; stage?: never }
   | { source: string; purpose: 'read'; readCheck: ReadCheck; stage?: never };
 /** A review can commit while a lesson or follow-up is being generated. */
 function retiredSource(pick: PracticeSource | undefined, retired: ReadonlySet<string>) {
   if (!pick || !retired.size) return false;
   if (pick.purpose === 'read') return retired.has(pick.readCheck.form);
-  if (pick.purpose === 'remind') return retired.has(pick.reminder.form);
+  if (pick.purpose === 'remind') return pick.request.forms.some(form => retired.has(form));
   if (pick.correction) return correctionForms(pick.correction).some(form => retired.has(form));
   if (pick.openForms?.some(form => retired.has(form))) return true;
   return !!pick.target && retired.has(pick.target.form);
@@ -860,7 +861,7 @@ function retiredCard(card: QueuedCard, inputs: Retirement): boolean {
     !!(card.correctionRecall && retired.has(card.correctionRecall.answer));
 }
 function expressionForms(card: QueuedCard): string[] {
-  if (card.kind === 'reminder') return [normalized(card.reminder.form)];
+  if (card.kind === 'reminder') return removablePracticeForms(card).map(normalized);
   if (card.kind === 'choice' || card.kind === 'recall')
     return [...new Set([exerciseForm(card), card.answer, ...(card.wordVariant ? [] : card.accepted ?? []), ...(card.targets ?? []),
       ...(card.reinforcedForms ?? [])].map(normalized))];
@@ -869,7 +870,7 @@ function expressionForms(card: QueuedCard): string[] {
 }
 const matchesForms = (card: QueuedCard, forms: ReadonlySet<string>) => expressionForms(card).some(form => forms.has(form));
 /** Explicit targets in play, including the obligations opened by feedback. */
-const cardForms = (card: QueuedCard) => card.kind === 'reminder' ? [card.reminder.form]
+const cardForms = (card: QueuedCard) => card.kind === 'reminder' ? removablePracticeForms(card)
   : [...(card.targets ?? []), ...(card.kind === 'lesson' ? card.correction?.relatedForms ?? [] : []), ...(card.followUp?.targets ?? []), ...(card.retry?.targets ?? [])];
 function formsInDeck(s: State) {
   return new Set([...s.pending, ...cardsInPracticeDay(s.practice)].flatMap(c => [...cardForms(c).map(normalized), ...(c.curation?.forms ?? []).map(normalized), ...expressionForms(c)]));
@@ -1136,15 +1137,12 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
       choices: [...readResponses.keys()], source: pick.source, readCheck, answer: '', explanation: '' };
   }
   if (pick.purpose === 'remind') {
-    const { reminder } = pick;
-    if (preparation && rejection) {
-      const { plan } = preparation;
-      const ctx = context(s, 'reminderRepair', '', s.practice.mode, pick.source);
-      ctx.reminderRepair = { focus: plan.group.focus, forms: plan.forms, teaching: pick.teaching, draft: reminder.meaning };
-      reminder.meaning = await render('reminderRepair', ctx);
-    }
-    return { id: randomUUID(), kind: 'reminder', purpose: 'remind', prompt: reminder.form,
-      choices: [...reminderResponses], source: pick.source, reminder, answer: '', explanation: '' };
+    const ctx = context(s, 'reminder', '', s.practice.mode, pick.source);
+    ctx.reminder = pick.request;
+    const { headline, body } = await render('reminder', ctx);
+    return { id: randomUUID(), kind: 'reminder', purpose: 'remind', prompt: headline,
+      choices: [...reminderResponses], source: pick.source, answer: '', explanation: '',
+      reminder: { pieceId: pick.source, form: pick.form, meaning: body } };
   }
   const mode = s.practice.mode;
   const sense = pick.readingSense;
@@ -1291,10 +1289,11 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
     const lookup = members.find(c => c.lookups?.length)?.lookups?.[0];
     const pieceId = grouped || contrast || refinement ? 'focus:' + members.map(c => c.key).sort().join('/') + '/' + taught.id :
       piece?.id ?? (lookup ? 'lookup:' + lookupKey(lookup) : 'teaching:' + taught.id);
-    const meaning = group.reminder ?? (!contrast && !refinement && !grouped && (piece?.word?.meaning ?? piece?.detail ?? lookup?.gloss));
-    if (!meaning) return 'Missing reminder for the selected distinction';
-    return { source: pieceId, purpose: 'remind', teaching: taught.excerpt, reminder: { pieceId, form: forms.join(' / '), meaning,
-      context: grouped ? undefined : reminderContext(encounterOf(s, piece, 'reminder') ?? lookup?.sentence, form) } };
+    const passage = reminderContext(encounterOf(s, piece, 'reminder') ?? lookup?.sentence, form);
+    const original = inputs.teachingEncounter(taught.id) ?? members.find(c => c.observation)?.observation?.line;
+    const encounter = [...new Set([original?.slice(0, 900), passage])].filter(Boolean).join('\n') || undefined;
+    return { source: pieceId, purpose: 'remind', form: forms.join(' / '),
+      request: { focus, forms, teaching: taught.excerpt, encounter } };
   }
   if (group.introduction === 'lesson') {
     if (correction) return { source: correction.line, purpose: 'teach', correction };
@@ -1417,7 +1416,10 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
 type Generated = QueuedCard | null | { failed: unknown };
 function duplicateCard(s: State, card: QueuedCard) {
   if (card.kind === 'read') return formsInDeck(s).has(normalized(card.readCheck.form));
-  if (card.kind === 'reminder') return cardsInPracticeDay(s.practice).some(c => cardForms(c).includes(card.reminder.form));
+  if (card.kind === 'reminder') {
+    const inPlay = formsInDeck(s);
+    return expressionForms(card).some(form => inPlay.has(form));
+  }
   // Ordinary generation can finish after a word variant. Reserve its Mandarin
   // sentence too, even if the two calls supplied different English frames.
   const prompts = card.followUp ? [card.prompt, card.followUp.prompt] : [card.prompt];
@@ -1903,7 +1905,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
   }
   if (c.kind === 'reminder') return {
     id: attempt.id, at, kind: 'reminder', surface: 'practice', ref: c.id, text: attempt.answer,
-    context: { ...c.reminder, ...(c.curation && { forms: c.curation.forms }) },
+    context: { ...c.reminder, headline: c.prompt, ...(c.curation && { forms: c.curation.forms }) },
   };
   return {
     id: attempt.id, at, kind: 'answer', surface: 'practice', ref: c.id, text: attempt.answer,
@@ -3473,6 +3475,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         if (piece) return { meaning: piece.word?.meaning, pinyin: piece.word?.pinyin,
           context: encounterOf(s, piece, 'reminder') };
       }, cooling, admission().retired),
+      teachingEncounter: id => teachingEncounter(db, id),
       reminderDays: zone => reminderDays(db, zone),
       event: id => eventById(db, id),
       refreshSentences: form => recentRefreshSentences(db, form),

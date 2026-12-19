@@ -14,6 +14,7 @@ import { materialInstructions, materialPrompt, materialSchema } from './situatio
 import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
+import type { ReminderRequest, ReminderCopy } from './situations/reminder.ts';
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
@@ -22,7 +23,7 @@ import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
 import { instructionsFor, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminderRepair' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes supplied only to a screenshot capture or its tutor answer. */
   image?: Buffer;
   focus?: CaptureFocus;
@@ -33,7 +34,7 @@ export interface TurnContext {
   teach?: TeachRequest;
   correctionLesson?: CorrectionLessonRequest;
   refresh?: RefreshRequest;
-  reminderRepair?: { focus: string; forms: string[]; teaching: string; draft: string };
+  reminder?: ReminderRequest;
   preparationFeedback?: string;
   wordVariant?: WordVariantRequest;
   reveal?: RevealCard;
@@ -98,6 +99,7 @@ export type TutorResult = {
   landed?: boolean | null;
   media?: MediaConsideration | null;
   notice?: Notice | null;
+  reminder?: ReminderCopy;
   beats?: RawBeat[] | null;
   correctionLesson?: CorrectionLesson | null;
   refresh?: RefreshPair | null;
