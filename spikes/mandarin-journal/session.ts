@@ -16,9 +16,9 @@ export type CardKind = 'choice' | 'open' | 'recall';
 /**
  * The exercise forms a card may take, by why it was asked for. An expression being
  * settled, reviewed or repaired is tested by typed recall. A choice only shows
- * recognition, so it is offered only for a contrast the learner has demonstrably
- * confused (contrast), and never for a word settling after teaching, where only typed
- * recall counts. Open production is conversation drawn from material, not the test
+ * recognition. Independent discretionary choices need evidence of confusion.
+ * A contrast lesson supplies its own choice outside this generator. Settling
+ * a word after teaching always requires typed recall. Open production is conversation drawn from material, not the test
  * of one expression.
  */
 export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
@@ -179,7 +179,7 @@ export function wrappingUp<C extends CardLike>(p: PracticeLike<C>): boolean {
   return !!s && !s.ended && !!s.wrapRequested;
 }
 
-/** A noticed lesson's prepared recall is placed from its recorded lesson event. */
+/** A correction or contrast lesson keeps its prepared follow-up on the lesson event. */
 const dueLessonRecall = (card?: CardLike) => !!card?.followUpTo &&
   (card.kind === 'recall' && !!card.correction || card.kind === 'choice' && !!card.contrastPair);
 

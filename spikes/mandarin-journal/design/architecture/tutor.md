@@ -54,7 +54,7 @@ flowchart TD
     V --> O["journal.ts<br/>apply validated reply, evidence or action"]
 ```
 
-The [live runner](../../tutor.ts) uses the Agents SDK. Most situations default to `gpt-6.2-sol`. Teaching and correction lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`.
+The [live runner](../../tutor.ts) uses the Agents SDK. Most situations default to `gpt-6.2-sol`. Vocabulary, correction and contrast lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`.
 
 When a reading reference or margin question includes a recent reading’s opening paragraph, the recent list keeps just that title for the visit. The [writer trial](../../../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) illustrates how practice writers distinguish an encounter from teaching and exercise material.
 

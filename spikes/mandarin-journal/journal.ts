@@ -931,7 +931,8 @@ const matchesForms = (card: QueuedCard, forms: ReadonlySet<string>) => expressio
 const cardForms = (card: QueuedCard) => card.kind === 'reminder' ? removablePracticeForms(card)
   : [...(card.targets ?? []), ...(card.kind === 'lesson' ? card.correction?.relatedForms ?? [] : []), ...(card.followUp?.targets ?? []), ...(card.retry?.targets ?? [])];
 function formsInDeck(s: State) {
-  return new Set([...s.pending, ...cardsInPracticeDay(s.practice)].filter(c => !c.contrastDismissed).flatMap(c => [...cardForms(c).map(normalized), ...(c.curation?.forms ?? []).map(normalized), ...expressionForms(c)]));
+  return new Set([...s.pending, ...cardsInPracticeDay(s.practice)].filter(c => !c.contrastDismissed)
+    .flatMap(c => [...cardForms(c).map(normalized), ...(c.curation?.forms ?? []).map(normalized), ...expressionForms(c)]));
 }
 function blockedByCorrection(card: QueuedCard, progress: CorrectionPractice): boolean {
   if (!progress.heldForms.size && !card.correction) return false;
@@ -1424,7 +1425,7 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
     const pair = asPair(group.pair);
     if (!pair || !contrast || objectives.length !== 1 || requested(plan))
       return 'A contrast lesson needs exactly two expressions and one discretionary contrast';
-    if (pair.some(f => inputs.retiredForms().has(f) || inputs.skippedForms().has(normalized(f))))
+    if (pair.some(f => inputs.retiredForms().has(f) || inputs.target(f)?.hosted?.dismissed || inputs.skippedForms().has(normalized(f))))
       return 'Excluded contrast expression';
     const events = plan.events.flatMap(id => inputs.event(id) ?? [])
       .filter(e => members.some(c => c.events.includes(e.seq)));
@@ -1483,10 +1484,11 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
   if (grouped && !contrast) return 'One typed answer cannot demonstrate this group of objectives';
   if (row && (row.target.origin !== 'saved' && row.target.origin !== 'lookup' || row.life || row.pressing || inputs.admitted().has(form))) {
     if (row.life && !row.stage || row.stage === 'first') return { wait: 'Recall outside its due window or already owed' };
-    const openForms = row.contrasts?.filter(c => c.state === 'open').map(c => c.confusedForm);
+    const openForms = row.contrasts?.filter(c => c.state === 'open' &&
+      (requested(plan) || !knowsPair(inputs.corrections().knownContrasts, [form, c.confusedForm]))).map(c => c.confusedForm);
     return { key: describeTarget(row.target), encounter: row.readingSense?.sentence ?? original ?? lookup?.sentence ?? target?.correction?.line,
       purpose: row.purpose === 'teach' ? 'review' : row.purpose, target: row.target, readingSense: row.readingSense,
-      stage: row.stage, taughtWith: row.taughtWith, contrast: row.contrast, openForms };
+      stage: row.stage, taughtWith: row.taughtWith, contrast: row.contrast && openForms?.length !== 0, openForms };
   }
   if (contrast) return 'A direct contrast needs an eligible practice target in the group';
   // A deliberately saved passage can support writing in context even when
@@ -1548,6 +1550,7 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
   const skipped = inputs.skippedForms();
   // A one-day skip holds the requested opening until tomorrow.
   const checkSkip = serving || !requested(plan);
+  if (card.contrastPair?.some(f => inputs.target(f)?.hosted?.dismissed)) return finalGap('Excluded contrast expression');
   if (plan.forms.some(f => retired.has(f) || checkSkip && skipped.has(normalized(f))) || retiredCard(card, inputs) ||
       checkSkip && matchesForms(card, skipped) || inputs.retiredChoice(card) || card.followUp && retiredCard(card.followUp, inputs))
     return finalGap('Excluded form or retired contrast');
@@ -1589,7 +1592,7 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
 /** One generation: a card, nothing new (null), or the error that stopped it. */
 type Generated = QueuedCard | null | { failed: unknown };
 function lessonAvailable(p: Practice, inputs: PracticeInputs) {
-  return freshAllowed(p) && !inputs.corrections().waiting.some(({ card }) =>
+  return !!freshAllowed(p) && !inputs.corrections().waiting.some(({ card }) =>
     !matchesForms(card, inputs.skippedForms()));
 }
 
@@ -1661,13 +1664,15 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
 }
 /** A saved deck or historical miss can outlive its comparison. Evaluate these
  * cards against the same replay as fresh generation, including unranked targets. */
-function retiredChoices(history: () => Contrasts) {
+function retiredChoices(history: () => Contrasts, lessons: () => CorrectionPractice) {
   let contrasts: Contrasts | undefined;
   return (card: QueuedCard) => {
     if (card.kind !== 'choice' || (card.targets?.length ?? 0) > 1) return false;
     const form = exerciseForm(card);
     const others = choiceForms(form, card.answer, card.choices);
     if (!others.length) return false;
+    if (card.purpose !== 'requested' && others.some(other => knowsPair(lessons().knownContrasts, [form, other])))
+      return true;
     contrasts ??= history();
     let pairs = contrasts.get(form);
     if (!pairs && !card.targets?.length) {
@@ -2276,6 +2281,7 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeO
   outbox.events.push(event);
   if ((card.kind === 'recall' || card.kind === 'choice') && card.targets?.length)
     outbox.judgments.push(choiceJudgment(attempt.id, result.correct === true, card.targets, at, card.kind, attempt.gradeSource));
+  // A contrast choice closes this lesson. A miss never opens a word lapse.
   if (card.kind === 'revision' || card.contrastPair) return;
   if (callback && 'kind' in callback) {
     const p = s.practice;
@@ -3150,6 +3156,9 @@ async function mutate(
         outbox.events.push({ id: a.id, at: now, kind: known ? 'knownContrast' : 'skip', surface: 'practice',
           ref: c.id, text: '', targets: [], context: { sessionId: p.session.id, contrastPair: c.contrastPair,
             ...(!known && { forms: c.contrastPair }) } });
+        // An unfinished lesson never showed its quiz. Don't count that
+        // sentence as a previous prompt if the lesson comes back tomorrow.
+        if (c.kind === 'lesson') delete c.contrastQuiz;
         if (known) {
           // Free both expressions for unrelated practice, including a request today.
           c.contrastDismissed = true;
@@ -3230,7 +3239,7 @@ async function mutate(
       if (c.kind === 'lesson') {
         if (a.type !== 'next') throw new JournalConflict('A lesson has nothing to answer.');
         putAsideCards(s, new Set(expressionForms(c)));
-        // Finishing a lesson teaches its word, under a graduation policy chosen now and kept with the event.
+        // Only a first vocabulary lesson assigns a graduation policy.
         outbox.events.push({
           id: a.id, at: now, kind: 'lesson', surface: 'practice', ref: c.id, text: '',
           context: {
@@ -3641,12 +3650,13 @@ export function readJournal(path: string) {
     let history: ReturnType<typeof practicePriorities> | undefined;
     const priorities = () => history ??= practicePriorities(db);
     let progress: CorrectionPractice | undefined;
+    const corrections = () => progress ??= priorities().corrections();
     const retirement = practiceRetirement(db, () => priorities().retired);
     if (hasRecord(db)) discardRetiredPractice(s, retirement);
     const unavailable = hasRecord(db) ? unavailableCard({
       ...retirement,
-      retiredChoice: retiredChoices(() => priorities().contrasts),
-      corrections: () => progress ??= priorities().corrections(),
+      retiredChoice: retiredChoices(() => priorities().contrasts, corrections),
+      corrections,
     }) : () => false;
     const practice = publicPractice(s, s.attempts, skipped, unavailable, () => priorities().learnerWithdrawals,
       id => hasRecord(db) ? eventById(db, id)?.at ?? null : null);
@@ -3680,14 +3690,15 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const priorities = () => ranking ??= prioritiesFrom(db, new Date(), zoneOf(db), admission());
     let states: Map<string, Ranked> | undefined;
     let correctionSnapshot: CorrectionPractice | undefined;
+    const corrections = () => correctionSnapshot ??= priorities().corrections();
     return {
       // A lesson on an older observation can carry its own correction and
       // owed recall even without a structured correction on a target row.
-      corrections: () => correctionSnapshot ??= priorities().corrections(),
+      corrections,
       target: form => targetByForm(db, form),
       states: () => states ??= new Map(priorities().states().map(row => [row.target.form, row])),
       skippedForms,
-      retiredChoice: retiredChoices(() => priorities().contrasts),
+      retiredChoice: retiredChoices(() => priorities().contrasts, corrections),
       admitted: () => admission().allowed,
       learnerWithdrawals: () => admission().learnerWithdrawals,
       ...practiceRetirement(db, () => admission().retired),

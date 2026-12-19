@@ -114,6 +114,13 @@ them plain. In a [correction lesson](design/practice/correction-contrast-desktop
 only the corrected example carries the mark. If the expression is
 missing, the whole example stays plain.
 
+In a [contrast lesson](design/practice-curation.md#contrast-lessons) both
+names appear immediately. Continue adds the second example beside the
+first in the same sequence. Each sentence highlights its own expression.
+**I already know this** (K) stays available through the unanswered quiz.
+The separate **Not worth studying** disclosure names each expression so
+the learner can withdraw just one.
+
 A stored reading stays hidden until requested. [Hovering over the
 sentence](design/practice/lesson-desktop.png) shows the whole reading in
 space reserved below it, so the translation and Continue stay still.

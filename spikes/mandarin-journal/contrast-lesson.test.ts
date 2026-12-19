@@ -1,5 +1,8 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { contrastEncounter, type Pair } from './contrast-lessons.ts';
+import type { Candidate } from './curation-pool.ts';
+import type { RecordedEvent } from './record.ts';
 import { demoTutor } from './practice.ts';
 import { contrastLesson, type ContrastLesson, type ContrastLessonRequest } from './situations/contrast-lesson.ts';
 import { validateTurn } from './situations/index.ts';
@@ -54,4 +57,22 @@ test('reject ambiguous, impossible, repeated and incomplete contrast quiz drafts
     assert.throws(() => validate({ quiz: { ...quiz, prompt } }), /one Mandarin blank/);
   assert.throws(() => validate({ first: { ...first, sentence: '我只是想看看。' } }), /Show 只/);
   assert.throws(() => validate({ first: { ...first, use: '' } }), /Show 只/);
+});
+
+test('the encounter comes from the learner’s action, even when the group has no target', () => {
+  const item: Candidate = { key: 'ask', id: 'C1', label: 'Question', forms: [], sources: ['ask'], events: [1] };
+  const event: RecordedEvent = { seq: 1, at: null, id: 'ask', ref: null, surface: 'home', kind: 'ask',
+    text: 'What does 只是 mean here?', targets: [], context: { tutorSaid: '只 can also mean only.' } };
+  const forms: Pair = ['只', '只是'];
+  const encounter = (change: Partial<RecordedEvent>) => contrastEncounter(forms, [item], [{ ...event, ...change }]);
+  assert.deepEqual(encounter({}), { forms: ['只是', '只'], encounter: event.text });
+  assert.equal(encounter({ text: 'What does it mean?' }), undefined);
+  assert.equal(encounter({ kind: 'answer', text: '只是', context: { kind: 'choice' } }), undefined);
+  assert.equal(encounter({ kind: 'annotation', text: 'Here?', context: { respondingTo: '只是' } })?.encounter, '只是');
+  for (const kind of ['chat', 'answer'] as const)
+    assert.equal(encounter({ kind, text: '我只想去看看。', context: { kind: 'open' } })?.encounter, '我只想去看看。');
+  const saved: Candidate = { ...item, forms: ['只'], sources: ['reading-save'],
+    readingSaves: [{ at: '', threadId: '1', source: { documentId: 'doc', title: 'Story', sentence: '他只带了一把伞。' } }] };
+  assert.equal(contrastEncounter(forms, [saved], [])?.encounter, '他只带了一把伞。');
+  assert.equal(contrastEncounter(forms, [{ ...item, forms, sources: ['target'] }], []), undefined);
 });

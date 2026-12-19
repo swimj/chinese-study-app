@@ -213,10 +213,15 @@ function trace(db: DatabaseSync, session?: string, form?: string) {
     session = String(row.session);
   }
   // A failed pass and a decline have members even when no exercise followed.
-  const match = `SELECT m.pass, m.decision FROM curation_members m, json_each(m.forms_json) f WHERE f.value=?`;
+  // A tutor-supplied companion may exist only on the revision, and learner
+  // writing and questions can carry no candidate forms at all.
+  const match = `SELECT m.pass, m.decision FROM curation_members m, json_each(m.forms_json) f WHERE f.value=?
+    UNION SELECT d.pass, d.id FROM curation_decisions d JOIN curation_revisions r ON r.id=d.revision,
+      json_each(r.forms_json) f WHERE r.introduction='contrastLesson' AND f.value=?`;
+  const keys = session ? [session] : [form!, form!];
   const passIds = db.prepare(`SELECT id FROM curation_passes WHERE id IN (${session
     ? 'SELECT d.pass FROM curation_decisions d JOIN curation_servings s ON d.id=s.decision WHERE s.session=?'
-    : 'SELECT pass FROM (' + match + ')'}) ORDER BY seq`).all(session ?? form!);
+    : 'SELECT pass FROM (' + match + ')'}) ORDER BY seq`).all(...keys);
   const passes = passIds.map(row => passTrace(db, String(row.id)));
   const events = db.prepare(`WITH actions AS (
       SELECT * FROM events WHERE ref=? AND kind IN ('answer','lesson','reminder','refresh','knownContrast','skip','admissionWithdrawn')
@@ -229,7 +234,7 @@ function trace(db: DatabaseSync, session?: string, form?: string) {
     FROM curation_servings s LEFT JOIN curation_decisions d ON d.id=s.decision
     LEFT JOIN practice_presentations p ON p.session_id=s.session AND p.card_id=s.card
     WHERE ${session ? 's.session=?' : 's.decision IN (SELECT decision FROM (' + match + '))'}
-    ORDER BY s.rowid`).all(session ?? form!).map(s => ({
+    ORDER BY s.rowid`).all(...keys).map(s => ({
       session: s.session, card: s.card, position: s.position, at: s.at, presented: s.presented, reason: s.reason,
       decision: s.decision, pass: s.pass, revision: s.revision, detail: JSON.parse(String(s.detail)),
       events: events.all(s.card, s.session, s.session), teaching: teaching.all(s.card),
