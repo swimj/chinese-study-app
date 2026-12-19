@@ -185,15 +185,16 @@ export function createActivity(db: DatabaseSync) {
     action<T>(label: string, reference: string, work: () => Promise<T>, requestStarted?: number) {
       return execute(begin(db, 'action', label, 'foreground', { reference }, undefined, requestStarted), work);
     },
-    background<T>(kind: string, reference: string, work: () => Promise<T>): Promise<T> {
+    background<T>(kind: string, reference: string, work: () => Promise<T>,
+      { jobLabel = kind, actionLabel }: { jobLabel?: string; actionLabel?: string } = {}): Promise<T> {
       const origin = db.prepare(`SELECT s.id,s.actionId FROM activity_links l JOIN activity_spans s ON s.id=l.spanId
         WHERE l.kind=? AND l.reference=?`).get(kind, reference);
-      if (origin) return execute(begin(db, 'job', kind, 'background', { reference },
+      if (origin) return execute(begin(db, 'job', jobLabel, 'background', { reference },
         { id: String(origin.id), actionId: String(origin.actionId) }), work);
-      // Older persisted jobs have no producer. Give retries a common, explicitly background root.
-      return execute(begin(db, 'action', 'Previously queued · ' + kind, 'background', { reference }), async () => {
+      // A worker can start its own action. Only unlinked jobs without a known trigger need the fallback.
+      return execute(begin(db, 'action', actionLabel ?? 'Previously queued · ' + kind, 'background', { reference }), async () => {
         link(kind, reference);
-        return activityStep('job', kind, work, { reference });
+        return activityStep('job', jobLabel, work, { reference });
       });
     },
     report(hours: number) {

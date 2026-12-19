@@ -9,7 +9,7 @@ import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePla
 import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
 import { z } from 'zod';
-import { activityOutcome, observeActivityWrite, type ActivityStore } from './activity.ts';
+import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
 import { attachmentIdSchema, readAttachment } from './attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './situations/capture.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './import-validation.ts';
@@ -3814,9 +3814,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return result;
   }
 
-  function background<T>(kind: string, reference: string, work: () => Promise<T>) {
-    return activity ? activity.background(kind, reference, work) : work();
-  }
+  const background: ActivityStore['background'] = activity?.background ?? ((_kind, _reference, work) => work());
   function queueMedia(s: State, before: Set<string>) {
     const first = s.mediaJobs.length;
     queueMediaJobs(s, before);
@@ -4115,11 +4113,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const plan: LookupReview[] = [];
     for (const encounter of candidates) {
       if (closed) return;
-      const body = await background('Reading admission', passId, async () => {
+      const body = await activityStep('job', 'Reading admission', async () => {
         const result = await judgeAdmission(lookupRequest(encounter, events, judgments), backend);
         activityOutcome(result.failed ? 'Failed' : 'Judged');
         return result;
-      });
+      }, { reference: passId });
       plan.push({ encounter, source, at: new Date().toISOString(), body });
     }
     if (!plan.length || closed) return;
@@ -4511,7 +4509,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     return { wake, busy: () => running };
   }
   const curation = curationWorker({
-    db, path, zone: () => zoneOf(db), background, review: prepareLookupReviews,
+    db, path, zone: () => zoneOf(db), background, link: activity?.link, review: prepareLookupReviews,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
     prepare: preparation => {
       const { s, inputs } = transaction(db, 'BEGIN', () => {

@@ -418,10 +418,19 @@ runs after a session ends, after about ten quiet minutes following changes
 such as a save, lookup or new judgment, at the 4 a.m. local rollover and on
 restart. Only one pass runs for the journal at a time. There is no daily
 pass limit. Unchanged valid selections can carry across a restart or rollover
-after revalidation. In [Model activity](#inspect-model-activity), look for
-**Curate practice**, **Reading admission** and **Prepare curated practice**.
+after revalidation.
 One comparison can rank up to 36 openings. The worker aims to keep seven
 ready and replenishes in the background when fewer than three are available.
+
+In [Model activity](#inspect-model-activity), open a **Curate practice**
+action. Its label says what started the pass, such as **after a session**
+or **quiet after changes**. The trace shows any **Reading admission**
+reviews and names each card by its introduction and expression or focus,
+for example **Prepare curated practice · reminder 从外看**. Retries and
+later top-ups count toward the pass that selected the plan, even across
+restarts. If a later comparison selects the same plan again, look under
+that newer pass for its preparation. Plans selected before the journal
+recorded these links can still appear under **Previously queued**.
 
 To follow a session on a fresh fixture, open **Practice**, answer the queued
 choice with **只是**, then continue to **分心**. Choose **Refresh my memory**,

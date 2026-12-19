@@ -298,6 +298,50 @@ for (const [label, source] of [
   assert.deepEqual(journal.get().attempts, attemptsBefore);
 });
 
+test('a pass counts its reading admission, comparison and card writers once', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'activity-admission-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'journal.sqlite');
+  const ledger = readerLedger(path);
+  for (const documentId of ['article', 'essay']) ledger.record({
+    documentId, blockId: 'p', endBlockId: 'p', sourceEnd: 1, startedAt: new Date().toISOString(),
+    input: { kind: 'tap', text: '散场以后，我们一起回家。', start: 0, end: 1 },
+    result: { start: 0, end: 2, route: 'context', evidence: { selectedSenseId: null },
+      answer: { span: '散场', pinyin: 'sànchǎng', gloss: 'The show ends.' } },
+  });
+  using db = new DatabaseSync(path);
+  const activity = createActivity(db);
+  function metered<T>(label: string, result: T) {
+    return activityStep('model', label, async span => {
+      span.usage({ usage: { cost: 0.125 } });
+      return result;
+    }, { provider: 'openrouter' });
+  }
+  const journal = openJournal(path, { ...backend,
+    tutor: ctx => metered(ctx.trigger, demoTutor(ctx)),
+    compare: async input => metered('Compare', await demoCuration(input)),
+  }, activity);
+  try {
+    await settled(() => !journal.busy());
+    const { actions, summary, behaviors } = activity.report(1);
+    assert.deepEqual(actions.map(a => a.label), ['Curate practice · on restart']);
+    const { action, spans } = activity.trace(actions[0].id)!;
+    const jobs = spans.filter(s => s.kind === 'job');
+    const admission = jobs.find(s => s.label === 'Reading admission')!;
+    assert.equal(admission.reference, action.reference);
+    assert.equal(spans.find(s => s.label === 'admit')?.parentId, admission.id);
+    const lesson = jobs.find(s => s.label === 'Prepare curated practice · lesson 散场')!;
+    assert.equal(spans.find(s => s.label === 'teach')?.parentId, lesson.id);
+    const calls = spans.filter(s => s.kind === 'model');
+    assert.deepEqual(calls.map(s => s.label), ['admit', 'Compare', 'teach', 'practice']);
+    assert.ok(calls.every(s => s.phase === 'background'));
+    const total = [4, 0.5];
+    assert.deepEqual([action.callCount, action.knownUsd], total);
+    assert.deepEqual([summary.calls, summary.knownUsd], total);
+    assert.deepEqual(behaviors.map(b => [b.calls, b.knownUsd]), [total]);
+  } finally { journal.close(); }
+});
+
 test('curation and generation run as background jobs while notices follow their event', async () => {
   const activity = createActivity(new DatabaseSync(':memory:'));
   let generated = 0;
@@ -359,7 +403,8 @@ test('curation and generation run as background jobs while notices follow their 
     for (const call of calls) {
       const job = activity.trace(call.actionId)!.spans.find(s => s.id === call.parentId)!;
       assert.equal(call.phase, 'background');
-      assert.equal(job.label, 'Prepare curated practice');
+      assert.equal(call.actionId, comparison.actionId);
+      assert.match(job.label, /^Prepare curated practice · direct (Learner line [0-9]+|Start a fresh everyday conversation)/);
       assert.ok(activity.db.prepare('SELECT 1 FROM curation_preparations WHERE decision=?').get(job.reference));
     }
 

@@ -3,6 +3,7 @@
 import { createHash, randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
+import type { ActivityStore } from './activity.ts';
 import { addPrior, appendPass, initializeHistory, type HistoricalDecision } from './curation-history.ts';
 import { collectCuration, type Candidate } from './curation-pool.ts';
 import { curate, decisions, instructions, version, type Group } from './curation-report.ts';
@@ -39,10 +40,20 @@ type Options = {
   zone: () => string;
   compare?: Compare;
   review: (passId: string) => Promise<void>;
-  background: <T>(name: string, ref: string, work: () => Promise<T>) => Promise<T>;
+  background: ActivityStore['background'];
+  link?: ActivityStore['link'];
   prepare: (preparation: Preparation) => Promise<Prepared>;
   checks: () => (plan: Plan, card: QueuedCard, serving: boolean) => Gap | undefined;
 };
+const triggers = {
+  restart: 'on restart',
+  rollover: 'at the start of a new learning day',
+  quiet: 'quiet after changes',
+  'session end': 'after a session',
+  manual: 'started manually',
+};
+type Trigger = keyof typeof triggers;
+const preparationKind = 'Prepare curated practice';
 const QUIET_MS = 10 * 60_000;
 const LOW = 3;
 const READY = 7;
@@ -158,6 +169,7 @@ function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[]
       stale ? 'Evidence changed during comparison' : card ? 'Carried over' : 'Awaiting preparation',
       card ? JSON.stringify(card) : null, JSON.stringify(plan));
   }
+  return selected;
 }
 
 function alive(pid: number, owner: string) {
@@ -170,7 +182,7 @@ export function curationWorker(options: Options) {
   const { db, path, compare, background } = options;
   let closed = false;
   let running: Promise<void> | undefined;
-  let trigger: string | undefined;
+  let trigger: Trigger | undefined;
   let dirtyAt: number | undefined;
   let day = practiceDay(new Date(), options.zone());
   let topUp = false;
@@ -200,7 +212,7 @@ export function curationWorker(options: Options) {
     return data;
   }
 
-  async function pass(why: string, id: string) {
+  async function pass(why: Trigger, id: string) {
     await options.review(id);
     if (closed) return;
     const frozen = write(() => {
@@ -238,13 +250,16 @@ export function curationWorker(options: Options) {
       return;
     }
     if (closed) return;
-    write(() => {
+    const selected = write(() => {
       const current = index(recheck());
       const history = appendPass(db, data, { ...info, usage, raw }, groups);
-      publish(db, data, history, current);
+      const plans = publish(db, data, history, current);
       if (index(data).whole !== current.whole) dirtyAt = Date.now();
       db.prepare('UPDATE curation_worker SET compared=?').run(compared);
+      return plans;
     });
+    // Link even picks below the ready window. A failed activity write must never roll back the comparison.
+    for (const plan of selected) options.link?.(preparationKind, plan.id);
   }
 
   async function replenish() {
@@ -274,7 +289,9 @@ export function curationWorker(options: Options) {
       let failedWriter: WriterAttempt | undefined;
       try {
         // prepare reads its inputs synchronously before its first model await.
-        result = await background('Prepare curated practice', plan.id, () => options.prepare(preparation));
+        const subject = plan.forms.join(' / ') || plan.group.focus;
+        result = await background(preparationKind, plan.id, () => options.prepare(preparation),
+          { jobLabel: `${preparationKind} · ${plan.group.introduction} ${subject}` });
       } catch (error) {
         if (preparation.attempt) failedWriter = { step: preparation.attempt.step };
         result = finalGap(error instanceof Error ? error.message.slice(0, 200) : 'Generation failed');
@@ -326,7 +343,8 @@ export function curationWorker(options: Options) {
         if (why) {
           dirtyAt = undefined;
           const id = randomUUID();
-          await background('Curate practice', id, () => pass(why, id));
+          await background('Curate practice', id, () => pass(why, id),
+            { actionLabel: 'Curate practice · ' + triggers[why] });
         }
         if (!closed) await replenish();
       }
@@ -335,7 +353,7 @@ export function curationWorker(options: Options) {
       if (!closed) db.prepare('UPDATE curation_worker SET pid=NULL,owner=NULL WHERE owner=?').run(owner);
     }
   }
-  function wake(why?: string) {
+  function wake(why?: Trigger) {
     if (closed) return Promise.resolve();
     if (why) trigger = why;
     else topUp = true;
