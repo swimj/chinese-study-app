@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { scriptedQueued, seedCatalogue, seedQueued } from './test/queued.ts';
+import { demoCuration } from './demo-curation.ts';
 import { buildFixture } from './fixture.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
 import { openJournal, readJournal } from './journal.ts';
@@ -586,8 +587,10 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
   });
   db.close();
   const asked: { form: string; message: string; forms?: string[] }[] = [];
+  let ready = false;
   const j = openJournal(box.path, {
     ...demo,
+    compare: async input => ready ? demoCuration(input) : [],
     tutor: async (ctx) => {
       if (ctx.trigger !== 'practice') return demoTutor(ctx);
       asked.push({ form: ctx.practiceWord?.title ?? 'material', message: ctx.message, forms: ctx.exerciseForms });
@@ -600,8 +603,7 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
     await j.act({ id: randomUUID(), type: 'reflect', source: '' });
     await j.act({ id: randomUUID(), type: 'addWord', text: '透透气', context: '图书馆太闷了' });
     await settle(j);
-    const review = asked.find(a => a.form === '修复');
-    asked.length = 0;
+    ready = true;
     const ranked = Object.fromEntries(j.priority().map((r) => [r.target.form, r.purpose]));
     assert.deepEqual(ranked, { 分心: 'weakness', 透透气: 'teach', 修复: 'review' });
     await j.curate();
@@ -621,7 +623,7 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
     assert.equal((cards.find(c => c.answer === '分心') as { kind?: string }).kind, 'refresh');
     assert.equal(message['分心'], undefined, 'the refresh pair is generated together');
     assert.match(message['透透气'], /typed recall/, 'the paired recall is prepared with the lesson');
-    assert.match(message['修复'] ?? review!.message, /recall exercise/);
+    assert.match(message['修复'], /recall exercise/);
     for (const a of asked.filter((x) => x.form !== 'material')) assert.deepEqual(a.forms, ['recall'], a.form + ' may only be recalled');
   } finally {
     j.close();
@@ -1739,6 +1741,7 @@ for (const firstCloser of ['retry', 'callback'] as const) {
     let j = openJournal(box.path, backend);
     const db = new DatabaseSync(box.path);
     try {
+      await settle(j);
       await j.act({ id: randomUUID(), type: 'chat', message: '我老是 get distracted。', source: '' });
       await j.act({ id: randomUUID(), type: 'reflect', source: '' });
       await settle(j);
@@ -2228,6 +2231,7 @@ function lessonTutor() {
   };
 }
 async function startWithLesson(j: Journal) {
+  await settle(j);
   await j.act({ id: randomUUID(), type: 'addWord', text: '透透气' });
   for (const message of ['演出散场了。', '阳台上有麻雀。', '这些数据需要修复。'])
     await j.act({ id: randomUUID(), type: 'chat', message, source: '' });
@@ -2534,7 +2538,10 @@ test('flagging a missed retry withdraws that exercise without skipping the expre
 test('revealing a scheduled recall resets clean progress like a wrong answer, and flagging restores it', async (t) => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T12:00:00Z') });
   const box = sandbox();
-  const j = openJournal(box.path, lessonTutor());
+  // Reserve this word for the scheduled recall. A recognition check
+  // prepared at wrap-up could otherwise use today's opening first.
+  const j = openJournal(box.path, { ...lessonTutor(), compare: async input =>
+    (await demoCuration(input)).filter(g => !g.objectives.includes('recognition')) });
   const record = new DatabaseSync(box.path, { readOnly: true });
   const target = '透透气';
   const priority = (at?: Date) => j.priority(at).find((r) => r.target.form === target);

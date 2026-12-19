@@ -23,7 +23,7 @@ type Trace = {
   }[];
   passes: {
     id: string; input: CurationView; snapshot: CurationInput;
-    members: { candidate: string; key: string; decision: string; assessment: string }[];
+    members: { candidate: string; key: string; decision: string | null; assessment: string | null }[];
     decisions: { id: string; revision: string; forms: string[]; group: Group }[];
   }[];
 };
@@ -88,12 +88,16 @@ test('the fixture CLI identifies requested practice and traces a prepared openin
   assert.equal(chosen.group.decision, 'selected');
   assert.equal(chosen.group.introduction, 'refresh');
   assert.ok(chosen.group.rationale.trim());
-  assert.ok(pass.decisions.some(d => d.group.decision === 'declined'), 'the report includes unchosen alternatives');
+  assert.ok(pass.members.some(m => m.decision === null), 'the report includes unchosen alternatives');
   assert.equal(pass.members.length, pass.input.candidates.length);
   for (const { id, key } of pass.snapshot.candidates) {
     const member = pass.members.find(m => m.candidate === id && m.key === key)!;
+    if (!member.decision) {
+      assert.equal(member.assessment, null);
+      continue;
+    }
     const decision = pass.decisions.find(d => d.id === member.decision)!;
-    assert.ok(member.assessment.trim());
+    assert.ok(member.assessment?.trim());
     assert.equal(decision.group.members.find(m => m.id === id)?.rationale, member.assessment);
   }
   const text = cli('--session', 'latest');

@@ -233,11 +233,13 @@ export const modelCalls = {
       addedValue: 'visibility policy', truthfulness: 'visibility policy', tone: 'visibility policy', reasons } } },
   },
   curate: {
-    purpose: 'Group and rank worthwhile next steps for Daily mix.',
+    purpose: 'Choose additions to Daily mix within available vacancies.',
     input: {
+      vacancies: 'maximum discretionary additions', prepared: { candidates: 'covered subjects', forms: 'expression group',
+        focus: 'intended sense or capability', objectives: 'skills covered', exercise: 'type of practice already planned' },
       asOf: 'evidence cutoff', today: 'learning day', excluded: 'unavailable forms', knownContrasts: 'pairs the learner already knows',
       candidates: {
-        id: 'assessment key', learnerRequest: 'required practice aim', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
+        id: 'group membership and prepared coverage', learnerRequest: 'required practice aim', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
         target: { kind: 'expression type', gloss: 'meaning', pinyin: 'reading', origin: 'provenance', createdAt: 'age', correction,
           hosted: { addedAt: 'first save', lastPractisedAt: 'recency', dueAt: 'review timing', attempts: 'exposure',
             incorrect: 'error count', lastIncorrectAt: 'last miss', recentMistakes: 'error pattern' } },
@@ -270,9 +272,8 @@ export const modelCalls = {
         recognition: 'self-report', taught: 'prior instruction', reference: 'expected answer',
       },
     },
-    output: { assessments: { focus: 'writer objective', taughtAt: 'teaching receipt check', value: 'curation report',
-      objectives: 'practice planning', introduction: 'renderer choice', pair: 'two expressions to teach together', rationale: 'decision history', join: 'group assembly' },
-      order: 'selection and rank' },
+    output: { additions: { members: 'group candidate IDs', focus: 'writer objective', taughtAt: 'teaching receipt check',
+      objectives: 'practice planning', introduction: 'renderer choice', pair: 'two expressions to teach together', rationale: 'decision history' } },
   },
   judgeImport: {
     purpose: 'Distinguish a readable page from a blocked import.',

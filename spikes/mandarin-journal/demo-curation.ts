@@ -5,19 +5,21 @@ import type { Group } from './curation-report.ts';
 
 export async function demoCuration(input: CurationView, allRefreshes = false): Promise<Group[]> {
   let rank = 0;
+  let vacancies = input.vacancies;
   const used = new Set(input.evidence.filter(event => ['chat', 'reflect', 'answer'].includes(event.kind))
     .flatMap(event => event.signals?.filter(s => s.role === 'used').map(s => s.form) ?? []));
   return input.candidates.map((candidate): Group => {
     const pick = scripted(candidate, allRefreshes, used.has(candidate.label));
-    const selected = pick && rank < 36;
-    const value = candidate.label === '分心' ? 'high' : pick ? 'medium' : 'low';
+    const covered = pick && input.prepared.some(p => p.candidates.includes(candidate.id) && p.objectives.includes(pick[1]));
+    const selected = pick && (candidate.learnerRequest || !covered && vacancies > 0);
+    if (selected && !candidate.learnerRequest) vacancies--;
     const rationale = pick ? pick[2] : 'No matching lesson or exercise in this offline script.';
     return {
       id: candidate.id, members: [{ id: candidate.id, rationale }], rationale,
-      taughtAt: pick?.[3] ?? null, focus: candidate.label, value,
+      taughtAt: pick?.[3] ?? null, focus: candidate.label,
       objectives: pick ? [pick[1]] : [], introduction: pick?.[0] ?? 'none',
       decision: selected ? 'selected' : pick ? 'deferred' : 'declined',
-      rank: selected ? ++rank : null, exerciseIds: [],
+      rank: selected ? ++rank : null,
     };
   });
 }

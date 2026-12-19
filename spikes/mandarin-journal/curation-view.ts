@@ -1,6 +1,7 @@
 // The tutor compares encounters, timing and available next steps. Name the
 // evidence here so new fields in the journal don't silently enter the request.
 import type { CurationInput } from './curation-pool.ts';
+import { emptySupply, type Planning } from './curation-supply.ts';
 import type { ReadingSense } from './lookup-encounters.ts';
 import type { TextLookupSource } from './reader-lookup-input.ts';
 import type { NoticedCorrection } from './record.ts';
@@ -17,8 +18,9 @@ function sense({ pinyin, gloss, sentence, contextStart, source }: ReadingSense) 
   return { pinyin, gloss, sentence, contextStart, source: sourceOf(source) };
 }
 
-export function curationView({ asOf, today, excluded, knownContrasts, candidates, evidence }: CurationInput) {
+export function curationView({ asOf, today, excluded, knownContrasts, candidates, evidence }: CurationInput, planning: Planning = emptySupply()) {
   return {
+    vacancies: planning.vacancies, prepared: planning.prepared,
     asOf, today, excluded: Object.keys(excluded), ...(knownContrasts && { knownContrasts }),
     candidates: candidates.map(c => {
       const { id, label, forms, sources, events, target, practice, prior, material } = c;

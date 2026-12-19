@@ -330,7 +330,7 @@ test('a pass counts its reading admission, comparison and card writers once', as
     const admission = jobs.find(s => s.label === 'Reading admission')!;
     assert.equal(admission.reference, action.reference);
     assert.equal(spans.find(s => s.label === 'admit')?.parentId, admission.id);
-    const lesson = jobs.find(s => s.label === 'Prepare curated practice · lesson 散场')!;
+    const lesson = jobs.find(s => s.label === 'Prepare curated practice · lesson')!;
     assert.equal(spans.find(s => s.label === 'teach')?.parentId, lesson.id);
     const calls = spans.filter(s => s.kind === 'model');
     assert.deepEqual(calls.map(s => s.label), ['admit', 'Compare', 'teach', 'practice']);
@@ -371,8 +371,7 @@ test('curation and generation run as background jobs while notices follow their 
     await journal.curate();
     const before = generated;
     assert.ok(before > 1, 'the pool prepared several cards');
-    assert.ok(activity.db.prepare("SELECT 1 FROM curation_preparations WHERE status='selected'").get(),
-      'more selections remain available for a top-up');
+    assert.equal(activity.db.prepare("SELECT 1 FROM curation_preparations WHERE status='selected'").get(), undefined);
     const comparison = activity.report(24).calls.find(call => call.label === 'Compare practice')!;
     assert.equal(comparison.phase, 'background');
     assert.equal(activity.trace(comparison.actionId)!.spans.find(s => s.id === comparison.parentId)?.label, 'Curate practice');
@@ -391,20 +390,20 @@ test('curation and generation run as background jobs while notices follow their 
     assert.ok(trace(answer).spans.some(s => s.kind === 'model' && s.phase === 'foreground'));
     assert.ok(trace(answer).spans.some(s => s.label === 'Language notice' && s.phase === 'background'));
     assert.equal(trace(next).action.callCount, 0);
-    for (let i = 2; generated === before && i < before; i++) {
+    for (let i = 2; i < 5; i++) {
       const current = journal.get().practice.card!;
       await act({ type: 'answer', id: randomUUID(), cardId: current.id, answer: '我想去散步。' });
       await act({ type: 'next', id: randomUUID(), cardId: current.id });
       await settled(() => !journal.busy());
     }
-    assert.ok(generated > before, 'practice replenished the pool');
+    assert.equal(generated, before, 'no top-up during practice');
     const calls = activity.report(24).calls.filter(call => call.label === 'Generate exercise');
     assert.equal(calls.length, generated);
     for (const call of calls) {
       const job = activity.trace(call.actionId)!.spans.find(s => s.id === call.parentId)!;
       assert.equal(call.phase, 'background');
       assert.equal(call.actionId, comparison.actionId);
-      assert.match(job.label, /^Prepare curated practice · direct (Learner line [0-9]+|Start a fresh everyday conversation)/);
+      assert.equal(job.label, 'Prepare curated practice · direct');
       assert.ok(activity.db.prepare('SELECT 1 FROM curation_preparations WHERE decision=?').get(job.reference));
     }
 

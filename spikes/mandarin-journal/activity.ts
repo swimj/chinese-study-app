@@ -163,7 +163,10 @@ export function createActivity(db: DatabaseSync) {
       JOIN activity_spans root ON root.id=s.actionId WHERE ${where} ORDER BY ${order}`).all(value) as unknown as (Omit<ActivityRow, 'dependsOn' | keyof ProviderMetadata>
         & { dependencies: string; providerMetadata: string | null; lookupInput?: string | null })[];
     return result.map(({ dependencies, providerMetadata, lookupInput, ...row }) => ({
-      ...row, dependsOn: JSON.parse(dependencies) as string[],
+      ...row,
+      // Earlier writer jobs appended private forms or a free-text focus.
+      label: row.label.replace(/^(Prepare curated practice · \S+) [\s\S]*$/, '$1'),
+      dependsOn: JSON.parse(dependencies) as string[],
       ...(lookupInput && { lookupCall: JSON.parse(lookupInput) as LookupCallTrace }),
       ...(providerMetadata ? JSON.parse(providerMetadata) as ProviderMetadata : { upstreamProvider: null, providerTiming: {} }),
     }));

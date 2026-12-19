@@ -8,14 +8,14 @@ import type { Group } from './curation-report.ts';
 
 const day = '2026-12-11';
 const at = day + 'T15:00:00Z';
-const pass = (id: string, snapshot: ReturnType<typeof curationPool>) => ({
+const pass = (id: string, snapshot: Pick<ReturnType<typeof curationPool>, 'input' | 'eventIds'>) => ({
   input: curationView(snapshot.input),
   id, at, day, trigger: 'session', model: 'stub', version: '1', instructions: 'Compare these.', effort: 'offline',
 });
 const item = (id: string, form: string, key = form): Candidate => ({
   id, label: form, key, forms: [form], sources: ['reading-save'], events: [1],
 });
-const snapshot = (...candidates: Candidate[]): ReturnType<typeof curationPool> => ({
+const snapshot = (...candidates: Candidate[]): Pick<ReturnType<typeof curationPool>, 'input' | 'eventIds'> => ({
   input: { asOf: at, zone: 'UTC', today: day, cutoff: 1, lookupLedger: true, excluded: {}, candidates, evidence: [] },
   eventIds: { 1: 'save' },
 });
@@ -69,9 +69,10 @@ test('two senses remain independent, and a failed pass preserves membership with
   const [row, okay] = appendPass(db, pool, pass('first', pool), [one, defer('Express agreement', 'C2')]);
   assert.notEqual(row.revision, okay.revision);
   assert.deepEqual(db.prepare('SELECT revision FROM opportunity_teaching WHERE teaching_id=7').all().map(r => r.revision), [row.revision]);
-  assert.throws(() => appendPass(db, pool, pass('incomplete', pool), [one]), /Unassessed/);
+  appendPass(db, pool, pass('partial', pool), [one]);
+  assert.equal(db.prepare("SELECT decision FROM curation_members WHERE pass='partial' AND candidate='C2'").get()?.decision, null);
   assert.deepEqual(appendPass(db, pool, { ...pass('retry', pool), failure: 'Timed out' }, []), []);
-  assert.equal(db.prepare("SELECT previous FROM curation_passes WHERE id='retry'").get()!.previous, 'first');
+  assert.equal(db.prepare("SELECT previous FROM curation_passes WHERE id='retry'").get()!.previous, 'partial');
   assert.equal(db.prepare("SELECT count(*) AS n FROM curation_members WHERE pass='retry' AND decision IS NULL").get()!.n, 2);
   addPrior(db, pool.input);
   assert.equal(pool.input.candidates[0].prior?.focus, 'Read a row');

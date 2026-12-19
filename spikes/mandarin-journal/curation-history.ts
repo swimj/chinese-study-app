@@ -5,19 +5,24 @@ import { readFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
 import { parseArgs } from 'node:util';
 import type { Candidate, CurationInput, curationPool } from './curation-pool.ts';
+import type { inventory } from './curation-supply.ts';
 import type { Group } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
 import { transaction } from './practice-storage.ts';
 import { requireJournalCopy } from './private-report.ts';
 
-type Snapshot = ReturnType<typeof curationPool>;
+type Snapshot = Pick<ReturnType<typeof curationPool>, 'input' | 'eventIds'>;
+type StockTrace = ReturnType<typeof inventory> & {
+  kept: string[];
+  held: { decision: string; reason: string }[];
+};
 type Pass = {
+  stock?: StockTrace;
   id: string; at: string; day: string; trigger: string; model: string; version: string; instructions: string;
   input: CurationView; effort: string; usage?: unknown; raw?: unknown; failure?: string;
 };
 // Saved plans and previews can predate the current response schema.
-type RecordedGroup = Omit<Group, 'introduction' | 'value'> & {
-  value?: Group['value'];
+type RecordedGroup = Omit<Group, 'introduction'> & {
   introduction: Group['introduction'] | 'revision';
 };
 export type HistoricalDecision = { id: string; revision: string; group: RecordedGroup; members: Candidate[] };
@@ -51,6 +56,8 @@ export function initializeHistory(db: DatabaseSync) {
   // Older passes sent the complete input_json. Leave those records untouched.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_passes') WHERE name='snapshot_json'").get())
     db.exec('ALTER TABLE curation_passes ADD COLUMN snapshot_json TEXT');
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_passes') WHERE name='stock_json'").get())
+    db.exec('ALTER TABLE curation_passes ADD COLUMN stock_json TEXT');
   for (const table of ['curation_passes', 'curation_opportunities', 'curation_revisions', 'curation_decisions', 'curation_members'])
     for (const verb of ['UPDATE', 'DELETE'])
       db.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_no_${verb} BEFORE ${verb} ON ${table}
@@ -132,11 +139,11 @@ export function appendPass(db: DatabaseSync, snapshot: Snapshot, info: Pass, gro
     const { input, eventIds } = snapshot;
     const lookups = input.candidates.filter(c => c.lookups).map(c => [c.key, c.lookups]);
     db.prepare(`INSERT INTO curation_passes(id,at,day,trigger,previous,model,version,instructions,prompt_hash,effort,
-      usage_json,raw_json,failure,input_json,event_ids_json,lookup_hash,snapshot_json)
-      VALUES (?,?,?,?,(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1),?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      usage_json,raw_json,failure,input_json,event_ids_json,lookup_hash,snapshot_json,stock_json)
+      VALUES (?,?,?,?,(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1),?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       info.id, info.at, info.day, info.trigger, info.model, info.version, info.instructions, hash(info.instructions), info.effort,
       JSON.stringify(info.usage ?? null), JSON.stringify(info.raw ?? null), info.failure ?? null,
-      JSON.stringify(info.input), JSON.stringify(eventIds), hash(JSON.stringify(lookups)), JSON.stringify(input));
+      JSON.stringify(info.input), JSON.stringify(eventIds), hash(JSON.stringify(lookups)), JSON.stringify(input), info.stock ? JSON.stringify(info.stock) : null);
     const record = db.prepare('INSERT INTO curation_members VALUES (?,?,?,?,?,?)');
     if (info.failure !== undefined) {
       if (groups.length) throw new Error('A failed pass cannot publish decisions');
@@ -169,7 +176,7 @@ export function appendPass(db: DatabaseSync, snapshot: Snapshot, info: Pass, gro
         id, group.members[i].rationale));
       return { id, revision, group, members };
     });
-    if (remaining.size) throw new Error('Unassessed candidates in curation pass');
+    for (const c of remaining.values()) record.run(info.id, c.id, c.key, JSON.stringify(c.forms), null, null);
     return decisions;
   });
 }
@@ -196,7 +203,18 @@ function passTrace(db: DatabaseSync, id: string) {
         card: JSON.parse(String(d.card)), plan: JSON.parse(String(d.plan)) },
     };
   });
+  const stock: StockTrace | undefined = row.stock_json ? JSON.parse(String(row.stock_json)) : undefined;
+  const retired = stock ? db.prepare('SELECT decision,detail AS reason FROM curation_preparations WHERE retired_in=?').all(id) : [];
+  const attempts = decisions.flatMap(d => d.preparation ? [d.preparation.attempts] : []);
+  const summary = stock && {
+    daily: stock.daily, target: stock.target, supply: stock.supply, pending: stock.pending, vacancies: stock.vacancies,
+    kept: stock.kept.length, held: stock.held.length, retired: retired.length,
+    written: attempts.filter(list => list.some(a => a.outcome === 'ready')).length,
+    retried: attempts.filter(list => list.length > 1).length,
+    rejected: attempts.filter(list => ['deferred', 'failed'].includes(list.at(-1)?.outcome ?? '')).length,
+  };
   return {
+    summary, stock: stock && { ...stock, retired },
     id, at: row.at, day: row.day, trigger: row.trigger, previous: row.previous, failure: row.failure,
     status: row.failure === null ? 'complete' : 'failed', model: row.model, prompt: row.instructions, version: row.version, promptHash: row.prompt_hash,
     effort: row.effort, usage: JSON.parse(String(row.usage_json)), lookupHash: row.lookup_hash,
@@ -204,9 +222,15 @@ function passTrace(db: DatabaseSync, id: string) {
   };
 }
 
-function trace(db: DatabaseSync, session?: string, form?: string) {
+function trace(db: DatabaseSync, session?: string, form?: string, pass?: string) {
   if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='curation_servings'").get())
     throw new Error('No practice curation history in this journal.');
+  if (pass) {
+    const row = pass === 'latest' ? db.prepare('SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1').get()
+      : db.prepare('SELECT id FROM curation_passes WHERE id=?').get(pass);
+    if (!row) throw new Error('No matching comparison.');
+    return { session, form, cards: [], passes: [passTrace(db, String(row.id))] };
+  }
   if (session === 'latest') {
     const row = db.prepare('SELECT session FROM curation_servings ORDER BY rowid DESC LIMIT 1').get();
     if (!row) throw new Error('No recorded practice assignments.');
@@ -243,9 +267,9 @@ function trace(db: DatabaseSync, session?: string, form?: string) {
   return { session, form, cards, passes };
 }
 
-export const previewFormat = 'journal-curation-v3';
+export const previewFormat = 'journal-curation-v4';
 export function isPreviewFormat(format: unknown) {
-  return format === previewFormat || format === 'journal-curation-v2' || format === 'journal-curation-v1';
+  return format === previewFormat || format === 'journal-curation-v3' || format === 'journal-curation-v2' || format === 'journal-curation-v1';
 }
 
 function verdict(group: RecordedGroup) {
@@ -272,18 +296,18 @@ function tracePreview(path: string, json: boolean) {
 // alternatives. JSON additionally includes each complete frozen model input.
 export function traceReport(path: string, args: string[]) {
   const { values } = parseArgs({ args, options: {
-    report: { type: 'string' }, session: { type: 'string' }, form: { type: 'string' }, json: { type: 'boolean' },
+    report: { type: 'string' }, pass: { type: 'string' }, session: { type: 'string' }, form: { type: 'string' }, json: { type: 'boolean' },
   } });
-  if ([values.session, values.form, values.report].filter(Boolean).length !== 1)
-    throw new Error('Use trace (--session ID (or latest) | --form FORM | --report FILE) [--json].');
+  if ([values.session, values.form, values.report, values.pass].filter(Boolean).length !== 1)
+    throw new Error('Use trace (--session ID (or latest) | --form FORM | --pass ID (or latest) | --report FILE) [--json].');
   if (values.report) return tracePreview(values.report, !!values.json);
   requireJournalCopy(path);
   const db = new DatabaseSync(path, { readOnly: true });
   try {
-    const report = transaction(db, 'BEGIN', () => trace(db, values.session, values.form));
+    const report = transaction(db, 'BEGIN', () => trace(db, values.session, values.form, values.pass));
     if (values.json) return JSON.stringify(report, null, 2);
     const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's');
-    const lines = [report.session ? 'Session ' + report.session : 'Form ' + report.form,
+    const lines = [values.pass ? 'Comparison ' + values.pass : report.session ? 'Session ' + report.session : 'Form ' + report.form,
       count(report.cards.length, 'assignment') + ' · ' + count(report.passes.length, 'comparison')];
     for (const card of report.cards) {
       lines.push(`  [${card.position}] ${card.card} · ${card.reason} · ${card.presented ?? 'display unconfirmed'}`);
@@ -293,6 +317,13 @@ export function traceReport(path: string, args: string[]) {
     }
     for (const pass of report.passes) {
       lines.push(`Pass ${pass.id} · ${pass.day} · ${pass.trigger} · ${pass.model} · ${count(pass.members.length, 'candidate')}`);
+      if (pass.summary && pass.stock) {
+        const s = pass.summary;
+        lines.push(`  Supply ${s.supply} · daily average ${s.daily} · target ${s.target} · pending ${s.pending} · vacancies ${s.vacancies}`,
+          `  Kept ${s.kept} valid cards · held ${s.held} · retired ${s.retired} · written ${s.written} · retried ${s.retried} · rejected ${s.rejected}`);
+        for (const item of pass.stock.held) lines.push(`    Held ${item.decision} · ${item.reason}`);
+        for (const item of pass.stock.retired) lines.push(`    Retired ${item.decision} · ${item.reason}`);
+      }
       if (pass.failure) lines.push(`  Failed · ${pass.failure}`);
       for (const { id, revision, group, forms, preparation } of pass.decisions) {
         if (report.form && !forms.includes(report.form)) continue;

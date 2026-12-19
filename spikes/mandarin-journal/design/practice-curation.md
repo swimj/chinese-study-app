@@ -17,7 +17,7 @@ a session or a form.
 | --- | --- | --- |
 | What did the learner want here? | Understand what the poet meant by 莫听, 何妨 and 徐行. | The question, its source, clarifications and explanation together form one encounter. |
 | What could they learn? | Recognize the literary invitation to take one's time despite the rain. | One opportunity with a specific intention and supporting evidence. Admission to production practice is separate. |
-| Is this the best use of time now? | The deliberate save could help the learner describe a habit taking shape. | A decision for each group, including its rationale and rank if selected. |
+| Is this the best use of time now? | The deliberate save could help the learner describe a habit taking shape. | A decision and rationale for each proposed addition. Unused evidence stays available. |
 
 ### What the tutor compares
 
@@ -49,44 +49,34 @@ grouping or introduction with that constraint in view.
 The everyday conversation candidate identifies topics the learner
 asked to see less often.
 
-In `curate-v10`, a `learnerRequest` requires an attempt. The tutor chooses
-its focus, introduction, companions and order. If the tutor declines or
-defers the group, the journal selects it anyway. A decline with no usable
-objective becomes direct practice on the requested aim. A comparison like
-级别 versus 档次 can support a choice even without a recorded confusion.
-A requested pattern can support a typed cloze without a vocabulary target.
+In `curate-v11`, the [tutor](../curation-report.ts) reads the whole pool
+and returns only `additions` in preferred order. The journal supplies
+`vacancies` and a separate list of `prepared` coverage. Each entry identifies
+the forms, focus, objectives, exercise type and matching candidates in this
+snapshot. This includes unfinished selections. Only delivered teaching can
+justify a reminder.
+
+Group IDs that support a single intention. Both halves of a joke about
+喝西北风 and 喝喝 may belong together. Trying to use the idiom elsewhere
+may warrant its own production objective. Judge usefulness to this learner,
+frequency, register and transfer alongside what the next step could add
+now and the work it would open. A single save can outrank recurring
+difficulty. There are no source quotas or daily word allowance.
+
+Each addition gives its members, precise focus, objectives, introduction,
+applicable citation or contrast pair and rationale. The journal enforces
+the discretionary limit and filters repeated coverage using the subject
+and objective, including unordered contrast pairs. A paraphrase cannot
+displace a prepared card. Unused candidates keep their evidence without
+a new decision. Earlier passes can include explicit declines, deferrals
+and [usefulness ratings](../../../docs/evaluation/trials/2026-12-19-curation-value.md).
+
+A `learnerRequest` always earns an attempt. The tutor chooses the focus,
+introduction, companions and order. If omitted, the journal adds direct
+practice on the requested aim. A comparison like 级别 versus 档次 can support
+a choice without a recorded confusion. A requested pattern can support
+a typed cloze without a vocabulary target.
 [Request and card examples](../../../docs/evaluation/trials/2026-12-19-practice-requests/README.md)
-
-The [tutor](../curation-report.ts) reads the whole pool. It returns an
-assessment for each ID or joins it directly to another assessment with a
-reason. Both halves of a joke about 喝西北风 and 喝喝 may belong together.
-Trying to use the idiom elsewhere may warrant its own production objective.
-A comparison of 通用 and 互换 can be one opportunity. Two different problems
-in the same line may warrant separate decisions.
-
-The tutor weighs usefulness to this learner, frequency, register and transfer
-against what the next step could add now and the work it would open. A
-single save can outrank a recurring weakness. The number of pressing forms
-cannot block new lessons. There are no source quotas or daily word allowance.
-
-From `curate-v7`, `value` describes lasting usefulness. A broadly transferable
-skill or recurring personal need rates high, a narrower use medium, and a
-point unlikely to matter beyond this encounter low. When two worthwhile
-steps offer similar gains now, the tutor favors the more useful capability.
-A familiar skill can rate high and wait. Private trace shows the rating
-beside the decision so reviewers can inspect that tradeoff. Serving follows
-the tutor’s rank. The [rating trial](../../../docs/evaluation/trials/2026-12-19-curation-value.md)
-explains why the field stayed.
-
-- **Selected** groups have a precise focus, one or more objectives, an
-  introduction and a rank. The tutor aims for 30–36 useful openings in a
-  large pool and can select fewer. At most 36 discretionary selections can accompany requested work.
-- **Deferred** groups keep their objective and proposed introduction outside
-  the order. The tutor can defer an opportunity or the journal can defer
-  an unsupported selection. Every full comparison considers deferred work again.
-- **Declined** groups warrant no further work on this evidence. They have no
-  current objective or introduction. The record stays available for later
-  judgment.
 
 ## What the learner has actually seen
 
@@ -120,14 +110,12 @@ that the selected form can teach or test that particular point.
 
 A reminder without a citation, or citing only an expected answer, becomes
 a request for a lesson. The decision records the adjustment.
-The tutor can choose one of the five introductions above or decline with
-`none`. A saved plan for standalone
-sentence revision still defers at preparation. Revisions reserved by open
-writing feedback follow their own session rules.
+A saved plan for standalone sentence revision still defers at preparation.
+Revisions reserved by open writing feedback follow their own session rules.
 There is no generic refresh fallback.
 
-Before recording each pass the worker checks discretionary selections whose
-evidence still matches. It uses the same introduction rules as preparation.
+Before recording each pass the worker checks discretionary additions
+using the same introduction rules as preparation.
 For example, a lookup and a learner’s line alone cannot support a direct
 contrast. The group keeps its focus, objectives, introduction and tutor
 rationales. The journal records a separate reason, defers the group without
@@ -205,7 +193,7 @@ writer likewise gets both headline and body.
 The private attempt record lets a restart resume the same step. A rejected
 draft stays out of card history, teaching receipts and all other prompts.
 Both attempts face the same eligibility and evidence checks. A withdrawal
-or a change in evidence can invalidate the plan before serving. A second
+or a loss of support can invalidate the plan before serving. A second
 failure defers discretionary work with both reasons, even if a different
 step failed. For requested practice it ends preparation and names the
 request in Journal activity. The worker keeps both attempts.
@@ -220,35 +208,44 @@ covered the selected distinction.
 
 ## Background comparison, local serving
 
-The [worker](../curation-worker.ts) wakes at session end, after about ten
-quiet minutes following changes to evidence, at the learner's 4 a.m. rollover
-and on server restart. A journal has one worker at a time and no daily pass
-budget. The worker freezes the input, releases SQLite during model calls and
-rechecks evidence inside the publishing transaction. See [practice storage](practice-storage.md)
+The [worker](../curation-worker.ts) checks supply locally on restart, at
+the learner's 4 a.m. rollover, at session end (including exhaustion) and
+after about ten quiet minutes following evidence changes. While the learner
+is practising there is no routine refill. A prompt change has no effect on
+valid cards.
+
+[Daily usage](../curation-supply.ts) counts each distinct tutor-picked
+opening at its first assignment in `curation_servings`. Combine sittings
+on the same practice day and include today. Ignore days without such
+openings. A resumed card contributes once. Lessons include their first
+recall or contrast quiz. Owed work, retries, explicit requests and Past
+mistakes are excluded. Average the last five such days, substituting
+`INITIAL_DAILY_OPENINGS` (10) for each missing day.
+
+The target is twice that average, rounded up to a whole card. Below one
+day's worth, count valid unassigned cards and pending selections toward
+the target and compare once for the remaining vacancies. Pending work
+also counts toward the refill threshold. Ten lessons waiting behind a
+single outstanding quiz still count as ten cards. With a daily average
+of ten, ten cards suffice and nine leave eleven vacancies.
+
+Requests trigger a run even with a full supply. They take no vacancies,
+get prepared first and retain their decision until assignment or failure.
+A request during a sitting adds no discretionary work. Routine reading
+admission waits until a comparison is due. One worker claims the journal,
+freezes the input and releases SQLite during model calls. It checks space
+and coverage again on publication. A failed comparison, short batch or
+rejected set waits for another check. See [practice storage](practice-storage.md)
 for ownership and recovery.
 
-A comparison failure records the failed pass and preserves valid plans.
-A successful comparison publishes the new order atomically. A prepared card
-can carry forward for the same revision and evidence. Other valid cards for the same selected group and introduction
-stay in reserve while replacements are being prepared. A changed introduction,
-regrouping or decision to decline retires the old card. If every generation fails, the reserve remains available under
-its original decisions. A successful comparison that selects nothing
-retires the previous discretionary pool.
-
-On restart or rollover the worker checks each plan against current evidence
-and eligibility, including due dates. If the journal evidence is unchanged
-and work remains, it replenishes the pool without a new comparison. A day
-change alone does not require the model to judge everything again.
-
-The worker prepares all requested openings first, even beyond the usual
-ready window. Each keeps its own decision through retries, restarts and
-later comparisons. Assignment ends the obligation. The worker then works
-down the discretionary order until seven openings are ready and eligible
-or the selections run out. It rechecks evidence and eligibility before
-publishing each card. A withdrawal or flag immediately invalidates affected
-plans. When the ready supply falls below three, serving requests a background
-top-up from the remaining selections. A card request never calls the
-comparison or waits for generation of an opening.
+The original decision and card ID survive later passes, additional activity
+and restarts. Withdrawal, a flagged source, changed sense or correction,
+a known contrast or loss of an exercise's prerequisites can retire the
+affected plan, including during comparison or writing. Skip for today,
+cooldowns, pending corrections, lesson spacing and deck limits hold the
+card until it can be served. The private pass trace records starting
+supply, pending work, average, vacancies and cards kept or held. It links
+retirement reasons and reports writing, retries and final rejections.
 
 [Daily mix](../journal.ts) preserves a card in progress, explicit requests,
 begun sequences, retries and owed recalls. [Session rules](../session.ts)
@@ -273,10 +270,10 @@ Each comparison adds decisions without rewriting any previous ones.
 
 | Record | What a reviewer can recover |
 | --- | --- |
-| `curation_passes` | Trigger, UTC time, waking day, previous pass, comparison input (`input_json`), full snapshot including cutoff and exclusion reasons (`snapshot_json` since `curate-v6`), event IDs, lookup fingerprint, model, prompt and hash, settings, usage, raw model result or failure. |
-| `curation_members` | Each pass-local ID, stable key, forms, assessment or grouping reason and linked decision. Failed comparisons retain members without decisions. |
+| `curation_passes` | Supply and holds in `stock_json` for new runs, trigger, UTC time, waking day, previous pass, comparison input (`input_json`), full snapshot including cutoff and exclusion reasons (`snapshot_json` since `curate-v6`), event IDs, lookup fingerprint, model, prompt and hash, settings, usage, raw model result or failure. |
+| `curation_members` | Each pass-local ID, stable key, forms, assessment or grouping reason and linked decision. Unused members and failed comparisons have no decision. |
 | `curation_opportunities` and `curation_revisions` | Stable group ID, predecessors, reason, forms, evidence references including sense or construction where known, teaching intention, objectives and introduction. |
-| `curation_decisions` | Pass and revision, value, rationale, chosen introduction, teaching citation, disposition, rank and optional `infeasibilityReason` in `body_json`. |
+| `curation_decisions` | Pass and revision, rationale, chosen introduction, teaching citation, disposition, rank and optional `infeasibilityReason` in `body_json`. |
 | `curation_preparations` | Current status, detail and prepared card for each selected plan. Attempts retain their times, outcomes, reasons and any failed step, rejected draft and accepted lesson through later status changes. |
 | `curation_servings` | Session, position, card, reason, assignment time, open claims, applicable limits, higher selections bypassed and the decision when one applies. Follow-ups can inherit the opener's decision. |
 | `practice_presentations`, `teaching_events` and `opportunity_teaching` | Confirmed card display, delivered teaching and links to revisions and objectives. A crash after assignment can leave display unconfirmed. |

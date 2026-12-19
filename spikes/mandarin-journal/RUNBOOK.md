@@ -39,8 +39,9 @@ worktrees, which receive a copy of the root `.env`, stay on the offline tutor. W
 tutor. The startup line names the journal, the tutor mode, the path and the
 snapshot it just took.
 
-The server [curates Daily mix](#trace-practice-curation) in the background,
-including on startup. In live tutor mode this can send private journal evidence
+The server checks [Daily mix supply](#trace-practice-curation) on startup.
+When supply is low or a request is waiting, it can curate in the background.
+In live tutor mode this can send private journal evidence
 to the tutor and incur comparison and preparation charges before anyone opens
 Practice. Use `JOURNAL_DEMO=1 npm start` for a scripted comparison on the fixture.
 
@@ -414,13 +415,21 @@ deck. The current card, explicit requests and work owed on begun sequences
 survive. Earlier sessions have no retroactive assignments.
 
 The [worker](design/practice-curation.md#background-comparison-local-serving)
-runs after a session ends, after about ten quiet minutes following changes
-such as a save, lookup or new judgment, at the 4 a.m. local rollover and on
-restart. Only one pass runs for the journal at a time. There is no daily
-pass limit. Unchanged valid selections can carry across a restart or rollover
-after revalidation.
-One comparison can rank up to 36 discretionary openings alongside all requested groups. The worker prepares requests first and aims to keep seven
-ready and replenishes in the background when fewer than three are available.
+checks supply locally on restart, at the 4 a.m. rollover, after a session
+and after about ten quiet minutes following a change. One worker owns the
+journal at a time. Below one day's worth outside a sitting, it compares
+the pool once to fill two days. A short batch or failure waits for another
+check. Explicit requests trigger a comparison even when full. The worker
+prepares them first, outside the budget. Routine reading admission also
+waits for a comparison.
+
+For example, with three tutor-picked openings yesterday and no other history,
+a day's worth is (3 + 4 × 10) / 5 = 8.6. Nine prepared openings suffice.
+Eight trigger a refill toward 18. Count a lesson and its quiz once and
+ignore resumed copies, requests, owed cards, retries and Past mistakes.
+Valid cards on hold count. Subtract pending selections from vacancies.
+On upgrade the worker keeps validated cards, including old reserves,
+and sets aside the unwritten tail of earlier rankings.
 
 In [Model activity](#inspect-model-activity), open a **Curate practice**
 action. Its label says what started the pass, such as **after a session**
@@ -428,11 +437,9 @@ or **quiet after changes**. When the live tutor compares the pool, look
 under the **Curate practice** job for **Compare practice**. This call
 counts once toward the action and page totals, including any usage reported
 for a failed or incomplete comparison. The trace also shows **Reading admission**
-reviews and names each card by its introduction and expression or focus,
-for example **Prepare curated practice · reminder 从外看**. Retries and
-later top-ups count toward the pass that selected the plan, even across
-restarts. If a later comparison selects the same plan again, look under
-that newer pass for its preparation. Plans selected before the journal
+reviews. Writer labels show the introduction only, such as
+**Prepare curated practice · reminder**. Retries stay linked to the
+original selection across restarts. Plans selected before the journal
 recorded these links can still appear under **Previously queued**.
 
 To follow a session on a fresh fixture, open **Practice**, answer the queued
@@ -442,17 +449,20 @@ terminal, run the following read-only reports.
 
 ```sh
 node journal-cli.ts trace --session latest
+node journal-cli.ts trace --pass latest
 node journal-cli.ts trace --form 分心
 node journal-cli.ts trace --session latest --json
 ```
 
+- `--pass latest` shows supply, daily average, vacancies and counts kept,
+  held, retired, written, retried and rejected. Inspect the hold and
+  retirement reasons and each preparation's attempt history. Use a pass
+  ID to revisit a run. Checks that need no comparison leave no new pass.
 - `--session latest` uses the last recorded assignment. Replace `latest`
-  with a session ID to return to it. The requested choice has a preparation decision linked to the original Tutor question.
-  The prepared opening and its owed recall share a decision and pass. The
-  session report includes the competing alternatives and their reasons.
-  Compare `value` with rank and rationale. Since `curate-v7` it describes
-  lasting usefulness, so a high rating can accompany a deferral. Earlier
-  comparisons lacked that explicit scale.
+  with a session ID to return to it. The requested choice has a preparation
+  decision linked to the original Tutor question. The prepared opening and
+  its owed recall share a decision and pass. Compare rank and rationale
+  with the cards actually assigned. Older comparisons can include ratings.
 - `--form 分心` finds every pass with that exact form as a member, including
   declines, deferrals and failed comparisons. Quoted mentions alone don't
   qualify. A form can belong to a larger group. **Cannot prepare** gives the
@@ -474,8 +484,7 @@ node journal-cli.ts trace --session latest --json
 
 If **Nothing more ready right now** appears, check whether preparation is
 in progress or a recent comparison failed. A comparison failure preserves
-valid plans. A `reserve` plan can serve under its original decision while a
-new batch is being prepared. A selected plan can be deferred if preparation cannot
+valid plans. A prepared card retains its original decision during a refill. A selected plan can be deferred if preparation cannot
 produce or grade the requested introduction. Look for `Attempt 1` and
 `Attempt 2` under the decision. The failed step appears beside its reason.
 For example, `firstRecall` means the tutor kept the word lesson and retried
@@ -529,7 +538,7 @@ linked inputs and snapshots with a nonempty WAL or rollback journal.
 The summary gives group counts, selected IDs in order, objectives and
 introductions. The preview skips the worker’s feasibility check
 (`feasibilityChecked: false`), so the recorded order could have fewer picks.
-Add `--details` to print each selected rating, focus and reason in a
+Add `--details` to print each selected focus and reason in a
 private terminal. The full record goes to `<snapshot>.curation.json` unless
 you specify `--out FILE`. Use an existing private directory outside the
 journal's sidecars. A successful run atomically replaces an earlier curation
@@ -538,10 +547,11 @@ passes. An invalid or incomplete result leaves the previous file intact.
 There is no apply mode, journal write or Model activity entry.
 
 Open a saved preview with `node journal-cli.ts trace --report FILE`. Add
-`--json` for the complete record. This reads versions 1–3 without contacting
-the model or opening the journal. The `input` field holds the comparison data
-as recorded at the time. Version 3 keeps the full pool in `snapshot` and the
-event ID map in `eventIds`. In versions 1 and 2 the whole pool was the input.
+`--json` for the complete record. This reads versions 1–4 without contacting
+the model or opening the journal. Version 4 includes vacancies and prepared
+coverage in `input` and reports only additions. Versions 3 and 4 keep
+the full pool in `snapshot` and the event ID map in `eventIds`. In versions
+1 and 2 the whole pool was the input.
 Offline previews use scripted decisions.
 
 To audit one choice, find its ID in `input.candidates`, then its membership

@@ -103,8 +103,10 @@ test('the same writer retries the cited contrast and both attempts survive assig
   const { actions } = activity.report(1);
   assert.deepEqual(actions.map(a => a.label), ['Curate practice · on restart']);
   const jobs = activity.trace(actions[0].id)!.spans.filter(s => s.kind === 'job' && s.reference === row.decision);
-  const label = 'Prepare curated practice · reminder 通用 / 互换 / 基本上可以互换';
+  const label = 'Prepare curated practice · reminder';
   assert.deepEqual(jobs.map(job => job.label), [label, label]);
+  db.prepare("UPDATE activity_spans SET label=label || ' private focus' WHERE label=?").run(label);
+  assert.ok(!JSON.stringify(activity.trace(actions[0].id)).includes('private focus'));
   assert.equal(row.status, 'ready');
   const [first, retry] = JSON.parse(String(row.attempts));
   assert.match(first.reason, /基本上可以互换/);
@@ -130,7 +132,7 @@ test('a restart before retry recovers the rejected headline, body and reason tog
   // Restore the durable state immediately after rejection, before the second call.
   db.exec(`UPDATE curation_preparations SET attempts=json_remove(attempts,'$[1]'),status='selected',card=NULL`);
   const retries: TurnContext[] = [];
-  const restarted = openJournal(path, { ...demo, async tutor(ctx) {
+  const restarted = openJournal(path, { ...demo, compare: async () => [], async tutor(ctx) {
     retries.push(ctx);
     return { reminder: { headline: 'When two words can trade places', body: repaired } };
   } });
@@ -151,7 +153,7 @@ test('trace and a pending retry can still read a reminder recorded before step a
   db.prepare("UPDATE curation_preparations SET status='selected', card=NULL, attempts=?").run(JSON.stringify([old]));
   assert.match(traceReport(path, ['--form', '通用']), /Attempt 1 · rejected · Earlier rejection/);
   const calls: TurnContext[] = [];
-  const resumed = openJournal(path, { ...demo, async tutor(ctx) {
+  const resumed = openJournal(path, { ...demo, compare: async () => [], async tutor(ctx) {
     calls.push(ctx);
     return { reminder: { headline: 'A contrast', body: repaired } };
   } });
@@ -179,16 +181,38 @@ test('a second miss defers the same decision with both reasons and no substitute
     assert.equal(attempt.count, 2);
 });
 
-test('a cooling reminder is final even when the draft also missed a form', async t => {
+test('a cooling reminder repairs content once and waits without being discarded', async t => {
   const { db, j, calls } = contrastFixture(t, () => repaired);
   const keys = db.prepare('SELECT id FROM targets').all().map(row => 'target:' + row.id).sort();
   appendEvent(db, { kind: 'reminder', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
     text: 'Good reminder', context: { pieceId: 'focus:' + keys.join('/') + '/1' } });
   await idle(j);
-  assert.equal(calls.length, 1);
-  const row = db.prepare('SELECT status,detail FROM curation_preparations').get()!;
-  assert.equal(row.status, 'deferred');
-  assert.equal(row.detail, 'Reminder is cooling down');
+  assert.equal(calls.length, 2);
+  const row = db.prepare('SELECT status,card FROM curation_preparations').get()!;
+  assert.equal(row.status, 'ready');
+  assert.equal((await start(j)).practice.card, null);
+  await idle(j);
+  assert.equal(calls.length, 2);
+  assert.equal(db.prepare("SELECT card FROM curation_preparations WHERE status='ready'").get()?.card, row.card);
+});
+
+test('a pending correction holds a covered form until its recall closes', async t => {
+  const { db, j, path, calls } = contrastFixture(t, () => repaired);
+  await idle(j);
+  const original = db.prepare("SELECT card->>'id' AS id FROM curation_preparations WHERE status='ready'").get()!;
+  const at = new Date().toISOString();
+  const correction = { form: '通用', relatedForms: [], eventId: 'line', line: '都能用。', flawedForm: '能用', note: '' };
+  appendEvent(db, { kind: 'lesson', id: 'lesson', ref: 'opener', surface: 'practice', at, text: '',
+    context: { correction, recall: { id: 'closer', answer: correction.form, prompt: 'Recall it' } } });
+  await j.curate();
+  const pass = JSON.parse(traceReport(path, ['--pass', 'latest', '--json'])).passes[0];
+  assert.equal(pass.failure, null);
+  assert.equal(pass.summary.supply, 1);
+  assert.equal(pass.stock.held[0].reason, 'Pending correction');
+  appendEvent(db, { kind: 'answer', id: 'answer', ref: 'closer', surface: 'practice', at, text: correction.form,
+    context: { correction, kind: 'recall', correct: true } });
+  assert.equal((await start(j)).practice.card?.id, original.id);
+  assert.equal(calls.length, 2, 'only the original draft and its retry');
 });
 
 test('a grouped contrast keeps the teaching receipt and comparison out of the encounter', async t => {
@@ -296,10 +320,10 @@ test('a second connection can change evidence during the second draft and invali
   const row = db.prepare('SELECT status,card,attempts FROM curation_preparations').get()!;
   assert.equal(row.status, 'invalidated');
   assert.equal(row.card, null);
-  assert.match(String(row.attempts), /基本上可以互换.*Evidence changed during preparation/);
+  assert.match(String(row.attempts), /基本上可以互换.*Withdrawn form/);
 });
 
-test('a retry cannot overwrite a withdrawn selection even if the fingerprint still matches', async t => {
+test('a retry cannot overwrite a withdrawn selection even when the source evidence is unchanged', async t => {
   const { db, j } = contrastFixture(t, () => {
     invalidatePlans(db, ['通用']);
     return repaired;
@@ -547,16 +571,14 @@ test('a journal has one comparison across handles, releases SQLite, and rejects 
   assert.equal((await start(j)).practice.done, true);
 });
 
-test('a new judgment ID alone can invalidate a selection while the comparison is running', async t => {
+test('a new judgment ID alone preserves a selection while the comparison is running', async t => {
   const entered = gate();
   const release = gate();
   const { db, j } = fixture(t, { ...demo, async compare(input) {
     entered.resolve();
     await release.promise;
-    // Even a structurally unsupported pick follows the stale-evidence path.
-    const lines = new Set(input.candidates.filter(c => c.observation).map(c => c.id));
-    return (await demoCuration(input)).map(g => lines.has(g.id) ? { ...g, objectives: ['contrast'] } : g);
-  } });
+    return selectLines(input);
+  }, tutor: writing().tutor });
   const at = new Date().toISOString();
   appendEvent(db, { id: 'line', kind: 'chat', surface: 'talk', text: '周末我要去散步。', at });
   await entered.promise;
@@ -567,7 +589,7 @@ test('a new judgment ID alone can invalidate a selection while the comparison is
   await idle(j);
   const row = db.prepare(`SELECT status FROM curation_preparations
     WHERE plan ->> '$.members[0].observation.seq' = 1`).get();
-  assert.equal(row?.status, 'invalidated');
+  assert.equal(row?.status, 'ready');
 });
 
 test('withdrawal through a queued exercise immediately retires a matching ready plan', async t => {
@@ -586,47 +608,67 @@ test('withdrawal through a queued exercise immediately retires a matching ready 
   assert.equal(status(), 'invalidated');
 });
 
-test('a quiet interval starts after the last change, rollover and restart reuse valid cards, and session end compares', async t => {
+test('full supply survives prompt change, restart, rollover, quiet, manual and session end without writers', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
-  const minute = 60_000;
-  const { tutor, count } = writing();
-  const { db, path, j, activity } = fixture(t, { ...demo, tutor });
-  material(db);
-  const triggers = () => db.prepare('SELECT trigger FROM curation_passes ORDER BY seq').all().map(r => r.trigger);
+  const writer = writing();
+  let comparisons = 0;
+  const backend: Backend = { ...demo, tutor: writer.tutor, compare(input) { comparisons++; return selectLines(input); } };
+  const { db, path, j } = fixture(t, backend);
+  material(db, 25);
   await idle(j);
-  assert.deepEqual(triggers(), ['restart']);
-  const first = count();
-  assert.ok(first);
-  t.mock.timers.setTime(Date.now() + 24 * 60 * minute);
+  const stock = () => db.prepare("SELECT * FROM curation_preparations WHERE status='ready' ORDER BY rowid").all();
+  const original = stock();
+  assert.equal(original.length, 20);
+  db.exec("UPDATE curation_worker SET compared='old planning prompt'");
+  for (let i = 0; i < 2; i++) {
+    const other = openJournal(path, backend);
+    await idle(other);
+    other.close();
+  }
+  t.mock.timers.setTime(Date.now() + 86_400_000);
   t.mock.timers.tick(15_000);
   await idle(j);
-  assert.equal(count(), first);
-  assert.deepEqual(triggers(), ['restart']);
-  const other = openJournal(path, { ...demo, tutor });
-  await idle(other);
-  other.close();
-  assert.deepEqual(triggers(), ['restart']);
   material(db);
-  t.mock.timers.tick(15_000);
-  t.mock.timers.tick(9 * minute);
-  material(db);
-  t.mock.timers.tick(15_000);
-  t.mock.timers.tick(9 * minute);
+  t.mock.timers.tick(12 * 60_000);
   await idle(j);
-  assert.deepEqual(triggers(), ['restart']);
-  t.mock.timers.tick(2 * minute);
+  await j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
   await idle(j);
-  assert.deepEqual(triggers(), ['restart', 'quiet']);
-  const firstCard = (await start(j)).practice.card!;
-  await j.act({ type: 'answer', cardId: firstCard.id, id: randomUUID(), answer: '我想去散步。' });
-  await j.act({ type: 'wrapPractice', id: randomUUID(), sessionId: j.get().practice.session!.id });
-  await idle(j);
-  assert.deepEqual(triggers(), ['restart', 'quiet', 'session end']);
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
   await j.curate();
-  assert.deepEqual(activity.report(48).actions.filter(a => a.phase === 'background').reverse().map(row => row.label), [
-    'Curate practice · on restart', 'Curate practice · at the start of a new learning day',
-    'Curate practice · quiet after changes', 'Curate practice · after a session', 'Curate practice · started manually',
-  ]);
+  assert.equal(comparisons, 1);
+  assert.equal(writer.count(), 20);
+  assert.deepEqual(stock(), original);
+  const pass = JSON.parse(traceReport(path, ['--pass', 'latest', '--json'])).passes[0];
+  assert.equal(pass.trigger, 'manual');
+  assert.deepEqual(pass.summary, { daily: 10, target: 20, supply: 20, pending: 0, vacancies: 0,
+    kept: 20, held: 0, retired: 0, written: 0, retried: 0, rejected: 0 });
+});
+
+test('a quiet interval starts again at the last change and fills only two vacancies despite over-selection', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  const writer = writing();
+  const inputs: CurationView[] = [];
+  const { db, j } = fixture(t, { ...demo, tutor: writer.tutor, async compare(input) {
+    inputs.push(input);
+    const groups = await selectLines({ ...input, prepared: [], vacancies: 100 });
+    return groups.map(group => ({ ...group, focus: group.focus + ' ' + inputs.length }));
+  } });
+  material(db, 18);
+  await idle(j);
+  material(db, 10);
+  t.mock.timers.tick(9 * 60_000);
+  material(db);
+  t.mock.timers.tick(9 * 60_000);
+  await idle(j);
+  assert.equal(inputs.length, 1);
+  t.mock.timers.tick(2 * 60_000);
+  await idle(j);
+  assert.equal(inputs.length, 1, 'quiet checks do not refill above one day');
+  await j.curate();
+  assert.equal(inputs[1].vacancies, 2);
+  assert.equal(inputs[1].prepared.length, 18);
+  assert.equal(writer.count(), 20);
+  assert.equal(db.prepare("SELECT count(DISTINCT plan->>'$.members[0].key') n FROM curation_preparations").get()?.n, 20);
 });
 
 // Only select the learner lines our writer handles, leaving the everyday question out of the batch.
@@ -635,34 +677,26 @@ const selectLines: NonNullable<Backend['compare']> = async input => {
   return (await demoCuration(input)).map(g => lines.has(g.id) ? g : { ...g, decision: 'deferred', rank: null });
 };
 
-test('restart tops up the latest selection under its pass and keeps the fallback for unlinked plans', async t => {
-  const { tutor, count } = writing();
-  const { j, db, path, activity } = fixture(t, { ...demo, tutor, compare: selectLines });
-  material(db, 10);
+test('restart finishes an interrupted batch with the original activity links, counting pending picks once', async t => {
+  const writer = writing();
+  const { j, db, path, activity } = fixture(t, { ...demo, tutor: writer.tutor, compare: selectLines });
+  material(db, 20);
   await idle(j);
-  await j.curate();
-  assert.equal(count(), 7, 'the second comparison carries over ready cards');
-  const pass = activity.report(1).actions.find(a => a.label === 'Curate practice · started manually')!;
+  const pass = activity.report(1).actions.find(a => a.label === 'Curate practice · on restart')!;
+  db.exec("UPDATE curation_preparations SET status='selected',card=NULL,attempts='[]' WHERE rowid>7");
   const pending = db.prepare("SELECT decision FROM curation_preparations WHERE status='selected'").all();
-  assert.ok(pending.length >= 2);
-  // Simulate depletion before restart, with one plan dating from before links were recorded.
-  db.exec("UPDATE curation_preparations SET status='assigned' WHERE status='ready'");
+  assert.equal(pending.length, 13);
   db.prepare("DELETE FROM activity_links WHERE kind='Prepare curated practice' AND reference=?").run(pending[0].decision);
-
-  using connection = new DatabaseSync(path);
-  const resumed = createActivity(connection);
-  const restarted = openJournal(path, { ...demo, tutor }, resumed);
+  const resumed = openJournal(path, { ...demo, tutor: writer.tutor, async compare() { throw new Error('No vacancies'); } }, activity);
   try {
-    await idle(restarted);
-    assert.equal(count(), 7 + pending.length);
-    const prepared = resumed.trace(pass.id)!.spans.filter(s => s.label.startsWith('Prepare curated practice · '));
-    assert.deepEqual(prepared.map(job => job.reference).sort(), pending.slice(1).map(row => row.decision).sort());
-    const unknown = resumed.report(1).actions.filter(a => a.label.startsWith('Previously queued'));
-    assert.deepEqual(unknown.map(a => [a.label, a.reference]), [
-      ['Previously queued · Prepare curated practice', pending[0].decision],
-    ]);
-    assert.match(resumed.trace(unknown[0].id)!.spans[0].label, /^Prepare curated practice · direct .+/);
-  } finally { restarted.close(); }
+    await idle(resumed);
+    assert.equal(writer.count(), 33);
+    assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
+    const jobs = activity.trace(pass.id)!.spans.filter(s => s.label.startsWith('Prepare curated practice · '));
+    assert.equal(jobs.length, 32);
+    const unknown = activity.report(1).actions.filter(a => a.label.startsWith('Previously queued'));
+    assert.deepEqual(unknown.map(a => a.reference), [pending[0].decision]);
+  } finally { resumed.close(); }
 });
 
 test('activity write failures never stop or repeat a comparison or its card writers', async t => {
@@ -678,43 +712,56 @@ test('activity write failures never stop or repeat a comparison or its card writ
   assert.equal(db.prepare('SELECT status FROM curation_preparations').get()?.status, 'ready');
 });
 
-test('a stalled top-up cannot block the next opening and a failed pass retains the last pool', { timeout: 6000 }, async t => {
-  const entered = gate();
-  const release = gate();
-  const { tutor, count } = writing(async n => {
-    if (n === 8) { entered.resolve(); await release.promise; }
-  });
-  let fail = false;
-  const { j, db } = fixture(t, { ...demo, tutor, async compare(input) {
-    if (fail) throw new Error('Provider unavailable');
-    return demoCuration(input);
-  } });
-  material(db, 12);
+test('no top-up while practising, including restart and quiet time, then one batch on exhaustion', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  const writer = writing();
+  let calls = 0;
+  const backend: Backend = { ...demo, tutor: writer.tutor, compare(input) { calls++; return selectLines(input); } };
+  const { j, db, path } = fixture(t, backend);
+  material(db, 3);
   await idle(j);
-  assert.equal(count(), 7);
-  fail = true;
-  await j.curate();
-  assert.equal(db.prepare('SELECT failure FROM curation_passes ORDER BY seq DESC LIMIT 1').get()?.failure, 'Provider unavailable');
-  const advance = async () => {
+  await start(j);
+  material(db, 20);
+  const reopened = openJournal(path, backend);
+  await idle(reopened);
+  reopened.close();
+  t.mock.timers.tick(12 * 60_000);
+  await idle(j);
+  assert.equal(calls, 1);
+  for (let i = 0; i < 3; i++) {
+    assert.equal(writer.count(), 3);
     const cardId = j.get().practice.card!.id;
     await j.act({ type: 'answer', cardId, id: randomUUID(), answer: '我想去散步。' });
-    return (await j.act({ type: 'next', cardId, id: randomUUID() })).practice.card;
-  };
-  try {
-    await start(j);
-    for (let i = 0; i < 4; i++) assert.ok(await advance());
-    await entered.promise;
-    assert.ok(await advance(), 'a sixth card is delivered while generation is still held');
-    assert.equal(count(), 8);
-  } finally { release.resolve(); }
+    await j.act({ type: 'next', cardId, id: randomUUID() });
+    await idle(j);
+  }
+  assert.equal(j.get().practice.done, true);
+  assert.equal(calls, 2);
+  assert.equal(writer.count(), 3 + 18);
+  assert.match(traceReport(path, ['--pass', 'latest']), /Supply 0 · daily average 8.6 · target 18/);
+});
+
+test('a failed comparison retains every valid card and waits for another check', async t => {
+  const writer = writing();
+  let calls = 0;
+  const { j, db } = fixture(t, { ...demo, tutor: writer.tutor, async compare(input) {
+    if (++calls > 1) throw new Error('Provider unavailable');
+    return selectLines(input);
+  } });
+  material(db, 4);
   await idle(j);
-  assert.ok(count() > 8);
+  const before = db.prepare('SELECT * FROM curation_preparations').all();
+  await j.curate();
+  await idle(j);
+  assert.equal(calls, 2);
+  assert.equal(db.prepare('SELECT failure FROM curation_passes ORDER BY seq DESC LIMIT 1').get()?.failure, 'Provider unavailable');
+  assert.deepEqual(db.prepare('SELECT * FROM curation_preparations').all(), before);
 });
 
 test('a saved standalone revision is deferred on restart without generating a substitute', async t => {
   const { db, j, path } = contrastFixture(t, () => repaired);
   await idle(j);
-  // A new prompt triggers comparison. If it fails, the old queue still reaches preparation.
+  // A low supply triggers comparison. If it fails, the saved pick still reaches preparation.
   db.exec(`UPDATE curation_worker SET compared='older prompt';
     UPDATE curation_preparations SET status='selected', card=NULL, attempts='[]',
       plan=json_set(plan, '$.group.introduction', 'revision', '$.group.value', 'high')`);
@@ -743,29 +790,27 @@ test('a saved standalone revision is deferred on restart without generating a su
   } finally { resumed.close(); }
 });
 
-test('carried cards cannot fill the preparation target ahead of a new number one', async t => {
-  const { tutor, count } = writing();
-  let promote = false;
-  const { db, j } = fixture(t, { ...demo, tutor, async compare(input) {
-    const groups = await demoCuration(input);
-    if (promote) {
-      const newHead = groups[8];
-      for (const group of groups) group.rank = group === newHead ? 1 : group.rank! + 1;
-    }
-    return groups;
-  } });
-  material(db, 9);
+test('opening an older journal keeps its cards and history but does not write the old ranking', async t => {
+  const writer = writing();
+  const { db, j, path } = fixture(t, { ...demo, tutor: writer.tutor, compare: selectLines });
+  material(db, 20);
   await idle(j);
-  assert.equal(count(), 7);
-  promote = true;
-  await j.curate();
-  assert.equal(count(), 8, 'prepare the new leader and reuse the rest');
-  const opening = (await start(j)).practice.card!;
-  assert.match(opening.prompt, / 8$/);
-  assert.equal(db.prepare('SELECT rank FROM curation_decisions d JOIN curation_servings s ON d.id=s.decision').get()?.rank, 1);
+  db.exec(`ALTER TABLE curation_preparations DROP COLUMN retired_in;
+    UPDATE curation_preparations SET status='selected',card=NULL,attempts='[]' WHERE rowid>10;
+    UPDATE curation_preparations SET status='reserve' WHERE rowid=1`);
+  const original = db.prepare('SELECT decision,card FROM curation_preparations WHERE card IS NOT NULL').all();
+  const history = db.prepare('SELECT * FROM curation_decisions').all();
+  const other = openJournal(path, { ...demo, tutor: writer.tutor });
+  try {
+    await idle(other);
+    assert.equal(writer.count(), 20);
+    assert.deepEqual(db.prepare("SELECT decision,card FROM curation_preparations WHERE status='ready'").all(), original);
+    assert.deepEqual(db.prepare('SELECT * FROM curation_decisions').all(), history);
+    assert.equal(db.prepare("SELECT count(*) n FROM curation_preparations WHERE status='deferred'").get()?.n, 10);
+  } finally { other.close(); }
 });
 
-test('the last usable preparation stays available during a slow replacement and after a provider failure', async t => {
+test('the last usable preparation stays available during a slow addition and after a provider failure', async t => {
   const entered = gate();
   const release = gate();
   let replace = false;
@@ -784,6 +829,7 @@ test('the last usable preparation stays available during a slow replacement and 
   material(db, 3);
   await idle(j);
   const original = db.prepare("SELECT card->>'id' AS id FROM curation_preparations WHERE status='ready' ORDER BY rowid").all();
+  material(db);
   replace = true;
   const work = j.curate();
   try {
@@ -875,14 +921,11 @@ test('a targetless contrast loses its rank until a request joins the same lookup
     inputs.push(input);
     const lookup = input.candidates.find(c => c.lookups)!;
     const otherLines = input.candidates.filter(c => c.observation && c.observation.line !== line);
-    const assessments = Object.fromEntries(input.candidates.map(c => {
-      const direct = { value: 'high', introduction: 'direct', taughtAt: null };
-      if (c === lookup) return [c.id, { ...direct, focus, rationale, objectives: ['contrast'] }];
-      if (c.learnerRequest || c.observation?.line === line) return [c.id, { join: lookup.id, rationale: 'Same comparison.' }];
-      if (c.observation) return [c.id, { ...direct, focus: c.observation.line, rationale: 'Practise writing.', objectives: ['production'] }];
-      return [c.id, { ...direct, focus: c.label, introduction: 'none', objectives: [], rationale: 'No need.' }];
-    }));
-    return decisions(input, { assessments, order: [otherLines[1].id, lookup.id, otherLines[0].id] });
+    const write = (c: typeof lookup) => ({ members: [c.id], introduction: 'direct', taughtAt: null,
+      focus: c.observation!.line, rationale: 'Practise writing.', objectives: ['production'] });
+    const members = input.candidates.filter(c => c === lookup || c.learnerRequest || c.observation?.line === line);
+    return decisions(input, { additions: [write(otherLines[1]), { introduction: 'direct', taughtAt: null, focus,
+      rationale, objectives: ['contrast'], members: members.map(c => c.id) }, write(otherLines[0])] });
   }, async tutor(ctx) {
     if (ctx.trigger === 'practice') {
       writers.push(ctx);
@@ -900,7 +943,7 @@ test('a targetless contrast loses its rank until a request joins the same lookup
 
   const reason = 'A direct contrast needs an eligible practice target in the group';
   const trace = traceReport(path, ['--form', '档次']);
-  assert.match(trace, /deferred · value high · 档次/);
+  assert.match(trace, /deferred · 档次/);
   assert.ok(trace.includes('Cannot prepare · ' + reason));
   const deferred = JSON.parse(traceReport(path, ['--form', '档次', '--json'])).passes[0].decisions
     .find((d: { group: { focus: string } }) => d.group.focus === focus);
@@ -910,7 +953,7 @@ test('a targetless contrast loses its rank until a request joins the same lookup
   assert.equal(deferred.group.infeasibilityReason, reason);
   assert.equal(deferred.group.rationale, rationale);
   assert.deepEqual(deferred.group.objectives, ['contrast']);
-  assert.equal(deferred.group.members[1].rationale, 'Same comparison.');
+  assert.equal(deferred.group.members[1].rationale, rationale);
   assert.equal(db.prepare("SELECT rank FROM curation_decisions WHERE disposition='deferred'").get()!.rank, null);
   const ordered = db.prepare(`SELECT d.rank, d.body_json ->> '$.focus' AS focus, p.status FROM curation_decisions d
     JOIN curation_preparations p ON p.decision=d.id ORDER BY d.rank`).all();
@@ -920,7 +963,6 @@ test('a targetless contrast loses its rank until a request joins the same lookup
 
   await j.act(ask('Can I practise 级别 vs 档次?'));
   await idle(j);
-  await j.curate();
   const previous = inputs[1].candidates.filter(c => c.lookups || c.observation?.line === line);
   assert.equal(previous.length, 2);
   for (const { prior } of previous) {
@@ -934,7 +976,7 @@ test('a targetless contrast loses its rank until a request joins the same lookup
   const { group } = JSON.parse(String(request.plan));
   assert.equal(group.members.length, 3);
   assert.equal(group.decision, 'selected');
-  assert.equal(group.rank, 2);
+  assert.equal(group.rank, 1);
   assert.equal(group.infeasibilityReason, undefined);
   assert.deepEqual(JSON.parse(String(request.card)).choices, ['级别', '档次']);
   assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
@@ -1002,8 +1044,7 @@ test('Tutor, unguided Home and margin requests reach the same writer without est
     anchor: { surface: 'chat', ownerId: 'first', startId: line.id!, endId: line.id!, startOffset: 0, endOffset: quote.length, quote } });
   await idle(j);
   assert.deepEqual(requestRows(db).map(r => r.event), [word.id, 'pattern', 'margin']);
-  assert.equal(writers.length, 0);
-  await j.curate();
+  assert.equal(writers.filter(ctx => ctx.learnerRequests).length, 3);
   const rows = requestRows(db);
   assert.deepEqual(rows.map(r => r.status), ['ready', 'ready', 'ready']);
   const [move, pattern, comparison] = rows.map(r => JSON.parse(String(r.card)));
@@ -1022,24 +1063,16 @@ test('Tutor, unguided Home and margin requests reach the same writer without est
   assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
 });
 
-test('a decline or deferral of the group head cannot veto a request that joined it', async t => {
+test('an omitted or grouped request still gets a preparation', async t => {
   const { db, j } = fixture(t, { ...demo, async compare(input) {
     const request = input.candidates.find(c => c.learnerRequest);
     if (!request) return demoCuration(input);
     const target = input.candidates.find(c => c.target)!;
-    const raw = (decline: boolean) => ({ order: [], assessments: {
-      [target.id]: { focus: 'Use 挪', objectives: decline ? [] : ['production'], value: 'low',
-        rationale: 'Other priorities', introduction: decline ? 'none' : 'lesson', taughtAt: null },
-      [request.id]: { join: target.id, rationale: 'Same intention' },
-    } });
-    for (const decline of [true, false]) {
-      const groups = decisions(input, raw(decline));
-      assert.equal(groups.length, 1);
-      assert.equal(groups[0].decision, 'selected');
-      assert.equal(groups[0].rank, 1);
-      assert.equal(groups[0].members.length, 2);
-    }
-    return decisions(input, raw(false));
+    const fallback = decisions(input, { additions: [] });
+    assert.equal(fallback[0].id, request.id);
+    assert.equal(fallback[0].introduction, 'direct');
+    return decisions(input, { additions: [{ members: [target.id, request.id], focus: 'Use 挪', objectives: ['production'],
+      rationale: 'Request and target agree', introduction: 'lesson', taughtAt: null }] });
   } });
   await idle(j);
   upsertTarget(db, { form: '挪', origin: 'noticed', at: new Date().toISOString() });
@@ -1138,7 +1171,7 @@ test('a request rejected twice names the failure once and never returns for anot
   } finally { restarted.close(); }
 });
 
-test('even requests beyond the ready window get an attempt and a failed comparison leaves them open', async t => {
+test('all requests get an attempt and a failed comparison leaves them open', async t => {
   let offline = true;
   const { j, db } = fixture(t, { ...demo, tutor: writing().tutor, async compare(input) {
     if (offline) throw new Error('Unavailable');
@@ -1182,4 +1215,87 @@ test('a writer cannot switch the requested word and gets the rejected draft to r
   assert.match(calls[1].preparationRetry!.reason, /requested expression/);
   assert.match(JSON.stringify(calls[1].preparationRetry!.rejectedDraft), /透透气/);
   assert.equal(JSON.parse(String(requestRows(db)[0].card)).answer, '烛芯剪');
+});
+
+test('a full supply bypasses reading admission and an explicit request gets the only new writer and first opening', async t => {
+  const writer = writing();
+  let admissions = 0;
+  const inputs: CurationView[] = [];
+  const backend: Backend = { ...demo, async compare(input) {
+    inputs.push(input);
+    return demoCuration(input);
+  }, async tutor(ctx) {
+    if (ctx.trigger === 'admit') admissions++;
+    return ctx.learnerRequests || ctx.trigger !== 'practice' ? demoTutor(ctx) : writer.tutor(ctx);
+  } };
+  const { db, j, path } = fixture(t, backend);
+  material(db, 23);
+  await idle(j);
+  const stock = () => db.prepare("SELECT decision,card FROM curation_preparations WHERE status='ready' ORDER BY rowid").all();
+  const original = stock();
+  assert.equal(original.length, 20);
+  for (const documentId of ['one', 'two']) readerLedger(path).record({
+    documentId, blockId: 'p', endBlockId: 'p', sourceEnd: 1, startedAt: new Date().toISOString(),
+    input: { kind: 'tap', text: '散场以后', start: 0, end: 1 },
+    result: { route: 'context', start: 0, end: 2, evidence: {},
+      answer: { span: '散场', pinyin: 'sànchǎng', gloss: 'The show ends.' } },
+  });
+  const other = openJournal(path, backend);
+  await idle(other);
+  other.close();
+  await j.curate();
+  assert.equal(admissions, 0);
+  assert.equal(inputs.length, 1);
+  await j.act(ask('Queue practice for 挪.'));
+  await idle(j);
+  assert.equal(admissions, 1);
+  assert.equal(inputs.length, 2);
+  assert.equal(inputs[1].vacancies, 0);
+  assert.equal(inputs[1].prepared.length, 20);
+  assert.equal(writer.count(), 20);
+  const [request] = requestRows(db);
+  assert.equal(request.status, 'ready');
+  assert.equal((await start(j)).practice.card!.id, JSON.parse(String(request.card)).id);
+  assert.deepEqual(stock(), original);
+});
+
+test('a failed batch uses one retry per card and waits for an independent check', async t => {
+  let calls = 0;
+  const { db, j, path } = fixture(t, { ...demo, compare: selectLines, async tutor() { calls++; return { action: null }; } });
+  material(db, 3);
+  await idle(j);
+  assert.equal(calls, 6);
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
+  assert.match(traceReport(path, ['--pass', 'latest']), /written 0 · retried 3 · rejected 3/);
+  await j.curate();
+  assert.equal(calls, 12);
+});
+
+test('a flag retires its source alone, and a changed target sense retires the original decision during writing', async t => {
+  const entered = gate(), release = gate();
+  const writer = writing();
+  const { db, j, path } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.practiceWord) {
+      entered.resolve();
+      await release.promise;
+      return demoTutor(ctx);
+    }
+    return writer.tutor(ctx);
+  } });
+  upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString(), gloss: 'restore' });
+  material(db, 2);
+  await entered.promise;
+  db.exec("UPDATE targets SET gloss='repair a machine' WHERE form='修复'");
+  release.resolve();
+  await idle(j);
+  const first = db.prepare("SELECT status,detail FROM curation_preparations WHERE plan->>'$.forms[0]'='修复'").get()!;
+  assert.equal(first.status, 'invalidated');
+  assert.equal(first.detail, 'Target sense changed');
+  const [source, other] = db.prepare(`SELECT decision,card,plan->>'$.events[0]' AS event FROM curation_preparations
+    WHERE status='ready' AND plan->>'$.events[0]' IS NOT NULL`).all();
+  appendEvent(db, { id: randomUUID(), kind: 'flag', surface: 'practice', ref: String(source.event), text: '', at: new Date().toISOString() });
+  await j.curate();
+  assert.equal(db.prepare('SELECT status FROM curation_preparations WHERE decision=?').get(source.decision)?.status, 'invalidated');
+  assert.equal(db.prepare("SELECT card FROM curation_preparations WHERE decision=? AND status='ready'").get(other.decision)?.card, other.card);
+  assert.match(traceReport(path, ['--pass', 'latest']), /Retired .*Flagged evidence/);
 });

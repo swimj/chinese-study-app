@@ -4,8 +4,9 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
-import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, requested, takeReady, waitingExercises,
+import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, takeReady, waitingExercises,
   type Compare, type Gap, type Plan, type Preparation, type Selection, type WriterAttempt } from './curation-worker.ts';
+import { requested } from './curation-supply.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
 import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
@@ -338,7 +339,7 @@ export type PracticeInputs = {
   learnerWithdrawals: () => ReadonlyMap<string, string>;
   retiredContrastCue: (answer: string, prompt: string) => boolean;
   lookupOutcomes: () => LookupOutcome[];
-  readChecks: (s: State, now: Date, zone: string, cooling: ReadonlySet<string>) => ReadCheck[];
+  supportsReadCheck: (s: State, check: ReadCheck) => boolean;
   coolingReadForms: (now: Date, zone: string) => Set<string>;
   catalogReading: (form: string) => string | undefined;
   teachingEncounter: (id: number) => string | undefined;
@@ -1391,15 +1392,12 @@ function selectedTeaching(plan: Selection) {
 // deliberately no substitution of a word refresh when a distinction is hard.
 function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSource | string {
   const { members, forms, group } = plan;
-  const held = forms.some(f => inputs.corrections().heldForms.has(f));
-  if (held && group.introduction !== 'lesson') return 'Pending correction';
   if (requested(plan) && forms.some(f => inputs.retiredForms().has(f))) return 'Excluded form';
   const source = supportedIntroduction(plan, s, inputs);
   const planned = typeof source !== 'string' && 'wait' in source ? source.wait : source;
   if (!requested(plan)) return planned;
   if (typeof planned !== 'string' && (group.introduction !== 'direct' || planned.purpose === 'read' ||
       'target' in planned && planned.target && forms.length === 1)) return planned;
-  if (held) return 'Pending correction';
   // Direct practice can use the learner's aim even without a vocabulary target.
   const encounters = members.flatMap(m => m.request?.encounter ? [m.request.encounter] : []);
   return { key: plan.id, purpose: 'requested', encounter: [...new Set(encounters)].join('\n') || undefined };
@@ -1425,7 +1423,7 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
     const pair = asPair(group.pair);
     if (!pair || !contrast || objectives.length !== 1 || requested(plan))
       return 'A contrast lesson needs exactly two expressions and one discretionary contrast';
-    if (pair.some(f => inputs.retiredForms().has(f) || inputs.target(f)?.hosted?.dismissed || inputs.skippedForms().has(normalized(f))))
+    if (pair.some(f => inputs.retiredForms().has(f) || inputs.target(f)?.hosted?.dismissed))
       return 'Excluded contrast expression';
     const events = plan.events.flatMap(id => inputs.event(id) ?? [])
       .filter(e => members.some(c => c.events.includes(e.seq)));
@@ -1543,29 +1541,28 @@ async function renderPlan(preparation: Preparation, state: State, backend: Backe
   return { card };
 }
 
-function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: State, serving: boolean): Gap | undefined {
-  const now = new Date();
-  const zone = learnerZone(state.settings);
+function planChecks(inputs: PracticeInputs, state: State) {
+  return {
+    invalid: (plan: Plan, card: QueuedCard) => planGap(plan, card, inputs, state),
+    hold: (plan: Plan, card: QueuedCard) => planHold(plan, card, inputs, state),
+  };
+}
+
+function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: State): Gap | undefined {
   const retired = inputs.retiredForms();
-  const skipped = inputs.skippedForms();
-  // A one-day skip holds the requested opening until tomorrow.
-  const checkSkip = serving || !requested(plan);
-  if (card.contrastPair?.some(f => inputs.target(f)?.hosted?.dismissed)) return finalGap('Excluded contrast expression');
-  if (plan.forms.some(f => retired.has(f) || checkSkip && skipped.has(normalized(f))) || retiredCard(card, inputs) ||
-      checkSkip && matchesForms(card, skipped) || inputs.retiredChoice(card) || card.followUp && retiredCard(card.followUp, inputs))
-    return finalGap('Excluded form or retired contrast');
-  const corrections = inputs.corrections();
-  if (!requested(plan) && plan.group.objectives.includes('contrast') && knowsPair(corrections.knownContrasts, plan.forms))
-    return finalGap('Learner already knows this contrast');
-  if ((card.kind !== 'lesson' || card.contrastPair) && (blockedByCorrection(card, corrections) || plan.forms.some(f => corrections.heldForms.has(f))))
-    return finalGap('Pending correction');
-  if (card.kind === 'lesson' && !card.correction && !card.contrastPair && (!inputs.states().get(card.answer)?.fresh || !supportedQueuedSense(card, inputs)))
-    return finalGap('Lesson grant or sense changed');
-  if (card.kind === 'reminder' && ((inputs.reminderDays(zone).get(card.reminder.pieceId) ?? '') > learningDay(now, zone) ||
-      plan.forms.some(form => inputs.coolingReadForms(now, zone).has(form)))) return finalGap('Reminder is cooling down');
-  if (card.kind === 'read' && !inputs.readChecks(state, now, zone, inputs.coolingReadForms(now, zone))
-      .some(check => check.form === card.readCheck.form && check.meaning === card.readCheck.meaning))
-    return finalGap('Recognition check is no longer eligible');
+  if (plan.forms.some(f => retired.has(f)) || retiredCard(card, inputs) || inputs.retiredChoice(card) ||
+      card.followUp && retiredCard(card.followUp, inputs)) return finalGap('Excluded form or retired contrast');
+  if (card.kind === 'lesson' && !card.correction && !card.contrastPair) {
+    const row = inputs.states().get(card.answer);
+    const stash = row?.target.hosted;
+    if (row?.life) return finalGap('Vocabulary lesson already taught');
+    if (!row || !(inputs.admitted().has(card.answer) || stash?.inStash && stash.mode === 'unstudied') ||
+        !supportedQueuedSense(card, inputs)) return finalGap('Lesson grant or sense changed');
+  }
+  if (card.purpose === 'settle' && card.targets?.some(f => inputs.states().get(f)?.life?.state === 'checked'))
+    return finalGap('Scheduled check-up completed');
+  if (card.kind === 'read' && !inputs.supportsReadCheck(state, card.readCheck))
+    return finalGap('Recognition check lost its supporting sense');
   if (card.kind === 'recall' && card.targets && !card.targets.some(form => citedSpan(card.answer, form)))
     return contentGap('The cue tests a different expression');
   if (card.purpose === 'requested' && card.kind === 'recall' && plan.forms.length &&
@@ -1579,14 +1576,31 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
     const missing = plan.forms.filter(form => !card.reminder.meaning.includes(form));
     if (missing.length) return contentGap('The reminder omitted the selected wording: ' + missing.join(' / '));
   }
-  if (!serving) return;
+}
+
+function planHold(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: State) {
+  const now = new Date();
+  const zone = learnerZone(state.settings);
+  const corrections = inputs.corrections();
+  const skipped = inputs.skippedForms();
+  if (plan.forms.some(f => skipped.has(normalized(f))) || matchesForms(card, skipped)) return 'Skipped today';
+  if (!card.correction && (blockedByCorrection(card, corrections) || plan.forms.some(f => corrections.heldForms.has(f))))
+    return 'Pending correction';
+  if (card.kind === 'reminder' && ((inputs.reminderDays(zone).get(card.reminder.pieceId) ?? '') > learningDay(now, zone) ||
+      plan.forms.some(form => inputs.coolingReadForms(now, zone).has(form)))) return 'Reminder is cooling down';
+  if (card.kind === 'read' && inputs.coolingReadForms(now, zone).has(card.readCheck.form))
+    return 'Recognition check is cooling down';
+  if (card.purpose === 'settle' && card.targets?.some(form => {
+    const row = inputs.states().get(form);
+    return row?.life && (!row.stage || row.stage === 'first');
+  })) return 'Recall outside its due window or already owed';
   const p = state.practice;
   const dayCards = cardsInPracticeDay(p);
   const inPlay = formsInDeck(state);
-  if (plan.forms.some(f => inPlay.has(normalized(f))) || duplicateCard(state, card)) return finalGap('Duplicate or reserved in this deck');
-  if (card.kind === 'lesson' && !lessonAvailable(p, inputs)) return finalGap('One lesson already outstanding');
-  if (card.kind === 'read' && dayCards.filter(c => c.kind === 'read').length >= READ_CHECKS_PER_SESSION) return finalGap('Read check limit');
-  if (card.purpose === 'settle' && !dueAllowed(dayCards)) return finalGap('Scheduled recall limit');
+  if (plan.forms.some(f => inPlay.has(normalized(f))) || duplicateCard(state, card)) return 'Duplicate or reserved in this deck';
+  if (card.kind === 'lesson' && !lessonAvailable(p, inputs)) return 'One lesson already outstanding';
+  if (card.kind === 'read' && dayCards.filter(c => c.kind === 'read').length >= READ_CHECKS_PER_SESSION) return 'Read check limit';
+  if (card.purpose === 'settle' && !dueAllowed(dayCards)) return 'Scheduled recall limit';
 }
 
 /** One generation: a card, nothing new (null), or the error that stopped it. */
@@ -1704,7 +1718,7 @@ function supportedQueuedSense(card: QueuedCard, inputs: PracticeInputs) {
   const sense = card.readingSense;
   return card.kind !== 'lesson' || !sense || inputs.lookupOutcomes().some(({ encounter, decision }) =>
     decision.admit && encounter.form === card.answer && encounter.acceptedSenseId === sense.acceptedSenseId &&
-    encounter.gloss === sense.gloss && encounter.pinyin === sense.pinyin && encounter.sentence === sense.sentence);
+    encounter.gloss === sense.gloss && encounter.pinyin === sense.pinyin);
 }
 
 function nextQueued(s: State, inputs: PracticeInputs): QueuedCard | undefined {
@@ -3511,9 +3525,11 @@ export function storedZone(db: DatabaseSync): string | undefined {
 /** The zone of the learner's days: the stored one, or the server's (day.ts). */
 export const zoneOf = (db: DatabaseSync) => learnerZone({ timeZone: storedZone(db) });
 
-function currentLookupOutcomes(db: DatabaseSync, reviews = lookupReviews(db), readEvidence?: () => LookupEncounter[]) {
+function currentLookupOutcomes(db: DatabaseSync, reviews = lookupReviews(db), readEvidence?: ReturnType<typeof readingEvidence>) {
   const path = db.location();
-  return path && reviews.length ? lookupOutcomes(readEvidence ? readEvidence() : lookupEncounters(path), reviews) : [];
+  if (!path || !reviews.length) return [];
+  const read = readEvidence ?? readingEvidence(path);
+  return lookupOutcomes(read(), reviews, read.supports);
 }
 
 /** Older choice events omitted the options, but the journal kept the card as
@@ -3537,7 +3553,7 @@ function priorityEvents(db: DatabaseSync) {
   return byId;
 }
 
-export function practiceAdmission(db: DatabaseSync, readEvidence?: () => LookupEncounter[], outcomes?: LookupOutcome[]) {
+export function practiceAdmission(db: DatabaseSync, readEvidence?: ReturnType<typeof readingEvidence>, outcomes?: LookupOutcome[]) {
   const reviews = lookupReviews(db);
   outcomes ??= currentLookupOutcomes(db, reviews, readEvidence);
   const judgmentList = recordJudgments(db, 'admission');
@@ -3705,11 +3721,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       lookupOutcomes: () => admission().outcomes,
       catalogReading: form => practiceReadings?.()?.(form),
       coolingReadForms: (now, zone) => coolingReadForms(db, now, zone),
-      readChecks: (s, now, zone, cooling) => readCheckCandidates(db, readEvidence('read'), now, zone, (form, id, taughtAt) => {
+      supportsReadCheck: (s, check) => readCheckCandidates(db, readEvidence('read'), new Date(), learnerZone(s.settings), (form, id, taughtAt) => {
         const piece = lessonPiece(s, form, id, taughtAt);
         if (piece) return { meaning: piece.word?.meaning, pinyin: piece.word?.pinyin,
           context: encounterOf(s, piece, id => eventById(db, id), 'reminder') };
-      }, cooling, admission().retired),
+      }, new Set(), admission().retired, check).length > 0,
       teachingEncounter: id => teachingEncounter(db, id),
       reminderDays: zone => reminderDays(db, zone),
       event: id => eventById(db, id),
@@ -3803,6 +3819,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       if (changed) {
         deal(snapshot.s, snapshot.inputs);
         writePractice(db, snapshot);
+        if (finished(snapshot.s.practice)) void curation.wake('session end');
         if (needsCard(snapshot.s.practice)) practice.wake();
       }
       return project(snapshot);
@@ -4250,8 +4267,37 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     });
   }
 
-  // Only the card in front is assigned from the pool. Unseen speculative
-  // openings remain available for reordering, invalidation or carry-over.
+  // Validate the original sources, independent of candidate ordering,
+  // newly appended evidence, changing prompt versions and temporary waits.
+  function retirement(inputs: PracticeInputs) {
+    const flags = new Set(db.prepare("SELECT ref FROM events WHERE kind='flag'").all().map(row => row.ref));
+    const flaggedTeaching = new Set(db.prepare(`SELECT t.id FROM teaching_events t JOIN events a
+      ON a.id=t.event_id OR (t.event_id IS NULL AND a.ref=t.card_id)
+      JOIN events f ON f.kind='flag' AND f.ref=a.id`).all().map(row => row.id));
+    const withdrawals = new Map(db.prepare(`SELECT f.value AS form, max(e.seq) AS seq
+      FROM events e, json_each(e.targets_json) f WHERE e.kind='admissionWithdrawn' GROUP BY f.value`)
+      .all().map(row => [row.form, Number(row.seq)]));
+    return (plan: Selection) => {
+      for (const form of plan.forms) {
+        if (inputs.retiredForms().has(form) || (withdrawals.get(form) ?? 0) > (plan.cutoff ?? Infinity))
+          return 'Withdrawn form or retired admission';
+        if (inputs.target(form)?.hosted?.dismissed) return 'Dismissed expression';
+      }
+      if (plan.events.some(id => flags.has(id)) || flaggedTeaching.has(plan.group.taughtAt)) return 'Flagged evidence';
+      if (!requested(plan) && plan.group.objectives.includes('contrast') &&
+          knowsPair(inputs.corrections().knownContrasts, plan.forms)) return 'Learner already knows this contrast';
+      for (const member of plan.members) {
+        if (member.lookups?.some(lookup => !readEvidence.supports(lookup))) return 'Lookup source flagged or sense changed';
+        const target = member.target;
+        if (!target) continue;
+        const current = inputs.states().get(target.form)?.target;
+        if (!current || current.gloss !== target.gloss || current.pinyin !== target.pinyin) return 'Target sense changed';
+        if (target.correction && !isDeepStrictEqual(current.correction, target.correction)) return 'Correction changed';
+      }
+    };
+  }
+
+  // Only the card in front is assigned from the pool.
   function deal(s: State, inputs: PracticeInputs, now = new Date()) {
     const p = s.practice;
     const session = p.session;
@@ -4269,8 +4315,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         if (queued && (firstRecall(queued) || !first)) moveQueued(s, queued, now);
         else if (first?.card) p.cards.push(first.card);
         else if (!first) {
-          const ready = takeReady(db, path, (plan, card) => planGap(plan, card, inputs, s, true)?.gap,
-            bypassed, () => void curation.wake());
+          const ready = takeReady(db, retirement(inputs), planChecks(inputs, s), bypassed);
           if (ready) {
             p.cards.push(ready.card);
             const key = ready.card.purpose === 'material' && writingMaterial(ready.plan)?.source;
@@ -4341,6 +4386,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
             const snapshot = readPractice();
             deal(snapshot.s, snapshot.inputs);
             writePractice(db, snapshot);
+            if (finished(snapshot.s.practice)) void curation.wake('session end');
           });
         }
         return;
@@ -4361,6 +4407,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
             presentPracticeCard(latest, shown, current);
             deal(latest, current);
             writePractice(db, snapshot);
+            if (finished(latest.practice)) void curation.wake('session end');
           });
         });
       });
@@ -4626,6 +4673,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   const curation = curationWorker({
     db, path, zone: () => zoneOf(db), background, link: activity?.link, review: prepareLookupReviews,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
+    sitting: () => {
+      const { practice } = read('practice').s;
+      return !!practice.session && !finished(practice);
+    },
+    retirement: () => retirement(practiceInputs()),
     feasibility: () => {
       const { s } = read('practice');
       const inputs = practiceInputs();
@@ -4646,11 +4698,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       });
       return preparePlan(preparation, s, backend, inputs);
     },
-    checks: () => {
-      const inputs = practiceInputs();
-      const { s } = read('practice');
-      return (plan, card, serving) => planGap(plan, card, inputs, s, serving);
-    },
+    checks: () => planChecks(practiceInputs(), read('practice').s),
   });
   const triage = worker(triageExternalNotes);
   const words = worker(prepareWords);
@@ -4855,7 +4903,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (outbox.events.length) notices.wake();
     if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length || ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
       curation.dirty();
-    if (!wasFinished && finished(s.practice)) void curation.wake('session end');
+    if (outbox.practiceRequest) void curation.wake('request');
+    else if (finished(s.practice) && (!wasFinished || a.type === 'practice')) void curation.wake('session end');
     if (needsCard(s.practice)) practice.wake();
     if (a.type === 'reveal') reveals.wake();
     if (s.practice.wordLapses?.some(l => l.pending.length)) variants.wake();
