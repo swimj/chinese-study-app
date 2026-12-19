@@ -17,6 +17,7 @@ import { addJudgment, appendEvent, createRecordTables, events, judgments, nextUn
 import { notice, noticeSourcesFor } from './situations/notice.ts';
 import { writeReleaseFixture } from './test/reader-release-fixture.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
+import { seedQueued } from './test/queued.ts';
 
 const demo = {
   mode: 'demo' as const,
@@ -577,18 +578,14 @@ for (const [typed, matchedAlternative] of [['单 车。', '单车'], ['自 行�
       ...demo,
       tutor: async ctx => {
         calls.push(ctx.trigger);
-        if (ctx.trigger !== 'ask') return demoTutor(ctx);
-        return {
-          reply: 'Queued.',
-          action: {
-            kind: 'practice', title: 'Bicycle', detail: 'Recall the word for bicycle.',
-            exercise: { kind: 'recall', prompt: 'Bicycle.', answer: '自行车', accepted, choices: [], explanation: '自行车 means bicycle.' },
-          },
-        };
+        return demoTutor(ctx);
       },
     });
     t.after(() => { j.close(); box.done(); });
-    await j.act({ id: randomUUID(), type: 'tutor', message: 'Queue practice for bicycle.', surface: 'home', source: '' });
+    seedQueued(box.path, [{
+      kind: 'recall', title: 'Bicycle', rationale: 'Recall the word for bicycle.',
+      prompt: 'Bicycle.', answer: '自行车', accepted, choices: [], explanation: '自行车 means bicycle.',
+    }]);
     const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const action = { id: randomUUID(), type: 'answer' as const, cardId: practice.card!.id, answer: typed };
     const state = await j.act(action);

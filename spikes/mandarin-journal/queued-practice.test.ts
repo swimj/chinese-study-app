@@ -7,6 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import test from 'node:test';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
+import { scriptedQueued, seedQueued } from './test/queued.ts';
 
 test('Daily mix refills the lookahead from prepared personal cards before declaring exhaustion', async t => {
   const directory = mkdtempSync(join(tmpdir(), 'journal-queued-practice-'));
@@ -24,9 +25,7 @@ test('Daily mix refills the lookahead from prepared personal cards before declar
   });
 
   const answers = ['责任分配', '毫不相关', '毫无关系', '让人觉得'];
-  for (const [i, answer] of answers.entries()) {
-    await journal.act({ id: 'queue-' + i, type: 'tutor', message: 'Queue practice for ' + answer, source: '', surface: 'home' });
-  }
+  seedQueued(path, answers.map(answer => scriptedQueued(answer)));
   function savedDeck() {
     const row = db.prepare('SELECT practice, pending FROM practice_state WHERE id=1').get()!;
     return {
@@ -64,12 +63,9 @@ test('a saved bilingual prompt still displays and earns demo credit before and a
   t.after(() => { journal.close(); rmSync(directory, { recursive: true, force: true }); });
   journal.close();
   const prompt = '两份报告____。 The two reports have nothing to do with each other.';
-  const legacy = { id: 'legacy', source: 'Earlier practice', kind: 'recall', prompt, answer: '毫不相关',
+  const legacy = { id: 'legacy', source: 'Earlier practice', kind: 'recall' as const, prompt, answer: '毫不相关',
     accepted: [], explanation: 'No connection.', choices: [] };
-  {
-    using db = new DatabaseSync(path);
-    db.prepare('UPDATE practice_state SET pending=?, revision=revision+1').run(JSON.stringify([legacy]));
-  }
+  seedQueued(path, [legacy]);
   journal = openJournal(path, backend);
   const { practice } = await journal.act({ id: 'start', type: 'practice', mode: 'Daily mix' });
   assert.equal(practice.card?.prompt, prompt);

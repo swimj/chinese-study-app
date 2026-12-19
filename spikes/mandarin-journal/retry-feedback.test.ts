@@ -13,6 +13,7 @@ import { priorityReport } from './priority-report.ts';
 import { signalsFrom } from './priority.ts';
 import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
+import { scriptedQueued, seedQueued } from './test/queued.ts';
 
 const construction = '把…看得太绝对';
 const expected = '把这个问题看得太绝对';
@@ -48,28 +49,17 @@ async function phoneRecall(t: TestContext, grade: (ctx: TurnContext) => TutorRes
       calls.push(ctx);
       return grade(ctx);
     }
-    if (ctx.trigger === 'ask') {
-      const exercise = exercises.find(card => card.answer === ctx.message);
-      assert.ok(exercise);
-      return { reply: 'Queued.', action: { kind: 'practice', title: exercise.answer, detail: exercise.explanation,
-        exercise: { kind: 'recall', choices: [], ...exercise } } };
-    }
     return demoTutor(ctx);
   } });
   const db = new DatabaseSync(path, { readOnly: true });
   t.after(() => { journal.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
-  for (const { answer } of exercises)
-    await journal.act({ type: 'tutor', id: 'queue-' + answer, message: answer, surface: 'home', source: '' });
-  await settle(journal);
-
-  // A queued practice request doesn't carry a tracked target. Set up a first
-  // recall whose grade can close the learning record for a taught construction.
   {
     using fixture = new DatabaseSync(path);
-    const row = fixture.prepare('SELECT pending FROM practice_state WHERE id=1').get()!;
-    const pending = JSON.parse(String(row.pending)) as { targets?: string[]; purpose?: string; stage?: string }[];
-    Object.assign(pending[0], { targets: [construction], purpose: 'settle', stage: 'first' });
-    fixture.prepare('UPDATE practice_state SET pending=?, revision=revision+1 WHERE id=1').run(JSON.stringify(pending));
+    // The opener can close the learning record for a taught construction.
+    seedQueued(fixture, exercises.map((exercise, index) => ({
+      kind: 'recall', choices: [], title: exercise.answer, rationale: exercise.explanation, ...exercise,
+      ...(index === 0 && { targets: [construction], purpose: 'settle', stage: 'first' }),
+    })));
     const at = new Date().toISOString();
     upsertTarget(fixture, { form: construction, kind: 'construction', origin: 'imported', at });
     appendEvent(fixture, { id: 'phone-lesson', kind: 'lesson', at, text: '', surface: 'practice', targets: [construction],
@@ -341,7 +331,7 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
     } });
     const db = new DatabaseSync(path, { readOnly: true });
     t.after(() => { journal.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
-    await journal.act({ type: 'tutor', id: 'queue', surface: 'home', source: '', message: 'Queue practice for ' + form });
+    seedQueued(path, [scriptedQueued(form)]);
     const opener = (await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start' })).practice.card!;
     await journal.act({ type: 'answer', cardId: opener.id, id: 'miss', answer: '让我感觉' });
     const callbacks = events(db).filter(e => e.kind === 'callback' && e.ref === 'miss');
@@ -383,7 +373,7 @@ test('reopening resumes the pending grade and commits exactly one answer', { tim
     db.close();
     rmSync(dir, { recursive: true, force: true });
   });
-  await first.act({ type: 'tutor', id: 'queue', surface: 'home', source: '', message: 'Queue practice for 毫无关系' });
+  seedQueued(path, [scriptedQueued('毫无关系')]);
   const card = (await first.act({ type: 'practice', id: 'start', mode: 'Daily mix' })).practice.card!;
   const answer = { type: 'answer' as const, id: 'resume-answer', cardId: card.id, answer: '毫不相关' };
   const oldResponse = first.act(answer);

@@ -60,7 +60,7 @@ test('mediaConsider rejects an unlisted license, an entity match without an item
   assert.throws(() => validateTurn('mediaConsider', { media: { pick: 2, judgment } }, considering([image])), /not offered/);
   assert.throws(() => validateTurn('mediaConsider', { media: { pick: 0, judgment: { ...judgment, tone: 'loud' } } } as unknown as TutorResult, considering([image])));
   assert.throws(() => validateTurn('mediaConsider', { reply: 'Here is a picture!', media: { pick: 0, judgment } }, considering([image])), /cannot address the learner/);
-  assert.throws(() => validateTurn('mediaConsider', { action: { kind: 'note', title: 'x', detail: 'y', exercise: null }, media: { pick: 0, judgment } }, considering([image])), /cannot change the journal/);
+  assert.throws(() => validateTurn('mediaConsider', { action: { kind: 'note', title: 'x', detail: 'y' }, media: { pick: 0, judgment } }, considering([image])), /cannot change the journal/);
   // No other situation may return a media judgment.
   assert.throws(() => validateTurn('ask', { reply: 'Hi.', action: null, media: { pick: null, judgment } }, { ...considering([]), trigger: 'ask' }), /Only media consideration/);
 });

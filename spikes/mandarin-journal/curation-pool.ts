@@ -10,6 +10,7 @@ import { learningDay } from './day.ts';
 import { admittedOf, practicePriorities, zoneOf } from './journal.ts';
 import { lookupOutcomes, lookupReviews } from './lookup-admission.ts';
 import { readingEvidence, type LookupEncounter } from './lookup-encounters.ts';
+import { requestsForCuration, type PracticeRequest } from './practice-requests.ts';
 import { practiceHistoryByForm } from './practice.ts';
 import { hasPracticeSlice, practiceContext } from './practice-storage.ts';
 import { requireJournalCopy } from './private-report.ts';
@@ -22,13 +23,14 @@ import type { Notice } from './situations/notice.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 
 type Source = 'target' | 'material' | 'observation' | 'noticed' | 'admitted' | 'admitted-unpractised' | 'word-piece' | 'explicit-save' | 'reading-save'
-  | 'ask' | 'lookup' | 'external' | 'read-check';
+  | 'request' | 'ask' | 'lookup' | 'external' | 'read-check';
 export type Candidate = {
   /** id is local to the model call. key follows the same evidence across calls. */
   id: string;
   key: string;
   label: string;
   forms: string[];
+  request?: PracticeRequest & { message: string };
   prior?: { focus: string; rationale: string; decision: string; at: string; revision: string };
   teaching?: { id: number; objective: string; excerpt: string }[];
   material?: { source: string; reading?: boolean; externalNoteId?: string };
@@ -177,7 +179,15 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
 
   const { ledger, flagged, history, byId, signals, admissions, notices, triage, judgmentIds } = learningRecord(db);
 
+  const { requestedEvents, unplanned, reserved } = requestsForCuration(db);
   const { candidates, byForm, create, formItem, link } = candidatePool(excluded);
+  for (const request of unplanned) {
+    const event = byId.get(request.eventId);
+    if (!event) throw new Error('Missing learner message for practice request');
+    const item = create('request:' + event.seq, request.title, request.forms);
+    item.request = { ...request, message: event.text };
+    link(item, 'request', event);
+  }
   // The learner's targets and admissions are inputs regardless of scheduling
   // or the size of the backlog. Backfill never mutates the learning record.
   for (const target of allTargets) {
@@ -298,7 +308,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
   const discussions = new Map<string, Candidate>();
   for (const thread of threads.values()) {
     const { id, anchor, messages } = thread;
-    if (!messages.some(m => m.role === 'user') || !anchor.ownerId || excluded.has(anchor.quote)) continue;
+    if (!messages.some(m => m.role === 'user' && !requestedEvents.has(m.id ?? '')) || !anchor.ownerId || excluded.has(anchor.quote)) continue;
     let source: string;
     try {
       source = describeAnnotation(context, thread);
@@ -345,7 +355,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     const route = triage.get(e.id);
     if (route) for (const form of route.words) associated.add(form);
     const ask = e.kind === 'ask' || replies.has(e.id) || e.context.intent === 'ask';
-    let represented = !!discussion && e.kind === 'annotation';
+    let represented = requestedEvents.has(e.id) || !!discussion && e.kind === 'annotation';
     for (const form of associated) {
       const item = byForm.get(form);
       if (!item) continue;
@@ -405,6 +415,8 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     if (topics?.length) item.topicPreferences = topics;
     link(item, 'material');
   }
+  for (let i = candidates.length - 1; i >= 0; i--)
+    if (reserved.has(candidates[i].key)) candidates.splice(i, 1);
   const eventIds = new Map(ledger.map(e => [e.seq, e.id]));
   for (const item of candidates) {
     item.events.sort((a, b) => a - b);

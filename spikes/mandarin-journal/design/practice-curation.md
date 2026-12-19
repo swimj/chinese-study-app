@@ -46,6 +46,14 @@ The previous decision, intention, date and rationale travel with a returning
 candidate. The everyday conversation candidate identifies topics the learner
 asked to see less often.
 
+In `curate-v8`, a `learnerRequest` requires an attempt. The tutor chooses
+its focus, introduction, companions and order. If the tutor declines or
+defers the group, the journal selects it anyway. A decline with no usable
+objective becomes direct practice on the requested aim. A comparison like
+级别 versus 档次 can support a choice even without a recorded confusion.
+A requested pattern can support a typed cloze without a vocabulary target.
+[Request and card examples](../../../docs/evaluation/trials/2026-12-19-practice-requests/README.md)
+
 The [tutor](../curation-report.ts) reads the whole pool. It returns an
 assessment for each ID or joins it directly to another assessment with a
 reason. Both halves of a joke about 喝西北风 and 喝喝 may belong together.
@@ -69,7 +77,7 @@ explains why the field stayed.
 
 - **Selected** groups have a precise focus, one or more objectives, an
   introduction and a rank. The tutor aims for 30–36 useful openings in a
-  large pool and can select fewer. The maximum is 36.
+  large pool and can select fewer. At most 36 discretionary selections can accompany requested work.
 - **Deferred** groups keep their objective and proposed introduction outside
   the order. If the journal cannot prepare the next step, the tutor explains
   what is missing. For example, two new words may need a joint lesson before
@@ -103,14 +111,14 @@ that the selected form can teach or test that particular point.
 
 | Introduction | Example and limits |
 | --- | --- |
-| Direct practice | A read check tests recognition of an eligible sense. Typed recall can elicit a distinction such as 通用 versus 互换 in a fresh situation. A choice needs evidence of confusion. Material can support open writing. |
+| Direct practice | A read check tests recognition of an eligible sense. Typed recall can elicit a distinction such as 通用 versus 互换 in a fresh situation. A discretionary choice needs evidence of confusion. Material can support open writing. |
 | Light reminder | A short comparison of 感觉 and 觉得 can recall an earlier explanation. Reminders compete on their own merits and open no follow-up. The tutor must cite a teaching event in the group that covers this focus. An answer alone cannot justify a reminder. |
 | Small lesson | Use the learner’s line to teach a refinement involving 怀旧 or 水瓶. Keep the intended meaning and show the change in context. A first vocabulary lesson needs a suitable grant or an unstudied imported stash word. A new lesson includes the first recall. |
 | Vocabulary refresh | When the expression itself is unfamiliar, show a sentence in the encountered sense and offer help before a fresh recall. A distinction or a problem combining familiar words needs its own treatment. |
 
 A reminder without a citation, or citing only an expected answer, becomes
 a request for a lesson. The decision records the adjustment. If the generator
-or grader cannot support an introduction, preparation records a deferral
+or grader cannot support a discretionary introduction, preparation records a deferral
 and its reason. From `curate-v7` the tutor can choose only the four
 introductions above or decline with `none`. A saved plan for standalone
 sentence revision still defers at preparation. Revisions reserved by open
@@ -148,7 +156,9 @@ The private attempt record lets a restart resume the same step. A rejected
 draft stays out of card history, teaching receipts and all other prompts.
 Both attempts face the same eligibility and evidence checks. A withdrawal
 or a change in evidence can invalidate the plan before serving. A second
-failure defers the plan with both reasons, even if a different step failed.
+failure defers discretionary work with both reasons, even if a different
+step failed. For requested practice it ends preparation and names the
+request in Journal activity. The worker keeps both attempts.
 Missing sources, eligibility restrictions and provider errors get no retry.
 
 The December 16 read-only trial illustrates why citations matter. One
@@ -173,14 +183,17 @@ can carry forward for the same revision and evidence. Other valid cards for the 
 stay in reserve while replacements are being prepared. A changed introduction,
 regrouping or decision to decline retires the old card. If every generation fails, the reserve remains available under
 its original decisions. A successful comparison that selects nothing
-retires the previous pool.
+retires the previous discretionary pool.
 
 On restart or rollover the worker checks each plan against current evidence
 and eligibility, including due dates. If the journal evidence is unchanged
 and work remains, it replenishes the pool without a new comparison. A day
 change alone does not require the model to judge everything again.
 
-Preparation works down the order until seven openings are ready and eligible
+The worker prepares all requested openings first, even beyond the usual
+ready window. Each keeps its own decision through retries, restarts and
+later comparisons. Assignment ends the obligation. The worker then works
+down the discretionary order until seven openings are ready and eligible
 or the selections run out. It rechecks evidence and eligibility before
 publishing each card. A withdrawal or flag immediately invalidates affected
 plans. When the ready supply falls below three, serving requests a background
@@ -190,7 +203,8 @@ comparison or waits for generation of an opening.
 [Daily mix](../journal.ts) preserves a card in progress, explicit requests,
 begun sequences, retries and owed recalls. [Session rules](../session.ts)
 control gaps, due dates and Wrap up. Scheduled reviews compete once due.
-Only one lesson can await its first recall. Each discretionary opening takes
+Only one lesson can await its first recall. Eligible requested practice
+comes after owed recalls and before discretionary work. Each remaining slot takes
 the first ready selection that passes fresh checks, including exact forms,
 cooldowns, duplicates, outstanding work and deck limits. When no opening is
 ready, the session finishes any remaining obligations and shows

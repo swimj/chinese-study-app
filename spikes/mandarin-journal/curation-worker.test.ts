@@ -854,3 +854,209 @@ test('first upgrade discards unseen mechanical picks while keeping the visible c
     assert.deepEqual(db.prepare('SELECT card FROM curation_servings ORDER BY rowid').all().map(row => row.card), [cardId, next.id]);
   } finally { j.close(); }
 });
+
+const ask = (message: string, source = '') => ({ id: randomUUID(), type: 'tutor' as const, surface: 'home', source, message });
+const requestRows = (db: DatabaseSync) => db.prepare(`SELECT r.event,r.title,r.encounter,p.status,p.card,p.plan,p.attempts
+  FROM practice_requests r LEFT JOIN curation_preparations p ON p.decision=r.decision ORDER BY r.rowid`).all();
+
+test('Tutor, unguided Home and margin requests reach the same writer without established targets', async t => {
+  const writers: TurnContext[] = [];
+  const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.trigger === 'practice') writers.push(ctx);
+    return demoTutor(ctx);
+  } });
+  await idle(j);
+  const word = ask('Please give me practice on 挪 in this sense.', '把椅子挪一下。');
+  const reply = await j.act(word);
+  assert.match(reply.tutor.at(-1)!.text, /noted.*later practice/);
+  assert.deepEqual(reply.pending, []);
+  await j.act(word);
+  await j.act({ type: 'capture', captureKind: 'question', id: 'pattern', text: 'Can I practise 被认为是?' });
+  const quote = '这家酒店是什么档次？';
+  const { chat: [line] } = await j.act({ id: 'chat', type: 'chat', message: quote, source: '' });
+  await j.act({ type: 'annotationPost', askTutor: true, id: 'margin', message: 'Can I practise 级别 vs 档次?',
+    anchor: { surface: 'chat', ownerId: 'first', startId: line.id!, endId: line.id!, startOffset: 0, endOffset: quote.length, quote } });
+  await idle(j);
+  assert.deepEqual(requestRows(db).map(r => r.event), [word.id, 'pattern', 'margin']);
+  assert.equal(writers.length, 0);
+  await j.curate();
+  const rows = requestRows(db);
+  assert.deepEqual(rows.map(r => r.status), ['ready', 'ready', 'ready']);
+  const [move, pattern, comparison] = rows.map(r => JSON.parse(String(r.card)));
+  assert.equal(move.answer, '挪');
+  assert.equal(move.source, word.source);
+  assert.equal(pattern.answer, '被认为是');
+  assert.deepEqual(comparison.choices, ['级别', '档次']);
+  assert.ok(comparison.source.includes(quote));
+  const calls = writers.filter(ctx => ctx.learnerRequests);
+  assert.equal(calls.length, 3);
+  const input = situations.practiceGen.buildInput(calls[0]);
+  assert.equal(input.encounter, word.source);
+  assert.equal(input.focus, '挪');
+  assert.equal(calls[0].learnerRequests![0].message, word.message);
+  assert.deepEqual(calls[2].compareForms, ['级别', '档次']);
+  assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
+});
+
+test('a decline or deferral of the group head cannot veto a request that joined it', async t => {
+  const { decisions } = await import('./curation-report.ts');
+  const { db, j } = fixture(t, { ...demo, async compare(input) {
+    const request = input.candidates.find(c => c.learnerRequest);
+    if (!request) return demoCuration(input);
+    const target = input.candidates.find(c => c.target)!;
+    const raw = (decline: boolean) => ({ order: [], assessments: {
+      [target.id]: { focus: 'Use 挪', objectives: decline ? [] : ['production'], value: 'low',
+        rationale: 'Other priorities', introduction: decline ? 'none' : 'lesson', taughtAt: null },
+      [request.id]: { join: target.id, rationale: 'Same intention' },
+    } });
+    for (const decline of [true, false]) {
+      const groups = decisions(input, raw(decline));
+      assert.equal(groups.length, 1);
+      assert.equal(groups[0].decision, 'selected');
+      assert.equal(groups[0].rank, 1);
+      assert.equal(groups[0].members.length, 2);
+    }
+    return decisions(input, raw(false));
+  } });
+  await idle(j);
+  upsertTarget(db, { form: '挪', origin: 'noticed', at: new Date().toISOString() });
+  await j.act(ask('Queue practice for 挪.'));
+  await idle(j);
+  await j.curate();
+  await j.curate();
+  assert.equal(requestRows(db)[0].status, 'ready');
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_preparations').get()!.n, 1);
+  assert.equal(JSON.parse(String(requestRows(db)[0].plan)).members.length, 2);
+});
+
+test('lookup distinguishes a request, a waiting card, an active card and no match across restart and rollover', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
+  let writers = 0;
+  const backend: Backend = { ...demo, async tutor(ctx) {
+    if (ctx.learnerRequests) writers++;
+    return demoTutor(ctx);
+  } };
+  const { db, j, path } = fixture(t, backend);
+  await idle(j);
+  const question = 'Is there already an exercise for 烛芯剪?';
+  const status = async (journal: Journal) => (await journal.act(ask(question))).tutor.at(-1)!.text;
+  assert.match(await status(j), /don’t see/);
+  await j.act(ask('What does 烛芯剪 mean?'));
+  assert.equal(requestRows(db).length, 0);
+  const action = ask('Queue practice for 烛芯剪.');
+  await j.act(action);
+  assert.match(await status(j), /still to prepare.*烛芯剪/);
+  await idle(j);
+  j.close();
+  const restarted = openJournal(path, backend);
+  t.after(() => restarted.close());
+  await idle(restarted);
+  assert.match(await status(restarted), /Waiting for later.*烛芯剪/);
+  const card = JSON.parse(String(requestRows(db)[0].card));
+  await restarted.act(action);
+  await restarted.curate();
+  t.mock.timers.setTime(Date.now() + 86400000);
+  t.mock.timers.tick(15_000);
+  await idle(restarted);
+  assert.equal((await start(restarted)).practice.card?.id, card.id);
+  assert.match(await status(restarted), /current session.*烛芯剪/);
+  await restarted.act({ type: 'answer', id: 'answer', cardId: card.id, answer: '烛芯剪' });
+  await restarted.act({ type: 'next', id: 'next', cardId: card.id });
+  await restarted.curate();
+  assert.match(await status(restarted), /don’t see/);
+  assert.deepEqual(requestRows(db).map(r => r.status), ['assigned']);
+  assert.equal(writers, 1);
+});
+
+test('requested practice outranks a higher-ranked discretionary opening but follows owed recall', async t => {
+  const { db, j } = fixture(t, { ...demo, async compare(input) {
+    const groups = await demoCuration(input);
+    let rank = 0;
+    return groups.reverse().map(g => g.rank ? { ...g, rank: ++rank } : g);
+  } });
+  await idle(j);
+  await j.act(ask('Queue practice for 被认为是.'));
+  const at = new Date().toISOString();
+  upsertTarget(db, { form: '烛芯剪', origin: 'noticed', at });
+  upsertTarget(db, { form: '有所', origin: 'noticed', at });
+  const first = { id: 'owed', purpose: 'settle', stage: 'first', targets: ['有所'], source: '',
+    kind: 'recall', choices: [], answer: '有所', prompt: '气温____上升。', hint: 'somewhat', translation: 'Temperatures rose somewhat.', explanation: 'Some change.' };
+  appendEvent(db, { kind: 'lesson', id: 'lesson', ref: 'lesson-card', surface: 'practice', text: '', at, targets: ['有所'],
+    context: { graduation: { policy: 'A', version: 'graduation-v1' }, sentences: ['情况有所改善。'], firstRecall: first } });
+  await idle(j);
+  await j.curate();
+  assert.equal(db.prepare("SELECT count(*) n FROM curation_preparations WHERE status='ready'").get()!.n, 2);
+  assert.equal(JSON.parse(String(requestRows(db)[0].plan)).group.rank, 2);
+  assert.equal((await start(j)).practice.card?.id, first.id);
+  await j.act({ type: 'answer', id: 'answer', cardId: first.id, answer: first.answer });
+  const next = await j.act({ type: 'next', id: 'next', cardId: first.id });
+  assert.equal(next.practice.card?.id, JSON.parse(String(requestRows(db)[0].card)).id);
+});
+
+test('a request rejected twice names the failure once and never returns for another pass', async t => {
+  const attempts: TurnContext[] = [];
+  const { db, j, path } = fixture(t, { ...demo, async tutor(ctx) {
+    if (!ctx.learnerRequests) return demoTutor(ctx);
+    attempts.push(ctx);
+    return { action: null };
+  } });
+  await idle(j);
+  await j.act(ask('Queue practice for 级别 vs 档次.'));
+  await j.curate();
+  await j.curate();
+  assert.equal(attempts.length, 2);
+  assert.match(attempts[1].preparationRetry!.reason, /No usable exercise/);
+  const restarted = openJournal(path, demo);
+  try {
+    await idle(restarted);
+    assert.equal(restarted.get().activity.filter(a => /Couldn’t prepare.*级别.*档次/.test(a.text)).length, 1);
+    assert.deepEqual(requestRows(db).map(r => r.status), ['failed']);
+    assert.equal(db.prepare('SELECT count(*) n FROM curation_preparations').get()!.n, 1);
+  } finally { restarted.close(); }
+});
+
+test('even requests beyond the ready window get an attempt and a failed comparison leaves them open', async t => {
+  let offline = true;
+  const { j, db } = fixture(t, { ...demo, tutor: writing().tutor, async compare(input) {
+    if (offline) throw new Error('Unavailable');
+    return demoCuration(input);
+  } });
+  await idle(j);
+  for (let i = 0; i < 9; i++) await j.act(ask('Queue practice for weekend plan ' + i));
+  await idle(j);
+  await j.curate();
+  assert.equal(requestRows(db).filter(row => row.status === null).length, 9);
+  offline = false;
+  await j.curate();
+  assert.equal(requestRows(db).filter(row => row.status === 'ready').length, 9);
+});
+
+test('a withdrawn expression remains excluded even when requested in a comparison', async t => {
+  const { j, db } = fixture(t, demo);
+  await idle(j);
+  appendEvent(db, { id: 'remove', kind: 'admissionWithdrawn', surface: 'practice', at: new Date().toISOString(),
+    text: '', targets: ['档次'] });
+  await j.act(ask('Give me something on 级别 vs 档次'));
+  await j.curate();
+  assert.equal(requestRows(db)[0].status, 'failed');
+  assert.equal((await start(j)).practice.card, null);
+});
+
+test('a writer cannot switch the requested word and gets the rejected draft to repair', async t => {
+  const calls: TurnContext[] = [];
+  const { j, db } = fixture(t, { ...demo, async tutor(ctx) {
+    if (!ctx.learnerRequests) return demoTutor(ctx);
+    calls.push(ctx);
+    return ctx.preparationRetry ? demoTutor(ctx) : { action: {
+      kind: 'practice', title: 'Different word', detail: 'A different point',
+      exercise: { kind: 'recall', prompt: 'Go out for air.', answer: '透透气', choices: [], accepted: [], explanation: 'Take a break.' },
+    } };
+  } });
+  await idle(j);
+  await j.act(ask('Queue practice for 烛芯剪.'));
+  await j.curate();
+  assert.equal(calls.length, 2);
+  assert.match(calls[1].preparationRetry!.reason, /requested expression/);
+  assert.match(JSON.stringify(calls[1].preparationRetry!.rejectedDraft), /透透气/);
+  assert.equal(JSON.parse(String(requestRows(db)[0].card)).answer, '烛芯剪');
+});

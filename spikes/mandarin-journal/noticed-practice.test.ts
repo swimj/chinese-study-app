@@ -10,6 +10,8 @@ import { demoFriend, demoTutor } from './practice.ts';
 import { addJudgment, appendEvent, eventById, events, targetByForm } from './record.ts';
 import { RECALL_GAP } from './session.ts';
 import type { TurnContext } from './tutor.ts';
+import { createActivity } from './activity.ts';
+import { seedQueued } from './test/queued.ts';
 
 const demo = {
   mode: 'demo' as const,
@@ -165,16 +167,10 @@ test('an existing noticed construction with no stored source opens and practises
 });
 
 test('a feedback callback for the same expression leaves the pending correction lesson available', async () => {
+  using db = new DatabaseSync(':memory:');
   const journal = openJournal(':memory:', {
     ...demo,
     tutor: async ctx => {
-      if (ctx.trigger === 'ask' && ctx.message === 'Queue dinner practice') {
-        return { reply: 'Here is a dinner prompt.', action: {
-          kind: 'practice', title: 'Dinner', detail: 'Talk about a meal.',
-          exercise: { kind: 'open', format: 'express', prompt: 'Tell a friend why you loved dinner.',
-            answer: '我觉得菜很香。', choices: [], accepted: [], explanation: 'Give your reason.' },
-        } };
-      }
       if (ctx.trigger === 'answer' && ctx.message === '我没什么想法。') {
         return { reply: 'Use 看待 to say how you view the meal.', landed: true, callback: {
           form: '看待', reason: 'Recall how to ask for someone’s view.',
@@ -184,9 +180,13 @@ test('a feedback callback for the same expression leaves the pending correction 
       }
       return demoTutor(ctx);
     },
-  });
+  }, createActivity(db));
   try {
-    await journal.act({ id: randomUUID(), type: 'tutor', message: 'Queue dinner practice', surface: 'home', source: '' });
+    seedQueued(db, [{
+      kind: 'open', format: 'express', title: 'Dinner', rationale: 'Talk about a meal.',
+      prompt: 'Tell a friend why you loved dinner.',
+      answer: '我觉得菜很香。', choices: [], accepted: [], explanation: 'Give your reason.',
+    }]);
     for (const message of ['窗台上搁着半杯茶。', '下乡这个事情并不能看待得那么绝对。']) {
       await journal.act({ id: randomUUID(), type: 'chat', message, source: '' });
     }
@@ -218,16 +218,14 @@ test('a feedback callback for the same expression leaves the pending correction 
 });
 
 test('an older miss on a filled-in construction waits for its noticed lesson', async t => {
-  const journal = openJournal(':memory:', { ...demo, tutor: async ctx => {
-    if (ctx.trigger === 'ask') return { reply: 'Queued.', action: {
-      kind: 'practice', title: 'Making a decision', detail: 'Leave room for nuance.',
-      exercise: { kind: 'recall', prompt: 'What would you urge someone to avoid doing?',
-        choices: [], accepted: [], answer: '把这个问题看得太绝对', explanation: 'Taking too absolute a view.' },
-    } };
-    return demoTutor(ctx);
-  } });
-  t.after(() => journal.close());
-  await journal.act({ id: randomUUID(), type: 'tutor', message: 'Queue some practice', surface: 'home', source: '' });
+  const db = new DatabaseSync(':memory:');
+  const journal = openJournal(':memory:', demo, createActivity(db));
+  t.after(() => { journal.close(); db.close(); });
+  seedQueued(db, [{
+    kind: 'recall', title: 'Making a decision', rationale: 'Leave room for nuance.',
+    prompt: 'What would you urge someone to avoid doing?',
+    choices: [], accepted: [], answer: '把这个问题看得太绝对', explanation: 'Taking too absolute a view.',
+  }]);
   await journal.curate();
   const original = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   await journal.act({ id: randomUUID(), type: 'reveal', cardId: original.practice.card!.id });

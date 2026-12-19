@@ -25,7 +25,7 @@ for (const restart of [false, true]) {
         asks++;
         onText?.('Saved');
         onText?.(' your note.');
-        return { reply: 'Saved your note.', action: { kind: 'note' as const, title: 'A quiet place', detail: 'By the pond', exercise: null } };
+        return { reply: 'Saved your note.', action: { kind: 'note' as const, title: 'A quiet place', detail: 'By the pond' } };
       },
     };
     let journal = openJournal(path, backend);
@@ -89,7 +89,7 @@ test('streamed tutor text stays provisional until the validated decision arrives
       onText?.('A partial reply.');
       begin();
       await release;
-      return { reply: 'A partial reply.', action: { kind: 'practice', title: 'Oops', detail: '', exercise: null } };
+      return { reply: 'A partial reply.', action: { kind: 'practice', title: 'Oops', detail: '', forms: [] } };
     },
   });
   try {
@@ -113,7 +113,7 @@ test('a later deletion wins over a delayed tutor save, and a new save restores t
   const journal = openJournal(path, {
     mode: 'demo', friend: async ctx => demoFriend(ctx),
     tutor: async ctx => ctx.trigger === 'ask'
-      ? { reply: 'Saved your note.', action: { kind: 'note', title: 'By the pond', detail: 'Quiet.', exercise: null } }
+      ? { reply: 'Saved your note.', action: { kind: 'note', title: 'By the pond', detail: 'Quiet.' } }
       : demoTutor(ctx),
   });
   const db = new DatabaseSync(path);

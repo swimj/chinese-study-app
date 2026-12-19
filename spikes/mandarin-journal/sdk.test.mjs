@@ -49,7 +49,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
     tutorHistory: [{ role: 'user', text: 'tutor-only context' }],
     chatHistory: [{ role: 'user', text: 'chat-only context' }],
     topic: 'Watching birds',
-    practiceStatus: { pending: [{ title: 'An exercise', prompt: 'queued example' }], active: [] },
+    lookupPractice: () => ({ pending: [{ title: 'An exercise', prompt: 'queued example' }], active: [{ title: 'Active', prompt: 'active example' }], requests: [] }),
     previousPrompts: ['previous exercise'],
     recentReadings: ['selected paragraph'],
     saved: [{ kind: 'Note', title: 'sample observation', detail: 'from a page' }],
@@ -84,7 +84,14 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.match(JSON.stringify(requests[1].input), /sample observation/);
   const ask = userPayload(requests[0]);
   assert.deepEqual(ask.recentTutorTurns, input.tutorHistory);
-  assert.deepEqual(ask.practiceStatus, input.practiceStatus);
+  assert.doesNotMatch(JSON.stringify(requests[0]), /practiceStatus|queued example|active example|How to write each form/);
+  assert.doesNotMatch(JSON.stringify(requests[0].text.format.schema), /exercise|choices|accepted/);
+  replies = [
+    { type: 'function_call', call_id: 'call_lookup', id: 'fc_lookup', name: 'lookup_practice', arguments: '{}', status: 'completed' },
+    structured({ reply: 'Waiting.', action: null }),
+  ];
+  await tutorTurn({ ...input, message: 'Is there an exercise?' });
+  assert.match(JSON.stringify(requests.at(-1).input), /queued example.*active example/);
   assert.deepEqual(ask.recentReadings, input.recentReadings);
   assert.doesNotMatch(requests[0].instructions, /captureTask/);
   assert.equal(ask.recentChatTurns, undefined);
@@ -322,7 +329,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.deepEqual(userPayload(requests.at(-1)), { wordIntake: clarified });
   // Split the structured response on every character, including JSON escapes.
   // The note itself stays internal even when a whole action was returned.
-  const note = { kind: 'note', title: 'Internal title', detail: 'Internal detail', exercise: null };
+  const note = { kind: 'note', title: 'Internal title', detail: 'Internal detail' };
   const spoken = '记住了。\nYou said "maybe" and a backslash: \\.';
   replies = [
     { type: 'function_call', id: 'fc_stream', call_id: 'call_stream', name: 'recall',
@@ -422,15 +429,11 @@ test('offline reflection anchors scoped learner lines and practice respects the 
   assert.match(feedback.observation, /只在这儿等/);
   const queued = demoTutor({ ...input, trigger: 'ask', message: 'Can you queue an exercise about 只是?' });
   assert.equal(queued.action.kind, 'practice');
-  const practiceStatus = {
-    pending: [{ title: queued.action.title, prompt: queued.action.exercise.prompt }],
-    active: [],
-  };
-  for (const message of ['Did you queue the exercise about 只是?', 'Can you queue an exercise about 只是?']) {
-    const result = demoTutor({ ...input, trigger: 'ask', message, practiceStatus });
-    assert.match(result.reply, /Queued for later/);
-    assert.equal(result.action, null);
-  }
+  assert.equal(queued.action.exercise, undefined);
+  const lookupPractice = () => ({ pending: [{ title: '只是', prompt: 'Just waiting.' }], active: [], requests: [] });
+  const status = demoTutor({ ...input, trigger: 'ask', message: 'Did you queue the exercise about 只是?', lookupPractice });
+  assert.match(status.reply, /Waiting for later/);
+  assert.equal(status.action, null);
   assert.equal(
     demoTutor({ ...input, trigger: 'ask', message: 'Please save 只是 for study.' }).action.kind,
     'stash',

@@ -56,7 +56,7 @@ async function playFixture(path: string) {
   } finally { journal.close(); }
 }
 
-test('the fixture CLI separates queued practice and traces a prepared opening and its recall to the same comparison', async t => {
+test('the fixture CLI identifies requested practice and traces a prepared opening and its recall to the same comparison', async t => {
   const root = mkdtempSync(join(tmpdir(), 'journal-trace-'));
   t.after(() => rmSync(root, { recursive: true, force: true }));
   const path = join(root, 'fixture.sqlite');
@@ -68,8 +68,9 @@ test('the fixture CLI separates queued practice and traces a prepared opening an
   const trace: Trace = JSON.parse(cli('--session', session, '--json'));
   assert.equal(trace.session, session);
   assert.equal(trace.cards[0].card, queued.id);
-  assert.equal(trace.cards[0].reason, 'Explicit queue');
-  assert.equal(trace.cards[0].decision, null);
+  assert.equal(trace.cards[0].reason, 'Prepared opening');
+  assert.ok(trace.cards[0].decision);
+  assert.ok(trace.passes.some(pass => pass.snapshot.candidates.some(c => c.request?.forms.includes('只是'))));
   const prepared = trace.cards.find(c => c.card === opening.id)!;
   assert.equal(prepared.reason, 'Prepared opening');
   assert.ok(prepared.presented && prepared.decision && prepared.pass);

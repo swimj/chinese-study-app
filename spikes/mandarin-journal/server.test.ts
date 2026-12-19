@@ -10,7 +10,7 @@ import { actionSchema, openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { upsertTarget } from './record.ts';
 import { situations } from './situations/index.ts';
-import { seedCatalogue } from './test/queued.ts';
+import { seedCatalogue, seedQueued } from './test/queued.ts';
 import type { TurnContext } from './tutor.ts';
 const demo = {
   mode: 'demo' as const,
@@ -222,6 +222,11 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
   using db = new DatabaseSync(':memory:');
   let generated = 0;
   const inputs: TurnContext[] = [];
+  const opener = {
+    kind: 'open' as const, format: 'question' as const, title: 'Only at the café', rationale: 'Practice scope.',
+    prompt: 'Where did you wait?', accepted: [], choices: [], answer: '只在门外等。',
+    explanation: 'Limit the place.', source: '只是在等', sourceIsEncounter: true as const,
+  };
   const j = openJournal(':memory:', {
     ...demo,
     tutor: async (ctx) => {
@@ -230,8 +235,9 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
         return { reply: '只放在地点前，很清楚。', observation: '只 limits the location here.', landed: true, action: null };
       if (ctx.message === 'Already queued?' || ctx.message === 'Why there?')
         return { reply: 'Yes.', action: null };
-      const prompt =
-        ctx.trigger === 'practice' ? '另一个朋友也在找你。你在哪儿等？ ' + ++generated : 'Where did you wait?';
+      if (ctx.trigger === 'ask') return { reply: '只 limits the location to outside the door.', action: null };
+      assert.equal(ctx.trigger, 'practice');
+      const prompt = '另一个朋友也在找你。你在哪儿等？ ' + ++generated;
       return {
         reply: 'Ready.',
         action: {
@@ -253,11 +259,15 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
   try {
     const ask = (message: string, referenceId?: string) =>
       j.act({ id: randomUUID(), type: 'tutor', surface: 'home', source: '只是在等', message, referenceId });
-    await ask('Give me practice for later.');
+    seedQueued(db, [opener]);
+    await ask('How does 只 work in 我只在门外等？');
+    const before = j.get();
     await ask('Already queued?');
-    assert.equal(inputs.at(-1)?.practiceStatus?.pending.length, 1);
-    assert.equal(j.get().saved.length, 0);
-    assert.equal(j.get().activity.filter((row) => row.text.includes('Queued')).length, 1);
+    assert.deepEqual(inputs.at(-1)?.lookupPractice?.().pending.map(({ title, prompt }) => ({ title, prompt })),
+      [{ title: opener.title, prompt: opener.prompt }]);
+    assert.deepEqual(j.get().pending, before.pending);
+    assert.deepEqual(j.get().saved, before.saved);
+    assert.deepEqual(j.get().activity, before.activity);
     const start = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const cardId = start.practice.card!.id;
     assert.equal(generated, 0, 'a queued card opens the session without a model call');
@@ -819,7 +829,11 @@ test('a tutor’s practice rationale stays with its card and never returns as le
   let j = openJournal(path, backend);
   try {
     await j.act({ id: randomUUID(), type: 'chat', source: '', message: '我只在等。' });
-    await j.act({ id: randomUUID(), type: 'tutor', surface: 'home', source: '只是', message: 'Queue practice on 只是.' });
+    seedQueued(path, [{
+      kind: 'open', format: 'express', title: 'Only while waiting', rationale,
+      prompt: 'Say you are just waiting ' + ++generated, accepted: [], choices: [], answer: '我只是在等。',
+      explanation: 'Limit the activity.', source: '只是', sourceIsEncounter: true,
+    }]);
     j.close();
     // An existing journal may still hold rationales copied by earlier versions.
     const legacy = body();

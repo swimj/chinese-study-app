@@ -11,6 +11,7 @@ import { setDecisionKey, decisionResponse } from './test/decision-client.ts';
 import { feedback } from './situations/feedback.ts';
 import { events } from './record.ts';
 import type { TurnContext } from './tutor.ts';
+import { seedQueued } from './test/queued.ts';
 
 const prompt = '两份报告____。';
 const hint = 'completely unrelated';
@@ -28,11 +29,6 @@ async function cardFixture(t: TestContext, options: {
     compare: demoCuration,
     recallShadow: options.recallShadow, mode: options.mode ?? 'demo', friend: async ctx => demoFriend(ctx),
     async tutor(ctx: TurnContext) {
-      if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice',
-        title: 'Two reports', detail: 'Describe the relationship.', exercise: {
-          ...(options.kind === 'open' ? { kind: 'open', format: 'express' } as const : { kind: options.kind ?? 'recall' }),
-          prompt: options.prompt ?? prompt, ...(!options.kind && !options.prompt && { hint, translation }), answer: '毫不相关', explanation: 'Completely unrelated.',
-          choices: options.kind === 'choice' ? ['毫不相关', submitted] : [], accepted: options.kind ? [] : ['不相干'] } } };
       if (ctx.trigger === 'miss') {
         tutorInputs.push({ context: structuredClone(ctx), request: feedback.buildInput(ctx) });
         return { reply: tutorReply, valid_alternative: { answer: ctx.message, reason: tutorReply } };
@@ -43,7 +39,13 @@ async function cardFixture(t: TestContext, options: {
     maxLength: 1, readingsFor: () => [], hasForm: form => form !== '濠',
   }));
   t.after(() => { journal.close(); db.close(); });
-  await journal.act({ id: 'queue', type: 'tutor', message: 'Queue recall.', surface: 'home', source: '' });
+  seedQueued(db, [{
+    kind: options.kind ?? 'recall', ...(options.kind === 'open' && { format: 'express' }),
+    title: 'Two reports', rationale: 'Describe the relationship.',
+    prompt: options.prompt ?? prompt, ...(!options.kind && !options.prompt && { hint, translation }),
+    answer: '毫不相关', explanation: 'Completely unrelated.',
+    choices: options.kind === 'choice' ? ['毫不相关', submitted] : [], accepted: options.kind ? [] : ['不相干'],
+  }]);
   const { practice } = await journal.act({ id: 'start', type: 'practice', mode: 'Daily mix' });
   assert.equal(practice.card?.kind, options.kind ?? 'recall');
   const answer = (id: string, text: string, translationOpened = false) => journal.act({ id, type: 'answer', cardId: practice.card!.id, answer: text, translationOpened });

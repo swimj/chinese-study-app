@@ -41,7 +41,7 @@ erDiagram
         INTEGER id PK
         INTEGER revision
         TEXT practice "session and deck"
-        TEXT pending "prepared queue"
+        TEXT pending "legacy and parked cards"
         TEXT practice_time
         TEXT notice
     }
@@ -54,7 +54,7 @@ erDiagram
 
 `journal.body` holds saved pieces and the board, word intakes, tutor messages, Talk threads, readings, annotations, media and settings. **New chat** creates a Talk thread, and **Open in Talk** selects that same thread. The rightmost **Tutor** tab uses the separate tutor history shared across rooms.
 
-Learning events, judgments, curation history, unassigned preparations, teaching events, action receipts and model traces have their own tables in the same database. For example, `receipts` identifies requests that have already committed, and `reading_import_receipts` links an import request to the document it created or reused. A practice answer can commit its attempt, learning evidence and a tutor observation together. A reading bookmark can advance the journal revision independently.
+Learning events, judgments, [practice requests](practice-requests.ts), curation history, unassigned preparations, teaching events, action receipts and model traces have their own tables in the same database. For example, `receipts` identifies requests that have already committed, and `reading_import_receipts` links an import request to the document it created or reused. A practice answer can commit its attempt, learning evidence and a tutor observation together. A reading bookmark can advance the journal revision independently.
 
 `GET /api/state` assembles both slices. Its full `revision` is the sum of the two revisions. `GET /api/practice?revision=P` reconciles the deck, then returns 304 if the practice revision still equals P. A change such as a new admission can invalidate that view even when the stored cards stay put. The storage design note covers migration, snapshot reads, conflicts and writes across both owners. [Carving the journal by surface](design/practice-storage.md)
 

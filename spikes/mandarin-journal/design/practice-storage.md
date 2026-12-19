@@ -6,7 +6,7 @@ A practice answer and a reading bookmark can both commit while a card is being g
 
 ## The practice slice
 
-The singleton `practice_state` row owns the session and cards, the queue of explicit requests and parked cards, daily time credits and the current notice. Its revision covers these fields and the attempt history. Each attempt has a stable submission ID, a position that preserves chronological order, and a JSON body containing its card, answer and feedback. Answering adds one attempt. Finishing a hook or flagging an exercise can update that attempt in place. Only changed session-row fields get written.
+The singleton `practice_state` row owns the session and cards, the queue of older prepared exercises and parked cards, daily time credits and the current notice. Its revision covers these fields and the attempt history. Each attempt has a stable submission ID, a position that preserves chronological order, and a JSON body containing its card, answer and feedback. Answering adds one attempt. Finishing a hook or flagging an exercise can update that attempt in place. Only changed session-row fields get written.
 
 On first open, a single transaction upgrades the old state, inserts the practice row and ordered attempts, and removes their fields from the journal body. The presence of the practice row marks a completed migration. New journals start with both singleton rows.
 
@@ -14,15 +14,17 @@ On first open, a single transaction upgrades the old state, inserts the practice
 
 Practice actions and workers fetch the journal fields they need, such as saved material for a hint. They can grade or prepare a card outside the write transaction. At commit, a stale exercise or mismatched practice revision still causes a conflict. A reading bookmark can advance the journal revision independently.
 
-Some features span both owners. Feedback that yields a tutor observation appends it to the current tutor conversation in the same transaction as the attempt update. Conversely, a tutor reply that queues an exercise writes the reply to the journal and the prepared card to practice together. Changing the learner’s time zone updates settings and invalidates practice’s daily progress view. Admission decisions and changes to target readings also invalidate practice. Language notices can change which historical misses are eligible for review. Non-practice actions that clear the current notice or change the eligible deck also commit those practice changes with the action.
+Some features span both owners. Feedback that yields a tutor observation appends it to the current tutor conversation in the same transaction as the attempt update. Changing the learner’s time zone updates settings and invalidates practice’s daily progress view. Admission decisions and changes to target readings also invalidate practice. Language notices can change which historical misses are eligible for review. Non-practice actions that clear the current notice or change the eligible deck also commit those practice changes with the action.
 
 ## Prepared openings and their history
 
 The [curation worker](../curation-worker.ts) owns a separate pool of unassigned plans in `curation_preparations`. The [immutable comparison history](practice-curation.md#following-a-decision-back-from-practice) retains every pass, member assessment and decision. These tables share the journal’s SQLite database. Unassigned plans stay outside the practice revision and browser state.
 
+[`practice_requests`](../practice-requests.ts) links each request to one learner event and its original context. Publication sets its decision once, in the same transaction as the preparation. The preparation owns retry and serving state. An unbound request awaits comparison, a selected one awaits writing and a ready one awaits assignment. Assigned and failed decisions keep their link so the original request cannot enter another pass. A terminal failure appends a named activity entry and advances the journal revision in the same transaction.
+
 1. A short write transaction claims the journal’s `curation_worker` row. The process ID and owner token distinguish an active worker from an abandoned claim, including multiple handles in one process. A long model call keeps its claim without holding a SQLite lock.
 2. The worker reads a consistent snapshot for comparison. It checks the inputs again in the transaction that appends the decisions and publishes selections. Fingerprints include member evidence, independent of the model’s local candidate IDs. A change during comparison can invalidate one group while leaving others usable. A comparison failure preserves valid work. During replacement, valid older cards remain available in reserve under their original decision IDs.
-3. Preparation uses the same pattern. The generator runs outside the write transaction. Commit requires an active selection, matching evidence and an eligible card. A withdrawal or flag invalidates affected plans immediately.
+3. Preparation uses the same pattern. The generator runs outside the write transaction. Commit requires an active selection and an eligible card. Discretionary evidence must still match. Bound requests retain their original evidence. A withdrawal or flag invalidates affected plans immediately.
 4. Serving rechecks the selection, marks it assigned and writes `curation_servings` alongside the session change. Browser confirmation goes to `practice_presentations` separately. A teaching receipt in `teaching_events` can link back to the originating revision even after the session ends.
 
 On upgrade, unseen discretionary cards generated by the old selector leave the deck and pending queue. The current card, explicit requests and work owed on opened sequences survive. The first comparison uses the recorded history without manufacturing lessons or grades.
@@ -31,7 +33,7 @@ On upgrade, unseen discretionary cards generated by the old selector leave the d
 
 `GET /api/practice?revision=P` reconciles the active deck, including a waking-day rollover or a retired card, before comparing its practice revision with `P`. An equal revision returns 304. A changed revision returns the compact card, relevant attempts and their tutor observations. A bookmark in another tab leaves that comparison unchanged.
 
-`GET /api/state` assembles the journal body, session state, pending cards and ordered attempts into the existing full view. The full response lists pending cards using the same title and prompt summaries that identify queued work for the tutor. The response exposes the original practice and attempt shapes, a separate `practiceRevision`, and a full `revision` equal to the sum of the two monotonic revisions. The browser polls with `practiceRevision` and refreshes the full state when leaving Practice so it can pick up another tab’s edits.
+`GET /api/state` assembles the journal body, session state, pending cards and ordered attempts into the existing full view. The full response lists legacy pending cards. The tutor’s on-demand lookup also sees ready curated cards and open requests. The response exposes the original practice and attempt shapes, a separate `practiceRevision`, and a full `revision` equal to the sum of the two monotonic revisions. The browser polls with `practiceRevision` and refreshes the full state when leaving Practice so it can pick up another tab’s edits.
 
 ## Proposed next slices
 

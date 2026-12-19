@@ -24,7 +24,7 @@ export function curationView({ asOf, today, excluded, candidates, evidence }: Cu
       const { id, label, forms, sources, events, target, practice, prior, material } = c;
       const hosted = target?.hosted;
       return {
-        id, label, forms, sources, events,
+        id, label, forms, sources, events, learnerRequest: c.request?.detail,
         target: target && {
           kind: target.kind, gloss: target.gloss, pinyin: target.pinyin, origin: target.origin, createdAt: target.createdAt,
           correction: target.correction && correction(target.correction),

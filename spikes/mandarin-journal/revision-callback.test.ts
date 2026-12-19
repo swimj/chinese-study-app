@@ -10,6 +10,7 @@ import { demoFriend, demoTutor } from './practice.ts';
 import { eventById, events, judgments } from './record.ts';
 import { validateTurn } from './situations/index.ts';
 import type { TurnContext } from './tutor.ts';
+import { scriptedQueued, seedQueued } from './test/queued.ts';
 
 const original = '我可不可以先用英文说吗？';
 const flawed = '我可不可以明天再交吗？';
@@ -64,9 +65,7 @@ async function startFixture(t: TestContext) {
   const journal = openJournal(path, backend);
   const db = new DatabaseSync(path, { readOnly: true });
   t.after(() => { journal.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
-  for (const topic of ['asking permission', '责任分配', '毫无关系']) {
-    await journal.act({ type: 'tutor', id: 'queue-' + topic, message: 'Queue practice for ' + topic, surface: 'home', source: 'Can I ask a question?' });
-  }
+  seedQueued(path, ['asking permission', '责任分配', '毫无关系'].map(topic => scriptedQueued(topic, 'Can I ask a question?')));
   const opener = (await journal.act({ type: 'practice', id: 'start', mode: 'Daily mix' })).practice.card;
   assert.equal(opener?.kind, 'open');
   const first = await journal.act({ type: 'answer', id: 'original', cardId: opener.id, answer: original });

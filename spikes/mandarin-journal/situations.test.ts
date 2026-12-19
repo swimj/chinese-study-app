@@ -17,7 +17,7 @@ const base: TurnContext = {
   tutorHistory: [],
   chatHistory: [],
   saved: [],
-  practiceStatus: { pending: [], active: [] },
+  lookupPractice: () => ({ pending: [], active: [], requests: [] }),
 };
 const open = {
   kind: 'open' as const,
@@ -32,17 +32,23 @@ const practice = { kind: 'practice' as const, title: 'Just waiting', detail: 'Sc
 
 test('ask requires a reply and a complete action, and owns no other effect', () => {
   const ask = { ...base };
-  assert.deepEqual(validateTurn('ask', { reply: 'Here.', action: practice }, ask), { reply: 'Here.', action: practice });
+  const request = { kind: 'practice' as const, title: '只是', detail: 'Explain scope', forms: ['只是'] };
+  assert.deepEqual(validateTurn('ask', { reply: 'Noted.', action: request }, ask).action, request);
+  const withForms = (forms: string[]) => validateTurn('ask', { reply: 'Noted.', action: { ...request, forms } }, ask);
+  assert.deepEqual(withForms([' 只是 ', '只是']).action, request);
+  assert.throws(() => withForms([' ']), /empty practice form/);
   assert.throws(() => validateTurn('ask', { reply: ' ', action: null }, ask), /no reply/);
-  assert.throws(() => validateTurn('ask', { reply: 'Saved.', action: { ...practice, kind: 'stash' } }, ask), /Only practice/);
-  assert.throws(() => validateTurn('ask', { reply: 'Saved.', action: { ...practice, title: ' ' } }, ask), /incomplete action/);
+  assert.throws(() => validateTurn('ask', { reply: 'Saved.', action: practice }, ask), /cannot include an exercise/);
+  assert.equal(situations.ask.schema.safeParse({ reply: 'Ready.', action: practice }).success, false);
+  assert.throws(() => validateTurn('ask', { reply: 'Saved.', action: { ...request, title: ' ' } }, ask), /incomplete action/);
+  const writer = { ...base, trigger: 'practice' as const };
   assert.throws(
-    () => validateTurn('ask', { reply: 'Ready.', action: { ...practice, exercise: { ...open, choices: ['等'] } } }, ask),
+    () => validateTurn('practiceGen', { reply: '', action: { ...practice, exercise: { ...open, choices: ['等'] } } }, writer),
     /cannot include choices/,
   );
   const choice = { ...open, kind: 'choice' as const, accepted: [], choices: ['只', '只是', '只'], answer: '只是' };
   assert.throws(
-    () => validateTurn('ask', { reply: 'Ready.', action: { ...practice, exercise: choice } }, ask),
+    () => validateTurn('practiceGen', { reply: '', action: { ...practice, exercise: choice } }, writer),
     /invalid contrast/,
   );
   assert.throws(() => validateTurn('ask', { reply: 'Hi.', action: null, observation: 'x' }, ask), /Only exercise feedback/);
@@ -145,7 +151,7 @@ test('a callback is optional and must recall an expression the correction actual
 });
 
 function demoRecallMiss(expected: string, answer: string, targets: string[] = []): TurnContext {
-  const queued = demoTutor({ ...base, message: 'Can you queue some practice for ' + expected + '?' });
+  const queued = demoTutor({ ...base, trigger: 'practice', source: expected });
   const card = queued.action?.exercise;
   assert.ok(card?.kind === 'recall' && card.answer === expected);
   return { ...base, trigger: 'miss', message: answer, retryTarget: expected, callbackAvailable: true,
@@ -276,7 +282,7 @@ test('feedback on an open answer judges whether it landed; a miss is not judged 
 });
 
 test('recall writers share construction boundaries while only flexible formats offer standalone English', () => {
-  for (const name of ['ask', 'practiceGen', 'feedback', 'refresh', 'wordVariant', 'correctionLesson'] as const) {
+  for (const name of ['practiceGen', 'feedback', 'refresh', 'wordVariant', 'correctionLesson'] as const) {
     const instructions = instructionsFor(name);
     assert.equal(instructions.split(constructionBoundary).length, 2, name);
     assert.equal(instructions.includes(recallFraming), name !== 'wordVariant' && name !== 'correctionLesson', name);
@@ -294,16 +300,14 @@ test('scheduled and requested demo recalls keep the construction together and co
       practiceWord: { title, meaning, pinyin: '', example: '', translation: '' } };
     const exercise = validateTurn('practiceGen', demoTutor(ctx), ctx).action?.exercise;
     assert.equal(exercise?.kind, 'recall');
-    for (const [name, input] of [['ask', ask], ['practiceGen', ctx]] as const) {
-      const result = demoTutor(input);
-      assert.deepEqual(situations[name].schema.parse(result).action?.exercise, exercise);
-    }
+    assert.deepEqual(situations.practiceGen.schema.parse(demoTutor(ctx)).action?.exercise, exercise);
     assert.equal(exercise?.prompt, prompt);
     assert.equal('hint' in exercise ? exercise.hint : undefined, hint);
     assert.equal('translation' in exercise ? exercise.translation : undefined, translation);
     assert.equal(exercise?.answer, title);
     if (title === '被认为是') assert.deepEqual(exercise.accepted, ['被認為是', '被视为', '被視為']);
-    assert.deepEqual(validateTurn('ask', demoTutor(ask), ask).action?.exercise, exercise);
+    const request = validateTurn('ask', demoTutor(ask), ask).action;
+    assert.ok(request?.kind === 'practice' && request.forms.includes(title));
     const repeated = { ...ctx, previousPrompts: [prompt] };
     assert.equal(validateTurn('practiceGen', demoTutor(repeated), repeated).action, null);
   }
@@ -391,7 +395,7 @@ test('each situation with learner-facing English gets the rule once and a versio
 });
 
 test('graded card explanations and miss feedback keep comparisons in the current encounter', () => {
-  for (const name of ['practiceGen', 'ask', 'refresh'] as const) {
+  for (const name of ['practiceGen', 'refresh'] as const) {
     const instructions = instructionsFor(name);
     assert.match(instructions, /expected form or an accepted form fits this card's cue/);
     assert.match(instructions, /leave comparisons with possible wrong answers to feedback on the actual attempt/);
@@ -419,7 +423,7 @@ test('practice generation returns at most one complete practice action', () => {
   assert.deepEqual(validateTurn('practiceGen', { reply: '', action: null }, ctx), { reply: '', action: null });
   assert.equal(validateTurn('practiceGen', { reply: '', action: practice }, ctx).action, practice);
   assert.throws(
-    () => validateTurn('practiceGen', { reply: '', action: { ...practice, kind: 'stash', exercise: null } }, ctx),
+    () => validateTurn('practiceGen', { reply: '', action: { kind: 'stash', title: '只', detail: 'only' } }, ctx),
     /no practice/,
   );
   assert.throws(
@@ -489,7 +493,7 @@ test('demo and live results pass the same validation before the journal applies 
   let reply: TutorResult = { reply: '', action: null };
   const j = openJournal(':memory:', {
     mode: 'demo',
-    tutor: async (ctx) => (ctx.trigger === 'ask' || ctx.trigger === 'answer' ? reply : demoTutor(ctx)),
+    tutor: async (ctx) => ctx.trigger === 'practice' ? { action: practice } : (ctx.trigger === 'ask' || ctx.trigger === 'answer' ? reply : demoTutor(ctx)),
     friend: async (ctx) => demoFriend(ctx),
   });
   try {
@@ -498,11 +502,12 @@ test('demo and live results pass the same validation before the journal applies 
     await assert.rejects(j.act({ ...ask, id: randomUUID() }), /no reply/);
     assert.equal(j.get().tutor.length, 0);
     reply = { reply: 'It frames the activity.', action: { ...practice, exercise: { ...open, prompt: ' ' } } };
-    await assert.rejects(j.act({ ...ask, id: randomUUID() }), /incomplete exercise/);
+    await assert.rejects(j.act({ ...ask, id: randomUUID() }), /cannot include an exercise/);
     assert.deepEqual([j.get().tutor.length, j.get().activity.length], [0, 0]);
-    reply = { reply: 'It frames the activity.', action: practice };
+    reply = { reply: 'Noted.', action: { kind: 'practice', title: 'Waiting', detail: 'Explain waiting', forms: [] } };
     await j.act({ ...ask, id: randomUUID() });
     assert.equal(j.get().tutor.length, 2);
+    await j.curate();
     // A feedback turn that tries to queue practice is refused; the attempt still records.
     reply = { reply: 'Nice.', action: { ...practice, exercise: { ...open, prompt: 'Another prompt' } } };
     const started = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
@@ -510,7 +515,7 @@ test('demo and live results pass the same validation before the journal applies 
     const answered = await j.act({ id: randomUUID(), type: 'answer', cardId, answer: '我只是在等。' });
     assert.match(answered.notice, /feedback is unavailable/);
     assert.equal(answered.attempts.length, 1);
-    assert.equal(answered.activity.filter((row) => row.text.startsWith('Queued')).length, 1);
+    assert.equal(answered.activity.filter((row) => row.text.startsWith('Requested')).length, 1);
   } finally {
     j.close();
   }
@@ -721,7 +726,7 @@ test('new clozes require both English fields and protect the answer, its reading
     accepted: ['被视为'], explanation: '是 connects the description to the film.', choices: [],
   };
   const check = (patch: Partial<typeof exercise>) =>
-    validateTurn('ask', { reply: 'Queued.', action: { ...practice, exercise: { ...exercise, ...patch } } }, base);
+    validateTurn('practiceGen', { reply: '', action: { ...practice, exercise: { ...exercise, ...patch } } }, { ...base, trigger: 'practice' });
   check({});
   assert.throws(() => check({ hint: undefined, translation: undefined, prompt: exercise.prompt + ' A classic.' }), /separate/);
   for (const field of ['hint', 'translation']) {

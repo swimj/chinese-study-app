@@ -4,8 +4,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
-import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, takeReady,
+import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, requested, takeReady, waitingExercises,
   type Compare, type Gap, type Plan, type Preparation, type WriterAttempt } from './curation-worker.ts';
+import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
+import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
 import { z } from 'zod';
@@ -349,6 +351,8 @@ type TutorDelivery = {
 };
 type Outbox = PracticeInputs & {
   tutorDelivery?: TutorDelivery;
+  practiceRequest?: PracticeRequest;
+  lookupPractice: NonNullable<TurnContext['lookupPractice']>;
   readAttachment: (id: string) => Buffer;
   attemptChanges: StorageSnapshot['changes'];
   observations: Message[];
@@ -798,12 +802,6 @@ function context(
     otherChatHistory: s.threads
       .filter((t) => t.id !== chat.id)
       .flatMap((t) => t.turns.map((m) => ({ ...m, source: t.title }))),
-    practiceStatus: {
-      pending: pendingCards(s),
-      active: s.practice.cards
-        .slice(s.practice.index + (s.practice.result ? 1 : 0))
-        .map((c) => ({ title: c.title ?? (cardEncounter(c) || c.prompt), ...cueContext(c) })),
-    },
     saved: s.saved,
   };
 }
@@ -818,7 +816,7 @@ async function applyAction(
 ) {
   const a = response.action;
   if (!a) return;
-  if (a.kind === 'stash' || a.kind === 'note') {
+  if (a.kind !== 'practice') {
     const kind = a.kind === 'stash' ? 'Word' : 'Note';
     const previous = s.saved.find(item => item.kind === kind && item.title === a.title &&
       item.detail === a.detail && item.source === ctx.source);
@@ -833,12 +831,9 @@ async function applyAction(
     }
     return;
   }
-  const card = exerciseCard(a, reference?.quote ?? ctx.source);
-  if (!card || retiredCard(card, outbox)) return;
-  if (!repeatsCard(card, [...s.pending, ...(ctx.practiceStatus?.active ?? [])].flatMap(cueParts))) {
-    s.pending.push(card);
-    logActivity(s, 'Queued practice · ' + card.title, ctx.source, reference);
-  }
+  // A pending delivery recorded before requests existed can lack forms.
+  outbox.practiceRequest = { eventId, title: a.title, detail: a.detail, forms: a.forms ?? [], encounter: ctx.source };
+  logActivity(s, 'Requested practice · ' + a.title, ctx.source, reference);
 }
 function fromEncounter(source = '') {
   return { source, sourceIsEncounter: true as const };
@@ -849,8 +844,8 @@ function cardEncounter(card: QueuedCard) {
 }
 
 // The action has already passed its situation's validator.
-function exerciseCard(a: TutorAction | null, encounter: string): QueuedCard | undefined {
-  if (a?.kind !== 'practice' || !a.exercise) return;
+function exerciseCard(a: ExerciseAction | null, encounter: string): QueuedCard | undefined {
+  if (!a) return;
   return { ...a.exercise, id: randomUUID(), title: a.title, rationale: a.detail, ...fromEncounter(encounter) };
 }
 /** What a card on a target needs to know about it. */
@@ -1114,6 +1109,7 @@ function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
 // demonstrably confused. A material slot can also invite open writing. A new
 // word is taught on a lesson card, which asks for no exercise.
 const purposeMessages: Record<Exclude<TutorPurpose, 'teach'>, string> = {
+  requested: 'Write one exercise for the practice the learner asked for. Preserve their intended sense and task.',
   settle:
     'The learner was taught the target expression and is settling it. Offer typed recall in a fresh situation and sentence where this expression is the natural answer. Move beyond the examples used to teach it. The learner sees only the exercise, so never call it “the target”.',
   review:
@@ -1128,7 +1124,7 @@ const contrastMessage =
 /** What the generator is asked for, given the card's purpose and the forms it may take. */
 export function purposeMessage(purpose: TutorPurpose, forms: CardKind[]): string {
   if (purpose === 'teach') throw new Error('A new word is taught on a lesson card, not asked as an exercise');
-  return purposeMessages[purpose] + (forms.includes('choice') ? contrastMessage : '');
+  return purposeMessages[purpose] + (purpose !== 'requested' && forms.includes('choice') ? contrastMessage : '');
 }
 /** The Chinese sentences a teaching sequence showed, so a recall can move to a fresh situation. */
 const taughtSentences = (beats: Beat[]) =>
@@ -1314,7 +1310,11 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const encounter = pick.encounter ?? sense?.sentence ?? encounterOf(s, savedWord, inputs.event) ?? '';
   const ctx = taskContext('practice', mode, message, encounter);
   ctx.writer = writer;
-  if (plan?.group.objectives.includes('contrast')) ctx.compareForms = plan.forms;
+  if (plan && requested(plan)) {
+    ctx.learnerRequests = plan.members.flatMap(c => c.request
+      ? [{ title: c.request.title, detail: c.request.detail, message: c.request.message }] : []);
+  }
+  if (plan?.forms.length && plan.group.objectives.includes('contrast')) ctx.compareForms = plan.forms;
   if (pick.taughtWith?.length) ctx.taughtWith = pick.taughtWith;
   ctx.difficulty = pick.difficulty;
   ctx.exerciseForms = forms;
@@ -1362,13 +1362,26 @@ function selectedTeaching(plan: Plan) {
 // deliberately no substitution of a word refresh when a distinction is hard.
 function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSource | string {
   const { members, forms, group } = plan;
+  const held = forms.some(f => inputs.corrections().heldForms.has(f));
+  if (held && group.introduction !== 'lesson') return 'Pending correction';
+  if (requested(plan) && forms.some(f => inputs.retiredForms().has(f))) return 'Excluded form';
+  const planned = supportedIntroduction(plan, s, inputs);
+  if (!requested(plan)) return planned;
+  if (typeof planned !== 'string' && (group.introduction !== 'direct' || planned.purpose === 'read' ||
+      'target' in planned && planned.target && forms.length === 1)) return planned;
+  if (held) return 'Pending correction';
+  // Direct practice can use the learner's aim even without a vocabulary target.
+  const encounters = members.flatMap(m => m.request?.encounter ? [m.request.encounter] : []);
+  return { key: plan.id, purpose: 'requested', encounter: [...new Set(encounters)].join('\n') || undefined };
+}
+
+function supportedIntroduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSource | string {
+  const { members, forms, group } = plan;
   const { objectives, focus } = group;
   const target = members.find(c => c.target)?.target;
   const form = target?.form ?? forms[0];
   const row = target ? inputs.states().get(form) : undefined;
-  const corrections = inputs.corrections();
-  if (group.introduction !== 'lesson' && forms.some(f => corrections.heldForms.has(f))) return 'Pending correction';
-  const correction = row && corrections.introductions.get(form);
+  const correction = row && inputs.corrections().introductions.get(form);
   const taught = selectedTeaching(plan);
   const contrast = objectives.includes('contrast');
   const refinement = objectives.includes('refinement');
@@ -1482,8 +1495,10 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
   const zone = learnerZone(state.settings);
   const retired = inputs.retiredForms();
   const skipped = inputs.skippedForms();
-  if (plan.forms.some(f => retired.has(f) || skipped.has(normalized(f))) || retiredCard(card, inputs) ||
-      matchesForms(card, skipped) || inputs.retiredChoice(card) || card.followUp && retiredCard(card.followUp, inputs))
+  // A one-day skip holds the requested opening until tomorrow.
+  const checkSkip = serving || !requested(plan);
+  if (plan.forms.some(f => retired.has(f) || checkSkip && skipped.has(normalized(f))) || retiredCard(card, inputs) ||
+      checkSkip && matchesForms(card, skipped) || inputs.retiredChoice(card) || card.followUp && retiredCard(card.followUp, inputs))
     return finalGap('Excluded form or retired contrast');
   const corrections = inputs.corrections();
   if (card.kind !== 'lesson' && (blockedByCorrection(card, corrections) || plan.forms.some(f => corrections.heldForms.has(f))))
@@ -1497,6 +1512,9 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
     return finalGap('Recognition check is no longer eligible');
   if (card.kind === 'recall' && card.targets && !card.targets.some(form => citedSpan(card.answer, form)))
     return contentGap('The cue tests a different expression');
+  if (card.purpose === 'requested' && card.kind === 'recall' && plan.forms.length &&
+      !plan.forms.some(form => [card.answer, ...card.accepted ?? []].some(answer => citedSpan(answer, form))))
+    return contentGap('The recall lost the requested expression or pattern');
   if (plan.group.objectives.includes('contrast') && plan.forms.length > 1 &&
       (card.kind === 'choice' || card.kind === 'recall' || card.kind === 'open') &&
       !plan.forms.every(form => card.explanation.includes(form)))
@@ -1818,14 +1836,16 @@ async function postAnnotation(
     const selectedChat =
       thread.anchor.surface === 'chat' ? s.threads.find((t) => t.id === thread.anchor.ownerId) : undefined;
     const ctx = context(s, 'ask', message, thread.anchor.surface, source, selectedChat);
+    ctx.lookupPractice = outbox.lookupPractice;
     const response = await consult(backend, 'ask', ctx);
     tutorSaid = response.reply;
     thread.messages.push(
       { id: action.id, role: 'user', text: message, at },
       { role: 'assistant', text: response.reply, at: new Date().toISOString() },
     );
-    // Persist the compact source link with any study action. The full discussion belongs to the annotation.
-    await applyAction(s, response, { ...ctx, source: reference.label + ' · ' + reference.quote }, outbox, action.id, reference);
+    // Snapshot the discussion as the writer saw it. Saved pieces keep the compact source link.
+    const origin = response.action?.kind === 'practice' ? ctx : { ...ctx, source: reference.label + ' · ' + reference.quote };
+    await applyAction(s, response, origin, outbox, action.id, reference);
   } else {
     thread.messages.push({ id: action.id, role: 'user', text: message, at });
   }
@@ -1975,7 +1995,7 @@ async function handleHomeCapture(
   }
   let response: SituationOutput<'guidedAsk'> | SituationOutput<'ask'>;
   if (ctx.captureTask) response = await consult(backend, 'guidedAsk', { ...ctx, trigger: 'guidedAsk' }, onReplyText);
-  else response = await consult(backend, 'ask', { ...ctx, trigger: 'ask', omitRecentTutorTurns: true }, onReplyText);
+  else response = await consult(backend, 'ask', { ...ctx, trigger: 'ask', lookupPractice: outbox.lookupPractice, omitRecentTutorTurns: true }, onReplyText);
   s.tutor.push(learner, { role: 'assistant', text: response.reply, source });
   const quoted = a.captureIntent && a.captureIntent !== 'wording';
   const respondingTo = quoted ? [a.text, evidenceSource, sourceLabel].filter(Boolean).join('\n')
@@ -2931,6 +2951,7 @@ async function mutate(
       }
       const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
       const ctx = context(s, 'ask', a.message, a.surface, anchor?.source ?? a.source);
+      ctx.lookupPractice = outbox.lookupPractice;
       const response = await consult(backend, 'ask', ctx, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'ask', surface: a.surface, ref: a.referenceId, text: a.message,
@@ -4172,7 +4193,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           }
         }
       }
-      // Explicit requests have their own queue. Keep their original IDs and
+      // Older journals may have explicitly queued exercises. Keep their original IDs and
       // let a reserved recall take the next position once the gap is filled.
       for (let card = nextQueued(s, inputs); card; card = nextQueued(s, inputs)) moveQueued(s, card, now);
     }
@@ -4621,7 +4642,6 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       return result();
     }
     const before = practiceAction ? undefined : anchorIds(s);
-    const pendingCount = s.pending.length;
     const previousZone = a.type === 'timeZone' ? s.settings.timeZone : undefined;
     const priorSlots = new Set(openSlots(s.practice));
     let formerlyShown = currentCard(s.practice)?.id;
@@ -4630,6 +4650,17 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const wasEnded = s.practice.session?.ended;
     const wasFinished = finished(s.practice);
     const outbox: Outbox = {
+      lookupPractice: () => transaction(db, 'BEGIN', () => {
+        const { s } = read('practice');
+        const describe = (card: QueuedCard) => ({
+          title: card.curation?.forms.join(' / ') || card.title || cardEncounter(card) || card.prompt, ...cueContext(card),
+        });
+        return {
+          pending: [...s.pending, ...waitingExercises(db)].map(describe),
+          active: s.practice.cards.slice(s.practice.index + Number(!!s.practice.result)).map(describe),
+          requests: awaitingPreparation(db),
+        };
+      }),
       readAttachment: id => readAttachment(path, id),
       recentExternalMoments: (since, until) => recentExternalMoments(db, since, until),
       ...inputs, events: [], judgments: [], observations: [], attemptChanges: snapshot.changes, currentPracticeInputs: practiceInputs,
@@ -4654,19 +4685,17 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         syncTargets(db, s);
         // An unrelated action may have been waiting on the tutor while another
         // connection answered. Reconcile the deck that's actually current.
-        // A tutor-requested exercise or a cleared practice notice owns both slices.
-        if (s.pending.length === pendingCount) {
-          practiceSnapshot = read('practice');
-          // A Talk reply can clear an old notice even if practice also cleared
-          // it while the friend was thinking. Preserve a newer notice.
-          if (s.notice !== snapshot.stored.notice && practiceSnapshot.s.notice === snapshot.stored.notice)
-            practiceSnapshot.s.notice = s.notice;
-          s = practiceSnapshot.s;
-          formerlyShown = currentCard(s.practice)?.id;
-        }
+        practiceSnapshot = read('practice');
+        // A Talk reply can clear an old notice even if practice also cleared
+        // it while the friend was thinking. Preserve a newer notice.
+        if (s.notice !== snapshot.stored.notice && practiceSnapshot.s.notice === snapshot.stored.notice)
+          practiceSnapshot.s.notice = s.notice;
+        s = practiceSnapshot.s;
+        formerlyShown = currentCard(s.practice)?.id;
       }
       // Flagging may both change contrast history and cancel the retry in front.
       record(outbox);
+      if (outbox.practiceRequest) recordRequest(db, outbox.practiceRequest);
       if (a.type === 'reveal') recordReadReveal(db, s.practice);
       const currentInputs = practiceInputs();
       discardRetiredPractice(s, currentInputs);
@@ -4726,7 +4755,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (!practiceAction && s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
     if (!practiceAction && s.mediaJobs.some((job) => job.status === 'pending')) wakeMedia();
     if (outbox.events.length) notices.wake();
-    if (outbox.events.length || outbox.judgments.length || ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
+    if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length || ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
       curation.dirty();
     if (!wasFinished && finished(s.practice)) void curation.wake('session end');
     if (needsCard(s.practice)) practice.wake();
