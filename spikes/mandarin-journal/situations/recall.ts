@@ -26,17 +26,26 @@ export function changesRecordedReading(recorded: string | null | undefined, prop
     compactReading(recorded) !== compactReading(proposed);
 }
 
+const englishFunctionWords = new Set(['a', 'an', 'can', 'he', 'me', 'she', 'you']);
+
 export function givesReading(prompt: string, reading: string, form: string) {
   const compact = compactReading(reading).replace(/[0-5]/gu, '');
   if (!/^[\p{Script=Latin}\p{M}]+$/u.test(compact)) return false;
   const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '');
   // Single syllables can be English words (ān / an). Require a tone mark or number there.
-  if ([...form].length === 1) {
+  if ([...form.trim()].length === 1) {
     const marked = compact !== plain(compact) ? compact + '|' : '';
     return new RegExp('(?<!\\p{L})(?:' + marked + plain(compact) + '[0-5])(?!\\p{L})', 'iu').test(prompt.normalize('NFC'));
   }
-  const spaced = [...plain(compact)].join("[\\s’'-]*");
-  return new RegExp('(?<!\\p{L})' + spaced + '(?!\\p{L})', 'iu').test(plain(prompt).replace(/[0-5]/gu, ''));
+  // Keep tones and separators in the match so "I found you an ..." passes for
+  // 幽暗 while yōu àn, you1 an4, you’an and youan still give away the reading.
+  const spaced = [...plain(compact)].map(letter => letter + '[\\p{M}0-5]*').join("[\\s’'-]*");
+  const pattern = new RegExp('(?<![\\p{L}\\p{M}])' + spaced + '(?![\\p{L}\\p{M}])', 'giu');
+  for (const [match] of prompt.normalize('NFD').matchAll(pattern)) {
+    const words = match.toLowerCase().split(/\s+/u);
+    if (words.length === 1 || !words.every(word => englishFunctionWords.has(word))) return true;
+  }
+  return false;
 }
 
 /** Catch both a verbatim cue and a cloze made by blanking a sentence the learner just saw. */
@@ -70,7 +79,7 @@ export function recallCueError(form: string, recall: Cue & { accepted: string[];
   target = form, reading?: string | null): string | undefined {
   const { hint, translation } = recall;
   const prompt = recall.prompt.trim();
-  const answers = [form, ...recall.accepted];
+  const answers = [form, ...recall.accepted].map(answer => answer.trim());
   if (!prompt || !recall.explanation.trim() || answers.some(answer => !/\p{Script=Han}/u.test(answer)))
     return 'A follow-up needs a complete typed recall cue and explanation';
   const blanks = prompt.match(/[_＿]+/g) ?? [];

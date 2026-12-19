@@ -54,7 +54,9 @@ The live path uses the Agents SDK. An ordinary `ask` turn can retrieve journal c
 
 ## Typed recall and the answer-evidence ledger
 
-[Recall writers](../../situations/core.ts) put the blanked Mandarin sentence in `prompt` and supply `hint` and `translation` separately. A word retry starts with a complete sentence and [blanks the target locally](../../situations/word-variant.ts). [Cue checks](../../situations/recall.ts) cover the English fields as well as the sentence. For spellings without a saved reading, including accepted forms, pinyin-pro supplies a local pronunciation check. A short toneless syllable can also be an English word, so the check requires a tone mark or number for a single character.
+[Recall writers](../../situations/core.ts) put the blanked Mandarin sentence in `prompt` and supply `hint` and `translation` separately. A word retry starts with a complete sentence and [blanks the target locally](../../situations/word-variant.ts). [Cue checks](../../situations/recall.ts) cover the English fields as well as the sentence. For spellings without a saved reading, including accepted forms, pinyin-pro supplies a local pronunciation check.
+
+For a single character, the check requires a tone mark or number. “You” passes for 有, while “yǒu” and “you3” give away its reading. For longer answers the check also catches toneless readings such as “bei ren wei shi”. It allows a sequence of common English function words separated by spaces, so “I found you an unusually dark room” works for 幽暗. Writing “you’an” or “youan” still gives away the reading.
 
 The browser keeps a disclosure open or closed with the draft. The pending submission and the final attempt keep `translationOpened` if reported, including when the learner closed it again. Absence means unknown. The flag stays out of model inputs. Both graders see the hint and sentence, plus the translation only when the learner saw it before submission. The completed card keeps all three fields for review. Older single strings and English-only cues still display as stored. Only the [comparison adapter](../../practice-recall-shadow.ts) needs to split old bilingual prompts.
 

@@ -5,6 +5,7 @@ import test from 'node:test';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { constructionBoundary, plainEnglish, recallFraming } from './situations/core.ts';
+import { recallCueError } from './situations/recall.ts';
 import { instructionsFor, promptVersions, situationFor, situations, validateTurn, type SituationName } from './situations/index.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
@@ -693,10 +694,41 @@ test('new clozes require both English fields and protect the answer, its reading
   check({});
   assert.throws(() => check({ hint: undefined, translation: undefined, prompt: exercise.prompt + ' A classic.' }), /separate/);
   for (const field of ['hint', 'translation']) {
-    for (const leak of ['被认为是', '被视为', 'bèi rèn wéi shì', 'beirenweishi', 'bei4 shi4 wei2', 'bèi shì wéi'])
+    for (const leak of ['被认为是', '被视为', 'bèi rèn wéi shì', 'bei ren wei shi', 'beirenweishi', 'bei4 shi4 wei2', 'bèi shì wéi'])
       assert.throws(() => check({ [field]: 'is considered (' + leak + ')' }), /gives away/);
     for (const value of ['', '   ', '____ once']) assert.throws(() => check({ [field]: value }), /separate/);
   }
   assert.throws(() => check({ prompt: '这部电影____一部经典，另一部也被视为经典。' }), /gives away/);
   assert.throws(() => check({ prompt: '我____看看。', answer: '只是', accepted: ['只'], hint: 'just (zhǐ)' }), /reading/);
+});
+
+test('English words spelled like a single pinyin syllable pass unless the cue supplies a tone', () => {
+  for (const { form, marked, numbered, ...cue } of [
+    { form: '有', marked: 'yǒu', numbered: 'you3', prompt: '你____时间吗？', hint: 'you have', translation: 'Do you have time?' },
+    { form: '和', marked: 'hé', numbered: 'he2', prompt: '他____我都去。', hint: 'he and I', translation: 'He and I are both going.' },
+    { form: '安', marked: 'ān', numbered: 'an1', prompt: '我想____个门铃。', hint: 'install an electric doorbell', translation: 'I want to install an electric doorbell.' },
+  ]) {
+    const recall = { ...cue, accepted: [], explanation: cue.hint };
+    assert.equal(recallCueError(form, recall), undefined);
+    assert.equal(recallCueError(form, recall, form, marked), undefined);
+    for (const field of ['hint', 'translation'] as const) {
+      for (const leak of [marked, numbered])
+        assert.match(recallCueError(form, { ...recall, [field]: cue[field] + ' (' + leak + ')' }) ?? '', /reading/);
+    }
+  }
+});
+
+test('whitespace around an accepted answer does not turn an English word into a reading', () => {
+  const recall = { prompt: '我想____个门铃。', hint: 'install an electric doorbell', translation: 'I want to install an electric doorbell.',
+    accepted: [' 安 '], explanation: '安 and 装 both work here.' };
+  assert.equal(recallCueError('装', recall), undefined);
+  assert.match(recallCueError('装', { ...recall, hint: 'install (ān)' }) ?? '', /reading/);
+});
+
+test('adjacent English words can coincide with a complete reading', () => {
+  const recall = { prompt: '我给你找了一间____的屋子。', hint: 'dimly lit', translation: 'I found you an unusually dark room.',
+    accepted: [], explanation: '幽暗 describes the dim light.' };
+  assert.equal(recallCueError('幽暗', recall), undefined);
+  for (const leak of ['yōu àn', 'you1 an4', 'youan', 'you’an'])
+    assert.match(recallCueError('幽暗', { ...recall, translation: recall.translation + ' (' + leak + ')' }) ?? '', /reading/);
 });
