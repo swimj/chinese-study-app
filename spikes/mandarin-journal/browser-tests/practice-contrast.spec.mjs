@@ -12,12 +12,17 @@ fixtureTest('a contrast has its own feedback on both sides of Continue', async (
   await advance.click();
   await expect(body.locator('.beat-chinese mark')).toHaveText(['只', '只是']);
   await page.evaluate(() => document.fonts.ready);
-  await page.screenshot({ path: info.outputPath('contrast-lesson.png'), fullPage: true });
+  // The fixed chat rail must not cover the action when the lesson grows.
+  await expect.poll(() => know.evaluate(button => {
+    const rect = button.getBoundingClientRect();
+    return button.contains(document.elementFromPoint(rect.x + rect.width / 2, rect.y + rect.height / 2));
+  })).toBe(true);
+  await page.screenshot({ path: info.outputPath('contrast-lesson.png') });
   // In this tiny pool there are no spacers, so the quiz can close the session now.
   await advance.click();
   await expect(body.locator('.options button')).toHaveText(['只', '只是']);
   await expect(know).toBeVisible();
-  await page.screenshot({ path: info.outputPath('contrast-quiz.png'), fullPage: true });
+  await page.screenshot({ path: info.outputPath('contrast-quiz.png') });
   if (!isMobile) await page.setViewportSize({ width: 560, height: 850 });
   await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
   await body.locator('summary').click();

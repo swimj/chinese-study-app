@@ -1235,6 +1235,8 @@ function renderLesson(body, card, hadFocus) {
     markPart: (el, part) => annotations.practicePart(el, card, part),
     onAdvance(shown) {
       ui.teaching = { id: card.id, shown };
+      // Keep the pair feedback above the fixed Tutor bar as the second example appears.
+      if (card.canDismissContrast) body.querySelector('.practice-skip-actions')?.scrollIntoView({ block: 'nearest' });
       persist();
     },
     async onDone() {
