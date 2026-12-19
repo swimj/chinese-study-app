@@ -1039,7 +1039,10 @@ function mergePracticeView({ revision, practice, attempts, notice, observations 
 }
 function schedulePracticePoll() {
   const target = route();
-  if (!practiceWaiting || page !== 'practice' || target.page !== 'practice' || busy || ui.pending || actionRequests) {
+  // Refresh Skip and removal options if a new recall arrives. Keyboard
+  // shortcuts, including Continue, stay active throughout this poll.
+  const writing = target.kind !== 'attempt' && state?.practice?.followUpPending;
+  if ((!practiceWaiting && !writing) || page !== 'practice' || target.page !== 'practice' || busy || ui.pending || actionRequests) {
     cancelPracticePoll();
     return;
   }

@@ -12,7 +12,8 @@ import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import { gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
 import { materialInstructions, materialPrompt, materialSchema } from './situations/practice.ts';
-import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
+import type { FollowUpExercise, FollowUpInput } from './situations/follow-up.ts';
+import type { AlternativeJudgment, AmbiguousCueJudgment, FollowUpRequest, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
 import type { ReminderRequest, ReminderCopy } from './situations/reminder.ts';
@@ -24,7 +25,7 @@ import type { AdmissionDecision, AdmissionRequest } from './admission.ts';
 import { instructionsFor, promptVersions, situationFor, situations, type Reflection, type SituationName, type TutorAction } from './situations/index.ts';
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'followUp' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes supplied only to a screenshot capture or its tutor answer. */
   image?: Buffer;
   focus?: CaptureFocus;
@@ -73,6 +74,7 @@ export interface TurnContext {
   };
   /** The current practice session can reserve a follow-up from this feedback. */
   callbackAvailable?: boolean;
+  followUp?: FollowUpInput;
   /** The target of a missed typed recall whose retry the tutor can reconsider. */
   retryTarget?: string;
   /** Practice generation: the exercise forms this card may take, chosen by its purpose. */
@@ -96,7 +98,8 @@ export type TutorResult = {
   wordDecision?: WordDecision | null;
   reflection?: Reflection | null;
   observation?: string | null;
-  callback?: CorrectionCallback | null;
+  followUp?: FollowUpRequest | null;
+  exercise?: FollowUpExercise;
   retry?: RetryJudgment | null;
   valid_alternative?: AlternativeJudgment | null;
   ambiguous_cue?: AmbiguousCueJudgment | null;

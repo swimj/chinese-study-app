@@ -327,16 +327,17 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
     const form = '让人觉得';
     const fresh = '听说那间屋子____很温暖。';
     const journal = openJournal(path, { mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => {
+      if (ctx.trigger === 'followUp') return { exercise: {
+          prompt: decision === 'invalid contrast' ? fresh.replace('____', form) : fresh,
+          hint: 'makes visitors feel', translation: 'I hear the house makes people feel warm.',
+          accepted: [], explanation: '让人觉得 describes how a visitor feels.',
+        } };
       if (ctx.trigger !== 'miss') return demoTutor(ctx);
       const choice = decision === 'keep' ? 'keep' : 'contrast';
       return {
         reply: '让人觉得 describes a general impression.',
         ...(decision !== 'omit' && { retry: { choice, reason: 'Practise the general impression.' } }),
-        callback: { form, reason: 'Report the reaction of other visitors.', recall: {
-          prompt: decision === 'invalid contrast' ? fresh.replace('____', form) : fresh,
-          hint: 'makes visitors feel', translation: 'I hear the house makes people feel warm.',
-          accepted: [], explanation: '让人觉得 describes how a visitor feels.',
-        } },
+        followUp: { kind: 'recall', form, reason: 'Report the reaction of other visitors.' },
       };
     } });
     const db = new DatabaseSync(path, { readOnly: true });
@@ -344,6 +345,7 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
     await journal.act({ type: 'tutor', id: 'queue', surface: 'home', source: '', message: 'Queue practice for ' + form });
     const opener = (await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start' })).practice.card!;
     await journal.act({ type: 'answer', cardId: opener.id, id: 'miss', answer: '让我感觉' });
+    await settle(journal);
     const callbacks = events(db).filter(e => e.kind === 'callback' && e.ref === 'miss');
     const requested = judgments(db).filter(j => j.eventId === 'miss' && j.source === 'tutor' &&
       (j.body as { kind?: string }).kind === 'retry').map(j => j.body);
@@ -417,3 +419,98 @@ test('reopening resumes the pending grade and commits exactly one answer', { tim
     await Promise.allSettled([oldResponse]);
   }
 });
+
+for (const scenario of ['ready', 'failed', 'rejected', 'visible', 'replaced', 'flagged', 'withdrawn', 'skipped', 'restart'] as const) {
+  test('background contrast after a committed miss: ' + scenario, { timeout: 5000 }, async t => {
+    const dir = mkdtempSync(join(tmpdir(), 'journal-follow-up-'));
+    const path = join(dir, 'fixture.sqlite');
+    const started = deferred();
+    const gate = deferred();
+    let grades = 0;
+    let writes = 0;
+    const backend = { ...offline, tutor: async (ctx: TurnContext) => {
+      if (ctx.trigger === 'miss') {
+        grades++;
+        assert.equal(ctx.previousPrompts, undefined);
+        assert.ok(!('translationOpened' in ctx));
+      }
+      if (ctx.trigger === 'followUp') {
+        writes++;
+        started.resolve();
+        await gate.promise;
+        if (scenario === 'failed') throw new Error('Writer unavailable');
+        if (scenario === 'rejected') return { exercise: { prompt: '让人觉得', explanation: 'Leaked answer.', accepted: [] } };
+      }
+      const response = demoTutor(ctx);
+      const exercise = response.action?.exercise;
+      if (ctx.trigger === 'ask' && exercise?.answer === form && 'hint' in exercise) {
+        exercise.hint = 'makes you feel';
+        exercise.translation = 'The empty station makes you feel a little uneasy.';
+      }
+      return response;
+    } };
+    let journal = openJournal(path, backend);
+    const db = new DatabaseSync(path, { readOnly: true });
+    t.after(() => { gate.resolve(); journal.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
+    const form = '让人觉得';
+    for (const topic of [form, '责任分配', '毫无关系'])
+      await journal.act({ type: 'tutor', id: 'queue-' + topic, surface: 'home', source: '', message: 'Queue practice for ' + topic });
+    const opener = (await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start' })).practice.card!;
+    const action = { type: 'answer', cardId: opener.id, id: 'miss', answer: '让我感觉', translationOpened: false } as const;
+    const graded = await journal.actPractice(action);
+    assert.equal(graded.practice.result?.correct, false);
+    assert.match(graded.practice.result.feedback, /让人觉得/);
+    assert.deepEqual(graded.practice.skipItems, [{ form, attemptId: action.id }]);
+    await started.promise;
+    const original = eventById(db, action.id);
+    assert.equal(original?.context.correct, false);
+    assert.deepEqual((await journal.actPractice(action)).practice.result, graded.practice.result);
+    assert.ok(!('pendingFollowUp' in journal.get().attempts.at(-1)!));
+    const next = async () => {
+      const cardId = journal.get().practice.card!.id;
+      return (await journal.actPractice({ type: 'next', cardId, id: 'next-' + cardId })).practice.card!;
+    };
+    const answer = (text: string) => journal.actPractice({ type: 'answer', cardId: journal.get().practice.card!.id, id: text, answer: text });
+    if (scenario === 'restart') {
+      journal.close();
+      journal = openJournal(path, backend);
+      assert.deepEqual(journal.get().practice.result, graded.practice.result);
+    }
+    if (scenario === 'flagged') await journal.act({ type: 'flagExercise', id: 'flag', attemptId: action.id });
+    if (scenario === 'skipped') await journal.actPractice({ type: 'skipForToday', id: 'skip', cardId: opener.id, form, attemptId: action.id });
+    if (scenario === 'withdrawn') await journal.act({ type: 'withdrawAdmission', id: 'withdraw', cardId: opener.id, form });
+    else await next();
+    if (scenario === 'replaced') await journal.act({ type: 'practice', mode: 'Past mistakes', id: 'replace' });
+    if (scenario === 'visible') {
+      await answer('责任分配');
+      await next();
+      await answer('毫无关系');
+      assert.equal((await next()).prompt, opener.prompt);
+    }
+    const shown = journal.get().practice.card!;
+    gate.resolve();
+    await settle(journal);
+    assert.equal(journal.get().practice.card?.id, shown.id);
+    assert.equal(grades, 1);
+    assert.equal(writes, scenario === 'restart' ? 2 : 1);
+    assert.deepEqual(eventById(db, action.id), original);
+    assert.deepEqual(journal.getAttempt(action.id)?.attempt.result, graded.practice.result);
+    const success = scenario === 'ready' || scenario === 'restart';
+    const outcome = success ? 'Reserved' : scenario === 'failed' ? 'Failed' : scenario === 'rejected' ? 'Rejected' : 'Discarded';
+    const rows = judgments(db).filter(row => row.eventId === action.id);
+    assert.deepEqual(rows.filter(row => row.source === 'follow-up-v1').map(row => (row.body as { outcome: string }).outcome), [outcome]);
+    const retry = rows.map(row => row.body as { kind?: string; choice?: string; effectiveChoice?: string }).filter(body => body.kind === 'retry');
+    assert.deepEqual(retry.map(r => r.effectiveChoice ?? r.choice), [success ? 'contrast' : 'keep']);
+    const callbacks = events(db).filter(e => e.kind === 'callback' && e.ref === action.id);
+    assert.equal(callbacks.length, success ? 1 : 0);
+    if (success || scenario === 'failed' || scenario === 'rejected') {
+      await answer('责任分配');
+      await next();
+      await answer('毫无关系');
+      const retryCard = await next();
+      assert.equal(retryCard.prompt, success ? callbacks[0].context.prompt : opener.prompt);
+      assert.equal((await answer(form)).practice.result?.correct, true);
+      assert.equal(eventById(db, form)?.context.sourceAnswerId, action.id);
+    }
+  });
+}

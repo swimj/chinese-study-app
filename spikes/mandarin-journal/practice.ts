@@ -851,13 +851,29 @@ function demoTurn(input: TurnContext): TutorResult {
       return practice(input);
     case 'topicPreference':
       return { topicDescription: demoTopicDescription(input) };
+    case 'followUp': {
+      const request = input.followUp?.request;
+      if (request?.kind === 'revision' && request.point === questionPoint)
+        return { exercise: { kind: 'revision', sentence: tomorrowRequest, instruction: 'Make the request sound natural.',
+          issueParts: ['可不可以', '吗'], fixes: ['我可不可以明天再交？', '我可以明天再交吗？'] } };
+      if (request?.kind === 'recall' && request.form === '过来吃')
+        return { exercise: {
+          prompt: '饭好了，快____吧！', hint: 'come over and eat', translation: 'Dinner’s ready. Come over and eat!',
+          accepted: ['過來吃'], explanation: '过来吃 brings the person doing the eating over to where the food is.',
+        } };
+      if (request?.kind === 'recall' && request.form === '让人觉得')
+        return { exercise: {
+          prompt: '听去过的人说，那个小院____很亲切。', hint: 'makes visitors feel', translation: 'People who’ve been there say the little courtyard makes you feel right at home.',
+          accepted: ['讓人覺得'], explanation: '让人觉得 gives the impression the courtyard makes on visitors in general.',
+        } };
+      throw new Error('No offline follow-up for this correction');
+    }
     case 'answer': {
       if (text === '我可不可以先用英文说吗？')
         return {
           ...response(questionPoint + '\n' + text + ' → 我可不可以先用英文说？'),
-          callback: input.callbackAvailable ? {
-            kind: 'revision', sentence: tomorrowRequest, instruction: 'Make the request sound natural.',
-            point: questionPoint, issueParts: ['可不可以', '吗'], fixes: ['我可不可以明天再交？', '我可以明天再交吗？'],
+          followUp: input.callbackAvailable ? {
+            kind: 'revision', point: questionPoint, reason: 'Practise using just one question marker in a request.',
           } : null,
         };
       if (only.test(input.source) && text.includes('只在等'))
@@ -874,12 +890,8 @@ function demoTurn(input: TurnContext): TutorResult {
           ...response('喂 makes the bird the one doing the feeding, so use 吃 for what it comes to do.\n' +
             text + ' → ' + text.replace('鸟来喂', '鸟来吃') +
             '\nYou could also say 鸟过来吃鸟食 to name what the bird comes over to eat.'),
-          callback: input.callbackAvailable ? {
-            form: '过来吃', reason: 'The learner wanted the birds to come and eat. The same invitation works at the dinner table.',
-            recall: {
-              prompt: '饭好了，快____吧！', hint: 'come over and eat', translation: 'Dinner’s ready. Come over and eat!',
-              accepted: ['過來吃'], explanation: '过来吃 brings the person doing the eating over to where the food is.',
-            },
+          followUp: input.callbackAvailable ? {
+            kind: 'recall', form: '过来吃', reason: 'The learner wanted the birds to come and eat. The same invitation works at the dinner table.',
           } : null,
         };
       const eating = text.match(/(?:鸟|麻雀|它们)[^。！？]{0,15}?(?:吃|啄)/);
@@ -942,12 +954,8 @@ function demoTurn(input: TurnContext): TutorResult {
           },
           ...(input.retryTarget === expected && input.callbackAvailable && {
             retry: { choice: 'contrast', reason: 'The station cue allows a personal reaction. Practise reporting a general impression someone else had.' },
-            callback: {
-              form: expected, reason: 'Give the impression visitors describe without making the speaker one of those visitors.',
-              recall: {
-                prompt: '听去过的人说，那个小院____很亲切。', hint: 'makes visitors feel', translation: 'People who’ve been there say the little courtyard makes you feel right at home.',
-                accepted: ['讓人覺得'], explanation: '让人觉得 gives the impression the courtyard makes on visitors in general.',
-              },
+            followUp: {
+              kind: 'recall', form: expected, reason: 'Give the impression visitors describe without making the speaker one of those visitors.',
             },
           }),
         };

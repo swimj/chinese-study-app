@@ -268,10 +268,8 @@ test('an open-answer callback takes the place of an already prepared Read on its
       exercise: { kind: 'open', format: 'express', prompt: '下课以后，你打算做什么？',
         accepted: [], choices: [], answer: '出去走走。', explanation: 'Tell your friend what you want to do.' },
     } };
-    if (ctx.trigger === 'answer') return { landed: false, reply: '你可以说“出去透透气”。', callback: {
-      form, reason: 'The learner reached for a breath of fresh air.',
-      recall: { prompt: cue, accepted: [], explanation: 'Get a breath of fresh air.' },
-    } };
+    if (ctx.trigger === 'followUp') return { exercise: { prompt: cue, accepted: [], explanation: 'Get a breath of fresh air.' } };
+    if (ctx.trigger === 'answer') return { landed: false, reply: '你可以说“出去透透气”。', followUp: { kind: 'recall', form, reason: 'The learner reached for a breath of fresh air.' } };
   });
   await j.act({ id: randomUUID(), type: 'tutor', message: 'Queue practice.', surface: 'home', source: '' });
   await settle();

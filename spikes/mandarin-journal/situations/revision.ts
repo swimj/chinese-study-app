@@ -30,7 +30,7 @@ function containsIssue(text: string, parts: string[]) {
 
 export function validRevision(callback: RevisionCallback, reply: string, input: TurnContext): boolean {
   const { sentence, instruction, point, issueParts, fixes } = callback;
-  if (input.trigger !== 'answer' || !shortSentence(sentence)) return false;
+  if (!shortSentence(sentence)) return false;
   if (instruction !== null && (!instruction.trim() || instruction.length > 120 ||
       !/[a-z]/i.test(instruction) || /[\r\n\p{Script=Han}]/u.test(instruction))) return false;
   if (!point.trim() || point.length > 240 || !reply.includes(point)) return false;

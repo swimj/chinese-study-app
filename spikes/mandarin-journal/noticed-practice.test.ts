@@ -175,12 +175,10 @@ test('a feedback callback for the same expression leaves the pending correction 
             answer: '我觉得菜很香。', choices: [], accepted: [], explanation: 'Give your reason.' },
         } };
       }
+      if (ctx.trigger === 'followUp') return { exercise: { prompt: '你怎么____他的决定？', hint: 'view',
+        translation: 'How do you view his decision?', accepted: [], explanation: '看待 means to view something.' } };
       if (ctx.trigger === 'answer' && ctx.message === '我没什么想法。') {
-        return { reply: 'Use 看待 to say how you view the meal.', landed: true, callback: {
-          form: '看待', reason: 'Recall how to ask for someone’s view.',
-          recall: { prompt: '你怎么____他的决定？ “How do you view his decision?”', accepted: [],
-            explanation: '看待 means to view something.' },
-        } };
+        return { reply: 'Use 看待 to say how you view the meal.', landed: true, followUp: { kind: 'recall', form: '看待', reason: 'Recall how to ask for someone’s view.' } };
       }
       return demoTutor(ctx);
     },
@@ -198,6 +196,7 @@ test('a feedback callback for the same expression leaves the pending correction 
     assert.equal(dinner.prompt, 'Tell a friend why you loved dinner.');
     await settle(journal);
     await journal.act({ id: randomUUID(), type: 'answer', cardId: dinner.id, answer: '我没什么想法。' });
+    await settle(journal);
     await journal.act({ id: randomUUID(), type: 'next', cardId: dinner.id });
     for (let i = 0; i < 6; i++) {
       await settle(journal);

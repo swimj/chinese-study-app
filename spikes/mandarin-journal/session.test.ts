@@ -1092,11 +1092,11 @@ test('a contrast serves as the first word variant and a later release closes the
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
     if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: 'Recall', detail: cue,
       exercise: { kind: 'recall', prompt: cue, answer: form, choices: [], accepted: [], explanation: 'Restore the item.' } } };
+    if (ctx.trigger === 'followUp') return { exercise: { prompt: fresh, hint: 'restore', translation: 'Engineers are restoring the damaged data.', explanation: 'Restore the damaged data.', accepted: [] } };
     if (ctx.trigger === 'miss' && ctx.message === '修理') return {
       reply: '修理 works for a toy. 修复 also applies to damaged data.',
       retry: { choice: 'contrast', reason: 'Data restoration brings out a different use.' },
-      callback: { form, reason: 'Contrast mechanical repair with data restoration.',
-        recall: { prompt: fresh, hint: 'restore', translation: 'Engineers are restoring the damaged data.', explanation: 'Restore the damaged data.', accepted: [] } },
+      followUp: { kind: 'recall', form, reason: 'Contrast mechanical repair with data restoration.' },
     };
     if (ctx.trigger === 'miss') return { reply: '修好 works here too.',
       retry: { choice: 'release', reason: 'The answer fits the repair job.' } };
@@ -1145,6 +1145,7 @@ for (const unavailable of ['two variants already prepared', 'legacy retry alread
     let late = false;
     const j = openJournal(box.path, { ...demo, tutor: async ctx => {
       if (ctx.trigger === 'wordVariant') throw new Error('No new fixture variants.');
+      if (ctx.trigger === 'followUp') return { exercise: { prompt: contrast, hint: 'restore', translation: 'This tool can restore the damaged file.', accepted: [], explanation: 'Recover the file.' } };
       if (ctx.trigger !== 'miss') return demoTutor(ctx);
       if (legacy) {
         if (!late) return { reply: '' };
@@ -1152,7 +1153,7 @@ for (const unavailable of ['two variants already prepared', 'legacy retry alread
         await gate;
       }
       return { reply: '修理 fits. 修复 extends to data recovery.', retry: { choice: 'contrast', reason: 'Distinguish restoring data.' },
-        callback: { form, reason: 'Recall the use with damaged files.', recall: { prompt: contrast, hint: 'restore', translation: 'This tool can restore the damaged file.', accepted: [], explanation: 'Recover the file.' } } };
+        followUp: { kind: 'recall', form, reason: 'Recall the use with damaged files.' } };
     } });
     const db = new DatabaseSync(box.path);
     const miss = randomUUID();
@@ -1182,6 +1183,7 @@ for (const unavailable of ['two variants already prepared', 'legacy retry alread
       assert.equal(shown?.prompt, cue);
       finish();
       await feedback;
+      await settle(j);
       assert.equal(j.get().practice.card?.id, shown.id);
       assert.ok(judgments(db).some(j => j.eventId === miss && j.source === 'tutor' &&
         !!j.body && typeof j.body === 'object' && 'choice' in j.body && j.body.choice === 'contrast' &&
@@ -1432,12 +1434,15 @@ for (const contrast of [false, true]) {
       if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: word, detail: 'Notify in advance.',
         exercise: { kind: 'recall', prompt: 'Notify the organizers of the change for their records.', answer: word,
           accepted: ['報備'], choices: [], explanation: '报备 means to notify someone so the change is on record.' } } };
+      if (ctx.trigger === 'followUp' && ctx.message === '通知') return { exercise: {
+        prompt: '学校要求学生出游前向老师____。', hint: 'file the plan in advance',
+        translation: 'The school requires students to report plans to teachers before a trip.',
+        accepted: [], explanation: 'Put the travel plan on record.' } };
+      if (ctx.trigger === 'followUp') return { exercise: { prompt: correction, accepted: [word], explanation: 'Early notice lets reception prepare.' } };
       if (ctx.trigger === 'miss' && ctx.message === '通知') return { reply: '報備 means notifying the office for its records.',
         retry: { choice: 'contrast', reason: 'The plan needs to be on record.' },
-        callback: { form: '報備', reason: 'File advance notice.', recall: { prompt: '学校要求学生出游前向老师____。', hint: 'file the plan in advance', translation: 'The school requires students to report plans to teachers before a trip.',
-          accepted: [], explanation: 'Put the travel plan on record.' } } };
-      if (ctx.trigger === 'miss') return { reply: '可以说報備。', callback: { form: '報備', reason: 'Give advance notice.',
-        recall: { prompt: correction, accepted: [word], explanation: 'Early notice lets reception prepare.' } } };
+        followUp: { kind: 'recall', form: '報備', reason: 'File advance notice.' } };
+      if (ctx.trigger === 'miss') return { reply: '可以说報備。', followUp: { kind: 'recall', form: '報備', reason: 'Give advance notice.' } };
       return demoTutor(ctx);
     } });
     const db = new DatabaseSync(box.path, { readOnly: true });
@@ -1450,7 +1455,9 @@ for (const contrast of [false, true]) {
       const callback = (await wrapPractice(j)).practice.card!;
       assert.equal(callback.prompt, correction);
       if (contrast) {
-        const corrected = (await answerAndNext(j, '通知')).practice.card!;
+        await j.act({ id: randomUUID(), type: 'answer', cardId: callback.id, answer: '通知' });
+        await settle(j);
+        const corrected = (await j.act({ id: randomUUID(), type: 'next', cardId: callback.id })).practice.card!;
         assert.match(corrected.prompt, /出游/);
         // Further misses rotate the existing two variants and the original, until the contrast returns.
         let card = (await answerAndNext(j, '我不知道')).practice.card!;
@@ -1633,7 +1640,8 @@ test('an offline fixture correction returns in a new setting and its recall link
     const answer = { id: randomUUID(), type: 'answer' as const, cardId: opener.id, answer: '我在等鸟来喂。' };
     const first = await j.act(answer);
     assert.match(first.practice.result!.feedback, /过来吃/);
-    assert.deepEqual(first.practice.skipItems, [{ form: '过来吃', attemptId: answer.id }]);
+    await settle(j);
+    assert.deepEqual(j.get().practice.skipItems, [{ form: '过来吃', attemptId: answer.id }]);
     await j.act(answer);
     assert.deepEqual(eventById(db, answer.id)?.targets, [], 'the original exercise had no intended target');
     const sessionId = body(box.path).practice.session.id;
@@ -1732,17 +1740,14 @@ for (const firstCloser of ['retry', 'callback'] as const) {
         practiceCalls++;
         if (ctx.practiceWord?.title === '也') return recallCard();
       }
+      if (ctx.trigger === 'followUp' && ctx.message === '又') return { exercise: { prompt: '他____来了。', hint: 'again', translation: 'He came again.', accepted: [], explanation: '又 marks repetition.' } };
+      if (ctx.trigger === 'followUp' && ctx.message === '才刚') return { exercise: { prompt: '我____看看。', hint: 'just', translation: 'I’m just browsing.', accepted: [], explanation: '只是 limits what you came to do.' } };
       if (ctx.trigger === 'miss') {
         availability.push(!!ctx.callbackAvailable);
         if (ctx.message === '才刚' && firstCloser === 'retry') return { reply: '只是 describes merely doing something.' };
-        if (ctx.message === '才刚') return { reply: '只是 describes merely doing something.', callback: {
-          form: '只是', reason: 'Clarify what “only” limits.',
-          recall: { prompt: '我____看看。', hint: 'just', translation: 'I’m just browsing.', accepted: [], explanation: '只是 limits what you came to do.' },
-        } };
-        return { reply: '又 means “again”.', callback: {
-          form: '又', reason: 'The learner confused “also” and “again”.',
-          recall: { prompt: '他____来了。', hint: 'again', translation: 'He came again.', accepted: [], explanation: '又 marks repetition.' },
-        } };
+        if (ctx.message === '才刚') return { reply: '只是 describes merely doing something.',
+          followUp: { kind: 'recall', form: '只是', reason: 'Clarify what “only” limits.' } };
+        return { reply: '又 means “again”.', followUp: { kind: 'recall', form: '又', reason: 'The learner confused “also” and “again”.' } };
       }
       return demoTutor(ctx);
     } };
@@ -1771,7 +1776,9 @@ for (const firstCloser of ['retry', 'callback'] as const) {
       assert.equal(target.kind, 'recall');
       assert.equal(target.purpose, 'review');
       const secondMiss = randomUUID();
-      const result = await j.act({ id: secondMiss, type: 'answer', cardId: target.id, answer: '又' });
+      await j.act({ id: secondMiss, type: 'answer', cardId: target.id, answer: '又' });
+      await settle(j);
+      const result = j.get();
       assert.deepEqual(result.practice.skipItems.map(item => item.form).sort(), ['也', '又'].sort());
       assert.deepEqual(availability, [true, true], 'feedback can open a different correction while a refresh is open');
       assert.deepEqual(events(db).filter(e => e.kind === 'callback').map(e => e.ref),
@@ -1829,14 +1836,12 @@ test('a second corrected reply can skip the original callback through an accepte
       kind: 'practice', title: 'An invitation', detail: 'Invite someone to eat.',
       exercise: { kind: 'open', format: 'express', prompt: ctx.message, accepted: [], choices: [], answer: '快过来吃吧。', explanation: 'Invite a guest to the table.' },
     } };
+    if (ctx.trigger === 'followUp') return { exercise: { prompt: ctx.message === '快过来喂！' ? 'The picnic is ready. Invite a friend over to eat.' : 'Dinner is getting cold. Call a visitor to the table.',
+          accepted: ctx.message === '快过来喂！' ? ['過來吃'] : [], explanation: 'Come over and eat.' } };
     if (ctx.trigger === 'answer') {
       const first = ctx.message === '快过来喂！';
       const form = first ? '过来吃' : '過來吃';
-      return { landed: false, reply: form + ' invites someone over to eat.', callback: {
-        form, reason: 'An invitation to come and eat.',
-        recall: { prompt: first ? 'The picnic is ready. Invite a friend over to eat.' : 'Dinner is getting cold. Call a visitor to the table.',
-          accepted: first ? ['過來吃'] : [], explanation: 'Come over and eat.' },
-      } };
+      return { landed: false, reply: form + ' invites someone over to eat.', followUp: { kind: 'recall', form, reason: 'An invitation to come and eat.' } };
     }
     return demoTutor(ctx);
   } });
@@ -1849,7 +1854,8 @@ test('a second corrected reply can skip the original callback through an accepte
     const second = randomUUID();
     const opener = start.practice.card!;
     const corrected = await j.act({ type: 'answer', id: first, cardId: opener.id, answer: '快过来喂！' });
-    const [item] = corrected.practice.skipItems;
+    await settle(j);
+    const [item] = j.get().practice.skipItems;
     assert.deepEqual(item, { form: '过来吃', attemptId: first });
     const other = (await j.act({ type: 'next', id: randomUUID(), cardId: opener.id })).practice.card!;
     assert.equal(other.kind, 'open');
@@ -1859,7 +1865,8 @@ test('a second corrected reply can skip the original callback through an accepte
     assert.equal(answer.format, 'express');
     assert.equal(answer.landed, false);
     assert.equal(answer.correct, null);
-    assert.deepEqual(alsoCorrected.practice.skipItems, [item], 'both results refer to the same open expression');
+    await settle(j);
+    assert.deepEqual(j.get().practice.skipItems, [item], 'both results refer to the same open expression');
     assert.deepEqual(events(db).filter(e => e.kind === 'callback').map(e => e.ref), [first]);
     await j.act({ type: 'skipForToday', id: randomUUID(), cardId: other.id, ...item });
     assert.deepEqual(events(db).filter(e => e.kind === 'skip').map(e => e.ref), [first]);
@@ -1876,12 +1883,10 @@ test('a standalone correction can earn a callback on a later attempt at the same
   const box = sandbox();
   let revisit = false;
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
+    if (ctx.trigger === 'followUp') return { exercise: { prompt: '博物馆请人____这幅画。', hint: 'restore', translation: 'The museum hired someone to restore this painting.',
+        accepted: ['修復'], explanation: '修复 describes the restoration work.' } };
     if (ctx.trigger !== 'miss') return demoTutor(ctx);
-    return { reply: '修复 is the usual verb for restoring damaged data.', callback: revisit ? {
-      form: '修复', reason: 'The same verb can describe restoring a work of art.',
-      recall: { prompt: '博物馆请人____这幅画。', hint: 'restore', translation: 'The museum hired someone to restore this painting.',
-        accepted: ['修復'], explanation: '修复 describes the restoration work.' },
-    } : null };
+    return { reply: '修复 is the usual verb for restoring damaged data.', followUp: revisit ? { kind: 'recall', form: '修复', reason: 'The same verb can describe restoring a work of art.' } : null };
   } });
   const db = new DatabaseSync(box.path, { readOnly: true });
   try {
@@ -1899,6 +1904,7 @@ test('a standalone correction can earn a callback on a later attempt at the same
     assert.equal(replay.practice.card!.id, cardId);
     const answerId = randomUUID();
     await j.act({ ...miss, id: answerId });
+    await settle(j);
     const next = await j.act({ type: 'next', cardId, id: randomUUID() });
     assert.match(next.practice.card!.translation!, /painting/, 'the fixed replay deck ran out of intervening cards');
     const revealed = randomUUID();
@@ -2398,9 +2404,8 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
   const cue = 'After a stuffy meeting you step outside to get some fresh air.';
   let material = 0;
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
-    if (ctx.trigger === 'answer') return { landed: false, reply: 'You could use 透透气 here.', callback: {
-      form, reason: 'The learner wanted a breath of fresh air.', recall: { prompt: cue, accepted: [], explanation: 'Get a breath of air.' },
-    } };
+    if (ctx.trigger === 'followUp') return { exercise: { prompt: cue, accepted: [], explanation: 'Get a breath of air.' } };
+    if (ctx.trigger === 'answer') return { landed: false, reply: 'You could use 透透气 here.', followUp: { kind: 'recall', form, reason: 'The learner wanted a breath of fresh air.' } };
     if (ctx.trigger !== 'practice') return demoTutor(ctx);
     if (ctx.practiceWord?.title === form) {
       started();
@@ -2420,7 +2425,8 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
     assert.equal(opener.kind, 'open');
     const original = randomUUID();
     const corrected = await j.act({ type: 'answer', id: original, cardId: opener.id, answer: '去外面拿空气。' });
-    assert.deepEqual(corrected.practice.skipItems, [{ form, attemptId: original }]);
+    for (let i = 0; i < 100 && !j.get().practice.skipItems.length; i++) await new Promise(r => setTimeout(r, 10));
+    assert.deepEqual(j.get().practice.skipItems, [{ form, attemptId: original }]);
     release();
     await settle(j);
     const recall = (await wrapPractice(j)).practice.card!;

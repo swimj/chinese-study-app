@@ -2,6 +2,7 @@ import type { TurnContext, TutorResult } from '../tutor.ts';
 import { capture } from './capture.ts';
 import { externalTriage } from './external-triage.ts';
 import { ask } from './ask.ts';
+import { followUp } from './follow-up.ts';
 import { feedback, FEEDBACK_PROMPT } from './feedback.ts';
 import { reveal } from './reveal.ts';
 import { practiceGen, topicPreference, topicPreferencePrompt } from './practice.ts';
@@ -20,7 +21,7 @@ import { conversationVoice, voice } from './core.ts';
 export { voice, type TutorAction } from './core.ts';
 export type { Reflection } from './reflect.ts';
 
-export const situations = { ask, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, mediaConsider, notice, teach, correctionLesson, reminder, refresh, wordVariant, admit };
+export const situations = { ask, capture, externalTriage, wordIntake, reflect, feedback, followUp, reveal, practiceGen, topicPreference, mediaConsider, notice, teach, correctionLesson, reminder, refresh, wordVariant, admit };
 export type SituationName = keyof typeof situations;
 export type SituationOutput<K extends SituationName> = ReturnType<(typeof situations)[K]['validate']>;
 
@@ -32,6 +33,7 @@ export const promptVersions: Record<SituationName, string> = {
   wordIntake: 'wordIntake-v3',
   reflect: 'reflect-v2',
   feedback: FEEDBACK_PROMPT,
+  followUp: 'follow-up-v1',
   reveal: 'reveal-v4',
   practiceGen: 'practiceGen-v7',
   topicPreference: topicPreferencePrompt,
@@ -56,6 +58,8 @@ export function situationFor(trigger: TurnContext['trigger']): SituationName {
     case 'miss':
     case 'answer':
       return 'feedback';
+    case 'followUp':
+      return 'followUp';
     case 'reveal':
       return 'reveal';
     case 'practice':
@@ -99,6 +103,7 @@ const validators: { [K in SituationName]: (result: TutorResult, input: TurnConte
   wordIntake: wordIntake.validate,
   reflect: reflect.validate,
   feedback: feedback.validate,
+  followUp: followUp.validate,
   reveal: reveal.validate,
   practiceGen: practiceGen.validate,
   topicPreference: topicPreference.validate,

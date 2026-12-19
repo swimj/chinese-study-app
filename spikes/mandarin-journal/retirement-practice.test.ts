@@ -197,12 +197,13 @@ for (const timing of ['before feedback', 'after feedback'] as const) {
     const cue = 'Restore the damaged data.';
     const contrast = '小张帮我____了文件。';
     const { db, journal, earlierGrant, rejudge, settle, start } = fixture(t, ctx => {
+      if (ctx.trigger === 'followUp') return { exercise: {
+          prompt: contrast, hint: 'restored', translation: 'Xiao Zhang restored the file for me.', accepted: [], explanation: '修复 restores the file.',
+        } };
       if (ctx.trigger === 'miss') return {
         reply: '修复 can restore damaged data.',
         retry: { choice: 'contrast', reason: 'Distinguish restoration from fixing a machine.' },
-        callback: { form: target, reason: 'Words for restoring files.', recall: {
-          prompt: contrast, hint: 'restored', translation: 'Xiao Zhang restored the file for me.', accepted: [], explanation: '修复 restores the file.',
-        } },
+        followUp: { kind: 'recall', form: target, reason: 'Words for restoring files.' },
       };
       if (ctx.trigger === 'wordVariant' || ctx.trigger === 'practice') return { action: null };
     });
@@ -367,9 +368,8 @@ test('a queued recall and a new feedback callback cannot serve the retired form'
         : { kind: 'open', format: 'express', prompt: 'What would you like to do after class?', choices: [], accepted: [],
           answer: '我想去散步。', explanation: 'Tell your friend your plans.' },
     } };
-    if (ctx.trigger === 'answer') return { reply: 'You can say 我想出去透透气。', landed: true, callback: {
-      form, reason: 'Practice getting fresh air.', recall: { prompt: '我想出去____。', hint: 'get some fresh air', translation: 'I want to go out for some fresh air.', accepted: [], explanation: 'Take a break.' },
-    } };
+    if (ctx.trigger === 'followUp') return { exercise: { prompt: '我想出去____。', hint: 'get some fresh air', translation: 'I want to go out for some fresh air.', accepted: [], explanation: 'Take a break.' } };
+    if (ctx.trigger === 'answer') return { reply: 'You can say 我想出去透透气。', landed: true, followUp: { kind: 'recall', form, reason: 'Practice getting fresh air.' } };
     if (ctx.trigger === 'practice') return { reply: '', action: null };
   });
   earlierGrant(form);

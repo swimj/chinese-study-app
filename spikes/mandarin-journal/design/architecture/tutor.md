@@ -52,7 +52,7 @@ flowchart TD
 
 The live path uses the Agents SDK. An ordinary `ask` turn can retrieve journal context with the `recall` tool. A background situation such as external-note triage receives a narrower input and its own tool policy. Most situations default to `gpt-6.2-sol`. Teaching and correction lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`. [Runner, models and tools](../../tutor.ts) · [Teaching](../../situations/teach.ts) · [Triage](../../situations/external-triage.ts)
 
-Practice generation, feedback, reveal and word intake have no journal search, recent conversation window or Talk topic. Practice writers get the encounter separately from the target, focus, earlier teaching, expressions to compare and sentences to avoid. The [writer trial](../../../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) shows which fields each writer uses. Feedback gets the card and attempt. Reveal gets the card. [Word intake](../../situations/word-intake.ts) gets one submission with its context, clarification exchanges and matching local words.
+Practice generation, feedback, follow-up writing, reveal and word intake have no journal search, recent conversation window or Talk topic. Practice writers get the encounter separately from the target, focus, earlier teaching, expressions to compare and sentences to avoid. The [writer trial](../../../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) shows which fields each writer uses. Feedback gets the card and attempt. Reveal gets the card. [Word intake](../../situations/word-intake.ts) gets one submission with its context, clarification exchanges and matching local words.
 
 ## Typed recall and the answer-evidence ledger
 
@@ -79,6 +79,16 @@ flowchart TD
 A validated `valid_alternative` earns credit. An `ambiguous_cue` records both readings of the cue. Ambiguity alone leaves the grade incorrect. The journal records a miss when neither interpretation applies. If feedback is unavailable, the journal records an incorrect grade with source `rule_fallback`. The answer event and attempt preserve the submission, cue, reference and grade source. Linked judgments carry bounded target grades and, when applicable, evidence for an alternative, an ambiguous cue, or a retry decision. The decision to keep, release or replace a retry affects the next exercise. The original grade remains on record. [Grading and evidence writes](../../journal.ts) · [Answer-evidence report](../../answer-evidence-report.ts)
 
 On restart, the journal resumes grading an unfinished submission by its answer ID. `npm run journal:answer-evidence` joins answer events with their judgments and any live shadow decisions for submitted rule nonmatches. The binary and four-way shadow calls run after grading and are available for comparison in Model activity. Interrupted shadow calls remain marked as such. Only the foreground grading path sets the learner’s grade. [Shadow policies](../../decision-policy.ts) · [Shadow calls](../../practice-recall-shadow.ts) · [Reading the report](../../RUNBOOK.md#inspect-typed-recall-evidence)
+
+### Writing a follow-up after feedback
+
+[Feedback](../../situations/feedback.ts) judges the submitted wording, explains it and may name an expression from the reply or quote a point to repair, with a reason. Only the [writer](../../situations/follow-up.ts) receives recent prompts alongside that request, the card, the submission and the reply. It writes one recall or revision. Neither call has search tools. See the [comparison and writer probes](../../../../docs/evaluation/trials/2026-12-19-feedback-split/README.md).
+
+The answer transaction saves the private request in `practice_attempts.body.pendingFollowUp` and keeps the ordinary retry available unless released. The client can continue immediately. While the result stays open, `followUpPending` lets it poll for changes to Skip and removal controls. The word variant worker gives the writer first chance to supply this miss’s variant.
+
+The journal resumes outstanding requests on open. A call interrupted before commit can run again. Only the transaction consuming the request may install a card. It checks the session, original attempt, flags, withdrawals, skips, recent cues and any retry already shown. The [scheduler](practice.md#following-through-on-open-work) counts the gap from the original card. The writer never changes the submitted grade, reply or observation.
+
+In Model activity, follow **Write practice follow-up** from the answer. The `follow-up-v1` judgment records the request and whether the exercise was reserved, shared with existing work, rejected, discarded or failed. A reservation adds a `callback` event referring to the answer ID. A pending contrast holds its retry judgment until settlement so the answer report groups it at the original feedback time and records `effectiveChoice: keep` if replacement failed.
 
 ## Delivering an action the tutor agreed to
 
