@@ -201,7 +201,7 @@ test('offline feedback credits equivalent wording or practises the difference in
   assert.equal(contrast.retry?.choice, 'contrast');
   assert.ok(contrast.callback && 'recall' in contrast.callback);
   assert.equal(contrast.callback.form, ambiguous.retryTarget);
-  assert.match(contrast.callback!.recall.prompt, /never visited the courtyard/);
+  assert.match(contrast.callback!.recall.prompt, /听去过的人说/);
 
   const changed = { ...ambiguous, message: '不知道' };
   assert.equal(validateTurn('feedback', demoTutor(changed), changed).retry, null);
@@ -272,9 +272,9 @@ test('recall writers share construction boundaries while only flexible formats o
 });
 
 test('scheduled and requested demo recalls keep the construction together and concrete nouns concise', () => {
-  for (const [title, meaning, prompt] of [
-    ['被认为是', 'To be considered a …', '这部电影____中国电影史上的一部经典之作。 This film is considered a classic of Chinese cinema.'],
-    ['有所', 'To some extent', '这个月的菜价____下降。 Vegetable prices have fallen somewhat this month.'],
+  for (const [title, meaning, prompt, hint, translation] of [
+    ['被认为是', 'To be considered a …', '这部电影____中国电影史上的一部经典之作。', 'is considered', 'This film is considered a classic of Chinese cinema.'],
+    ['有所', 'To some extent', '这个月的菜价____下降。', 'somewhat', 'Vegetable prices have fallen somewhat this month.'],
     ['烛芯剪', 'A tool for trimming wicks', 'Wick trimmer.'],
   ]) {
     const ask = { ...base, message: 'Queue practice for ' + title };
@@ -283,6 +283,8 @@ test('scheduled and requested demo recalls keep the construction together and co
     const exercise = validateTurn('practiceGen', demoTutor(ctx), ctx).action?.exercise;
     assert.equal(exercise?.kind, 'recall');
     assert.equal(exercise?.prompt, prompt);
+    assert.equal('hint' in exercise ? exercise.hint : undefined, hint);
+    assert.equal('translation' in exercise ? exercise.translation : undefined, translation);
     assert.equal(exercise?.answer, title);
     if (title === '被认为是') assert.deepEqual(exercise.accepted, ['被認為是']);
     assert.deepEqual(validateTurn('ask', demoTutor(ask), ask).action?.exercise, exercise);
@@ -304,11 +306,11 @@ test('a known target cannot straddle the blank and its visible context', () => {
     practiceWord: { title: '被认为是', meaning: 'be considered', pinyin: '', example: '', translation: '' } };
   const check = (prompt: string, answer: string, accepted: string[] = []) =>
     validateTurn('practiceGen', { action: { ...practice, exercise: { kind: 'recall', choices: [],
-      prompt, answer, accepted, explanation: 'Link the film to its status as a classic.' } } }, ctx);
-  assert.throws(() => check('这部电影____是一部经典。 A classic.', '被认为'), /outside the blank/);
-  assert.throws(() => check('这部电影被____一部经典。 A classic.', '认为是'), /outside the blank/);
-  assert.throws(() => check('这部电影____是一部经典。 A classic.', '被认为是', ['被认为']), /outside the blank/);
-  check('这部电影____一部经典。 A classic.', '被认为是', ['被認為是']);
+      prompt, hint: 'is considered', translation: 'This film is considered a classic.', answer, accepted, explanation: 'Link the film to its status as a classic.' } } }, ctx);
+  assert.throws(() => check('这部电影____是一部经典。', '被认为'), /outside the blank/);
+  assert.throws(() => check('这部电影被____一部经典。', '认为是'), /outside the blank/);
+  assert.throws(() => check('这部电影____是一部经典。', '被认为是', ['被认为']), /outside the blank/);
+  check('这部电影____一部经典。', '被认为是', ['被認為是']);
 });
 
 test('practice generation keeps to the forms its purpose allows', () => {
@@ -536,7 +538,7 @@ test('a correction cloze must leave the missed 是 for the learner to supply', (
   } };
   const lesson = { quote: '会被认为荣誉', meaning: 'It would be an honor.', change: 'Use 是 before the noun phrase.',
     corrected: '这会被认为是一种荣誉。', contrast: null };
-  const recall = { prompt: '这部电影____是一部经典。 This film is considered a classic.', answer: '被认为',
+  const recall = { prompt: '这部电影____是一部经典。', hint: 'is considered', translation: 'This film is considered a classic.', answer: '被认为',
     accepted: [], explanation: 'The film is regarded as a classic.' };
   assert.throws(() => validateTurn('correctionLesson', { correctionLesson: { ...lesson, recall } }, ctx), /outside the blank/);
 });
@@ -574,11 +576,11 @@ test('correction teaching quotes the actual slip and checks the concrete phrase 
     assert.throws(() => validate({ quote }), /must quote/);
   assert.throws(() => validate({ recall: { ...recall, answer: target.form } }), /actual words/);
   assert.throws(() => validate({ recall: { ...recall, prompt: 'What would you tell the parents?' } }), /Mandarin cloze/);
-  const copied = { ...recall, answer: '把下乡这件事看得太绝对', prompt: '我觉得不能____。 “I think we need some nuance.”' };
+  const copied = { ...recall, answer: '把下乡这件事看得太绝对', prompt: '我觉得不能____。' };
   assert.throws(() => validate({ recall: copied }), /fresh situation/);
-  const short = { ...recall, prompt: '你____？ “Are you taking too absolute a view of this?”' };
+  const short = { ...recall, prompt: '你____？' };
   assert.equal(validate({ recall: short }).recall.prompt, short.prompt);
-  const comparison = { ...recall, prompt: '你怎么____下乡这件事？ “How do you view the experience?”' };
+  const comparison = { ...recall, prompt: '你怎么____下乡这件事？' };
   assert.throws(() => validate({ recall: comparison }), /fresh situation/);
   assert.throws(() => validateTurn('ask', { reply: 'OK', correctionLesson: pair }, base), /Only correction teaching/);
 });
@@ -594,9 +596,9 @@ test('a correction recall avoids the comparison even when the blank hides the co
   }, ctx);
   assert.equal(validate(pair.recall.prompt).recall.answer, '又');
   for (const prompt of [
-    '要是明天再下雨，我们就待在家里。今天它____坏了。 “It broke again today.”',
-    '要是明天____下雨，我们就待在家里。 “If it rains again tomorrow, we’ll stay home.”',
-    '先看看天气预报。要是明天____下雨，我们就待在家里。 “If it rains again tomorrow, we’ll stay home.”',
+    '要是明天再下雨，我们就待在家里。今天它____坏了。',
+    '要是明天____下雨，我们就待在家里。',
+    '先看看天气预报。要是明天____下雨，我们就待在家里。',
   ]) assert.throws(() => validate(prompt), /fresh situation/);
 
   const instructions = instructionsFor('correctionLesson');
@@ -627,13 +629,14 @@ test('refresh generates a self-contained pair, passes only its target material a
   for (const note of ['Just an explanation.', '分心 (fēnxīn)', '分心 means to lose focus.', '分心 (fēnxīn) means to lose focus.\nMore teaching.'])
     assert.throws(() => validate({ note }), /brief note/);
   assert.throws(() => validate({ note: '分心 (fēnxīng) means to lose focus.' }), /saved reading/);
-  for (const prompt of ['开车时____，容易出事。 The verb is 分心.', 'Lose focus (fēn xīn).', 'Get distracted (fenxin).'])
-    assert.throws(() => validate({ recall: { ...pair.recall, prompt } }), /gives away/);
-  for (const prompt of ['开车时会__。 Get distracted.', '____ … ____: lose focus.'])
+  for (const hint of ['The verb is 分心.', 'Lose focus (fēn xīn).', 'Get distracted (fenxin).'])
+    assert.throws(() => validate({ recall: { ...pair.recall, hint } }), /gives away/);
+  for (const prompt of ['开车时会__。', '____ … ____: lose focus.'])
     assert.throws(() => validate({ recall: { ...pair.recall, prompt } }), /one blank/);
-  for (const prompt of [target.previousPrompts[0], pair.sentence.replace('分心', '____') + ' The actor lost focus.',
-    target.savedExample.text.replace('分心', '____') + ' At home I get distracted.'])
+  for (const prompt of [pair.sentence.replace('分心', '____'), target.savedExample.text.replace('分心', '____')])
     assert.throws(() => validate({ recall: { ...pair.recall, prompt } }), /fresh situations/);
+  for (const field of ['hint', 'translation'])
+    assert.throws(() => validate({ recall: { ...pair.recall, [field]: target.previousPrompts[0] } }), /fresh situations/);
 });
 
 test('a refresh highlights each written use, including a separated verb after a supplementary character', () => {
@@ -646,7 +649,7 @@ test('an opening can show the saved expression in a naturally separated use', ()
     form: '见面', pinyin: 'jiàn miàn', gloss: 'Meet in person.', taughtWith: [], previousPrompts: [],
   } };
   const pair = { sentence: '我们昨天终于见了面。', note: '见面 (jiànmiàn) means to meet in person.',
-    recall: { prompt: '我们改天____聊吧。 “Let’s meet up to talk another day.”', accepted: ['見面'], explanation: '见面聊 means to meet up and talk.' } };
+    recall: { prompt: '我们改天____聊吧。', hint: 'meet up', translation: 'Let’s meet up to talk another day.', accepted: ['見面'], explanation: '见面聊 means to meet up and talk.' } };
   assert.deepEqual(validateTurn('refresh', { refresh: pair }, ctx).refresh, pair);
   const prompt = pair.recall.prompt + ' Also written 見面.';
   assert.throws(() => validateTurn('refresh', { refresh: { ...pair, recall: { ...pair.recall, prompt } } }, ctx), /gives away/);

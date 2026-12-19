@@ -239,6 +239,27 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
   font: 1.2rem/1.6 var(--han);
 }
 .refresher-callback { margin: .55rem 0 0; color: var(--quiet); }
+.cloze, .translation-disclosure { overflow-wrap: anywhere; }
+.cloze-hint {
+  margin: 0 0 .4rem;
+  font: 500 1.3rem/1.4 var(--serif);
+}
+.cloze-translation {
+  margin: .25rem 0 1rem;
+  line-height: 1.55;
+  color: var(--quiet);
+}
+.cloze .prompt { margin-bottom: .75rem; }
+.translation-disclosure {
+  justify-self: stretch;
+  min-width: 0;
+  margin-block: -.55rem;
+}
+.translation-disclosure button {
+  min-height: 2.75rem;
+  font-size: .92rem;
+  color: var(--quiet);
+}
 .practice-response {
   display: grid;
   justify-items: end;
@@ -271,7 +292,7 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
   color: var(--quiet);
 }
 .practice-paper .turn-working [role="status"]::before { content: none; }
-.practice-response label { width: 100%; }
+.practice-response label { width: 100%; min-width: 0; }
 .practice-response :is(input, textarea) {
   display: block;
   width: 100%;

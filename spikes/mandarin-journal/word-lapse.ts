@@ -21,7 +21,7 @@ export type WordLapse = {
 export const inferredKind = (form: string) => /^\p{Script=Han}{1,2}$/u.test(form) ? 'word' : 'expression';
 export const VARIANTS_PER_WORD = 2;
 
-type Exercise = Pick<Card, 'prompt' | 'choices' | 'answer' | 'accepted' | 'explanation'> & { kind: 'choice' | 'recall' };
+type Exercise = Pick<Card, 'prompt' | 'hint' | 'translation' | 'choices' | 'answer' | 'accepted' | 'explanation'> & { kind: 'choice' | 'recall' };
 
 /** Choose at presentation time, when all cards that are ready can participate. */
 export function rotatingExercise(lapse: WordLapse, original: Exercise, served: string[]): Exercise {

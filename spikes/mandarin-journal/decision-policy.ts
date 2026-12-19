@@ -7,7 +7,7 @@ export const readerDecisionPolicy = {
 } as const;
 
 export const recallShadowPolicy = {
-  version: 'recall-shadow-v2', threshold, timeoutMs: 1_200,
+  version: 'recall-shadow-v3', threshold, timeoutMs: 1_200,
   arms: {
     'meaning-binary': { provider: 'openai', model: 'gpt-6-luna' },
     'meaning-graded': { provider: 'openrouter', model: 'liquid/d1-ultra' },

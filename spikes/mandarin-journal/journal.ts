@@ -46,7 +46,7 @@ import { beginRecallShadow, initializeRecallShadows, interruptRecallShadow, reca
 import { recallShadowPolicy, runRecallShadow, type RecallShadowProvider } from './recall-shadow-provider.ts';
 import { likelyRecallTypo, type RecallLexicon } from './recall-typo.ts';
 import { refreshNote, refreshTargetRanges } from './situations/refresh.ts';
-import { givesReading, repeatsRecall } from './situations/recall.ts';
+import { cueContext, cueParts, givesReading, repeatsRecall } from './situations/recall.ts';
 import { inferredKind, rotatingExercise, VARIANTS_PER_WORD, type WordLapse } from './word-lapse.ts';
 import { demoRefresh } from './demo-refresh.ts';
 import type { Beat, TeachTarget } from './teaching.ts';
@@ -194,10 +194,10 @@ export const actionSchema = z.discriminatedUnion('type', [
       (a) => Boolean(a.anchor) !== Boolean(a.annotationId),
       'Choose a selection or an existing annotation.',
     ),
-  z.object({ id, type: z.literal('answer'), answer: text, cardId: text,
+  z.object({ id, type: z.literal('answer'), translationOpened: z.boolean().optional(), answer: text, cardId: text,
     shownAt: z.iso.datetime().optional(), afterTypoPause: z.literal(true).optional() }),
   z.object({ id, type: z.literal('refreshChoice'), cardId: text, choice: z.enum(['remembered', 'checked', 'refreshed']) }),
-  z.object({ id, type: z.literal('reveal'), cardId: text }),
+  z.object({ id, type: z.literal('reveal'), translationOpened: z.boolean().optional(), cardId: text }),
   z.object({ id, type: z.literal('skipForToday'), cardId: text, attemptId: text, form: text }),
   z.object({ id, type: z.literal('withdrawAdmission'), cardId: text, form: text.optional() }),
   z.object({ id, type: z.literal('undoAdmissionWithdrawal'), withdrawalId: id }),
@@ -257,6 +257,8 @@ type Reflection = {
 /** flagged: when the learner marked the exercise as bad; it then counts for nothing. */
 type Attempt = {
   id: string; card: QueuedCard; answer: string; result: Result; flagged?: string;
+  /** Local attempt evidence only. Keep out of events and all tutor inputs. */
+  translationOpened?: boolean;
   /** Only set when continuing after a meaning check. Older checks have no reported outcome. */
   checkOutcome?: Extract<Action, { type: 'next' }>['checkOutcome'];
   topicPreference?: TopicPreference;
@@ -266,7 +268,7 @@ type Attempt = {
   pendingFeedback?: { sessionId?: string; onRetry: boolean };
 };
 // The persisted pendingRecall slot also holds unlisted sentence revisions while the tutor grades them.
-type PendingTextAnswer = Pick<Attempt, 'id' | 'card' | 'answer'> & { at: string; grader?: { pid: number; until: number } };
+type PendingTextAnswer = Pick<Attempt, 'id' | 'card' | 'answer' | 'translationOpened'> & { at: string; grader?: { pid: number; until: number } };
 type SkipItem = { form: string; attemptId: string };
 type Activity = { id: string; at: string; text: string; source: string; reference?: Reference };
 // rationale is the tutor's reason for choosing this exercise. It stays with the
@@ -621,7 +623,7 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
             externalNoteId: cards.externalNoteId(current),
             ...(current.format && { format: current.format }),
             ...(current.kind === 'revision' && { instruction: current.instruction }),
-            prompt: current.prompt,
+            ...cueContext(current),
             choices: current.choices,
             purpose: current.purpose,
             teaching: teachingView(current),
@@ -765,7 +767,7 @@ function logActivity(s: State, text: string, source: string, reference?: Referen
   s.activity.push({ id: randomUUID(), at: new Date().toISOString(), text, source, reference });
 }
 function pendingCards(s: State) {
-  return s.pending.map(card => ({ title: card.title ?? card.source, prompt: card.prompt }));
+  return s.pending.map(card => ({ title: card.title ?? card.source, ...cueContext(card) }));
 }
 function context(
   s: State,
@@ -795,7 +797,7 @@ function context(
       pending: pendingCards(s),
       active: s.practice.cards
         .slice(s.practice.index + (s.practice.result ? 1 : 0))
-        .map((c) => ({ title: c.title ?? c.source, prompt: c.prompt })),
+        .map((c) => ({ title: c.title ?? c.source, ...cueContext(c) })),
     },
     saved: s.saved,
   };
@@ -828,10 +830,7 @@ async function applyAction(
   }
   const card = exerciseCard(a, ctx);
   if (!card || retiredCard(card, outbox)) return;
-  if (
-    !s.pending.some((c) => c.prompt === card.prompt) &&
-    !ctx.practiceStatus?.active.some((c) => c.prompt === card.prompt)
-  ) {
+  if (!repeatsCard(card, [...s.pending, ...(ctx.practiceStatus?.active ?? [])].flatMap(cueParts))) {
     s.pending.push(card);
     logActivity(s, 'Queued practice · ' + card.title, ctx.source, reference);
   }
@@ -1115,10 +1114,10 @@ const taughtSentences = (beats: Beat[]) =>
   beats.flatMap((b) => b.parts.filter((p) => p.kind === 'chinese').map((p) => p.text));
 function recentPracticePrompts(s: State): string[] {
   return [...new Set([
-    ...s.attempts.filter(a => a.card.kind !== 'reminder' && a.card.kind !== 'read' && a.card.kind !== 'refresh').slice(-24).map(a => a.card.prompt),
-    ...cardsInPracticeDay(s.practice).filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [c.prompt, ...[c.followUp, c.retry, c.correctionRecall].flatMap(next => next ? [next.prompt] : [])]),
-    ...(s.practice.wordLapses ?? []).flatMap(lapse => lapse.variants.map(cue => cue.prompt)),
-    ...s.pending.map(c => c.prompt),
+    ...s.attempts.filter(a => a.card.kind !== 'reminder' && a.card.kind !== 'read' && a.card.kind !== 'refresh').slice(-24).flatMap(a => cueParts(a.card)),
+    ...cardsInPracticeDay(s.practice).filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [...cueParts(c), ...[c.followUp, c.retry, c.correctionRecall].flatMap(next => next ? cueParts(next) : [])]),
+    ...(s.practice.wordLapses ?? []).flatMap(lapse => lapse.variants.flatMap(cueParts)),
+    ...s.pending.flatMap(cueParts),
   ])];
 }
 const RECENT_OPEN_PROMPTS = 6;
@@ -1294,7 +1293,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const card = exerciseCard(response.action, ctx);
   // Curated preparations can ask for a fresh prompt. Other callers skip repeats.
   if (!card) return null;
-  if (previousPrompts.includes(card.prompt)) {
+  if (repeatsCard(card, previousPrompts)) {
     if (preparation) throw new RejectedExercise('The exercise repeated a previous prompt', response.action?.exercise?.kind);
     return null;
   }
@@ -1462,6 +1461,10 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
 
 /** One generation: a card, nothing new (null), or the error that stopped it. */
 type Generated = QueuedCard | null | { failed: unknown };
+function repeatsCard(card: QueuedCard, previous: string[]) {
+  return card.hint ? repeatsRecall(card.answer, card, previous) : previous.includes(card.prompt);
+}
+
 function duplicateCard(s: State, card: QueuedCard) {
   if (card.kind === 'read') return formsInDeck(s).has(normalized(card.readCheck.form));
   if (card.kind === 'reminder') {
@@ -1470,14 +1473,16 @@ function duplicateCard(s: State, card: QueuedCard) {
   }
   // Ordinary generation can finish after a word variant. Reserve its Mandarin
   // sentence too, even if the two calls supplied different English frames.
-  const prompts = card.followUp ? [card.prompt, card.followUp.prompt] : [card.prompt];
-  if (s.practice.wordLapses?.some(l => l.variants.some(cue => repeatsRecall(l.form, cue.prompt, prompts)))) return true;
+  const prompts = [...cueParts(card), ...(card.followUp ? cueParts(card.followUp) : [])];
+  if (s.practice.wordLapses?.some(l => l.variants.some(cue => repeatsRecall(l.form, cue, prompts)))) return true;
   // Even untargeted material can produce a new cue for an expression already reinforced here.
   const forms = new Set(expressionForms(card));
   if (forms.size && cardsInPracticeDay(s.practice).some(c =>
     (c.kind === 'lesson' && card.stage !== 'first' && matchesForms(c, forms)) ||
     [c.retry, c.followUp].some(closer => closer && matchesForms(closer, forms)))) return true;
-  return recentPracticePrompts(s).some(prompt => prompt === card.prompt || prompt === card.followUp?.prompt);
+  const previous = recentPracticePrompts(s);
+  return repeatsCard(card, previous) || !!(card.followUp && repeatsCard(card.followUp, previous)) ||
+    !!(card.correctionRecall && repeatsRecall(card.correctionRecall.answer, card.correctionRecall, previous));
 }
 /**
  * Applies one generation to the current session: a new card at the end, a note
@@ -1669,7 +1674,7 @@ function resolveReference(s: State, key: string, supplied: string): { reference:
         : { learnerAnswer: attempt.answer, feedback: result.feedback };
     return {
       reference: { kind: 'attempt', id: key, label: 'Practice', quote: result.outcome === 'revealed' ? attempt.card.answer : attempt.answer },
-      source: JSON.stringify({ exercise: attempt.card.prompt, ...response }),
+      source: JSON.stringify({ exercise: attempt.card.hint ? cueContext(attempt.card) : attempt.card.prompt, ...response }),
     };
   }
   const reflection = s.reflections.find((r) => r.id === key);
@@ -1958,7 +1963,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
   return {
     id: attempt.id, at, kind: 'answer', surface: 'practice', ref: c.id, text: attempt.answer,
     context: {
-      kind: c.kind, prompt: c.prompt, reference: c.answer, explanation: c.explanation,
+      kind: c.kind, ...cueContext(c), reference: c.answer, explanation: c.explanation,
       ...(c.kind === 'choice' && { choices: c.choices }),
       ...(c.format && { format: c.format }),
       ...(c.everydayQuestion && { everydayQuestion: true }),
@@ -1990,13 +1995,18 @@ function choiceJudgment(eventId: string, correct: boolean, targets: string[], at
   const body: ChoiceJudgment = { correct, targets };
   return { id: randomUUID(), eventId, at, source: gradeSource + ':' + kind + '-v1', body };
 }
-function feedbackContext(s: State, card: QueuedCard, answer: string): TurnContext {
+// Project exactly the language offered before submission. Neither grader gets UI telemetry.
+function gradingCue({ prompt, hint, translation }: QueuedCard, opened?: boolean) {
+  return { prompt, ...(hint && { hint }), ...(opened && translation && { translation }) };
+}
+
+function feedbackContext(s: State, card: QueuedCard, answer: string, opened?: boolean): TurnContext {
   // A retry can acquire a scheduling target even when its original cue only asked
   // for a meaning. Grade a repeated cue against the same teaching objective.
   const original = card.retryOf && s.attempts.find(a => a.card.id === card.retryOf && a.card.prompt === card.prompt);
   const objective = original ? original.card : card;
   const ctx = context(s, card.kind === 'open' ? 'answer' : 'miss', answer, 'practice', JSON.stringify({
-    kind: card.kind, prompt: card.prompt, expected: card.answer,
+    kind: card.kind, ...gradingCue(card, opened), expected: card.answer,
     ...(card.format && { format: card.format }),
     ...(card.kind === 'revision' && { instruction: card.instruction }),
     ...(card.kind !== 'open' && { accepted: card.accepted ?? [] }),
@@ -2006,7 +2016,11 @@ function feedbackContext(s: State, card: QueuedCard, answer: string): TurnContex
     explanation: card.explanation, source: card.source,
   }));
   ctx.callbackAvailable = card.kind !== 'revision' && !!s.practice.session;
-  if (ctx.callbackAvailable) ctx.previousPrompts = recentPracticePrompts(s);
+  delete ctx.practiceStatus;
+  if (ctx.callbackAvailable) {
+    // The active card and its earlier retries can also occur in the callback exclusion list.
+    ctx.previousPrompts = recentPracticePrompts(s).filter(text => text !== card.translation);
+  }
   return ctx;
 }
 
@@ -2014,7 +2028,7 @@ function usableCallback(card: QueuedCard, callback: RecallCallback | null, input
   if (callback && callback.form === exerciseForm(card)) {
     const target = inputs.target(callback.form);
     const reading = card.refreshPinyin ?? card.readingSense?.pinyin ?? target?.pinyin;
-    if ((contrast || (target?.kind ?? inferredKind(callback.form)) === 'word') && reading && givesReading(callback.recall.prompt, reading, callback.form))
+    if ((contrast || (target?.kind ?? inferredKind(callback.form)) === 'word') && reading && cueParts(callback.recall).some(part => givesReading(part, reading, callback.form)))
       return null;
   }
   return callback;
@@ -2070,7 +2084,7 @@ function applyGradedFeedback(s: State, id: string, response: SituationOutput<'fe
     let feedback = card.answer;
     if (!response)
       feedback = card.explanation.startsWith(card.answer) ? card.explanation : card.answer + ' · ' + card.explanation;
-    attempt = { id, card, answer, result: { correct, feedback }, gradeSource: response ? 'tutor' : 'rule_fallback',
+    attempt = { id, card, answer, translationOpened: submitted.translationOpened, result: { correct, feedback }, gradeSource: response ? 'tutor' : 'rule_fallback',
       ...(response && { tutorVerdict: verdict }) };
     if (response) applyFeedbackText(outbox.observations, attempt, response);
     delete p.pendingRecall;
@@ -2098,7 +2112,7 @@ function applyGradedFeedback(s: State, id: string, response: SituationOutput<'fe
       let callback = proposed && 'form' in proposed && (!onRetry || choice === 'contrast') ? proposed : null;
       if (choice === 'contrast' || p.mode === 'Daily mix')
         callback = usableCallback(attempt.card, callback, outbox, choice === 'contrast');
-      if (callback && repeatsRecall(callback.form, callback.recall.prompt, recentPracticePrompts(s))) callback = null;
+      if (callback && repeatsRecall(callback.form, callback.recall, recentPracticePrompts(s))) callback = null;
       applied = applyRetryChoice(s, attempt, choice, callback, at, outbox);
       if (applied === 'release' && attempt.result.outcome !== 'revealed') attempt.result.retryReleased = true;
     }
@@ -2359,8 +2373,8 @@ function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs
   if (!lapse && !retired) return;
   const fallback = retired ? recallOfRetiredChoice(s, original, inputs) : original;
   const served = p.cards.slice(0, p.index).map(c => c.prompt);
-  const { kind, prompt, answer, choices, explanation, accepted } = lapse ? rotatingExercise(lapse, fallback, served) : fallback;
-  const shown: QueuedCard = { ...card, kind, prompt, answer, choices, explanation, accepted,
+  const { kind, prompt, hint, translation, answer, choices, explanation, accepted } = lapse ? rotatingExercise(lapse, fallback, served) : fallback;
+  const shown: QueuedCard = { ...card, kind, prompt, hint, translation, answer, choices, explanation, accepted,
     wordVariant: prompt !== fallback.prompt ? true : undefined,
     retryOf: original.retryOf ?? original.id, reinforcedForms: workForms(work) };
   p.cards[p.index] = shown;
@@ -3101,6 +3115,8 @@ async function mutate(
       // A missed word callback has its own graded attempt. Its variants cite that
       // miss, while the shared reservation keeps the callback's original Skip link.
       const lapse = lapseFor(p, previous);
+      const evidence = c.kind === 'recall' && c.hint && a.translationOpened !== undefined
+        ? { translationOpened: a.translationOpened } : {};
       const attemptedCard = previous ? { ...c, sourceAnswerId: lapse?.firstMissId ?? previous.attemptId,
         ...(lapse && c.retryOf && { targets: [lapse.form] }) } : c;
       if (a.type === 'reveal') {
@@ -3111,7 +3127,7 @@ async function mutate(
           const prior = s.attempts.findLast(attempt => attempt.card.prompt === c.prompt && attempt.result.hook?.status === 'ready');
           hook = prior?.result.hook ?? { status: 'ready', text: c.explanation };
         }
-        const attempt: Attempt = { id: a.id, card: attemptedCard, answer: '', result: { outcome: 'revealed', correct: false, feedback: c.answer, hook } };
+        const attempt: Attempt = { id: a.id, card: attemptedCard, ...evidence, answer: '', result: { outcome: 'revealed', correct: false, feedback: c.answer, hook } };
         recordAttempt(s, attempt, now, outbox, previous);
         return;
       }
@@ -3120,7 +3136,7 @@ async function mutate(
       const gradedText = c.kind === 'recall' || c.kind === 'revision';
       const match = gradedText ? matchedAnswerForm(c, a.answer) : undefined;
       if (gradedText && match === undefined) {
-        p.pendingRecall = { id: a.id, card: attemptedCard, answer: a.answer, at: now };
+        p.pendingRecall = { id: a.id, card: attemptedCard, ...evidence, answer: a.answer, at: now };
         return;
       }
       const correct = c.kind === 'choice' ? a.answer === c.answer : gradedText ? true : null;
@@ -3132,7 +3148,7 @@ async function mutate(
             reason: 'Matched a listed alternative.' },
         });
       }
-      const attempt: Attempt = { id: a.id, card: attemptedCard, answer: a.answer, result, ...(gradedText && { gradeSource: 'rule' }) };
+      const attempt: Attempt = { id: a.id, card: attemptedCard, ...evidence, answer: a.answer, result, ...(gradedText && { gradeSource: 'rule' }) };
       let callback: CorrectionCallback | null = null;
       let practiceOutbox: PracticeOutbox = outbox;
       if (correct !== true && !previous) {
@@ -4207,7 +4223,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         const saved = original.savedWordId ? s.saved.find(item => item.id === original.savedWordId)?.word : undefined;
         const ctx: TurnContext = {
           trigger: 'wordVariant', surface: 'practice', source: '', message: '', tutorHistory: [], chatHistory: [], saved: [],
-          wordVariant: { form: lapse.form, original: { prompt: original.prompt, explanation: original.explanation },
+          wordVariant: { form: lapse.form, original: { ...cueContext(original), explanation: original.explanation },
             gloss: original.readingSense?.gloss ?? original.refreshSource?.gloss ?? saved?.meaning ?? target?.gloss,
             pinyin: original.refreshPinyin ?? original.readingSense?.pinyin ?? saved?.pinyin ?? target?.pinyin,
             previousPrompts: recentPracticePrompts(s) },
@@ -4231,7 +4247,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           const p = s.practice;
           const lapse = p.wordLapses?.find(l => l.firstMissId === job.firstMissId);
           if (p.session?.id !== job.sessionId || !lapse || !stillOwed(p, lapse) || s.attempts.find(a => a.id === job.miss)?.flagged ||
-              variantCount(p, lapse.form) >= VARIANTS_PER_WORD || repeatsRecall(lapse.form, recall.prompt, recentPracticePrompts(s))) {
+              variantCount(p, lapse.form) >= VARIANTS_PER_WORD || repeatsRecall(lapse.form, recall, recentPracticePrompts(s))) {
             activityOutcome('Discarded');
             return;
           }
@@ -4298,13 +4314,13 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           await delay(100);
           continue;
         }
-        const ctx = feedbackContext(s, pending.card, pending.answer);
+        const ctx = feedbackContext(s, pending.card, pending.answer, pending.translationOpened);
         if (pending.card.kind === 'recall') ctx.retryTarget = pending.card.answer;
         return ctx;
       }
       const legacy = s.attempts.find(a => a.id === id && a.pendingFeedback);
       if (!legacy?.pendingFeedback) return;
-      const ctx = feedbackContext(s, legacy.card, legacy.answer);
+      const ctx = feedbackContext(s, legacy.card, legacy.answer, legacy.translationOpened);
       ctx.retryTarget = legacy.card.answer;
       ctx.callbackAvailable = !!legacy.pendingFeedback.sessionId && s.practice.session?.id === legacy.pendingFeedback.sessionId;
       return ctx;
@@ -4348,12 +4364,12 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         throw error;
       }
       if (shadowClaimed && recallShadow && current) {
-        const { card, answer } = current;
+        const { card, answer, translationOpened } = current;
         shadowJobs++;
         setImmediate(async () => {
           try {
             await background(recallShadowJob, id, () =>
-              runPracticeRecallShadow(db, recallShadow, id, card.prompt, recallForms(card), answer));
+              runPracticeRecallShadow(db, recallShadow, id, gradingCue(card, translationOpened), recallForms(card), answer));
           } catch {
             if (db.isOpen) observeActivityWrite(() => interruptRecallShadow(db, id, recallShadowPolicy.version));
             console.warn('Could not record a typed recall shadow result.');
@@ -4379,7 +4395,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         const saved = s.saved.find(item => item.kind === 'Word' && (targets.includes(item.title) || item.title === card.answer));
         const ctx = context(s, 'reveal', '', 'practice', card.source);
         ctx.reveal = {
-          prompt: card.prompt, expected: card.answer, explanation: card.explanation,
+          ...cueContext(card), expected: card.answer, explanation: card.explanation,
           targets, encounter: card.followUpTo ? card.source : encounterOf(s, saved) ?? card.source,
         };
         let hook: RevealHook;

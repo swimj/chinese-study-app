@@ -1,7 +1,20 @@
+import { pinyin } from 'pinyin-pro';
 import { z } from 'zod';
 
-/** A prepared cue for recalling one known expression later in the session. */
-export const recallCue = z.object({ prompt: z.string(), accepted: z.array(z.string()), explanation: z.string() });
+// Only new clozes have the English fields. Saved single strings stay opaque.
+export type Cue = { prompt: string; hint?: string; translation?: string };
+export const clozeFields = { hint: z.string(), translation: z.string() };
+const plainCue = z.strictObject({ prompt: z.string(), accepted: z.array(z.string()), explanation: z.string() });
+export const clozeCue = z.strictObject({ ...clozeFields, ...plainCue.shape });
+export const recallCue = z.union([clozeCue, plainCue]);
+
+export function cueParts({ prompt, hint, translation }: Cue) {
+  return hint && translation ? [hint, prompt, translation] : [prompt];
+}
+
+export function cueContext({ prompt, hint, translation }: Cue): Cue {
+  return hint && translation ? { prompt, hint, translation } : { prompt };
+}
 
 export const normalizedCue = (text: string) => text.normalize('NFKC').toLowerCase().replace(/[\p{P}\p{Z}\s]/gu, '');
 
@@ -26,7 +39,11 @@ export function givesReading(prompt: string, reading: string, form: string) {
 }
 
 /** Catch both a verbatim cue and a cloze made by blanking a sentence the learner just saw. */
-export function repeatsRecall(form: string, prompt: string, material: string[]): boolean {
+export function repeatsRecall(form: string, candidate: Cue | string, material: string[]): boolean {
+  const { prompt, hint, translation } = typeof candidate === 'string' ? { prompt: candidate } : candidate;
+  // Short hints can occur incidentally in prose. Match those as whole cues.
+  if (hint && material.some(text => normalizedCue(text) === normalizedCue(hint))) return true;
+  if (translation && material.some(text => normalizedCue(text).includes(normalizedCue(translation)))) return true;
   const completed = (text: string) => normalizedCue(text.normalize('NFKC').replace(/_+/gu, form));
   const cue = completed(prompt);
   const cloze = prompt.match(/[\p{Script=Han}，、：“”「」\s]*____[\p{Script=Han}，、：“”「」\s]*/u)?.[0];
@@ -48,16 +65,34 @@ export function splitsRecallTarget(target: string, prompt: string, answers: stri
   });
 }
 
-export function recallCueError(form: string, recall: z.infer<typeof recallCue>, target = form): string | undefined {
+export function recallCueError(form: string, recall: Cue & { accepted: string[]; explanation: string },
+  target = form, reading?: string | null): string | undefined {
+  const { hint, translation } = recall;
   const prompt = recall.prompt.trim();
-  if (!prompt || !recall.explanation.trim() || !/\p{Script=Latin}/u.test(prompt)
-      || recall.accepted.some(answer => !/\p{Script=Han}/u.test(answer)))
+  const answers = [form, ...recall.accepted];
+  if (!prompt || !recall.explanation.trim() || answers.some(answer => !/\p{Script=Han}/u.test(answer)))
     return 'A follow-up needs a complete typed recall cue and explanation';
-  const blanks = prompt.match(/_+/g) ?? [];
-  if (blanks.length > 1 || (blanks.length && blanks[0] !== '____') || (/\p{Script=Han}/u.test(prompt) && !blanks.length))
-    return 'A Mandarin recall cue needs one blank for the whole expression';
-  if (splitsRecallTarget(target, prompt, [form, ...recall.accepted]))
+  const blanks = prompt.match(/[_＿]+/g) ?? [];
+  if (splitsRecallTarget(target, prompt, answers))
     return 'A recall cloze leaves part of the target outside the blank';
-  if ([form, ...recall.accepted].some(answer => normalizedCue(prompt).includes(normalizedCue(answer))))
+  const parts = [prompt, hint ?? '', translation ?? ''];
+  if (answers.some(answer => parts.some(part => normalizedCue(part).includes(normalizedCue(answer)))))
     return 'A recall cue gives away its answer';
+  if (blanks.length || hint !== undefined || translation !== undefined) {
+    if (blanks.length !== 1 || blanks[0] !== '____' || !/\p{Script=Han}/u.test(prompt))
+      return 'A Mandarin recall cue needs one blank for the whole expression';
+    if (/\p{Script=Latin}/u.test(prompt) || [hint, translation].some(text =>
+      !text || !/\p{Script=Latin}/u.test(text) || /[\p{Script=Han}_＿]/u.test(text)))
+      return 'A cloze needs separate Mandarin, English hint and full translation';
+    // Direct requests, filled constructions and accepted spellings may have no saved reading.
+    for (const answer of answers) {
+      const inferred = pinyin(answer, { toneSandhi: false });
+      if (parts.some(part => givesReading(part.replace(/[0-5]/gu, ''), inferred, answer)))
+        return 'A recall cue gives away its answer’s reading';
+    }
+  } else if (/\p{Script=Han}/u.test(prompt) || !/\p{Script=Latin}/u.test(prompt)) {
+    return 'A Mandarin recall cue needs one blank for the whole expression';
+  }
+  if (reading && parts.some(part => givesReading(part, reading, form)))
+    return 'A recall cue gives away its answer’s reading';
 }

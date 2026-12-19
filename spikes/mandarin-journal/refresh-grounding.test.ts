@@ -27,7 +27,7 @@ const pair = {
   sentence: '今天排队的人太多了，明天再来行吗？',
   note: '行 (xíng) means to work or be acceptable.',
   recall: {
-    prompt: '我们改坐地铁，____吗？ “Would taking the subway instead work?”',
+    prompt: '我们改坐地铁，____吗？', hint: 'work', translation: 'Would taking the subway instead work?',
     accepted: [],
     explanation: '改坐地铁行吗？ asks whether the other plan works.',
   },

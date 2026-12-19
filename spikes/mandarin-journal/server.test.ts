@@ -877,12 +877,11 @@ test('a correct choice gives the expected form immediately and keeps the explana
 
 test('a generated exercise matching a card from the replaced session is served, not reported as a failure', async () => {
   using db = new DatabaseSync(':memory:');
-  const catalogueCard = catalogue[0]!;
+  const catalogueCard = { ...catalogue[0]!, prompt: catalogue[0]!.prompt.replace('＿＿', '____') };
   const j = openJournal(':memory:', {
     ...demo,
     tutor: async (ctx) => {
       if (ctx.trigger !== 'practice') return demoTutor(ctx);
-      // The same prompt as a typed recall: its full-width blank is not a cloze slot.
       const { prompt, answer, explanation } = catalogueCard;
       return {
         reply: '修复 restores what was damaged.',
@@ -890,13 +889,14 @@ test('a generated exercise matching a card from the replaced session is served, 
           kind: 'practice',
           title: 'Restoring data',
           detail: 'Collocation.',
-          exercise: { kind: 'recall', prompt, choices: [], answer, explanation, accepted: [] },
+          exercise: { kind: 'recall', prompt, hint: 'restore', translation: 'Some data was damaged after the outage. The technicians are trying to restore it.', choices: [], answer, explanation, accepted: [] },
         },
       };
     },
   }, createActivity(db));
   try {
     seedCatalogue(db);
+    db.prepare("UPDATE practice_state SET pending = json_set(pending, '$[0].prompt', ?)").run(catalogueCard.prompt);
     const starter = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(starter.practice.card?.id, catalogueCard.id);
     upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });

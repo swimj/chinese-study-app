@@ -15,12 +15,13 @@ import type { RevealCard } from './situations/reveal.ts';
 import type { Beat, BeatPart, TeachTarget } from './teaching.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
-export type Card = {
+import type { Cue } from './situations/recall.ts';
+
+export type Card = Cue & {
   id: string;
   kind: 'choice' | 'open' | 'recall';
   /** Present on newly issued open cards. Older journal cards may have no recorded format. */
   format?: OpenFormat;
-  prompt: string;
   choices: string[];
   answer: string;
   /** Expression illustrated by a catalogue choice whose answer is a gloss or caption. */
@@ -154,21 +155,25 @@ function recall(prompt: string, answer: string, explanation: string, accepted: s
   return { kind: 'recall', prompt, choices: [], answer, explanation, accepted };
 }
 
+function cloze(prompt: string, hint: string, translation: string, answer: string, explanation: string, accepted: string[] = []): Exercise {
+  return { kind: 'recall', prompt, hint, translation, choices: [], answer, explanation, accepted };
+}
+
 type Series = { target?: string; match: RegExp; title: string; introduction: string; exercises: Exercise[] };
-const unrelatedReports = recall(
-  '两份报告____。 The two reports have nothing to do with each other.',
+const unrelatedReports = cloze(
+  '两份报告____。', 'completely unrelated', 'The two reports have nothing to do with each other.',
   '毫不相关', '毫不相关 describes two things with no connection at all.',
 );
-const unrelatedPowerCut = recall(
-  'The kettle broke, but that has nothing to do with the power cut. 水壶坏了，跟停电____。',
+const unrelatedPowerCut = cloze(
+  '水壶坏了，跟停电____。', 'has nothing to do with', 'The kettle broke, but that has nothing to do with the power cut.',
   '毫无关系', '跟停电毫无关系 says the breakdown and the power cut have no connection.',
 );
-const emptyStation = recall(
-  'You step inside an empty station after dark. “The empty station makes you feel a little uneasy.” 这座空荡荡的车站____有点不安。',
+const emptyStation = cloze(
+  '这座空荡荡的车站____有点不安。', 'makes you feel', 'The empty station makes you feel a little uneasy.',
   '让人觉得', '让人觉得 describes the feeling the station gives people in general.',
 );
-const phoneUse = recall(
-  '孩子该不该用手机？我觉得不能____，还得看孩子多大。',
+const phoneUse = cloze(
+  '孩子该不该用手机？我觉得不能____，还得看孩子多大。', 'take too absolute a view of this issue', 'Should children use phones? I don’t think we can take such an absolute view of this issue. It depends on the child’s age.',
   '把这个问题看得太绝对',
   'In 把…看得太绝对, 把 introduces the issue and 看得太绝对 says you take too rigid a view of it.',
   ['把这事看得太绝对'],
@@ -262,13 +267,13 @@ const series: Series[] = [
   {
     target: '被认为是', match: /被认为是|会被认为荣誉/, title: 'A film classic',
     introduction: 'Try describing a film’s reputation.',
-    exercises: [recall('这部电影____中国电影史上的一部经典之作。 This film is considered a classic of Chinese cinema.',
+    exercises: [cloze('这部电影____中国电影史上的一部经典之作。', 'is considered', 'This film is considered a classic of Chinese cinema.',
       '被认为是', '是 links 被认为 to the noun phrase that tells us what the film is considered to be.', ['被認為是'])],
   },
   {
     target: '有所', match: /有所/, title: 'A change in prices',
     introduction: 'Try describing the extent of a change.',
-    exercises: [recall('这个月的菜价____下降。 Vegetable prices have fallen somewhat this month.',
+    exercises: [cloze('这个月的菜价____下降。', 'somewhat', 'Vegetable prices have fallen somewhat this month.',
       '有所', '有所 qualifies 下降 without saying exactly how much prices fell.')],
   },
   {
@@ -317,7 +322,7 @@ const series: Series[] = [
         '我只认得麻雀，别的都叫不出名字。',
         'Be honest about how much you know. 只认得麻雀 is one way to put the limit.',
       ),
-      recall('我____在等人，没在喂鸟。 “I’m just waiting for someone.”', '只是', '只是 presents waiting as the whole of what you are doing.'),
+      cloze('我____在等人，没在喂鸟。', 'just', 'I’m just waiting for someone. I’m not feeding the birds.', '只是', '只是 presents waiting as the whole of what you are doing.'),
     ],
   },
   {
@@ -870,7 +875,7 @@ function demoTurn(input: TurnContext): TutorResult {
           callback: input.callbackAvailable ? {
             form: '过来吃', reason: 'The learner wanted the birds to come and eat. The same invitation works at the dinner table.',
             recall: {
-              prompt: 'Dinner is ready. Call the kids in from the yard: 饭好了，快____吧！ (“come over and eat”)',
+              prompt: '饭好了，快____吧！', hint: 'come over and eat', translation: 'Dinner’s ready. Come over and eat!',
               accepted: ['過來吃'], explanation: '过来吃 brings the person doing the eating over to where the food is.',
             },
           } : null,
@@ -929,14 +934,14 @@ function demoTurn(input: TurnContext): TutorResult {
             answer: input.message,
             learnerReading: 'The learner steps into the scene and describes how the station makes them feel.',
             intendedReading: 'The card describes the effect of the empty station on anyone who enters.',
-            reason: '“You step inside” puts the reader in the scene, while “makes you feel” also allows a general reading of “you”.',
+            reason: '“Makes you feel” can invite a personal reaction or describe a general impression.',
           },
           ...(input.retryTarget === expected && input.callbackAvailable && {
             retry: { choice: 'contrast', reason: 'The station cue allows a personal reaction. Practise reporting a general impression someone else had.' },
             callback: {
               form: expected, reason: 'Give the impression visitors describe without making the speaker one of those visitors.',
               recall: {
-                prompt: 'You’ve never visited the courtyard. Report the impression visitors get: 听去过的人说，那个小院____很亲切。',
+                prompt: '听去过的人说，那个小院____很亲切。', hint: 'makes visitors feel', translation: 'People who’ve been there say the little courtyard makes you feel right at home.',
                 accepted: ['讓人覺得'], explanation: '让人觉得 gives the impression the courtyard makes on visitors in general.',
               },
             },

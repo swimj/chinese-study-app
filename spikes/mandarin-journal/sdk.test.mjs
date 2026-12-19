@@ -118,7 +118,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   await tutorTurn(input);
   assert.match(JSON.stringify(requests.at(-1).input), /my margin question/);
   const callback = { form: '赶不上', reason: 'They needed to say they would be too late.',
-    recall: { prompt: 'The last tour starts in a minute. 我们恐怕____了。 (“won’t make it in time”)', accepted: ['趕不上'], explanation: '赶不上 means we cannot get there in time.' } };
+    recall: { prompt: '我们恐怕____了。', hint: 'won’t make it in time', translation: 'I’m afraid we won’t make it in time.', accepted: ['趕不上'], explanation: '赶不上 means we cannot get there in time.' } };
   replies = [structured({ reply: 'You could say 赶不上末班车.', observation: 'Specific insight.', landed: true, callback,
     valid_alternative: { answer: 'An irrelevant label.', reason: 5 } })];
   const answer = { ...input, trigger: 'answer', callbackAvailable: true };
