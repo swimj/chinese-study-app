@@ -424,7 +424,10 @@ ready and replenishes in the background when fewer than three are available.
 
 In [Model activity](#inspect-model-activity), open a **Curate practice**
 action. Its label says what started the pass, such as **after a session**
-or **quiet after changes**. The trace shows any **Reading admission**
+or **quiet after changes**. When the live tutor compares the pool, look
+under the **Curate practice** job for **Compare practice**. This call
+counts once toward the action and page totals, including any usage reported
+for a failed or incomplete comparison. The trace also shows **Reading admission**
 reviews and names each card by its introduction and expression or focus,
 for example **Prepare curated practice · reminder 从外看**. Retries and
 later top-ups count toward the pass that selected the plan, even across

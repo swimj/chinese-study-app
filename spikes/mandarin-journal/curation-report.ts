@@ -3,6 +3,7 @@ import { existsSync, readFileSync } from 'node:fs';
 import { parseArgs } from 'node:util';
 import OpenAI from 'openai';
 import { z } from 'zod';
+import { activityStep, recordProviderUsage } from './activity.ts';
 import { meterUsage } from './activity-pricing.ts';
 import { isPreviewFormat, previewFormat } from './curation-history.ts';
 import { curationPool } from './curation-pool.ts';
@@ -162,10 +163,11 @@ function demo(input: CurationView) {
       rationale: 'Outside the scripted fixture examples.',
     };
   }
-  return { assessments: rows, order };
+  const raw = { assessments: rows, order };
+  return { model: input.candidates.length ? 'offline stub' : 'empty pool', raw, usage: null, groups: decisions(input, raw) };
 }
 
-export async function curate(input: CurationView) {
+export async function curate(input: CurationView, onParsed?: (raw: unknown, usage: ReturnType<typeof meterUsage>) => void) {
   if (!process.env.OPENAI_API_KEY) throw new Error('--api requires OPENAI_API_KEY.');
   const { $schema, ...schema } = z.toJSONSchema(responseFor(input), { reused: 'ref', target: 'draft-7' });
   const request = {
@@ -173,19 +175,45 @@ export async function curate(input: CurationView) {
     instructions, input: JSON.stringify(input), max_output_tokens: 64000,
     text: { format: { type: 'json_schema' as const, name: 'practice_curation', strict: true, schema } },
   };
-  const client = new OpenAI({ maxRetries: 0, logLevel: 'off', timeout: 20 * 60_000 });
-  // A whole-journal response can outlast the HTTP client's header timeout.
-  // Streaming keeps the request alive. Only a complete result may be committed.
-  const response = await client.responses.stream(request).finalResponse().catch((error: unknown) => {
-    // SDK errors may include private request or response content.
-    const status = error instanceof OpenAI.APIError ? error.status : undefined;
-    throw new Error('Tutor curation request failed' + (status ? ' (HTTP ' + status + ')' : error instanceof Error ? ' (' + error.name + ')' : '') + '.');
-  });
-  if (response.status !== 'completed' || !response.output_text) throw new Error('Incomplete curation response.');
-  let raw: unknown;
-  try { raw = JSON.parse(response.output_text); } catch { throw new Error('Invalid curation JSON.'); }
-  return { model: TUTOR_MODEL, effort: request.reasoning.effort, raw,
-    usage: meterUsage('openai', TUTOR_MODEL, response.usage, response.service_tier ?? undefined) };
+  return activityStep('model', 'Compare practice', async span => {
+    // The SDK unwraps HTTP errors, dropping usage alongside the error object.
+    let reported: unknown;
+    const client = new OpenAI({ maxRetries: 0, logLevel: 'off', timeout: 20 * 60_000,
+      async fetch(url, init) {
+        const response = await globalThis.fetch(url, init);
+        if (!response.ok && span.id) {
+          const body: unknown = await response.clone().json().catch(() => null);
+          if (body && typeof body === 'object' && 'usage' in body) reported = body;
+        }
+        return response;
+      },
+    });
+    // A whole-journal response can outlast the HTTP client's header timeout.
+    // Streaming keeps the request alive. Only a complete result may be committed.
+    const stream = client.responses.stream(request);
+    // The SDK parses structured output before finalResponse resolves. Even a
+    // response it rejects as malformed can have a billable terminal event.
+    stream.on('event', event => {
+      if ('response' in event && event.response.usage) {
+        const { model, service_tier, usage } = event.response;
+        reported = { model, service_tier, usage };
+      }
+    });
+    const response = await stream.finalResponse().catch((error: unknown) => {
+      // SDK errors may include private request or response content.
+      const apiError = error instanceof OpenAI.APIError ? error : undefined;
+      recordProviderUsage(span, reported ?? apiError?.error);
+      throw new Error('Tutor curation request failed' + (apiError?.status ? ' (HTTP ' + apiError.status + ')' : '') + '.');
+    });
+    recordProviderUsage(span, response.usage ? response : reported);
+    if (response.status !== 'completed' || !response.output_text) throw new Error('Incomplete curation response.');
+    let raw: unknown;
+    try { raw = JSON.parse(response.output_text); } catch { throw new Error('Invalid curation JSON.'); }
+    const usage = meterUsage('openai', TUTOR_MODEL, response.usage, response.service_tier ?? undefined);
+    // Preserve the private pass evidence even if the assessments fail validation.
+    onParsed?.(raw, usage);
+    return { model: TUTOR_MODEL, effort: request.reasoning.effort, raw, usage, groups: decisions(input, raw) };
+  }, { provider: 'openai', model: TUTOR_MODEL });
 }
 
 function destination(db: string, out?: string) {
@@ -206,9 +234,7 @@ export async function curationReport(db: string, args: string[]) {
   const path = destination(db, values.out);
   const snapshot = curationPool(db, new Date());
   const input = curationView(snapshot.input);
-  const run = values.api && input.candidates.length ? await curate(input)
-    : { model: input.candidates.length ? 'offline stub' : 'empty pool', raw: demo(input), usage: null };
-  const groups = decisions(input, run.raw);
+  const { groups, ...run } = values.api && input.candidates.length ? await curate(input) : demo(input);
   const counts = {
     candidates: input.candidates.length, groups: groups.length,
     selected: groups.filter(g => g.decision === 'selected').length,
