@@ -43,7 +43,10 @@ A lookup from feedback on a card can cite that card for context without
 inheriting its grade. Flagged attempts lose their weight. The tutor sees
 excluded spellings. The snapshot retains the reason for each exclusion.
 The previous decision, intention, date and rationale travel with a returning
-candidate. The everyday conversation candidate identifies topics the learner
+candidate. When the journal deferred an unsupported selection, each returning
+member also carries `prior.infeasibilityReason`. The tutor can reconsider the
+grouping or introduction with that constraint in view.
+The everyday conversation candidate identifies topics the learner
 asked to see less often.
 
 In `curate-v8`, a `learnerRequest` requires an attempt. The tutor chooses
@@ -79,10 +82,8 @@ explains why the field stayed.
   introduction and a rank. The tutor aims for 30–36 useful openings in a
   large pool and can select fewer. At most 36 discretionary selections can accompany requested work.
 - **Deferred** groups keep their objective and proposed introduction outside
-  the order. If the journal cannot prepare the next step, the tutor explains
-  what is missing. For example, two new words may need a joint lesson before
-  the learner can practise the contrast. Every full comparison considers
-  deferred work again.
+  the order. The tutor can defer an opportunity or the journal can defer
+  an unsupported selection. Every full comparison considers deferred work again.
 - **Declined** groups warrant no further work on this evidence. They have no
   current objective or introduction. The record stays available for later
   judgment.
@@ -117,13 +118,26 @@ that the selected form can teach or test that particular point.
 | Vocabulary refresh | When the expression itself is unfamiliar, show a sentence in the encountered sense and offer help before a fresh recall. A distinction or a problem combining familiar words needs its own treatment. |
 
 A reminder without a citation, or citing only an expected answer, becomes
-a request for a lesson. The decision records the adjustment. If the generator
-or grader cannot support a discretionary introduction, preparation records a deferral
-and its reason. From `curate-v7` the tutor can choose only the four
-introductions above or decline with `none`. A saved plan for standalone
+a request for a lesson. The decision records the adjustment.
+From `curate-v7` the tutor can choose only the four introductions above
+or decline with `none`. A saved plan for standalone
 sentence revision still defers at preparation. Revisions reserved by open
 writing feedback follow their own session rules.
 There is no generic refresh fallback.
+
+Before recording each pass the worker checks discretionary selections whose
+evidence still matches. It uses the same introduction rules as preparation.
+For example, a lookup and a learner’s line alone cannot support a direct
+contrast. The group keeps its focus, objectives, introduction and tutor
+rationales. The journal records a separate reason, defers the group without
+a rank and closes the gap in the order. It creates no target or preparation
+and calls no writer. A request anywhere in the group bypasses this check.
+
+Preparation checks the introduction again against current evidence.
+A recall or refresh outside its due window and a recognition check on
+cooldown keep their ranks. Preparation and serving enforce those limits.
+A selection can therefore have a deferred preparation while the decision
+itself remains selected.
 
 For a reminder, the comparison selects the focus and cites the teaching.
 The [reminder writer](../situations/reminder.ts) receives the cited excerpt,
@@ -226,7 +240,7 @@ Each comparison adds decisions without rewriting any previous ones.
 | `curation_passes` | Trigger, UTC time, waking day, previous pass, comparison input (`input_json`), full snapshot including cutoff and exclusion reasons (`snapshot_json` since `curate-v6`), event IDs, lookup fingerprint, model, prompt and hash, settings, usage, raw model result or failure. |
 | `curation_members` | Each pass-local ID, stable key, forms, assessment or grouping reason and linked decision. Failed comparisons retain members without decisions. |
 | `curation_opportunities` and `curation_revisions` | Stable group ID, predecessors, reason, forms, evidence references including sense or construction where known, teaching intention, objectives and introduction. |
-| `curation_decisions` | Pass and revision, value, rationale, chosen introduction, teaching citation, disposition and rank. |
+| `curation_decisions` | Pass and revision, value, rationale, chosen introduction, teaching citation, disposition, rank and optional `infeasibilityReason` in `body_json`. |
 | `curation_preparations` | Current status, detail and prepared card for each selected plan. Attempts retain their times, outcomes, reasons and any failed step, rejected draft and accepted lesson through later status changes. |
 | `curation_servings` | Session, position, card, reason, assignment time, open claims, applicable limits, higher selections bypassed and the decision when one applies. Follow-ups can inherit the opener's decision. |
 | `practice_presentations`, `teaching_events` and `opportunity_teaching` | Confirmed card display, delivered teaching and links to revisions and objectives. A crash after assignment can leave display unconfirmed. |
@@ -237,5 +251,5 @@ deferral, an unrenderable introduction and a ready card passed over for
 spacing call for different investigations. A poor selection is evidence
 about the tutor's input or judgment. Check the encounter, citation and
 generated card before changing a rule. The [private preview](../RUNBOOK.md#preview-tutor-led-practice-curation)
-can run a separate comparison on a snapshot. Only the journal's history
+reports the proposed order without checking feasibility. Only the journal's history
 establishes what produced a real session.

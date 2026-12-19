@@ -49,7 +49,8 @@ export function curationView({ asOf, today, excluded, candidates, evidence }: Cu
           ...('source' in l ? { source: sourceOf(l.source) } : { documentId: l.documentId }),
         })),
         lookupCardEvents: c.lookupCardEvents, teaching: c.teaching,
-        prior: prior && { at: prior.at, decision: prior.decision, focus: prior.focus, rationale: prior.rationale },
+        prior: prior && { at: prior.at, decision: prior.decision, focus: prior.focus, rationale: prior.rationale,
+          infeasibilityReason: prior.infeasibilityReason },
       };
     }),
     evidence: evidence.map(e => ({

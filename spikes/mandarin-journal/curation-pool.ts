@@ -31,7 +31,7 @@ export type Candidate = {
   label: string;
   forms: string[];
   request?: PracticeRequest & { message: string };
-  prior?: { focus: string; rationale: string; decision: string; at: string; revision: string };
+  prior?: { focus: string; rationale: string; infeasibilityReason?: string; decision: string; at: string; revision: string };
   teaching?: { id: number; objective: string; excerpt: string }[];
   material?: { source: string; reading?: boolean; externalNoteId?: string };
   topicPreferences?: { description: string; at: string }[];
@@ -47,6 +47,7 @@ export type Candidate = {
   lookups?: LookupEncounter[];
   lookupCardEvents?: number[];
   readCheck?: ReadCheck;
+  readCheckCooling?: boolean;
   readingSaves?: {
     threadId: string; at: string;
     source?: { documentId: string; title: string; sentence: string };
@@ -219,9 +220,10 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
   const context = practiceContext(db);
   const threads = new Map((context.annotationThreads ?? []).map(thread => [thread.id, thread]));
   const documents = new Map(context.reading ? documentsFor(context.reading).map(doc => [doc.id, doc]) : []);
+  const cooling = coolingReadForms(db, now, zone);
   const checks = readCheckCandidates(db, encounters, now, zone, (form, id) =>
     context.saved?.find(piece => piece.id === id && piece.title === form)?.word,
-    coolingReadForms(db, now, zone), retired);
+    new Set(), retired);
   // A selection can be the only record of interest. It need not have a target.
   for (const e of ledger) {
     if (e.kind === 'addWord' && e.context.intent === 'save' && !admissions.has(e.id)) {
@@ -285,8 +287,15 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     }
   }
   for (const check of checks) {
-    const item = senses.get(check.form)?.find(c => c.lookups?.some(sameGloss(check.meaning, check.pinyin))) ??
-      formItem(check.form, 'check:' + JSON.stringify([check.form, check.pinyin, check.meaning]));
+    const sense = senses.get(check.form)?.find(c => c.lookups?.some(sameGloss(check.meaning, check.pinyin)));
+    if (cooling.has(check.form)) {
+      // Keep the timing distinction private. A cooling check must neither
+      // introduce a candidate nor offer the tutor a recognition exercise.
+      const existing = sense ?? byForm.get(check.form);
+      if (existing) existing.readCheckCooling = true;
+      continue;
+    }
+    const item = sense ?? formItem(check.form, 'check:' + JSON.stringify([check.form, check.pinyin, check.meaning]));
     if (!item) continue;
     item.readCheck = check;
     link(item, 'read-check');

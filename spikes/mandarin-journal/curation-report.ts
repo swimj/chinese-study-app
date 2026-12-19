@@ -53,6 +53,7 @@ export type Group = z.infer<typeof opportunity> & {
   decision: 'selected' | 'deferred' | 'declined';
   rank: number | null;
   adjustment?: string;
+  infeasibilityReason?: string;
   exerciseIds: string[];
 };
 
@@ -207,9 +208,10 @@ export async function curationReport(db: string, args: string[]) {
   };
   // The provider can take several minutes. Recheck aliases before publication.
   saveReport(destination(db, path), { format: previewFormat, id: randomUUID(), version, instructions, input, snapshot: snapshot.input,
-    eventIds: snapshot.eventIds, ...run, counts, groups });
+    eventIds: snapshot.eventIds, ...run, counts, groups, feasibilityChecked: false });
   const lines = [
     'Dry run · ' + run.model + ' · ' + counts.candidates + ' candidates in ' + counts.groups + ' groups',
+    'Card feasibility was not checked.',
     counts.selected + ' selected · ' + counts.deferred + ' deferred · ' + counts.declined + ' declined',
   ];
   if (!snapshot.input.lookupLedger) lines.push('No lookup ledger beside this snapshot.');

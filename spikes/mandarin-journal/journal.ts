@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
 import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, requested, takeReady, waitingExercises,
-  type Compare, type Gap, type Plan, type Preparation, type WriterAttempt } from './curation-worker.ts';
+  type Compare, type Gap, type Plan, type Preparation, type Selection, type WriterAttempt } from './curation-worker.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
 import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
@@ -854,7 +854,8 @@ type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 type PracticeSource = {
   reading?: boolean; writingForm?: string;
   key: string; encounter?: string; externalNoteId?: string; difficulty?: string; purpose: TutorPurpose;
-  target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
+  target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[];
+  stage?: Stage; taughtWith?: string[]; refresh?: ReturnType<typeof refreshMaterial>;
 } | { key: string; purpose: 'remind'; form: string; request: NonNullable<TurnContext['reminder']>; stage?: never }
   | { key: string; purpose: 'read'; readCheck: ReadCheck; stage?: never };
 /** A review can commit while a lesson or follow-up is being generated. */
@@ -1091,6 +1092,17 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, lookup: 
   return { callback, encounter, saved: source.saved };
 }
 
+function refreshMaterial(s: State, inputs: PracticeInputs, form: string, refresh: NonNullable<Ranked['refresh']>) {
+  const event = inputs.event(refresh.eventId);
+  if (!event) throw new Error('Missing source event for a refresh candidate');
+  const prior = event.kind === 'answer' ? event.context.refreshSource as Ranked['refresh'] : undefined;
+  const previousEvent = prior && inputs.event(prior.eventId);
+  const basis = previousEvent && prior ? prior : refresh;
+  const encounterEvent = previousEvent ?? event;
+  const origin = refreshEncounter(s, form, encounterEvent, inputs.event, basis.evidence);
+  return { basis, encounterEvent, origin };
+}
+
 /** Generate first recalls after their gap, or immediately for completed lessons during wrap-up. */
 function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
   const wrapping = wrappingUp(p);
@@ -1256,13 +1268,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   }
   const previousPrompts = recentPracticePrompts(s);
   if (pick.refresh && target) {
-    const event = inputs.event(pick.refresh.eventId);
-    if (!event) throw new Error('Missing source event for a refresh candidate');
-    const prior = event.kind === 'answer' ? event.context.refreshSource as Ranked['refresh'] : undefined;
-    const previousEvent = prior && inputs.event(prior.eventId);
-    const basis = previousEvent && prior ? prior : pick.refresh;
-    const encounterEvent = previousEvent ?? event;
-    const origin = refreshEncounter(s, target.form, encounterEvent, inputs.event, basis.evidence);
+    const { basis, encounterEvent, origin } = pick.refresh;
     if (origin) {
       const ctx = taskContext('refresh', mode);
       ctx.writer = writer;
@@ -1347,14 +1353,14 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   return card;
 }
 
-function writingMaterial(plan: Plan) {
+function writingMaterial(plan: Selection) {
   const selection = plan.members.flatMap(c => c.readingSaves ?? []).find(save => save.source);
   if (selection?.source && plan.forms.length <= 1 && plan.group.objectives.includes('production'))
     return { source: selection.source.sentence, reading: true, writingForm: plan.forms[0] };
   return plan.members.find(c => c.material)?.material;
 }
 
-function selectedTeaching(plan: Plan) {
+function selectedTeaching(plan: Selection) {
   return plan.members.flatMap(c => c.teaching ?? []).find(t => t.id === plan.group.taughtAt);
 }
 
@@ -1365,7 +1371,8 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
   const held = forms.some(f => inputs.corrections().heldForms.has(f));
   if (held && group.introduction !== 'lesson') return 'Pending correction';
   if (requested(plan) && forms.some(f => inputs.retiredForms().has(f))) return 'Excluded form';
-  const planned = supportedIntroduction(plan, s, inputs);
+  const source = supportedIntroduction(plan, s, inputs);
+  const planned = typeof source !== 'string' && 'wait' in source ? source.wait : source;
   if (!requested(plan)) return planned;
   if (typeof planned !== 'string' && (group.introduction !== 'direct' || planned.purpose === 'read' ||
       'target' in planned && planned.target && forms.length === 1)) return planned;
@@ -1375,7 +1382,9 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
   return { key: plan.id, purpose: 'requested', encounter: [...new Set(encounters)].join('\n') || undefined };
 }
 
-function supportedIntroduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSource | string {
+// A string means there is no supported source for this introduction.
+// Timing alone can block preparation without changing the decision.
+function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs): PracticeSource | string | { wait: string } {
   const { members, forms, group } = plan;
   const { objectives, focus } = group;
   const target = members.find(c => c.target)?.target;
@@ -1419,29 +1428,35 @@ function supportedIntroduction(plan: Plan, s: State, inputs: PracticeInputs): Pr
     return { key: describeTarget(row.target), encounter: original ?? lookup?.sentence, purpose: 'teach', target: row.target, readingSense: row.readingSense };
   }
   if (group.introduction === 'refresh') {
-    if (!row || !row.refresh || contrast || refinement || grouped || !objectives.includes('production'))
+    const basis = row?.refresh ?? row?.refreshWhenDue;
+    if (!row || !basis || contrast || refinement || grouped || !objectives.includes('production'))
       return 'No grounded lexical unfamiliarity for this refresh';
+    const refresh = refreshMaterial(s, inputs, form, basis);
+    if (!refresh.origin && !requested(plan)) return 'No recorded encounter for this refresh';
+    if (!row.refresh) return { wait: 'Refresh outside its due window' };
     return { key: describeTarget(row.target), purpose: row.purpose, stage: row.stage, target: row.target,
-      readingSense: row.readingSense, refresh: row.refresh, taughtWith: row.taughtWith };
+      readingSense: row.readingSense, refresh, taughtWith: row.taughtWith };
   }
   if (group.introduction !== 'direct') return 'No standalone renderer or grader for ' + group.introduction;
   if (objectives.length === 1 && objectives[0] === 'recognition') {
     const check = members.find(c => c.readCheck)?.readCheck;
+    if (!check && !grouped && members.some(c => c.readCheckCooling)) return { wait: 'Recognition check is cooling down' };
     if (!check || grouped) return 'No eligible recognition check for this sense';
     return { key: check.form, purpose: 'read', readCheck: check };
   }
   if (grouped && !contrast) return 'One typed answer cannot demonstrate this group of objectives';
   if (row && (row.target.origin !== 'saved' && row.target.origin !== 'lookup' || row.life || row.pressing || inputs.admitted().has(form))) {
-    if (row.life && !row.stage || row.stage === 'first') return 'Recall outside its due window or already owed';
+    if (row.life && !row.stage || row.stage === 'first') return { wait: 'Recall outside its due window or already owed' };
     const openForms = row.contrasts?.filter(c => c.state === 'open').map(c => c.confusedForm);
     return { key: describeTarget(row.target), encounter: row.readingSense?.sentence ?? original ?? lookup?.sentence ?? target?.correction?.line,
       purpose: row.purpose === 'teach' ? 'review' : row.purpose, target: row.target, readingSense: row.readingSense,
       stage: row.stage, taughtWith: row.taughtWith, contrast: row.contrast, openForms };
   }
+  if (contrast) return 'A direct contrast needs an eligible practice target in the group';
   // A deliberately saved passage can support writing in context even when
   // the expression has never entered the vocabulary lifecycle.
   const material = writingMaterial(plan);
-  if (!material || contrast) return 'No supported production target or writing source';
+  if (!material) return 'No supported production target or writing source';
   if ('writingForm' in material)
     return { purpose: 'material', reading: true, writingForm: material.writingForm,
       key: material.source, encounter: material.source };
@@ -4536,6 +4551,14 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   const curation = curationWorker({
     db, path, zone: () => zoneOf(db), background, link: activity?.link, review: prepareLookupReviews,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
+    feasibility: () => {
+      const { s } = read('practice');
+      const inputs = practiceInputs();
+      return pick => {
+        const source = supportedIntroduction(pick, s, inputs);
+        return typeof source === 'string' ? source : undefined;
+      };
+    },
     prepare: preparation => {
       const { s, inputs } = transaction(db, 'BEGIN', () => {
         const { s } = read();
