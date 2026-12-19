@@ -904,7 +904,10 @@ test('a legacy refresh session resumes its help or checks the prepared meaning w
       } else {
         const checked = await j.act({ id: randomUUID(), cardId: card.id, type: 'refreshChoice', choice: 'checked' });
         assert.equal(checked.practice.card?.refreshMeaning, '分心 means to lose focus.');
-        assert.equal((await wrapPractice(j)).practice.card?.id, 'reserved-recall');
+        const reserved = (await wrapPractice(j)).practice.card;
+        assert.equal(reserved?.id, 'reserved-recall');
+        assert.equal(reserved.prompt, 'Working in a quiet room helps me avoid ____.');
+        assert.equal(reserved.hint, undefined);
       }
       await settle(j);
     } finally { j.close(); }

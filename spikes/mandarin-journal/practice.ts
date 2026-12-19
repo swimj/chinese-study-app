@@ -14,8 +14,7 @@ import type { OpenFormat } from './situations/core.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import type { Beat, BeatPart, TeachTarget } from './teaching.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
-
-import type { Cue } from './situations/recall.ts';
+import { cueParts, type Cue } from './situations/recall.ts';
 
 export type Card = Cue & {
   id: string;
@@ -169,8 +168,8 @@ const unrelatedPowerCut = cloze(
   '毫无关系', '跟停电毫无关系 says the breakdown and the power cut have no connection.',
 );
 const emptyStation = cloze(
-  '这座空荡荡的车站____有点不安。', 'makes you feel', 'The empty station makes you feel a little uneasy.',
-  '让人觉得', '让人觉得 describes the feeling the station gives people in general.',
+  '这座空荡荡的车站____有点不安。', 'makes people feel', 'The empty station makes people feel a little uneasy.',
+  '让人觉得', '让人觉得 describes the feeling the station gives people in general.', ['让人感到', '使人觉得', '令人感到'],
 );
 const phoneUse = cloze(
   '孩子该不该用手机？我觉得不能____，还得看孩子多大。', 'take too absolute a view of this issue', 'Should children use phones? I don’t think we can take such an absolute view of this issue. It depends on the child’s age.',
@@ -268,13 +267,13 @@ const series: Series[] = [
     target: '被认为是', match: /被认为是|会被认为荣誉/, title: 'A film classic',
     introduction: 'Try describing a film’s reputation.',
     exercises: [cloze('这部电影____中国电影史上的一部经典之作。', 'is considered', 'This film is considered a classic of Chinese cinema.',
-      '被认为是', '是 links 被认为 to the noun phrase that tells us what the film is considered to be.', ['被認為是'])],
+      '被认为是', '是 links 被认为 to the noun phrase that tells us what the film is considered to be.', ['被認為是', '被视为', '被視為'])],
   },
   {
     target: '有所', match: /有所/, title: 'A change in prices',
     introduction: 'Try describing the extent of a change.',
     exercises: [cloze('这个月的菜价____下降。', 'somewhat', 'Vegetable prices have fallen somewhat this month.',
-      '有所', '有所 qualifies 下降 without saying exactly how much prices fell.')],
+      '有所', '有所 qualifies 下降 without saying exactly how much prices fell.', ['略有', '稍有'])],
   },
   {
     target: '烛芯剪', match: /烛芯剪/, title: 'Candle care',
@@ -598,7 +597,7 @@ function practice(input: TurnContext): TutorResult {
     const w = input.practiceWord;
     const scripted = series.find(item => item.target === w.title);
     if (scripted) {
-      const exercise = scripted.exercises.find(e => e.kind === 'recall' && !input.previousPrompts?.includes(e.prompt));
+      const exercise = scripted.exercises.find(e => e.kind === 'recall' && !cueParts(e).some(part => input.previousPrompts?.includes(part)));
       return exercise ? scriptedPractice(scripted, exercise) : response('');
     }
     const cue = w.meaning.replace(/\.$/, '') + '.';
@@ -636,7 +635,7 @@ function practice(input: TurnContext): TutorResult {
   const writing = allowed('open') ? input.openWriting : undefined;
   const seen = new Set([...(input.previousPrompts ?? []), ...(writing?.recentPrompts ?? [])]);
   const recentTopics = new Set(writing?.recentPrompts.map(scriptedTopic));
-  const fits = (exercise: Exercise) => allowed(exercise.kind) && !seen.has(exercise.prompt) &&
+  const fits = (exercise: Exercise) => allowed(exercise.kind) && !cueParts(exercise).some(part => seen.has(part)) &&
     (!input.requestedOpenFormat || (exercise.kind === 'open' && exercise.format === input.requestedOpenFormat));
   const freshTopic = (topic: string) => !recentTopics.has(topic) &&
     !writing?.preferences.some(preference => preference.description.toLowerCase().includes(topic.toLowerCase()));
@@ -902,7 +901,7 @@ function demoTurn(input: TurnContext): TutorResult {
       if (!input.reveal) throw new Error('A reveal needs its practice card');
       return { reply: demoReveal(input.reveal) };
     case 'miss': {
-      const { kind, prompt, expected, targets }: { kind: string; prompt: string; expected: string; targets?: string[] } = JSON.parse(input.source);
+      const { kind, prompt, hint, expected, targets }: Cue & { kind: string; expected: string; targets?: string[] } = JSON.parse(input.source);
       if (kind === 'revision' && prompt === tomorrowRequest) {
         if (/^(?:我可不可以明天再交|我(?:可以|能)明天再交吗|我明天再交(?:可以吗|行不行))[？?]?$/.test(text)) {
           const reason = 'That naturally asks permission to hand it in tomorrow using one question form.';
@@ -919,15 +918,17 @@ function demoTurn(input: TurnContext): TutorResult {
         return response(text === '一概而论' ? '一概而论 works in the sentence. This cue practises 把…看得太绝对. ' + guidance : guidance);
       }
       if (kind === 'recall' && !targets?.length && (
-        (prompt === unrelatedReports.prompt && expected === unrelatedReports.answer && text === '毫无关系') ||
-        (prompt === unrelatedPowerCut.prompt && expected === unrelatedPowerCut.answer && text === '毫不相关')
+        (prompt.includes(unrelatedReports.prompt) && expected === unrelatedReports.answer && text === '毫无关系') ||
+        (prompt.includes(unrelatedPowerCut.prompt) && expected === unrelatedPowerCut.answer && text === '毫不相关')
       )) {
         const reason = text === '毫无关系'
           ? '两份报告毫无关系 naturally says that the two reports have no connection at all.'
           : '跟停电毫不相关 also rules out any connection with the power cut.';
         return { reply: reason, valid_alternative: { answer: input.message, reason } };
       }
-      if (kind === 'recall' && prompt === emptyStation.prompt && expected === emptyStation.answer && text === '让我感觉') {
+      if (kind === 'recall' && prompt.includes(emptyStation.prompt) && expected === emptyStation.answer && text === '让我感觉') {
+        if (hint === 'makes people feel')
+          return response('让我感觉 gives your own reaction. Use 让人觉得 for the effect on people in general.');
         return {
           reply: '让我感觉 gives your own reaction as you enter the station. 让人觉得 describes the impression it gives people in general.',
           ambiguous_cue: {

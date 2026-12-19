@@ -54,6 +54,10 @@ The live path uses the Agents SDK. An ordinary `ask` turn can retrieve journal c
 
 ## Typed recall and the answer-evidence ledger
 
+[Recall writers](../../situations/core.ts) put the blanked Mandarin sentence in `prompt` and supply `hint` and `translation` separately. A word retry starts with a complete sentence and [blanks the target locally](../../situations/word-variant.ts). [Cue checks](../../situations/recall.ts) cover the English fields as well as the sentence. For spellings without a saved reading, including accepted forms, pinyin-pro supplies a local pronunciation check. A short toneless syllable can also be an English word, so the check requires a tone mark or number for a single character.
+
+The browser keeps a disclosure open or closed with the draft. The pending submission and the final attempt keep `translationOpened` if reported, including when the learner closed it again. Absence means unknown. The flag stays out of model inputs. Both graders see the hint and sentence, plus the translation only when the learner saw it before submission. The completed card keeps all three fields for review. Older single strings and English-only cues still display as stored. Only the [comparison adapter](../../practice-recall-shadow.ts) needs to split old bilingual prompts.
+
 A typed recall starts with a local comparison against the reference and accepted forms after normalization. A likely typo can trigger one pause so the learner can edit or submit anyway. A match can be graded immediately. For an unlisted answer, the journal durably records the pending submission before it asks the feedback tutor whether it fits the cue and demonstrates the intended target. The model work runs outside the write transaction. [Answer handling](../../journal.ts) · [Typo pause](../../recall-typo.ts) · [Feedback contract](../../situations/feedback.ts)
 
 ```mermaid

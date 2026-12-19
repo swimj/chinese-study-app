@@ -114,6 +114,9 @@ test('a callback is optional and must recall an expression the correction actual
   const callback = validateTurn('feedback', corrected, ctx).callback!;
   assert.ok('recall' in callback);
   assert.equal(callback.form, '过来吃');
+  assert.ok('hint' in callback.recall);
+  assert.equal(callback.recall.hint, 'come over and eat');
+  assert.equal(callback.recall.translation, 'Dinner’s ready. Come over and eat!');
   const standalone = { ...corrected, callback: null };
   assert.equal(validateTurn('feedback', standalone, ctx).callback, null);
   const apt = { ...ctx, message: '我在等麻雀过来吃鸟食。' };
@@ -125,7 +128,7 @@ test('a callback is optional and must recall an expression the correction actual
   assert.deepEqual(validate({ form: '分心' }), feedbackOnly);
   assert.deepEqual(validate({ reason: ' ' }), feedbackOnly);
   assert.deepEqual(validate({ recall: { ...callback.recall, prompt: 'Dinner is ready. 过来吃！' } }), feedbackOnly);
-  const copy = { ...callback.recall, prompt: '鸟____鸟食。 (“come over and eat”)' };
+  const copy = { ...callback.recall, prompt: '鸟____鸟食。' };
   assert.equal(validate({ recall: copy }).callback, null, 'blanking the feedback is the same scene');
   const seen = validateTurn('feedback', corrected, { ...ctx, previousPrompts: [callback.recall.prompt] });
   assert.deepEqual(seen, validateTurn('feedback', standalone, ctx), 'an already served cue leaves the feedback intact');
@@ -282,11 +285,15 @@ test('scheduled and requested demo recalls keep the construction together and co
       practiceWord: { title, meaning, pinyin: '', example: '', translation: '' } };
     const exercise = validateTurn('practiceGen', demoTutor(ctx), ctx).action?.exercise;
     assert.equal(exercise?.kind, 'recall');
+    for (const [name, input] of [['ask', ask], ['practiceGen', ctx]] as const) {
+      const result = demoTutor(input);
+      assert.deepEqual(situations[name].schema.parse(result).action?.exercise, exercise);
+    }
     assert.equal(exercise?.prompt, prompt);
     assert.equal('hint' in exercise ? exercise.hint : undefined, hint);
     assert.equal('translation' in exercise ? exercise.translation : undefined, translation);
     assert.equal(exercise?.answer, title);
-    if (title === '被认为是') assert.deepEqual(exercise.accepted, ['被認為是']);
+    if (title === '被认为是') assert.deepEqual(exercise.accepted, ['被認為是', '被视为', '被視為']);
     assert.deepEqual(validateTurn('ask', demoTutor(ask), ask).action?.exercise, exercise);
     const repeated = { ...ctx, previousPrompts: [prompt] };
     assert.equal(validateTurn('practiceGen', demoTutor(repeated), repeated).action, null);
@@ -572,6 +579,8 @@ test('correction teaching quotes the actual slip and checks the concrete phrase 
   assert.equal(situations.correctionLesson.schema.safeParse({ correctionLesson: { ...pair, contrast: unframed } }).success, false);
   assert.equal(recall.answer, '把这件事看得太绝对');
   assert.match(recall.prompt, /孩子/);
+  assert.equal(recall.hint, 'take too absolute a view of this issue');
+  assert.match(recall.translation, /Should children use phones/);
   for (const quote of ['下乡这件事不能看待得那么绝对', '下乡这个事情'])
     assert.throws(() => validate({ quote }), /must quote/);
   assert.throws(() => validate({ recall: { ...recall, answer: target.form } }), /actual words/);
@@ -616,6 +625,9 @@ test('refresh generates a self-contained pair, passes only its target material a
   assert.equal(situationFor(ctx.trigger), 'refresh');
   assert.deepEqual(situations.refresh.buildInput(ctx), { target });
   const pair = validateTurn('refresh', demoTutor(ctx), ctx).refresh;
+  assert.ok('hint' in pair.recall);
+  assert.equal(pair.recall.hint, 'get distracted');
+  assert.equal(pair.recall.translation, 'Don’t tell me jokes while I’m driving. I’ll get distracted.');
   assert.match(pair.sentence, /分心/);
   assert.match(pair.note, /^分心 \(fēnxīn\)/);
   assert.throws(() => validateTurn('refresh', { refresh: pair, reply: 'Hi' }, ctx), /only through/);
@@ -668,4 +680,23 @@ test('offline refresh pairs cover the fixture senses and leave repeated or unsup
   }
   for (const [form, gloss] of [['行', 'A line of work.'], ['挪', 'Misappropriate funds.']])
     assert.throws(() => demoTutor({ ...base, trigger: 'refresh', refresh: { form, gloss, pinyin: null, taughtWith: [], previousPrompts: [] } }), /No fresh offline pair/);
+});
+
+test('new clozes require both English fields and protect the answer, its reading and accepted forms', () => {
+  const exercise = {
+    kind: 'recall' as const, prompt: '这部电影____一部经典。', hint: 'is considered',
+    translation: 'This film is considered a classic.', answer: '被认为是',
+    accepted: ['被视为'], explanation: '是 connects the description to the film.', choices: [],
+  };
+  const check = (patch: Partial<typeof exercise>) =>
+    validateTurn('ask', { reply: 'Queued.', action: { ...practice, exercise: { ...exercise, ...patch } } }, base);
+  check({});
+  assert.throws(() => check({ hint: undefined, translation: undefined, prompt: exercise.prompt + ' A classic.' }), /separate/);
+  for (const field of ['hint', 'translation']) {
+    for (const leak of ['被认为是', '被视为', 'bèi rèn wéi shì', 'beirenweishi', 'bei4 shi4 wei2', 'bèi shì wéi'])
+      assert.throws(() => check({ [field]: 'is considered (' + leak + ')' }), /gives away/);
+    for (const value of ['', '   ', '____ once']) assert.throws(() => check({ [field]: value }), /separate/);
+  }
+  assert.throws(() => check({ prompt: '这部电影____一部经典，另一部也被视为经典。' }), /gives away/);
+  assert.throws(() => check({ prompt: '我____看看。', answer: '只是', accepted: ['只'], hint: 'just (zhǐ)' }), /reading/);
 });

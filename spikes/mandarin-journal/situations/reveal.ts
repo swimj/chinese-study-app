@@ -1,7 +1,8 @@
 import { z } from 'zod';
 import { rejectOtherEffects, type Situation } from './core.ts';
+import type { Cue } from './recall.ts';
 
-export type RevealCard = { prompt: string; expected: string; explanation: string; targets: string[]; encounter: string };
+export type RevealCard = Cue & { expected: string; explanation: string; targets: string[]; encounter: string };
 
 const schema = z.object({ reply: z.string().describe('One memory hook in one or two short sentences, up to 400 characters.') });
 

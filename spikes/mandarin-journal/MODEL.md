@@ -143,11 +143,24 @@ testing it.
 
 ### Typed recall and choice
 
+A standalone word can use a short English cue. A new cloze starts with
+the shortest natural English hint that evokes the missing idea, then a
+Mandarin sentence with one blank for the entire form. For 把…看得太绝对,
+the hint also names the issue that belongs inside the pattern. The hint
+and sentence must give a fair chance to answer without more help.
+Writers can sharpen the cue or accept other answers that fit.
+
+The learner can open a faithful English translation of the sentence.
+This preserves the draft and leaves the answer hidden. Feedback and
+history always include the translation. Graders get the wording the
+learner saw, including the translation only if opened. Opening it carries
+no penalty and has no role in scheduling. Older cards keep their original cue.
+
 On typed recall, a [possible typo](recall-typo.ts) can prompt one check
 before revealing the answer. Only the submission the learner keeps counts.
 On first attempts and retries, the rule accepts the reference and listed
 alternatives. For a nonmatch the journal saves the pending submission before
-the tutor evaluates the full cue and intended skill. An accepted alternative
+the tutor evaluates the submitted wording against the cue and intended skill. An accepted alternative
 earns full recall credit. An ambiguous cue can leave evidence for both
 readings without changing the grade. If the tutor returns no usable
 decision, the prototype records a miss with

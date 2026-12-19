@@ -10,7 +10,16 @@ import type { TurnContext } from './tutor.ts';
 
 const offline = {
   mode: 'demo' as const,
-  tutor: async (ctx: TurnContext) => demoTutor(ctx),
+  tutor: async (ctx: TurnContext) => {
+    const result = demoTutor(ctx);
+    // Keep a deliberately ambiguous earlier attempt for the feedback ledger.
+    const card = result.action?.exercise;
+    if (ctx.trigger === 'ask' && card?.answer === '让人觉得' && 'hint' in card) {
+      card.hint = 'makes you feel';
+      card.translation = 'The empty station makes you feel a little uneasy.';
+    }
+    return result;
+  },
   friend: async (ctx: TurnContext) => demoFriend(ctx),
 };
 

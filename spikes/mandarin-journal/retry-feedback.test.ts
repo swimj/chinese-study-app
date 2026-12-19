@@ -334,7 +334,7 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
         ...(decision !== 'omit' && { retry: { choice, reason: 'Practise the general impression.' } }),
         callback: { form, reason: 'Report the reaction of other visitors.', recall: {
           prompt: decision === 'invalid contrast' ? fresh.replace('____', form) : fresh,
-          hint: 'makes people feel', translation: 'I hear the house makes people feel warm.',
+          hint: 'makes visitors feel', translation: 'I hear the house makes people feel warm.',
           accepted: [], explanation: '让人觉得 describes how a visitor feels.',
         } },
       };

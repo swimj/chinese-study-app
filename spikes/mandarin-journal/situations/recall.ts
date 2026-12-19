@@ -1,4 +1,4 @@
-import { pinyin } from 'pinyin-pro';
+import { pinyin, polyphonic } from 'pinyin-pro';
 import { z } from 'zod';
 
 // Only new clozes have the English fields. Saved single strings stay opaque.
@@ -27,20 +27,21 @@ export function changesRecordedReading(recorded: string | null | undefined, prop
 }
 
 export function givesReading(prompt: string, reading: string, form: string) {
-  const compact = compactReading(reading);
+  const compact = compactReading(reading).replace(/[0-5]/gu, '');
   if (!/^[\p{Script=Latin}\p{M}]+$/u.test(compact)) return false;
-  const spellings = [compact];
-  // Toneless compound pinyin also gives the answer away. Short syllables like ān can be ordinary English words.
-  if ([...form].length > 1) spellings.push(compact.normalize('NFD').replace(/\p{M}/gu, ''));
-  return spellings.some(spelling => {
-    const spaced = [...spelling].join("[\\s’'-]*");
-    return new RegExp('(?<!\\p{L})' + spaced + '(?!\\p{L})', 'iu').test(prompt.normalize('NFC'));
-  });
+  const plain = (text: string) => text.normalize('NFD').replace(/\p{M}/gu, '');
+  // Single syllables can be English words (ān / an). Require a tone mark or number there.
+  if ([...form].length === 1) {
+    const marked = compact !== plain(compact) ? compact + '|' : '';
+    return new RegExp('(?<!\\p{L})(?:' + marked + plain(compact) + '[0-5])(?!\\p{L})', 'iu').test(prompt.normalize('NFC'));
+  }
+  const spaced = [...plain(compact)].join("[\\s’'-]*");
+  return new RegExp('(?<!\\p{L})' + spaced + '(?!\\p{L})', 'iu').test(plain(prompt).replace(/[0-5]/gu, ''));
 }
 
 /** Catch both a verbatim cue and a cloze made by blanking a sentence the learner just saw. */
-export function repeatsRecall(form: string, candidate: Cue | string, material: string[]): boolean {
-  const { prompt, hint, translation } = typeof candidate === 'string' ? { prompt: candidate } : candidate;
+export function repeatsRecall(form: string, candidate: Cue, material: string[]): boolean {
+  const { prompt, hint, translation } = candidate;
   // Short hints can occur incidentally in prose. Match those as whole cues.
   if (hint && material.some(text => normalizedCue(text) === normalizedCue(hint))) return true;
   if (translation && material.some(text => normalizedCue(text).includes(normalizedCue(translation)))) return true;
@@ -86,8 +87,8 @@ export function recallCueError(form: string, recall: Cue & { accepted: string[];
       return 'A cloze needs separate Mandarin, English hint and full translation';
     // Direct requests, filled constructions and accepted spellings may have no saved reading.
     for (const answer of answers) {
-      const inferred = pinyin(answer, { toneSandhi: false });
-      if (parts.some(part => givesReading(part.replace(/[0-5]/gu, ''), inferred, answer)))
+      const inferred = [...answer].length === 1 ? polyphonic(answer, { type: 'array' })[0] : [pinyin(answer)];
+      if (inferred.some(value => parts.some(part => givesReading(part, value, answer))))
         return 'A recall cue gives away its answer’s reading';
     }
   } else if (/\p{Script=Han}/u.test(prompt) || !/\p{Script=Latin}/u.test(prompt)) {

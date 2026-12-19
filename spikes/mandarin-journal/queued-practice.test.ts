@@ -55,3 +55,31 @@ test('Daily mix refills the lookahead from prepared personal cards before declar
   assert.deepEqual(savedDeck().pending, []);
   assert.equal(journal.get().practice.session?.stopped, 'exhausted');
 });
+
+test('a saved bilingual prompt still displays and earns demo credit before and after reopening', async t => {
+  const directory = mkdtempSync(join(tmpdir(), 'journal-legacy-recall-'));
+  const path = join(directory, 'fixture.sqlite');
+  const backend: Parameters<typeof openJournal>[1] = { mode: 'demo', tutor: async ctx => demoTutor(ctx), friend: async ctx => demoFriend(ctx) };
+  let journal = openJournal(path, backend);
+  t.after(() => { journal.close(); rmSync(directory, { recursive: true, force: true }); });
+  journal.close();
+  const prompt = '两份报告____。 The two reports have nothing to do with each other.';
+  const legacy = { id: 'legacy', source: 'Earlier practice', kind: 'recall', prompt, answer: '毫不相关',
+    accepted: [], explanation: 'No connection.', choices: [] };
+  {
+    using db = new DatabaseSync(path);
+    db.prepare('UPDATE practice_state SET pending=?, revision=revision+1').run(JSON.stringify([legacy]));
+  }
+  journal = openJournal(path, backend);
+  const { practice } = await journal.act({ id: 'start', type: 'practice', mode: 'Daily mix' });
+  assert.equal(practice.card?.prompt, prompt);
+  assert.equal(practice.card.hint, undefined);
+  const state = await journal.act({ id: 'old-answer', type: 'answer', cardId: legacy.id, answer: '毫无关系' });
+  assert.equal(state.practice.result?.correct, true);
+  journal.close();
+  journal = openJournal(path, backend);
+  const saved = journal.getAttempt('old-answer')!.attempt;
+  assert.equal(saved.card.prompt, prompt);
+  assert.equal(saved.card.translation, undefined);
+  assert.equal(saved.translationOpened, undefined);
+});
