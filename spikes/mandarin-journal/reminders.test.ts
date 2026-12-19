@@ -231,7 +231,7 @@ test('a saved margin passage informs the writer without appearing between headli
       return { reminder: { headline: 'An old newsstand', body: '那家旧报刊亭还在卖报纸。 The old kiosk still sells newspapers.' } };
     }
     if (ctx.trigger === 'ask') return { reply: '旧报刊亭 means an old newspaper kiosk.', action: {
-      kind: 'stash', title: '旧报刊亭', detail: 'An old newspaper kiosk.', exercise: null,
+      kind: 'stash', title: '旧报刊亭', detail: 'An old newspaper kiosk.',
     } };
     if (ctx.trigger === 'practice') return { reply: '', action: null };
     return demoTutor(ctx);

@@ -27,13 +27,11 @@ export const clozeEnglish = `The learner sees hint first, then the Mandarin with
 
 export const recallFraming = `First decide what the learner needs to retrieve. For a standalone word, use only prompt with a concise English equivalent or a brief circumstance when that evokes it directly. “Wick trimmer.” is enough for 烛芯剪. For a construction, collocation or expression whose use depends on its frame, put only a short, natural Mandarin sentence with one ____ in prompt. ${constructionBoundary} ${clozeEnglish} For 有所, use hint “somewhat”, prompt “情况____改善。” and translation “The situation has improved somewhat.”`;
 
-// Exercise guidance for the two situations that can design one: a direct
-// request to queue practice (ask) and practice generation.
 export const exerciseDesign = `If the learner is just meeting a word, teach it first in reply, grounding it in the situation, and then make the exercise reinforce exactly that foothold. If they know 精神内耗 but hesitate about a company, a specific example of two departments exhausting each other can illuminate the organizational use. For a reading snag, simplify the actual construction and return to the source. Do not assume a contrast drill will help someone who has never met one of the options.
 
 Return a practice action for the exercise. Its title is a brief learner-facing label, its detail explains why the move fits this learner, and its exercise has one of three renderable forms. Each form measures something different, so choose by what the exercise is for:
 • recall tests whether a specific expression comes to mind when the learner needs it. Real production is set off by an intention or by the words already said, with nothing on the page to recognize, so producing from memory is the test that matters. It is the default whenever the exercise is about one expression: a word just taught, a word being reviewed, or something the learner reached for or got wrong in their own Chinese. If they wrote 这部电影很有感动 meaning the film was moving, the expression they lacked is 感人, and it comes back first as a recall of 感人, not as a choice among look-alikes or a free-writing prompt.
-• choice tests recognition. Reading the options pages the answer into mind, which real speech never does, so a correct choice shows little. Use it only for a contrast the learner has demonstrably confused: their own slip, or the same form missed more than once. The options are then the forms actually confused, perhaps with one more plausible neighbor, as in 感人 / 感动 / 有感动 for the slip above, once the learner has had a recall of 感人. Never use a choice to check a word just taught; the learner would be recognizing the sentence they just read.
+• choice tests recognition. Reading the options pages the answer into mind, which real speech never does, so a correct choice shows little. An explicit request to distinguish two expressions can itself warrant a choice. Otherwise use it only for a contrast the learner has demonstrably confused: their own slip, or the same form missed more than once. The options are then the forms actually confused, perhaps with one more plausible neighbor, as in 感人 / 感动 / 有感动 for the slip above, once the learner has had a recall of 感人. Never use a choice to check a word just taught; the learner would be recognizing the sentence they just read.
 • open lets the learner communicate something in their own conversational Chinese. Choose it for material that offers something to say without requiring a particular word or sentence frame.
 How to write each form:
 • choice: give ONE natural containing context with a clearly evoked slot, then 2–4 distinct short expressions that compete to fill it. The answer is an exact member. Never give one word and ask which of two situations exemplifies it. 修理 vs 修复 can work in 技术员正在___损坏的数据。 With 区别 and 区分 many contexts genuinely allow both: if the alternatives could both fit, choose a different intention or format. Never force a dubious near-synonym distinction.
@@ -63,13 +61,14 @@ export const exerciseSchema = z.union([
   exerciseFields.extend({ kind: z.literal('open'), format: openFormat }),
 ]);
 
-export const actionSchema = z.object({
-  kind: z.enum(['stash', 'note', 'practice']),
-  title: z.string(),
-  detail: z.string(),
-  exercise: exerciseSchema.nullable(),
-});
+const actionFields = { title: z.string(), detail: z.string() };
+export const actionSchema = z.union([
+  z.strictObject({ kind: z.enum(['stash', 'note']), ...actionFields }),
+  z.strictObject({ kind: z.literal('practice'), ...actionFields, forms: z.array(z.string()) }),
+]);
 export type TutorAction = z.infer<typeof actionSchema>;
+export const exerciseAction = z.object({ kind: z.literal('practice'), ...actionFields, exercise: exerciseSchema });
+export type ExerciseAction = z.infer<typeof exerciseAction>;
 
 export type Situation<Schema extends z.ZodObject, Output> = {
   /** Appended to the shared voice, unless the situation is standalone. */
@@ -121,13 +120,25 @@ export function rejectOtherEffects(result: TutorResult, allowed: StructuredField
   }
 }
 
-export function checkAction(action: TutorAction | null | undefined, target?: string, reading?: string): TutorAction | null {
+export function checkAction(action: TutorResult['action']): TutorAction | null {
   if (!action) return null;
   if (!action.title.trim() || !action.detail.trim()) throw new Error('Tutor returned an incomplete action');
-  if (action.kind !== 'practice') {
-    if (action.exercise !== null) throw new Error('Only practice can include an exercise');
-    return action;
+  if (action.exercise != null) throw new Error('A tutor question cannot include an exercise');
+  const parsed = actionSchema.safeParse(action);
+  if (!parsed.success) throw new Error('Tutor returned an invalid action');
+  const result = parsed.data;
+  if (result.kind === 'practice') {
+    // Eligibility checks match the requested spelling against withdrawn and held forms.
+    result.forms = [...new Set(result.forms.map(form => form.trim()))];
+    if (result.forms.includes('')) throw new Error('Tutor returned an empty practice form');
   }
+  return result;
+}
+
+export function checkExercise(action: TutorResult['action'], target?: string, reading?: string): ExerciseAction | null {
+  if (!action) return null;
+  if (action.kind !== 'practice' || !action.exercise) throw new Error('Tutor returned no practice');
+  if (!action.title.trim() || !action.detail.trim()) throw new Error('Tutor returned an incomplete action');
   const exercise = action.exercise;
   if (!exercise || !exercise.prompt.trim() || !exercise.answer.trim() || !exercise.explanation.trim())
     throw new Error('Tutor returned an incomplete exercise');

@@ -62,7 +62,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
     await tutorTurn({ ...practice, openWriting });
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['practiceGen-v8', 'practiceGen-material-v9']);
+    ['practiceGen-v9', 'practiceGen-material-v10']);
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {
@@ -113,7 +113,7 @@ test('Model activity distinguishes screenshot routing, direct answers and guided
     assert.equal(content[1].detail, 'high');
   }
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => [row.label, row.inputTokens]),
-    [['capture-v2', 118], ['ask-v5', 118], ['guided-ask-v1', 118]]);
+    [['capture-v2', 118], ['ask-v6', 118], ['guided-ask-v1', 118]]);
   const recorded = JSON.stringify({ trace: trace(store), report: store.report(24) });
   assert.ok(!recorded.includes(image.toString('base64')));
   assert.doesNotMatch(recorded, /private|本月预算|data:image/i);

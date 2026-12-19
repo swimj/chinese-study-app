@@ -23,6 +23,7 @@ export async function demoCuration(input: CurationView, allRefreshes = false): P
 }
 
 function scripted(c: CurationView['candidates'][number], allRefreshes: boolean, used: boolean): [Group['introduction'], Group['objectives'][number], string, number?] | undefined {
+  if (c.learnerRequest) return ['direct', c.forms.length > 1 ? 'contrast' : 'production', 'The learner requested this practice.'];
   if (c.practice?.stage === 'first') return;
   if (c.practice?.correction) return ['lesson', 'refinement', 'Introduce the correction in the original line.'];
   if (c.practice?.newLesson && !used) return ['lesson', 'production', 'Meet the saved expression before retrieving it.'];

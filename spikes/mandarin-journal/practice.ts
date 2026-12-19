@@ -182,6 +182,16 @@ const questionPoint = '可不可以 already asks a yes/no question, so the final
 const tomorrowRequest = '我可不可以明天再交吗？';
 const series: Series[] = [
   {
+    match: /级别.*档次|档次.*级别/, title: '级别 vs 档次', introduction: 'Compare rank and quality.',
+    exercises: [choice('暴雨预警从黄色升为橙色，预警____提高了。', ['级别', '档次'], '级别',
+      '级别 marks an official level on a scale. 档次 suggests a tier of quality or price.')],
+  },
+  {
+    target: '挪', match: /^挪$|挪一下/, title: 'Move something over', introduction: 'Shift an object a little.',
+    exercises: [cloze('请把箱子往左____一点。', 'move', 'Please move the box a little to the left.', '挪',
+      '挪 means shifting the box a short distance.')],
+  },
+  {
     match: demoConditional,
     title: 'Making a backup plan', introduction: 'A friend has two plans for meeting up.',
     exercises: [open('question', '朋友说：“要是雨停了，咱们就在公园见，不然就去图书馆。” 现在外面还在下雨。你会去哪儿找朋友？为什么？',
@@ -666,10 +676,8 @@ function practice(input: TurnContext): TutorResult {
       return response('', { kind: 'practice', title: question.topic, detail: 'Respond to a detail from the reading.', exercise: question.exercise });
     return grounded.length ? everyday() : response('');
   }
-  // In a scheduled turn the journal already chose the material. A direct request can refer to recent conversation.
-  const evidence = input.trigger === 'practice'
-    ? [input.practiceWord?.title ?? input.source, input.difficulty ?? '']
-    : [input.message, input.source, ...recentEvidence(input)];
+  const evidence = [...(input.learnerRequests ?? []).flatMap(r => [r.message, r.title]),
+    input.practiceWord?.title ?? input.source, input.difficulty ?? ''];
   let hasScriptedWriting = false;
   for (const sample of evidence) {
     const candidates = series.filter((item) => item.match.test(sample));
@@ -683,9 +691,7 @@ function practice(input: TurnContext): TutorResult {
     }
   }
   if (writing && (writing.material === 'revisited' || hasScriptedWriting)) return everyday();
-  return response(
-    input.trigger === 'practice' ? '' : 'Which expression or moment would you like to practice?',
-  );
+  return response('');
 }
 
 function stash(input: TurnContext): TutorResult {
@@ -710,7 +716,6 @@ function stash(input: TurnContext): TutorResult {
     kind: 'stash',
     title,
     detail: demoStashGlosses[title] ?? input.message,
-    exercise: null,
   });
 }
 
@@ -1005,51 +1010,39 @@ function demoTurn(input: TurnContext): TutorResult {
       if (input.image) return response('In the offline example, 本月预算 (běn yuè yùsuàn) means “this month’s budget.” 本月 means “this month,” and 预算 is the amount planned for spending.');
       break;
   }
-  const status = input.practiceStatus;
   const asksStatus =
     /(?:already|pending|queued|queue(?:d)? yet|upcoming|in (?:my|the) (?:queue|session)|on (?:my|the) list|what.*(?:scheduled|ready)|排好|排队了吗|有哪些练习)/i.test(
       text,
     ) || /^(?:did|have|is|are|do I have|what(?:’s|'s| is))\b.*(?:practi[cs]e|exercises?|queue)/i.test(text);
   const command = text.replace(/^(?:(?:can|could|would) (?:you|we|I)\s+)?(?:please\s+)?/i, '');
   const queueRequest =
-    /^(?:queue|practi[cs]e|rehearse)\b|^(?:add|make|create|give|schedule|put|let[’']?s|I (?:want|would like)|I'd like)\b.*(?:practi[cs]e|exercise|drill|queue)|^(?:安排|想做|来个).*练习/i.test(
+    /^give me something on\b/i.test(command) || /^(?:queue|practi[cs]e|rehearse)\b|^(?:add|make|create|give|schedule|put|let[’']?s|I (?:want|would like)|I'd like)\b.*(?:practi[cs]e|exercise|drill|queue)|^(?:安排|想做|来个).*练习/i.test(
       command,
     );
-  if (status && (asksStatus || queueRequest)) {
-    const namedSeries = series.find((item) => item.match.test(text));
-    const selected =
-      namedSeries ??
-      (queueRequest
-        ? [input.source, ...recentEvidence(input)]
-            .map((part) => series.find((item) => item.match.test(part)))
-            .find(Boolean)
-        : undefined);
-    const matching = (entry: { title: string; prompt: string }) =>
-      selected
-        ? entry.title === selected.title || selected.match.test(entry.title + ' ' + entry.prompt)
-        : asksStatus;
-    const pending = status.pending.filter(matching);
-    const active = status.active.filter(matching);
-    if (pending.length || active.length) {
-      const lines = [
-        pending.length ? 'Queued for later: ' + pending.map((entry) => entry.title).join(', ') + '.' : '',
-        active.length
-          ? 'In your current session: ' + active.map((entry) => entry.title).join(', ') + '.'
-          : '',
-      ];
-      return response(lines.filter(Boolean).join(' '));
-    }
-    if (asksStatus)
-      return response(
-        selected
-          ? 'I don’t see an exercise on that in your queue or current session.'
-          : 'Your queue and current session have no exercises.',
-      );
+  if (asksStatus && input.lookupPractice) {
+    const status = input.lookupPractice();
+    const named = text.match(/[\p{Script=Han}]+/gu) ?? [];
+    const matches = (entry: { title: string; prompt?: string; detail?: string }) =>
+      !named.length || named.some(form => [entry.title, entry.prompt, entry.detail].some(value => value?.includes(form)));
+    const lines = [
+      ['Waiting for later', status.pending.filter(matches)] as const,
+      ['In your current session', status.active.filter(matches)] as const,
+      ['Requested for later, still to prepare', status.requests.filter(matches)] as const,
+    ].flatMap(([label, items]) => items.length ? [label + ' · ' + items.map(item => item.title).join(', ') + '.'] : []);
+    return response(lines.join(' ') || 'I don’t see a matching exercise or practice request.');
   }
-  if (queueRequest) return practice(input);
+  if (queueRequest) {
+    const forms: string[] = text.match(/[\p{Script=Han}]+/gu) ?? [];
+    const subject = [text, input.source, ...(!forms.length ? recentEvidence(input) : [])]
+      .map(part => series.find(item => item.match.test(part))).find(Boolean);
+    if (!forms.length && subject?.target) forms.push(subject.target);
+    const title = forms.join(' / ') || subject?.title || text;
+    return response('I’ve noted your request for ' + title + '. I’ll work it into a later practice session.',
+      { kind: 'practice', title, detail: subject?.introduction ?? text, forms });
+  }
   if (input.captureFollowUp && requestsCaptureNote(text)) {
     return response('I’ve kept the passage as a note.', {
-      kind: 'note', title: input.captureFollowUp.text, detail: input.captureFollowUp.text, exercise: null,
+      kind: 'note', title: input.captureFollowUp.text, detail: input.captureFollowUp.text,
     });
   }
   const note = text.match(
@@ -1060,7 +1053,6 @@ function demoTurn(input: TurnContext): TutorResult {
       kind: 'note',
       title: note[1]!.trim(),
       detail: input.source.trim() || note[1]!.trim(),
-      exercise: null,
     });
   if (
     /^(?:(?:could|can) you\s+)?(?:please\s+)?(?:stash|save|keep|remember|add)\b/i.test(text) ||

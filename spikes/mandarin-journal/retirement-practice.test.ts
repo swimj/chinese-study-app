@@ -11,7 +11,7 @@ import { openJournal, removablePracticeForms } from './journal.ts';
 import { catalogue, demoFriend, demoTutor, practiceHistoryByForm } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, events, judgments, upsertTarget } from './record.ts';
-import { seedCatalogue } from './test/queued.ts';
+import { seedCatalogue, seedQueued } from './test/queued.ts';
 import { newSession } from './session.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
@@ -361,20 +361,19 @@ test('removal from feedback cancels the lapse and Undo restores the original les
 test('a queued recall and a new feedback callback cannot serve the retired form', async t => {
   const form = '透透气';
   const { journal, db, settle, start, rejudge, earlierGrant } = fixture(t, ctx => {
-    if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: 'After class', detail: 'After class.',
-      exercise: ctx.message === 'Queue recall'
-        ? { kind: 'recall', prompt: 'Get some fresh air.', choices: [], accepted: [], answer: ' ' + form + ' ', explanation: 'Take a short break.' }
-        : { kind: 'open', format: 'express', prompt: 'What would you like to do after class?', choices: [], accepted: [],
-          answer: '我想去散步。', explanation: 'Tell your friend your plans.' },
-    } };
     if (ctx.trigger === 'answer') return { reply: 'You can say 我想出去透透气。', landed: true, callback: {
       form, reason: 'Practice getting fresh air.', recall: { prompt: '我想出去____。', hint: 'get some fresh air', translation: 'I want to go out for some fresh air.', accepted: [], explanation: 'Take a break.' },
     } };
     if (ctx.trigger === 'practice') return { reply: '', action: null };
   });
   earlierGrant(form);
-  for (const message of ['Queue recall', 'Queue conversation'])
-    await journal.act({ id: randomUUID(), type: 'tutor', message, surface: 'home', source: '' });
+  seedQueued(db, [
+    { kind: 'recall', title: 'After class', rationale: 'After class.',
+      prompt: 'Get some fresh air.', choices: [], accepted: [], answer: ' ' + form + ' ', explanation: 'Take a short break.' },
+    { kind: 'open', format: 'express', title: 'After class', rationale: 'After class.',
+      prompt: 'What would you like to do after class?', choices: [], accepted: [],
+      answer: '我想去散步。', explanation: 'Tell your friend your plans.' },
+  ]);
   await settle();
   await rejudge();
   const open = await start();
@@ -419,22 +418,21 @@ for (const fails of [false, true]) {
             explanation: '散场 means that the audience is leaving.' },
         } };
       }
-      if (ctx.trigger === 'ask') {
-        return { reply: 'Queued.', action: { kind: 'practice', title: 'Storage', detail: 'Storage vocabulary.',
-          exercise: { kind: 'recall', prompt: 'A disk.', choices: [], accepted: [], answer: '磁盘', explanation: 'A disk.' },
-        } };
-      }
+
     });
     await settle();
     earlierGrant('散场');
-    await journal.act({ id: randomUUID(), type: 'tutor', message: 'Queue a recall', surface: 'home', source: '' });
+    seedQueued(db, [{
+      kind: 'recall', title: 'Storage', rationale: 'Storage vocabulary.',
+      prompt: 'A disk.', choices: [], accepted: [], answer: '磁盘', explanation: 'A disk.',
+    }]);
     await journal.act({ id: randomUUID(), type: 'chat', message: '数据损坏了，我要修复。', source: '' });
     await settle();
     const preparing = journal.curate();
     try {
       await started;
       const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-      assert.equal(opened.practice.card?.prompt, 'A disk.', 'the explicit request is served during generation');
+      assert.equal(opened.practice.card?.prompt, 'A disk.', 'the previously prepared card is served during generation');
       assert.deepEqual((await rejudge()).removed.map(r => r.form), ['散场']);
     } finally {
       finish();

@@ -2,7 +2,7 @@ import { Agent, tool, user, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-activity.ts';
 import { z } from 'zod';
 import type { Cue } from './situations/recall.ts';
-import type { OpenFormat } from './situations/core.ts';
+import type { ExerciseAction, OpenFormat } from './situations/core.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import { tutorReplyStream } from './tutor-reply-stream.ts';
 import { screenshotAskInstructions, screenshotGuidance } from './situations/ask.ts';
@@ -76,7 +76,9 @@ export interface TurnContext {
   reflectionTurns?: { id: string; role: 'user' | 'assistant'; text: string }[];
   topic?: string;
   otherChatHistory?: TurnContext['chatHistory'];
-  practiceStatus?: {
+  learnerRequests?: { title: string; detail: string; message: string }[];
+  lookupPractice?: () => {
+    requests: { title: string; detail: string }[];
     pending: (Cue & { title: string })[];
     active: (Cue & { title: string })[];
   };
@@ -107,7 +109,7 @@ export type TutorResult = {
   capture?: CaptureDecision;
   externalTriage?: ExternalTriage;
   reply?: string;
-  action?: TutorAction | null;
+  action?: (TutorAction & { exercise?: never }) | ExerciseAction | null;
   wordDecision?: WordDecision | null;
   reflection?: Reflection | null;
   observation?: string | null;
@@ -160,6 +162,19 @@ const recall = tool<typeof recallInput, TurnContext>({
   },
 });
 
+const statusInput = z.object({});
+const lookupPractice = tool<typeof statusInput, TurnContext>({
+  name: 'lookup_practice',
+  description: 'Check exercises waiting for later, the current session and requests awaiting preparation. Use for questions about practice status.',
+  parameters: statusInput,
+  execute(_, runContext, details) {
+    return agentTool('lookup_practice', details?.toolCall?.callId, () => {
+      if (!runContext?.context.lookupPractice) throw new Error('Practice status is unavailable');
+      return runContext.context.lookupPractice();
+    });
+  },
+});
+
 export const TUTOR_MODEL = process.env.JOURNAL_MODEL || 'gpt-6.2-sol';
 /**
  * Teaching runs on the model and effort the hosted app's introductions used, which
@@ -196,7 +211,7 @@ function agentFor(name: SituationName, { key, outputType, extraInstructions }: A
     agent = new Agent<TurnContext, z.ZodObject>({
       name: situation.standalone ? 'Journal back office' : 'Journal tutor',
       ...modelFor(name),
-      tools: situation.tools ?? [recall],
+      tools: name === 'ask' ? [recall, lookupPractice] : situation.tools ?? [recall],
       outputType,
       instructions: instructionsFor(name) + (extraInstructions ? '\n\n' + extraInstructions : ''),
     });

@@ -14,7 +14,7 @@ const offline = {
     const result = demoTutor(ctx);
     // Keep a deliberately ambiguous earlier attempt for the feedback ledger.
     const card = result.action?.exercise;
-    if (ctx.trigger === 'ask' && card?.answer === '让人觉得' && 'hint' in card) {
+    if (ctx.learnerRequests && card?.answer === '让人觉得' && 'hint' in card) {
       card.hint = 'makes you feel';
       card.translation = 'The empty station makes you feel a little uneasy.';
     }
@@ -88,6 +88,7 @@ export async function buildFixture(path: string) {
     const recalls = [['责任分配', '分工'], ['毫无关系', '毫不相关'], ['让人觉得', '让我感觉']] as const;
     for (const [form] of recalls)
       await act({ type: 'tutor', message: 'Can you queue some practice for ' + form + '?', surface: 'home', source: '' });
+    await j.curate();
     await act({ type: 'practice', mode: 'Daily mix' });
     for (const [, answer] of recalls) {
       const card = j.get().practice.card;
@@ -105,6 +106,7 @@ export async function buildFixture(path: string) {
     ] as const;
     for (const [referenceId] of writing)
       await act({ type: 'tutor', message: 'Queue practice for this passage.', surface: 'read', referenceId, source: '' });
+    await j.curate();
     await act({ type: 'practice', mode: 'Daily mix' });
     for (const [, answer] of writing) {
       const card = j.get().practice.card;

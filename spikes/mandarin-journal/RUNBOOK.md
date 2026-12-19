@@ -347,7 +347,7 @@ configured location before the next start.
 
 Use a [disposable journal with the offline tutor](#try-a-noticed-correction-in-practice)
 or the branch’s [default fixture](#agents-and-branches). An empty journal has no starter deck. Ask the
-tutor to queue practice or add learning material before checking progress.
+tutor for practice or add learning material. Wait for background curation or restart the fixture server before checking progress.
 
 1. Open **Practice** and finish a few cards. Note the progress mark. Go Home and
    return to Practice. The mark carries over, and an unfinished card stays in
@@ -419,7 +419,7 @@ such as a save, lookup or new judgment, at the 4 a.m. local rollover and on
 restart. Only one pass runs for the journal at a time. There is no daily
 pass limit. Unchanged valid selections can carry across a restart or rollover
 after revalidation.
-One comparison can rank up to 36 openings. The worker aims to keep seven
+One comparison can rank up to 36 discretionary openings alongside all requested groups. The worker prepares requests first and aims to keep seven
 ready and replenishes in the background when fewer than three are available.
 
 In [Model activity](#inspect-model-activity), open a **Curate practice**
@@ -444,7 +444,7 @@ node journal-cli.ts trace --session latest --json
 ```
 
 - `--session latest` uses the last recorded assignment. Replace `latest`
-  with a session ID to return to it. The explicit request has its own reason.
+  with a session ID to return to it. The requested choice has a preparation decision linked to the original Tutor question.
   The prepared opening and its owed recall share a decision and pass. The
   session report includes the competing alternatives and their reasons.
   Compare `value` with rank and rationale. Since `curate-v7` it describes

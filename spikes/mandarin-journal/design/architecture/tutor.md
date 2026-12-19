@@ -88,7 +88,11 @@ On restart, the journal resumes grading an unfinished submission by its answer I
 
 ## Delivering an action the tutor agreed to
 
-When a direct Tutor reply agrees to stash a word, save a note or queue an exercise, the journal saves that promise before attempting the effect. The journal commits the dialogue, the `ask` event, the action fingerprint in `receipts` and the validated decision in `tutor_action_confirmations` together. The confirmation row shares the receipt's ID. “Pending” here means the journal owes delivery of its own decision. [Action schema](../../situations/core.ts) · [Delivery implementation](../../journal.ts)
+An ordinary [ask](../../situations/ask.ts) uses `ask-v6`. It can return a reply and one save or practice request. For “Give me something on 级别 vs 档次”, it names the subject, the learner’s aim and the two expressions. The reply acknowledges later practice. There is no card in this schema. An explanation alone has no action.
+
+For “Is there already one?”, the [runner](../../tutor.ts) offers `lookup_practice` alongside journal recall. Only the tool reads waiting cues (including older pending cards and ready curated openings), remaining session cues and requests still awaiting preparation. Its result distinguishes those states without sending grades or reference answers. See the [synthetic trial](../../../../docs/evaluation/trials/2026-12-19-practice-requests/README.md).
+
+When a direct Tutor reply agrees to stash a word, save a note or record a practice request, the journal saves that promise before attempting the effect. The journal commits the dialogue, the `ask` event, the action fingerprint in `receipts` and the validated decision in `tutor_action_confirmations` together. The confirmation row shares the receipt's ID. “Pending” here means the journal owes delivery of its own decision. [Action schema](../../situations/core.ts) · [Delivery implementation](../../journal.ts)
 
 ```mermaid
 sequenceDiagram
@@ -106,7 +110,7 @@ sequenceDiagram
     end
 ```
 
-The first delivery attempt runs immediately. If it fails, the worker scans pending rows, including on the next open, and reuses the stored request and decision. Receipt fingerprints guard replays. Setting `confirmed_at` in the effect's transaction prevents a retry from repeating a committed write. This ledger belongs to ordinary direct Tutor turns. An unguided Home question or margin question can also use `ask`, then apply its effect in the originating transaction. [Recovery and replay cases](../../tutor-delivery.test.ts)
+The first delivery attempt runs immediately. If it fails, the worker scans pending rows, including on the next open, and reuses the stored request and decision. Receipt fingerprints guard replays. Setting `confirmed_at` in the effect's transaction prevents a retry from repeating a committed write. This ledger belongs to ordinary direct Tutor turns. An unguided Home question or margin question can also use `ask`, then apply its effect in the originating transaction. A [practice request](../../practice-requests.ts) shares the learner event ID and retains its source, including the discussion at the time of a margin question. Confirmation means the request was recorded. [Practice preparation](practice.md) follows in the background. [Recovery and replay cases](../../tutor-delivery.test.ts)
 
 ## From ChatGPT to an External tutor note
 

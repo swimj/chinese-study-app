@@ -5,7 +5,7 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { seedCatalogue } from './test/queued.ts';
+import { scriptedQueued, seedCatalogue, seedQueued } from './test/queued.ts';
 import { buildFixture } from './fixture.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
 import { openJournal, readJournal } from './journal.ts';
@@ -86,16 +86,14 @@ function markLegacyFeedbackPending(path: string, id: string) {
   db.exec('UPDATE practice_state SET revision=revision+1 WHERE id=1');
 }
 let made = 0;
-/** A fresh cue for 也, used for explicit requests and targeted recall. */
+/** A fresh cue for 也, used for queued cards and targeted recall. */
+function alsoRecall() {
+  return { kind: 'recall' as const, prompt: 'Pick ' + ++made + ': also, too.', accepted: [], choices: [], answer: '也', explanation: 'e' };
+}
 function recallCard(): TutorResult {
   return {
     reply: 'Intro.',
-    action: {
-      kind: 'practice',
-      title: 'Also',
-      detail: 'Fits.',
-      exercise: { kind: 'recall', prompt: 'Pick ' + ++made + ': also, too.', accepted: [], choices: [], answer: '也', explanation: 'e' },
-    },
+    action: { kind: 'practice', title: 'Also', detail: 'Fits.', exercise: alsoRecall() },
   };
 }
 const card = (kind: 'choice' | 'open', purpose?: Purpose) => ({ kind, purpose });
@@ -1090,8 +1088,6 @@ test('a contrast serves as the first word variant and a later release closes the
   const fresh = '工程师正在____损坏的数据。';
   let variantCalls = 0;
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
-    if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: 'Recall', detail: cue,
-      exercise: { kind: 'recall', prompt: cue, answer: form, choices: [], accepted: [], explanation: 'Restore the item.' } } };
     if (ctx.trigger === 'miss' && ctx.message === '修理') return {
       reply: '修理 works for a toy. 修复 also applies to damaged data.',
       retry: { choice: 'contrast', reason: 'Data restoration brings out a different use.' },
@@ -1105,7 +1101,10 @@ test('a contrast serves as the first word variant and a later release closes the
   } });
   const db = new DatabaseSync(box.path);
   try {
-    await j.act({ type: 'tutor', id: randomUUID(), message: 'Queue this exercise.', surface: 'home', source: '' });
+    seedQueued(db, [{
+      kind: 'recall', title: 'Recall', rationale: cue,
+      prompt: cue, answer: form, choices: [], accepted: [], explanation: 'Restore the item.',
+    }]);
     const original = (await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() })).practice.card!;
     const miss = randomUUID();
     await j.act({ type: 'answer', id: miss, cardId: original.id, answer: '修理' });
@@ -1209,7 +1208,6 @@ test('pending feedback from a legacy miss cannot release a retry the learner alr
   const gate = new Promise<void>(resolve => { finish = resolve; });
   let late = false;
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
-    if (ctx.trigger === 'ask') return recallCard();
     if (ctx.trigger !== 'miss' || !late) return demoTutor(ctx);
     started();
     await gate;
@@ -1218,7 +1216,7 @@ test('pending feedback from a legacy miss cannot release a retry the learner alr
   const db = new DatabaseSync(box.path);
   let feedback: ReturnType<Journal['act']> | undefined;
   try {
-    await j.act({ type: 'tutor', id: randomUUID(), message: 'Queue a recall.', surface: 'home', source: '' });
+    seedQueued(db, [{ ...alsoRecall(), title: 'Also', rationale: 'Fits.' }]);
     const original = (await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() })).practice.card!;
     assert.equal(original.kind, 'recall');
     const miss = randomUUID();
@@ -1352,14 +1350,15 @@ for (const [kind, form, cue, successes] of [
     let calls = 0;
     const j = openJournal(box.path, { ...demo, tutor: async ctx => {
       if (ctx.trigger === 'wordVariant') { calls++; throw new Error('Tutor unavailable'); }
-      if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: 'Recall', detail: cue,
-        exercise: { kind: 'recall', prompt: cue, answer: form, choices: [], accepted: [], explanation: cue,
-          ...(kind === 'construction' && { hint: 'once', translation: 'Once you notice a leak, turn off the water.' }) } } };
       return demoTutor(ctx);
     } });
     const db = new DatabaseSync(box.path);
     try {
-      await j.act({ type: 'tutor', id: randomUUID(), message: 'Queue this exercise.', surface: 'home', source: '' });
+      seedQueued(db, [{
+        kind: 'recall', title: 'Recall', rationale: cue,
+        prompt: cue, answer: form, choices: [], accepted: [], explanation: cue,
+        ...(kind === 'construction' && { hint: 'once', translation: 'Once you notice a leak, turn off the water.' }),
+      }]);
       const original = (await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() })).practice.card!;
       upsertTarget(db, { form, kind, origin: 'imported', at: new Date().toISOString() });
       const attemptId = randomUUID();
@@ -1429,9 +1428,6 @@ for (const contrast of [false, true]) {
     const correction = 'Tell reception you have a visitor coming so it goes on the record.';
     const word = '报备';
     const j = openJournal(box.path, { ...demo, tutor: async ctx => {
-      if (ctx.trigger === 'ask') return { reply: 'Queued.', action: { kind: 'practice', title: word, detail: 'Notify in advance.',
-        exercise: { kind: 'recall', prompt: 'Notify the organizers of the change for their records.', answer: word,
-          accepted: ['報備'], choices: [], explanation: '报备 means to notify someone so the change is on record.' } } };
       if (ctx.trigger === 'miss' && ctx.message === '通知') return { reply: '報備 means notifying the office for its records.',
         retry: { choice: 'contrast', reason: 'The plan needs to be on record.' },
         callback: { form: '報備', reason: 'File advance notice.', recall: { prompt: '学校要求学生出游前向老师____。', hint: 'file the plan in advance', translation: 'The school requires students to report plans to teachers before a trip.',
@@ -1442,7 +1438,11 @@ for (const contrast of [false, true]) {
     } });
     const db = new DatabaseSync(box.path, { readOnly: true });
     try {
-      await j.act({ type: 'tutor', id: randomUUID(), message: 'Queue practice.', surface: 'home', source: '' });
+      seedQueued(box.path, [{
+        kind: 'recall', title: word, rationale: 'Notify in advance.',
+        prompt: 'Notify the organizers of the change for their records.', answer: word,
+        accepted: ['報備'], choices: [], explanation: '报备 means to notify someone so the change is on record.',
+      }]);
       const first = (await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() })).practice.card!;
       const miss = randomUUID();
       await j.act({ type: 'answer', id: miss, cardId: first.id, answer: '登记' });
@@ -1479,15 +1479,10 @@ for (const contrast of [false, true]) {
 for (const answer of [marriageCard.answer, ...marriageCard.accepted]) {
   test('a revealed recall returns after two cards on each miss and closes on ' + answer, async () => {
     const box = sandbox();
-    const j = openJournal(box.path, { ...demo, tutor: async ctx => {
-      if (ctx.trigger === 'ask') return { reply: 'Queued.', action: {
-        kind: 'practice', title: 'Wedding wishes', detail: 'At a wedding', exercise: marriageCard,
-      } };
-      return demoTutor(ctx);
-    } });
+    const j = openJournal(box.path, demo);
     const db = new DatabaseSync(box.path, { readOnly: true });
     try {
-      await j.act({ id: randomUUID(), type: 'tutor', message: 'Queue a wedding wish.', surface: 'home', source: '' });
+      seedQueued(box.path, [{ ...marriageCard, title: 'Wedding wishes', rationale: 'At a wedding' }]);
       for (const message of ['演出散场了。', '阳台上有麻雀。', '我出去透透气。', '这些数据需要修复。'])
         await j.act({ type: 'chat', id: randomUUID(), message, source: '' });
       await j.curate();
@@ -1582,23 +1577,18 @@ test('skipping on a result preserves the reveal and suppresses the expression un
 test('Daily mix defers a queued cue for an accepted spelling until the next learner day', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-28T04:55:00Z') });
   const box = sandbox();
-  const j = openJournal(box.path, { ...demo, tutor: async ctx => {
-    if (ctx.trigger !== 'ask') return demoTutor(ctx);
-    const exercise = ctx.message === 'Another wedding cue'
-      ? { ...marriageCard, prompt: 'Write a wish for the newlyweds.', answer: '白头偕老', accepted: [] } : marriageCard;
-    return { reply: 'Queued.', action: { kind: 'practice', title: 'Wedding wish', detail: 'For a couple.', exercise } };
-  } });
+  const j = openJournal(box.path, demo);
   const start = (mode: 'Daily mix' | 'Past mistakes') => j.act({ type: 'practice', id: randomUUID(), mode });
-  const queue = (message: string) => j.act({ type: 'tutor', id: randomUUID(), message, surface: 'home', source: '' });
+  const weddingWish = { ...marriageCard, title: 'Wedding wish', rationale: 'For a couple.' };
   try {
     await j.act({ type: 'timeZone', id: randomUUID(), timeZone: 'America/New_York' });
-    await queue('First wedding cue');
+    seedQueued(box.path, [weddingWish]);
     const cardId = (await start('Daily mix')).practice.card!.id;
     const attemptId = randomUUID();
     await j.act({ type: 'reveal', id: attemptId, cardId });
     await j.act({ type: 'skipForToday', id: randomUUID(), cardId, attemptId, form: '白首偕老' });
     await start('Past mistakes');
-    await queue('Another wedding cue');
+    seedQueued(box.path, [{ ...weddingWish, prompt: 'Write a wish for the newlyweds.', answer: '白头偕老', accepted: [] }]);
     await start('Daily mix');
     await settle(j);
     assert.ok(body(box.path).practice.cards.every(c => c.answer !== '白头偕老'));
@@ -1751,8 +1741,8 @@ for (const firstCloser of ['retry', 'callback'] as const) {
     try {
       await j.act({ id: randomUUID(), type: 'chat', message: '我老是 get distracted。', source: '' });
       await j.act({ id: randomUUID(), type: 'reflect', source: '' });
-      await j.act({ id: randomUUID(), type: 'tutor', message: 'Queue practice for 只是', surface: 'home', source: '' });
       await settle(j);
+      seedQueued(db, [scriptedQueued('只是')]);
       upsertTarget(db, { form: '也', origin: 'noticed', at: new Date().toISOString() });
       void j.curate();
       const session = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
@@ -1825,10 +1815,6 @@ for (const firstCloser of ['retry', 'callback'] as const) {
 test('a second corrected reply can skip the original callback through an accepted spelling', async () => {
   const box = sandbox();
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
-    if (ctx.trigger === 'ask') return { reply: 'Queued.', action: {
-      kind: 'practice', title: 'An invitation', detail: 'Invite someone to eat.',
-      exercise: { kind: 'open', format: 'express', prompt: ctx.message, accepted: [], choices: [], answer: '快过来吃吧。', explanation: 'Invite a guest to the table.' },
-    } };
     if (ctx.trigger === 'answer') {
       const first = ctx.message === '快过来喂！';
       const form = first ? '过来吃' : '過來吃';
@@ -1842,8 +1828,10 @@ test('a second corrected reply can skip the original callback through an accepte
   } });
   const db = new DatabaseSync(box.path, { readOnly: true });
   try {
-    for (const message of ['Call your guests to dinner.', 'Invite your cousins to lunch.'])
-      await j.act({ type: 'tutor', id: randomUUID(), message, surface: 'home', source: '' });
+    seedQueued(box.path, ['Call your guests to dinner.', 'Invite your cousins to lunch.'].map(prompt => ({
+      kind: 'open', format: 'express', title: 'An invitation', rationale: 'Invite someone to eat.',
+      prompt, accepted: [], choices: [], answer: '快过来吃吧。', explanation: 'Invite a guest to the table.',
+    })));
     const start = await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
     const first = randomUUID();
     const second = randomUUID();
@@ -2038,7 +2026,7 @@ test('an answer and its tutor observation roll back together and can be retried'
   });
   using db = new DatabaseSync(box.path);
   t.after(() => { j.close(); box.done(); });
-  await j.act({ type: 'tutor', id: 'queue', message: 'Queue practice for asking permission.', surface: 'home', source: '' });
+  seedQueued(db, [scriptedQueued('asking permission')]);
   const start = await j.act({ type: 'practice', id: 'start', mode: 'Daily mix' });
   assert.equal(start.practice.card?.kind, 'open');
   await settle(j);

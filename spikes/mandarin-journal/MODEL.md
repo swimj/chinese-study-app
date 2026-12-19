@@ -97,8 +97,14 @@ Past mistakes, capping elapsed time at three times the card estimate.
 Daily mix can continue past the ten-minute target or run out of work earlier.
 Past mistakes has its own timed review budget.
 
-Daily mix preserves the current card, explicit requests and work already
-opened. For each remaining slot it takes the first eligible prepared card
+When the learner asks the tutor for practice, the journal records the aim
+and prepares a card in the background. A deliberate request always earns
+a preparation attempt. If preparation fails, Journal activity names the
+request. A question about meaning or practice status alone creates no request.
+
+Daily mix preserves the current card and work already opened. After owed
+recalls, eligible requested cards come first. Showing a requested card
+fulfills that request. For each remaining slot it takes the first eligible prepared card
 in the tutor's order. Serving never waits for a comparison or generation of
 a new opening. With no eligible card or outstanding work, Daily mix shows
 **Nothing more ready right now**.

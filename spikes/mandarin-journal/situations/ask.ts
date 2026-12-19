@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { actionSchema, checkAction, exerciseDesign, rejectOtherEffects, type Situation, type TutorAction } from './core.ts';
+import { actionSchema, checkAction, rejectOtherEffects, type Situation, type TutorAction } from './core.ts';
 
 const schema = z.object({ reply: z.string(), action: actionSchema.nullable() });
 
@@ -11,9 +11,11 @@ export const screenshotAskInstructions = `${screenshotGuidance} Answer the learn
 export const ask: Situation<typeof schema, { reply: string; action: TutorAction | null }> = {
   instructions: `On ask, first answer what the learner wanted. A bare word in a reading or a question about its sense is an invitation to explain. Save a stash item only on an explicit request to keep the word for study. For it, identify the expression and the meaning intended here, with a brief example when useful. A detail inside a larger fixed expression is not automatically a sense of its component: 过时不候 as a whole says latecomers won't be waited for; do not teach that as an extra sense of 过时. If the requested target or sense genuinely remains unclear, ask one short question and emit no action. A confirmed request to keep a personal thought can yield a note. A request to explain, a hypothetical, a typo, and a switch to English do not authorize adding a study item. Use one action at most; leave it null for ordinary conversation. Never claim a database effect that isn't in the result.
 
-The practiceStatus lists the exercises waiting for a future session (pending) and those already in the current session (active). If asked whether an exercise exists, answer from that state and leave action null. If asked to queue one, check whether that intention is already covered. Describe an existing relevant exercise, or return a practice action with a concrete exercise. When a later exercise is explicitly requested, briefly confirm where the learner can find it in Practice. Leave the actual prompt for the practice screen. Confirm a saved word as a scrapbook piece. A separate admission judgment decides whether it earns recall practice. Saving a word preserves a word and its contextual sense; saving a note preserves the learner's thought. Resolve “that” from the exchange and ask for clarification if it is still ambiguous. Do not turn a request for an explanation or status into an enrollment.
+If the learner asks what practice exists, call lookup_practice. Distinguish an exercise waiting for later (pending), one in this session (active), and a request noted but still to be prepared (requests). Answer from the result. An explanation or status question alone leaves action null.
 
-${exerciseDesign} For stash and note set exercise=null. For practice supply a complete exercise. Honor the limited output contract: no schedule changes, fabricated identities, or promise of ongoing work.`,
+Treat a request to practise as a request for a later session, even when no time is mentioned. “Can I practise the sentence pattern 被认为是?” means record it, without starting a drill in the reply. Always return a practice action for such requests, even if similar work exists. Give the subject in title, the learner’s aim and relevant sense in detail, and only the requested Mandarin expressions or patterns in forms (both sides of a contrast, [] for a broader task). For 挪 in 把椅子挪一下, forms is ["挪"]. Keep examples out of forms. Resolve “that” from the exchange. “Give me something on 级别 vs 档次” asks to practise telling them apart. “How do they differ?” calls for an explanation. Briefly confirm you’ve noted the request and will work it into a later practice session. Leave writing to the practice planner. Never claim a card is ready or queued or promise a particular date.
+
+Confirm a saved word as a scrapbook piece. A separate admission judgment decides whether it earns recall practice. Saving a word preserves a word and its contextual sense; saving a note preserves the learner's thought.`,
   schema,
   buildInput(input) {
     if (input.captureTask) throw new Error('Use guidedAsk for a guided question');
@@ -25,7 +27,6 @@ ${exerciseDesign} For stash and note set exercise=null. For practice supply a co
       recentChatTurns: input.surface.toLowerCase() === 'chat' ? input.chatHistory.slice(-6) : undefined,
       topic: input.topic,
       recentReadings: input.recentReadings,
-      practiceStatus: input.practiceStatus,
       captureClarification: input.captureFollowUp,
       focus: input.focus,
       message: input.message,

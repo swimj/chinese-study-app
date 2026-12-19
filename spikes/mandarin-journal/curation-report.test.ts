@@ -50,7 +50,7 @@ test('offline CLI compares the actual fixture without changing the database, led
   const file = path + '.curation.json';
   const report = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(report.version, 'curate-v7');
+  assert.equal(report.version, 'curate-v8');
   assert.equal(report.counts.selected, 1);
   const trace = traceReport(path, ['--report', file]);
   assert.match(trace, /selected #1 · value high · Say that something distracts you/);

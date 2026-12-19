@@ -19,7 +19,6 @@ const photo = { input: { image: 'read screenshot', focus } };
 const captureTask = { intent: 'chosen task', question: 'custom question', response: 'learner interpretation or context' };
 const clarification = { text: 'original submission', question: 'resolve ambiguity', previousReply: 'prior clarification' };
 const cue = { prompt: 'visible task', hint: 'meaning cue', translation: 'sentence meaning' };
-const card = { title: 'identify exercise', ...cue };
 const turn = { role: 'speaker', text: 'conversation continuity', source: 'ground reference', id: 'unused' };
 // Journal history passes through the stored Message, including Tutor bookkeeping.
 const history = {
@@ -74,9 +73,10 @@ export const modelCalls = {
         takeaways: { quote: 'learner wording', text: 'teaching point', messageId: 'unused', annotationId: 'unused' },
       },
       recentTutorTurns: history, recentChatTurns: turn, recentReadings: 'resolve reading references',
-      practiceStatus: { pending: card, active: card }, captureClarification: clarification,
+      captureClarification: clarification,
     },
-    photo, tools: ['recall'], output: { reply: 'Tutor conversation', action },
+    photo, tools: ['recall', 'lookup_practice'], output: { reply: 'Tutor conversation',
+      action: { kind: 'save or request practice', title: 'item or practice subject', detail: 'saved detail or learner aim', forms: 'practice exclusions and contrast' } },
   },
   guideCapture: {
     purpose: 'Suggest next steps for a Stash submission.',
@@ -172,6 +172,7 @@ export const modelCalls = {
   practiceGen: {
     purpose: 'Write one practice card for the selected focus.',
     input: { trigger: 'unused', surface: 'practice mode', message: 'task', target, ...writer, previousPrompts,
+      learnerRequests: { title: 'requested subject', detail: 'learner aim', message: 'original request' },
       difficulty: 'known obstacle', compareForms: 'contrast set', taughtWith: 'avoid taught sentences',
       encounter: 'personal context', allowedForms: 'eligible card types', requestedOpenFormat: 'comparison format',
       choiceContrast: { target: 'correct option', confusedForms: 'observed distractors' } },
@@ -228,7 +229,7 @@ export const modelCalls = {
     input: {
       asOf: 'evidence cutoff', today: 'learning day', excluded: 'unavailable forms',
       candidates: {
-        id: 'assessment key', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
+        id: 'assessment key', learnerRequest: 'required practice aim', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
         target: { kind: 'expression type', gloss: 'meaning', pinyin: 'reading', origin: 'provenance', createdAt: 'age', correction,
           hosted: { addedAt: 'first save', lastPractisedAt: 'recency', dueAt: 'review timing', attempts: 'exposure',
             incorrect: 'error count', lastIncorrectAt: 'last miss', recentMistakes: 'error pattern' } },

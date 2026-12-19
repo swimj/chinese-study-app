@@ -6,10 +6,11 @@ import type { DatabaseSync } from 'node:sqlite';
 import type { ActivityStore } from './activity.ts';
 import { addPrior, appendPass, initializeHistory, type HistoricalDecision } from './curation-history.ts';
 import { collectCuration, type Candidate } from './curation-pool.ts';
-import { curate, decisions, instructions, version, type Group } from './curation-report.ts';
+import { curate, decisions, honorRequests, instructions, version, type Group } from './curation-report.ts';
 import { curationView, type CurationView } from './curation-view.ts';
 import { practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
+import { initializeRequests } from './practice-requests.ts';
 import { transaction } from './practice-storage.ts';
 import type { CardKind } from './session.ts';
 import { TUTOR_MODEL, type PreparationRetry } from './tutor.ts';
@@ -76,6 +77,7 @@ export function initializeCuration(db: DatabaseSync) {
       id INTEGER PRIMARY KEY CHECK (id=1), pid INTEGER, owner TEXT, compared TEXT);
     INSERT OR IGNORE INTO curation_worker(id) VALUES (1);
   `);
+  initializeRequests(db);
   // Queue status changes on assignment and replacement. Keep the completed
   // attempts separately, including the rejection if we restart mid-retry.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_preparations') WHERE name='attempts'").get())
@@ -116,12 +118,17 @@ function resumeAttempt(json: string, plan: Plan): Rejection {
     rejectedDraft: prior.reminderDraft && { reminder: prior.reminderDraft } };
 }
 
+export function requested(plan: Plan) {
+  return plan.members.some(c => c.request);
+}
+
 type Row = { status: string; rejection?: Rejection; plan: Plan; card: QueuedCard | null };
 function pool(db: DatabaseSync): Row[] {
   return db.prepare(`SELECT p.status,p.plan,p.card,
       CASE WHEN p.status='selected' THEN p.attempts->0 END AS rejection FROM curation_preparations p
     JOIN curation_decisions d ON d.id=p.decision
-    WHERE p.status IN ('selected','ready','reserve') ORDER BY p.status='reserve', d.rank`).all().map(row => {
+    WHERE p.status IN ('selected','ready','reserve')
+    ORDER BY EXISTS(SELECT 1 FROM practice_requests r WHERE r.decision=p.decision) DESC, p.status='reserve', d.rank, p.rowid`).all().map(row => {
       const plan: Plan = JSON.parse(String(row.plan));
       return { plan,
         status: String(row.status), rejection: row.rejection ? resumeAttempt(String(row.rejection), plan) : undefined,
@@ -130,9 +137,22 @@ function pool(db: DatabaseSync): Row[] {
     });
 }
 
+export function waitingExercises(db: DatabaseSync) {
+  return db.prepare("SELECT card FROM curation_preparations WHERE status IN ('ready','reserve') AND card IS NOT NULL")
+    .all().map(row => JSON.parse(String(row.card)) as QueuedCard);
+}
+
 function change(db: DatabaseSync, id: string, status: string, detail: string, card?: QueuedCard) {
   db.prepare('UPDATE curation_preparations SET status=?, at=?, detail=?, card=coalesce(?,card) WHERE decision=?')
     .run(status, new Date().toISOString(), detail, card ? JSON.stringify(card) : null, id);
+  if (status === 'failed' || status === 'invalidated') {
+    for (const row of db.prepare('SELECT title FROM practice_requests WHERE decision=?').all(id)) {
+      const activity = { id: randomUUID(), at: new Date().toISOString(), source: 'Practice',
+        text: 'Couldn’t prepare the practice you requested for ' + row.title + '.' };
+      db.prepare("UPDATE journal SET body=json_insert(body,'$.activity[#]',json(?)),revision=revision+1 WHERE id=1")
+        .run(JSON.stringify(activity));
+    }
+  }
 }
 
 export function invalidatePlans(db: DatabaseSync, forms: string[], event?: string) {
@@ -146,7 +166,8 @@ export function invalidatePlans(db: DatabaseSync, forms: string[], event?: strin
 // carry the actual exercise into a new decision for an identical revision.
 function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[], current: ReturnType<typeof index>) {
   const original = index(data);
-  const previous = pool(db);
+  // A request owns its original preparation through retry, assignment or failure.
+  const previous = pool(db).filter(row => !requested(row.plan));
   const selected = history.filter(item => item.group.decision === 'selected').map(item => makePlan(item, data, original));
   for (const { plan, card } of previous) {
     // A deliberate decline, regrouping or change of introduction must also
@@ -168,6 +189,12 @@ function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[]
     insert.run(plan.id, plan.revision, stale ? 'invalidated' : card ? 'ready' : 'selected', new Date().toISOString(),
       stale ? 'Evidence changed during comparison' : card ? 'Carried over' : 'Awaiting preparation',
       card ? JSON.stringify(card) : null, JSON.stringify(plan));
+    if (!stale) for (const member of plan.members) {
+      if (!member.request) continue;
+      const bound = db.prepare('UPDATE practice_requests SET decision=? WHERE event=? AND decision IS NULL')
+        .run(plan.id, member.request.eventId);
+      if (!bound.changes) throw new Error('Practice request already bound to a preparation');
+    }
   }
   return selected;
 }
@@ -206,7 +233,7 @@ export function curationWorker(options: Options) {
     const seals = index(data);
     const check = options.checks();
     for (const { plan, card } of pool(db)) {
-      if (plan.fingerprint !== seals.for(plan.members) || card && check(plan, card, false))
+      if ((!requested(plan) && plan.fingerprint !== seals.for(plan.members)) || card && check(plan, card, false))
         change(db, plan.id, 'invalidated', 'Stale evidence or eligibility');
     }
     return data;
@@ -236,7 +263,7 @@ export function curationWorker(options: Options) {
     let groups: Group[] = [];
     try {
       if (input.candidates.length) {
-        if (compare) groups = await compare(input);
+        if (compare) groups = honorRequests(input, await compare(input));
         else {
           const result = await curate(input);
           raw = result.raw;
@@ -272,9 +299,9 @@ export function curationWorker(options: Options) {
         const ready = new Set<string>();
         for (const row of rows) {
           if (row.status === 'reserve') continue;
+          if (!requested(row.plan) && ready.size >= READY) break;
           if (!row.card) return row;
           if (!check(row.plan, row.card, true)) ready.add(openingKey(row.card));
-          if (ready.size >= READY) break;
         }
         // Never strand the learner if all generation calls failed. Once the
         // replacement is usable the previous decisions are historical only.
@@ -304,7 +331,7 @@ export function curationWorker(options: Options) {
         }
         const row = db.prepare('SELECT status,detail FROM curation_preparations WHERE decision=?').get(plan.id)!;
         if (row.status !== 'selected') return record(String(row.status), String(row.detail));
-        if (index(read()).for(plan.members) !== plan.fingerprint) {
+        if (!requested(plan) && index(read()).for(plan.members) !== plan.fingerprint) {
           const reason = 'Evidence changed during preparation';
           record('invalidated', reason);
           change(db, plan.id, 'invalidated', reason);
@@ -319,8 +346,9 @@ export function curationWorker(options: Options) {
             record('rejected', gap, attempt);
             return change(db, plan.id, 'selected', 'Retrying after rejection · ' + gap);
           }
-          record('deferred', gap, attempt);
-          return change(db, plan.id, 'deferred', rejection ? `First attempt failed · ${rejection.reason}. Retry failed · ${gap}` : gap);
+          const status = requested(plan) ? 'failed' : 'deferred';
+          record(status, gap, attempt);
+          return change(db, plan.id, status, rejection ? `First attempt failed · ${rejection.reason}. Retry failed · ${gap}` : gap);
         }
         if ('gap' in result) return reject(result);
         const failure = options.checks()(plan, result.card, false);
@@ -412,7 +440,7 @@ export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan,
   let ready: { card: QueuedCard; plan: Plan } | undefined;
   const remaining = new Set<string>();
   for (const { plan, card } of rows) {
-    if (seals.for(plan.members) !== plan.fingerprint) {
+    if (!requested(plan) && seals.for(plan.members) !== plan.fingerprint) {
       change(db, plan.id, 'invalidated', 'Changed since preparation');
       if (!ready) bypassed.push({ decision: plan.id, reason: 'Stale evidence' });
       continue;

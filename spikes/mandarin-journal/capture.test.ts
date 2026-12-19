@@ -136,7 +136,7 @@ test('Home capture answers omit recent tutor turns and ordinary Tutor replies in
     assert.equal(ask.message, submission.text);
     if (trigger === 'guidedAsk') {
       assert.deepEqual(ask.tutorHistory, []);
-      assert.equal(ask.practiceStatus, undefined);
+      assert.equal(ask.lookupPractice, undefined);
       assert.equal(ask.topic, undefined);
     } else {
       assert.deepEqual(situations.ask.buildInput(ask).recentTutorTurns, [], submission.captureKind);

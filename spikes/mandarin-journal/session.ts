@@ -7,7 +7,7 @@ import { practiceDay } from './day.ts';
  * new word and asks nothing. settle: a typed recall of a word taught on a lesson card,
  * at the stage its lifecycle is in.
  */
-export type TutorPurpose = 'teach' | 'settle' | 'review' | 'weakness' | 'material';
+export type TutorPurpose = 'requested' | 'teach' | 'settle' | 'review' | 'weakness' | 'material';
 export type Purpose = TutorPurpose | 'remind' | 'read';
 /** first: the recall after a word's lesson; scheduled: a settling recall; checkup: the one after graduation. */
 export type Stage = 'first' | 'scheduled' | 'checkup';
@@ -22,6 +22,7 @@ export type CardKind = 'choice' | 'open' | 'recall';
  * of one expression.
  */
 export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
+  if (purpose === 'requested') return ['recall', 'choice', 'open'];
   if (purpose === 'material') return ['open'];
   return contrast && purpose !== 'teach' && purpose !== 'settle' ? ['recall', 'choice'] : ['recall'];
 }

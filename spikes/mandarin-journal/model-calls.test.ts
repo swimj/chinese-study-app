@@ -192,7 +192,7 @@ test('serialized SDK messages, tools and selected schemas', async t => {
   };
   const base: TurnContext = {
     trigger: 'ask', surface: 'chat', message: text, source: text, topic: text, saved: [],
-    chatHistory: [chatTurn], tutorHistory: [tutorTurn], recentReadings: [text], practiceStatus: { pending: [], active: [] },
+    chatHistory: [chatTurn], tutorHistory: [tutorTurn], recentReadings: [text], learnerRequests: [{ title: text, detail: text, message: text }],
     captureFollowUp: { text, question: text, previousReply: text }, reflectionTurns: [{ id: '1', role: 'user', text }],
     externalMoment: { title: text, forms: [text], learnerQuote: text, difficulty: text, tutorFeedback: text, explicitSave: true },
     wordIntake: { text, context: text, history: [], localWords: [] },

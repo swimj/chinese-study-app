@@ -231,7 +231,7 @@ test('a legacy freeform stash still requires semantic review; unknown offline ta
       if (ctx.trigger === 'ask')
         return {
           reply: 'Saved.',
-          action: { kind: 'stash', title: '蜘', detail: 'A spider.', exercise: null },
+          action: { kind: 'stash', title: '蜘', detail: 'A spider.' },
         };
       return demoTutor(ctx);
     },

@@ -13,6 +13,7 @@ import { readerLedger } from './reader-ledger.ts';
 import { eventById, events, judgments } from './record.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
+import { seedQueued } from './test/queued.ts';
 
 const known = 'Knew it';
 const notKnown = "Didn't know";
@@ -263,17 +264,16 @@ test('an open-answer callback takes the place of an already prepared Read on its
   const form = '透透气';
   const cue = 'Say you need to step outside for a breath of fresh air.';
   const { j, db, tap, settle, start, next, prepared } = setup(t, ctx => {
-    if (ctx.trigger === 'ask') return { reply: 'Queued.', action: {
-      kind: 'practice', title: 'Plans after class', detail: 'Answer a friend.',
-      exercise: { kind: 'open', format: 'express', prompt: '下课以后，你打算做什么？',
-        accepted: [], choices: [], answer: '出去走走。', explanation: 'Tell your friend what you want to do.' },
-    } };
     if (ctx.trigger === 'answer') return { landed: false, reply: '你可以说“出去透透气”。', callback: {
       form, reason: 'The learner reached for a breath of fresh air.',
       recall: { prompt: cue, accepted: [], explanation: 'Get a breath of fresh air.' },
     } };
   });
-  await j.act({ id: randomUUID(), type: 'tutor', message: 'Queue practice.', surface: 'home', source: '' });
+  seedQueued(db, [{
+    kind: 'open', format: 'express', title: 'Plans after class', rationale: 'Answer a friend.',
+    prompt: '下课以后，你打算做什么？',
+    accepted: [], choices: [], answer: '出去走走。', explanation: 'Tell your friend what you want to do.',
+  }]);
   await settle();
   tap(form, 'one', '出去透透气。');
   tap(form, 'two', '我出去透透气。');
