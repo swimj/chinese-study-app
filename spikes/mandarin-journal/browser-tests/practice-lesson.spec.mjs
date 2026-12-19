@@ -20,7 +20,13 @@ fixtureTest('the lesson reveals its target immediately and its reading on demand
   const translation = intro.locator('.beat-translation');
   await expect(translation).toBeVisible();
   await page.evaluate(() => document.fonts.ready);
-  const before = await translation.boundingBox();
+  // A tap can scroll the viewport to bring a control into view. Compare
+  // document coordinates to catch reflow independently of that scrolling.
+  const position = () => translation.evaluate(el => {
+    const { x, y, width, height } = el.getBoundingClientRect();
+    return { x: x + window.scrollX, y: y + window.scrollY, width, height };
+  });
+  const before = await position();
   if (isMobile) await toggle.tap();
   else {
     await expect(toggle).toHaveCSS('opacity', '0');
@@ -28,7 +34,7 @@ fixtureTest('the lesson reveals its target immediately and its reading on demand
   }
   await expect(reading).toBeVisible();
   await expect(toggle).toHaveAccessibleDescription(/xíngchéng bìhuán/);
-  expect(await translation.boundingBox()).toEqual(before);
+  expect(await position()).toEqual(before);
   await page.screenshot({ path: info.outputPath('lesson.png') });
   if (isMobile) await toggle.tap();
   else await translation.hover();
@@ -49,13 +55,14 @@ fixtureTest('the lesson reveals its target immediately and its reading on demand
   await expect(reading).toBeHidden();
   if (!isMobile) await page.setViewportSize({ width: 560, height: 850 });
   await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
-  const enlarged = await translation.boundingBox();
+  await chinese.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const enlarged = await position();
   if (isMobile) await toggle.tap();
   else await toggle.press('Enter');
   await expect(reading).toBeVisible();
-  expect(await translation.boundingBox()).toEqual(enlarged);
+  expect(await position()).toEqual(enlarged);
   expect(await intro.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  await intro.screenshot({ path: info.outputPath('lesson-enlarged.png') });
+  await page.screenshot({ path: info.outputPath('lesson-enlarged.png') });
 });
 
 fixtureTest('tap, keyboard and selection lookups use only the original Chinese sentence', async ({ page, fixtureURL, isMobile }) => {
@@ -91,7 +98,8 @@ fixtureTest('tap, keyboard and selection lookups use only the original Chinese s
 
   const key = chinese.getByRole('button', { name: /^Look up / });
   await key.focus();
-  for (const glyph of sentence.slice(0, start).matchAll(/\p{Script=Han}/gu)) await page.keyboard.press('ArrowRight');
+  const steps = sentence.slice(0, start).match(/\p{Script=Han}/gu).length;
+  for (let i = 0; i < steps; i++) await page.keyboard.press('ArrowRight');
   await expect(key).toHaveAccessibleName('Look up 形');
   await lookup(() => key.press('Enter'), 'tap', start, start + 1);
 

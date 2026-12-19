@@ -208,7 +208,8 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
 }
 .beat-sentence .beat-chinese { width: fit-content; }
 .beat-sentence .pinyin-disclosure { display: contents; }
-.beat-sentence .pinyin-toggle {
+.beat-sentence .pinyin-toggle,
+.beat-sentence .pinyin-toggle:hover:enabled {
   padding-inline: .5rem;
   text-decoration: none;
   background: var(--tint);

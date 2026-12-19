@@ -74,7 +74,7 @@ import { OfflineMediaUnavailable } from './media/demo.ts';
 import type { MediaOutcome } from './situations/media.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
-import { citationRanges, citedSpan, recordNoticedTargets } from './noticed-targets.ts';
+import { citationAnchors, citedSpan, recordNoticedTargets } from './noticed-targets.ts';
 import { noticeSourcesFor, type NoticeRequest } from './situations/notice.ts';
 import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RetryJudgment } from './situations/feedback.ts';
 import {
@@ -489,6 +489,31 @@ function feedbackNeighbors(s: State, id: string, attemptTime: AttemptTime) {
   return { olderId: recent(feedback[index - 1]), newerId: recent(feedback[index + 1]) };
 }
 
+function lessonTargetRanges(text: string, form: string) {
+  const anchors = citationAnchors(form);
+  if (!anchors) return refreshTargetRanges(text, form);
+  const ranges = [];
+  let offset = 0;
+  while (anchors.length && offset < text.length) {
+    // Find a complete construction, then work backwards from its end. In
+    // “把门关上，别把这件事看得太绝对” the second 把 belongs to the pattern.
+    for (const anchor of anchors) {
+      const start = text.indexOf(anchor, offset);
+      if (start < 0) return ranges;
+      offset = start + anchor.length;
+    }
+    const match = [];
+    let before = offset;
+    for (const anchor of anchors.toReversed()) {
+      const start = text.lastIndexOf(anchor, before - anchor.length);
+      match.push({ start, end: start + anchor.length });
+      before = start;
+    }
+    ranges.push(...match.reverse());
+  }
+  return ranges;
+}
+
 // Derive marks at display time so saved lessons use the same positions as new ones.
 function teachingView(card: QueuedCard) {
   if (card.kind !== 'lesson') return card.teaching;
@@ -498,10 +523,7 @@ function teachingView(card: QueuedCard) {
     const corrected = beat.parts.find(part => part.kind === 'chinese');
     const parts = beat.parts.map(part => {
       if (part.kind !== 'chinese' || (card.correction && part !== corrected)) return part;
-      const targetRanges = /…|\.{3}/u.test(card.answer)
-        ? citationRanges(part.text, card.answer)
-        : refreshTargetRanges(part.text, card.answer);
-      return { ...part, targetRanges };
+      return { ...part, targetRanges: lessonTargetRanges(part.text, card.answer) };
     });
     return { ...beat, parts };
   });
