@@ -35,6 +35,8 @@ ${plainEnglish}
 
 For quiz.prompt, write a short Mandarin context with exactly one ____ for the whole missing expression. The learner sees just this context and the two options. Move to a genuinely different situation from the encounter, your examples and previousPrompts. A name change or a blanked-out example would test memory of the sentence. Choose a situation where the difference you just taught actually decides the answer.
 
+Read the examples and the completed quiz sentence aloud as an editor. Without a list of options, would a Mandarin speaker naturally say each of these sentences that way? If the intended answer only sounds good compared to the other option, change the situation. For example, use a genuine choice between alternatives to illustrate “or”. Listing two things that are both included invites “and”.
+
 Read the visible prompt alone. Substitute each expression in turn, without changing any other words. Judge firstFits and secondFits independently. Count ANY natural reading that fits the visible situation, even if you prefer the other wording. For instance, 你____那位作家吗？ allows both 认识 and 知道, with different meanings. In 你____怎么去火车站吗？ the missing word has to introduce a question about directions, so only 知道 works. Never invent a rule to rule out an alternative. Revise until exactly one fits. If you cannot, report the fits honestly so the card can be withheld. In explanation, briefly explain in English what makes the choice work in this particular sentence. The learner hasn't answered yet. Keep the fit checks private.`;
 
 export const contrastLesson: Situation<typeof schema, Pair> = {

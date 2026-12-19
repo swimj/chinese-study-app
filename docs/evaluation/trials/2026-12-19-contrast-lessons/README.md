@@ -79,17 +79,6 @@ The distinction depends on the speaker's attitude. The validation checks
 that the writer identifies exactly one natural fit. It cannot independently
 settle a disputed Mandarin judgment.
 
-## Reproducing the trial
-
-With journal dependencies installed and `OPENAI_API_KEY` set, run
-`node run.mjs` here for one comparison per pool. An optional case name
-such as `reservation` runs a single pool. Run `node write.mjs` to generate
-lessons from the frozen first set of revised selections. Both commands
-make paid model calls and print JSON lines. Neither opens a journal.
-The [workflow tests](../../../../spikes/mandarin-journal/contrast-lesson-workflow.test.ts)
-separately force unsupported selections, including one with zero matching
-lookups, and exercise the worker, retries and session behavior offline.
-
 ## Follow-up expectations for one encounter
 
 In a new synthetic pool, the learner looked up 还是 several times in a
@@ -133,3 +122,32 @@ Check that the completed sentence sounds like something a speaker
 would choose freely. A cue for which a third word is clearly more natural
 fails review even if one option is better than the other. Apply the
 same standard to the examples.
+
+### Result after checking the completed sentences
+
+The [v3 drafts](lessons-v3.jsonl) all passed validation on the first try.
+Both follow-up runs used `gpt-6-luna` at high reasoning effort. The writer
+led with asking someone which mode of transport they want, then used a
+delivery example with 或者 to show that either address is possible.
+It explained the distinction without assuming the learner had encountered
+或者 independently. The photographer asking a couple to choose an indoor
+or outdoor shoot makes 还是 the natural choice. This depends on reading
+the question as a request to choose. 或者 can occur in yes/no questions.
+
+The other quizzes use 只是 to qualify praise for a new colleague and 终于
+for a river overflowing after three days of rain. The speaker's fear makes
+the relief implied by 总算 unlikely. These are judgments about the situations
+as written. Three drafts cannot establish that a writer always notices
+ambiguity.
+
+## Reproducing the trial
+
+With journal dependencies installed and `OPENAI_API_KEY` set, run
+`node run.mjs` here for one comparison per pool. An optional case name
+such as `reservation` runs a single pool. Run `node write.mjs` to generate
+lessons from the first two revised selections and the first
+selected 还是 comparison. Both commands
+make paid model calls and print JSON lines. Neither opens a journal.
+The [workflow tests](../../../../spikes/mandarin-journal/contrast-lesson-workflow.test.ts)
+separately force unsupported selections, including one with zero matching
+lookups, and exercise the worker, retries and session behavior offline.
