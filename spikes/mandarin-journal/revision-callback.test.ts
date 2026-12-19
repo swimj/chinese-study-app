@@ -65,7 +65,7 @@ async function startFixture(t: TestContext) {
   const db = new DatabaseSync(path, { readOnly: true });
   t.after(() => { journal.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
   for (const topic of ['asking permission', '责任分配', '毫无关系']) {
-    await journal.act({ type: 'tutor', id: 'queue-' + topic, message: 'Queue practice for ' + topic, surface: 'home', source: '' });
+    await journal.act({ type: 'tutor', id: 'queue-' + topic, message: 'Queue practice for ' + topic, surface: 'home', source: 'Can I ask a question?' });
   }
   const opener = (await journal.act({ type: 'practice', id: 'start', mode: 'Daily mix' })).practice.card;
   assert.equal(opener?.kind, 'open');
@@ -105,6 +105,7 @@ for (const [submission, correct, gradeSource] of [
     const action = { type: 'answer', id: 'revision', cardId: card.id, answer: submission } as const;
     const graded = await journal.act(action);
     assert.equal(graded.practice.result?.correct, correct);
+    assert.equal(graded.attempts.at(-1)?.card.source, 'Can I ask a question?');
     assert.deepEqual((await journal.act(action)).practice.result, graded.practice.result);
     assert.equal(feedbackCalls.length, gradeSource === 'rule' ? 0 : 1);
     if (gradeSource === 'tutor') {

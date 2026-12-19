@@ -128,7 +128,8 @@ test('Daily mix quotes one reading line, then records an everyday question when 
   const answerId = randomUUID();
   const answered = await j.act({ id: answerId, type: 'answer', cardId: everyday.id, answer: '我一般吃面包。' });
   assert.equal(answered.attempts.at(-1)?.card.everydayQuestion, true);
-  assert.equal(answered.attempts.at(-1)?.card.source, 'Everyday question');
+  assert.equal(answered.attempts.at(-1)?.card.source, '');
+  assert.deepEqual(body(box.path).practice.session.uses, { [calls[0].source]: 1, [calls[1].source]: 1 });
   assert.equal(eventById(db, answerId)?.context.everydayQuestion, true);
   await settle(j);
 });
@@ -591,7 +592,7 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
     ...demo,
     tutor: async (ctx) => {
       if (ctx.trigger !== 'practice') return demoTutor(ctx);
-      asked.push({ form: ctx.source.match(/^Target: (\S+)/)?.[1] ?? 'material', message: ctx.message, forms: ctx.exerciseForms });
+      asked.push({ form: ctx.practiceWord?.title ?? 'material', message: ctx.message, forms: ctx.exerciseForms });
       return demoTutor(ctx);
     },
   });
@@ -1661,7 +1662,9 @@ test('an offline fixture correction returns in a new setting and its recall link
     const miss = { id: randomUUID(), type: 'answer' as const, cardId: recall.id, answer: '过来喂' };
     const missed = await j.act(miss);
     assert.equal(missed.practice.result?.correct, false);
-    const savedExplanation = missed.attempts.find(a => a.id === miss.id)!.card.explanation;
+    const saved = missed.attempts.find(a => a.id === miss.id)!.card;
+    assert.equal(saved.source, first.attempts.at(-1)?.card.source);
+    const savedExplanation = saved.explanation;
     assert.equal(savedExplanation, '过来吃 brings the person doing the eating over to where the food is.');
     assert.equal(missed.practice.result.feedback,
       '过来吃\nIn 过来喂, the one coming over does the feeding. In 过来吃, the one coming over eats.');
@@ -1727,7 +1730,7 @@ for (const firstCloser of ['retry', 'callback'] as const) {
       if (ctx.trigger === 'wordVariant') throw new Error('No new cloze available');
       if (ctx.trigger === 'practice') {
         practiceCalls++;
-        if (ctx.source.startsWith('Target: 也')) return recallCard();
+        if (ctx.practiceWord?.title === '也') return recallCard();
       }
       if (ctx.trigger === 'miss') {
         availability.push(!!ctx.callbackAvailable);
@@ -2226,7 +2229,7 @@ function lessonTutor() {
   return {
     ...demo,
     tutor: async (ctx: TurnContext) => {
-      if (ctx.trigger !== 'practice' || !ctx.source.startsWith('Target: 透透气')) return demoTutor(ctx);
+      if (ctx.trigger !== 'practice' || ctx.practiceWord?.title !== '透透气') return demoTutor(ctx);
       return {
         reply: '',
         action: { kind: 'practice' as const, title: 'Recall', detail: 'd', exercise: { kind: 'recall' as const, prompt: 'Step out for some air. ' + ++made, accepted: [], choices: [], answer: '透透气', explanation: 'e' } },
@@ -2366,7 +2369,7 @@ test('wrap-up can finish if the tutor cannot supply the owed lesson recall', asy
   const gate = new Promise<void>(resolve => { release = resolve; });
   const backend = lessonTutor();
   const j = openJournal(box.path, { ...backend, tutor: async ctx => {
-    if (ctx.trigger === 'practice' && ctx.source.startsWith('Target: 透透气')) {
+    if (ctx.trigger === 'practice' && ctx.practiceWord?.title === '透透气') {
       await gate;
       return { reply: '', action: null };
     }
@@ -2380,6 +2383,7 @@ test('wrap-up can finish if the tutor cannot supply the owed lesson recall', asy
   release();
   await settle(j);
   const { session } = body(box.path).practice;
+  assert.deepEqual(session.skipped, ['Target: 透透气 · Get some fresh air.']);
   assert.equal(session.stopped, 'exhausted');
   assert.equal(session.ended, true);
 });
@@ -2398,7 +2402,7 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
       form, reason: 'The learner wanted a breath of fresh air.', recall: { prompt: cue, accepted: [], explanation: 'Get a breath of air.' },
     } };
     if (ctx.trigger !== 'practice') return demoTutor(ctx);
-    if (ctx.source.startsWith('Target: ' + form)) {
+    if (ctx.practiceWord?.title === form) {
       started();
       await gate;
       throw new Error('lesson recall unavailable');

@@ -314,11 +314,12 @@ test('opening or revisiting a reading supplies recent material to the tutor and 
       [docs[0].source, docs[3].source, docs[2].source]);
     await journal.curate();
     const sources = inputs.filter(ctx => ctx.trigger === 'practice').map(ctx => {
-      const { source } = situations.practiceGen.buildInput(ctx);
-      assert.ok(typeof source === 'string');
-      return source;
+      const { encounter } = situations.practiceGen.buildInput(ctx);
+      if (ctx.openWriting?.material === 'none') return '';
+      assert.ok(typeof encounter === 'string');
+      return encounter;
     });
-    for (const doc of docs.slice(0, 4)) assert.ok(sources.some(source => source.startsWith(doc.full)));
+    for (const doc of docs.slice(0, 4)) assert.ok(sources.includes(doc.full));
     assert.ok(!sources.some(source => source.startsWith(docs[4].full)), 'the unopened reading stays out');
     await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.deepEqual(journal.get().saved, []);

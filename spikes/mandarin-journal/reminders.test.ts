@@ -258,7 +258,7 @@ test('a due recall comes first and the newly taught word’s read check preserve
   const form = '值得';
   const { j, record } = setup(t, ctx => {
     if (ctx.trigger !== 'practice') return demoTutor(ctx);
-    if (!ctx.source.startsWith('Target: ' + form)) return { reply: '', action: null };
+    if (ctx.practiceWord?.title !== form) return { reply: '', action: null };
     return { reply: '', action: { kind: 'practice', title: 'Recall', detail: 'Review this expression.', exercise: {
       kind: 'recall', prompt: 'Be worth doing.', answer: form, choices: [], accepted: [], explanation: 'Use 值得.',
     } } };

@@ -43,6 +43,10 @@ export interface TurnContext {
   /** Admission: whether something the learner asked about should also be taught. */
   admission?: AdmissionRequest;
   media?: MediaRequest;
+  writer?: { focus: string; earlierTeaching?: string };
+  difficulty?: string;
+  compareForms?: string[];
+  taughtWith?: string[];
   practiceWord?: { title: string } & WordContent;
   message: string;
   surface: string;

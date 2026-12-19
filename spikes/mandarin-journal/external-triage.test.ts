@@ -330,7 +330,11 @@ test('a later external intake leaves the earlier local card attributed to its or
 });
 
 test('broad material supplies one linked open exercise and a plain note stays out of practice', async t => {
-  const { journal, db } = fixture(t);
+  const calls: TurnContext[] = [];
+  const { journal, db } = fixture(t, async ctx => {
+    if (ctx.openWriting && ctx.source || ctx.trigger === 'answer') calls.push(ctx);
+    return demoTutor(ctx);
+  });
   const exerciseSource = capture(material, { difficulty: 'Following the condition and its consequence.' });
   const noteOnly = capture(plainNote, { explicitSave: true });
   await journal.act(exerciseSource);
@@ -357,6 +361,10 @@ test('broad material supplies one linked open exercise and a plain note stays ou
   assert.equal(card.externalNoteId, exerciseSource.id);
   const answerId = randomUUID();
   await journal.act({ type: 'answer', id: answerId, cardId: card.id, answer: '我下班以后才有空。' });
+  assert.equal(calls[0].difficulty, exerciseSource.difficulty);
+  assert.equal(calls[0].source, material);
+  assert.equal(JSON.parse(calls.find(c => c.trigger === 'answer')!.source).source, material);
+  assert.equal(journal.get().attempts.at(-1)?.card.source, material);
   assert.deepEqual(eventById(db, answerId)?.targets, []);
   assert.equal(eventById(db, answerId)?.context.externalNoteId, exerciseSource.id);
 });

@@ -69,7 +69,7 @@ test('Daily mix teaches an admitted lookup and offers a declined lookup with its
   assert.equal(lesson?.kind, 'lesson');
   assert.equal(lesson.prompt, '散场');
   const encounter = calls.find(c => c.trigger === 'teach')?.teach?.encounter;
-  assert.match(encounter ?? '', /^散场以后，我们一起回家。\nTeaching intention: .+/);
+  assert.equal(encounter, '散场以后，我们一起回家。');
   const reviews = lookupReviews(db);
   assert.deepEqual(reviews.map(r => [r.encounter.form, r.encounter.count, r.encounter.readingCount, r.body.decisions[0].admit]),
     [['散场', 2, 2, true], ['氍毹', 2, 1, false]]);

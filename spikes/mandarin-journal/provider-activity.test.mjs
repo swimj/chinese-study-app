@@ -59,7 +59,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
     await tutorTurn({ ...practice, openWriting });
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['practiceGen-v6', 'practiceGen-material-v7']);
+    ['practiceGen-v7', 'practiceGen-material-v8']);
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {
@@ -79,7 +79,7 @@ test('Model activity labels the paired recall and word retry prompts', async t =
     for (const turn of turns) await tutorTurn(turn);
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['correctionLesson-v5', 'refresh-v4', 'wordVariant-v4']);
+    ['correctionLesson-v6', 'refresh-v5', 'wordVariant-v4']);
 });
 
 test('screenshot classification and its tutor answer send pixels and meter both calls without retaining content in the trace', async t => {

@@ -25,7 +25,11 @@ async function settle(journal: ReturnType<typeof openJournal>) {
 test('one correction in a Talk reflection teaches the learner’s line before a spaced recall in a fresh situation', async () => {
   const dir = mkdtempSync(join(tmpdir(), 'journal-noticed-correction-'));
   const path = join(dir, 'journal.db');
-  let journal = openJournal(path, demo);
+  const calls: TurnContext[] = [];
+  let journal = openJournal(path, { ...demo, async tutor(ctx) {
+    if (ctx.correctionLesson) calls.push(ctx);
+    return demoTutor(ctx);
+  } });
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     const line = '下乡这个事情并不能看待得那么绝对。';
@@ -51,6 +55,11 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
     const opened = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const lesson = opened.practice.card!;
     assert.equal(lesson.kind, 'lesson');
+    assert.ok(calls[0].writer?.focus);
+    assert.equal(calls[0].correctionLesson?.line, line);
+    assert.equal(calls[0].correctionLesson?.note, correction.note);
+    assert.deepEqual(calls[0].correctionLesson?.relatedForms, correction.relatedForms);
+    assert.equal(db.prepare("SELECT card->>'source' AS source FROM curation_preparations WHERE card->>'id'=?").get(lesson.id)?.source, line);
     const teaching = lesson.teaching!.flatMap(beat => beat.parts.map(part => part.text)).join('\n');
     const openingBeat = lesson.teaching![0].parts.map(part => part.text).join(' ');
     assert.match(openingBeat, /看待得那么绝对/);
@@ -88,6 +97,7 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
     const attemptId = randomUUID();
     const answered = await journal.act({ id: attemptId, type: 'answer', cardId: recall.id, answer: '把这件事看得太绝对' });
     assert.equal(answered.practice.result?.correct, true);
+    assert.equal(answered.attempts.at(-1)?.card.source, line);
     const answer = eventById(db, attemptId)!;
     assert.deepEqual(answer.targets, [construction]);
     assert.deepEqual(answer.context.correction, correction);

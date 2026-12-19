@@ -14,7 +14,7 @@ import type { OpenFormat } from './situations/core.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import type { Beat, BeatPart, TeachTarget } from './teaching.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
-import { cueParts, type Cue } from './situations/recall.ts';
+import { cueParts, repeatsRecall, type Cue } from './situations/recall.ts';
 
 export type Card = Cue & {
   id: string;
@@ -597,7 +597,8 @@ function practice(input: TurnContext): TutorResult {
     const w = input.practiceWord;
     const scripted = series.find(item => item.target === w.title);
     if (scripted) {
-      const exercise = scripted.exercises.find(e => e.kind === 'recall' && !cueParts(e).some(part => input.previousPrompts?.includes(part)));
+      const exercise = scripted.exercises.find(e => e.kind === 'recall' &&
+        !cueParts(e).some(part => input.previousPrompts?.includes(part)) && !repeatsRecall(w.title, e, input.taughtWith ?? []));
       return exercise ? scriptedPractice(scripted, exercise) : response('');
     }
     const cue = w.meaning.replace(/\.$/, '') + '.';
@@ -613,7 +614,7 @@ function practice(input: TurnContext): TutorResult {
       exercise: { kind: 'recall', prompt, choices: [], accepted: [], answer: w.title, explanation: w.title + (w.pinyin ? ' (' + w.pinyin + ')' : '') + ': ' + w.meaning },
     });
   }
-  if (input.practiceWord && allowed('open')) {
+  if (input.practiceWord?.example && allowed('open') && !input.openWriting) {
     const w = input.practiceWord;
     const prompt = 'How would you say this in Mandarin? “' + w.translation + '”';
     if (input.previousPrompts?.includes(prompt)) return response('');
@@ -660,7 +661,9 @@ function practice(input: TurnContext): TutorResult {
     return grounded.length ? everyday() : response('');
   }
   // In a scheduled turn the journal already chose the material. A direct request can refer to recent conversation.
-  const evidence = input.trigger === 'practice' ? [input.source] : [input.message, input.source, ...recentEvidence(input)];
+  const evidence = input.trigger === 'practice'
+    ? [input.practiceWord?.title ?? input.source, input.difficulty ?? '']
+    : [input.message, input.source, ...recentEvidence(input)];
   let hasScriptedWriting = false;
   for (const sample of evidence) {
     const candidates = series.filter((item) => item.match.test(sample));
