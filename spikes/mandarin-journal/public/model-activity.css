@@ -15,6 +15,13 @@
 .activity-header { margin-block: .8rem; align-items: end; }
 .activity-page .small { margin-bottom: .35rem; }
 .activity-page label { display: inline-flex; flex-wrap: wrap; align-items: center; gap: .4rem; }
+.toolbar { align-items: end; max-width: 100%; }
+.toolbar label { display: grid; gap: .2rem; min-width: 0; max-width: 100%; }
+.toolbar select { min-width: 0; max-width: 100%; text-overflow: ellipsis; }
+@media (max-width: 40rem) {
+  .toolbar { width: 100%; }
+  .toolbar label { width: 100%; }
+}
 .activity-page .outlined, .switch button {
   border: 1px solid var(--line); border-radius: .35rem; padding: .46rem .8rem; background: var(--panel);
 }
@@ -147,7 +154,7 @@
 }
 .lookup-result { padding-block: .75rem; border-bottom: 1px solid var(--line); }
 .lookup-result > .pick { margin-top: .6rem; }
-.lookup-result time { display: block; color: var(--quiet); font-size: .875rem; }
+.lookup-result > time { display: block; color: var(--quiet); font-size: .875rem; }
 .lookup-timings {
   display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 7.5rem), 1fr));
   gap: .4rem .75rem;

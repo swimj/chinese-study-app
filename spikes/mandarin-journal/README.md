@@ -235,7 +235,7 @@ A light reminder competes with lessons, due recalls, read checks and open writin
 
 The ten-minute practice target and curation rollover use a waking day beginning at 4 a.m. local time. The recall schedules and check-up (`lifecycle.ts`), clean days and practiced today (`priority.ts`), and the separate limit on language notices (`judgedToday` in `record.ts`) use the local calendar day.
 
-The journal stores UTC ISO timestamps. `day.ts` derives the day keys using the learner’s IANA time zone. The browser reports its zone on each visit and updates `settings.timeZone` if it changed. Until that first report, the journal uses the server machine’s zone. `npm run journal:priority` prints the zone in use. Operational dates use UTC for backups, log names, the media job’s daily model-turn limit, and times shown in reports.
+The journal stores UTC ISO timestamps. `day.ts` derives the day keys using the learner’s IANA time zone. The browser reports its zone on each visit and updates `settings.timeZone` if it changed. Until that first report, the journal uses the server machine’s zone. `npm run journal:priority` prints the zone in use. Operational dates use UTC for backups, log names, the media job’s daily model-turn limit, and times shown in command-line reports. [Model activity](RUNBOOK.md#inspect-model-activity) has its own display time zone, saved in the browser. It defaults to UTC.
 
 ### Reading the graduation experiment
 
