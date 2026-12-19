@@ -630,6 +630,54 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
   }
 });
 
+test('reopened lessons mark the written target only where it is taught', async t => {
+  const box = sandbox();
+  t.after(box.done);
+  await buildFixture(box.path);
+  const form = '又';
+  const original = { kind: 'chinese', text: '今天又下雨了。' };
+  const comparison = { kind: 'chinese', text: '要是明天又下雨，就再等一天。' };
+  const change = { id: 'the-change', parts: [original, comparison] };
+  const correction = { form, line: '今天再下雨了。', flawedForm: '再', relatedForms: ['再'], eventId: 'notice', note: '' };
+  body(box.path, s => Object.assign(s.practice.cards[0], {
+    kind: 'lesson', purpose: 'teach', choices: [], prompt: form, answer: form, targets: [form],
+    correction, teaching: [change],
+  }));
+  function reopen() {
+    const j = openJournal(box.path, demo);
+    try { return j.get().practice.card!.teaching; }
+    finally { j.close(); }
+  }
+  const marked = { ...original, targetRanges: [{ start: 2, end: 3 }] };
+  assert.deepEqual(reopen(), [{ ...change, parts: [marked, comparison] }], 'legacy inline contrast');
+  assert.deepEqual(body(box.path).practice.cards[0].teaching, [change], 'display ranges stay out of storage');
+
+  const contrast = { id: 'contrast', parts: [comparison] };
+  body(box.path, s => { s.practice.cards[0].teaching = [{ ...change, parts: [original] }, contrast]; });
+  assert.deepEqual(reopen(), [{ ...change, parts: [marked] }, contrast], 'separate contrast beat');
+
+  const example = { kind: 'chinese', text: '🌦️今天又下雨，又刮风。' };
+  const other = { kind: 'chinese', text: '带把伞吧。' };
+  body(box.path, s => Object.assign(s.practice.cards[0], {
+    correction: undefined, teaching: [{ id: 'example', parts: [example, other] }],
+  }));
+  assert.deepEqual(reopen(), [{ id: 'example', parts: [
+    { ...example, targetRanges: [{ start: 5, end: 6 }, { start: 9, end: 10 }] },
+    { ...other, targetRanges: [] },
+  ] }]);
+
+  const pattern = '把...看得太绝对';
+  const sentence = { kind: 'chinese', text: '把门关上，别把这件事看得太绝对。' };
+  const partial = { kind: 'chinese', text: '请把门关上。' };
+  body(box.path, s => Object.assign(s.practice.cards[0], {
+    prompt: pattern, answer: pattern, targets: [pattern], teaching: [{ id: 'example', parts: [sentence, partial] }],
+  }));
+  assert.deepEqual(reopen(), [{ id: 'example', parts: [
+    { ...sentence, targetRanges: [{ start: 6, end: 7 }, { start: 10, end: 15 }] },
+    { ...partial, targetRanges: [] },
+  ] }]);
+});
+
 test('only safe prompt and teaching text can be looked up until a practice answer is revealed', async () => {
   const box = sandbox();
   try {

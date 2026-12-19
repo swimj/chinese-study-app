@@ -57,7 +57,7 @@ test('a saved two-beat correction keeps its inline comparison and original looku
 });
 
 function assertExpanded(toggle, reading, open) {
-  assert.equal(reading.hidden, !open);
+  assert.equal(reading.getAttribute('aria-hidden'), String(!open));
   assert.equal(toggle.getAttribute('aria-expanded'), String(open));
   assert.equal(toggle.getAttribute('aria-describedby'), open ? reading.id : null);
 }
@@ -72,8 +72,8 @@ test('advancing a lesson reveals the Chinese sentence and an optional pinyin but
   assert.equal(reading.lang, 'zh-Latn-pinyin');
   assertExpanded(toggle, reading, false);
 
-  const disclosure = toggle.closest('[data-lookup-ignore]');
-  const hover = (type, pointerType) => disclosure.dispatchEvent(new window.PointerEvent(type, { pointerType }));
+  const sentence = element.querySelector('.beat-chinese');
+  const hover = (type, pointerType) => sentence.dispatchEvent(new window.PointerEvent(type, { pointerType }));
   hover('pointerenter', 'touch');
   assertExpanded(toggle, reading, false);
   hover('pointerenter', 'mouse');
@@ -95,13 +95,19 @@ test('advancing a lesson reveals the Chinese sentence and an optional pinyin but
 });
 
 test('a completed introduction keeps each reading separate from the annotated sentence', t => {
-  const { element, control } = introduction(t, true);
+  const lesson = [beats[0], { parts: [
+    { ...first, targetRanges: [{ start: 9, end: 11 }] },
+    { ...second, targetRanges: [{ start: 2, end: 4 }] },
+    { kind: 'chinese', text: '注意。', pinyin: '  ', targetRanges: [] },
+  ] }];
+  const { element, control } = introduction(t, true, lesson);
   assert.equal(control, null);
   const sentences = element.querySelectorAll('.beat-sentence');
   const readings = [first, second].map((part, index) => {
     const sentence = sentences[index];
     const source = sentence.querySelector('[data-annotation-block="teaching-1-' + index + '"]');
     assert.equal(source.textContent, part.text);
+    assert.equal(source.querySelector('mark').textContent, '分心');
     const toggle = sentence.querySelector('button');
     const reading = document.getElementById(toggle.getAttribute('aria-controls'));
     assert.equal(toggle.getAttribute('aria-label'), 'Pinyin for ' + part.text);
@@ -111,7 +117,7 @@ test('a completed introduction keeps each reading separate from the annotated se
     assertExpanded(toggle, reading, false);
     return { toggle, reading };
   });
-  assert.equal(sentences[2].querySelector('button'), null);
+  assert.equal(sentences[2].querySelector('button, mark'), null);
   readings[1].toggle.click();
   assertExpanded(readings[1].toggle, readings[1].reading, true);
   assertExpanded(readings[0].toggle, readings[0].reading, false);

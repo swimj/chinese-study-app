@@ -7,13 +7,16 @@ import type { Notice } from './situations/notice.ts';
 
 type Slip = Pick<NoticedCorrection, 'line' | 'flawedForm'>;
 
+export function citationAnchors(form: string) {
+  const parts = form.split(/…+|\.{3,}/u);
+  if (parts.length > 1) return parts.filter(Boolean);
+}
+
 /** Locate the words of a citation such as 把…看得太绝对 in their written order. */
 export function citedSpan(line: string, form: string): string | undefined {
   if (line.includes(form)) return form;
-  const parts = form.split(/…+|\.{3,}/u);
-  if (parts.length === 1) return;
-  const anchors = parts.filter(Boolean);
-  if (!anchors.length) return;
+  const anchors = citationAnchors(form);
+  if (!anchors?.length) return;
   const start = line.indexOf(anchors[0]);
   if (start < 0) return;
   let end = start + anchors[0].length;

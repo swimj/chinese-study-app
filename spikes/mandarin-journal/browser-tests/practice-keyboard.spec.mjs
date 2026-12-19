@@ -163,12 +163,15 @@ fixtureTest.describe('lesson recall', () => {
     const advance = introduction.getByRole('button', { name: 'Continue' });
     await advance.click();
     await expect(introduction).toContainText('我觉得不能把下乡这件事看得太绝对');
+    await expect(introduction.locator('mark')).toHaveText(['把', '看得太绝对']);
     await expect(introduction).not.toContainText('你怎么看待');
     await advance.press('Space');
     const comparison = introduction.getByRole('listitem').nth(2);
     await expect(comparison.locator('p').first()).toHaveText(/Keep 把…看得太绝对.*Use 看待/);
     await expect(comparison).toContainText('你怎么看待下乡这件事？');
     await expect(comparison).toContainText('How do you see');
+    await expect(comparison.locator('mark')).toHaveCount(0);
+    await expect(introduction.locator('.pinyin-toggle')).toHaveCount(0);
     await page.screenshot({ path: info.outputPath('correction-contrast.png'), fullPage: true });
     if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
     await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });

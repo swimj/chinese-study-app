@@ -105,6 +105,24 @@ differently. Each gives the learner a way back and access to the same tutor.
   reviews the exchange. [Projects and scenes](#projects-and-scenes) are
   ideas for later.
 
+### Lesson sentences
+
+The example itself introduces the expression. As soon as the sentence
+appears, a bold highlight picks out the words to learn. For 把…看得太绝对,
+the marks fall on **把** and **看得太绝对**, leaving the object between
+them plain. In a [correction lesson](design/practice/correction-contrast-desktop.png),
+only the corrected example carries the mark. If the expression is
+missing, the whole example stays plain.
+
+A stored reading stays hidden until requested. [Hovering over the
+sentence](design/practice/lesson-desktop.png) shows the whole reading in
+space reserved below it, so the translation and Continue stay still.
+Moving away hides it. The [phone layout](design/practice/lesson-phone.png)
+keeps a **Pinyin** button beside the Chinese so a tap on a word still
+opens lookup. On a desktop without touch input the button appears on
+keyboard focus. The button toggles the reading and Escape closes it. A sentence
+without a reading has no button or reserved space.
+
 ### The chat bar
 
 **New chat** starts a Talk thread with the conversation partner without
