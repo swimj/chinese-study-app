@@ -57,6 +57,14 @@ test('ask requires a reply and a complete action, and owns no other effect', () 
   assert.throws(() => validateTurn('feedback', { reply: 'Hi.' }, ask), /does not belong/);
 });
 
+test('a guided answer requires a reply and cannot produce an effect', () => {
+  const ctx: TurnContext = { ...base, trigger: 'guidedAsk', captureTask: { intent: 'explain' } };
+  assert.throws(() => situations.ask.buildInput({ ...ctx, trigger: 'ask' }), /Use guidedAsk/);
+  assert.deepEqual(validateTurn('guidedAsk', { reply: 'Here.' }, ctx), { reply: 'Here.' });
+  assert.throws(() => validateTurn('guidedAsk', { reply: ' ' }, ctx), /no reply/);
+  assert.throws(() => validateTurn('guidedAsk', { reply: 'Queued.', action: practice }, ctx), /cannot change/);
+});
+
 test('screenshot words are grounded in the note or transcribed characters, including after clarification', () => {
   const ctx: TurnContext = { ...base, trigger: 'capture', image: Buffer.from('fixture'), message: '', source: '存款' };
   const imageEvidence = { transcription: '本月预算', description: 'A heading for 存款.' };

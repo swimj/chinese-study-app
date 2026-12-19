@@ -1,6 +1,7 @@
 import type { TurnContext, TutorResult } from '../tutor.ts';
 import { capture } from './capture.ts';
 import { externalTriage } from './external-triage.ts';
+import { guidedAsk } from './guided-ask.ts';
 import { ask } from './ask.ts';
 import { feedback, FEEDBACK_PROMPT } from './feedback.ts';
 import { reveal } from './reveal.ts';
@@ -20,13 +21,14 @@ import { conversationVoice, voice } from './core.ts';
 export { voice, type TutorAction } from './core.ts';
 export type { Reflection } from './reflect.ts';
 
-export const situations = { ask, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, mediaConsider, notice, teach, correctionLesson, reminder, refresh, wordVariant, admit };
+export const situations = { ask, guidedAsk, capture, externalTriage, wordIntake, reflect, feedback, reveal, practiceGen, topicPreference, mediaConsider, notice, teach, correctionLesson, reminder, refresh, wordVariant, admit };
 export type SituationName = keyof typeof situations;
 export type SituationOutput<K extends SituationName> = ReturnType<(typeof situations)[K]['validate']>;
 
 // Model activity used the bare situation name before its first version bump.
 export const promptVersions: Record<SituationName, string> = {
-  ask: 'ask-v4',
+  ask: 'ask-v5',
+  guidedAsk: 'guided-ask-v1',
   capture: 'capture-v2',
   externalTriage: 'external-triage-v3',
   wordIntake: 'wordIntake-v3',
@@ -51,6 +53,8 @@ export function situationFor(trigger: TurnContext['trigger']): SituationName {
       return 'externalTriage';
     case 'capture':
       return 'capture';
+    case 'guidedAsk':
+      return 'guidedAsk';
     case 'ask':
       return 'ask';
     case 'miss':
@@ -101,6 +105,7 @@ export function instructionsFor(name: SituationName): string {
 
 const validators: { [K in SituationName]: (result: TutorResult, input: TurnContext) => SituationOutput<K> } = {
   ask: ask.validate,
+  guidedAsk: guidedAsk.validate,
   capture: capture.validate,
   externalTriage: externalTriage.validate,
   wordIntake: wordIntake.validate,

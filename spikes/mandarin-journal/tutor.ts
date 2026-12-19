@@ -5,7 +5,7 @@ import type { Cue } from './situations/recall.ts';
 import type { OpenFormat } from './situations/core.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
 import { tutorReplyStream } from './tutor-reply-stream.ts';
-import { screenshotAskInstructions } from './situations/ask.ts';
+import { screenshotAskInstructions, screenshotGuidance } from './situations/ask.ts';
 import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDecision, type CaptureFocus, type CaptureIntent } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
 import type { MediaConsideration, MediaRequest } from './situations/media.ts';
@@ -40,7 +40,7 @@ export class RejectedDraft extends Error {
 }
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes supplied only to a screenshot capture or its tutor answer. */
   image?: Buffer;
   focus?: CaptureFocus;
@@ -96,7 +96,6 @@ export interface TurnContext {
   exerciseForms?: ('choice' | 'open' | 'recall')[];
   /** Format requested by the side-by-side comparison. In sessions the tutor chooses. */
   requestedOpenFormat?: OpenFormat;
-  readingContext?: string;
   recentReadings?: string[];
 }
 
@@ -171,7 +170,7 @@ export const TEACH_MODEL = process.env.JOURNAL_TEACH_MODEL || 'gpt-6-luna';
 const isTeaching = (name: SituationName) => name === 'teach' || name === 'correctionLesson';
 const modelFor = (name: SituationName) =>
   isTeaching(name) ? { model: TEACH_MODEL, modelSettings: { store: false, reasoning: { effort: 'high' as const } } } : { model: TUTOR_MODEL, modelSettings: { store: false } };
-type AgentKey = SituationName | 'materialPractice' | 'gradedFeedback' | 'screenshotCapture' | 'screenshotAsk';
+type AgentKey = SituationName | 'materialPractice' | 'gradedFeedback' | 'screenshotCapture' | 'screenshotAsk' | 'screenshotGuidedAsk';
 const agents = new Map<AgentKey, Agent<TurnContext, z.ZodObject>>();
 interface AgentVariant { key: AgentKey; outputType: z.ZodObject; extraInstructions?: string }
 function variantFor(name: SituationName, input: TurnContext): AgentVariant {
@@ -180,6 +179,8 @@ function variantFor(name: SituationName, input: TurnContext): AgentVariant {
   if (input.image) {
     if (name === 'capture')
       return { key: 'screenshotCapture', outputType: screenshotCaptureSchema, extraInstructions: screenshotCaptureInstructions };
+    if (name === 'guidedAsk')
+      return { key: 'screenshotGuidedAsk', outputType: situations.guidedAsk.schema, extraInstructions: screenshotGuidance };
     if (name === 'ask')
       return { key: 'screenshotAsk', outputType: situations.ask.schema, extraInstructions: screenshotAskInstructions };
     throw new Error('Unexpected screenshot for ' + name);
@@ -231,7 +232,7 @@ export async function runSituation(name: SituationName, input: TurnContext, onRe
       // High-effort teaching can think for a while.
       signal: AbortSignal.timeout(isTeaching(name) ? 120_000 : 60_000),
     };
-    if (onReplyText && name === 'ask') {
+    if (onReplyText && (name === 'ask' || name === 'guidedAsk')) {
       const stream = tutorReplyStream(onReplyText);
       const result = await journalRunner.run(agent, messages, { ...options, stream: true });
       for await (const event of result) {
@@ -239,7 +240,7 @@ export async function runSituation(name: SituationName, input: TurnContext, onRe
         if (event.type === 'raw_model_stream_event' && event.data.type === 'output_text_delta') stream.append(event.data.delta);
       }
       await result.completed;
-      const output = situations.ask.schema.parse(result.finalOutput);
+      const output = situations[name].schema.parse(result.finalOutput);
       stream.complete(output.reply);
       return output;
     }
@@ -278,7 +279,6 @@ export async function friendTurn(input: TurnContext, onText?: (text: string) => 
     const prompt = JSON.stringify({
       source: input.source,
       topic: input.topic,
-      readingContext: input.readingContext,
       recentChatTurns: input.chatHistory.slice(-12),
       message: input.message,
     });
