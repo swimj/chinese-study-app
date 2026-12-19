@@ -125,9 +125,13 @@ export async function buildFixture(path: string) {
     const library = s.threads.find((t: { title: string }) => t.title === '在图书馆')!.id;
     for (const message of ['今天我去图书馆学习，可是我老是 get distracted。', '我看着看着手机就过了一个小时。', '我想去外面透透气。'])
       await act({ type: 'chat', message, source: '', threadId: library });
+    // The offline notice recognizes uses of known words. Finish saving 透透气
+    // before reflection so its reminder never depends on worker timing.
+    await act({ type: 'addWord', text: '透透气', context: '图书馆太闷了' });
+    await settle(j);
     await act({ type: 'reflect', source: '', threadId: library });
 
-    for (const [text, context] of [['透透气', '图书馆太闷了'], ['报备', '朋友说出去玩要跟男朋友报备'], ['分心', ''], ['鸟食', '我最近在阳台上放了一些鸟食。']]) {
+    for (const [text, context] of [['报备', '朋友说出去玩要跟男朋友报备'], ['分心', ''], ['鸟食', '我最近在阳台上放了一些鸟食。']]) {
       await act({ type: 'addWord', text, ...(context ? { context } : {}) });
       await settle(j);
     }
