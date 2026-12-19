@@ -1849,7 +1849,7 @@ async function runAction(action) {
     if (action.type === 'answer' && recallPaused) {
       ui.practiceDraft = { ...currentPracticeDraft(state.practice.card), id: action.cardId, shownAt: state.practice.card.shownAt, text: action.answer, pausedAnswer: action.answer };
     } else if (action.type === 'answer' || action.type === 'reveal' ||
-        (['skipForToday', 'withdrawAdmission'].includes(action.type) && ui.practiceDraft?.id === action.cardId)) {
+        (['skipForToday', 'contrastFeedback', 'withdrawAdmission'].includes(action.type) && ui.practiceDraft?.id === action.cardId)) {
       delete ui.practiceDraft;
     }
     delete ui.pending;

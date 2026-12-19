@@ -101,6 +101,12 @@ export function createTurnProgress({ get, retryPending }) {
       case 'undoAdmissionWithdrawal':
         show(practice, { label: 'Restoring to practice…' }, pending);
         return;
+      case 'contrastFeedback':
+        if (onCard) {
+          show(practice, { label: action.response === 'known' ? 'Moving on…' : 'Skipping for today…' }, pending);
+          return;
+        }
+        break;
       case 'withdrawAdmission':
       case 'skipForToday':
         if (onCard) {

@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
+import { comparePair, lookupPair } from '../test/contrast.ts';
 import { seedCatalogue } from '../test/queued.ts';
 import { buildFixture } from '../fixture.ts';
 
@@ -30,6 +31,18 @@ if (process.argv[2] === 'daily-target') {
       .run(JSON.stringify([{ at: now.toISOString(), seconds: 540 }]), new Date(now.getTime() - 65_000).toISOString());
   } finally {
     db.close();
+  }
+} else if (process.argv[2] === 'contrast-lesson') {
+  const path = process.env.JOURNAL_DB;
+  const journal = openJournal(path, {
+    mode: 'demo', friend: demoFriend, tutor: async input => demoTutor(input), compare: async input => comparePair(input),
+  });
+  try {
+    lookupPair(path);
+    await journal.curate();
+    await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
+  } finally {
+    journal.close();
   }
 } else if (process.argv[2] === 'correction-lesson') {
   const journal = openJournal(process.env.JOURNAL_DB, { mode: 'demo', friend: demoFriend, tutor: demoTutor });

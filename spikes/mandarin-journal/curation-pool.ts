@@ -164,7 +164,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
   const grants = admittedOf(db, [], outcomes);
   const { states, corrections, retired, learnerWithdrawals } = practicePriorities(db, now, zone, outcomes);
   const status = new Map(states().map(row => [row.target.form, row]));
-  const { introductions } = corrections();
+  const { introductions, knownContrasts } = corrections();
   const allTargets = targets(db);
   const excluded = new Map<string, string>();
   for (const t of allTargets) if (t.hosted?.dismissed) excluded.set(t.form, 'dismissed');
@@ -437,7 +437,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
   const citedEvents = ledger.filter(e => cited.has(e.seq));
   const input = {
     asOf: now.toISOString(), zone, today: learningDay(now, zone), cutoff: ledger.at(-1)?.seq ?? 0, lookupLedger,
-    excluded: Object.fromEntries(excluded), candidates,
+    excluded: Object.fromEntries(excluded), candidates, ...(knownContrasts.length && { knownContrasts }),
     evidence: citedEvents.map(e => ({
       ...evidence(e, signals.get(e.id) ?? [], admissions.get(e.id), notices.get(e.id), triage.get(e.id), replies.get(e.id)),
       judgmentIds: judgmentIds.get(e.id) ?? [],

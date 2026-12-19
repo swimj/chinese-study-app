@@ -1,3 +1,4 @@
+import { asPair, knowsPair, type Pair, type ContrastQuiz } from './contrast-lessons.ts';
 import type { CorrectionLesson } from './situations/correction-lesson.ts';
 import type { Signal } from './priority.ts';
 import type { NoticedCorrection, RecordedEvent, Target } from './record.ts';
@@ -13,7 +14,8 @@ type NoticedRecall = PreparedCorrectionRecall & {
 export type CorrectionPractice = {
   introductions: Map<string, NoticedCorrection>;
   heldForms: Set<string>;
-  waiting: { card: NoticedRecall; ready: boolean }[];
+  knownContrasts: Pair[];
+  waiting: { card: NoticedRecall | ContrastQuiz; ready: boolean }[];
 };
 
 export const correctionForms = (correction: NoticedCorrection) => [correction.form, ...correction.relatedForms];
@@ -22,6 +24,7 @@ export const correctionForms = (correction: NoticedCorrection) => [correction.fo
  * for normal spacing. The session can offer a waiting cue sooner when it closes. */
 export function correctionPractice(targets: Target[], events: RecordedEvent[], signals: Signal[],
   retired: ReadonlySet<string> = new Set()): CorrectionPractice {
+  const knownContrasts: Pair[] = [];
   const introduced = new Set<string>();
   const answered = new Set<string>();
   const heldForms = new Set<string>();
@@ -29,7 +32,21 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
   let laterCards = 0;
   for (let i = events.length - 1; i >= 0; i--) {
     const event = events[i];
-    if (event.kind === 'answer' && event.ref && event.context.correction) answered.add(event.ref);
+    if (event.kind === 'knownContrast') {
+      const pair = asPair(event.context.contrastPair);
+      if (!pair) throw new Error('Missing pair for contrast feedback');
+      knownContrasts.push(pair);
+    }
+    if (event.kind === 'answer' && event.ref && (event.context.correction || event.context.contrastPair)) answered.add(event.ref);
+    if (event.kind === 'lesson' && event.context.contrastPair) {
+      const quiz = event.context.quiz as ContrastQuiz | undefined;
+      if (!quiz?.id || !event.ref || quiz.followUpTo !== event.ref) throw new Error('Missing quiz for contrast lesson');
+      const forms = quiz.contrastPair;
+      if (!answered.has(quiz.id) && !knowsPair(knownContrasts, forms) && !forms.some(f => retired.has(f))) {
+        for (const form of forms) heldForms.add(form);
+        waiting.push({ ready: laterCards >= RECALL_GAP, card: quiz });
+      }
+    }
     if (event.kind === 'lesson' && event.context.correction) {
       const correction = event.context.correction as NoticedCorrection;
       const recall = event.context.recall as PreparedCorrectionRecall | undefined;
@@ -56,5 +73,5 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
       introductions.set(target.form, correction);
   }
   for (const form of introductions.keys()) heldForms.add(form);
-  return { introductions, heldForms, waiting: waiting.reverse() };
+  return { introductions, heldForms, knownContrasts, waiting: waiting.reverse() };
 }

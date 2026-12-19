@@ -107,7 +107,7 @@ function recordRevision(db: DatabaseSync, pass: string, members: Candidate[], gr
   const opportunity = existing ? String(existing.id) : randomUUID();
   if (!existing) db.prepare('INSERT INTO curation_opportunities VALUES (?,?)').run(opportunity, keys);
   const predecessors = [...new Set([...previous.values()].flatMap(row => row ? [String(row.revision)] : []))];
-  const forms = JSON.stringify([...new Set(ordered.flatMap(c => c.forms))]);
+  const forms = JSON.stringify(group.pair ?? [...new Set(ordered.flatMap(c => c.forms))]);
   const objectives = JSON.stringify(group.objectives);
   const evidence = JSON.stringify(ordered.map(c => ({
     key: c.key, identity: identity(c), target: c.target, admission: c.admission, readingSaves: c.readingSaves, lookups: c.lookups,
@@ -219,7 +219,7 @@ function trace(db: DatabaseSync, session?: string, form?: string) {
     : 'SELECT pass FROM (' + match + ')'}) ORDER BY seq`).all(session ?? form!);
   const passes = passIds.map(row => passTrace(db, String(row.id)));
   const events = db.prepare(`WITH actions AS (
-      SELECT * FROM events WHERE ref=? AND kind IN ('answer','lesson','reminder','refresh','admissionWithdrawn')
+      SELECT * FROM events WHERE ref=? AND kind IN ('answer','lesson','reminder','refresh','knownContrast','skip','admissionWithdrawn')
       AND coalesce(context_json ->> '$.sessionId',?)=?
     )
     SELECT id, at, kind, ref FROM actions UNION ALL

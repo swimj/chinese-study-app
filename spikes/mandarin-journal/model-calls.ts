@@ -235,7 +235,7 @@ export const modelCalls = {
   curate: {
     purpose: 'Group and rank worthwhile next steps for Daily mix.',
     input: {
-      asOf: 'evidence cutoff', today: 'learning day', excluded: 'unavailable forms',
+      asOf: 'evidence cutoff', today: 'learning day', excluded: 'unavailable forms', knownContrasts: 'pairs the learner already knows',
       candidates: {
         id: 'assessment key', learnerRequest: 'required practice aim', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
         target: { kind: 'expression type', gloss: 'meaning', pinyin: 'reading', origin: 'provenance', createdAt: 'age', correction,
@@ -271,7 +271,7 @@ export const modelCalls = {
       },
     },
     output: { assessments: { focus: 'writer objective', taughtAt: 'teaching receipt check', value: 'curation report',
-      objectives: 'practice planning', introduction: 'renderer choice', rationale: 'decision history', join: 'group assembly' },
+      objectives: 'practice planning', introduction: 'renderer choice', pair: 'two expressions to teach together', rationale: 'decision history', join: 'group assembly' },
       order: 'selection and rank' },
   },
   judgeImport: {

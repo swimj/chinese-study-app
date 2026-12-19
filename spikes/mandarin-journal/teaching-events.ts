@@ -76,7 +76,8 @@ export function syncTeaching(db: DatabaseSync) {
       const beats = context.teaching as Beat[] | undefined;
       const sentences = context.sentences as string[] | undefined;
       const excerpt = beats?.flatMap(b => b.parts.map(p => p.text)).join('\n') || sentences?.join('\n');
-      if (excerpt) record(db, { ...base, kind: 'lesson', objective: 'Lesson · ' + targets.join('、'), excerpt }, at!);
+      const forms = Array.isArray(context.contrastPair) ? context.contrastPair : targets;
+      if (excerpt) record(db, { ...base, forms, kind: 'lesson', objective: 'Lesson · ' + forms.join('、'), excerpt }, at!);
     } else if (kind === 'refresh') {
       if (context.choice !== 'remembered' && typeof context.note === 'string')
         record(db, { ...base, kind: 'reveal', objective: 'Meaning · ' + targets.join('、'), excerpt: context.note }, at!);

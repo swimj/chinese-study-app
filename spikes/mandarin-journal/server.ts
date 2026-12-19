@@ -123,6 +123,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   externalLearningMoment: 'Save tutoring moment from ChatGPT', retryExternalTriage: 'Retry external tutor review',
   practice: 'Prepare practice', wrapPractice: 'Wrap up practice', next: 'Next practice card',
   reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help', skipForToday: 'Skip practice expression',
+  contrastFeedback: 'Respond to contrast lesson',
   withdrawAdmission: 'Remove expression from practice', undoAdmissionWithdrawal: 'Undo practice removal',
   newThread: 'Start conversation', selectThread: 'Open conversation', closeQuickChat: 'Close quick chat', importReading: 'Import reading',
   importPdf: 'Import PDF', captureReading: 'Save passage',

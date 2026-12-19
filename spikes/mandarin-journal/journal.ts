@@ -83,6 +83,7 @@ import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
   eventById, hasRecord, recentExternalMoments, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
 } from './record.ts';
+import { asPair, contrastEncounter, knowsPair, type ContrastQuiz, type Pair } from './contrast-lessons.ts';
 import { choiceForms, contrastsFrom, writtenForm, type Contrasts } from './contrast.ts';
 import { targetStates, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
 import {
@@ -200,6 +201,7 @@ export const actionSchema = z.discriminatedUnion('type', [
     shownAt: z.iso.datetime().optional(), afterTypoPause: z.literal(true).optional() }),
   z.object({ id, type: z.literal('refreshChoice'), cardId: text, choice: z.enum(['remembered', 'checked', 'refreshed']) }),
   z.object({ id, type: z.literal('reveal'), translationOpened: z.boolean().optional(), cardId: text }),
+  z.object({ id, type: z.literal('contrastFeedback'), cardId: text, response: z.enum(['known', 'skip']) }),
   z.object({ id, type: z.literal('skipForToday'), cardId: text, attemptId: text, form: text }),
   z.object({ id, type: z.literal('withdrawAdmission'), cardId: text, form: text.optional() }),
   z.object({ id, type: z.literal('undoAdmissionWithdrawal'), withdrawalId: id }),
@@ -217,7 +219,7 @@ export const actionSchema = z.discriminatedUnion('type', [
 ]);
 type Action = z.infer<typeof actionSchema>;
 const practiceActions = new Set<Action['type']>(['practice', 'wrapPractice', 'flagExercise', 'lessOfThisTopic', 'undoAdmissionWithdrawal',
-  'withdrawAdmission', 'skipForToday', 'refreshChoice', 'answer', 'reveal', 'next']);
+  'withdrawAdmission', 'contrastFeedback', 'skipForToday', 'refreshChoice', 'answer', 'reveal', 'next']);
 type Reference = {
   kind: 'attempt' | 'reflection' | 'reading' | 'annotation';
   id: string;
@@ -290,6 +292,9 @@ export type QueuedCard = Omit<Card, 'kind'> & {
   externalNoteId?: string;
   correction?: NoticedCorrection;
   correctionRecall?: PreparedCorrectionRecall;
+  contrastPair?: Pair;
+  contrastQuiz?: ContrastQuiz;
+  contrastDismissed?: true;
   refresher?: { note: string; callback: string };
   refreshChoice?: Extract<Action, { type: 'refreshChoice' }>['choice'];
   followUp?: QueuedCard;
@@ -526,13 +531,13 @@ function lessonTargetRanges(text: string, form: string) {
 // Derive marks at display time so saved lessons use the same positions as new ones.
 function teachingView(card: QueuedCard) {
   if (card.kind !== 'lesson') return card.teaching;
-  return card.teaching?.map(beat => {
+  return card.teaching?.map((beat, i) => {
     // Earlier corrections put the contrast directly after the corrected sentence.
     if (card.correction && beat.id !== 'the-change') return beat;
     const corrected = beat.parts.find(part => part.kind === 'chinese');
     const parts = beat.parts.map(part => {
       if (part.kind !== 'chinese' || (card.correction && part !== corrected)) return part;
-      return { ...part, targetRanges: lessonTargetRanges(part.text, card.answer) };
+      return { ...part, targetRanges: lessonTargetRanges(part.text, card.contrastPair?.[i] ?? card.answer) };
     });
     return { ...beat, parts };
   });
@@ -626,6 +631,7 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
         ? {
             id: current.id,
             kind: current.kind,
+            ...(current.contrastPair && !p.result && { canDismissContrast: true }),
             externalNoteId: cards.externalNoteId(current),
             ...(current.format && { format: current.format }),
             ...(current.kind === 'revision' && { instruction: current.instruction }),
@@ -854,6 +860,7 @@ type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 type PracticeSource = {
   reading?: boolean; writingForm?: string;
   key: string; encounter?: string; externalNoteId?: string; difficulty?: string; purpose: TutorPurpose;
+  contrastLesson?: Omit<NonNullable<TurnContext['contrastLesson']>, 'previousPrompts'>;
   target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[];
   stage?: Stage; taughtWith?: string[]; refresh?: ReturnType<typeof refreshMaterial>;
 } | { key: string; purpose: 'remind'; form: string; request: NonNullable<TurnContext['reminder']>; stage?: never }
@@ -876,6 +883,7 @@ function exerciseForm(card: QueuedCard): string {
 /** The word(s) this card asks the learner to study. A gloss, an illustrative
  * sentence and the sample reply to an open question are not word targets. */
 export function removablePracticeForms(card: QueuedCard): string[] {
+  if (card.contrastPair) return card.contrastPair;
   if (card.curation?.forms.length && (card.curation.forms.length > 1 || card.kind === 'open')) {
     const forms = new Set(card.curation.forms);
     if (card.kind === 'choice' && choiceForms(exerciseForm(card), card.answer, card.choices).length)
@@ -910,6 +918,7 @@ function retiredCard(card: QueuedCard, inputs: Retirement): boolean {
     !!(card.correctionRecall && retired.has(card.correctionRecall.answer));
 }
 function expressionForms(card: QueuedCard): string[] {
+  if (card.contrastPair) return card.contrastDismissed ? [] : card.contrastPair.map(normalized);
   if (card.kind === 'reminder') return removablePracticeForms(card).map(normalized);
   if (card.kind === 'choice' || card.kind === 'recall')
     return [...new Set([exerciseForm(card), card.answer, ...(card.wordVariant ? [] : card.accepted ?? []), ...(card.targets ?? []),
@@ -922,7 +931,7 @@ const matchesForms = (card: QueuedCard, forms: ReadonlySet<string>) => expressio
 const cardForms = (card: QueuedCard) => card.kind === 'reminder' ? removablePracticeForms(card)
   : [...(card.targets ?? []), ...(card.kind === 'lesson' ? card.correction?.relatedForms ?? [] : []), ...(card.followUp?.targets ?? []), ...(card.retry?.targets ?? [])];
 function formsInDeck(s: State) {
-  return new Set([...s.pending, ...cardsInPracticeDay(s.practice)].flatMap(c => [...cardForms(c).map(normalized), ...(c.curation?.forms ?? []).map(normalized), ...expressionForms(c)]));
+  return new Set([...s.pending, ...cardsInPracticeDay(s.practice)].filter(c => !c.contrastDismissed).flatMap(c => [...cardForms(c).map(normalized), ...(c.curation?.forms ?? []).map(normalized), ...expressionForms(c)]));
 }
 function blockedByCorrection(card: QueuedCard, progress: CorrectionPractice): boolean {
   if (!progress.heldForms.size && !card.correction) return false;
@@ -1144,7 +1153,7 @@ const taughtSentences = (beats: Beat[]) =>
 function recentPracticePrompts(s: State): string[] {
   return [...new Set([
     ...s.attempts.filter(a => a.card.kind !== 'reminder' && a.card.kind !== 'read' && a.card.kind !== 'refresh').slice(-24).flatMap(a => cueParts(a.card)),
-    ...cardsInPracticeDay(s.practice).filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [...cueParts(c), ...[c.followUp, c.retry, c.correctionRecall].flatMap(next => next ? cueParts(next) : [])]),
+    ...cardsInPracticeDay(s.practice).filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [...cueParts(c), ...[c.followUp, c.retry, c.correctionRecall, c.contrastQuiz].flatMap(next => next ? cueParts(next) : [])]),
     ...(s.practice.wordLapses ?? []).flatMap(lapse => lapse.variants.flatMap(cueParts)),
     ...s.pending.flatMap(cueParts),
   ])];
@@ -1231,6 +1240,19 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const target = pick.target;
   const savedWord = target && !sense ? s.saved.find(item => item.kind === 'Word' && item.title === target.form) : undefined;
   const wordNoteId = savedWord && !savedWord.reference ? sourceIntake(s, savedWord)?.externalNoteId : undefined;
+  if (pick.contrastLesson) {
+    const ctx = taskContext('contrastLesson', mode);
+    ctx.contrastLesson = { ...pick.contrastLesson, previousPrompts: recentPracticePrompts(s) };
+    const { beats, quiz } = await render('contrastLesson', ctx);
+    const id = randomUUID();
+    const { forms, encounter } = pick.contrastLesson;
+    const shared = { contrastPair: forms, ...fromEncounter(encounter) };
+    return {
+      ...shared, id, kind: 'lesson', purpose: 'teach', prompt: forms.join(' / '), answer: '', explanation: '',
+      choices: [], teaching: beats,
+      contrastQuiz: { ...shared, ...quiz, id: randomUUID(), followUpTo: id, kind: 'choice', choices: forms },
+    };
+  }
   if (pick.correction) {
     const correction = pick.correction;
     const ctx = taskContext('correctionLesson', mode);
@@ -1396,6 +1418,20 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
   const refinement = objectives.includes('refinement');
   const grouped = forms.length > 1;
   const original = (taught && inputs.teachingEncounter(taught.id)) ?? members.find(c => c.observation)?.observation?.line;
+  if (!requested(plan) && (contrast || group.introduction === 'contrastLesson') &&
+      knowsPair(inputs.corrections().knownContrasts, forms)) return 'Learner already knows this contrast';
+  if (group.introduction === 'contrastLesson') {
+    const pair = asPair(group.pair);
+    if (!pair || !contrast || objectives.length !== 1 || requested(plan))
+      return 'A contrast lesson needs exactly two expressions and one discretionary contrast';
+    if (pair.some(f => inputs.retiredForms().has(f) || inputs.skippedForms().has(normalized(f))))
+      return 'Excluded contrast expression';
+    const events = plan.events.flatMap(id => inputs.event(id) ?? [])
+      .filter(e => members.some(c => c.events.includes(e.seq)));
+    const evidence = contrastEncounter(pair, members, events);
+    if (!evidence) return 'Neither expression was looked up, saved, written or asked about in this group';
+    return { key: pair.join(' / '), purpose: 'teach', contrastLesson: { ...evidence, focus } };
+  }
   if (group.introduction === 'reminder') {
     const lookup = members.find(c => c.lookups?.length)?.lookups?.[0];
     if (!taught || taught.objective.startsWith('Expected answer only')) return 'No teaching receipt covering this focus';
@@ -1488,7 +1524,7 @@ async function renderPlan(preparation: Preparation, state: State, backend: Backe
     return finalGap('Lesson target changed before recall retry');
   const card = kept ?? await generateCard(state, source, backend, inputs, preparation);
   if (!card) return contentGap('No usable exercise from the selected renderer');
-  if (card.kind === 'lesson' && !card.correction) {
+  if (card.kind === 'lesson' && !card.correction && !card.contrastPair) {
     if (source.purpose !== 'teach' || !source.target) throw new Error('Missing lesson target');
     preparation.acceptedLesson = card;
     const recall = await generateCard(state, {
@@ -1516,9 +1552,11 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
       checkSkip && matchesForms(card, skipped) || inputs.retiredChoice(card) || card.followUp && retiredCard(card.followUp, inputs))
     return finalGap('Excluded form or retired contrast');
   const corrections = inputs.corrections();
-  if (card.kind !== 'lesson' && (blockedByCorrection(card, corrections) || plan.forms.some(f => corrections.heldForms.has(f))))
+  if (!requested(plan) && plan.group.objectives.includes('contrast') && knowsPair(corrections.knownContrasts, plan.forms))
+    return finalGap('Learner already knows this contrast');
+  if ((card.kind !== 'lesson' || card.contrastPair) && (blockedByCorrection(card, corrections) || plan.forms.some(f => corrections.heldForms.has(f))))
     return finalGap('Pending correction');
-  if (card.kind === 'lesson' && !card.correction && (!inputs.states().get(card.answer)?.fresh || !supportedQueuedSense(card, inputs)))
+  if (card.kind === 'lesson' && !card.correction && !card.contrastPair && (!inputs.states().get(card.answer)?.fresh || !supportedQueuedSense(card, inputs)))
     return finalGap('Lesson grant or sense changed');
   if (card.kind === 'reminder' && ((inputs.reminderDays(zone).get(card.reminder.pieceId) ?? '') > learningDay(now, zone) ||
       plan.forms.some(form => inputs.coolingReadForms(now, zone).has(form)))) return finalGap('Reminder is cooling down');
@@ -1543,13 +1581,18 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
   const dayCards = cardsInPracticeDay(p);
   const inPlay = formsInDeck(state);
   if (plan.forms.some(f => inPlay.has(normalized(f))) || duplicateCard(state, card)) return finalGap('Duplicate or reserved in this deck');
-  if (card.kind === 'lesson' && !freshAllowed(p)) return finalGap('One lesson already outstanding');
+  if (card.kind === 'lesson' && !lessonAvailable(p, inputs)) return finalGap('One lesson already outstanding');
   if (card.kind === 'read' && dayCards.filter(c => c.kind === 'read').length >= READ_CHECKS_PER_SESSION) return finalGap('Read check limit');
   if (card.purpose === 'settle' && !dueAllowed(dayCards)) return finalGap('Scheduled recall limit');
 }
 
 /** One generation: a card, nothing new (null), or the error that stopped it. */
 type Generated = QueuedCard | null | { failed: unknown };
+function lessonAvailable(p: Practice, inputs: PracticeInputs) {
+  return freshAllowed(p) && !inputs.corrections().waiting.some(({ card }) =>
+    !matchesForms(card, inputs.skippedForms()));
+}
+
 function repeatsCard(card: QueuedCard, previous: string[]) {
   return card.hint ? repeatsRecall(card.answer, card, previous) : previous.includes(card.prompt);
 }
@@ -1669,7 +1712,7 @@ function nextQueued(s: State, inputs: PracticeInputs): QueuedCard | undefined {
   if (first) return first;
   if (sessionRecalls(p).some(source => !p.session?.skipped.includes(source.key))) return;
 
-  return eligible.find(card => card.kind !== 'lesson' || (freshAllowed(p) > 0 &&
+  return eligible.find(card => card.kind !== 'lesson' || (lessonAvailable(p, inputs) &&
     (card.correction || inputs.states().get(card.answer)?.fresh)));
 }
 
@@ -2082,6 +2125,7 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
       ...(c.externalNoteId && { externalNoteId: c.externalNoteId }),
       ...(c.refreshSource ? { refreshSource: c.refreshSource } : {}),
       ...(c.correction && { correction: c.correction }),
+      ...(c.contrastPair && { contrastPair: c.contrastPair }),
       ...(c.savedWordId ? { savedWordId: c.savedWordId } : {}),
     },
     targets: c.targets ?? [],
@@ -2232,7 +2276,7 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeO
   outbox.events.push(event);
   if ((card.kind === 'recall' || card.kind === 'choice') && card.targets?.length)
     outbox.judgments.push(choiceJudgment(attempt.id, result.correct === true, card.targets, at, card.kind, attempt.gradeSource));
-  if (card.kind === 'revision') return;
+  if (card.kind === 'revision' || card.contrastPair) return;
   if (callback && 'kind' in callback) {
     const p = s.practice;
     if (!p.session || card.kind !== 'open') throw new Error('Only session writing can reserve a revision');
@@ -2406,7 +2450,7 @@ function recallOfRetiredChoice(s: State, card: QueuedCard, inputs: PracticeInput
     explanation: gloss ? answer + ' · ' + gloss : answer };
 }
 
-function availableCorrectionRecalls(p: Practice, inputs: PracticeInputs) {
+function availableLessonRecalls(p: Practice, inputs: PracticeInputs) {
   const skipped = inputs.skippedForms();
   const progress = inputs.corrections();
   const outOfMaterial = p.session?.stopped && !p.cards.slice(p.index).some(c => !blockedByCorrection(c, progress));
@@ -2414,13 +2458,13 @@ function availableCorrectionRecalls(p: Practice, inputs: PracticeInputs) {
     if (matchesForms(card, skipped)) return false;
     if (ready) return true;
     if (p.session?.wrapRequested)
-      return p.cards.some((lesson, i) => i < p.index && lesson.correctionRecall?.id === card.id);
+      return p.cards.some((lesson, i) => i < p.index && (lesson.correctionRecall?.id ?? lesson.contrastQuiz?.id) === card.id);
     return !!outOfMaterial;
   }).map(w => w.card);
 }
 
 /** Recheck unseen cards at presentation: a notice can finish after they were queued. */
-function placeCorrectionRecall(s: State, inputs: PracticeInputs, finishingWrap: boolean) {
+function placeLessonRecall(s: State, inputs: PracticeInputs, finishingWrap: boolean) {
   const p = s.practice;
   const session = p.session;
   if (!session || (session.ended && !finishingWrap)) return;
@@ -2430,7 +2474,7 @@ function placeCorrectionRecall(s: State, inputs: PracticeInputs, finishingWrap: 
     const closer = reservedCard(work);
     if (closer && blockedByCorrection(closer, progress)) detachReservation(p, work, true);
   }
-  const available = p.mode === 'Daily mix' ? availableCorrectionRecalls(p, inputs) : [];
+  const available = p.mode === 'Daily mix' ? availableLessonRecalls(p, inputs) : [];
   const due = available.find(c => c.id === p.cards[p.index]?.id) ?? available[0];
   while (p.cards[p.index] && p.cards[p.index].id !== due?.id && blockedByCorrection(p.cards[p.index], progress))
     p.cards.splice(p.index, 1);
@@ -2457,7 +2501,7 @@ function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs
     scheduleReserved(p);
     if (p.session) p.session.shownAt = currentCard(p) ? p.session.shownAt ?? new Date().toISOString() : null;
   }
-  placeCorrectionRecall(s, inputs, finishingWrap);
+  placeLessonRecall(s, inputs, finishingWrap);
 
   const card = currentCard(p);
   if (!card || (card.kind !== 'choice' && card.kind !== 'recall') || !card.retryOf) return;
@@ -2532,7 +2576,7 @@ function reinforceAttempt(s: State, attempt: Attempt, callback: RecallCallback |
     if (retiredCard(closer, outbox) || forms.some(form => outbox.skippedForms().has(form))) return;
     const progress = outbox.corrections();
     if (blockedByCorrection(closer, progress) &&
-        !progress.waiting.some(w => w.card.id === card.id && w.card.targets?.[0] === closer.targets?.[0])) return;
+        !progress.waiting.some(w => w.card.id === card.id && w.card.kind === 'recall' && w.card.targets?.[0] === closer.targets?.[0])) return;
     forms.forEach(form => reservedForms.add(form));
     return reserveReinforcement(p, opener, attempt.id, slot, closer, owed);
   }
@@ -2772,7 +2816,7 @@ async function mutate(
 ) {
   const now = new Date().toISOString();
   if (s.practice.pendingRecall &&
-      ['practice', 'wrapPractice', 'answer', 'reveal', 'next', 'skipForToday', 'withdrawAdmission', 'flagExercise', 'refreshChoice'].includes(a.type))
+      ['practice', 'wrapPractice', 'answer', 'reveal', 'next', 'skipForToday', 'contrastFeedback', 'withdrawAdmission', 'flagExercise', 'refreshChoice'].includes(a.type))
     throw new JournalConflict('Your submitted answer is waiting for tutor feedback.');
   // Older tabs can still retry a whole-reading save, including one with a receipt.
   if (a.type === 'saveReading') return;
@@ -2994,7 +3038,7 @@ async function mutate(
       session.lastAt = now;
       // Noticed lessons keep their cues in the event record. Put them in the
       // deck before settleWrap decides whether the session can end.
-      for (const recall of availableCorrectionRecalls(p, outbox)) {
+      for (const recall of availableLessonRecalls(p, outbox)) {
         if (!p.cards.some(c => c.id === recall.id)) p.cards.push(recall);
       }
       if (p.result || shown?.kind === 'refresh' && shown.refreshChoice) {
@@ -3088,6 +3132,7 @@ async function mutate(
       s.notice = 'Undid removal of ' + undo.form + '.';
       return;
     }
+    case 'contrastFeedback':
     case 'withdrawAdmission':
     case 'skipForToday':
     case 'refreshChoice':
@@ -3099,6 +3144,24 @@ async function mutate(
       if (!c || a.cardId !== c.id) throw new JournalConflict('This exercise changed. Refresh the session.');
       if (a.type === 'next' && a.checkOutcome && (c.kind !== 'refresh' || c.refreshChoice !== 'checked'))
         throw new JournalConflict('Check the meaning before reporting what you remembered.');
+      if (a.type === 'contrastFeedback') {
+        if (!c.contrastPair || p.result || !p.session) throw new JournalConflict('This contrast is no longer waiting.');
+        const known = a.response === 'known';
+        outbox.events.push({ id: a.id, at: now, kind: known ? 'knownContrast' : 'skip', surface: 'practice',
+          ref: c.id, text: '', targets: [], context: { sessionId: p.session.id, contrastPair: c.contrastPair,
+            ...(!known && { forms: c.contrastPair }) } });
+        if (known) {
+          // Free both expressions for unrelated practice, including a request today.
+          c.contrastDismissed = true;
+          const lesson = p.cards.find(card => card.id === c.followUpTo);
+          if (lesson) lesson.contrastDismissed = true;
+        } else {
+          putAsideCards(s, new Set(expressionForms(c)));
+          s.notice = 'Skipped for today.';
+        }
+        completePracticeCard(s, now);
+        return;
+      }
       if (a.type === 'withdrawAdmission') {
         const session = p.session;
         if (!session) throw new Error('A practice card needs a session');
@@ -3172,7 +3235,8 @@ async function mutate(
           id: a.id, at: now, kind: 'lesson', surface: 'practice', ref: c.id, text: '',
           context: {
             purpose: c.purpose ?? null, sessionId: p.session?.id, teaching: c.teaching, firstRecall: c.followUp, sentences: taughtSentences(c.teaching ?? []),
-            ...(c.correction ? { correction: c.correction, recall: c.correctionRecall } : { graduation: assignPolicy() }),
+            ...(c.contrastPair ? { contrastPair: c.contrastPair, quiz: c.contrastQuiz } :
+              c.correction ? { correction: c.correction, recall: c.correctionRecall } : { graduation: assignPolicy() }),
             ...(c.savedWordId ? { savedWordId: c.savedWordId } : {}),
             ...(c.externalNoteId && { externalNoteId: c.externalNoteId }),
             ...(c.readingSense ? { readingSense: c.readingSense } : {}),
@@ -3247,7 +3311,7 @@ async function mutate(
       const attempt: Attempt = { id: a.id, card: attemptedCard, ...evidence, answer: a.answer, result, ...(gradedText && { gradeSource: 'rule' }) };
       let callback: CorrectionCallback | null = null;
       let practiceOutbox: PracticeOutbox = outbox;
-      if (correct !== true && !previous) {
+      if (correct !== true && !previous && !c.contrastPair) {
         try {
           const response = await consult(backend, 'feedback', feedbackContext(s, c, a.answer));
           callback = response.callback;
@@ -4186,7 +4250,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (p.mode === 'Daily mix' && !p.result && !p.pendingRecall) {
       if (!currentCard(p)) {
         scheduleReserved(p);
-        placeCorrectionRecall(s, inputs, false);
+        placeLessonRecall(s, inputs, false);
       }
       if (!currentCard(p) && !wrappingUp(p) && !session.stopped) {
         const queued = nextQueued(s, inputs);
@@ -4203,7 +4267,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           } else if (!sessionRecalls(p, true).some(source => !session.skipped.includes(source.key))) {
             session.stopped = 'exhausted';
             scheduleReserved(p);
-            placeCorrectionRecall(s, inputs, false);
+            placeLessonRecall(s, inputs, false);
             if (currentCard(p)) delete session.stopped;
           }
         }
@@ -4224,7 +4288,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     session.shownAt ??= now.toISOString();
     recordServing(db, s, current, {
       day: practiceDay(now, learnerZone(s.settings)), dueAllowed: dueAllowed(cardsInPracticeDay(p)),
-      newLessonAllowed: freshAllowed(p), claims: openWork(p).map(w => w.opener.id), bypassed,
+      newLessonAllowed: Number(lessonAvailable(p, inputs)), claims: openWork(p).map(w => w.opener.id), bypassed,
     });
   }
 
