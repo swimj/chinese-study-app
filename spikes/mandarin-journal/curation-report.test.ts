@@ -133,11 +133,10 @@ test('one strong tutor request across sources, with membership and objective che
   ledger.flag(lookup('清'));
   setDecisionKey(t, 'OPENAI_API_KEY', 'stub-key');
   const head = { taughtAt: null, value: 'high', focus: 'Distinguish color words', introduction: 'reminder',
-    reminder: 'Use the scene to tell blue from green.',
     objectives: ['contrast', 'refinement'], rationale: 'The save and question converge.' };
   const member = { join: 'C1', rationale: 'The question explains the selection.' };
   const response = (rows: Record<string, unknown> = { C1: head, C2: member }, order = ['C1']) => ({
-    assessments: { ...rows, C3: { ...head, introduction: 'none', reminder: null, objectives: [], rationale: 'No fresh topic needed.' } }, order,
+    assessments: { ...rows, C3: { ...head, introduction: 'none', objectives: [], rationale: 'No fresh topic needed.' } }, order,
   });
   let raw: unknown = response();
   const http = t.mock.method(globalThis, 'fetch', async (_url: Parameters<typeof fetch>[0], init?: RequestInit) => {
@@ -284,7 +283,7 @@ test('a practice lookup can cite the source card’s feedback without inheriting
   assert.deepEqual(input.candidates[0].events, []);
   assert.deepEqual(input.candidates[0].lookupCardEvents, [1]);
   assert.deepEqual(input.evidence[0].targets, ['方法']);
-  const raw = { assessments: { C1: { taughtAt: 33, value: 'medium', reminder: '办法 is a way to solve a problem.',
+  const raw = { assessments: { C1: { taughtAt: 33, value: 'medium',
     focus: 'Recall 办法 in context', objectives: ['recognition'], introduction: 'reminder',
     rationale: 'The earlier feedback discussed the sense.' } }, order: [] };
   assert.throws(() => decisions(input, raw), /Teaching event/);
@@ -292,11 +291,12 @@ test('a practice lookup can cite the source card’s feedback without inheriting
   const [group] = decisions(input, raw);
   assert.equal(group.taughtAt, 33);
   assert.equal(group.introduction, 'reminder');
-  assert.equal(group.reminder, raw.assessments.C1.reminder);
+  assert.ok(!('reminder' in group));
+  assert.throws(() => decisions(input, { ...raw, assessments: { C1: { ...raw.assessments.C1, reminder: 'old text' } } }),
+    /valid assessment/);
   input.candidates[0].teaching = [{ id: 33, objective: 'Expected answer only', excerpt: '办法' }];
   const [bare] = decisions(input, raw);
   assert.equal(bare.introduction, 'lesson', 'the answer alone did not teach this distinction');
-  assert.equal(bare.reminder, undefined);
 });
 
 test('lookup senses and private observations have stable identity independent of response order and no learning side effects', t => {
@@ -344,11 +344,11 @@ test('a full ordered pool competes with one grouped decision per receptive quest
     i === 1 || i === 2 ? { join: 'C1', rationale: 'Another part of the same poem.' } :
     i === 4 ? { join: 'C4', rationale: 'The joking answer depends on both forms.' } :
     i < 3 ? { focus: 'Recognize an invitation to slow down.', objectives: ['recognition'], introduction: 'direct',
-      reminder: null, taughtAt: null, value: 'medium', rationale: 'Wait for another reading.' } :
+      taughtAt: null, value: 'medium', rationale: 'Wait for another reading.' } :
     i === 3 ? { focus: 'Understand the joke.', objectives: [], introduction: 'none',
-      reminder: null, taughtAt: null, value: 'low', rationale: 'Understanding this joke was enough.' } :
+      taughtAt: null, value: 'low', rationale: 'Understanding this joke was enough.' } :
     { focus: 'Reach for a useful expression.', objectives: ['production'], introduction: 'direct',
-      reminder: null, taughtAt: null, value: 'high', rationale: 'Useful across conversations.' }]));
+      taughtAt: null, value: 'high', rationale: 'Useful across conversations.' }]));
   const order = input.candidates.slice(5).map(c => c.id).reverse();
   const groups = decisions(input, { assessments, order });
   assert.deepEqual(groups.filter(g => g.decision === 'selected').map(g => g.id), order);

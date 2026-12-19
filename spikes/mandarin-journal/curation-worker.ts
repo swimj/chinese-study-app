@@ -9,14 +9,16 @@ import { curate, decisions, instructions, version, type Group } from './curation
 import { practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
 import { transaction } from './practice-storage.ts';
+import type { ReminderCopy } from './situations/reminder.ts';
 import type { CardKind } from './session.ts';
 import { TUTOR_MODEL } from './tutor.ts';
 
 type Snapshot = ReturnType<typeof collectCuration>;
 export type Compare = (input: CurationInput) => Promise<Group[]>;
 export type Plan = HistoricalDecision & { forms: string[]; fingerprint: string; events: string[] };
-export type Rejection = { reason: string; kind?: CardKind };
-export type Gap = { gap: string; retryable: boolean; kind?: CardKind };
+type RetryContext = { kind?: CardKind; reminderDraft?: ReminderCopy };
+export type Rejection = RetryContext & { reason: string };
+export type Gap = RetryContext & { gap: string; retryable: boolean };
 export const contentGap = (gap: string, kind?: CardKind): Gap => ({ gap, retryable: true, kind });
 export const finalGap = (gap: string): Gap => ({ gap, retryable: false });
 type Prepared = { card: QueuedCard } | Gap;
@@ -123,8 +125,7 @@ function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[]
   for (const plan of selected) {
     const stale = current.for(plan.members) !== plan.fingerprint;
     const reused = !stale && previous.find(row => row.card && row.plan.fingerprint === plan.fingerprint &&
-      row.plan.revision === plan.revision && row.plan.group.taughtAt === plan.group.taughtAt &&
-      row.plan.group.reminder === plan.group.reminder);
+      row.plan.revision === plan.revision && row.plan.group.taughtAt === plan.group.taughtAt);
     if (reused) change(db, reused.plan.id, 'superseded', 'Carried into a later comparison');
     const card = reused && reused.card ? { ...reused.card, curation: { decision: plan.id, forms: plan.forms } } : undefined;
     insert.run(plan.id, plan.revision, stale ? 'invalidated' : card ? 'ready' : 'selected', new Date().toISOString(),
@@ -230,7 +231,7 @@ export function curationWorker(options: Options) {
         for (const row of rows) {
           if (row.status === 'reserve') continue;
           if (!row.card) return row;
-          if (!check(row.plan, row.card, true)) ready.add(row.card.prompt);
+          if (!check(row.plan, row.card, true)) ready.add(openingKey(row.card));
           if (ready.size >= READY) break;
         }
         // Never strand the learner if all generation calls failed. Once the
@@ -250,9 +251,9 @@ export function curationWorker(options: Options) {
       }
       if (closed) return;
       write(() => {
-        function record(outcome: string, reason: string, kind?: CardKind) {
+        function record(outcome: string, reason: string, retry?: RetryContext) {
           db.prepare(`UPDATE curation_preparations SET attempts=json_insert(attempts,'$[#]',json(?)) WHERE decision=?`)
-            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, kind }), plan.id);
+            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, ...retry }), plan.id);
         }
         const row = db.prepare('SELECT status,detail FROM curation_preparations WHERE decision=?').get(plan.id)!;
         if (row.status !== 'selected') return record(String(row.status), String(row.detail));
@@ -263,10 +264,10 @@ export function curationWorker(options: Options) {
           dirtyAt = Date.now();
           return;
         }
-        function reject({ gap, retryable, kind }: Gap) {
+        function reject({ gap, retryable, ...retry }: Gap) {
           if (retryable && !rejection) {
             // Leave this pick selected at the head of the unprepared queue.
-            record('rejected', gap, kind);
+            record('rejected', gap, retry);
             return change(db, plan.id, 'selected', 'Retrying after rejection · ' + gap);
           }
           record('deferred', gap);
@@ -349,6 +350,9 @@ export function curationWorker(options: Options) {
   };
 }
 
+// Count the same openings even when their display headlines differ.
+const openingKey = (card: QueuedCard) => card.reminder?.form ?? card.prompt;
+
 type Bypass = { decision: string; reason: string };
 export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan, card: QueuedCard) => string | undefined,
   bypassed: Bypass[], replenish: () => void) {
@@ -369,7 +373,7 @@ export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan,
       continue;
     }
     if (ready) {
-      if (card.prompt !== ready.prompt && !(ready.kind === 'lesson' && card.kind === 'lesson')) remaining.add(card.prompt);
+      if (openingKey(card) !== openingKey(ready) && !(ready.kind === 'lesson' && card.kind === 'lesson')) remaining.add(openingKey(card));
       if (remaining.size >= LOW) break;
       continue;
     }

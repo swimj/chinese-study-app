@@ -96,12 +96,27 @@ and its reason. For example, a standalone sentence revision has no renderer.
 Revisions reserved by open writing feedback follow their own session rules.
 There is no generic refresh fallback.
 
+For a reminder, the comparison selects the focus and cites the teaching.
+The [reminder writer](../situations/reminder.ts) receives the cited excerpt,
+the focus, the tracked expressions and any available encounter.
+It writes a headline and body together during background preparation.
+The headline names the point. The body supplies any situation needed to
+follow the example. The writer rereads both as a learner who has forgotten
+the source. The journal adds only the usual controls. Older cards can still
+show a separate source excerpt.
+
+The card stores the headline in `prompt` and the body in `reminder.meaning`.
+The tracked form and group members still identify the expressions for
+lookup, withdrawal, skipping and duplicate checks. The piece, lookup sense
+or taught focus keeps its return interval even when the headline changes.
+
 When generated content misses the selected point, the worker gives the
 generator the rejection reason and tries the same plan once more. For
-example, the comparison writes the first reminder. If it leaves out one
-of the grouped expressions, a [reminder rewrite](../situations/reminder.ts)
-gets the draft, missing wording, focus, expressions and cited teaching.
-It can change only the reminder text. Both attempts face the same checks.
+example, if a reminder omits a grouped expression from its body, the
+same writer gets the rejected headline and body along with the missing
+wording and writes the whole card again. The first rejection stores that
+draft with its reason so a restart can resume the retry. Both attempts
+face the same checks.
 A second failure defers the plan with both reasons. Missing sources,
 eligibility restrictions and provider errors get no retry. A change in
 evidence can invalidate either attempt.

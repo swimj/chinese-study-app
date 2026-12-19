@@ -101,6 +101,7 @@ const unexpected: Record<StructuredField, string> = {
   ambiguous_cue: 'Only exercise feedback can identify an ambiguous cue',
   media: 'Only media consideration can judge a picture',
   notice: 'Only a notice can record what the learner\'s language shows',
+  reminder: 'Only a reminder can return reminder copy',
   beats: 'Only teaching can return beats',
   correctionLesson: 'Only correction teaching can return a noticed lesson and its recall',
   wordVariant: 'Only a word retry can prepare an alternative example',

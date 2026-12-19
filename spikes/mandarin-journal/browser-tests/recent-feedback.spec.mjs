@@ -296,3 +296,36 @@ test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes
   expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
   await detail.screenshot({ path: testInfo.outputPath('recent-feedback.png') });
 });
+
+for (const legacy of [true, false]) {
+  test((legacy ? 'saved' : 'new') + ' reminder reads the same in practice and recent feedback', async ({ page, request, isMobile }, info) => {
+    if (!isMobile) {
+      await page.setViewportSize({ width: 900, height: 800 });
+      await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
+    }
+    const form = '抽屉';
+    const prompt = legacy ? form : 'Finding the keys in the desk drawer';
+    const reminder = legacy ? { form, context: '钥匙在抽屉里。', meaning: 'Drawer.' }
+      : { form, meaning: '抽屉 means “drawer.” 钥匙在抽屉里。 The keys are in the drawer.' };
+    const card = { id: 'drawer', kind: 'reminder', prompt, reminder,
+      choices: ['Good reminder', "I've got this"], answerReading: { form, pinyin: 'chōuti' } };
+    const { full } = await journalFixture(page, request, { card, session: activeSession });
+    await feedbackReads(page, [{ id: 'earlier', card, answer: 'Good reminder', result: { correct: null, feedback: '' } }], full.practiceRevision);
+    await page.goto('/#practice');
+    await page.addStyleTag({ content: ':root { font-size: 150%; }' });
+    for (const section of ['#active-practice', '#attempt-detail']) {
+      if (section === '#attempt-detail') await page.goto('/' + attemptHref('earlier'));
+      const content = page.locator(section + ' .reminder-content');
+      await expect(content.locator('.prompt')).toContainText(prompt);
+      if (!legacy) await expect(content.locator('.prompt')).not.toContainText(form);
+      await expect(content.locator('.sub')).toHaveCount(legacy ? 1 : 0);
+      if (legacy) await expect(content.locator('.sub')).toContainText(reminder.context);
+      await expect(content.locator('.reminder-meaning')).toContainText(legacy ? 'Drawer.' : 'The keys are in the drawer.');
+      const toggle = content.getByRole('button', { name: 'Pinyin for ' + form });
+      await toggle.press('Enter');
+      await expect(toggle).toHaveAttribute('aria-expanded', 'true');
+      expect(await content.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+      await content.screenshot({ path: info.outputPath(section.slice(1) + '.png') });
+    }
+  });
+}
