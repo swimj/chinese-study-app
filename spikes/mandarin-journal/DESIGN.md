@@ -115,11 +115,16 @@ only the corrected example carries the mark. If the expression is
 missing, the whole example stays plain.
 
 In a [contrast lesson](design/practice-curation.md#contrast-lessons) both
-names appear immediately. Continue adds the second example beside the
-first in the same sequence. Each sentence highlights its own expression.
+names appear immediately. Continue adds the second example below the
+first. Each sentence highlights its own expression.
 **I already know this** (K) stays available through the unanswered quiz.
 The separate **Not worth studying** disclosure names each expression so
 the learner can withdraw just one.
+
+| Practice step | Desktop | Phone |
+| --- | --- | --- |
+| Both examples | [Lesson](design/practice/contrast-lesson-desktop.png) | [Lesson](design/practice/contrast-lesson-phone.png) |
+| Unanswered choice | [Quiz](design/practice/contrast-quiz-desktop.png) | [Quiz](design/practice/contrast-quiz-phone.png) |
 
 A stored reading stays hidden until requested. [Hovering over the
 sentence](design/practice/lesson-desktop.png) shows the whole reading in
