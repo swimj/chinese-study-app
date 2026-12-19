@@ -447,6 +447,9 @@ node journal-cli.ts trace --session latest --json
   with a session ID to return to it. The explicit request has its own reason.
   The prepared opening and its owed recall share a decision and pass. The
   session report includes the competing alternatives and their reasons.
+  Compare `value` with rank and rationale. Since `curate-v7` it describes
+  lasting usefulness, so a high rating can accompany a deferral. Earlier
+  comparisons lacked that explicit scale.
 - `--form 分心` finds every pass with that exact form as a member, including
   declines, deferrals and failed comparisons. Quoted mentions alone don't
   qualify. A form can belong to a larger group.
@@ -514,7 +517,7 @@ for a matched set. Use independent files. The command refuses the live database,
 linked inputs and snapshots with a nonempty WAL or rollback journal.
 
 The summary gives group counts, selected IDs in order, objectives and
-introductions. Add `--details` to print the selected teaching points and reasons in a
+introductions. Add `--details` to print each selected rating, focus and reason in a
 private terminal. The full record goes to `<snapshot>.curation.json` unless
 you specify `--out FILE`. Use an existing private directory outside the
 journal's sidecars. A successful run atomically replaces an earlier curation

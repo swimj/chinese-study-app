@@ -50,7 +50,11 @@ test('offline CLI compares the actual fixture without changing the database, led
   const file = path + '.curation.json';
   const report = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(statSync(file).mode & 0o777, 0o600);
+  assert.equal(report.version, 'curate-v7');
   assert.equal(report.counts.selected, 1);
+  const trace = traceReport(path, ['--report', file]);
+  assert.match(trace, /selected #1 · value high · Say that something distracts you/);
+  assert.match(trace, /deferred · value medium · Picture the stage props/);
   assert.equal(report.counts.deferred, 1);
   assert.ok(report.counts.declined > 0);
   assert.equal(report.counts.groups, report.counts.candidates - 1);
@@ -64,7 +68,8 @@ test('offline CLI compares the actual fixture without changing the database, led
   assert.ok(input.evidence.some(e => e.kind === 'annotation' && e.tutorSaid));
   assert.ok(!output.includes('Queue practice for this passage'));
   const first = statSync(file);
-  await curationReport(path, ['--dry-run']);
+  const details = await curationReport(path, ['--dry-run', '--details']);
+  assert.match(details, /value high · Say that something distracts you/);
   assert.notEqual(statSync(file).ino, first.ino);
   assert.deepEqual(inputs(), before);
 });
@@ -159,6 +164,8 @@ test('one strong tutor request across sources, with membership and objective che
     assert.equal(request.model, TUTOR_MODEL);
     assert.equal(request.store, false);
     assert.equal(request.text.format.strict, true);
+    assert.doesNotMatch(JSON.stringify(request.text.format.schema), /"revision"/);
+    assert.doesNotMatch(request.instructions, /standalone sentence revision/i);
     assert.deepEqual(request.text.format.schema.required, ['assessments', 'order']);
     assert.deepEqual(request.text.format.schema.properties.assessments.required, ['C1', 'C2', 'C3']);
     const input: CurationView = JSON.parse(request.input);
@@ -175,6 +182,13 @@ test('one strong tutor request across sources, with membership and objective che
   const { input, usage } = JSON.parse(previous);
   assert.equal(usage.input, 100);
   assert.ok(decisions(input, raw)[0].adjustment);
+  assert.throws(() => decisions(input, response({ C1: { ...head, introduction: 'revision' }, C2: member })), /assessment/);
+  const unsupported = { ...head, introduction: 'lesson', rationale: 'No learner line for this comparison yet.' };
+  const [deferred] = decisions(input, response({ C1: unsupported, C2: member }, []));
+  assert.equal(deferred.decision, 'deferred');
+  assert.equal(deferred.value, 'high');
+  assert.equal(deferred.rationale, unsupported.rationale);
+  assert.deepEqual(deferred.objectives, unsupported.objectives);
   assert.throws(() => decisions(input, response(undefined, ['C1', 'C1'])), /Duplicate/);
   assert.throws(() => decisions(input, response(undefined, ['C2'])), /group head/);
   assert.throws(() => decisions(input, response({ C1: { ...head, taughtAt: 2 }, C2: member })), /Teaching event/);
@@ -506,17 +520,32 @@ test('trace reads original inputs from older previews and passes before and afte
   const { input } = curationPool(path, new Date());
   const original = JSON.parse(JSON.stringify(input));
   const file = join(root, 'old.json');
-  for (const format of ['journal-curation-v1', 'journal-curation-v2']) {
-    writeFileSync(file, JSON.stringify({ format, input, groups: [] }));
-    assert.deepEqual(JSON.parse(traceReport(path, ['--report', file, '--json'])).input, original);
+  const group = {
+    id: 'C1', members: [{ id: 'C1', rationale: 'Try again.' }], rationale: 'Try again.',
+    focus: 'Revise a sentence', introduction: 'revision', value: 'high', objectives: ['refinement'],
+    decision: 'selected', rank: 1, taughtAt: null, exerciseIds: [],
+  };
+  for (const format of ['journal-curation-v1', 'journal-curation-v2', 'journal-curation-v3']) {
+    writeFileSync(file, JSON.stringify({ format, input, groups: [group] }));
+    const preview = JSON.parse(traceReport(path, ['--report', file, '--json']));
+    assert.deepEqual(preview.input, original);
+    assert.deepEqual(preview.groups, [group]);
+    assert.match(traceReport(path, ['--report', file]), /Revise a sentence/);
   }
   using db = new DatabaseSync(path);
   db.prepare(`INSERT INTO curation_passes(id,at,day,trigger,model,version,instructions,prompt_hash,effort,
     input_json,event_ids_json,lookup_hash) VALUES ('old',?,?,'restart','stub','curate-v5','','','none',?,'{}','')`)
     .run(input.asOf, input.today, JSON.stringify(input));
-  db.exec(`INSERT INTO curation_members VALUES ('old','C1','event:1','["定型"]',NULL,NULL)`);
+  db.exec(`INSERT INTO curation_opportunities VALUES ('o','["event:1"]');
+    INSERT INTO curation_revisions VALUES ('r','o','old','[]','Try again.','["定型"]','[]',
+      'Revise a sentence','["refinement"]','revision')`);
+  db.prepare("INSERT INTO curation_decisions VALUES ('d','old','r','selected',1,?)").run(JSON.stringify(group));
+  db.exec(`INSERT INTO curation_members VALUES ('old','C1','event:1','["定型"]','d','Try again.')`);
   const trace = () => JSON.parse(traceReport(path, ['--form', '定型', '--json'])).passes[0];
   assert.deepEqual(trace().input, original);
+  assert.deepEqual(trace().decisions[0].group, group);
   initializeCuration(db);
   assert.deepEqual(trace().input, original);
+  assert.deepEqual(trace().decisions[0].group, group);
+  assert.match(traceReport(path, ['--form', '定型']), /selected #1 · value high · 定型 · Revise a sentence · revision/);
 });

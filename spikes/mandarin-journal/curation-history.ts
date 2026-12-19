@@ -15,7 +15,12 @@ type Pass = {
   id: string; at: string; day: string; trigger: string; model: string; version: string; instructions: string;
   input: CurationView; effort: string; usage?: unknown; raw?: unknown; failure?: string;
 };
-export type HistoricalDecision = { id: string; revision: string; group: Group; members: Candidate[] };
+// Saved plans and previews can predate the current response schema.
+type RecordedGroup = Omit<Group, 'introduction' | 'value'> & {
+  value?: Group['value'];
+  introduction: Group['introduction'] | 'revision';
+};
+export type HistoricalDecision = { id: string; revision: string; group: RecordedGroup; members: Candidate[] };
 
 export function initializeHistory(db: DatabaseSync) {
   db.exec(`
@@ -178,7 +183,7 @@ function passTrace(db: DatabaseSync, id: string) {
     FROM curation_decisions d JOIN curation_revisions r ON r.id=d.revision
     LEFT JOIN curation_preparations p ON p.decision=d.id
     WHERE d.pass=? ORDER BY d.rank NULLS LAST, d.rowid`).all(id).map(d => {
-    const group: Group = JSON.parse(String(d.body_json));
+    const group: RecordedGroup = JSON.parse(String(d.body_json));
     const forms: string[] = JSON.parse(String(d.forms_json));
     return {
       id: String(d.id), revision: String(d.decisionRevision), opportunity: d.opportunity,
@@ -236,6 +241,11 @@ export function isPreviewFormat(format: unknown) {
   return format === previewFormat || format === 'journal-curation-v2' || format === 'journal-curation-v1';
 }
 
+function verdict(group: RecordedGroup) {
+  const decision = group.rank ? 'selected #' + group.rank : group.decision;
+  return group.value ? decision + ' · value ' + group.value : decision;
+}
+
 // Historical previews contain the input used at the time. Never run today's
 // projection over an older comparison.
 function tracePreview(path: string, json: boolean) {
@@ -245,9 +255,9 @@ function tracePreview(path: string, json: boolean) {
   if (!isPreviewFormat(report?.format) || !report.input || !Array.isArray(report.groups))
     throw new Error('Expected a private curation report.');
   if (json) return JSON.stringify(report, null, 2);
-  const groups: Group[] = report.groups;
+  const groups: RecordedGroup[] = report.groups;
   return ['Dry run · ' + report.model + ' · ' + report.version, ...groups.map(g =>
-    g.members.map(m => m.id).join(' + ') + ' · ' + (g.rank ? 'selected #' + g.rank : g.decision) +
+    g.members.map(m => m.id).join(' + ') + ' · ' + verdict(g) +
       ' · ' + g.focus + ' · ' + g.rationale)].join('\n');
 }
 
@@ -280,7 +290,7 @@ export function traceReport(path: string, args: string[]) {
       for (const { id, revision, group, forms, preparation } of pass.decisions) {
         if (report.form && !forms.includes(report.form)) continue;
         const label = forms.join(' / ') || group.members.map(m => m.id).join(' + ');
-        lines.push(`  ${group.rank ? 'selected #' + group.rank : group.decision} · ${label} · ${group.focus} · ${group.introduction}`,
+        lines.push(`  ${verdict(group)} · ${label} · ${group.focus} · ${group.introduction}`,
           `    decision ${id} · revision ${revision} · ${group.rationale}`);
         for (const member of group.members.slice(1)) lines.push(`    ${member.id} · ${member.rationale}`);
         if (preparation) {

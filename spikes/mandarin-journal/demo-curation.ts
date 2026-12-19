@@ -10,10 +10,11 @@ export async function demoCuration(input: CurationView, allRefreshes = false): P
   return input.candidates.map((candidate): Group => {
     const pick = scripted(candidate, allRefreshes, used.has(candidate.label));
     const selected = pick && rank < 36;
+    const value = candidate.label === '分心' ? 'high' : pick ? 'medium' : 'low';
     const rationale = pick ? pick[2] : 'No matching lesson or exercise in this offline script.';
     return {
       id: candidate.id, members: [{ id: candidate.id, rationale }], rationale,
-      taughtAt: pick?.[3] ?? null, focus: candidate.label, value: pick ? 'medium' : 'low',
+      taughtAt: pick?.[3] ?? null, focus: candidate.label, value,
       objectives: pick ? [pick[1]] : [], introduction: pick?.[0] ?? 'none',
       decision: selected ? 'selected' : pick ? 'deferred' : 'declined',
       rank: selected ? ++rank : null, exerciseIds: [],

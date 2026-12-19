@@ -58,12 +58,23 @@ against what the next step could add now and the work it would open. A
 single save can outrank a recurring weakness. The number of pressing forms
 cannot block new lessons. There are no source quotas or daily word allowance.
 
+From `curate-v7`, `value` describes lasting usefulness. A broadly transferable
+skill or recurring personal need rates high, a narrower use medium, and a
+point unlikely to matter beyond this encounter low. When two worthwhile
+steps offer similar gains now, the tutor favors the more useful capability.
+A familiar skill can rate high and wait. Private trace shows the rating
+beside the decision so reviewers can inspect that tradeoff. Serving follows
+the tutor’s rank. The [rating trial](../../../docs/evaluation/trials/2026-12-19-curation-value.md)
+explains why the field stayed.
+
 - **Selected** groups have a precise focus, one or more objectives, an
   introduction and a rank. The tutor aims for 30–36 useful openings in a
   large pool and can select fewer. The maximum is 36.
-- **Deferred** groups have a worthwhile next step outside this order. The
-  reason should say what would bring it forward. Every full comparison
-  considers them again.
+- **Deferred** groups keep their objective and proposed introduction outside
+  the order. If the journal cannot prepare the next step, the tutor explains
+  what is missing. For example, two new words may need a joint lesson before
+  the learner can practise the contrast. Every full comparison considers
+  deferred work again.
 - **Declined** groups warrant no further work on this evidence. They have no
   current objective or introduction. The record stays available for later
   judgment.
@@ -100,8 +111,10 @@ that the selected form can teach or test that particular point.
 A reminder without a citation, or citing only an expected answer, becomes
 a request for a lesson. The decision records the adjustment. If the generator
 or grader cannot support an introduction, preparation records a deferral
-and its reason. For example, a standalone sentence revision has no renderer.
-Revisions reserved by open writing feedback follow their own session rules.
+and its reason. From `curate-v7` the tutor can choose only the four
+introductions above or decline with `none`. A saved plan for standalone
+sentence revision still defers at preparation. Revisions reserved by open
+writing feedback follow their own session rules.
 There is no generic refresh fallback.
 
 For a reminder, the comparison selects the focus and cites the teaching.
