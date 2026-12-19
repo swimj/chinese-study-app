@@ -51,7 +51,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
     topic: 'Watching birds',
     practiceStatus: { pending: [{ title: 'An exercise', prompt: 'queued example' }], active: [] },
     previousPrompts: ['previous exercise'],
-    readingContext: 'selected paragraph',
+    recentReadings: ['selected paragraph'],
     saved: [{ kind: 'Note', title: 'sample observation', detail: 'from a page' }],
     annotations: [{ role: 'user', text: 'my margin question', source: 'The river', quote: '河边' }],
   };
@@ -85,9 +85,41 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   const ask = userPayload(requests[0]);
   assert.deepEqual(ask.recentTutorTurns, input.tutorHistory);
   assert.deepEqual(ask.practiceStatus, input.practiceStatus);
-  assert.equal(ask.readingContext, input.readingContext);
+  assert.deepEqual(ask.recentReadings, input.recentReadings);
+  assert.doesNotMatch(requests[0].instructions, /captureTask/);
   assert.equal(ask.recentChatTurns, undefined);
   assert.equal(ask.previousPrompts, undefined);
+  // Drive both reading paths from the journal through the real SDK serializer.
+  const { openJournal } = await import('./journal.ts');
+  const { demoTutor } = await import('./practice.ts');
+  for (const [type, whole] of [['annotationPost', false], ['tutor', false], ['annotationPost', true], ['tutor', true]]) {
+    const journal = openJournal(':memory:', {
+      mode: 'demo', friend: async () => '好。',
+      tutor: async ctx => ctx.trigger === 'ask' ? tutorTurn(ctx) : demoTutor(ctx),
+    });
+    try {
+      const documentId = 'riverside-kiosk', paragraphId = 'opening';
+      const passage = journal.readingParagraphs(documentId)[0].text;
+      await journal.act({ id: crypto.randomUUID(), type: 'readingPosition', documentId, paragraphId });
+      const quote = whole ? passage : '搁着', startOffset = passage.indexOf(quote);
+      replies = [structured({ reply: 'It means resting on the sill.', action: null })];
+      await journal.act({ id: crypto.randomUUID(), type, message: 'What does this mean?',
+        ...(type === 'annotationPost'
+          ? { askTutor: true, anchor: { surface: 'read', ownerId: documentId, startId: paragraphId, endId: paragraphId,
+            quote, startOffset, endOffset: startOffset + quote.length } }
+          : { surface: 'read', referenceId: documentId + '/' + paragraphId, source: 'Selected text: ' + quote }),
+      });
+      const request = requests.at(-1);
+      const payload = userPayload(request);
+      assert.ok(payload.source.includes(passage));
+      assert.ok(payload.source.includes('Selected text: ' + quote));
+      assert.equal(JSON.stringify(request).split(passage).length - 1, 1, type);
+      assert.ok(!('readingContext' in payload));
+    } finally {
+      journal.close();
+    }
+  }
+
   const reminderInput = { focus: 'Interchangeable words', forms: ['通用', '互换', '基本上可以互换'],
     teaching: '这两个词基本上可以互换。', encounter: 'Can I swap these words?' };
   const preparationRetry = { step: 'reminder', reason: 'Missing 基本上可以互换.',
@@ -303,6 +335,31 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.ok(tutorDeltas.length > 2);
   assert.deepEqual(required(requests.at(-1)), ['action', 'reply']);
   assert.equal(requests.at(-1).stream, true);
+  for (const photo of [false, true]) {
+    const captureTask = { intent: 'understanding', response: 'My reading' };
+    const focus = photo ? { x: 0.2, y: 0, width: 0.4, height: 0.5 } : undefined;
+    const guided = { ...input, trigger: 'guidedAsk', captureTask, focus,
+      image: photo ? Buffer.from('pixels') : undefined, message: photo ? '' : '这本书值得看。' };
+    const chunks = [];
+    replies = [structured({ reply: spoken })];
+    assert.deepEqual(await tutorTurn(guided, chunk => chunks.push(chunk)), { reply: spoken });
+    assert.equal(chunks.join(''), spoken);
+    assert.ok(chunks.length > 2);
+    const request = requests.at(-1);
+    assert.equal(request.stream, true);
+    assert.deepEqual(required(request), ['reply']);
+    assert.deepEqual(Object.keys(request.text.format.schema.properties), ['reply']);
+    assert.deepEqual(request.tools ?? [], []);
+    assert.doesNotMatch(JSON.stringify(request), /practiceStatus|queued example|exercise|\baction\b|\bsave\b|queue/i);
+    const content = request.input.find(item => item.role === 'user').content;
+    if (photo) {
+      assert.equal(content[1].image_url, 'data:image/jpeg;base64,' + guided.image.toString('base64'));
+      assert.match(request.instructions, /focus/);
+    }
+    assert.deepEqual(JSON.parse(photo ? content[0].text : content), {
+      captureTask, source: guided.source, ...(photo ? { focus } : { message: guided.message }),
+    });
+  }
   replies = [plain('嗯。')];
   assert.equal(await friendTurn(input), '嗯。');
   assert(!JSON.stringify(requests.at(-1)).includes('sample observation'));

@@ -167,10 +167,12 @@ export function recentReadingIds(state: ReadingState): string[] {
   return [...new Set([...dated.map(([id]) => id), ...Object.keys(state.positions).reverse()])];
 }
 
-export function recentReadingSources(state: ReadingState): string[] {
+export function recentReadingSources(state: ReadingState, source: string): string[] {
   const documents = new Map(documentsFor(state).map(doc => [doc.id, doc]));
   const recent = recentReadingIds(state).map(id => documents.get(id)).filter(doc => doc !== undefined);
   return recent.slice(0, 3).map(doc => {
+    // Keep the visit in order without repeating an opening already in the question.
+    if (source.startsWith(doc.title + '\n') && source.includes(doc.paragraphs[0].text)) return doc.title;
     const limit = 220;
     // At most two UTF-16 code units per character, plus one to detect truncation.
     const opening = Array.from(doc.paragraphs[0].text.slice(0, 2 * limit + 1));

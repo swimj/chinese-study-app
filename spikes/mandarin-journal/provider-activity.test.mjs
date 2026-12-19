@@ -85,14 +85,14 @@ test('Model activity labels the paired recall and word retry prompts', async t =
     ['correctionLesson-v7', 'refresh-v6', 'wordVariant-v4']);
 });
 
-test('screenshot classification and its tutor answer send pixels and meter both calls without retaining content in the trace', async t => {
+test('Model activity distinguishes screenshot routing, direct answers and guided answers without retaining pixels', async t => {
   const store = fixture(t);
   const image = Buffer.from('private synthetic pixels');
   const imageUrl = 'data:image/jpeg;base64,' + image.toString('base64');
   const imageEvidence = { transcription: '本月预算', description: 'Private budget label.' };
   const route = { kind: 'tutor', imageEvidence };
   const requests = [];
-  const outputs = [{ capture: route }, { reply: 'This month’s budget.', action: null }];
+  const outputs = [{ capture: route }, { reply: 'This month’s budget.', action: null }, { reply: 'The label is a budget.' }];
   t.mock.method(globalThis, 'fetch', async (_url, init) => {
     requests.push(JSON.parse(init.body));
     return Response.json(completed([message(JSON.stringify(outputs.shift()))], 118));
@@ -100,8 +100,9 @@ test('screenshot classification and its tutor answer send pixels and meter both 
   await store.action('Home capture', 'picture-1', async () => {
     assert.deepEqual(await tutorTurn({ ...input, image, trigger: 'capture' }), { capture: route });
     await tutorTurn({ ...input, image });
+    await tutorTurn({ ...input, image, trigger: 'guidedAsk', captureTask: { intent: 'sense' } });
   });
-  assert.equal(requests.length, 2);
+  assert.equal(requests.length, 3);
   for (const request of requests) {
     assert.equal(request.store, false);
     const content = request.input.find(item => item.role === 'user').content;
@@ -112,7 +113,7 @@ test('screenshot classification and its tutor answer send pixels and meter both 
     assert.equal(content[1].detail, 'high');
   }
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => [row.label, row.inputTokens]),
-    [['capture-v2', 118], ['ask-v4', 118]]);
+    [['capture-v2', 118], ['ask-v5', 118], ['guided-ask-v1', 118]]);
   const recorded = JSON.stringify({ trace: trace(store), report: store.report(24) });
   assert.ok(!recorded.includes(image.toString('base64')));
   assert.doesNotMatch(recorded, /private|本月预算|data:image/i);

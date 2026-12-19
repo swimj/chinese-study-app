@@ -19,7 +19,6 @@ export const reflect: Situation<typeof schema, { reflection: Reflection }> = {
     recentTutorTurns: input.tutorHistory.slice(-8),
     reflectionTurns: input.reflectionTurns,
     topic: input.topic,
-    readingContext: input.readingContext,
     message: input.message,
   }),
   validate(result, input) {

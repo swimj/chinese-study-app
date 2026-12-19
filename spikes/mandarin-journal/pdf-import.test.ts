@@ -70,8 +70,8 @@ test('a PDF and its anchors survive restart, renaming the file, and another PDF 
     await journal.act({
       type: 'annotationPost', id: randomUUID(), annotationId: note, message: '解释一下', askTutor: true,
     });
-    assert.match(lastContext!.readingContext!, /我回家了。/);
-    assert.match(lastContext!.readingContext!, /旅途的结束/);
+    assert.match(lastContext!.source, /我回家了。/);
+    assert.match(lastContext!.source, /旅途的结束/);
     assert.deepEqual(lastContext!.recentReadings, ['河边 · 大家好。', '河边 · 我走到河边。']);
 
     await journal.act({ type: 'newThread', id: randomUUID(), title: doc.title, source: doc.id });

@@ -26,15 +26,17 @@ flowchart TD
     A["Tutor · POST /api/action · tutor"] --> U
 ```
 
-Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor options** calls the [guide](../../capture-guide.ts) at `POST /api/capture-guide`. This can suggest actions without submitting the capture. **Just keep it** writes a note and capture event with the same ID and any selected region. An explicit word save starts or reuses intake. A direct question or guided line goes to `ask`. A guided photo first goes through the capture situation for image evidence. Guided answers cannot request further effects.
+Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor options** calls the [guide](../../capture-guide.ts) at `POST /api/capture-guide`. This can suggest actions without submitting the capture. **Just keep it** writes a note and capture event with the same ID and any selected region. An explicit word save starts or reuses intake. A direct question goes to `ask`. Choosing a question about a line or photo creates a `captureTask`. For a guided photo the capture situation first records image evidence.
+
+[Guided answers](../../situations/guided-ask.ts) appear as `guided-ask-v1` in Model activity. The tutor receives the chosen task, any supplied wording or photo note and its context, and the image and selection when present. It answers from that material alone, without journal search, Talk topic, recent readings or exercise state. The schema allows only a reply. The journal records the same `ask` event and Tutor exchange as before. [Before and after examples](../../../../docs/evaluation/trials/2026-12-19-guided-questions/README.md)
 
 Free input hands a bare web URL to the reading importer. The later `importReading` action saves the reading. Other free submissions use the capture situation to select word intake, a tutor exchange or clarification. A clarification waits in Tutor, where the response resumes the original capture. Capture and a direct answer can see the image, and the extracted wording can then accompany a word intake. [Capture composer](../../public/capture.js) · [Capture situation](../../situations/capture.ts) · [Tutor input](../../situations/ask.ts)
 
-Home captures are classified and answered without a recent Tutor message window. A clarification reply carries the original submission and its clarification question. The exchange appears in Tutor and counts toward the last eight turns supplied on an ordinary Tutor ask. The tutor can search past exchanges with `recall`.
+Home captures are classified and answered without a recent Tutor message window. A clarification reply carries the original submission and its clarification question. The exchange appears in Tutor and counts toward the last eight turns supplied on an ordinary Tutor ask. On ordinary questions the tutor can search past exchanges with `recall`.
 
 The browser tracks Home submissions by receipt ID, waiting for the actual word response when intake is pending. The [preview](../../public/tutor-previews.js) queues replies by turn ID. Opening a preview selects that turn even if another answer has arrived. An outstanding clarification retains its reply target after the new-question cue clears.
 
-Talk, quick chats and ordinary Tutor questions can stream provisional text. `server.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. Home capture and clarification replies use JSON. [HTTP handler](../../server.ts) · [Streaming client](../../public/chat-stream.js)
+Talk, quick chats and ordinary Tutor questions can stream provisional text. `server.ts` sends NDJSON `delta` records and a final `done` record with the committed state, or an error. The SDK can stream the reply field for both `ask` and `guidedAsk`. The Home capture and clarification HTTP responses use JSON. [HTTP handler](../../server.ts) · [Streaming client](../../public/chat-stream.js)
 
 ## Tutor situations
 
@@ -50,7 +52,7 @@ flowchart TD
     V --> O["journal.ts<br/>apply validated reply, evidence or action"]
 ```
 
-The live path uses the Agents SDK. An ordinary `ask` turn can retrieve journal context with the `recall` tool. A background situation such as external-note triage receives a narrower input and its own tool policy. Most situations default to `gpt-6.2-sol`. Teaching and correction lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`. [Runner, models and tools](../../tutor.ts) · [Teaching](../../situations/teach.ts) · [Triage](../../situations/external-triage.ts)
+The live path uses the Agents SDK. An ordinary `ask` turn can retrieve journal context with the `recall` tool. For a reading reference or margin question, `source` supplies the passage and any selection. When it contains a recent reading’s opening paragraph, the recent list keeps just that title for the visit. A background situation such as external-note triage receives a narrower input and its own tool policy. Most situations default to `gpt-6.2-sol`. Teaching and correction lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`. [Runner, models and tools](../../tutor.ts) · [Teaching](../../situations/teach.ts) · [Triage](../../situations/external-triage.ts)
 
 Practice generation, feedback, reveal and word intake have no journal search, recent conversation window or Talk topic. Practice writers get the encounter separately from the target, focus, earlier teaching, expressions to compare and sentences to avoid. The [writer trial](../../../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) shows which fields each writer uses. Feedback gets the card and attempt. Reveal gets the card. [Word intake](../../situations/word-intake.ts) gets one submission with its context, clarification exchanges and matching local words.
 
@@ -102,7 +104,7 @@ sequenceDiagram
     end
 ```
 
-The first delivery attempt runs immediately. If it fails, the worker scans pending rows, including on the next open, and reuses the stored request and decision. Receipt fingerprints guard replays. Setting `confirmed_at` in the effect's transaction prevents a retry from repeating a committed write. This ledger belongs to ordinary direct Tutor turns. A Home capture or margin question can also use `ask`, then apply its effect in the originating transaction. [Recovery and replay cases](../../tutor-delivery.test.ts)
+The first delivery attempt runs immediately. If it fails, the worker scans pending rows, including on the next open, and reuses the stored request and decision. Receipt fingerprints guard replays. Setting `confirmed_at` in the effect's transaction prevents a retry from repeating a committed write. This ledger belongs to ordinary direct Tutor turns. An unguided Home question or margin question can also use `ask`, then apply its effect in the originating transaction. [Recovery and replay cases](../../tutor-delivery.test.ts)
 
 ## From ChatGPT to an External tutor note
 

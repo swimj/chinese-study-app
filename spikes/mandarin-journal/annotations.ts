@@ -95,9 +95,10 @@ export function anchorForQuote(
 
 export function describeAnnotation(sources: Sources, { anchor, messages }: AnnotationThread) {
   const { title, blocks } = resolveAnchor(sources, anchor);
+  const wholePassage = anchor.surface === 'read' && anchor.startOffset === 0 && anchor.endOffset === blocks.at(-1)!.text.length;
   return [
     title,
-    ...blocks.map((b) =>
+    ...(wholePassage ? [] : blocks).map((b) =>
       b.role ? (b.role === 'user' ? 'Learner: ' : 'Conversation partner: ') + b.text : b.text,
     ),
     'Selected text: ' + anchor.quote,

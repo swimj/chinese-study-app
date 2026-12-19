@@ -70,7 +70,7 @@ test('chosen questions preserve the original as context and guide the tutor, inc
   const box = imageFixture(t);
   const action = actionSchema.parse({ ...capture('你可真行'), captureKind: 'phrase', captureIntent: 'custom', question: 'What does 可 add here?' });
   const result = await box.journal.act(action);
-  assert.equal(box.calls[0]?.trigger, 'ask');
+  assert.equal(box.calls[0]?.trigger, 'guidedAsk');
   assert.equal(box.calls[0]?.captureTask?.question, 'What does 可 add here?');
   assert.equal(result.tutor.at(-2)?.text, '你可真行');
   assert.match(result.tutor.at(-1)!.text, /emphasis/);
@@ -80,9 +80,34 @@ test('chosen questions preserve the original as context and guide the tutor, inc
     captureKind: 'photo', captureIntent: 'sense' });
   const reply = await box.journal.act(photo);
   assert.equal(reply.captureResult?.kind, 'tutor');
-  assert.deepEqual(box.calls.find(call => call.image && call.trigger === 'ask')?.focus, focus);
+  assert.deepEqual(box.calls.find(call => call.image && call.trigger === 'guidedAsk')?.focus, focus);
   assert.equal(reply.wordIntakes.length, 0);
   assert.match(reply.tutor.at(-1)!.text, /label alone/);
+});
+
+test('the demo answers each guided choice with just a reply in Tutor', async t => {
+  const { journal, attachmentId, calls } = imageFixture(t);
+  for (const [captureIntent, text, expected] of [
+    ['wording', '我昨天有去超市', /simple report/],
+    ['understanding', '我昨天有去超市', /Compare your reading/],
+    ['explain', '你可真行', /You really are something/],
+    ['tone', '你可真行', /praise or a dig/],
+    ['read', '', /běn yuè/],
+    ['sense', '', /label alone/],
+    ['custom', '你可真行', /emphasis/],
+  ] as const) {
+    const action = actionSchema.parse({ ...capture(text), captureIntent,
+      ...(text ? { captureKind: 'phrase' } : { captureKind: 'photo', attachmentId }),
+      question: captureIntent === 'custom' ? 'What does 可 add?' : undefined,
+      response: captureIntent === 'understanding' ? 'I did go' : undefined });
+    const result = await journal.act(action);
+    const reply = result.tutor.at(-1)!;
+    assert.equal(reply.role, 'assistant');
+    assert.match(reply.text, expected);
+    const ctx = calls.findLast(call => call.trigger === 'guidedAsk')!;
+    assert.equal(ctx.captureTask?.intent, captureIntent);
+    assert.deepEqual(demoTutor(ctx), { reply: reply.text });
+  }
 });
 
 test('word and question paths route the same text to different destinations', async t => {
@@ -106,10 +131,17 @@ test('Home capture answers omit recent tutor turns and ordinary Tutor replies in
   ]) {
     const answered = await journal.act(actionSchema.parse(submission));
     assert.equal(answered.captureResult?.kind, 'tutor');
-    const ask = calls.findLast(call => call.trigger === 'ask')!;
+    const trigger = 'captureIntent' in submission ? 'guidedAsk' : 'ask';
+    const ask = calls.findLast(call => call.trigger === trigger)!;
     assert.equal(ask.message, submission.text);
-    assert.deepEqual(situations.ask.buildInput(ask).recentTutorTurns, [], submission.captureKind);
-    assert.deepEqual(ask.tutorHistory, before.tutor); // Available to explicit recall.
+    if (trigger === 'guidedAsk') {
+      assert.deepEqual(ask.tutorHistory, []);
+      assert.equal(ask.practiceStatus, undefined);
+      assert.equal(ask.topic, undefined);
+    } else {
+      assert.deepEqual(situations.ask.buildInput(ask).recentTutorTurns, [], submission.captureKind);
+      assert.deepEqual(ask.tutorHistory, before.tutor); // Available to explicit recall.
+    }
     assert.deepEqual(answered.tutor.slice(0, -2), before.tutor);
     assert.equal(answered.tutor.at(-2)?.id, submission.id);
     assert.equal(answered.tutor.at(-2)?.text, submission.text);

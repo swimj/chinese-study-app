@@ -188,7 +188,7 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
       askTutor: true,
       message: '解释一下',
     });
-    assert.match(context!.readingContext!, /我去了河边，坐了一会儿。/);
+    assert.match(context!.source, /我去了河边，坐了一会儿。/);
     const saved = await journal.act({
       id: randomUUID(),
       type: 'saveReading',
@@ -208,7 +208,7 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
       surface: 'read',
       referenceId: doc.id + '/p2',
     });
-    assert.match(context!.readingContext!, /第二天/);
+    assert.match(context!.source, /第二天/);
     assert.deepEqual(context!.recentReadings, [
       doc.title + ' · ' + journal.readingParagraphs(doc.id)![0].text, seed.title + ' · ' + seedParagraphs[0].text,
     ]);

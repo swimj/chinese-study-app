@@ -789,7 +789,7 @@ function context(
     source: src,
     tutorHistory: s.tutor,
     topic: chat.title,
-    recentReadings: trigger === 'ask' ? recentReadingSources(s.reading) : undefined,
+    recentReadings: trigger === 'ask' ? recentReadingSources(s.reading, src) : undefined,
     chatHistory: chat.turns,
     annotations: s.annotationThreads.flatMap((t) => {
       const { title } = resolveAnchor(s, t.anchor);
@@ -1762,7 +1762,9 @@ function resolveReference(s: State, key: string, supplied: string): { reference:
       : readingSource(reading, key);
     return {
       reference: { kind: 'reading', id: key, label: document.title, quote: quote.slice(0, 120) },
-      source: selected === quote && !annotation ? original + '\nSelected text: ' + quote : original,
+      source: selected === quote && !annotation
+        ? (quote === paragraph?.text ? document.title : original) + '\nSelected text: ' + quote
+        : original,
     };
   }
   throw new JournalConflict('This source is no longer available.');
@@ -1816,7 +1818,6 @@ async function postAnnotation(
     const selectedChat =
       thread.anchor.surface === 'chat' ? s.threads.find((t) => t.id === thread.anchor.ownerId) : undefined;
     const ctx = context(s, 'ask', message, thread.anchor.surface, source, selectedChat);
-    if (thread.anchor.surface === 'read') ctx.readingContext = source;
     const response = await consult(backend, 'ask', ctx);
     tutorSaid = response.reply;
     thread.messages.push(
@@ -1917,14 +1918,16 @@ async function routeCapture(backend: Backend, ctx: TurnContext, a: HomeCapture):
 }
 
 async function handleHomeCapture(
-  s: State, backend: Backend, a: HomeCapture, outbox: Outbox, followUpTo?: Message,
+  s: State, backend: Backend, a: HomeCapture, outbox: Outbox, followUpTo?: Message, onReplyText?: (text: string) => void,
 ) {
   const original = followUpTo?.captureOriginId
     ? s.tutor.find(turn => turn.role === 'user' && turn.id === followUpTo.captureOriginId)
     : followUpTo;
   if (followUpTo && !original) throw new Error('Missing original capture');
   const source = original?.source ?? a.context ?? '';
-  const ctx = context(s, 'capture', a.text, 'home', source);
+  const ctx = a.captureIntent
+    ? taskContext('capture', 'home', a.text, source)
+    : context(s, 'capture', a.text, 'home', source);
   const attachmentId = original?.attachmentId ?? a.attachmentId;
   if (attachmentId) ctx.image = outbox.readAttachment(attachmentId);
   ctx.focus = original?.focus ?? a.focus;
@@ -1970,8 +1973,9 @@ async function handleHomeCapture(
     } else s.tutor.push({ role: 'assistant', text: 'Looking into ' + route.target + '…', lookingInto: intake.id });
     return;
   }
-  const askContext: TurnContext = { ...ctx, trigger: 'ask', omitRecentTutorTurns: true };
-  const response = await consult(backend, 'ask', askContext);
+  let response: SituationOutput<'guidedAsk'> | SituationOutput<'ask'>;
+  if (ctx.captureTask) response = await consult(backend, 'guidedAsk', { ...ctx, trigger: 'guidedAsk' }, onReplyText);
+  else response = await consult(backend, 'ask', { ...ctx, trigger: 'ask', omitRecentTutorTurns: true }, onReplyText);
   s.tutor.push(learner, { role: 'assistant', text: response.reply, source });
   const quoted = a.captureIntent && a.captureIntent !== 'wording';
   const respondingTo = quoted ? [a.text, evidenceSource, sourceLabel].filter(Boolean).join('\n')
@@ -1980,7 +1984,8 @@ async function handleHomeCapture(
     id: a.id, at: new Date().toISOString(), kind: 'ask', surface: 'home', text: quoted ? a.response || '' : a.text,
     context: { respondingTo: respondingTo || undefined, captureTask: ctx.captureTask, tutorSaid: response.reply, ...attachment },
   });
-  await applyAction(s, response, { ...askContext, source: evidenceSource }, outbox, a.id);
+  if ('action' in response)
+    await applyAction(s, response, { ...ctx, trigger: 'ask', source: evidenceSource }, outbox, a.id);
 }
 
 /** Reuse prepared lexical content, then judge the new save on its own evidence. */
@@ -2767,7 +2772,7 @@ async function mutate(
     case 'capture':
       if (a.captureIntent === 'keep') return keepCapture(s, a, outbox, now);
       if (isReadingLink(a)) return;
-      return handleHomeCapture(s, backend, a, outbox);
+      return handleHomeCapture(s, backend, a, outbox, undefined, onChatText);
     case 'addWord': {
       // Adding a word by name is an explicit save.
       outbox.events.push({ id: a.id, at: now, kind: 'addWord', surface: 'home', text: a.text, context: { context: a.context, intent: 'save' } });
@@ -2926,7 +2931,6 @@ async function mutate(
       }
       const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
       const ctx = context(s, 'ask', a.message, a.surface, anchor?.source ?? a.source);
-      if (anchor?.reference.kind === 'reading') ctx.readingContext = anchor.source;
       const response = await consult(backend, 'ask', ctx, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'ask', surface: a.surface, ref: a.referenceId, text: a.message,
