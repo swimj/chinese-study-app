@@ -27,7 +27,7 @@ export function capturedMoment(title: string, event: RecordedEvent): ExternalMom
  * questions have their own admission, even when they accompany a correction. */
 export function correctionNotice({ corrections }: ExternalTriage): Notice {
   return {
-    communicated: null, intended: [], uses: [],
+    intended: [], uses: [],
     needs: corrections.map(({ form, kind, gloss, evidence, note }) => ({ form, kind, gloss, evidence, note })),
     confusions: corrections.map(({ form, flawedForm, evidence }) => ({ form, confusedForm: flawedForm, evidence })),
   };

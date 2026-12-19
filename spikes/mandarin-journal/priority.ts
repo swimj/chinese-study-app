@@ -76,7 +76,7 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
   // have several interpretations in the ledger, independent of those grades.
   const grade = /^(?:rule:choice|(?:rule|tutor|rule_fallback):recall)-v\d+$/;
   const notice = /[:/]notice-v\d+$/;
-  const externalTriage = /\/external-triage-v[12]$/;
+  const externalTriage = /\/external-triage-v[123]$/;
   for (const j of judgmentList) {
     if ((!notice.test(j.source) && !externalTriage.test(j.source)) || (j.body as { failed?: string }).failed) continue;
     const seen = latest.get(j.eventId);

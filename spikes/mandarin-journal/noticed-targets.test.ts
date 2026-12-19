@@ -9,7 +9,6 @@ const at = '2026-12-05T18:00:00.000Z';
 const line = '下乡这个事情并不能看待得那么绝对。';
 const words = line + '\n我想 get distracted 怎么说？\n技术员修理了数据。';
 const notice: Notice = {
-  communicated: 'clear',
   uses: [
     { form: '看待', kind: 'word', quality: 'flawed', note: 'Use 看待 to ask for a view.' },
     { form: '修理', kind: 'word', quality: 'flawed', note: 'The object is damaged data.' },
@@ -44,7 +43,7 @@ test('two substitutions in one line keep separate introductions', t => {
   createRecordTables(db);
   const text = '一边修理数据，一边把邮件寄给老板。';
   recordNoticedTargets(db, { id: 'note', text }, {
-    communicated: 'clear', uses: [], intended: [],
+    uses: [], intended: [],
     needs: [
       { form: '修复', kind: 'word', gloss: 'restore', evidence: '修理数据', note: '' },
       { form: '发', kind: 'word', gloss: 'send electronically', evidence: '邮件寄给老板', note: '' },
@@ -92,7 +91,7 @@ test('a flawed construction cited with a slot keeps the words that filled it', t
   createRecordTables(db);
   const line = '我把那本书看。';
   recordNoticedTargets(db, { id: 'reflection', text: '早上我出门很早。\n' + line }, {
-    communicated: 'clear', uses: [{ form: '把…看', kind: 'construction', quality: 'flawed', note: 'Give 看 its result, as in 看完了.' }],
+    uses: [{ form: '把…看', kind: 'construction', quality: 'flawed', note: 'Give 看 its result, as in 看完了.' }],
     needs: [], intended: [],
   }, at);
   assert.equal(targetByForm(db, '把…看')!.correction?.flawedForm, '把那本书看');

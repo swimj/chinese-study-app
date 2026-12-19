@@ -139,8 +139,10 @@ test('live judge sends exact occurrence and an OpenAI-compatible choice schema',
   const transport = t.mock.method(globalThis, 'fetch', async (_url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const request = JSON.parse(String(init?.body));
     const data = JSON.parse(request.input);
-    assert.deepEqual([data.before, data.focus, data.after], ['深蓝，', '乍一看', '像黑的。']);
-    assert.deepEqual(data.candidates, []);
+    assert.deepEqual(data, {
+      before: '深蓝，', focus: '乍一看', after: '像黑的。',
+      gesture: 'tap', displayedAnswer: row.result.answer, candidates: [],
+    });
     const alternatives = request.text.format.schema.properties.decision;
     assert.equal(alternatives.anyOf.length, 3);
     assert.equal(alternatives.oneOf, undefined);

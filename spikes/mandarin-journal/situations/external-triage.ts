@@ -30,14 +30,17 @@ export const externalTriage: Situation<typeof schema, ExternalTriage> = {
 
 ${plainEnglish}
 
-In words, name a word or established expression the learner wanted to understand, couldn't call to mind or singled out to learn. Use the exact spelling from forms or learnerQuote. Keep an expression like 石沉大海 whole. An English question about the word or a code-switch like 我老是 get distracted can identify the need, even when the learner did not know its Chinese name. When forms includes 分心 as the expression supplied for “get distracted”, that can go to word intake. Intake will prepare the word and admission will decide whether to teach it. explicitSave describes how the note was captured and the journal handles that intent.
+In words, name a word or established expression the learner wanted to understand, couldn't call to mind or singled out to learn. Use the exact spelling from forms or learnerQuote. Keep an expression like 石沉大海 whole. An English question about the word or a code-switch like 我老是 get distracted can identify the need, even when the learner did not know its Chinese name. When forms includes 分心 as the expression supplied for “get distracted”, that can go to word intake. Intake will prepare the word and admission will decide whether to teach it.
 
 In corrections, record a specific slip in the learner's own Mandarin when a natural replacement follows from the meaning they intended. In “I wrote 昨天再下雨了 for ‘yesterday it rained again’”, 又 expresses a repetition that already happened. Give form as 又, flawedForm as 再, and evidence as 昨天再下雨了. Copy the flawed wording verbatim, within one excerpt of a single learner line that identifies the slip. For form, cite the natural replacement as a dictionary or grammar would cite it, in Simplified Chinese. Give a short English gloss and explain the change in note so a later lesson can teach it in context. Credit natural alternatives. If the learner is quoting someone else's sentence to ask what it means, its wording is no evidence that the learner made that error. A word supplied by ChatGPT, or a request for a translation, does not establish a slip in Mandarin.
 
 Set material when the moment gives a broader difficulty or situation to revisit in an open exercise. Someone who knows the words but loses track of the two branches of a conditional sentence can practise following the condition in context. Merely mentioning a sentence containing 如果 does not establish that difficulty. Select each independently supported learning point once. For a slip, the correction already carries the replacement expression into practice. A separate vocabulary question in the same note can still go to intake. For a memory, personal observation, or unclear learning point, leave the lists empty and material false.
 
 Write reason as one short English explanation for the learner about what in this moment led to your choice. Mention each distinct point you routed. When the note stands on its own, say why it was worth keeping as a note. A route into intake or material does not promise a particular exercise.`,
-  buildInput: input => ({ ...momentOf(input) }),
+  buildInput(input) {
+    const { title, forms, learnerQuote, difficulty, tutorFeedback } = momentOf(input);
+    return { title, forms, learnerQuote, difficulty, tutorFeedback };
+  },
   validate(result, input) {
     rejectOtherEffects(result, ['externalTriage']);
     const moment = momentOf(input);

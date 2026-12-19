@@ -233,7 +233,7 @@ test('a quiet save cannot become a recall through another meaning question or an
   let proposedRecalls = 0;
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
     if (ctx.trigger === 'notice') return { notice: {
-      communicated: null, uses: [], intended: [],
+      uses: [], intended: [],
       needs: [{ form, kind: 'expression', gloss: 'an impressive but useless skill', evidence: ctx.notice!.text, note: '' }],
     } };
     if (ctx.trigger === 'practice') {

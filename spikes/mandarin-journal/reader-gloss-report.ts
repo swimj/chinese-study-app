@@ -67,7 +67,7 @@ function readCache(path: string) {
 }
 
 const response = z.strictObject({ results: z.array(z.strictObject({ senseId: z.string(), verdict })) });
-type Judge = (batch: Sense[]) => Promise<z.infer<typeof response>['results']>;
+type Judge = (batch: z.infer<typeof keyFields>[]) => Promise<z.infer<typeof response>['results']>;
 
 const apiJudge: Judge = async batch => {
   const { $schema, ...schema } = z.toJSONSchema(response, { target: 'draft-7' });
@@ -107,7 +107,7 @@ export async function reviewGlosses({ senses, unresolved }: ReturnType<typeof me
   if (judge) {
     const batchSize = 10;
     for (let i = 0; i < pending.length; i += batchSize) {
-      const batch = pending.slice(i, i + batchSize);
+      const batch = pending.slice(i, i + batchSize).map(({ senseId, gloss }) => ({ senseId, gloss }));
       const results = await judge(batch);
       const byId = new Map(results.map(item => [item.senseId, item.verdict]));
       if (results.length !== batch.length || batch.some(item => !byId.has(item.senseId))) {
