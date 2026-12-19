@@ -28,7 +28,7 @@ export type SituationOutput<K extends SituationName> = ReturnType<(typeof situat
 export const promptVersions: Record<SituationName, string> = {
   ask: 'ask-v4',
   capture: 'capture-v2',
-  externalTriage: 'external-triage-v2',
+  externalTriage: 'external-triage-v3',
   wordIntake: 'wordIntake-v3',
   reflect: 'reflect-v2',
   feedback: FEEDBACK_PROMPT,

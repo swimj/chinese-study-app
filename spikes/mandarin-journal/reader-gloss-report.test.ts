@@ -66,9 +66,7 @@ test('gather, hand review and API share verdicts, with a limit on new work and n
   setDecisionKey(t, 'OPENAI_API_KEY', 'gloss-test-key');
   const http = t.mock.method(globalThis, 'fetch', async (_url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const request = JSON.parse(String(init?.body));
-    assert.deepEqual(JSON.parse(request.input), [
-      { senseId: 'stand', forms: ['报刊亭', '報刊亭'], pinyin: 'bàokāntíng', gloss: 'newsstand' },
-    ]);
+    assert.deepEqual(JSON.parse(request.input), [{ senseId: 'stand', gloss: 'newsstand' }]);
     const text = JSON.stringify({ results: [{ senseId: 'stand', verdict: 'ok' }] });
     return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });
   });
@@ -89,6 +87,11 @@ test('gather, hand review and API share verdicts, with a limit on new work and n
   const output = await glossReport(db, [...args, '--api']);
   assert.match(output, /Met 3 · Checked 3 · Flagged 1/);
   assert.match(output, /还 \/ 還  hái  \[also\]  also, in addition\n  Repetitive\n  → also/);
+  const reviewed = JSON.parse(readFileSync(path, 'utf8'));
+  assert.equal(reviewed.format, 'journal-glosses-v1');
+  assert.deepEqual(reviewed.checked[2], {
+    senseId: 'stand', forms: ['报刊亭', '報刊亭'], pinyin: 'bàokāntíng', gloss: 'newsstand', verdict: 'ok',
+  });
   assert.equal(await glossReport(db, args), output);
   assert.equal(await glossReport(db, [...args, '--api']), output);
   assert.equal(http.mock.callCount(), 1);
@@ -122,10 +125,14 @@ test('only new IDs and changed glosses need judgment, including across a rollbac
   const other = { ...changed, senseId: 't' };
   const met = { senses: [original], unresolved: 0 };
   const flag = { reason: 'Literal translation', rewrite: 'be broke' };
-  await reviewGlosses(met, path, Infinity, async () => [{ senseId: 's', verdict: flag }]);
+  writeFileSync(path, JSON.stringify({
+    format: 'journal-glosses-v1', instructions: 'Review pending glosses.',
+    counts: { met: 1, checked: 1, flagged: 1, unresolved: 0 },
+    checked: [{ ...original, verdict: flag }], pending: [], previous: [],
+  }));
   const next = { ...met, senses: [changed, other] };
   const report = await reviewGlosses(next, path, 1, async batch => {
-    assert.deepEqual(batch, [changed]);
+    assert.deepEqual(batch, [{ senseId: 's', gloss: 'be broke' }]);
     return [{ senseId: 's', verdict: 'ok' }];
   });
   assert.deepEqual(report.counts, { met: 2, checked: 1, flagged: 0, unresolved: 0 });

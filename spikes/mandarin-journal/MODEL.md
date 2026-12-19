@@ -41,8 +41,9 @@ An [External tutor note](external-learning-moment.ts) retains the original
 capture. Its event preserves the forms, learner quotation, difficulty, save
 request, source and time, with outside feedback in a separate field.
 [Review](external-triage.ts) uses the quotation as evidence and the feedback
-as context. It records destinations and reasons on the note. Retries and
-reopening preserve existing destinations.
+as context. The journal keeps the `explicitSave` flag out of the model input
+and uses it when routing words to intake. Review records destinations and
+reasons on the note. Retries and reopening preserve existing destinations.
 
 - Routed words enter intake with `save` intent for a learner request and
   `ask` intent for a tutor-initiated capture. Both go through admission.
@@ -116,11 +117,12 @@ Assignment, display and teaching have separate records. A mention or an
 undelivered reply cannot establish teaching. A reveal of the expected answer
 alone cannot justify a reminder.
 
-A [language notice](situations/notice.ts) can record natural uses throughout
-a reflected Talk exchange. Flaws and needs must agree with what the tutor
-addressed in the reflection. A private suggestion for refinement creates
-no error, grade, target or owed exercise. Teach an unseen refinement before
-testing it.
+A [language notice](situations/notice.ts) records evidence about individual
+expressions. Talk is open-ended, so the notice leaves overall communication
+ungraded. It can record natural uses throughout a reflected exchange.
+Flaws and needs must agree with what the tutor addressed in the reflection.
+A private suggestion for refinement creates no error, grade, target or owed
+exercise. Teach an unseen refinement before testing it.
 
 - **Vocabulary lesson.** The learner steps through teaching beats. The
   completed lesson records the teaching, example sentences, source sense

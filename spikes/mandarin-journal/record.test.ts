@@ -68,7 +68,7 @@ test('chat is read through its reflection, so a reach the learner was shown link
     assert.match(String(event.context.tutorSaid), /分心/, 'the judgment sees the takeaways the learner read');
     const [judgment] = read(box.path, judgments);
     assert.equal(judgment.eventId, event.id);
-    assert.equal(judgment.source, 'demo:notice-v4');
+    assert.equal(judgment.source, 'demo:notice-v5');
     const target = read(box.path, targets).find((t) => t.form === '分心')!;
     assert.equal(target.origin, 'imported', 'the need attaches to the imported word rather than creating another');
     const top = j.priority()[0];
@@ -455,31 +455,34 @@ test('only the newest model reading of an event counts, and failed readings coun
 });
 
 test('a notice quotes the learner exactly and answers for every intended form', () => {
-  const input = {
+  const input: TurnContext = {
     trigger: 'notice', message: '', surface: 'chat', source: '', tutorHistory: [], chatHistory: [], saved: [],
     notice: { kind: 'answer', text: '我只是看了一眼', intended: ['只是'], knownInText: ['只是'] },
-  } as unknown as TurnContext;
-  const ok = { notice: { communicated: 'clear', uses: [], needs: [], intended: [{ form: '只是', outcome: 'natural' }] } } as const;
-  assert.equal(notice.validate(ok as never, input).intended[0].outcome, 'natural');
-  assert.throws(() => notice.validate({ notice: { ...ok.notice, intended: [] } } as never, input), /intended form/);
+  };
+  assert.deepEqual(Object.keys(notice.schema.shape.notice.shape).sort(), ['confusions', 'intended', 'needs', 'uses']);
+  const ok = notice.schema.parse({ notice: { uses: [], needs: [], intended: [{ form: '只是', outcome: 'natural' }], confusions: [] } });
+  assert.equal(notice.validate(ok, input).intended[0].outcome, 'natural');
+  assert.throws(() => notice.validate({ notice: { ...ok.notice, intended: [] } }, input), /intended form/);
   assert.throws(
-    () => notice.validate({ notice: { ...ok.notice, needs: [{ form: '瞥', kind: 'word', gloss: 'glance', evidence: 'glanced', note: '' }] } } as never, input),
+    () => notice.validate({ notice: { ...ok.notice, needs: [{ form: '瞥', kind: 'word', gloss: 'glance', evidence: 'glanced', note: '' }] } }, input),
     /quote the learner text/,
   );
-  assert.throws(() => notice.validate({ notice: { ...ok.notice, uses: [{ form: 'only', kind: 'word', quality: 'natural', note: '' }] } } as never, input), /Chinese/);
-  assert.ok(notice.validate(demoTutor(input) as never, input));
+  assert.throws(() => notice.validate({ notice: { ...ok.notice, uses: [{ form: 'only', kind: 'word', quality: 'natural', note: '' }] } }, input), /Chinese/);
+  const demo = demoTutor(input);
+  assert.ok(demo.notice && !('communicated' in demo.notice));
+  assert.ok(!('communicated' in notice.validate(demo, input)));
 });
 
 test('a notice preserves only confusions attributed to one quoted learner line and a specific target', () => {
   const text = '技术员修理了损坏的数据。\n他们昨天保养了自行车。';
-  const input = {
+  const input: TurnContext = {
     trigger: 'notice', message: '', surface: 'chat', source: '', tutorHistory: [], chatHistory: [], saved: [],
     notice: {
       kind: 'reflect', text, intended: [], knownInText: [], tutorSaid: 'Use 修复 for the damaged data.',
     },
-  } as unknown as TurnContext;
+  };
   const body = {
-    communicated: 'clear', uses: [{ form: '保养', kind: 'word', quality: 'natural', note: '' }], intended: [],
+    uses: [{ form: '保养', kind: 'word', quality: 'natural', note: '' }], intended: [],
     needs: [{ form: '修复', kind: 'word', gloss: 'restore', evidence: '修理了损坏的数据', note: '' }],
   } as const;
   const supported = { form: '修复', confusedForm: '修理', evidence: '修理了损坏的数据' };
@@ -498,13 +501,13 @@ test('a notice preserves only confusions attributed to one quoted learner line a
 });
 
 test('an open answer can show a confusion for an intended form used with a flaw', () => {
-  const input = {
+  const input: TurnContext = {
     trigger: 'notice', message: '', surface: 'chat', source: '', tutorHistory: [], chatHistory: [], saved: [],
     notice: { kind: 'answer', text: '他有意思地躲开了，只是不愿意谈起这件事。', intended: ['有意', '只是', '话题'], knownInText: ['只是'] },
-  } as unknown as TurnContext;
+  };
   const supported = { form: '有意', confusedForm: '有意思', evidence: '有意思地躲开了' };
   const raw = notice.schema.parse({ notice: {
-    communicated: 'clear', uses: [], needs: [], intended: [
+    uses: [], needs: [], intended: [
       { form: '有意', outcome: 'flawed' }, { form: '只是', outcome: 'natural' }, { form: '话题', outcome: 'avoided' },
     ],
     confusions: [
@@ -528,8 +531,15 @@ test('the newer notice queue skips judgments from an earlier notice version of t
     addJudgment(db, { at: at(22), id: 'other', eventId: 'other-model', source: 'model:y/notice-v1', body: {} });
     appendEvent(db, { ...event, id: 'margin', kind: 'annotation' });
     addJudgment(db, { at: at(22), id: 'prior', eventId: 'margin', source: 'model:x/notice-v3', body: {} });
+    appendEvent(db, { ...event, id: 'reflected' });
+    const prior = { communicated: 'clear', uses: [{ form: '走走', kind: 'word', quality: 'natural', note: '' }],
+      intended: [], needs: [], confusions: [] };
+    addJudgment(db, { at: at(22), id: 'v4', eventId: 'reflected', source: 'model:x/notice-v4', body: prior });
+    const stored = judgments(db).find(j => j.id === 'v4')!;
+    assert.deepEqual(stored.body, prior);
+    assert.deepEqual(signalsFrom([stored], new Map(events(db).map(e => [e.id, e]))).map(s => s.form), ['走走']);
     const sources = noticeSourcesFor('model:x/');
-    assert.equal(sources[0], 'model:x/notice-v4');
+    assert.equal(sources[0], 'model:x/notice-v5');
     assert.equal(nextUnjudged(db, sources, at(21))?.id, 'other-model');
     addJudgment(db, { at: at(22), id: 'judged', eventId: 'other-model', source: 'model:x/notice-v2', body: {} });
     assert.equal(nextUnjudged(db, sources, at(21))?.id, 'new');

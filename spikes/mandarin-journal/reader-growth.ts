@@ -38,7 +38,7 @@ export const judgeReaderGrowth: GrowthJudge = async (row, candidates) => {
     prompt: growthPrompt, format: { name: 'reader_catalog_growth', strict: true, schema }, maxTokens: 1536,
     message: JSON.stringify({
       before: text.slice(0, start), focus: text.slice(start, end), after: text.slice(end),
-      gesture: row.input.kind, displayedAnswer: answer, route: row.result.route,
+      gesture: row.input.kind, displayedAnswer: answer,
       candidates: candidates.map(({ wordRev, senseRev, ...card }) => card),
     }),
     parse: value => output.parse(JSON.parse(value)).decision,

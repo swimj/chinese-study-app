@@ -605,6 +605,8 @@ Open **Model activity** in the scrapbook menu, or visit `/operator/activity` on 
 
 **Typed recall shadow** groups submitted rule nonmatches by shadow policy version and answer time, including answers credited by the feedback tutor. For each version, the report compares binary P(yes) against the same 0.85 cutoff. The disagreement counts show P(yes) ≥ 0.85 without a `valid_alternative` and `valid_alternative` with P(yes) < 0.85. Both counts require a recorded binary decision and available tutor feedback. The binary table breaks out 0.85–<0.90. The four-way table counts every returned winning label. **No annotation** means the tutor returned feedback without tagging the answer. Expand **Disagreement examples** or open an answer’s trace for the cue, submission, reference and recorded calls.
 
+The shadow judges only whether the submission conveys the intended meaning in context. It sees the reference and accepted alternatives without being told which expression the exercise targets. The live grader also checks whether the learner demonstrated that target. A natural paraphrase can therefore pass the shadow check and still miss the practice goal. Some disagreement is expected.
+
 In `recall-shadow-v3`, the binary fit question uses `gpt-6-luna` on OpenAI Decisions (`OPENAI_API_KEY`). The four-way question uses `liquid/d1-ultra` on OpenRouter (`OPENROUTER_API_KEY`) to distinguish fit, typo, cue mismatch and another miss. Each background call gets the cue, accepted forms and submission. On new clozes the cue includes the short hint, the sentence and any translation seen before submission. The foreground tutor gets the same cue. A scheduled call with a missing key records an error for that arm. Starting without an OpenAI key selects the offline tutor, which skips shadow calls. The feedback tutor grades the submission independently. To stop future shadow calls, set `JOURNAL_TYPED_RECALL_SHADOW=0` in the journal’s `.env` and restart.
 
 **Lookup latency** groups measured reader requests by route. Choose a route under **Stage timings** to compare the count, median and p90 for its dictionary stage (segmentation and local entry lookup), catalog load, decision and contextual call. Historical selector timings appear separately when present. Catalog time includes reading the journal overlay and fetching the exact spelling’s menu from the active catalog. A decision that defers to Sol contributes to both call stages and their sum. The median averages the middle two samples for an even count. The p90 is the observed sample at the 90th percentile by nearest rank. Each stage counts only requests that measured it.
@@ -688,8 +690,9 @@ Edit only each pending `verdict`. Use `"ok"` for natural English,
 `--out FILE` selects a different report and cache. Reuse that path for the
 same journal and run one reviewer at a time.
 
-`--api` sends only unreviewed IDs, spellings, readings and glosses to the
-reader’s strong model using `OPENAI_API_KEY`. Each batch saves its verdicts.
+`--api` sends only the sense ID and English gloss of each unreviewed entry
+to the reader’s strong model using `OPENAI_API_KEY`. Each batch saves its
+verdicts. The report file and printed flags keep the Chinese forms and pinyin.
 `--limit N` caps new work in either mode. **Met** counts distinct selected,
 offered and growth-linked IDs with a gloss in the active release or learned
 catalog. Unresolved IDs count separately. **Checked** and **flagged** include
