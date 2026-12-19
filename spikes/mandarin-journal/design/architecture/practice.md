@@ -55,6 +55,8 @@ flowchart TD
 
 The [collector](../../curation-pool.ts) combines these states with [confirmed teaching](../../teaching-events.ts) and other evidence. The [comparison](../../curation-report.ts) orders preparations. The numeric `journal:priority` ranking is diagnostic only. After [`appendPass`](../../curation-history.ts) records the decisions, [`preparePlan`](../../journal.ts) builds the selected card and any paired recall outside the deck. The [worker](../../curation-worker.ts) retries a content rejection once with feedback and records deferral reasons. See the [curation design](../practice-curation.md) for preparation and recovery.
 
+New cards mark `sourceIsEncounter` and store the original encounter in `source`, or an empty string when none is available. Feedback, Show me, observations and follow-ups use only marked sources. Older cards keep their stored text. Session skips and writing counts use the selection key independently of the card text.
+
 ## Read checks, reminders and open work
 
 **Read checks** require two [distinct lookup sources](../../lookup-encounters.ts) for a sense or a non-correction lesson within the last 14 local calendar days. Each reading, practice card or individual Tutor or Talk message counts once. Without a sense ID, lookup samples must agree on reading and meaning. [Selection](../../read-checks.ts) keeps the latest eligible sense per form and uses a matching example when available. **Knew it** suppresses checks and reminders for that form for seven local days. **Didn't know** adds no cooldown. Daily mix allows up to three checks in the current deck per waking day.

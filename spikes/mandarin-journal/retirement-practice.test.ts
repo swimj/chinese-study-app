@@ -412,7 +412,7 @@ for (const fails of [false, true]) {
         await gate;
         if (fails) throw new Error('Fixture lesson generation failed');
       }
-      if (ctx.trigger === 'practice' && ctx.source.startsWith('Target: 散场')) {
+      if (ctx.trigger === 'practice' && ctx.practiceWord?.title === '散场') {
         paired++;
         return { action: { kind: 'practice', title: 'Leaving the theater', detail: 'The show has ended.',
           exercise: { kind: 'recall', prompt: '电影____以后，大家都走了。', hint: 'let out', translation: 'Everyone left after the film ended.', choices: [], accepted: [], answer: '散场',

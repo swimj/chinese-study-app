@@ -282,6 +282,8 @@ type Activity = { id: string; at: string; text: string; source: string; referenc
 // Build vocabulary mode taught from material on the exercise card itself.
 export type QueuedCard = Omit<Card, 'kind'> & {
   curation?: { decision: string; forms: string[] };
+  /** Older cards can have planning notes in source. */
+  sourceIsEncounter?: true;
   everydayQuestion?: true;
   externalNoteId?: string;
   correction?: NoticedCorrection;
@@ -767,7 +769,7 @@ function logActivity(s: State, text: string, source: string, reference?: Referen
   s.activity.push({ id: randomUUID(), at: new Date().toISOString(), text, source, reference });
 }
 function pendingCards(s: State) {
-  return s.pending.map(card => ({ title: card.title ?? card.source, ...cueContext(card) }));
+  return s.pending.map(card => ({ title: card.title ?? (cardEncounter(card) || card.prompt), ...cueContext(card) }));
 }
 function taskContext(trigger: TurnContext['trigger'], surface: string, message = '', source = ''): TurnContext {
   return { trigger, surface, message, source, tutorHistory: [], chatHistory: [], saved: [] };
@@ -800,7 +802,7 @@ function context(
       pending: pendingCards(s),
       active: s.practice.cards
         .slice(s.practice.index + (s.practice.result ? 1 : 0))
-        .map((c) => ({ title: c.title ?? c.source, ...cueContext(c) })),
+        .map((c) => ({ title: c.title ?? (cardEncounter(c) || c.prompt), ...cueContext(c) })),
     },
     saved: s.saved,
   };
@@ -831,26 +833,35 @@ async function applyAction(
     }
     return;
   }
-  const card = exerciseCard(a, ctx);
+  const card = exerciseCard(a, reference?.quote ?? ctx.source);
   if (!card || retiredCard(card, outbox)) return;
   if (!repeatsCard(card, [...s.pending, ...(ctx.practiceStatus?.active ?? [])].flatMap(cueParts))) {
     s.pending.push(card);
     logActivity(s, 'Queued practice · ' + card.title, ctx.source, reference);
   }
 }
+function fromEncounter(source = '') {
+  return { source, sourceIsEncounter: true as const };
+}
+
+function cardEncounter(card: QueuedCard) {
+  return card.sourceIsEncounter ? card.source : '';
+}
+
 // The action has already passed its situation's validator.
-function exerciseCard(a: TutorAction | null, ctx: TurnContext): QueuedCard | undefined {
+function exerciseCard(a: TutorAction | null, encounter: string): QueuedCard | undefined {
   if (a?.kind !== 'practice' || !a.exercise) return;
-  return { ...a.exercise, id: randomUUID(), title: a.title, rationale: a.detail, source: ctx.source };
+  return { ...a.exercise, id: randomUUID(), title: a.title, rationale: a.detail, ...fromEncounter(encounter) };
 }
 /** What a card on a target needs to know about it. */
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
-/** taughtWith: the sentences a settling word was taught with, so its recall can move to a fresh situation. */
+/** key is the session identity. Only encounter can become card text. */
 type PracticeSource = {
-  reading?: boolean; writingOnly?: boolean;
-  source: string; externalNoteId?: string; purpose: TutorPurpose; target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
-} | { source: string; purpose: 'remind'; form: string; request: NonNullable<TurnContext['reminder']>; stage?: never }
-  | { source: string; purpose: 'read'; readCheck: ReadCheck; stage?: never };
+  reading?: boolean; writingForm?: string;
+  key: string; encounter?: string; externalNoteId?: string; difficulty?: string; purpose: TutorPurpose;
+  target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[]; stage?: Stage; taughtWith?: string[]; refresh?: Ranked['refresh'];
+} | { key: string; purpose: 'remind'; form: string; request: NonNullable<TurnContext['reminder']>; stage?: never }
+  | { key: string; purpose: 'read'; readCheck: ReadCheck; stage?: never };
 /** A review can commit while a lesson or follow-up is being generated. */
 function retiredSource(pick: PracticeSource | undefined, retired: ReadonlySet<string>) {
   if (!pick || !retired.size) return false;
@@ -934,7 +945,7 @@ function sourceIntake(s: State, saved: Item) {
 }
 
 /** Where the learner met a saved word, in their own context: the passage around it, or what they wrote when saving it. */
-function encounterOf(s: State, saved: Item | undefined, forCard: 'tutor' | 'reminder' = 'tutor'): string | undefined {
+function encounterOf(s: State, saved: Item | undefined, event?: PracticeInputs['event'], forCard: 'tutor' | 'reminder' = 'tutor'): string | undefined {
   if (!saved) return;
   const thread = saved.reference?.kind === 'annotation' && s.annotationThreads.find((t) => t.id === saved.reference!.id);
   if (thread) {
@@ -949,7 +960,7 @@ function encounterOf(s: State, saved: Item | undefined, forCard: 'tutor' | 'remi
     }
   }
   // These source strings are tutor inputs encoded as JSON. The reference keeps the human-facing quotation.
-  if (forCard === 'reminder' && (saved.reference?.kind === 'attempt' || saved.reference?.kind === 'reflection'))
+  if (saved.reference?.kind === 'attempt' || saved.reference?.kind === 'reflection')
     return saved.reference.quote;
   if (forCard === 'reminder' && saved.reference?.kind === 'reading') {
     const [docId, paragraphId] = saved.reference.id.split('/');
@@ -957,6 +968,7 @@ function encounterOf(s: State, saved: Item | undefined, forCard: 'tutor' | 'remi
     return doc?.paragraphs.find(p => p.id === paragraphId)?.text ?? saved.reference.quote;
   }
   const intake = sourceIntake(s, saved);
+  if (intake?.externalNoteId && !saved.reference) return event?.(intake.externalNoteId)?.text;
   if (forCard === 'reminder' && intake) {
     // Home combines the source and the learner's command for intake. Show the original source when available.
     const original = s.tutor.find(m => m.id === intake.id && m.role === 'user')?.source;
@@ -966,8 +978,8 @@ function encounterOf(s: State, saved: Item | undefined, forCard: 'tutor' | 'remi
   return saved.source && saved.source !== saved.title ? saved.source : undefined;
 }
 /** What teaching knows about a target: its reading and gloss, where the learner met it, and the example saved with it. */
-export function teachTarget(s: State, target: TargetInfo, saved?: Item): TeachTarget {
-  const encounter = encounterOf(s, saved);
+export function teachTarget(s: State, target: TargetInfo, saved?: Item, event?: PracticeInputs['event']): TeachTarget {
+  const encounter = encounterOf(s, saved, event);
   return {
     form: target.form,
     pinyin: target.pinyin ?? saved?.word?.pinyin ?? null,
@@ -987,18 +999,22 @@ function lessonPiece(s: State, form: string, savedWordId: string | undefined, ta
 }
 
 /** A saved word carries the reading selection or the intake that led to it. */
-function savedRefreshSource(s: State, saved: Item) {
+function savedRefreshSource(s: State, saved: Item, event: PracticeInputs['event']) {
   const intake = s.wordIntakes.find(w => w.savedIds?.includes(saved.id));
+  if (intake?.externalNoteId && !saved.reference) {
+    const capture = event(intake.externalNoteId);
+    return { label: 'External tutor · ChatGPT', quote: capture?.text, context: recordedText(capture?.context.tutorSaid), saved };
+  }
   return {
     label: saved.reference?.label ?? (intake ? 'Your word intake' : 'Saved in your journal'),
     quote: saved.reference?.quote || intake?.context || intake?.text || saved.source,
-    context: encounterOf(s, saved),
+    context: encounterOf(s, saved, event),
     saved,
   };
 }
 
 /** Ground the displayed callback and the generation input in recorded material. */
-function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence?: string) {
+function refreshEncounter(s: State, form: string, event: RecordedEvent, lookup: PracticeInputs['event'], evidence?: string) {
   const excerpt = evidence || event.text;
   const tutorSaid = recordedText(event.context.tutorSaid);
   const saved = typeof event.context.savedWordId === 'string'
@@ -1054,13 +1070,13 @@ function refreshEncounter(s: State, form: string, event: RecordedEvent, evidence
         : [];
       const original = lessonPiece(s, form, recordedText(event.context.savedWordId), event.at);
       const example = sentences.find(sentence => sentence.includes(form)) ?? sentences[0];
-      source = original ? savedRefreshSource(s, original) : { label: 'Your lesson', quote: example };
+      source = original ? savedRefreshSource(s, original, lookup) : { label: 'Your lesson', quote: example };
       break;
     }
     case 'answer': {
       const prompt = recordedText(event.context.prompt);
       source = event.context.kind !== 'open' && saved
-        ? savedRefreshSource(s, saved)
+        ? savedRefreshSource(s, saved, lookup)
         : { label: 'Your earlier practice', quote: event.context.kind === 'open' ? excerpt : prompt };
       const explanation = recordedText(event.context.explanation);
       // Older typed misses kept the completed feedback only on the attempt.
@@ -1088,7 +1104,9 @@ function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
     .filter(w => !w.reservation && w.opener.kind === 'lesson' && (wrapping ? open.some(o => o.opener === w.opener) : sparse || w.ready))
     .map(({ opener, form }) => {
       const target = { form, gloss: opener.explanation || null, pinyin: opener.readingSense?.pinyin ?? null };
-      return { readingSense: opener.readingSense, source: describeTarget(target), purpose: 'settle', stage: 'first', target, taughtWith: taughtSentences(opener.teaching ?? []) };
+      return { readingSense: opener.readingSense, key: describeTarget(target),
+        encounter: opener.sourceIsEncounter ? opener.source : undefined,
+        purpose: 'settle', stage: 'first', target, taughtWith: taughtSentences(opener.teaching ?? []) };
     });
 }
 // The form follows the purpose (formsFor): an expression being settled, reviewed or
@@ -1097,11 +1115,11 @@ function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
 // word is taught on a lesson card, which asks for no exercise.
 const purposeMessages: Record<Exclude<TutorPurpose, 'teach'>, string> = {
   settle:
-    'The learner was taught the expression named in the supplied source and is settling it. Offer typed recall in a fresh situation and sentence where this expression is the natural answer. Move beyond the examples used to teach it. The learner sees only the exercise, so never call it “the target”.',
+    'The learner was taught the target expression and is settling it. Offer typed recall in a fresh situation and sentence where this expression is the natural answer. Move beyond the examples used to teach it. The learner sees only the exercise, so never call it “the target”.',
   review:
-    'A review of the expression named in the supplied source, which the learner has met before. Offer a typed recall exercise for which this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
+    'A review of the target expression, which the learner has met before. Offer a typed recall exercise for which this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
   weakness:
-    'The learner reached for or misused the expression named in the supplied source in their own Chinese. Test it with typed recall. Evoke what they were trying to say and make sure the learner has to supply the part they missed. The learner sees only the exercise, so never call it “the target”.',
+    'The learner reached for or misused the target expression in their own Chinese. Test it with typed recall. Evoke what they were trying to say and make sure the learner has to supply the part they missed. The learner sees only the exercise, so never call it “the target”.',
   material:
     'Offer an open writing task on the supplied teaching intention. Use an everyday question when the tutor chose that opening. Give the learner a clear reason to speak.',
 };
@@ -1126,13 +1144,13 @@ function recentPracticePrompts(s: State): string[] {
 const RECENT_OPEN_PROMPTS = 6;
 const RECENT_TOPIC_PREFERENCES = 3;
 
-function openWritingContext(s: State, source: string, reading: boolean): NonNullable<TurnContext['openWriting']> {
+function openWritingContext(s: State, key: string, reading: boolean): NonNullable<TurnContext['openWriting']> {
   const prompts = [
     ...s.attempts.filter(a => a.card.kind === 'open').slice(-RECENT_OPEN_PROMPTS).map(a => a.card.prompt),
     ...s.practice.cards.slice(s.practice.index).filter(c => c.kind === 'open').map(c => c.prompt),
   ];
   return {
-    material: !source ? 'none' : s.practice.session?.uses[source] ? 'revisited' : 'fresh',
+    material: !key ? 'none' : s.practice.session?.uses[key] ? 'revisited' : 'fresh',
     reading,
     recentPrompts: [...new Set(prompts)].slice(-RECENT_OPEN_PROMPTS),
     preferences: (s.practice.topicPreferences ?? []).map(({ description, at }) => ({
@@ -1157,7 +1175,8 @@ class RejectedExercise extends Error {
  */
 async function generateCard(s: State, pick: PracticeSource, backend: Backend, inputs: PracticeInputs,
   preparation?: { plan: Plan; rejection?: Rejection }): Promise<QueuedCard | null> {
-  const intention = preparation?.plan.group.focus;
+  const plan = preparation?.plan;
+  const writer = plan && { focus: plan.group.focus, earlierTeaching: selectedTeaching(plan)?.excerpt };
   const rejection = preparation?.rejection;
   async function render<K extends SituationName>(name: K, ctx: TurnContext): Promise<SituationOutput<K>> {
     if (!preparation) return consult(backend, name, ctx);
@@ -1179,17 +1198,17 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   if (pick.purpose === 'read') {
     const { readCheck } = pick;
     return { id: randomUUID(), kind: 'read', purpose: 'read', prompt: readCheck.form, targets: [readCheck.form],
-      choices: [...readResponses.keys()], source: pick.source, readCheck, answer: '', explanation: '' };
+      choices: [...readResponses.keys()], ...fromEncounter(readCheck.context), readCheck, answer: '', explanation: '' };
   }
   if (pick.purpose === 'remind') {
-    const ctx = context(s, 'reminder', '', s.practice.mode, pick.source);
+    const ctx = taskContext('reminder', s.practice.mode);
     ctx.reminder = rejection?.reminderDraft
       ? { ...pick.request, previousAttempt: rejection.reminderDraft }
       : pick.request;
     const { headline, body } = await render('reminder', ctx);
     return { id: randomUUID(), kind: 'reminder', purpose: 'remind', prompt: headline,
-      choices: [...reminderResponses], source: pick.source, answer: '', explanation: '',
-      reminder: { pieceId: pick.source, form: pick.form, meaning: body } };
+      choices: [...reminderResponses], ...fromEncounter(pick.request.encounter), answer: '', explanation: '',
+      reminder: { pieceId: pick.key, form: pick.form, meaning: body } };
   }
   const mode = s.practice.mode;
   const sense = pick.readingSense;
@@ -1198,9 +1217,10 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const wordNoteId = savedWord && !savedWord.reference ? sourceIntake(s, savedWord)?.externalNoteId : undefined;
   if (pick.correction) {
     const correction = pick.correction;
-    const ctx = context(s, 'correctionLesson', '', mode, correction.line);
+    const ctx = taskContext('correctionLesson', mode);
+    ctx.writer = writer;
     const { form, relatedForms, line, flawedForm, note } = correction;
-    ctx.correctionLesson = { form, relatedForms, line, flawedForm, note: [note, intention].filter(Boolean).join('\n'), previousPrompts: recentPracticePrompts(s) };
+    ctx.correctionLesson = { form, relatedForms, line, flawedForm, note, previousPrompts: recentPracticePrompts(s) };
     let pair: SituationOutput<'correctionLesson'>;
     try {
       pair = await render('correctionLesson', ctx);
@@ -1211,20 +1231,21 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     const { beats, recall } = pair;
     const id = randomUUID();
     return {
-      id, correction, targets: [form], choices: [], source: line, kind: 'lesson', purpose: 'teach', prompt: correction.form, answer: correction.form,
+      id, correction, targets: [form], choices: [], ...fromEncounter(line), kind: 'lesson', purpose: 'teach', prompt: correction.form, answer: correction.form,
       explanation: '', teaching: beats, correctionRecall: { ...recall, id: randomUUID() },
     };
   }
   if (pick.purpose === 'teach') {
     if (!target) throw new Error('A lesson needs a target');
-    const ctx = context(s, 'teach', '', mode, pick.source);
+    const ctx = taskContext('teach', mode);
+    ctx.writer = writer;
     ctx.teach = sense ? { form: target.form, encounter: sense.sentence, gloss: sense.gloss, pinyin: sense.pinyin }
-      : teachTarget(s, target, savedWord);
-    if (intention) ctx.teach.encounter = [ctx.teach.encounter, 'Teaching intention: ' + intention].filter(Boolean).join('\n');
+      : teachTarget(s, target, savedWord, inputs.event);
+    if (pick.encounter) ctx.teach.encounter ??= pick.encounter;
     const { beats } = await render('teach', ctx);
     return {
       id: randomUUID(), kind: 'lesson', title: target.form, prompt: target.form, choices: [], answer: target.form,
-      explanation: target.gloss ?? '', source: pick.source, teaching: beats, targets: [target.form], purpose: 'teach',
+      explanation: target.gloss ?? '', ...fromEncounter(ctx.teach.encounter), teaching: beats, targets: [target.form], purpose: 'teach',
       ...(sense ? { readingSense: sense } : {}),
       ...(savedWord ? { savedWordId: savedWord.id, externalNoteId: wordNoteId } : {}),
     };
@@ -1237,9 +1258,10 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     const previousEvent = prior && inputs.event(prior.eventId);
     const basis = previousEvent && prior ? prior : pick.refresh;
     const encounterEvent = previousEvent ?? event;
-    const origin = refreshEncounter(s, target.form, encounterEvent, basis.evidence);
+    const origin = refreshEncounter(s, target.form, encounterEvent, inputs.event, basis.evidence);
     if (origin) {
-      const ctx = context(s, 'refresh', '', mode, pick.source);
+      const ctx = taskContext('refresh', mode);
+      ctx.writer = writer;
       // The recorded sense takes precedence over the first entry for this spelling.
       const word = origin.saved?.word;
       ctx.refresh = {
@@ -1247,14 +1269,14 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
         gloss: basis.gloss ?? word?.meaning ?? (encounterEvent.kind === 'lesson' ? target.gloss : null),
         pinyin: sense?.pinyin ?? word?.pinyin ?? null,
         ...(word?.example ? { savedExample: { text: word.example, translation: word.translation } } : {}),
-        encounter: [origin.encounter, intention].filter(Boolean).join('\n'),
+        encounter: origin.encounter,
         previousPrompts: [...previousPrompts, ...inputs.refreshSentences(target.form)], taughtWith: pick.taughtWith ?? [],
       };
       if (backend.mode === 'live' || demoRefresh(ctx.refresh)) {
         const { refresh } = await render('refresh', ctx);
         const id = randomUUID();
         const common = {
-          purpose: pick.purpose, stage: pick.stage, targets: [target.form], source: origin.callback,
+          purpose: pick.purpose, stage: pick.stage, targets: [target.form], ...fromEncounter(origin.encounter),
           choices: [], answer: target.form, refreshSource: basis,
           ...(sense && { readingSense: sense }), ...(origin.saved && { savedWordId: origin.saved.id, externalNoteId: sourceIntake(s, origin.saved)?.externalNoteId }),
         };
@@ -1269,31 +1291,34 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     if (preparation) throw new Error('No supported refresh source or renderer');
     return null;
   }
-  let forms: CardKind[] = pick.writingOnly || pick.externalNoteId || (pick.purpose === 'material' && !pick.source) ? ['open'] : formsFor(pick.purpose, pick.contrast);
+  let forms = formsFor(pick.purpose, pick.contrast);
   // Some direct plans allow either recall or choice. Repair the attempted
   // exercise in its original form, within the plan's current permissions.
   if (rejection?.kind) {
     if (!forms.includes(rejection.kind)) throw new Error('The attempted exercise form is no longer eligible');
     forms = [rejection.kind];
   }
-  const message = pick.writingOnly
+  const message = pick.writingForm
     ? 'Invite open writing on the supplied teaching intention. Give a concrete reason to use the expression and a natural example in the reference answer. Accept other natural ways to express the same idea.'
     : pick.externalNoteId
-    ? 'For a material-based task, use the broader difficulty described in this note. Expressions marked as handled separately already have their own practice. Use openWriting to consider an everyday question when a change of topic would help.'
+    ? 'Invite open writing about the broader difficulty in this exchange. Give the learner a clear reason to speak.'
     : purposeMessage(pick.purpose, forms);
-  const ctx = taskContext('practice', mode, message, pick.source);
+  const encounter = pick.encounter ?? sense?.sentence ?? encounterOf(s, savedWord, inputs.event) ?? '';
+  const ctx = taskContext('practice', mode, message, encounter);
+  ctx.writer = writer;
+  if (plan?.group.objectives.includes('contrast')) ctx.compareForms = plan.forms;
+  if (pick.taughtWith?.length) ctx.taughtWith = pick.taughtWith;
+  ctx.difficulty = pick.difficulty;
   ctx.exerciseForms = forms;
-  if (pick.purpose === 'material') ctx.openWriting = openWritingContext(s, pick.source, pick.reading ?? false);
+  if (pick.purpose === 'material') ctx.openWriting = openWritingContext(s, pick.key, pick.reading ?? false);
   if (forms.includes('choice') && target && pick.openForms?.length)
     ctx.choiceContrast = { target: target.form, confusedForms: pick.openForms };
   if (savedWord?.word) ctx.practiceWord = { title: savedWord.title, ...savedWord.word };
-  else if (target?.gloss)
-    ctx.practiceWord = { title: target.form, pinyin: target.pinyin ?? '', meaning: target.gloss, example: '', translation: '' };
+  else if (target) ctx.practiceWord = { title: target.form, pinyin: target.pinyin ?? '', meaning: target.gloss ?? '', example: '', translation: '' };
+  else if (pick.writingForm) ctx.practiceWord = { title: pick.writingForm, pinyin: '', meaning: '', example: '', translation: '' };
   ctx.previousPrompts = previousPrompts;
-  if (pick.taughtWith?.length)
-    ctx.source += '\nTaught with these sentences; recall it in a different situation and sentence: ' + pick.taughtWith.join(' / ');
   const response = await render('practiceGen', ctx);
-  const card = exerciseCard(response.action, ctx);
+  const card = exerciseCard(response.action, encounter);
   // Curated preparations can ask for a fresh prompt. Other callers skip repeats.
   if (!card) return null;
   if (repeatsCard(card, previousPrompts)) {
@@ -1305,7 +1330,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   card.purpose = pick.purpose;
   if (response.everydayQuestion) {
     card.everydayQuestion = true;
-    card.source = 'Everyday question';
+    card.source = '';
   } else if (pick.externalNoteId || wordNoteId) card.externalNoteId = pick.externalNoteId ?? wordNoteId;
   if (pick.stage) card.stage = pick.stage;
   if (target) card.targets = [target.form];
@@ -1313,37 +1338,49 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   if (savedWord?.word) card.savedWordId = savedWord.id;
   return card;
 }
+
+function writingMaterial(plan: Plan) {
+  const selection = plan.members.flatMap(c => c.readingSaves ?? []).find(save => save.source);
+  if (selection?.source && plan.forms.length <= 1 && plan.group.objectives.includes('production'))
+    return { source: selection.source.sentence, reading: true, writingForm: plan.forms[0] };
+  return plan.members.find(c => c.material)?.material;
+}
+
+function selectedTeaching(plan: Plan) {
+  return plan.members.flatMap(c => c.teaching ?? []).find(t => t.id === plan.group.taughtAt);
+}
+
 // Turn the selected objective into one supported generator request. There is
 // deliberately no substitution of a word refresh when a distinction is hard.
 function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSource | string {
   const { members, forms, group } = plan;
   const { objectives, focus } = group;
-  const form = members.find(c => c.target)?.target?.form ?? forms[0];
-  const row = members.some(c => c.target?.form === form) ? inputs.states().get(form) : undefined;
+  const target = members.find(c => c.target)?.target;
+  const form = target?.form ?? forms[0];
+  const row = target ? inputs.states().get(form) : undefined;
   const corrections = inputs.corrections();
   if (group.introduction !== 'lesson' && forms.some(f => corrections.heldForms.has(f))) return 'Pending correction';
   const correction = row && corrections.introductions.get(form);
-  const taught = members.flatMap(c => c.teaching ?? []).find(t => t.id === group.taughtAt);
+  const taught = selectedTeaching(plan);
   const contrast = objectives.includes('contrast');
   const refinement = objectives.includes('refinement');
   const grouped = forms.length > 1;
-  const point = [focus, taught && 'Previously shown: ' + taught.excerpt,
-    contrast && 'Make the decisive detail change what fits. Explain the contrast and accept genuine overlap.'].filter(Boolean).join('\n');
+  const original = (taught && inputs.teachingEncounter(taught.id)) ?? members.find(c => c.observation)?.observation?.line;
   if (group.introduction === 'reminder') {
+    const lookup = members.find(c => c.lookups?.length)?.lookups?.[0];
     if (!taught || taught.objective.startsWith('Expected answer only')) return 'No teaching receipt covering this focus';
     if (!form) return 'Missing exact reminder form';
     const piece = s.saved.find(p => p.kind === 'Word' && p.title === form && !deletedPiece(s.board, 'saved', p.id));
-    const lookup = members.find(c => c.lookups?.length)?.lookups?.[0];
     const pieceId = grouped || contrast || refinement ? 'focus:' + members.map(c => c.key).sort().join('/') + '/' + taught.id :
       piece?.id ?? (lookup ? 'lookup:' + lookupKey(lookup) : 'teaching:' + taught.id);
-    const passage = reminderContext(encounterOf(s, piece, 'reminder') ?? lookup?.sentence, form);
-    const original = inputs.teachingEncounter(taught.id) ?? members.find(c => c.observation)?.observation?.line;
+    const passage = reminderContext(encounterOf(s, piece, inputs.event, 'reminder') ?? lookup?.sentence, form);
     const encounter = [...new Set([original?.slice(0, 900), passage])].filter(Boolean).join('\n') || undefined;
-    return { source: pieceId, purpose: 'remind', form: forms.join(' / '),
+    return { key: pieceId, purpose: 'remind', form: forms.join(' / '),
       request: { focus, forms, teaching: taught.excerpt, encounter } };
   }
+  const lookup = members.find(c => c.forms.includes(form) && c.lookups?.length)?.lookups?.[0];
   if (group.introduction === 'lesson') {
-    if (correction) return { source: correction.line, purpose: 'teach', correction };
+    if (correction) return { key: correction.line, purpose: 'teach', correction };
     if (refinement && form && row) {
       // Older observations can lack the newer structured correction. Require
       // attributable learner wording before giving the correction generator a line.
@@ -1351,44 +1388,49 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
         const event = inputs.event(id);
         if (!event || !(event.kind === 'chat' || event.kind === 'answer' && event.context.kind === 'open')) continue;
         const span = citedSpan(event.text, form);
-        if (span) return { source: event.text, purpose: 'teach', correction: {
-          eventId: id, form, relatedForms: forms.filter(f => f !== form), line: event.text, flawedForm: span, note: point,
+        if (span) return { key: event.text, purpose: 'teach', correction: {
+          eventId: id, form, relatedForms: forms.filter(f => f !== form), line: event.text, flawedForm: span, note: '',
         } };
       }
     }
     if (contrast || refinement || grouped || !row || !row.fresh || !objectives.includes('production'))
       return 'No matching correction or admitted first vocabulary lesson';
-    return { source: describeTarget(row.target), purpose: 'teach', target: row.target, readingSense: row.readingSense };
+    return { key: describeTarget(row.target), encounter: original ?? lookup?.sentence, purpose: 'teach', target: row.target, readingSense: row.readingSense };
   }
   if (group.introduction === 'refresh') {
     if (!row || !row.refresh || contrast || refinement || grouped || !objectives.includes('production'))
       return 'No grounded lexical unfamiliarity for this refresh';
-    return { source: describeTarget(row.target), purpose: row.purpose, stage: row.stage, target: row.target,
+    return { key: describeTarget(row.target), purpose: row.purpose, stage: row.stage, target: row.target,
       readingSense: row.readingSense, refresh: row.refresh, taughtWith: row.taughtWith };
   }
   if (group.introduction !== 'direct') return 'No standalone renderer or grader for ' + group.introduction;
   if (objectives.length === 1 && objectives[0] === 'recognition') {
     const check = members.find(c => c.readCheck)?.readCheck;
     if (!check || grouped) return 'No eligible recognition check for this sense';
-    return { source: check.form, purpose: 'read', readCheck: check };
+    return { key: check.form, purpose: 'read', readCheck: check };
   }
   if (grouped && !contrast) return 'One typed answer cannot demonstrate this group of objectives';
   if (row && (row.target.origin !== 'saved' && row.target.origin !== 'lookup' || row.life || row.pressing || inputs.admitted().has(form))) {
     if (row.life && !row.stage || row.stage === 'first') return 'Recall outside its due window or already owed';
     const openForms = row.contrasts?.filter(c => c.state === 'open').map(c => c.confusedForm);
-    return { source: describeTarget(row.target) + '\nTeaching intention: ' + point + (grouped ? '\nCompare ' + forms.join(' / ') : ''),
+    return { key: describeTarget(row.target), encounter: row.readingSense?.sentence ?? original ?? lookup?.sentence ?? target?.correction?.line,
       purpose: row.purpose === 'teach' ? 'review' : row.purpose, target: row.target, readingSense: row.readingSense,
       stage: row.stage, taughtWith: row.taughtWith, contrast: row.contrast, openForms };
   }
   // A deliberately saved passage can support writing in context even when
   // the expression has never entered the vocabulary lifecycle.
-  const selection = members.flatMap(c => c.readingSaves ?? []).find(save => save.source);
-  if (selection?.source && !grouped && !contrast && objectives.includes('production'))
-    return { purpose: 'material', reading: true, writingOnly: true,
-      source: selection.source.sentence + '\nTeaching intention: ' + point };
-  const material = members.find(c => c.material)?.material;
-  if (!material || contrast || refinement || forms.length) return 'No supported production target or writing source';
-  return { ...material, purpose: 'material', source: material.source ? material.source + '\nTeaching intention: ' + point : '' };
+  const material = writingMaterial(plan);
+  if (!material || contrast) return 'No supported production target or writing source';
+  if ('writingForm' in material)
+    return { purpose: 'material', reading: true, writingForm: material.writingForm,
+      key: material.source, encounter: material.source };
+  if (refinement || forms.length) return 'No supported production target or writing source';
+  // External material also carries a private triage review. Use the original capture.
+  const external = material.externalNoteId && inputs.event(material.externalNoteId);
+  if (material.externalNoteId && !external) return 'Missing external encounter';
+  return { purpose: 'material', reading: material.reading, externalNoteId: material.externalNoteId,
+    key: material.source, encounter: external ? external.text : material.source,
+    difficulty: external ? recordedText(external.context.difficulty) : undefined };
 }
 
 async function preparePlan(plan: Plan, state: State, backend: Backend, inputs: PracticeInputs, rejection?: Rejection) {
@@ -1408,16 +1450,16 @@ async function renderPlan(plan: Plan, state: State, backend: Backend, inputs: Pr
   if (card.kind === 'lesson' && !card.correction) {
     if (source.purpose !== 'teach' || !source.target) throw new Error('Missing lesson target');
     const recall = await generateCard(state, {
-      purpose: 'settle', target: source.target, source: source.source + '\nTeaching intention: ' + plan.group.focus,
+      purpose: 'settle', target: source.target, key: source.key, encounter: card.source,
       stage: 'first', taughtWith: taughtSentences(card.teaching ?? []), readingSense: source.readingSense,
     }, backend, inputs, { plan, rejection });
     if (!recall || recall.kind !== 'recall' || !citedSpan(recall.answer, card.answer))
       return contentGap('No matching fresh first recall for the lesson');
     card.followUp = { ...recall, followUpTo: card.id };
   }
-  if ('writingOnly' in source && source.writingOnly && (card.kind !== 'open' || !citedSpan(card.answer, plan.forms[0])))
+  if ('writingForm' in source && source.writingForm && (card.kind !== 'open' || !citedSpan(card.answer, source.writingForm)))
     return contentGap('Writing task lost the selected expression in context');
-  if (card.everydayQuestion && source.source) return contentGap('The exercise left the chosen material');
+  if (card.everydayQuestion && source.key) return contentGap('The exercise left the chosen material');
   return { card };
 }
 
@@ -1515,14 +1557,13 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
         : outcome.stage === 'first'
         ? c.kind === 'recall' && c.purpose === 'settle' && c.targets?.includes(form)
         : cardForms(c).includes(form)))) {
-    session.skipped.push(pick.source);
+    session.skipped.push(pick.key);
     session.empties = (session.empties ?? 0) + 1;
   } else {
     if (wrappingUp(p) && !currentCard(p) && openWork(p).some(w => closesWork(w, outcome))) p.cards.splice(p.index, 0, outcome);
     else p.cards.push(outcome);
     session.failures = 0;
     session.empties = 0;
-    if (pick.purpose === 'material' && pick.source) session.uses[pick.source] = (session.uses[pick.source] ?? 0) + 1;
     // A learner waiting for this card sees it now.
     if (currentCard(p) === outcome) session.shownAt = now.toISOString();
   }
@@ -1582,7 +1623,7 @@ function nextQueued(s: State, inputs: PracticeInputs): QueuedCard | undefined {
     !unavailable(card) && supportedQueuedSense(card, inputs));
   const first = eligible.find(firstRecall);
   if (first) return first;
-  if (sessionRecalls(p).some(source => !p.session?.skipped.includes(source.source))) return;
+  if (sessionRecalls(p).some(source => !p.session?.skipped.includes(source.key))) return;
 
   return eligible.find(card => card.kind !== 'lesson' || (freshAllowed(p) > 0 &&
     (card.correction || inputs.states().get(card.answer)?.fresh)));
@@ -2016,9 +2057,9 @@ function feedbackContext(s: State, card: QueuedCard, answer: string, opened?: bo
     ...(card.kind === 'revision' && { instruction: card.instruction }),
     ...(card.kind !== 'open' && { accepted: card.accepted ?? [] }),
     ...(card.kind === 'recall' && {
-      targets: objective.targets ?? (objective.expression ? [objective.expression] : []), rationale: objective.rationale,
+      targets: objective.targets ?? (objective.expression ? [objective.expression] : []),
     }),
-    explanation: card.explanation, source: card.source,
+    explanation: card.explanation, source: cardEncounter(card),
   }));
   ctx.callbackAvailable = card.kind !== 'revision' && !!s.practice.session;
   if (ctx.callbackAvailable) {
@@ -2046,7 +2087,7 @@ function applyFeedbackText(observations: Message[], attempt: Attempt, response: 
   attempt.result.feedback = attempt.card.kind === 'open' ? reply : attempt.result.feedback + '\n' + reply;
   if (response.observation)
     observations.push({
-      role: 'assistant', id: randomUUID(), kind: 'observation', text: response.observation, source: attempt.card.source,
+      role: 'assistant', id: randomUUID(), kind: 'observation', text: response.observation, source: cardEncounter(attempt.card),
       reference: { kind: 'attempt', id: attempt.id, quote: attempt.answer, label: 'Practice' },
     });
 }
@@ -2147,7 +2188,7 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeO
     const [answer, ...accepted] = callback.fixes;
     const followUp: QueuedCard = {
       id: randomUUID(), kind: 'revision', prompt: callback.sentence, instruction: callback.instruction ?? 'Make this sentence sound natural.',
-      answer, accepted, choices: [], explanation: callback.point, source: card.prompt, followUpTo: card.id, sourceAnswerId: attempt.id,
+      answer, accepted, choices: [], explanation: callback.point, ...fromEncounter(cardEncounter(card)), followUpTo: card.id, sourceAnswerId: attempt.id,
     };
     p.cards[p.index] = { ...card, attemptId: attempt.id, followUp };
     outbox.events.push({
@@ -2409,7 +2450,7 @@ function reserveReinforcement(p: Practice, opener: QueuedCard, attemptId: string
 function correctionCard(attempt: Attempt, callback: RecallCallback): QueuedCard {
   const { card } = attempt;
   const closer: QueuedCard = {
-    id: randomUUID(), kind: 'recall', purpose: 'weakness', source: card.prompt, targets: [callback.form],
+    id: randomUUID(), kind: 'recall', purpose: 'weakness', ...fromEncounter(cardEncounter(card)), targets: [callback.form],
     followUpTo: card.id, sourceAnswerId: attempt.id, answer: callback.form, choices: [], ...callback.recall,
   };
   if (attempt.result.correct === false && matchesForms(card, new Set(expressionForms(closer)))) {
@@ -2450,7 +2491,7 @@ function reinforceAttempt(s: State, attempt: Attempt, callback: RecallCallback |
   }
   if ((attempt.result.correct === false || needsAnother) && (p.mode === 'Daily mix' || previous) && !matchesForms(card, reservedForms))
     reserve('retry', {
-      ...card, id: randomUUID(), targets: [lapseFor(p, previous)?.sharedForm ?? exerciseForm(card)], retryOf: card.retryOf ?? card.id,
+      ...card, id: randomUUID(), ...fromEncounter(cardEncounter(card)), targets: [lapseFor(p, previous)?.sharedForm ?? exerciseForm(card)], retryOf: card.retryOf ?? card.id,
       followUpTo: card.followUpTo ?? card.id, sourceAnswerId: previous?.attemptId ?? attempt.id,
       ...(previous ? { reinforcedForms: workForms(previous) } : {}),
     });
@@ -3541,7 +3582,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       readChecks: (s, now, zone, cooling) => readCheckCandidates(db, readEvidence('read'), now, zone, (form, id, taughtAt) => {
         const piece = lessonPiece(s, form, id, taughtAt);
         if (piece) return { meaning: piece.word?.meaning, pinyin: piece.word?.pinyin,
-          context: encounterOf(s, piece, 'reminder') };
+          context: encounterOf(s, piece, id => eventById(db, id), 'reminder') };
       }, cooling, admission().retired),
       teachingEncounter: id => teachingEncounter(db, id),
       reminderDays: zone => reminderDays(db, zone),
@@ -4106,8 +4147,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         else if (!first) {
           const ready = takeReady(db, path, (plan, card) => planGap(plan, card, inputs, s, true)?.gap,
             bypassed, () => void curation.wake());
-          if (ready) p.cards.push(ready);
-          else if (!sessionRecalls(p, true).some(source => !session.skipped.includes(source.source))) {
+          if (ready) {
+            p.cards.push(ready.card);
+            const key = ready.card.purpose === 'material' && writingMaterial(ready.plan)?.source;
+            if (key) session.uses[key] = (session.uses[key] ?? 0) + 1;
+          } else if (!sessionRecalls(p, true).some(source => !session.skipped.includes(source.key))) {
             session.stopped = 'exhausted';
             scheduleReserved(p);
             placeCorrectionRecall(s, inputs, false);
@@ -4139,7 +4183,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   // generation. Never manufacture a new opening to fill a missing closer.
   function owedRecall(s: State, inputs: PracticeInputs) {
     const p = s.practice;
-    const local = sessionRecalls(p).find(x => !p.session?.skipped.includes(x.source));
+    const local = sessionRecalls(p).find(x => !p.session?.skipped.includes(x.key));
     if (local) return { pick: local };
     if (wrappingUp(p)) return;
     const inPlay = new Set(cardsInPracticeDay(p).flatMap(cardForms));
@@ -4147,7 +4191,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       if (row.stage !== 'first' || inputs.skippedForms().has(normalized(row.target.form)) || inPlay.has(row.target.form)) continue;
       const source = describeTarget(row.target);
       if (p.session?.skipped.includes(source)) continue;
-      const pick: PracticeSource = { target: row.target, purpose: 'settle', stage: 'first', source,
+      const pick: PracticeSource = { target: row.target, purpose: 'settle', stage: 'first', key: source,
         readingSense: row.readingSense, taughtWith: row.taughtWith };
       const lesson = recordEvents(db).findLast(e => e.kind === 'lesson' && e.targets.includes(row.target.form));
       const card = lesson?.context.firstRecall as QueuedCard | undefined;
@@ -4158,7 +4202,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (!needsCard(s.practice)) return;
     const owed = owedRecall(s, inputs);
     if (owed) return owed.card ? undefined : owed.pick;
-    if (!currentCard(s.practice)) return sessionRecalls(s.practice, true).find(x => !s.practice.session?.skipped.includes(x.source));
+    if (!currentCard(s.practice)) return sessionRecalls(s.practice, true).find(x => !s.practice.session?.skipped.includes(x.key));
   }
 
   async function preparePractice() {
@@ -4186,7 +4230,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           transaction(db, 'BEGIN IMMEDIATE', () => {
             const snapshot = readPractice();
             const { s: latest, inputs: current } = snapshot;
-            if (latest.practice.session?.id !== session.id || legacySlot(latest, current)?.source !== pick.source ||
+            if (latest.practice.session?.id !== session.id || legacySlot(latest, current)?.key !== pick.key ||
                 retiredSource(pick, current.retiredForms())) return;
             const shown = currentCard(latest.practice)?.id;
             applyGenerated(latest, pick, outcome, new Date(), current);
@@ -4395,11 +4439,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       await background('Practice reveal hook', attempt.id, async () => {
         const card = attempt.card;
         const targets = card.targets ?? [];
-        const saved = s.saved.find(item => item.kind === 'Word' && (targets.includes(item.title) || item.title === card.answer));
         const ctx = taskContext('reveal', 'practice');
         ctx.reveal = {
           ...cueContext(card), expected: card.answer, explanation: card.explanation,
-          targets, encounter: card.followUpTo ? card.source : encounterOf(s, saved) ?? card.source,
+          targets, encounter: cardEncounter(card),
         };
         let hook: RevealHook;
         try {

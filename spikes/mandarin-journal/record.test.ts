@@ -245,7 +245,7 @@ test('daily mix teaches a saved word on a lesson card that asks nothing, and fin
   const j = openJournal(box.path, {
     ...demo,
     tutor: async (ctx: TurnContext) => {
-      if (ctx.trigger === 'teach') asked.push(ctx);
+      if (ctx.trigger === 'teach' || ctx.practiceWord || ctx.trigger === 'reveal') asked.push(ctx);
       return demoTutor(ctx);
     },
   });
@@ -259,12 +259,17 @@ test('daily mix teaches a saved word on a lesson card that asks nothing, and fin
     assert.equal(card.kind, 'lesson', 'the word is taught on a card of its own');
     assert.equal(card.purpose, 'teach');
     assert.equal(card.teaching![0].parts[0].kind, 'text', 'the lesson opens with a scene');
-    assert.equal(asked.length, 1);
-    assert.deepEqual(asked[0].teach, {
+    assert.deepEqual(asked.map(ctx => ctx.trigger), ['teach', 'practice']);
+    const [teach, recall] = asked;
+    assert.equal(teach.writer?.focus, '报备');
+    assert.equal(recall.writer?.focus, teach.writer?.focus);
+    assert.equal(recall.source, teach.teach?.encounter);
+    assert.equal(recall.practiceWord?.title, '报备');
+    assert.deepEqual(teach.teach, {
       form: '报备',
       pinyin: 'bàobèi',
       gloss: 'Notify someone for the record or to keep them informed.',
-      encounter: '朋友说出去玩要跟男朋友报备\nTeaching intention: 报备',
+      encounter: '朋友说出去玩要跟男朋友报备',
       savedExample: {
         text: '周末有访客，需要提前向物业报备。',
         translation: 'If you have visitors this weekend, you need to notify the property manager in advance.',
@@ -281,10 +286,20 @@ test('daily mix teaches a saved word on a lesson card that asks nothing, and fin
     assert.ok(['A', 'B', 'C'].includes(graduation.policy), 'one policy is assigned at random');
     assert.equal(graduation.version, 'graduation-v1');
     assert.ok((lesson.context.sentences as string[]).length, 'the taught sentences stay with the lesson');
+    assert.deepEqual(recall.taughtWith, lesson.context.sentences);
+    const sources = read(box.path, db => db.prepare(`SELECT card->>'source' AS lesson,
+      card->>'$.followUp.source' AS recall FROM curation_preparations WHERE card->>'id'=?`).get(card.id)!);
+    assert.equal(sources.lesson, teach.teach?.encounter);
+    assert.equal(sources.recall, sources.lesson);
     assert.deepEqual(read(box.path, judgments).map((x) => x.source), ['demo/admit-v3'], 'the assignment is part of the event, not a rerunnable judgment; only the save’s admission is judged');
     const ranked = j.priority().find((r) => r.target.form === '报备')!;
     assert.equal(ranked.purpose, 'settle');
     assert.equal(ranked.stage, 'first');
+    const first = j.get().practice.card!;
+    assert.equal(first.kind, 'recall');
+    await j.act({ type: 'reveal', id: randomUUID(), cardId: first.id });
+    await settle(j);
+    assert.equal(asked.find(c => c.reveal)?.reveal?.encounter, sources.lesson);
   } finally {
     j.close();
     box.done();
@@ -628,7 +643,7 @@ test('a tutor-endorsed recall retains its feedback and earns the correct priorit
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
     kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: true,
-    model: 'demo', prompt: 'feedback-v10',
+    model: 'demo', prompt: 'feedback-v11',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
   assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);

@@ -321,6 +321,29 @@ test('a known target cannot straddle the blank and its visible context', () => {
   check('这部电影____一部经典。', '被认为是', ['被認為是']);
 });
 
+test('writers receive the plan separately from the encounter, slip note and examples to avoid', () => {
+  const writer = { focus: 'An event happened again', earlierTeaching: 'Use 又 for a completed repeat.' };
+  const previousPrompts = ['他今天____迟到了。'];
+  const taughtWith = ['我们又见面了。'];
+  const target = { form: '又', pinyin: 'yòu', gloss: 'again', encounter: '外面又下雨了。' };
+  const ctx = { ...base, writer, previousPrompts, taughtWith, source: 'unused context' };
+  assert.deepEqual(situations.teach.buildInput({ ...ctx, trigger: 'teach', teach: target }),
+    { trigger: 'teach', target, ...writer });
+  const refresh = { ...target, previousPrompts, taughtWith };
+  assert.deepEqual(situations.refresh.buildInput({ ...ctx, trigger: 'refresh', refresh }), { target: refresh, ...writer });
+  const slip = { form: target.form, relatedForms: ['再'], line: '昨天再下雨了。', flawedForm: '再',
+    note: 'Talking about yesterday.', previousPrompts };
+  assert.deepEqual(situations.correctionLesson.buildInput({ ...ctx, trigger: 'correctionLesson', correctionLesson: slip }),
+    { target: slip, ...writer });
+  const exercise = situations.practiceGen.buildInput({ ...ctx, trigger: 'practice', source: target.encounter,
+    practiceWord: { title: target.form, pinyin: target.pinyin, meaning: target.gloss, example: '', translation: '' } });
+  assert.equal(exercise.encounter, target.encounter);
+  assert.equal(exercise.focus, writer.focus);
+  assert.equal(exercise.earlierTeaching, writer.earlierTeaching);
+  assert.deepEqual(exercise.taughtWith, taughtWith);
+  assert.deepEqual(exercise.previousPrompts, previousPrompts);
+});
+
 test('practice generation keeps to the forms its purpose allows', () => {
   const recallOnly = { ...base, trigger: 'practice' as const, exerciseForms: ['recall' as const] };
   const recall = { ...open, kind: 'recall' as const, prompt: 'Just; merely.', answer: '只是' };

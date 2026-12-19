@@ -359,7 +359,7 @@ export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan,
   const rows = pool(db);
   if (!rows.length) return;
   const seals = index(snapshot(db, path, new Date()));
-  let ready: QueuedCard | undefined;
+  let ready: { card: QueuedCard; plan: Plan } | undefined;
   const remaining = new Set<string>();
   for (const { plan, card } of rows) {
     if (seals.for(plan.members) !== plan.fingerprint) {
@@ -373,12 +373,12 @@ export function takeReady(db: DatabaseSync, path: string, eligible: (plan: Plan,
       continue;
     }
     if (ready) {
-      if (openingKey(card) !== openingKey(ready) && !(ready.kind === 'lesson' && card.kind === 'lesson')) remaining.add(openingKey(card));
+      if (openingKey(card) !== openingKey(ready.card) && !(ready.card.kind === 'lesson' && card.kind === 'lesson')) remaining.add(openingKey(card));
       if (remaining.size >= LOW) break;
       continue;
     }
     change(db, plan.id, 'assigned', 'Taken from ready pool');
-    ready = card;
+    ready = { card, plan };
   }
   if (remaining.size < LOW) replenish();
   return ready;

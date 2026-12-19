@@ -14,6 +14,7 @@ import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
+import { situations } from './situations/index.ts';
 import { seedCatalogue } from './test/queued.ts';
 import type { TurnContext } from './tutor.ts';
 
@@ -158,6 +159,100 @@ test('a cooling reminder is final even when the draft also missed a form', async
   assert.equal(row.detail, 'Reminder is cooling down');
 });
 
+test('a grouped contrast keeps the teaching receipt and comparison out of the encounter', async t => {
+  const focus = 'Restore damaged files';
+  const earlierTeaching = '修理 is common for appliances.';
+  const encounter = 'Can I say 修理 for damaged data?';
+  const forms = ['修复', '修理'];
+  const calls: TurnContext[] = [];
+  const { db, j } = fixture(t, { ...demo, async compare(input) {
+    const groups = await demoCuration(input);
+    const targets = input.candidates.filter(c => c.target);
+    const members = targets.map(({ id }) => ({ id, rationale: focus }));
+    return [{ ...groups[0], id: members[0].id, members, rank: 1, decision: 'selected', introduction: 'direct',
+      objectives: ['contrast'], focus, taughtAt: targets[0].teaching![0].id },
+      ...groups.filter(g => !members.some(m => m.id === g.id)).map(g => ({ ...g, decision: 'deferred' as const, rank: null }))];
+  }, async tutor(ctx) {
+    calls.push(ctx);
+    if (ctx.trigger === 'practice') return { action: { kind: 'practice', title: 'Data', detail: focus, exercise: {
+      kind: 'recall', prompt: 'Restore corrupted data.', answer: '修复', choices: [], accepted: [],
+      explanation: '修复 works with data. 修理 fits a broken device.',
+    } } };
+    if (ctx.trigger === 'miss') return { reply: 'Use 修复 for data.', observation: 'Chose a repair verb for data.' };
+    if (ctx.trigger === 'reveal') return { reply: 'Picture lost files returning.' };
+    return demoTutor(ctx);
+  } });
+  const at = new Date().toISOString();
+  for (const form of forms) upsertTarget(db, { form, origin: 'noticed', at });
+  appendEvent(db, { id: 'exchange', kind: 'chat', surface: 'talk', text: encounter, at });
+  db.prepare(`INSERT INTO teaching_events(receipt,event_id,kind,at,objective,excerpt,forms_json)
+    VALUES ('shown','exchange','reply',?,'Compare usage',?,?)`).run(at, earlierTeaching, JSON.stringify(forms));
+  await idle(j);
+  const input = situations.practiceGen.buildInput(calls.find(ctx => ctx.trigger === 'practice')!);
+  assert.equal(input.focus, focus);
+  assert.equal(input.earlierTeaching, earlierTeaching);
+  assert.deepEqual(input.compareForms, forms);
+  assert.equal(input.encounter, encounter);
+  assert.deepEqual(JSON.parse(JSON.stringify(input.target)), { form: '修复' });
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.kind, 'recall');
+  await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '修理' });
+  await idle(j);
+  assert.equal(j.get().attempts.at(-1)?.card.source, encounter);
+  const feedback = calls.find(ctx => ctx.trigger === 'miss')!;
+  assert.equal(JSON.parse(feedback.source).source, encounter);
+  assert.doesNotMatch(JSON.stringify(feedback), /Restore damaged files|common for appliances/);
+  assert.equal(j.get().tutor.find(m => m.kind === 'observation')?.source, encounter);
+  const retry = (await j.act({ type: 'next', id: randomUUID(), cardId: card.id })).practice.card!;
+  await j.act({ type: 'reveal', id: randomUUID(), cardId: retry.id });
+  await idle(j);
+  assert.equal(j.get().attempts.at(-1)?.card.source, encounter);
+  const replay = (await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' })).practice.card!;
+  await j.act({ type: 'reveal', id: randomUUID(), cardId: replay.id });
+  await idle(j);
+  assert.equal(calls.find(c => c.reveal)?.reveal?.encounter, encounter);
+});
+
+test('an older prepared recall grades and reopens without republishing its mixed source', async t => {
+  const calls: TurnContext[] = [];
+  const { db, j, path } = fixture(t, { ...demo, async tutor(ctx) {
+    calls.push(ctx);
+    if (ctx.trigger === 'miss') return { reply: 'Try 修复.', observation: 'A repair verb.' };
+    return demoTutor(ctx);
+  } });
+  upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString(), gloss: 'Restore.' });
+  await idle(j);
+  const mixed = 'Target: 修复\nTeaching intention: private plan';
+  db.prepare(`UPDATE curation_preparations SET card=json_set(json_remove(card,'$.sourceIsEncounter'),'$.source',?)
+    WHERE status='ready'`).run(mixed);
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.kind, 'recall');
+  await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '忘了' });
+  await idle(j);
+  assert.equal(JSON.parse(calls.find(c => c.trigger === 'miss')!.source).source, '');
+  assert.equal(j.get().tutor.find(m => m.kind === 'observation')?.source, '');
+  const reopened = openJournal(path, demo);
+  try {
+    const state = reopened.get();
+    assert.equal(state.practice.card?.prompt, card.prompt);
+    assert.equal(state.practice.result?.correct, false);
+    assert.equal(state.attempts.at(-1)?.card.source, mixed);
+  } finally { reopened.close(); }
+});
+
+test('an everyday question cannot replace chosen material, even on retry', async t => {
+  const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
+    if (!ctx.openWriting) return demoTutor(ctx);
+    return demoTutor({ ...ctx, openWriting: { ...ctx.openWriting, material: 'none' } });
+  } });
+  material(db);
+  await idle(j);
+  const row = db.prepare(`SELECT status, detail FROM curation_preparations
+    WHERE plan->>'$.members[0].material.source' LIKE '%周末%'`).get()!;
+  assert.equal(row.status, 'deferred');
+  assert.match(String(row.detail), /left the chosen material/);
+});
+
 test('a second connection can change evidence during the second draft and invalidate the result', async t => {
   const { db, j, calls } = contrastFixture(t, () => {
     appendEvent(db, { kind: 'admissionWithdrawn', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
@@ -188,7 +283,7 @@ test('a retry cannot overwrite a withdrawn selection even if the fingerprint sti
 test('a direct recall retries a rejected cue once with the validator feedback', async t => {
   const calls: TurnContext[] = [];
   const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
-    if (ctx.trigger !== 'practice' || !ctx.source.includes('修复')) return demoTutor(ctx);
+    if (ctx.trigger !== 'practice' || ctx.practiceWord?.title !== '修复') return demoTutor(ctx);
     calls.push(ctx);
     return { reply: '', action: { kind: 'practice', title: 'Recover', detail: 'Data',
       exercise: { kind: 'recall', prompt: calls.length === 1 ? '修复' : 'Restore corrupted data.',
@@ -198,7 +293,10 @@ test('a direct recall retries a rejected cue once with the validator feedback', 
   await idle(j);
   assert.equal(calls.length, 2);
   assert.equal(calls[0].preparationFeedback, undefined);
+  assert.equal(calls[0].source, '');
+  assert.equal(calls[0].writer?.focus, '修复');
   assert.match(calls[1].preparationFeedback!, /A recall cue gives away its answer/);
+  assert.equal(db.prepare("SELECT card->>'source' AS source FROM curation_preparations WHERE card->>'answer'='修复'").get()?.source, '');
   assert.equal((await start(j)).practice.card!.kind, 'recall');
 });
 
@@ -401,7 +499,9 @@ test('a reading selection can support open writing without creating an admission
   }, async tutor(ctx) {
     if (ctx.trigger !== 'practice') return demoTutor(ctx);
     assert.deepEqual(ctx.exerciseForms, ['open']);
-    assert.match(ctx.source, /这个设计还没定型。/);
+    assert.equal(ctx.source, '这个设计还没定型。');
+    assert.equal(ctx.writer?.focus, 'A design taking shape');
+    assert.equal(ctx.practiceWord?.title, '定型');
     return { reply: '', action: { kind: 'practice', title: 'Design', detail: 'New plan', exercise: {
       kind: 'open', format: 'express', prompt: '这个设计还没定型。 Tell a colleague if the layout has settled.',
       answer: '版式已经定型了。', accepted: [], choices: [], explanation: 'Give an update.' } } };
@@ -416,6 +516,8 @@ test('a reading selection can support open writing without creating an admission
   const card = (await start(j)).practice.card!;
   assert.equal(card.kind, 'open');
   assert.match(card.prompt, /这个设计还没定型/);
+  assert.equal(db.prepare("SELECT card->>'source' AS source FROM curation_preparations WHERE card->>'id'=?").get(card.id)?.source,
+    '这个设计还没定型。');
   for (const table of ['targets', 'events', 'judgments', 'teaching_events'])
     assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get()?.n, 0);
 });

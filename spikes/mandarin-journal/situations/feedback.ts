@@ -9,7 +9,7 @@ export type RecallCallback = z.infer<typeof recallCallback>;
 const callbackSchema = z.union([revisionCallback, recallCallback]);
 export type CorrectionCallback = z.infer<typeof callbackSchema>;
 
-export const FEEDBACK_PROMPT = 'feedback-v10';
+export const FEEDBACK_PROMPT = 'feedback-v11';
 const description = z.string().trim().refine(text => text.length > 0 && text.length <= 400);
 const alternative = z.strictObject({ answer: z.string(), reason: description });
 const verdict = alternative.nullable().describe('Credit for an unlisted recall that demonstrates the target or a natural revision that resolves the point. Copy message exactly into answer.');
@@ -52,7 +52,7 @@ function validatedCallback(result: unknown, reply: string, input: TurnContext): 
 
 // A reaction to a missed choice or recall (miss) or an open response (answer).
 export const feedback: Situation<typeof schema, z.infer<typeof schema>> = {
-  instructions: `On miss the learner is still practicing. The source is a JSON string containing the card's kind, full prompt, expected answer, accepted forms, explanation, and encounter source. On recall it also includes targets, which may be empty. The message is the expression the learner typed on recall or the option they chose on a choice card. Ground your reply in this card's cue, its expected and accepted forms, and the learner's current answer. Only contrast an alternative the learner actually typed or chose on this card. ${earlierEncounter} Never lecture through a succession of routine misses.
+  instructions: `On miss the learner is still practicing. The source is a JSON string containing the card's kind, full prompt, expected answer, accepted forms, explanation, and source (what the learner encountered, when available). On recall it also includes targets, which may be empty. The message is the expression the learner typed on recall or the option they chose on a choice card. Ground your reply in this card's cue, its expected and accepted forms, and the learner's current answer. Only contrast an alternative the learner actually typed or chose on this card. ${earlierEncounter} Never lecture through a succession of routine misses.
 
 On a choice miss, offer one short reply if a precise cue, distinction or remembered example adds something to the revealed answer. Explain the option the learner actually chose, for example what it would say in this sentence. When the app has already supplied everything helpful, return reply="".
 

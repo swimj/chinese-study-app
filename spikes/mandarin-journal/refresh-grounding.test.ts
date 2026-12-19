@@ -39,11 +39,13 @@ function makeJournal(seed: (db: DatabaseSync) => void) {
   openJournal(path, live).close();
   const db = new DatabaseSync(path);
   const requests: NonNullable<TurnContext['refresh']>[] = [];
+  const turns: TurnContext[] = [];
   seed(db);
   const j = openJournal(path, {
     ...live,
     tutor: async ctx => {
       if (ctx.trigger !== 'refresh') return demoTutor(ctx);
+      turns.push(ctx);
       requests.push(ctx.refresh!);
       return { refresh: pair };
     },
@@ -51,7 +53,7 @@ function makeJournal(seed: (db: DatabaseSync) => void) {
   const act = (action: Omit<Parameters<typeof j.act>[0], 'id'> & Record<string, unknown>) =>
     j.act({ id: randomUUID(), ...action } as Parameters<typeof j.act>[0]);
   return {
-    j, db, act, requests,
+    j, db, act, requests, turns,
     close: () => {
       j.close();
       db.close();
@@ -86,7 +88,12 @@ test('a reflected need supplies its own sense even when the same spelling is alr
     assert.equal(box.requests[0].pinyin, null);
     assert.equal(box.requests[0].gloss, 'be acceptable');
     assert.equal(box.requests[0].savedExample, undefined);
-    assert.match(box.requests[0].encounter!, /Making plans[\s\S]*星期五 works 吗/);
+    assert.equal(box.turns[0].writer?.focus, form);
+    assert.equal(box.requests[0].encounter, 'Your chat · Making plans\n星期五 works 吗？\n你可以说“星期五行吗？”');
+    const row = box.db.prepare(`SELECT card->>'source' AS opening, card->>'$.followUp.source' AS recall
+      FROM curation_preparations WHERE card->>'id'=?`).get(state.practice.card!.id)!;
+    assert.equal(row.opening, box.requests[0].encounter);
+    assert.equal(row.recall, row.opening);
     const helped = await box.act({ type: 'refreshChoice', cardId: state.practice.card!.id, choice: 'refreshed' });
     assert.deepEqual(helped.practice.card!.answerReading, { form, pinyin: 'xíng' });
     assert.doesNotMatch(helped.practice.card!.refresher!.note, /xíng|háng/);
@@ -131,7 +138,7 @@ for (const linked of [true, false]) {
   });
 }
 
-for (const origin of ['imported', 'reading', 'intake'] as const) {
+for (const origin of ['imported', 'reading', 'intake', 'external'] as const) {
   test('scheduled strengthening grounds its callback in ' + origin, async () => {
     const box = makeJournal(db => {
       upsertTarget(db, { form, origin: origin === 'imported' ? 'imported' : 'saved', at, gloss: 'be acceptable' });
@@ -140,9 +147,15 @@ for (const origin of ['imported', 'reading', 'intake'] as const) {
         ...(origin === 'reading' ? { reference: { kind: 'reading', id: 'article', label: '读书会', quote: '下星期二行吗？' } } : {}),
         word: { pinyin: 'xíng', meaning: 'be acceptable', example: '下星期二行吗？', translation: 'Would next Tuesday work?' },
       });
-      if (origin === 'intake') {
+      if (origin === 'external') appendEvent(db, {
+        id: 'outside', at, kind: 'externalLearningMoment', surface: 'externalTutor', text: '下星期二行吗？',
+        context: { source: 'ChatGPT', difficulty: 'Check the schedule' },
+      });
+      if (origin === 'intake' || origin === 'external') {
         const stored = JSON.parse(String(db.prepare('SELECT body FROM journal WHERE id=1').get()!.body));
-        stored.wordIntakes.push({ id: 'intake', text: form, context: '下星期二行吗？', savedIds: ['the-save'], status: 'ready' });
+        stored.wordIntakes.push({ id: 'intake', text: form, savedIds: ['the-save'], status: 'ready',
+          ...origin === 'external' ? { externalNoteId: 'outside', context: '下星期二行吗？\nDifficulty · Check the schedule' }
+            : { context: '下星期二行吗？' } });
         db.prepare('UPDATE journal SET body=? WHERE id=1').run(JSON.stringify(stored));
       }
       appendEvent(db, {
@@ -163,13 +176,17 @@ for (const origin of ['imported', 'reading', 'intake'] as const) {
       const state = await box.act({ type: 'practice', mode: 'Daily mix' });
       const opening = state.practice.card!;
       assert.equal(opening.kind, 'refresh');
+      assert.deepEqual(box.requests[0].taughtWith, ['我们改到下午行吗？']);
       const before = box.j.priority()[0];
       assert.deepEqual([before.stage, before.life?.clean], ['scheduled', 0]);
       const helped = await box.act({ type: 'refreshChoice', cardId: opening.id, choice: 'refreshed' });
       assert.deepEqual(box.j.priority()[0], before);
       const callback = helped.practice.card!.refresher!.callback;
       if (origin === 'imported') assert.match(callback, /Your lesson.*改到下午行吗/);
-      else assert.match(callback, origin === 'reading' ? /读书会.*下星期二行吗/ : /Your word intake.*下星期二行吗/);
+      else if (origin === 'external') {
+        assert.equal(box.requests[0].encounter, 'External tutor · ChatGPT\n下星期二行吗？');
+        assert.equal(callback, 'External tutor · ChatGPT · “下星期二行吗？”');
+      } else assert.match(callback, origin === 'reading' ? /读书会.*下星期二行吗/ : /Your word intake.*下星期二行吗/);
       await box.act({ type: 'next', cardId: opening.id });
       for (let gap = 0; gap < 2; gap++) {
         for (let i = 0; i < 100 && box.j.busy(); i++) await new Promise(resolve => setTimeout(resolve, 10));

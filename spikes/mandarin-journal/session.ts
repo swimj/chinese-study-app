@@ -66,7 +66,7 @@ export type Session = {
   empties?: number;
   /** Sources that produced nothing this session. */
   skipped: string[];
-  /** Completed generation slots per candidate source, including a slot filled by an everyday question. */
+  /** Assignments of each writing source in this session. */
   uses: Record<string, number>;
 };
 

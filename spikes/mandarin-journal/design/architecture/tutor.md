@@ -52,7 +52,7 @@ flowchart TD
 
 The live path uses the Agents SDK. An ordinary `ask` turn can retrieve journal context with the `recall` tool. A background situation such as external-note triage receives a narrower input and its own tool policy. Most situations default to `gpt-6.2-sol`. Teaching and correction lessons default to `gpt-6-luna` with high reasoning effort. Scripted demo results pass through the same situation validators. Talk uses a separate conversation partner in `friendTurn`. [Runner, models and tools](../../tutor.ts) · [Teaching](../../situations/teach.ts) · [Triage](../../situations/external-triage.ts)
 
-Practice generation, feedback, reveal and word intake have no journal search, recent conversation window or Talk topic. Generation gets the selected material and earlier exercise prompts. Feedback gets the card and attempt. Reveal gets the card. [Word intake](../../situations/word-intake.ts) gets one submission with its context, clarification exchanges and matching local words.
+Practice generation, feedback, reveal and word intake have no journal search, recent conversation window or Talk topic. Practice writers get the encounter separately from the target, focus, earlier teaching, expressions to compare and sentences to avoid. The [writer trial](../../../../docs/evaluation/trials/2026-12-19-practice-encounters/README.md) shows which fields each writer uses. Feedback gets the card and attempt. Reveal gets the card. [Word intake](../../situations/word-intake.ts) gets one submission with its context, clarification exchanges and matching local words.
 
 ## Typed recall and the answer-evidence ledger
 

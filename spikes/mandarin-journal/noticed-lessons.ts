@@ -6,7 +6,7 @@ import { RECALL_GAP } from './session.ts';
 /** The filled-in answer belongs to this cue; its target remains the reusable citation. */
 export type PreparedCorrectionRecall = CorrectionLesson['recall'] & { id: string };
 type NoticedRecall = PreparedCorrectionRecall & {
-  kind: 'recall'; purpose: 'weakness'; targets: [string]; choices: []; source: string;
+  kind: 'recall'; purpose: 'weakness'; targets: [string]; choices: []; source: string; sourceIsEncounter: true;
   correction: NoticedCorrection; followUpTo: string;
 };
 
@@ -40,7 +40,7 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
         for (const form of group) heldForms.add(form);
         waiting.push({ ready: laterCards >= RECALL_GAP, card: {
           ...recall, kind: 'recall', purpose: 'weakness', targets: [correction.form], choices: [],
-          source: correction.line, correction, followUpTo: event.ref,
+          source: correction.line, sourceIsEncounter: true, correction, followUpTo: event.ref,
         } });
       }
     }
