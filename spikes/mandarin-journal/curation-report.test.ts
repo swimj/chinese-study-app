@@ -462,7 +462,7 @@ test('preview and worker send and record identical evidence while history retain
     path, db, zone: () => snapshot.zone, review: async () => {}, background: (_, __, work) => work(),
     checks: () => () => undefined, prepare: async () => { throw new Error('Nothing selected'); },
   });
-  try { await worker.wake('session'); } finally { worker.close(); }
+  try { await worker.wake('session end'); } finally { worker.close(); }
   const pass = JSON.parse(traceReport(path, ['--form', '又', '--json'])).passes.at(-1);
   assert.equal(pass.failure, null);
   assert.equal(requests.length, 2);

@@ -8,6 +8,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
+import { createActivity } from './activity.ts';
 import { traceReport } from './curation-history.ts';
 import { invalidatePlans } from './curation-worker.ts';
 import { demoCuration } from './demo-curation.ts';
@@ -32,10 +33,11 @@ async function idle(j: Journal) {
 function fixture(t: TestContext, backend: Backend) {
   const root = mkdtempSync(join(tmpdir(), 'journal-worker-'));
   const path = join(root, 'copy.sqlite');
-  const j = openJournal(path, backend);
+  const activity = createActivity(new DatabaseSync(path));
+  const j = openJournal(path, backend, activity);
   const db = new DatabaseSync(path);
-  t.after(() => { j.close(); db.close(); rmSync(root, { recursive: true }); });
-  return { path, j, db };
+  t.after(() => { j.close(); activity.db.close(); db.close(); rmSync(root, { recursive: true }); });
+  return { path, j, db, activity };
 }
 function gate() {
   let resolve!: () => void;
@@ -86,7 +88,7 @@ function contrastFixture(t: TestContext, rewrite: () => string) {
 }
 
 test('the same writer retries the cited contrast and both attempts survive assignment in CLI trace', async t => {
-  const { db, j, path, calls } = contrastFixture(t, () => repaired);
+  const { db, j, path, calls, activity } = contrastFixture(t, () => repaired);
   await idle(j);
   assert.deepEqual(calls.map(c => c.trigger), ['reminder', 'reminder']);
   assert.equal(calls[0].preparationRetry, undefined);
@@ -94,7 +96,12 @@ test('the same writer retries the cited contrast and both attempts survive assig
   assert.deepEqual(calls[1].preparationRetry?.rejectedDraft, { reminder: { headline: 'Two expressions', body: draft } });
   assert.equal(calls[0].reminder?.focus, 'When two expressions are interchangeable');
   assert.match(calls[0].reminder!.teaching, /基本上可以互换/);
-  const row = db.prepare('SELECT status, attempts FROM curation_preparations').get()!;
+  const row = db.prepare('SELECT decision, status, attempts FROM curation_preparations').get()!;
+  const { actions } = activity.report(1);
+  assert.deepEqual(actions.map(a => a.label), ['Curate practice · on restart']);
+  const jobs = activity.trace(actions[0].id)!.spans.filter(s => s.kind === 'job' && s.reference === row.decision);
+  const label = 'Prepare curated practice · reminder 通用 / 互换 / 基本上可以互换';
+  assert.deepEqual(jobs.map(job => job.label), [label, label]);
   assert.equal(row.status, 'ready');
   const [first, retry] = JSON.parse(String(row.attempts));
   assert.match(first.reason, /基本上可以互换/);
@@ -578,7 +585,7 @@ test('a quiet interval starts after the last change, rollover and restart reuse 
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
   const minute = 60_000;
   const { tutor, count } = writing();
-  const { db, path, j } = fixture(t, { ...demo, tutor });
+  const { db, path, j, activity } = fixture(t, { ...demo, tutor });
   material(db);
   const triggers = () => db.prepare('SELECT trigger FROM curation_passes ORDER BY seq').all().map(r => r.trigger);
   await idle(j);
@@ -610,6 +617,60 @@ test('a quiet interval starts after the last change, rollover and restart reuse 
   await j.act({ type: 'wrapPractice', id: randomUUID(), sessionId: j.get().practice.session!.id });
   await idle(j);
   assert.deepEqual(triggers(), ['restart', 'quiet', 'session end']);
+  await j.curate();
+  assert.deepEqual(activity.report(48).actions.filter(a => a.phase === 'background').reverse().map(row => row.label), [
+    'Curate practice · on restart', 'Curate practice · at the start of a new learning day',
+    'Curate practice · quiet after changes', 'Curate practice · after a session', 'Curate practice · started manually',
+  ]);
+});
+
+// Only select the learner lines our writer handles, leaving the everyday question out of the batch.
+const selectLines: NonNullable<Backend['compare']> = async input => {
+  const lines = new Set(input.candidates.filter(c => c.observation).map(c => c.id));
+  return (await demoCuration(input)).map(g => lines.has(g.id) ? g : { ...g, decision: 'deferred', rank: null });
+};
+
+test('restart tops up the latest selection under its pass and keeps the fallback for unlinked plans', async t => {
+  const { tutor, count } = writing();
+  const { j, db, path, activity } = fixture(t, { ...demo, tutor, compare: selectLines });
+  material(db, 10);
+  await idle(j);
+  await j.curate();
+  assert.equal(count(), 7, 'the second comparison carries over ready cards');
+  const pass = activity.report(1).actions.find(a => a.label === 'Curate practice · started manually')!;
+  const pending = db.prepare("SELECT decision FROM curation_preparations WHERE status='selected'").all();
+  assert.ok(pending.length >= 2);
+  // Simulate depletion before restart, with one plan dating from before links were recorded.
+  db.exec("UPDATE curation_preparations SET status='assigned' WHERE status='ready'");
+  db.prepare("DELETE FROM activity_links WHERE kind='Prepare curated practice' AND reference=?").run(pending[0].decision);
+
+  using connection = new DatabaseSync(path);
+  const resumed = createActivity(connection);
+  const restarted = openJournal(path, { ...demo, tutor }, resumed);
+  try {
+    await idle(restarted);
+    assert.equal(count(), 7 + pending.length);
+    const prepared = resumed.trace(pass.id)!.spans.filter(s => s.label.startsWith('Prepare curated practice · '));
+    assert.deepEqual(prepared.map(job => job.reference).sort(), pending.slice(1).map(row => row.decision).sort());
+    const unknown = resumed.report(1).actions.filter(a => a.label.startsWith('Previously queued'));
+    assert.deepEqual(unknown.map(a => [a.label, a.reference]), [
+      ['Previously queued · Prepare curated practice', pending[0].decision],
+    ]);
+    assert.match(resumed.trace(unknown[0].id)!.spans[0].label, /^Prepare curated practice · direct .+/);
+  } finally { restarted.close(); }
+});
+
+test('activity write failures never stop or repeat a comparison or its card writers', async t => {
+  const { tutor, count } = writing();
+  let comparisons = 0;
+  const { db, j } = fixture(t, { ...demo, tutor, compare(input) { comparisons++; return selectLines(input); } });
+  db.exec(`CREATE TRIGGER reject_link BEFORE INSERT ON activity_links BEGIN SELECT RAISE(ROLLBACK,'no links'); END;
+    CREATE TRIGGER reject_finish BEFORE UPDATE OF finishedAt ON activity_spans BEGIN SELECT RAISE(FAIL,'no finish'); END;`);
+  material(db);
+  await idle(j);
+  assert.equal(comparisons, 1);
+  assert.equal(count(), 1);
+  assert.equal(db.prepare('SELECT status FROM curation_preparations').get()?.status, 'ready');
 });
 
 test('a stalled top-up cannot block the next opening and a failed pass retains the last pool', { timeout: 6000 }, async t => {
