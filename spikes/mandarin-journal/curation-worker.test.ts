@@ -12,7 +12,7 @@ import { invalidatePlans } from './curation-worker.ts';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { appendEvent, upsertTarget } from './record.ts';
+import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { seedCatalogue } from './test/queued.ts';
 import type { TurnContext } from './tutor.ts';
@@ -227,6 +227,27 @@ test('a journal has one comparison across handles, releases SQLite, and rejects 
   assert.equal(db.prepare('SELECT status FROM curation_preparations').get()?.status, 'invalidated');
   assert.equal(db.prepare('SELECT disposition FROM curation_decisions').get()?.disposition, 'selected');
   assert.equal((await start(j)).practice.done, true);
+});
+
+test('a new judgment ID alone can invalidate a selection while the comparison is running', async t => {
+  const entered = gate();
+  const release = gate();
+  const { db, j } = fixture(t, { ...demo, async compare(input) {
+    entered.resolve();
+    await release.promise;
+    return demoCuration(input);
+  } });
+  const at = new Date().toISOString();
+  appendEvent(db, { id: 'line', kind: 'chat', surface: 'talk', text: '周末我要去散步。', at });
+  await entered.promise;
+  try {
+    addJudgment(db, { id: 'later', eventId: 'line', at, source: 'demo/notice-v3',
+      body: { needs: [], uses: [], intended: [] } });
+  } finally { release.resolve(); }
+  await idle(j);
+  const row = db.prepare(`SELECT status FROM curation_preparations
+    WHERE plan ->> '$.members[0].observation.seq' = 1`).get();
+  assert.equal(row?.status, 'invalidated');
 });
 
 test('withdrawal through a queued exercise immediately retires a matching ready plan', async t => {

@@ -4,8 +4,9 @@ import { createHash, randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import { addPrior, appendPass, initializeHistory, type HistoricalDecision } from './curation-history.ts';
-import { collectCuration, type Candidate, type CurationInput } from './curation-pool.ts';
+import { collectCuration, type Candidate } from './curation-pool.ts';
 import { curate, decisions, instructions, version, type Group } from './curation-report.ts';
+import { curationView, type CurationView } from './curation-view.ts';
 import { practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
 import { transaction } from './practice-storage.ts';
@@ -14,7 +15,7 @@ import type { CardKind } from './session.ts';
 import { TUTOR_MODEL } from './tutor.ts';
 
 type Snapshot = ReturnType<typeof collectCuration>;
-export type Compare = (input: CurationInput) => Promise<Group[]>;
+export type Compare = (input: CurationView) => Promise<Group[]>;
 export type Plan = HistoricalDecision & { forms: string[]; fingerprint: string; events: string[] };
 type RetryContext = { kind?: CardKind; reminderDraft?: ReminderCopy };
 export type Rejection = RetryContext & { reason: string };
@@ -191,18 +192,19 @@ export function curationWorker(options: Options) {
     });
     if (!frozen) return;
     const { data, compared } = frozen;
-    const info = { id, at: data.input.asOf, trigger: why, instructions, version,
+    const input = curationView(data.input);
+    const info = { id, input, at: data.input.asOf, trigger: why, instructions, version,
       day: practiceDay(data.input.asOf, data.input.zone), model: compare ? 'offline stub' : TUTOR_MODEL, effort: compare ? 'none' : 'medium' };
     let raw: unknown, usage: unknown;
     let groups: Group[] = [];
     try {
-      if (data.input.candidates.length) {
-        if (compare) groups = await compare(data.input);
+      if (input.candidates.length) {
+        if (compare) groups = await compare(input);
         else {
-          const result = await curate(data.input);
+          const result = await curate(input);
           raw = result.raw;
           usage = result.usage;
-          groups = decisions(data.input, raw);
+          groups = decisions(input, raw);
         }
       }
     } catch (error) {

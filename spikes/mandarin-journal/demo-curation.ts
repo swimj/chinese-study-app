@@ -1,9 +1,9 @@
 // Scripted judgments for the offline journal. Fixtures can inject a different
 // comparison, including an empty one, without changing preparation or serving.
-import type { Candidate, CurationInput } from './curation-pool.ts';
+import type { CurationView } from './curation-view.ts';
 import type { Group } from './curation-report.ts';
 
-export async function demoCuration(input: CurationInput, allRefreshes = false): Promise<Group[]> {
+export async function demoCuration(input: CurationView, allRefreshes = false): Promise<Group[]> {
   let rank = 0;
   const used = new Set(input.evidence.filter(event => ['chat', 'reflect', 'answer'].includes(event.kind))
     .flatMap(event => event.signals?.filter(s => s.role === 'used').map(s => s.form) ?? []));
@@ -21,7 +21,7 @@ export async function demoCuration(input: CurationInput, allRefreshes = false): 
   });
 }
 
-function scripted(c: Candidate, allRefreshes: boolean, used: boolean): [Group['introduction'], Group['objectives'][number], string, number?] | undefined {
+function scripted(c: CurationView['candidates'][number], allRefreshes: boolean, used: boolean): [Group['introduction'], Group['objectives'][number], string, number?] | undefined {
   if (c.practice?.stage === 'first') return;
   if (c.practice?.correction) return ['lesson', 'refinement', 'Introduce the correction in the original line.'];
   if (c.practice?.newLesson && !used) return ['lesson', 'production', 'Meet the saved expression before retrieving it.'];

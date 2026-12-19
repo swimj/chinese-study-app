@@ -30,13 +30,21 @@ a discussion or Talk. Even a fresh everyday question has to compete for a place.
 this input creates no targets, lessons or grades. Ordinary lookup admission
 runs separately before the comparison.
 
-Each candidate has a key that follows its source across passes and a short
-ID for this comparison. The input distinguishes the learner's words, quoted
-material, replies, private judgments, practice outcomes and confirmed teaching.
+The journal keeps the full snapshot to match earlier decisions, carry
+prepared work forward and detect changes to the evidence. Background
+comparison and the private preview build the same [tutor input](../curation-view.ts)
+from that snapshot. Each candidate keeps its short ID for this comparison.
+Its stable key, earlier revision ID and judgment IDs stay in the journal.
+The tutor follows event numbers to the learner's words, quoted material,
+replies, private judgments and practice outcomes. Teaching IDs identify
+delivered excerpts the tutor can cite. A correction includes the learner's
+line, the wording at issue and the suggested change.
 A lookup from feedback on a card can cite that card for context without
-inheriting its grade. Flagged attempts lose their weight. Exclusions identify
-dismissed, skipped, retired and withdrawn forms. The previous decision,
-intention, date and rationale travel with a returning candidate.
+inheriting its grade. Flagged attempts lose their weight. The tutor sees
+excluded spellings. The snapshot retains the reason for each exclusion.
+The previous decision, intention, date and rationale travel with a returning
+candidate. The everyday conversation candidate identifies topics the learner
+asked to see less often.
 
 The [tutor](../curation-report.ts) reads the whole pool. It returns an
 assessment for each ID or joins it directly to another assessment with a
@@ -179,7 +187,7 @@ Each comparison adds decisions without rewriting any previous ones.
 
 | Record | What a reviewer can recover |
 | --- | --- |
-| `curation_passes` | Trigger, UTC time, waking day, previous pass, frozen input with cutoff and exclusions, event IDs, lookup fingerprint, model, prompt and hash, settings, usage, raw model result or failure. |
+| `curation_passes` | Trigger, UTC time, waking day, previous pass, comparison input (`input_json`), full snapshot including cutoff and exclusion reasons (`snapshot_json` since `curate-v6`), event IDs, lookup fingerprint, model, prompt and hash, settings, usage, raw model result or failure. |
 | `curation_members` | Each pass-local ID, stable key, forms, assessment or grouping reason and linked decision. Failed comparisons retain members without decisions. |
 | `curation_opportunities` and `curation_revisions` | Stable group ID, predecessors, reason, forms, evidence references including sense or construction where known, teaching intention, objectives and introduction. |
 | `curation_decisions` | Pass and revision, value, rationale, chosen introduction, teaching citation, disposition and rank. |
