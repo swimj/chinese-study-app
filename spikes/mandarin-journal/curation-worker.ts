@@ -7,9 +7,9 @@ import type { ActivityStore } from './activity.ts';
 import { addPrior, appendPass, initializeHistory, type HistoricalDecision } from './curation-history.ts';
 import { collectCuration, type Candidate } from './curation-pool.ts';
 import { curate, honorRequests, instructions, version, type Group } from './curation-report.ts';
-import { coverage, dailyOpenings, inventory, requested, type Stock } from './curation-supply.ts';
+import { coverage, dailyOpenings, inventory, requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
 import { curationView, type CurationView } from './curation-view.ts';
-import { practiceDay } from './day.ts';
+import { learningDay, practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
 import { initializeRequests } from './practice-requests.ts';
 import { transaction } from './practice-storage.ts';
@@ -37,6 +37,9 @@ export type Gap = { gap: string; retryable: boolean };
 export const contentGap = (gap: string): Gap => ({ gap, retryable: true });
 export const finalGap = (gap: string): Gap => ({ gap, retryable: false });
 type Prepared = { card: QueuedCard } | Gap;
+export type ReviewCandidate = Candidate & {
+  practice: NonNullable<Candidate['practice']> & { stage: 'scheduled' | 'checkup'; due: string };
+};
 type Options = {
   db: DatabaseSync;
   path: string;
@@ -46,6 +49,7 @@ type Options = {
   background: ActivityStore['background'];
   link?: ActivityStore['link'];
   sitting: () => boolean;
+  reviews: (stock: Stock[], deferred: ReadonlySet<string>) => ReviewCandidate[];
   retirement: () => (plan: Selection) => string | undefined;
   feasibility: () => (selection: Selection) => string | undefined;
   prepare: (preparation: Preparation) => Promise<Prepared>;
@@ -84,6 +88,10 @@ export function initializeCuration(db: DatabaseSync) {
     INSERT OR IGNORE INTO curation_worker(id) VALUES (1);
   `);
   initializeRequests(db);
+  // A review writer can be running when Daily mix needs its next tutor batch.
+  // Keep both claims on the same singleton, independent across server handles.
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_worker') WHERE name='review_owner'").get())
+    db.exec('ALTER TABLE curation_worker ADD COLUMN review_pid INTEGER; ALTER TABLE curation_worker ADD COLUMN review_owner TEXT');
   // Remember the first rejection if we restart mid-retry.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_preparations') WHERE name='attempts'").get())
     db.exec("ALTER TABLE curation_preparations ADD COLUMN attempts TEXT NOT NULL DEFAULT '[]'");
@@ -161,6 +169,19 @@ function pool(db: DatabaseSync): Row[] {
     });
 }
 
+// Tutor ranks are local to a comparison. A new batch's first review
+// must not jump ahead of an older review still waiting from another batch.
+function orderedPool(db: DatabaseSync, preferReview: boolean) {
+  const priority = ({ plan, card }: Row) => requested(plan) ? 0 : scheduled(plan, card) === preferReview ? 1 : 2;
+  return pool(db).sort((a, b) => {
+    const order = priority(a) - priority(b);
+    if (order) return order;
+    const left = scheduledTarget(a.plan), right = scheduledTarget(b.plan);
+    if (!left || !right) return 0;
+    return (left.due ?? '').localeCompare(right.due ?? '') || left.id - right.id;
+  });
+}
+
 export function waitingExercises(db: DatabaseSync) {
   return db.prepare("SELECT card FROM curation_preparations WHERE status='ready' AND card IS NOT NULL")
     .all().map(row => JSON.parse(String(row.card)) as QueuedCard);
@@ -215,20 +236,26 @@ function alive(pid: number, owner: string) {
 export function curationWorker(options: Options) {
   const { db, path, compare, background } = options;
   let closed = false;
-  let running: Promise<void> | undefined;
+  type Work = 'tutor' | 'schedule';
+  const running: Partial<Record<Work, Promise<void>>> = {};
+  let reviewsPending = false;
   let trigger: Trigger | undefined;
   let dirtyAt: number | undefined;
   let day = practiceDay(new Date(), options.zone());
+  // Moving through the deck may open room for another review, but should
+  // never keep retrying a failed writer. A later routine check can try again.
+  const deferredReviews = new Set<string>();
+  let calendar = learningDay(new Date(), options.zone());
   const write = <T>(work: () => T) => transaction(db, 'BEGIN IMMEDIATE', work);
 
   // The SQLite row coordinates all handles, including another server. A dead
   // owner cannot strand the queue after a crash. No wall-clock lease can lapse
   // in the middle of an unusually long comparison.
-  function claim(owner: string) {
+  function claim(owner: string, prefix: '' | 'review_') {
     return write(() => {
-      const row = db.prepare('SELECT pid,owner FROM curation_worker').get()!;
+      const row = db.prepare(`SELECT ${prefix}pid AS pid, ${prefix}owner AS owner FROM curation_worker`).get()!;
       if (row.owner && alive(Number(row.pid), String(row.owner))) return false;
-      db.prepare('UPDATE curation_worker SET pid=?,owner=?').run(process.pid, owner);
+      db.prepare(`UPDATE curation_worker SET ${prefix}pid=?,${prefix}owner=?`).run(process.pid, owner);
       inFlight.add(owner);
       return true;
     });
@@ -251,17 +278,19 @@ export function curationWorker(options: Options) {
   // Reading a summary never assigns, retires or requests a card. A comparison
   // can be in flight on another handle before it has published any selections.
   function availability(held: boolean): Availability {
+    let reviewHeld = false;
     for (const { row, reason, wait } of inspectPool(db, options.retirement(), options.checks())) {
       if (reason || !row.card) continue;
       if (!wait) return 'ready';
-      held = true;
+      if (scheduled(row.plan, row.card)) reviewHeld = true;
+      else held = true;
     }
     const worker = db.prepare('SELECT pid,owner FROM curation_worker').get()!;
     if (!held && worker.owner && alive(Number(worker.pid), String(worker.owner))) return 'preparing';
     if (!held && trigger) return 'checking';
     // A short or empty selection is a valid judgment. A batch that tried to
     // write cards and produced none is different, including rejected retries.
-    const latest = db.prepare('SELECT id,failure FROM curation_passes ORDER BY seq DESC LIMIT 1').get();
+    const latest = db.prepare("SELECT id,failure FROM curation_passes WHERE trigger!='schedule' ORDER BY seq DESC LIMIT 1").get();
     if (latest) {
       const failed = db.prepare(`SELECT count(*) FROM curation_decisions d
         JOIN curation_preparations p ON p.decision=d.id WHERE d.pass=?
@@ -269,7 +298,7 @@ export function curationWorker(options: Options) {
           sum(p.status='failed' OR (p.status='deferred' AND json_array_length(p.attempts)>0))>0`).get(latest.id);
       if (latest.failure !== null || failed) return 'failed';
     }
-    return held ? 'later' : 'empty';
+    return held || reviewHeld ? 'later' : 'empty';
   }
 
   function due(why: Trigger) {
@@ -329,12 +358,45 @@ export function curationWorker(options: Options) {
     for (const plan of selected) options.link?.(preparationKind, plan.id);
   }
 
-  async function prepareBatch() {
+  // The same history and preparations own local decisions. Only snapshot
+  // the due targets, under separate keys so these never become tutor priors.
+  function scheduleReviews() {
+    const retired = options.retirement();
+    const rows = pool(db).filter(({ plan, card }) => {
+      if (!scheduled(plan, card)) return true;
+      const reason = retired(plan);
+      if (reason) change(db, plan.id, 'invalidated', reason);
+      return !reason;
+    });
+    const candidates = options.reviews(rows, deferredReviews);
+    if (!candidates.length) return;
+    const now = new Date(), zone = options.zone();
+    const input: Snapshot['input'] = {
+      asOf: now.toISOString(), today: learningDay(now, zone), zone,
+      cutoff: Number(db.prepare('SELECT max(seq) AS n FROM events').get()!.n),
+      candidates, excluded: {}, evidence: [], lookupLedger: false,
+    };
+    const data = { input, eventIds: {} };
+    const groups = candidates.map((c, i): Group => {
+      const rationale = 'Review schedule · ' + c.practice.stage + ' due ' + c.practice.due;
+      return { id: c.id, members: [{ id: c.id, rationale }], rationale, focus: c.label,
+        objectives: ['production'], introduction: c.practice.refresh ? 'refresh' : 'direct',
+        taughtAt: null, decision: 'selected', rank: i + 1 };
+    });
+    const history = appendPass(db, data, {
+      id: randomUUID(), at: input.asOf, day: practiceDay(now, zone), trigger: 'schedule',
+      model: 'local rule', version: 'schedule-v1', effort: 'none', instructions: '',
+      input: curationView(input, { vacancies: 0, prepared: [] }),
+    }, groups);
+    publish(db, data, history, retired);
+  }
+
+  async function prepareBatch(kind: Work) {
     while (!closed) {
       const next = write(() => {
         const retired = options.retirement();
-        for (const row of pool(db)) {
-          if (row.card) continue;
+        for (const row of orderedPool(db, true)) {
+          if (row.card || scheduled(row.plan) !== (kind === 'schedule')) continue;
           const reason = retired(row.plan);
           if (!reason) return row;
           change(db, row.plan.id, 'invalidated', reason);
@@ -373,6 +435,7 @@ export function curationWorker(options: Options) {
             record('rejected', gap, attempt);
             return change(db, plan.id, 'selected', 'Retrying after rejection · ' + gap);
           }
+          if (scheduled(plan)) for (const form of plan.forms) deferredReviews.add(form);
           const status = requested(plan) ? 'failed' : 'deferred';
           record(status, gap, attempt);
           return change(db, plan.id, status, rejection ? `First attempt failed · ${rejection.reason}. Retry failed · ${gap}` : gap);
@@ -387,10 +450,19 @@ export function curationWorker(options: Options) {
     }
   }
 
-  async function work() {
+  async function work(kind: Work) {
     const owner = randomUUID();
-    if (closed || !claim(owner)) return;
+    const prefix = kind === 'schedule' ? 'review_' : '';
+    if (closed || !claim(owner, prefix)) return;
     try {
+      if (kind === 'schedule') {
+        while (!closed && reviewsPending) {
+          reviewsPending = false;
+          write(scheduleReviews);
+          await prepareBatch(kind);
+        }
+        return;
+      }
       while (!closed && trigger) {
         const why = trigger;
         trigger = undefined;
@@ -399,7 +471,7 @@ export function curationWorker(options: Options) {
         const id = randomUUID();
         if (run) await background('Curate practice', id, () => pass(why, id, run.review),
           { actionLabel: 'Curate practice · ' + triggers[why] });
-        if (!closed) await prepareBatch();
+        if (!closed) await prepareBatch(kind);
         if (!closed && run) write(() => {
           // A source for a different card may have changed during a writer call.
           recheck();
@@ -409,16 +481,27 @@ export function curationWorker(options: Options) {
       }
     } finally {
       inFlight.delete(owner);
-      if (!closed) db.prepare('UPDATE curation_worker SET pid=NULL,owner=NULL WHERE owner=?').run(owner);
+      if (!closed) db.prepare(`UPDATE curation_worker SET ${prefix}pid=NULL,${prefix}owner=NULL WHERE ${prefix}owner=?`).run(owner);
     }
   }
-  function wake(why?: Trigger) {
-    if (closed) return Promise.resolve();
-    if (why && trigger !== 'manual') trigger = why;
-    if (!running) running = new Promise<void>(resolve => setImmediate(resolve)).then(work)
-      .catch(() => { dirtyAt = Date.now(); console.warn('[journal] Curation storage unavailable. Will retry after quiet time.'); })
-      .finally(() => { running = undefined; });
-    return running;
+
+  function start(kind: Work) {
+    return running[kind] ??= new Promise<void>(resolve => setImmediate(resolve)).then(() => work(kind))
+      .catch(() => {
+        // A schedule-only check must never request a discretionary refill.
+        if (kind === 'tutor') dirtyAt = Date.now();
+        console.warn('[journal] Curation storage unavailable. Will retry on a later check.');
+      })
+      .finally(() => { delete running[kind]; });
+  }
+
+  async function wake(why: Trigger | 'schedule') {
+    if (closed) return;
+    reviewsPending = true;
+    if (why === 'schedule') return start('schedule');
+    deferredReviews.clear();
+    if (trigger !== 'manual') trigger = why;
+    await Promise.all([start('schedule'), start('tutor')]);
   }
 
   // Monitor committed evidence, including judgments made on other connections
@@ -435,17 +518,25 @@ export function curationWorker(options: Options) {
   function tick() {
     if (closed) return;
     const now = new Date();
-    const current = practiceDay(now, options.zone());
+    const zone = options.zone();
+    const current = practiceDay(now, zone);
     const latest = stamp();
     if (latest !== observed) {
       observed = latest;
       dirtyAt = now.getTime();
     }
+    const today = learningDay(now, zone);
+    if (calendar !== today) {
+      calendar = today;
+      deferredReviews.clear();
+      void wake('schedule');
+    }
     if (day !== current) {
       day = current;
       void wake('rollover');
-    } else if (!running && dirtyAt !== undefined && now.getTime() - dirtyAt >= QUIET_MS) void wake('quiet');
-    else if (!running && trigger) void wake();
+    } else if (!running.tutor && dirtyAt !== undefined && now.getTime() - dirtyAt >= QUIET_MS) void wake('quiet');
+    else if (!running.tutor && trigger) void start('tutor');
+    if (!running.schedule && reviewsPending) void start('schedule');
   }
   const timer = setInterval(tick, 15_000);
   timer.unref();
@@ -454,20 +545,21 @@ export function curationWorker(options: Options) {
     recheck() { write(recheck); observed = stamp(); dirtyAt = Date.now(); },
     dirty() { observed = stamp(); dirtyAt = Date.now(); },
     sessionEnd(exhausted: boolean) {
-      // takeReady has already retired invalid cards. A hold or a selection
-      // still being written is not consumption of the last prepared card.
-      if (exhausted && db.prepare("SELECT 1 FROM curation_preparations WHERE status IN ('ready','selected') LIMIT 1").get()) return;
+      // takeReady already retired invalid cards. Only held or unfinished
+      // tutor work can defer a refill when the learner runs out.
+      if (exhausted && pool(db).some(row => !scheduled(row.plan, row.card))) return;
       void wake('session end');
     },
-    availability, wake, busy: () => !!running,
+    availability, wake, busy: () => !!running.tutor || !!running.schedule,
     close() { closed = true; clearInterval(timer); },
   };
 }
 
 export type Availability = 'checking' | 'preparing' | 'failed' | 'later' | 'ready' | 'empty';
 
-function* inspectPool(db: DatabaseSync, retired: ReturnType<Options['retirement']>, check: ReturnType<Options['checks']>) {
-  for (const row of pool(db)) {
+function* inspectPool(db: DatabaseSync, retired: ReturnType<Options['retirement']>, check: ReturnType<Options['checks']>,
+  preferReview = true) {
+  for (const row of orderedPool(db, preferReview)) {
     const { plan, card } = row;
     const reason = retired(plan) ?? (card && check.invalid(plan, card)?.gap);
     const wait = !reason && card ? check.hold(plan, card) : undefined;
@@ -477,8 +569,8 @@ function* inspectPool(db: DatabaseSync, retired: ReturnType<Options['retirement'
 
 type Bypass = { decision: string; reason: string };
 export function takeReady(db: DatabaseSync, retired: ReturnType<Options['retirement']>,
-  check: ReturnType<Options['checks']>, bypassed: Bypass[]) {
-  for (const { row: { plan, card }, reason, wait } of inspectPool(db, retired, check)) {
+  check: ReturnType<Options['checks']>, bypassed: Bypass[], preferReview: boolean) {
+  for (const { row: { plan, card }, reason, wait } of inspectPool(db, retired, check, preferReview)) {
     if (reason) change(db, plan.id, 'invalidated', reason);
     if (reason || wait || !card) {
       bypassed.push({ decision: plan.id, reason: reason ?? wait ?? 'Still preparing' });
@@ -499,7 +591,9 @@ export function recordServing(db: DatabaseSync, s: State, card: QueuedCard, deta
     db.prepare('SELECT decision FROM curation_servings WHERE card=? AND decision IS NOT NULL ORDER BY rowid DESC LIMIT 1')
       .get(parent ?? card.id)?.decision ?? null;
   const reason = p.mode === 'Past mistakes' ? 'Past mistakes' : card.retryOf ? 'Retry' :
-    parent || card.stage === 'first' ? 'Owed follow-up' : card.curation ? 'Prepared opening' :
+    parent || card.stage === 'first' ? 'Owed follow-up' :
+    card.purpose === 'settle' && !db.prepare('SELECT 1 FROM practice_requests WHERE decision=?').get(decision)
+      ? 'Review schedule' : card.curation ? 'Prepared opening' :
       card.purpose ? 'Resumed deck' : 'Explicit queue';
   db.prepare('INSERT OR IGNORE INTO curation_servings VALUES (?,?,?,?,?,?,?)')
     .run(session.id, card.id, p.index, new Date().toISOString(), decision, reason,

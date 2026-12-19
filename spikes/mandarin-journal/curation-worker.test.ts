@@ -10,6 +10,7 @@ import { setImmediate as turn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
 import { createActivity } from './activity.ts';
 import { traceReport } from './curation-history.ts';
+import { dailyOpenings, previewSupply } from './curation-supply.ts';
 import { decisions } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
 import { invalidatePlans } from './curation-worker.ts';
@@ -874,7 +875,9 @@ test('opening an older journal keeps its cards and history but does not write th
   const { db, j, path } = fixture(t, { ...demo, tutor: writer.tutor, compare: selectLines });
   material(db, 20);
   await idle(j);
-  db.exec(`ALTER TABLE curation_preparations DROP COLUMN retired_in;
+  db.exec(`ALTER TABLE curation_worker DROP COLUMN review_pid;
+    ALTER TABLE curation_worker DROP COLUMN review_owner;
+    ALTER TABLE curation_preparations DROP COLUMN retired_in;
     UPDATE curation_preparations SET status='selected',card=NULL,attempts='[]' WHERE rowid>10;
     UPDATE curation_preparations SET status='reserve' WHERE rowid=1`);
   const original = db.prepare('SELECT decision,card FROM curation_preparations WHERE card IS NOT NULL').all();
@@ -1061,14 +1064,12 @@ test('a targetless contrast loses its rank until a request joins the same lookup
   assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
 });
 
-for (const [introduction, objective, reason] of [
-  ['direct', 'production', 'Recall outside its due window or already owed'],
-  ['refresh', 'production', 'Refresh outside its due window'],
-  ['direct', 'recognition', 'Recognition check is cooling down'],
+for (const [introduction, objective] of [
+  ['direct', 'production'], ['refresh', 'production'], ['direct', 'recognition'],
 ] as const) {
-  test('timing alone leaves the selection ranked · ' + reason, async t => {
+  test('the schedule reserves production while recognition keeps its timing check · ' + introduction + ' ' + objective, async t => {
     const { j, db } = fixture(t, { ...demo, async compare(input) {
-      return (await demoCuration(input)).map(g => ({ ...g, introduction, objectives: [objective] }));
+      return (await demoCuration(input)).map(g => ({ ...g, decision: 'selected', rank: 1, introduction, objectives: [objective] }));
     } });
     const at = new Date().toISOString();
     const targets = ['修复'];
@@ -1081,12 +1082,16 @@ for (const [introduction, objective, reason] of [
     if (objective === 'recognition') appendEvent(db, { kind: 'answer', id: 'known', surface: 'practice', text: '', at, targets,
       context: { kind: 'read', recognition: 'known', meaning: 'restore' } });
     await idle(j);
+    if (objective === 'production') {
+      assert.equal(db.prepare('SELECT count(*) AS n FROM curation_preparations').get()!.n, 0);
+      return;
+    }
     const row = db.prepare(`SELECT d.disposition,d.rank,p.status,p.detail FROM curation_decisions d
       JOIN curation_preparations p ON p.decision=d.id`).get()!;
     assert.equal(row.disposition, 'selected');
     assert.equal(row.rank, 1);
     assert.equal(row.status, 'deferred');
-    assert.equal(row.detail, reason);
+    assert.equal(row.detail, 'Recognition check is cooling down');
   });
 }
 
@@ -1203,14 +1208,16 @@ test('lookup distinguishes a request, a waiting card, an active card and no matc
   assert.equal(writers, 1);
 });
 
-test('requested practice outranks a higher-ranked discretionary opening but follows owed recall', async t => {
+test('requested practice follows owed recall and outranks a ready review and a higher-ranked tutor pick', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
   const { db, j } = fixture(t, { ...demo, async compare(input) {
-    const groups = await demoCuration(input);
+    const groups = (await demoCuration(input)).filter(g => g.focus !== '窗台');
     let rank = 0;
     return groups.reverse().map(g => g.rank ? { ...g, rank: ++rank } : g);
   } });
   await idle(j);
   await j.act(ask('Queue practice for 被认为是.'));
+  scheduledWord(db, '窗台', 'windowsill');
   const at = new Date().toISOString();
   upsertTarget(db, { form: '烛芯剪', origin: 'noticed', at });
   upsertTarget(db, { form: '有所', origin: 'noticed', at });
@@ -1220,7 +1227,8 @@ test('requested practice outranks a higher-ranked discretionary opening but foll
     context: { graduation: { policy: 'A', version: 'graduation-v1' }, sentences: ['情况有所改善。'], firstRecall: first } });
   await idle(j);
   await j.curate();
-  assert.equal(db.prepare("SELECT count(*) n FROM curation_preparations WHERE status='ready'").get()!.n, 2);
+  assert.equal(db.prepare("SELECT count(*) n FROM curation_preparations WHERE status='ready'").get()!.n, 3);
+  assert.equal(reviewRows(db)[0].status, 'ready');
   assert.equal(JSON.parse(String(requestRows(db)[0].plan)).group.rank, 2);
   assert.equal((await start(j)).practice.card?.id, first.id);
   await j.act({ type: 'answer', id: 'answer', cardId: first.id, answer: first.answer });
@@ -1381,4 +1389,303 @@ test('a flag retires its source alone, and a changed target sense retires the or
   assert.equal(db.prepare('SELECT status FROM curation_preparations WHERE decision=?').get(source.decision)?.status, 'invalidated');
   assert.equal(db.prepare("SELECT card FROM curation_preparations WHERE decision=? AND status='ready'").get(other.decision)?.card, other.card);
   assert.match(traceReport(path, ['--pass', 'latest']), /Retired .*Flagged evidence/);
+});
+
+// One clean recall under policy A leaves the second due a calendar day later.
+function scheduledWord(db: DatabaseSync, form: string, gloss: string, clean = '2026-12-11') {
+  const at = new Date(Date.parse(clean + 'T12:00:00Z') - 86_400_000).toISOString();
+  upsertTarget(db, { form, origin: 'noticed', at, gloss });
+  appendEvent(db, { kind: 'lesson', id: randomUUID(), at, surface: 'practice', text: '', targets: [form],
+    context: { graduation: { policy: 'A', version: 'graduation-v1' } } });
+  cleanRecall(db, form, clean + 'T12:00:00.000Z');
+}
+
+function cleanRecall(db: DatabaseSync, form: string, at: string) {
+  const eventId = randomUUID();
+  appendEvent(db, { kind: 'answer', id: eventId, at, surface: 'practice', text: form, targets: [form], context: { kind: 'recall' } });
+  addJudgment(db, { id: randomUUID(), eventId, at, source: 'rule:recall-v1', body: { correct: true, targets: [form] } });
+}
+
+const reviewRows = (db: DatabaseSync) => db.prepare(`SELECT p.status, p.card, p.attempts, p.plan FROM curation_preparations p
+  JOIN curation_decisions d ON d.id=p.decision JOIN curation_passes c ON c.id=d.pass WHERE c.trigger='schedule' ORDER BY p.rowid`).all();
+
+test('midnight with full supply prepares a bounded mix independently, survives restart and measures only tutor picks', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-11T23:59:50Z') });
+  const writer = writing();
+  const calls: string[] = [];
+  let comparisons = 0;
+  const backend: Backend = { ...demo, compare(input) { comparisons++; return selectLines(input); },
+    async tutor(ctx) {
+      if (ctx.trigger === 'practice' && ctx.practiceWord) {
+        calls.push(ctx.practiceWord.title);
+        return demoTutor(ctx);
+      }
+      return writer.tutor(ctx);
+    } };
+  const { j, db, path } = fixture(t, backend);
+  material(db, 23);
+  await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'UTC' });
+  await idle(j);
+  const forms = ['窗台', '门口', '阳台', '卧室', '厨房', '楼梯'];
+  forms.forEach((form, i) => scheduledWord(db, form, ['windowsill', 'doorway', 'balcony', 'bedroom', 'kitchen', 'stairs'][i]));
+  await idle(j);
+  assert.equal(writer.count(), 20);
+  assert.deepEqual(reviewRows(db), []);
+  t.mock.timers.tick(15_000);
+  await idle(j);
+  assert.deepEqual(calls, forms.slice(0, 2));
+  const first = JSON.parse(String(reviewRows(db)[0].card));
+  j.close();
+  const resumed = openJournal(path, backend);
+  t.after(() => resumed.close());
+  await idle(resumed);
+  assert.equal(comparisons, 1);
+  assert.deepEqual(calls, forms.slice(0, 2));
+  assert.equal((await start(resumed)).practice.card?.id, first.id);
+  assert.equal(dailyOpenings(db, 'UTC'), 10);
+  assert.equal(previewSupply(db, 'UTC', []).prepared.length, 20);
+  for (const answer of [forms[0], '我想去散步。', forms[1], '我想去散步。']) {
+    const cardId = resumed.get().practice.card!.id;
+    const result = await resumed.act({ type: 'answer', cardId, id: randomUUID(), answer });
+    if (forms.includes(answer)) assert.equal(result.practice.result?.correct, true);
+    await resumed.act({ type: 'next', cardId, id: randomUUID() });
+    await idle(resumed);
+  }
+  const report = JSON.parse(traceReport(path, ['--session', 'latest', '--json']));
+  assert.deepEqual(report.cards.map((c: { reason: string }) => c.reason),
+    ['Review schedule', 'Prepared opening', 'Review schedule', 'Prepared opening', 'Review schedule']);
+  assert.match(traceReport(path, ['--form', forms[0]]), /Review schedule · scheduled due 2026-12-12/);
+  assert.equal(comparisons, 1);
+  assert.equal(writer.count(), 20);
+  assert.equal(dailyOpenings(db, 'UTC'), 8.4);
+  assert.equal(previewSupply(db, 'UTC', []).prepared.length, 18);
+  assert.deepEqual(calls, forms.slice(0, 4));
+});
+
+test('a due-only sitting stops at the limit and the comparison cannot nominate a duplicate', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const inputs: CurationView[] = [];
+  const { j, db } = fixture(t, { ...demo, async compare(input) {
+    inputs.push(input);
+    return input.candidates.filter(c => c.target).map(({ id }, i) => ({
+      id, decision: 'selected', rank: i + 1, introduction: 'direct', objectives: ['production'],
+      focus: 'Repeat', members: [{ id, rationale: 'Repeat' }], rationale: 'Repeat', taughtAt: null,
+    }));
+  } });
+  scheduledWord(db, '楼梯', 'stairs');
+  scheduledWord(db, '窗台', 'windowsill', '2026-12-10');
+  await idle(j);
+  const candidate = inputs[0].candidates.find(c => c.label === '窗台')!;
+  assert.ok(candidate.practice?.recallScheduled);
+  assert.ok(!('due' in candidate.practice) && !('stage' in candidate.practice) && !candidate.practice.refresh);
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_preparations').get()!.n, 1);
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.prompt, 'windowsill.');
+  await j.act({ type: 'answer', cardId: card.id, id: randomUUID(), answer: '窗台' });
+  await j.act({ type: 'next', cardId: card.id, id: randomUUID() });
+  await idle(j);
+  assert.ok(j.get().practice.done);
+  assert.equal(reviewRows(db).length, 1);
+  assert.equal(previewSupply(db, 'UTC', []).vacancies, 20);
+  assert.equal(dailyOpenings(db, 'UTC'), 10);
+});
+
+test('serving bypasses a slow review writer, then a new grade retires the stale review', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const entered = gate(), release = gate(), writer = writing();
+  const { j, db } = fixture(t, { ...demo, compare: selectLines, async tutor(ctx) {
+    if (!ctx.practiceWord) return writer.tutor(ctx);
+    entered.resolve();
+    await release.promise;
+    return demoTutor(ctx);
+  } });
+  material(db, 2);
+  await idle(j);
+  scheduledWord(db, '窗台', 'windowsill');
+  const pending = j.curate();
+  await entered.promise;
+  try {
+    assert.equal(previewSupply(db, 'UTC', []).vacancies, 18);
+    assert.equal((await start(j)).practice.card?.kind, 'open');
+    cleanRecall(db, '窗台', new Date().toISOString());
+  } finally { release.resolve(); }
+  await pending;
+  assert.deepEqual(reviewRows(db).map(row => row.status), ['invalidated']);
+});
+
+test('failed scheduled writing gets one content retry and waits for another check', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const calls: TurnContext[] = [];
+  const { j, db } = fixture(t, { ...demo, compare: async () => [], async tutor(ctx) {
+    calls.push(ctx);
+    return calls.length <= 2 ? { action: null } : demoTutor(ctx);
+  } });
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  assert.equal(calls.length, 2);
+  assert.ok(calls[1].preparationRetry);
+  assert.deepEqual(reviewRows(db).map(row => row.status), ['deferred']);
+  await j.curate();
+  assert.equal(calls.length, 3);
+  assert.deepEqual(reviewRows(db).map(row => row.status), ['deferred', 'ready']);
+});
+
+test('a parked check-up survives wrap-up, skip for today and restart with its original card', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T16:00:00Z') });
+  const backend: Backend = { ...demo, compare: async () => [] };
+  const { j, db, path } = fixture(t, backend);
+  scheduledWord(db, '窗台', 'windowsill');
+  cleanRecall(db, '窗台', '2026-12-12T12:00:00.000Z');
+  await idle(j);
+  const { practice } = await start(j);
+  const card = practice.card!;
+  assert.equal(JSON.parse(String(reviewRows(db)[0].card)).stage, 'checkup');
+  await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: practice.session!.id });
+  await idle(j);
+  appendEvent(db, { id: randomUUID(), at: new Date().toISOString(), kind: 'skip', surface: 'practice', targets: ['窗台'], text: '' });
+  assert.ok((await start(j)).practice.done);
+  await idle(j);
+  j.close();
+  t.mock.timers.setTime(Date.now() + 86_400_000);
+  const resumed = openJournal(path, backend);
+  t.after(() => resumed.close());
+  await idle(resumed);
+  assert.equal((await start(resumed)).practice.card?.id, card.id);
+  assert.equal(reviewRows(db).length, 1);
+});
+
+test('the schedule can serve while a discretionary comparison is blocked and checks withdrawal at assignment', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const entered = gate(), release = gate();
+  const { j, db } = fixture(t, { ...demo, async compare() {
+    entered.resolve();
+    await release.promise;
+    return [];
+  } });
+  scheduledWord(db, '窗台', 'windowsill');
+  await entered.promise;
+  try {
+    assert.equal(reviewRows(db)[0].status, 'ready');
+    const first = (await start(j)).practice.card!;
+    assert.equal(first.prompt, 'windowsill.');
+    await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+    appendEvent(db, { id: randomUUID(), at: new Date().toISOString(), kind: 'admissionWithdrawn',
+      surface: 'practice', targets: ['窗台'], text: '' });
+    assert.ok((await start(j)).practice.done);
+    assert.equal(reviewRows(db)[0].status, 'invalidated');
+  } finally { release.resolve(); }
+  await idle(j);
+});
+
+test('a failed schedule check cannot report a tutor failure or hide a real one', async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-11T23:59:50Z') });
+  let failComparison = false;
+  const { j, db } = fixture(t, { ...demo, async compare() {
+    if (failComparison) throw new Error('Comparison failed');
+    return [];
+  }, async tutor() { return { action: null }; } });
+  await j.act({ type: 'timeZone', timeZone: 'UTC', id: randomUUID() });
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  assert.equal((await start(j)).practice.session?.availability, 'empty');
+  t.mock.timers.tick(15_000);
+  await idle(j);
+  assert.equal(reviewRows(db)[0].status, 'deferred');
+  assert.equal(j.get().practice.session?.availability, 'empty');
+  assert.equal(j.getPractice()!.practice.session?.availability, 'empty');
+  failComparison = true;
+  await j.curate();
+  assert.equal(j.get().practice.session?.availability, 'failed');
+  // Another local pass after a failed comparison must preserve that result.
+  scheduledWord(db, '楼梯', 'stairs');
+  await j.act({ type: 'timeZone', timeZone: 'Europe/Paris', id: randomUUID() });
+  await idle(j);
+  assert.equal(db.prepare('SELECT trigger FROM curation_passes ORDER BY seq DESC LIMIT 1').get()!.trigger, 'schedule');
+  assert.equal(j.get().practice.session?.availability, 'failed');
+});
+
+for (const status of ['held', 'writing', 'failed'] as const) {
+  test('exhaustion refills tutor picks independently of scheduled reviews · ' + status, { timeout: 5000 }, async t => {
+    t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-11T23:59:50Z') });
+    const entered = gate(), release = gate(), writer = writing();
+    let comparisons = 0;
+    const { j, db } = fixture(t, { ...demo, async compare(input) {
+      comparisons++;
+      return selectLines(input);
+    }, async tutor(ctx) {
+      if (!ctx.practiceWord) return writer.tutor(ctx);
+      entered.resolve();
+      if (status === 'writing') await release.promise;
+      if (status === 'failed') return { action: null };
+      return demoTutor(ctx);
+    } });
+    material(db);
+    await j.act({ type: 'timeZone', timeZone: 'UTC', id: randomUUID() });
+    await idle(j);
+    const cardId = (await start(j)).practice.card!.id;
+    scheduledWord(db, '窗台', 'windowsill');
+    material(db, 3);
+    t.mock.timers.tick(15_000);
+    await entered.promise;
+    try {
+      if (status !== 'writing') await idle(j);
+      if (status === 'failed') assert.equal(reviewRows(db)[0].status, 'deferred');
+      if (status === 'held') {
+        appendEvent(db, { kind: 'skip', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
+          text: '', targets: ['窗台'] });
+      }
+      assert.equal(comparisons, 1);
+      await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '我想去散步。' });
+      const end = await j.act({ type: 'next', id: randomUUID(), cardId });
+      assert.equal(end.practice.session?.availability, 'checking');
+      for (let i = 0; i < 100 && j.get().practice.session?.availability !== 'ready'; i++) await turn();
+      assert.equal(comparisons, 2);
+      assert.equal(j.getPractice()!.practice.session?.availability, 'ready');
+      assert.equal((await start(j)).practice.card?.kind, 'open');
+    } finally { release.resolve(); }
+    await idle(j);
+    if (status !== 'failed') assert.equal(reviewRows(db).length, 1);
+    assert.equal(comparisons, 2);
+  });
+}
+
+test('a review writer alone never advertises a tutor batch, even on another handle', { timeout: 5000 }, async t => {
+  t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-11T23:59:50Z') });
+  const entered = gate(), release = gate();
+  let writers = 0;
+  const backend: Backend = { ...demo, compare: async () => [], async tutor(ctx) {
+    if (!ctx.practiceWord) return demoTutor(ctx);
+    writers++;
+    entered.resolve();
+    await release.promise;
+    return demoTutor(ctx);
+  } };
+  const { j, path, db } = fixture(t, backend);
+  await j.act({ type: 'timeZone', timeZone: 'UTC', id: randomUUID() });
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  const other = openJournal(path, backend);
+  t.after(() => other.close());
+  await idle(other);
+  const [first] = catalogue;
+  seedQueued(db, [first]);
+  await start(j);
+  await j.act({ type: 'answer', id: randomUUID(), cardId: first.id, answer: first.answer });
+  await j.act({ type: 'next', id: randomUUID(), cardId: first.id });
+  await idle(j);
+  assert.equal(j.get().practice.session?.finished, 1);
+  t.mock.timers.tick(15_000);
+  try {
+    assert.equal(j.get().practice.session?.availability, 'empty');
+    await entered.promise;
+    for (const handle of [j, other]) {
+      assert.equal(handle.get().practice.session?.availability, 'empty');
+      assert.equal(handle.getPractice()!.practice.session?.availability, 'empty');
+    }
+  } finally { release.resolve(); }
+  await idle(j);
+  await idle(other);
+  assert.equal(writers, 1);
+  assert.equal(other.get().practice.session?.availability, 'ready');
+  assert.equal((await start(other)).practice.card?.prompt, 'windowsill.');
 });

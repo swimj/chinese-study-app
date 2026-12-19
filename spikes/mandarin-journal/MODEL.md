@@ -102,25 +102,30 @@ and prepares a card in the background. A deliberate request always earns
 a preparation attempt. If preparation fails, Journal activity names the
 request. A question about meaning or practice status alone creates no request.
 
-Daily mix keeps about two days of prepared openings. A day’s worth is the
+Daily mix keeps about two days of tutor picks ready. A day’s worth is the
 mean number of distinct tutor-picked openings on the last five practice
-days with such openings, counting ten for each missing day. Requests,
-follow-ups, retries and Past mistakes contribute nothing to this measure.
+days with such openings, counting ten for each missing day. Scheduled
+reviews, requests, follow-ups, retries and Past mistakes contribute nothing
+to the supply or its daily average.
 Below one day’s worth, the next check outside a sitting prompts a refill.
 [A valid card](design/practice-curation.md#background-comparison-local-serving)
 keeps its place even when temporarily unavailable.
 
-Daily mix preserves the current card and work already opened. After owed
-recalls, eligible requested cards come first. Showing a requested card
-fulfills that request. For each remaining slot it takes the first eligible prepared card
-in the tutor's order. Serving never waits for a comparison or generation of
-a new opening.
+Daily mix preserves the current card. When the next slot opens, it serves
+owed first recalls, follow-ups and retries as their gaps allow, then ready
+learner requests. Showing a requested card fulfills that request. Ready
+scheduled reviews alternate with the tutor’s eligible picks, keeping the
+picks in the tutor’s order. Reviews can take roughly half the cards in the
+current waking day’s deck. Even with only reviews available, the first one
+can open an empty deck. Serving never waits for a writer or a comparison.
 
 Once the learner finishes the prepared exercises and their follow-ups,
 Daily mix suggests a break. The tutor uses the pause to plan exercises
 around what it just saw. Running out triggers one background supply
-check. When valid exercises are waiting for later, Daily mix says so
-and leaves them in place. A failed comparison or batch gets a plain
+check. Scheduled reviews can wait or finish writing while the tutor
+prepares the next batch. A failed review leaves the tutor’s status
+unchanged. When valid exercises are waiting for later, Daily mix says so
+and leaves them in place. A failed comparison or tutor batch gets a plain
 explanation. A first visit with no exercises gets its own message.
 The learner can check again without triggering another comparison.
 
@@ -267,8 +272,10 @@ latest miss. Subsequent intervals start at the preceding clean recall.
 Only a correct typed recall on or after its due day advances the schedule.
 An earlier recall can close session work. A miss on recall or choice resets
 the schedule, even after graduation. The first typed recall at least 14 days
-after graduation is the check-up. Passing ends the schedule. Due recalls
-compete for openings. The [priority report](priority-report.ts) also replays
+after graduation is the check-up. Passing ends the schedule. The journal brings
+back each due recall by rule until the schedule ends or the learner
+withdraws the expression. Mistakes remain evidence for the tutor.
+The [priority report](priority-report.ts) also replays
 each policy in shadow to compare check-up results and recalls to graduation.
 
 [Weakness tracking](priority.ts) separately counts clean days after a need,

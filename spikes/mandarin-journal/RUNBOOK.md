@@ -40,7 +40,7 @@ tutor. The startup line names the journal, the tutor mode, the path and the
 snapshot it just took.
 
 The server checks [Daily mix supply](#trace-practice-curation) on startup.
-When supply is low or a request is waiting, it can curate in the background.
+It can call a review writer even with full supply. Low supply or a waiting request can also trigger a background comparison.
 In live tutor mode this can send private journal evidence
 to the tutor and incur comparison and preparation charges before anyone opens
 Practice. Use `JOURNAL_DEMO=1 npm start` for a scripted comparison on the fixture.
@@ -420,12 +420,18 @@ survive. Earlier sessions have no retroactive assignments.
 
 The [worker](design/practice-curation.md#background-comparison-local-serving)
 checks supply locally on restart, at the 4 a.m. rollover, after a session
-and after about ten quiet minutes following a change. One worker owns the
-journal at a time. Below one day's worth outside a sitting, it compares
-the pool once to fill two days. A short batch or failure waits for another
+and after about ten quiet minutes following a change. Below one day's
+worth outside a sitting, it compares the pool once to fill two days.
+A short batch or failure waits for another
 check. Explicit requests trigger a comparison even when full. The worker
 prepares them first, outside the budget. Routine reading admission also
 waits for a comparison.
+
+[Scheduled reviews](design/practice-curation.md#scheduled-reviews) can
+trigger writers at local midnight, between sittings or as the deck advances.
+These checks consume no vacancies and leave the daily average unchanged.
+The worker claims tutor work and scheduled reviews separately so a slow
+review writer can run alongside a refill.
 
 For example, with three tutor-picked openings yesterday and no other history,
 a day's worth is (3 + 4 × 10) / 5 = 8.6. Nine prepared openings suffice.
@@ -461,7 +467,9 @@ node journal-cli.ts trace --session latest --json
 - `--pass latest` shows supply, daily average, vacancies and counts kept,
   held, retired, written, retried and rejected. Inspect the hold and
   retirement reasons and each preparation's attempt history. Use a pass
-  ID to revisit a run. Checks that need no comparison leave no new pass.
+  ID to revisit a run. The latest comparison excludes local `schedule`
+  passes. Find those by form or session. A **Review schedule** assignment
+  links to the preparation, including its stage and due date.
 - `--session latest` uses the last recorded assignment. Replace `latest`
   with a session ID to return to it. The requested choice has a preparation
   decision linked to the original Tutor question. The prepared opening and
@@ -474,7 +482,7 @@ node journal-cli.ts trace --session latest --json
   `group.infeasibilityReason` alongside the tutor’s `group.rationale`.
   These decisions have no rank or preparation.
 - `--json` includes assessments, decisions, preparations, card details and
-  bypass reasons. Each pass's `input` is the frozen comparison data. From
+  bypass reasons. Each comparison's `input` is the frozen tutor request. From
   `curate-v6` onward, `snapshot` holds the full journal evidence separately.
   Earlier passes sent the full snapshot as `input`. Match `cards[].decision`
   to a decision in `passes[].decisions`. Follow the group’s member IDs to `input.candidates`
@@ -487,9 +495,10 @@ node journal-cli.ts trace --session latest --json
   `umask 077` before redirecting output.
 
 For **More practice later**, inspect the holds on valid plans. For
-**Practice unavailable**, check the latest pass for a comparison failure
-or rejected preparations with no successful card. **Check again** looks for
-a playable exercise without starting a new pass. A comparison failure preserves
+**Practice unavailable**, check the latest tutor comparison for a failure
+or rejected preparations with no successful card. The private trace records
+scheduled review failures separately. **Check again** looks for a playable
+exercise without starting a new pass. A comparison failure preserves
 valid plans. A prepared card retains its original decision during a refill. A selected plan can be deferred if preparation cannot
 produce or grade the requested introduction. Look for `Attempt 1` and
 `Attempt 2` under the decision. The failed step appears beside its reason.

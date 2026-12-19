@@ -5,8 +5,8 @@ import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
 import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, takeReady, waitingExercises,
-  type Availability, type Compare, type Gap, type Plan, type Preparation, type Selection, type WriterAttempt } from './curation-worker.ts';
-import { requested } from './curation-supply.ts';
+  type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './curation-worker.ts';
+import { requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
 import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
@@ -90,7 +90,7 @@ import { targetStates, signalsFrom, type ChoiceJudgment, type Ranked } from './p
 import {
   AHEAD, DAILY_TARGET_SECONDS, MAX_FAILURES, MISSED_REVIEW_SECONDS, MORE_MISSED_SECONDS, RECALL_GAP,
   cardSeconds, cardsInPracticeDay, closesWork, currentCard, dueAllowed, finishCard, finishesSession, formsFor, freshAllowed,
-  needsCard, newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduleReserved, settleWrap, stale, wrappingUp,
+  needsCard, newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduledOpening, scheduleReserved, settleWrap, stale, wrappingUp,
   type CardKind, type Purpose, type TutorPurpose, type Session, type Stage,
 } from './session.ts';
 
@@ -1117,6 +1117,22 @@ function refreshMaterial(s: State, inputs: PracticeInputs, form: string, refresh
   return { basis, encounterEvent, origin };
 }
 
+function refreshRequest(inputs: PracticeInputs, target: TargetInfo, material: ReturnType<typeof refreshMaterial>,
+  previousPrompts: string[], taughtWith: string[] = [], sense?: ReadingSense): NonNullable<TurnContext['refresh']> {
+  const { basis, encounterEvent, origin } = material;
+  if (!origin) throw new Error('Missing encounter for refresh');
+  // The recorded sense takes precedence over the first entry for this spelling.
+  const word = origin.saved?.word;
+  return {
+    form: target.form,
+    gloss: basis.gloss ?? word?.meaning ?? (encounterEvent.kind === 'lesson' ? target.gloss : null),
+    pinyin: sense?.pinyin ?? word?.pinyin ?? null,
+    ...(word?.example ? { savedExample: { text: word.example, translation: word.translation } } : {}),
+    encounter: origin.encounter,
+    previousPrompts: [...previousPrompts, ...inputs.refreshSentences(target.form)], taughtWith,
+  };
+}
+
 /** Generate first recalls after their gap, or immediately for completed lessons during wrap-up. */
 function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
   const wrapping = wrappingUp(p);
@@ -1295,20 +1311,11 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   }
   const previousPrompts = recentPracticePrompts(s);
   if (pick.refresh && target) {
-    const { basis, encounterEvent, origin } = pick.refresh;
+    const { basis, origin } = pick.refresh;
     if (origin) {
       const ctx = taskContext('refresh', mode);
       ctx.writer = writer;
-      // The recorded sense takes precedence over the first entry for this spelling.
-      const word = origin.saved?.word;
-      ctx.refresh = {
-        form: target.form,
-        gloss: basis.gloss ?? word?.meaning ?? (encounterEvent.kind === 'lesson' ? target.gloss : null),
-        pinyin: sense?.pinyin ?? word?.pinyin ?? null,
-        ...(word?.example ? { savedExample: { text: word.example, translation: word.translation } } : {}),
-        encounter: origin.encounter,
-        previousPrompts: [...previousPrompts, ...inputs.refreshSentences(target.form)], taughtWith: pick.taughtWith ?? [],
-      };
+      ctx.refresh = refreshRequest(inputs, target, pick.refresh, previousPrompts, pick.taughtWith, sense);
       if (backend.mode === 'live' || demoRefresh(ctx.refresh)) {
         const { refresh } = await render('refresh', ctx);
         const id = randomUUID();
@@ -1562,6 +1569,8 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
     if (!row || !(inputs.admitted().has(card.answer) || stash?.inStash && stash.mode === 'unstudied') ||
         !supportedQueuedSense(card, inputs)) return finalGap('Lesson grant or sense changed');
   }
+  if (scheduledOpening(card) && !requested(plan) && card.targets?.some(f => inputs.states().get(f)?.stage !== card.stage))
+    return finalGap('Scheduled recall no longer due');
   if (card.purpose === 'settle' && card.targets?.some(f => inputs.states().get(f)?.life?.state === 'checked'))
     return finalGap('Scheduled check-up completed');
   if (card.kind === 'read' && !inputs.supportsReadCheck(state, card.readCheck))
@@ -3832,6 +3841,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         deal(snapshot.s, snapshot.inputs);
         writePractice(db, snapshot);
         if (!wasFinished) checkSessionEnd(snapshot.s);
+        if (!finished(snapshot.s.practice)) void curation.wake('schedule');
         if (needsCard(snapshot.s.practice)) practice.wake();
       }
       return project(snapshot);
@@ -4296,6 +4306,12 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           return 'Withdrawn form or retired admission';
         if (inputs.target(form)?.hosted?.dismissed) return 'Dismissed expression';
       }
+      const review = scheduledTarget(plan);
+      if (review) {
+        const row = inputs.states().get(review.form);
+        if (row?.stage !== review.stage || row.life?.due !== review.due)
+          return 'Scheduled recall no longer due';
+      }
       if (plan.events.some(id => flags.has(id)) || flaggedTeaching.has(plan.group.taughtAt)) return 'Flagged evidence';
       if (!requested(plan) && plan.group.objectives.includes('contrast') &&
           knowsPair(inputs.corrections().knownContrasts, plan.forms)) return 'Learner already knows this contrast';
@@ -4328,7 +4344,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         if (queued && (firstRecall(queued) || !first)) moveQueued(s, queued, now);
         else if (first?.card) p.cards.push(first.card);
         else if (!first) {
-          const ready = takeReady(db, retirement(inputs), planChecks(inputs, s), bypassed);
+          const preferReview = !scheduledOpening(cardsInPracticeDay(p).at(-1));
+          const ready = takeReady(db, retirement(inputs), planChecks(inputs, s), bypassed, preferReview);
           if (ready) {
             p.cards.push(ready.card);
             const key = ready.card.purpose === 'material' && writingMaterial(ready.plan)?.source;
@@ -4683,7 +4700,47 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     };
     return { wake, busy: () => running };
   }
+
+  function reviews(stock: Stock[], deferred: ReadonlySet<string>): ReviewCandidate[] {
+    const { s } = read('practice');
+    const p = s.practice;
+    const now = new Date(), zone = learnerZone(s.settings);
+    // Project rollover on this private snapshot even if no client has polled.
+    rollPracticeDay(p, now, zone);
+    const active = p.mode === 'Daily mix' && !stale(p, now, zone);
+    const cards = active ? cardsInPracticeDay(p) : [];
+    const inPlay = active ? formsInDeck(s) : new Set(s.pending.flatMap(expressionForms));
+    const inputs = practiceInputs();
+    const skipped = inputs.skippedForms();
+    const eligible = (form: string) => !inPlay.has(normalized(form)) && !skipped.has(normalized(form)) &&
+      !inputs.corrections().heldForms.has(form);
+    const waiting = stock.filter(row => scheduled(row.plan, row.card));
+    const reserved = new Set(waiting.flatMap(row => row.plan.forms));
+    // Look through the next couple of positions when there are spacers.
+    // With only reviews available, stop at the current serving allowance.
+    const ahead = stock.length > waiting.length ? AHEAD : 0;
+    const limit = Math.min(AHEAD, dueAllowed(cards, ahead)) - waiting.filter(row => row.plan.forms.every(eligible)).length;
+    if (limit <= 0) return [];
+    const due = [...inputs.states().values()].flatMap(row => {
+      const { stage, target: { form }, life } = row;
+      if (stage !== 'scheduled' && stage !== 'checkup' || !eligible(form) || reserved.has(form) || deferred.has(form)) return [];
+      if (!life?.due) throw new Error('Missing due date for scheduled recall');
+      return [{ ...row, stage, due: life.due }];
+    });
+    return due.sort((a, b) => a.due.localeCompare(b.due) || a.target.id - b.target.id)
+      .slice(0, limit).map(({ target, stage, due, refresh, taughtWith, readingSense }, i) => {
+        const { form } = target;
+        const material = refresh && refreshMaterial(s, inputs, form, refresh);
+        const grounded = material?.origin && (backend.mode === 'live' ||
+          demoRefresh(refreshRequest(inputs, target, material, recentPracticePrompts(s), taughtWith, readingSense)));
+        return { id: String(i + 1), key: `schedule:${target.id}:${stage}:${due}`, label: form, forms: [form], target,
+          sources: ['target'], events: [],
+          practice: { stage, due, refresh: !!grounded, newLesson: false, correction: false, contrast: false } };
+      });
+  }
+
   const curation = curationWorker({
+    reviews,
     db, path, zone: () => zoneOf(db), background, link: activity?.link, review: prepareLookupReviews,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
     sitting: () => {
@@ -4811,8 +4868,12 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const previousZone = a.type === 'timeZone' ? s.settings.timeZone : undefined;
     const priorSlots = new Set(openSlots(s.practice));
     let formerlyShown = currentCard(s.practice)?.id;
-    const parked = a.type === 'practice' && s.practice.mode === 'Daily mix' && a.mode !== s.practice.mode &&
-      !s.practice.result ? currentCard(s.practice)?.curation : undefined;
+    const shown = currentCard(s.practice);
+    const leaving = a.type === 'practice' && a.mode !== s.practice.mode;
+    // An unanswered review parked behind wrap-up would otherwise disappear
+    // with yesterday's deck. Return it to the pool for fresh eligibility checks.
+    const parkReview = a.type === 'wrapPractice' && scheduledOpening(shown) && !shown?.retryOf && !shown?.refreshChoice;
+    const parked = s.practice.mode === 'Daily mix' && !s.practice.result && (leaving || parkReview) ? shown?.curation : undefined;
     const wasEnded = s.practice.session?.ended;
     const wasFinished = finished(s.practice);
     const outbox: Outbox = {
@@ -4870,8 +4931,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         if (event.kind === 'admissionWithdrawn' || event.kind === 'flag')
           invalidatePlans(db, event.targets ?? [], event.kind === 'flag' ? event.ref : undefined);
       }
-      if (parked) db.prepare("UPDATE curation_preparations SET status='ready',detail='Returned on mode change' WHERE decision=? AND status='assigned'")
-        .run(parked.decision);
+      if (parked) {
+        if (parkReview) discardUnattempted(s.practice, s.practice.index, card => card.id === shown!.id);
+        db.prepare("UPDATE curation_preparations SET status='ready',detail=? WHERE decision=? AND status='assigned'")
+          .run(parkReview ? 'Returned on wrap-up' : 'Returned on mode change', parked.decision);
+      }
       if (practiceAction || currentCard(s.practice)?.id !== formerlyShown) deal(s, currentInputs);
       const zoneChanged = a.type === 'timeZone' && a.timeZone !== previousZone;
       const admissionChanged = !practiceAction && outbox.judgments.length > 0;
@@ -4926,6 +4990,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (outbox.practiceRequest) void curation.wake('request');
     // Check again may claim ready work, but an unchanged stop is not a new session end.
     else if (!wasFinished || (a.type === 'practice' && a.mode === 'Past mistakes')) checkSessionEnd(s);
+    if (a.type === 'timeZone' || s.practice.mode === 'Daily mix' && !finished(s.practice) &&
+        (a.type === 'practice' || currentCard(s.practice)?.id !== formerlyShown))
+      void curation.wake('schedule');
     if (needsCard(s.practice)) practice.wake();
     if (a.type === 'reveal') reveals.wake();
     if (s.practice.wordLapses?.some(l => l.pending.length)) variants.wake();

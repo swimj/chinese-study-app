@@ -5,6 +5,7 @@ import type { Candidate } from './curation-pool.ts';
 import type { Plan, Selection } from './curation-worker.ts';
 import { practiceDay } from './day.ts';
 import type { QueuedCard } from './journal.ts';
+import { scheduledOpening } from './session.ts';
 
 export const INITIAL_DAILY_OPENINGS = 10;
 const DAYS = 5;
@@ -15,6 +16,7 @@ export function dailyOpenings(db: DatabaseSync, zone: string) {
   const first = db.prepare(`SELECT at, detail->>'$.day' AS day FROM curation_servings
     WHERE rowid IN (SELECT min(rowid) FROM curation_servings s
       WHERE reason='Prepared opening' AND decision IS NOT NULL
+      AND coalesce(detail->>'$.actual.purpose','') != 'settle'
       ${requests ? 'AND NOT EXISTS (SELECT 1 FROM practice_requests r WHERE r.decision=s.decision)' : ''}
       GROUP BY card)
     ORDER BY at DESC`);
@@ -30,9 +32,28 @@ export function requested(plan: Pick<Selection, 'members'>) {
   return plan.members.some(c => c.request);
 }
 
+// Also recognize pending and ready reviews selected by older comparisons.
+// A read check or reminder on that same candidate still belongs to the tutor.
+export function recallIntroduction({ introduction, objectives }: Pick<Selection['group'], 'introduction' | 'objectives'>) {
+  return introduction === 'refresh' ||
+    introduction === 'direct' && !(objectives.length === 1 && objectives[0] === 'recognition');
+}
+
+export function scheduledTarget(plan: Selection) {
+  if (requested(plan) || !recallIntroduction(plan.group)) return;
+  const member = plan.members.find(c => c.target);
+  const stage = member?.practice?.stage;
+  if (member?.target && (stage === 'scheduled' || stage === 'checkup'))
+    return { id: member.target.id, form: member.target.form, due: member.practice?.due, stage };
+}
+
+export function scheduled(plan: Selection, card?: QueuedCard | null) {
+  return card ? !requested(plan) && scheduledOpening(card) : !!scheduledTarget(plan);
+}
+
 export type Stock = { plan: Plan; card: QueuedCard | null };
 export function inventory(rows: Stock[], daily: number) {
-  const discretionary = rows.filter(row => !requested(row.plan));
+  const discretionary = rows.filter(row => !requested(row.plan) && !scheduled(row.plan, row.card));
   const supply = discretionary.filter(row => row.card).length;
   const pending = discretionary.length - supply;
   const target = Math.ceil(2 * daily);
@@ -54,7 +75,7 @@ function sameSubject(a: Candidate, b: Candidate) {
 }
 
 export function coverage(rows: Stock[], candidates: Candidate[]) {
-  return rows.map(({ plan, card }) => ({
+  return rows.filter(row => !scheduled(row.plan, row.card)).map(({ plan, card }) => ({
     candidates: candidates.filter(c => !c.request && plan.members.some(m => sameSubject(m, c))).map(c => c.id),
     forms: plan.forms, focus: plan.group.focus, objectives: plan.group.objectives,
     exercise: card?.contrastPair ? 'contrastLesson' : card?.kind ?? plan.group.introduction,

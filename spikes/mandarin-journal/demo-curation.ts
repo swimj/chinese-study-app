@@ -26,11 +26,10 @@ export async function demoCuration(input: CurationView, allRefreshes = false): P
 
 function scripted(c: CurationView['candidates'][number], allRefreshes: boolean, used: boolean): [Group['introduction'], Group['objectives'][number], string, number?] | undefined {
   if (c.learnerRequest) return ['direct', c.forms.length > 1 ? 'contrast' : 'production', 'The learner requested this practice.'];
-  if (c.practice?.stage === 'first') return;
   if (c.practice?.correction) return ['lesson', 'refinement', 'Introduce the correction in the original line.'];
   if (c.practice?.newLesson && !used) return ['lesson', 'production', 'Meet the saved expression before retrieving it.'];
   if (c.practice?.refresh && (allRefreshes || ['分心','鸟食','透透气','报备','挪'].includes(c.label))) return ['refresh', 'production', 'Recall this unfamiliar word after a sentence.'];
-  if (c.practice?.stage || c.target && (c.target.origin === 'noticed' || c.sources.includes('noticed') && c.admission || c.target.hosted?.attempts || c.practice?.contrast))
+  if (!c.practice?.recallScheduled && c.target && (c.target.origin === 'noticed' || c.sources.includes('noticed') && c.admission || c.target.hosted?.attempts || c.practice?.contrast))
     return ['direct', 'production', 'Try the expression in a new situation.'];
   if (c.readCheck) return ['direct', 'recognition', 'Check the encountered sense.'];
   const receipt = c.teaching?.find(t => !t.objective.startsWith('Expected answer only'));

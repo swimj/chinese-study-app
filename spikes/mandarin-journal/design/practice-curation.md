@@ -49,12 +49,18 @@ grouping or introduction with that constraint in view.
 The everyday conversation candidate identifies topics the learner
 asked to see less often.
 
-In `curate-v11`, the [tutor](../curation-report.ts) reads the whole pool
+In `curate-v12`, the [tutor](../curation-report.ts) reads the whole pool
 and returns only `additions` in preferred order. The journal supplies
 `vacancies` and a separate list of `prepared` coverage. Each entry identifies
 the forms, focus, objectives, exercise type and matching candidates in this
 snapshot. This includes unfinished selections. Only delivered teaching can
 justify a reminder.
+
+For a taught expression with a recall still on its schedule, the tutor
+sees `practice.recallScheduled` in place of the review date and stage.
+The journal filters out proposals that would render that recall or its
+refresh. A mistake can still suggest a different exercise on the expression,
+such as a contrast lesson. Read checks and reminders remain tutor picks.
 
 Group IDs that support a single intention. Both halves of a joke about
 喝西北风 and 喝喝 may belong together. Trying to use the idiom elsewhere
@@ -123,8 +129,7 @@ a rank and closes the gap in the order. It creates no target or preparation
 and calls no writer. A request anywhere in the group bypasses this check.
 
 Preparation checks the introduction again against current evidence.
-A recall or refresh outside its due window and a recognition check on
-cooldown keep their ranks. Preparation and serving enforce those limits.
+A recognition check on cooldown keeps its rank. Preparation and serving enforce those limits.
 A selection can therefore have a deferred preparation while the decision
 itself remains selected.
 
@@ -218,7 +223,7 @@ valid cards.
 opening at its first assignment in `curation_servings`. Combine sittings
 on the same practice day and include today. Ignore days without such
 openings. A resumed card contributes once. Lessons include their first
-recall or contrast quiz. Owed work, retries, explicit requests and Past
+recall or contrast quiz. Scheduled reviews, owed work, retries, explicit requests and Past
 mistakes are excluded. Average the last five such days, substituting
 `INITIAL_DAILY_OPENINGS` (10) for each missing day.
 
@@ -232,7 +237,7 @@ of ten, ten cards suffice and nine leave eleven vacancies.
 Requests trigger a run even with a full supply. They take no vacancies,
 get prepared first and retain their decision until assignment or failure.
 A request during a sitting adds no discretionary work. Routine reading
-admission waits until a comparison is due. One worker claims the journal,
+admission waits until a comparison is due. The worker claims tutor work,
 freezes the input and releases SQLite during model calls. It checks space
 and coverage again on publication. A failed comparison, short batch or
 rejected set waits for another check. See [practice storage](practice-storage.md)
@@ -247,24 +252,47 @@ card until it can be served. The private pass trace records starting
 supply, pending work, average, vacancies and cards kept or held. It links
 retirement reasons and reports writing, retries and final rejections.
 
-[Daily mix](../journal.ts) preserves a card in progress, explicit requests,
-begun sequences, retries and owed recalls. [Session rules](../session.ts)
-control gaps, due dates and Wrap up. Scheduled reviews compete once due.
-Only one lesson can await its first recall or quiz. Eligible requested practice
-comes after owed recalls and before discretionary work. Each remaining slot takes
-the first ready selection that passes fresh checks, including exact forms,
-cooldowns, duplicates, outstanding work and deck limits. When no opening is
+### Scheduled reviews
+
+The same worker checks [recall schedules](../MODEL.md#recall-and-graduation)
+on routine runs, at local midnight and as the learner starts or advances
+Daily mix. A schedule check alone never triggers reading admission or
+a refill. It takes the oldest eligible due dates first, reuses pending
+and ready reviews and looks ahead at most two cards. With only reviews
+available it uses the current allowance. With other openings it can
+anticipate room after the next two positions.
+
+Each due recall or check-up gets a fresh cue. A settling word with no
+clean recalls gets a sentence-first refresh when the lesson supplies
+an encounter and the writer supports it. The paired recall is owed once
+the refresh opens. The ordinary preparation checks and single content
+retry apply. A failed review waits for a later routine check. The worker
+and server recheck the due stage and date, withdrawal and current holds.
+
+[Daily mix](../journal.ts) preserves the card in progress. Owed first
+recalls, follow-ups and retries come first when their gap is filled, then
+ready learner requests. With both reviews and tutor picks available,
+a review can open the mix and the two then alternate. If one side has
+nothing eligible, the other can continue within [session limits](../session.ts).
+After `n` cards in this waking day’s deck, another scheduled opening is
+allowed while fewer than `1 + floor(n / 2)` have been assigned. For
+example, with only reviews ready, an empty deck can serve one. Only one
+lesson can await its first recall or quiz. Each assignment checks exact
+forms, cooldowns, duplicates, outstanding work and deck limits. When no opening is
 ready, the session finishes any remaining obligations. Past mistakes replays
 earlier attempts independently.
 
-Finishing the last available exercise with no valid supply left triggers
-one session-end check. A hold alone, an empty first visit, a reload or
+Finishing the last available exercise with no valid tutor supply left triggers
+one session-end check. A scheduled review on hold or still being written
+leaves the tutor free to refill. A held tutor pick, an empty first visit, a reload or
 **Check again** does not trigger a refill. The usual restart, rollover,
 quiet-time and explicit request checks still apply.
 
 Home and Practice read the same Daily mix status. An eligible card can
-be claimed immediately. A live worker can be comparing or writing before
-any exercise is ready. A failed comparison or a batch that rejected its
+be claimed immediately. Only tutor work signals that the next batch is in
+progress. The latest tutor comparison determines whether preparation failed,
+even when a scheduled review failed more recently.
+A failed comparison or a batch that rejected its
 exercises without producing a card counts as a failure. A successful
 comparison that selected nothing is a valid stopping point. Valid held
 cards stay available for later. [How the browser checks](practice-storage.md#reading-a-surface)
@@ -278,6 +306,9 @@ target can retain a selection's identity when the source and forms match.
 Spelling alone cannot establish continuity. A merge or split links the new
 revision to its predecessors. A change of rank alone can reuse a revision.
 Each comparison adds decisions without rewriting any previous ones.
+A local `schedule` pass records just the selected targets, stages and due
+dates under separate keys. These decisions share the preparation and
+serving history and never become a prior tutor assessment.
 
 | Record | What a reviewer can recover |
 | --- | --- |

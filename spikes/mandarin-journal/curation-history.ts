@@ -226,7 +226,7 @@ function trace(db: DatabaseSync, session?: string, form?: string, pass?: string)
   if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='curation_servings'").get())
     throw new Error('No practice curation history in this journal.');
   if (pass) {
-    const row = pass === 'latest' ? db.prepare('SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1').get()
+    const row = pass === 'latest' ? db.prepare("SELECT id FROM curation_passes WHERE trigger != 'schedule' ORDER BY seq DESC LIMIT 1").get()
       : db.prepare('SELECT id FROM curation_passes WHERE id=?').get(pass);
     if (!row) throw new Error('No matching comparison.');
     return { session, form, cards: [], passes: [passTrace(db, String(row.id))] };
@@ -307,8 +307,10 @@ export function traceReport(path: string, args: string[]) {
     const report = transaction(db, 'BEGIN', () => trace(db, values.session, values.form, values.pass));
     if (values.json) return JSON.stringify(report, null, 2);
     const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's');
-    const lines = [values.pass ? 'Comparison ' + values.pass : report.session ? 'Session ' + report.session : 'Form ' + report.form,
-      count(report.cards.length, 'assignment') + ' · ' + count(report.passes.length, 'comparison')];
+    const schedules = report.passes.filter(p => p.trigger === 'schedule').length;
+    const lines = [values.pass ? 'Pass ' + values.pass : report.session ? 'Session ' + report.session : 'Form ' + report.form,
+      count(report.cards.length, 'assignment') + ' · ' + count(report.passes.length - schedules, 'comparison') +
+        (schedules ? ' · ' + count(schedules, 'schedule check') : '')];
     for (const card of report.cards) {
       lines.push(`  [${card.position}] ${card.card} · ${card.reason} · ${card.presented ?? 'display unconfirmed'}`);
       if (card.decision) lines.push(`    decision ${card.decision} · pass ${card.pass}`);
