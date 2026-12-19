@@ -183,8 +183,14 @@ local midnight.
 ### Retries and corrections
 
 In Daily mix a miss normally reserves a retry. Feedback can keep it, release
-the work from that miss or supply a fresh contrast. Release preserves the
-grade and independent work owed to other cards. A correction for the same
+the work from that miss or request a fresh contrast. Release preserves the
+grade and independent work owed to other cards. The learner can continue as
+soon as the grade and feedback are saved. A separate tutor turn writes any
+requested recall or revision in the background. A contrast can replace an
+unseen retry. If writing fails, the exercise is rejected or the retry is
+already in view, the normal retry stands. Other unsuccessful requests lapse.
+
+A correction for the same
 target can share its retry. A correction for another expression can reserve
 its own recall.
 
@@ -208,7 +214,7 @@ graduation.
   expression creates no weakness. **Less of this topic**
   records a dated description on the attempt. The tutor receives the latest
   three descriptions and their ages across sessions.
-- **Sentence revision.** Open writing feedback can reserve a fresh sentence
+- **Sentence revision.** Open writing feedback can request a fresh sentence
   with the same flaw. A natural edit that preserves the meaning and fixes
   the point earns credit. The revision has its own grade within the session,
   separate from the original answer's aptness. It has no word target and

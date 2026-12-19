@@ -82,7 +82,7 @@ test('screenshot words are grounded in the note or transcribed characters, inclu
 test('feedback may be silent, may carry one nonempty observation, and rejects queue actions', () => {
   const miss = { ...base, trigger: 'miss' as const };
   assert.deepEqual(validateTurn('feedback', { reply: '', action: null }, miss), {
-    reply: '', observation: null, landed: null, callback: null, retry: null, valid_alternative: null, ambiguous_cue: null,
+    reply: '', observation: null, landed: null, followUp: null, retry: null, valid_alternative: null, ambiguous_cue: null,
   });
   const answer = { ...base, trigger: 'answer' as const };
   assert.equal(validateTurn('feedback', { reply: 'Clear.', observation: 'Scope.', landed: true }, answer).observation, 'Scope.');
@@ -112,27 +112,32 @@ test('a callback is optional and must recall an expression the correction actual
     message: '我在等鸟来喂。' };
   const corrected = { ...demoTutor(ctx), observation: 'The birds come to eat the food.' };
   assert.match(corrected.reply!, /我在等鸟来喂。 → 我在等鸟来吃。/);
-  const callback = validateTurn('feedback', corrected, ctx).callback!;
-  assert.ok('recall' in callback);
-  assert.equal(callback.form, '过来吃');
-  assert.ok('hint' in callback.recall);
-  assert.equal(callback.recall.hint, 'come over and eat');
-  assert.equal(callback.recall.translation, 'Dinner’s ready. Come over and eat!');
-  const standalone = { ...corrected, callback: null };
-  assert.equal(validateTurn('feedback', standalone, ctx).callback, null);
+  const feedback = validateTurn('feedback', corrected, ctx);
+  const request = feedback.followUp;
+  assert.ok(request?.kind === 'recall');
+  assert.equal(request.form, '过来吃');
+  assert.deepEqual(Object.keys(request).sort(), ['form', 'kind', 'reason']);
+  assert.equal('exercise' in situations.feedback.schema.shape, false);
+  assert.equal('previousPrompts' in situations.feedback.buildInput({ ...ctx, previousPrompts: ['old'] }), false);
+  assert.doesNotMatch(instructionsFor('feedback'), /previousPrompts|issueParts|____最后一场/);
+  assert.ok(!instructionsFor('feedback').includes(recallFraming));
+  for (const followUp of [null, { ...request, form: '分心' }, { ...request, reason: ' ' }])
+    assert.deepEqual(validateTurn('feedback', { ...corrected, followUp }, ctx), { ...feedback, followUp: null });
   const apt = { ...ctx, message: '我在等麻雀过来吃鸟食。' };
-  assert.equal(validateTurn('feedback', demoTutor(apt), apt).callback, null);
-  const validate = (changes: Partial<typeof callback>) => validateTurn('feedback', {
-    ...corrected, callback: { ...callback, ...changes },
-  }, ctx);
-  const feedbackOnly = validateTurn('feedback', standalone, ctx);
-  assert.deepEqual(validate({ form: '分心' }), feedbackOnly);
-  assert.deepEqual(validate({ reason: ' ' }), feedbackOnly);
-  assert.deepEqual(validate({ recall: { ...callback.recall, prompt: 'Dinner is ready. 过来吃！' } }), feedbackOnly);
-  const copy = { ...callback.recall, prompt: '鸟____鸟食。' };
-  assert.equal(validate({ recall: copy }).callback, null, 'blanking the feedback is the same scene');
-  const seen = validateTurn('feedback', corrected, { ...ctx, previousPrompts: [callback.recall.prompt] });
-  assert.deepEqual(seen, validateTurn('feedback', standalone, ctx), 'an already served cue leaves the feedback intact');
+  assert.equal(validateTurn('feedback', demoTutor(apt), apt).followUp, null);
+
+  const writer: TurnContext = { ...ctx, trigger: 'followUp', followUp: { request, reply: feedback.reply, contrast: false } };
+  const result = demoTutor(writer);
+  const callback = validateTurn('followUp', result, writer);
+  assert.ok('recall' in callback);
+  const { recall } = callback;
+  assert.ok('hint' in recall);
+  assert.equal(recall.hint, 'come over and eat');
+  assert.equal(recall.translation, 'Dinner’s ready. Come over and eat!');
+  for (const prompt of ['Dinner is ready. 过来吃！', '鸟____鸟食。'])
+    assert.throws(() => validateTurn('followUp', { exercise: { ...recall, prompt } }, writer));
+  assert.throws(() => validateTurn('followUp', result, { ...writer, previousPrompts: [recall.prompt] }), /Repeated/);
+  assert.throws(() => validateTurn('feedback', result, ctx), /follow-up writer/);
   assert.throws(() => validateTurn('ask', corrected, { ...ctx, trigger: 'ask' }), /Only exercise feedback/);
 });
 
@@ -192,7 +197,7 @@ test('offline feedback credits equivalent wording or practises the difference in
   const credited = validateTurn('feedback', demoTutor(equivalent), equivalent);
   assert.equal(credited.valid_alternative?.answer, equivalent.message);
   assert.equal(credited.retry, null);
-  assert.equal(credited.callback, null);
+  assert.equal(credited.followUp, null);
 
   const tracked = demoRecallMiss('毫无关系', '毫不相关', ['毫无关系']);
   const trackedMiss = validateTurn('feedback', demoTutor(tracked), tracked);
@@ -203,9 +208,8 @@ test('offline feedback credits equivalent wording or practises the difference in
   const contrast = validateTurn('feedback', demoTutor(ambiguous), ambiguous);
   assert.equal(contrast.ambiguous_cue?.answer, ambiguous.message);
   assert.equal(contrast.retry?.choice, 'contrast');
-  assert.ok(contrast.callback && 'recall' in contrast.callback);
-  assert.equal(contrast.callback.form, ambiguous.retryTarget);
-  assert.match(contrast.callback!.recall.prompt, /听去过的人说/);
+  assert.ok(contrast.followUp?.kind === 'recall');
+  assert.equal(contrast.followUp.form, ambiguous.retryTarget);
 
   const changed = { ...ambiguous, message: '不知道' };
   assert.equal(validateTurn('feedback', demoTutor(changed), changed).retry, null);
@@ -214,18 +218,21 @@ test('offline feedback credits equivalent wording or practises the difference in
 test('a proposed contrast needs a usable fresh cue for the original target', () => {
   const ctx = demoRecallMiss('让人觉得', '让我感觉');
   const proposal = demoTutor(ctx);
-  const callback = proposal.callback!;
-  assert.ok('recall' in callback);
-  for (const invalid of [
-    null, { ...callback, reason: ' ' }, { ...callback, form: '让我感觉' },
-    { ...callback, recall: { ...callback.recall, prompt: '让人觉得轻松。 A relaxing sight.' } },
-    { ...callback, recall: { ...callback.recall, accepted: [ctx.message] } },
-  ]) {
-    const feedback = validateTurn('feedback', { ...proposal, callback: invalid }, ctx);
+  const request = proposal.followUp;
+  assert.ok(request?.kind === 'recall');
+  for (const followUp of [null, { ...request, reason: ' ' }, { ...request, form: '让我感觉' }]) {
+    const feedback = validateTurn('feedback', { ...proposal, followUp }, ctx);
     assert.deepEqual(feedback.retry, proposal.retry, 'preserve the requested choice for the record');
-    assert.equal(feedback.callback, null, 'the caller will keep the plain retry');
+    assert.equal(feedback.followUp, null);
   }
-  assert.equal(validateTurn('feedback', proposal, { ...ctx, previousPrompts: [callback.recall.prompt] }).callback, null);
+  const writer: TurnContext = { ...ctx, trigger: 'followUp', followUp: { request, reply: proposal.reply!, contrast: true } };
+  const result = demoTutor(writer);
+  const callback = validateTurn('followUp', result, writer);
+  assert.ok('recall' in callback);
+  assert.match(callback.recall.prompt, /听去过的人说/);
+  for (const change of [{ prompt: '让人觉得轻松。 A relaxing sight.' }, { accepted: [ctx.message] }])
+    assert.throws(() => validateTurn('followUp', { exercise: { ...callback.recall, ...change } }, writer));
+  assert.throws(() => validateTurn('followUp', result, { ...writer, previousPrompts: [callback.recall.prompt] }), /Repeated/);
   const keep = { choice: 'keep', reason: 'This cue already brings out the distinction.' } as const;
   assert.throws(() => validateTurn('feedback', { retry: keep }, ctx), /miss needs tutor feedback/);
   assert.deepEqual(validateTurn('feedback', { reply: proposal.reply, retry: keep }, ctx).retry, keep);
@@ -268,7 +275,7 @@ test('feedback on an open answer judges whether it landed; a miss is not judged 
 });
 
 test('recall writers share construction boundaries while only flexible formats offer standalone English', () => {
-  for (const name of ['ask', 'practiceGen', 'feedback', 'refresh', 'wordVariant', 'correctionLesson'] as const) {
+  for (const name of ['ask', 'practiceGen', 'followUp', 'refresh', 'wordVariant', 'correctionLesson'] as const) {
     const instructions = instructionsFor(name);
     assert.equal(instructions.split(constructionBoundary).length, 2, name);
     assert.equal(instructions.includes(recallFraming), name !== 'wordVariant' && name !== 'correctionLesson', name);

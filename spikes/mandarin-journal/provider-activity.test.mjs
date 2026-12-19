@@ -38,7 +38,7 @@ function trace(store) {
 
 test('Model activity identifies the prompt used for open-answer feedback', async t => {
   const store = fixture(t);
-  const result = { reply: 'Your request is clear.', landed: true, observation: null, callback: null,
+  const result = { reply: 'Your request is clear.', landed: true, observation: null, followUp: null,
     retry: null, valid_alternative: null, ambiguous_cue: null };
   t.mock.method(globalThis, 'fetch', async () => Response.json(completed([message(JSON.stringify(result))], 100)));
   await store.action('Answer practice card', 'answer-1', () => tutorTurn({
@@ -46,6 +46,18 @@ test('Model activity identifies the prompt used for open-answer feedback', async
     source: JSON.stringify({ kind: 'open', format: 'express', prompt: 'Ask to explain your idea in English first.' }),
   }));
   assert.equal(trace(store).find(row => row.kind === 'model')?.label, FEEDBACK_PROMPT);
+});
+
+test('Model activity identifies the follow-up writer separately from feedback', async t => {
+  const store = fixture(t);
+  const exercise = { prompt: 'An everyday word for a hammer.', accepted: [], explanation: '榔头 is a hammer.' };
+  t.mock.method(globalThis, 'fetch', async () => Response.json(completed([message(JSON.stringify({ exercise }))], 100)));
+  await store.action('Write practice follow-up', 'answer-1', () => tutorTurn({
+    ...input, trigger: 'followUp', surface: 'practice', source: JSON.stringify({ kind: 'open', prompt: 'What do you need?' }),
+    message: '我需要一个hammer。', previousPrompts: [],
+    followUp: { request: { kind: 'recall', form: '榔头', reason: 'Missing the noun.' }, reply: 'Use 榔头.', contrast: false },
+  }));
+  assert.equal(trace(store).find(row => row.kind === 'model')?.label, 'follow-up-v1');
 });
 
 test('Model activity distinguishes ordinary practice and the Daily mix material prompt', async t => {

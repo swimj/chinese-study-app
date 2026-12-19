@@ -93,6 +93,7 @@ export async function buildFixture(path: string) {
       const card = j.get().practice.card;
       if (card?.kind !== 'recall') throw new Error('Expected a queued fixture recall for ' + answer);
       await act({ type: 'answer', cardId: card.id, answer });
+      await settle(j); // Let the scripted contrast arrive before leaving this session.
       await act({ type: 'next', cardId: card.id });
     }
     await act({ type: 'practice', mode: 'Past mistakes' });

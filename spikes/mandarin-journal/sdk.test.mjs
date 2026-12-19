@@ -124,21 +124,30 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   ];
   await tutorTurn(input);
   assert.match(JSON.stringify(requests.at(-1).input), /my margin question/);
-  const callback = { form: '赶不上', reason: 'They needed to say they would be too late.',
-    recall: { prompt: '我们恐怕____了。', hint: 'won’t make it in time', translation: 'I’m afraid we won’t make it in time.', accepted: ['趕不上'], explanation: '赶不上 means we cannot get there in time.' } };
-  replies = [structured({ reply: 'You could say 赶不上末班车.', observation: 'Specific insight.', landed: true, callback,
+  const followUp = { kind: 'recall', form: '赶不上', reason: 'They needed to say they would be too late.' };
+  const exercise = { prompt: '我们恐怕____了。', hint: 'won’t make it in time', translation: 'I’m afraid we won’t make it in time.', accepted: ['趕不上'], explanation: '赶不上 means we cannot get there in time.' };
+  replies = [structured({ reply: 'You could say 赶不上末班车.', observation: 'Specific insight.', landed: true, followUp,
     valid_alternative: { answer: 'An irrelevant label.', reason: 5 } })];
-  const answer = { ...input, trigger: 'answer', callbackAvailable: true };
+  const answer = { ...input, trigger: 'answer', source: JSON.stringify({ kind: 'open', prompt: 'Tell a friend you might miss the train.' }), callbackAvailable: true };
   const judged = validateTurn('feedback', await tutorTurn(answer), answer);
   assert.equal(judged.observation, 'Specific insight.');
   assert.equal(judged.landed, true);
-  assert.deepEqual(judged.callback, callback);
+  assert.deepEqual(judged.followUp, followUp);
   assert.equal(judged.valid_alternative, null);
   assertFocusedRequest(requests.at(-1));
   assert.equal(userPayload(requests.at(-1)).callbackAvailable, true);
-  assert.deepEqual(required(requests.at(-1)), ['ambiguous_cue', 'callback', 'landed', 'observation', 'reply', 'retry', 'valid_alternative']);
+  assert.deepEqual(required(requests.at(-1)), ['ambiguous_cue', 'followUp', 'landed', 'observation', 'reply', 'retry', 'valid_alternative']);
   assert.match(requests.at(-1).instructions, /On miss the learner is still practicing/);
   assert.equal(userPayload(requests.at(-1)).practiceStatus, undefined);
+  assert.doesNotMatch(JSON.stringify(requests.at(-1)), /previousPrompts|previous exercise|issueParts|clozeFields/);
+  replies = [structured({ exercise })];
+  const writer = { ...answer, trigger: 'followUp', followUp: { request: followUp, contrast: false, reply: judged.reply } };
+  assert.deepEqual(validateTurn('followUp', await tutorTurn(writer), writer),
+    { form: followUp.form, reason: followUp.reason, recall: exercise });
+  assertFocusedRequest(requests.at(-1));
+  assert.deepEqual(required(requests.at(-1)), ['exercise']);
+  assert.deepEqual(userPayload(requests.at(-1)), { ...writer.followUp, answer: input.message,
+    card: JSON.parse(answer.source), previousPrompts: input.previousPrompts });
   // Exercise the real SDK parser as well as validation against the submitted text.
   const miss = { ...input, trigger: 'miss', message: '让我感觉', retryTarget: '让人觉得', source: JSON.stringify({
     kind: 'recall', prompt: 'A scene that makes you feel uneasy.', expected: '让人觉得', accepted: [],
@@ -148,7 +157,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   const valid = { answer: miss.message, reason: 'The speaker can describe their own reaction.' };
   const ambiguous = { answer: miss.message, learnerReading: 'Speak as the person present.',
     intendedReading: 'Describe the feeling generally.', reason: 'The cue leaves the speaker open.' };
-  const modelFeedback = { reply: reaction, observation: null, landed: null, callback: null, retry: null };
+  const modelFeedback = { reply: reaction, observation: null, landed: null, followUp: null, retry: null };
   for (const [alternativeOutput, cueOutput, expectedCue] of [
     [valid, ambiguous, ambiguous],
     [valid, { ...ambiguous, learnerReading: '  ' }, null],
@@ -180,7 +189,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
 
   const release = { choice: 'release', reason: 'The cue asks for a personal impression.' };
   for (const retry of [release, { ...release, choice: 'skip' }, { choice: 'release', reason: '  ' }, null]) {
-    replies = [structured({ reply: reaction, observation: null, landed: null, callback: null,
+    replies = [structured({ reply: reaction, observation: null, landed: null, followUp: null,
       valid_alternative: valid, ambiguous_cue: null, retry })];
     const output = validateTurn('feedback', await tutorTurn(miss), miss);
     assert.deepEqual(output.retry, retry === release ? release : null);
@@ -216,9 +225,9 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.deepEqual(validateTurn('reflect', await tutorTurn(reflectInput), reflectInput).reflection, reflection);
   assert.deepEqual(required(requests.at(-1)), ['reflection']);
   assert.deepEqual(userPayload(requests.at(-1)).reflectionTurns, reflectionTurns);
-  replies = [structured({ reply: '', observation: null, landed: null, callback: null })];
+  replies = [structured({ reply: '', observation: null, landed: null, followUp: null })];
   assert.deepEqual(await tutorTurn(choice), {
-    reply: '', observation: null, landed: null, callback: null, retry: null, valid_alternative: null, ambiguous_cue: null,
+    reply: '', observation: null, landed: null, followUp: null, retry: null, valid_alternative: null, ambiguous_cue: null,
   });
   replies = [
     structured({

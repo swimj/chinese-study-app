@@ -20,25 +20,30 @@ const context: TurnContext = {
 
 test('only fresh, short revisions with evidence of the feedback point can accompany open feedback', () => {
   const response = demoTutor(context);
-  const callback = validateTurn('feedback', response, context).callback;
-  assert.ok(callback && 'kind' in callback && callback.kind === 'revision');
-  assert.equal(callback.sentence, flawed);
-  const standalone = validateTurn('feedback', { ...response, callback: null }, context);
+  const { followUp: request, reply } = validateTurn('feedback', response, context);
+  assert.ok(request?.kind === 'revision');
+  const writer: TurnContext = { ...context, trigger: 'followUp', followUp: { request, reply, contrast: false } };
+  const result = demoTutor(writer);
+  const exercise = result.exercise;
+  assert.ok(exercise && 'kind' in exercise);
+  assert.equal(exercise.sentence, flawed);
+  assert.deepEqual(validateTurn('followUp', result, writer), { ...exercise, point: request.point });
+  assert.equal(validateTurn('feedback', { ...response, followUp: { ...request, point: 'A different point.' } }, context).followUp, null);
   for (const change of [
     { sentence: original }, { sentence: '其实' + original }, { sentence: '我可不可以明天再交？' },
     { sentence: flawed.repeat(2) }, { sentence: '我'.repeat(80) + flawed },
-    { point: 'A different point.' }, { issueParts: [] }, { issueParts: ['吗', '可不可以'] },
+    { issueParts: [] }, { issueParts: ['吗', '可不可以'] },
     { issueParts: ['明天'] }, { fixes: [] }, { fixes: [flawed] }, { fixes: ['我可不可以后天再交吗？'] },
     { fixes: ['今天下雨。'] }, { fixes: ['Can I hand it in tomorrow?'] }, { instruction: 'One line.\nAnother line.' },
-  ]) assert.deepEqual(validateTurn('feedback', { ...response, callback: { ...callback, ...change } }, context), standalone);
-  for (const ctx of [{ ...context, callbackAvailable: false },
-    { ...context, previousPrompts: ['Make this natural: 我可不可以明天再交吗?  '] }])
-    assert.deepEqual(validateTurn('feedback', response, ctx), standalone);
-  assert.equal(validateTurn('feedback', { ...response, reply: response.reply + ' For instance, ' + callback.fixes[0] }, context).callback, null);
+  ]) assert.throws(() => validateTurn('followUp', { exercise: { ...exercise, ...change } }, writer));
+  assert.equal(validateTurn('feedback', response, { ...context, callbackAvailable: false }).followUp, null);
+  assert.throws(() => validateTurn('followUp', result, { ...writer, previousPrompts: ['Make this natural: 我可不可以明天再交吗?  '] }));
+  assert.throws(() => validateTurn('followUp', result, { ...writer,
+    followUp: { request, reply: reply + ' For instance, ' + exercise.fixes[0], contrast: false } }));
   const miss: TurnContext = { ...context, trigger: 'miss', source: JSON.stringify({ kind: 'recall' }) };
-  assert.equal(validateTurn('feedback', { ...response, landed: null }, miss).callback, null);
+  assert.equal(validateTurn('feedback', { ...response, landed: null }, miss).followUp, null);
   const clean = { ...context, message: '我能先用英语讲一遍吗？' };
-  assert.equal(validateTurn('feedback', demoTutor(clean), clean).callback, null);
+  assert.equal(validateTurn('feedback', demoTutor(clean), clean).followUp, null);
 });
 
 test('a revision verdict identifies the submitted answer, needs feedback on a miss, and cannot credit a copy', () => {
@@ -73,6 +78,7 @@ async function startFixture(t: TestContext) {
   assert.equal(first.practice.result?.landed, true);
   assert.match(first.practice.result.feedback, /可不可以.*吗.*redundant/);
   assert.deepEqual(first.practice.skipItems, []);
+  for (let n = 0; journal.busy() && n < 100; n++) await new Promise(resolve => setTimeout(resolve, 10));
   return { journal, db, opener, path, feedbackCalls };
 }
 
@@ -144,3 +150,55 @@ test('replacing the session during the gap leaves the revision behind', async t 
   assert.notEqual(practice.session.id, reservation.context.sessionId);
   assert.ok(!JSON.stringify([JSON.parse(String(row.pending)), practice.cards]).includes(String(reservation.context.cardId)));
 });
+
+for (const scenario of ['no request', 'writer failed', 'wrap and resume', 'during gap'] as const) {
+  test('writing feedback can stand alone: ' + scenario, { timeout: 5000 }, async t => {
+    const dir = mkdtempSync(join(tmpdir(), 'journal-writing-'));
+    const path = join(dir, 'fixture.sqlite');
+    let release!: () => void;
+    const gate = new Promise<void>(resolve => { release = resolve; });
+    let start!: (ctx: TurnContext) => void;
+    const started = new Promise<TurnContext>(resolve => { start = resolve; });
+    const calls: string[] = [];
+    const journal = openJournal(path, { mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => {
+      if (ctx.trigger === 'answer' || ctx.trigger === 'followUp') calls.push(ctx.trigger);
+      if (ctx.trigger === 'followUp') {
+        start(ctx);
+        await gate;
+        if (scenario === 'writer failed') throw new Error('No exercise available');
+      }
+      return demoTutor(ctx);
+    } });
+    const db = new DatabaseSync(path, { readOnly: true });
+    t.after(() => { release(); journal.close(); db.close(); rmSync(dir, { recursive: true, force: true }); });
+    for (const topic of ['asking permission', '责任分配', '毫无关系'])
+      await journal.act({ type: 'tutor', id: topic, message: 'Queue practice for ' + topic, surface: 'home', source: '' });
+    const { card, session } = (await journal.act({ type: 'practice', id: 'start', mode: 'Daily mix' })).practice;
+    const answer = scenario === 'no request' ? '我能先用英语讲一遍吗？' : original;
+    const first = await journal.actPractice({ type: 'answer', id: 'original', cardId: card!.id, answer });
+    assert.equal(first.practice.result?.landed, true);
+    assert.equal(!!first.practice.followUpPending, scenario !== 'no request');
+    if (scenario !== 'no request') {
+      const writer = await started;
+      assert.equal(writer.message, answer);
+      assert.equal(writer.followUp?.reply, first.practice.result.feedback);
+      assert.equal(JSON.parse(writer.source).prompt, card!.prompt);
+      assert.ok(writer.previousPrompts?.includes(card!.prompt));
+    }
+    if (scenario === 'wrap and resume') {
+      const end = await journal.act({ type: 'wrapPractice', id: 'end', sessionId: session!.id });
+      assert.ok(end.practice.session?.ended);
+      await journal.act({ type: 'practice', id: 'resume', mode: 'Daily mix' });
+    } else await journal.actPractice({ type: 'next', id: 'next', cardId: card!.id });
+    const shown = journal.get().practice.card!;
+    assert.equal(shown.kind, 'recall');
+    release();
+    for (let n = 0; journal.busy() && n < 100; n++) await new Promise(resolve => setTimeout(resolve, 10));
+    assert.equal(journal.busy(), false);
+    assert.deepEqual(calls, scenario === 'no request' ? ['answer'] : ['answer', 'followUp']);
+    assert.deepEqual(journal.getAttempt('original')?.attempt.result, first.practice.result);
+    assert.equal(journal.get().practice.card?.id, shown.id);
+    const reserved = events(db).filter(e => e.kind === 'callback' && e.ref === 'original');
+    assert.deepEqual(reserved.map(e => e.context.prompt), scenario === 'during gap' ? [flawed] : []);
+  });
+}

@@ -1,7 +1,7 @@
 // Rotation belongs to one open item in one Daily mix. The session scheduler
 // still owns its single reserved retry and the gap before it can be shown.
 import type { Card } from './practice.ts';
-import type { RecallCallback } from './situations/feedback.ts';
+import type { RecallCallback } from './situations/follow-up.ts';
 
 export type WordLapse = {
   form: string;

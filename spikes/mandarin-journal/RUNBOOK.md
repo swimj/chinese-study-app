@@ -388,7 +388,9 @@ Start an empty disposable journal with the [offline fixture command](#try-a-noti
 2. Open **Practice**. When asked for permission to explain in English, enter **我可不可以先用英文说吗？**. The feedback explains that 可不可以 already marks the question. Continue and answer the two recalls with **责任分配** and **毫无关系**.
 3. The next card asks you to make **我可不可以明天再交吗？** sound natural. Either **我可不可以明天再交？** or **我可以明天再交吗？** earns rule credit. The offline tutor also credits **我明天再交行不行？**. Copying the flawed sentence earns a miss and feedback about the redundant 吗.
 
-Run `node --test revision-callback.test.ts` from the journal directory to replay these outcomes and check their links to the original answer.
+To check timing, add `JOURNAL_DEMO_DELAY_MS=3000` when starting the server. Choose **Continue** as soon as feedback appears, then spend a few seconds on the first recall. In **Model activity**, the answer’s **Write practice follow-up** job should finish after you could already continue.
+
+Run `node --test revision-callback.test.ts retry-feedback.test.ts` from the journal directory to replay these outcomes and check their links to the original answer.
 
 ## Remove a word during practice
 
