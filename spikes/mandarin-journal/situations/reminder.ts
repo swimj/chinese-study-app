@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 
-export type ReminderRequest = { focus: string; forms: string[]; teaching: string; encounter?: string };
+export type ReminderRequest = { focus: string; forms: string[]; teaching: string; encounter?: string; previousAttempt?: ReminderCopy };
 const schema = z.object({ reminder: z.object({ headline: z.string(), body: z.string() }) });
 export type ReminderCopy = z.infer<typeof schema>['reminder'];
 

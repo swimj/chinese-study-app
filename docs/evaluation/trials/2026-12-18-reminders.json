@@ -510,6 +510,22 @@
           "body": "Start with 劳驾 to get a stranger’s attention before asking for a small favor. If someone is blocking the aisle at the supermarket, say: 劳驾，能让我过去一下吗？ (Excuse me, could I get past?)"
         }
       }
+    },
+    {
+      "call": "retryC4",
+      "version": "reminder-v1",
+      "input": [
+        {
+          "role": "user",
+          "content": "{\"focus\":\"Describe the same new loan from both participants’ perspectives, keeping the roles straight: the lender uses 借给 with the recipient, and the borrower uses 向…借 with the lender.\",\"forms\":[\"借给\",\"向…借\"],\"teaching\":\"借给 takes the recipient. 向…借 names the lender. 小林借给我一本书。 我向小林借了一本书。 Same loan, different viewpoints.\",\"encounter\":\"小林借给我一本书。 How do I tell this from my side?\",\"previousAttempt\":{\"headline\":\"借给 / 向…借\",\"body\":\"The same loan can be 小林借给我一本书 or 我向小林借了一本书. After 借给 comes the recipient; after 向 comes the lender.\"},\"preparationFeedback\":\"Your previous attempt was rejected: The reminder omitted the selected wording: 向…借. Keep the selected focus and fix this issue.\"}"
+        }
+      ],
+      "output": {
+        "reminder": {
+          "headline": "Lending or borrowing?",
+          "body": "Use 借给 when the lender is the subject: 小林借给我一本书。 (Xiaolin lent me a book.) For the same loan from your side, use 向…借 with the lender after 向: 我向小林借了一本书。 (I borrowed a book from Xiaolin.)"
+        }
+      }
     }
   ]
 }

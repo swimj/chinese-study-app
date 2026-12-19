@@ -1101,9 +1101,11 @@ function openWritingContext(s: State, source: string, reading: boolean): NonNull
 
 class RejectedExercise extends Error {
   kind?: CardKind;
-  constructor(reason: string, kind?: CardKind) {
+  reminderDraft?: Rejection['reminderDraft'];
+  constructor(reason: string, kind?: CardKind, reminderDraft?: Rejection['reminderDraft']) {
     super(reason);
     this.kind = kind;
+    this.reminderDraft = reminderDraft;
   }
 }
 
@@ -1127,7 +1129,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     } catch (error) {
       if (!(error instanceof Error) || error.constructor !== Error) throw error;
       const kind = result.action?.exercise?.kind;
-      throw new RejectedExercise(error.message, kind && ctx.exerciseForms?.includes(kind) ? kind : undefined);
+      throw new RejectedExercise(error.message, kind && ctx.exerciseForms?.includes(kind) ? kind : undefined,
+        name === 'reminder' ? result.reminder : undefined);
     }
   }
 
@@ -1138,7 +1141,9 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   }
   if (pick.purpose === 'remind') {
     const ctx = context(s, 'reminder', '', s.practice.mode, pick.source);
-    ctx.reminder = pick.request;
+    ctx.reminder = rejection?.reminderDraft
+      ? { ...pick.request, previousAttempt: rejection.reminderDraft }
+      : pick.request;
     const { headline, body } = await render('reminder', ctx);
     return { id: randomUUID(), kind: 'reminder', purpose: 'remind', prompt: headline,
       choices: [...reminderResponses], source: pick.source, answer: '', explanation: '',
@@ -1348,7 +1353,7 @@ async function preparePlan(plan: Plan, state: State, backend: Backend, inputs: P
   try {
     return await renderPlan(plan, state, backend, inputs, rejection);
   } catch (error) {
-    if (error instanceof RejectedExercise) return contentGap(error.message, error.kind);
+    if (error instanceof RejectedExercise) return { ...contentGap(error.message, error.kind), reminderDraft: error.reminderDraft };
     throw error;
   }
 }
@@ -1400,7 +1405,10 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
     return contentGap('The explanation lost the selected contrast', card.kind);
   if (card.kind === 'reminder' && plan.forms.length > 1) {
     const missing = plan.forms.filter(form => !card.reminder.meaning.includes(form));
-    if (missing.length) return contentGap('The reminder omitted the selected wording: ' + missing.join(' / '));
+    if (missing.length) return {
+      ...contentGap('The reminder omitted the selected wording: ' + missing.join(' / ')),
+      reminderDraft: { headline: card.prompt, body: card.reminder.meaning },
+    };
   }
   if (!serving) return;
   const p = state.practice;

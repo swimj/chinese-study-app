@@ -9,14 +9,16 @@ import { curate, decisions, instructions, version, type Group } from './curation
 import { practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
 import { transaction } from './practice-storage.ts';
+import type { ReminderCopy } from './situations/reminder.ts';
 import type { CardKind } from './session.ts';
 import { TUTOR_MODEL } from './tutor.ts';
 
 type Snapshot = ReturnType<typeof collectCuration>;
 export type Compare = (input: CurationInput) => Promise<Group[]>;
 export type Plan = HistoricalDecision & { forms: string[]; fingerprint: string; events: string[] };
-export type Rejection = { reason: string; kind?: CardKind };
-export type Gap = { gap: string; retryable: boolean; kind?: CardKind };
+type RetryContext = { kind?: CardKind; reminderDraft?: ReminderCopy };
+export type Rejection = RetryContext & { reason: string };
+export type Gap = RetryContext & { gap: string; retryable: boolean };
 export const contentGap = (gap: string, kind?: CardKind): Gap => ({ gap, retryable: true, kind });
 export const finalGap = (gap: string): Gap => ({ gap, retryable: false });
 type Prepared = { card: QueuedCard } | Gap;
@@ -249,9 +251,9 @@ export function curationWorker(options: Options) {
       }
       if (closed) return;
       write(() => {
-        function record(outcome: string, reason: string, kind?: CardKind) {
+        function record(outcome: string, reason: string, retry?: RetryContext) {
           db.prepare(`UPDATE curation_preparations SET attempts=json_insert(attempts,'$[#]',json(?)) WHERE decision=?`)
-            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, kind }), plan.id);
+            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, ...retry }), plan.id);
         }
         const row = db.prepare('SELECT status,detail FROM curation_preparations WHERE decision=?').get(plan.id)!;
         if (row.status !== 'selected') return record(String(row.status), String(row.detail));
@@ -262,10 +264,10 @@ export function curationWorker(options: Options) {
           dirtyAt = Date.now();
           return;
         }
-        function reject({ gap, retryable, kind }: Gap) {
+        function reject({ gap, retryable, ...retry }: Gap) {
           if (retryable && !rejection) {
             // Leave this pick selected at the head of the unprepared queue.
-            record('rejected', gap, kind);
+            record('rejected', gap, retry);
             return change(db, plan.id, 'selected', 'Retrying after rejection · ' + gap);
           }
           record('deferred', gap);

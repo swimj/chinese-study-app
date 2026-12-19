@@ -165,3 +165,30 @@ After
 > Good reminder · I've got this
 
 The original works if you picture someone in the way. The new supermarket aisle makes the request and the relationship clear without the original bus story.
+
+## Follow-up on the retry
+
+The new writer had no natural rejection in the six cases. To test the
+retry separately, I gave it the loan example's rejected baseline draft
+and the same reason the old repair step received. I looked for a complete
+card that restored 向…借 and kept the direction of the loan clear.
+
+Rejected draft
+
+> **借给 / 向…借**
+>
+> The same loan can be 小林借给我一本书 or 我向小林借了一本书. After 借给 comes the recipient; after 向 comes the lender.
+
+The writer received “The reminder omitted the selected wording: 向…借”
+in its preparation feedback. Its response is recorded as `retryC4`.
+
+Retry
+
+> **Lending or borrowing?**
+>
+> Use 借给 when the lender is the subject: 小林借给我一本书。 (Xiaolin lent me a book.) For the same loan from your side, use 向…借 with the lender after 向: 我向小林借了一本书。 (I borrowed a book from Xiaolin.)
+>
+> Good reminder · I've got this
+
+The retry changed the headline as well as the body. It put both patterns
+in the same loan and identified the lender in each sentence.

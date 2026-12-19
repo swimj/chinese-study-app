@@ -113,8 +113,10 @@ or taught focus keeps its return interval even when the headline changes.
 When generated content misses the selected point, the worker gives the
 generator the rejection reason and tries the same plan once more. For
 example, if a reminder omits a grouped expression from its body, the
-same writer gets the missing wording and writes the whole card again.
-Both attempts face the same checks.
+same writer gets the rejected headline and body along with the missing
+wording and writes the whole card again. The first rejection stores that
+draft with its reason so a restart can resume the retry. Both attempts
+face the same checks.
 A second failure defers the plan with both reasons. Missing sources,
 eligibility restrictions and provider errors get no retry. A change in
 evidence can invalidate either attempt.

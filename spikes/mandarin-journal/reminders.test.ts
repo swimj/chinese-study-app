@@ -151,6 +151,21 @@ for (const [response, eligibleAt] of [
   });
 }
 
+test('a rejected incomplete card goes back to the writer with its original wording and reason', async t => {
+  const requests: TurnContext[] = [];
+  const previousAttempt = { headline: '', body: 'A skill you can never use.' };
+  const { j } = setup(t, ctx => {
+    if (ctx.trigger !== 'reminder') return demoTutor(ctx);
+    requests.push(ctx);
+    return requests.length === 1 ? { reminder: previousAttempt } : demoTutor(ctx);
+  });
+  await saveQuietWord(j);
+  await j.curate();
+  assert.equal(requests.length, 2);
+  assert.deepEqual(requests[1].reminder?.previousAttempt, previousAttempt);
+  assert.match(requests[1].preparationFeedback!, /headline and a body/);
+});
+
 test('a flagged reminder response has no effect on when its piece can return', async t => {
   let drafts = 0;
   const { j, record } = setup(t, ctx => ctx.trigger === 'reminder'

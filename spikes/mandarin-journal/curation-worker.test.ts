@@ -88,7 +88,8 @@ test('the same writer retries the cited contrast and both attempts survive assig
   await idle(j);
   assert.deepEqual(calls.map(c => c.trigger), ['reminder', 'reminder']);
   assert.equal(calls[0].preparationFeedback, undefined);
-  assert.deepEqual(calls[1].reminder, calls[0].reminder);
+  assert.equal(calls[0].reminder?.previousAttempt, undefined);
+  assert.deepEqual(calls[1].reminder, { ...calls[0].reminder, previousAttempt: { headline: 'Two expressions', body: draft } });
   assert.equal(calls[0].reminder?.focus, 'When two expressions are interchangeable');
   assert.match(calls[0].reminder!.teaching, /基本上可以互换/);
   const row = db.prepare('SELECT status, attempts FROM curation_preparations').get()!;
@@ -109,6 +110,25 @@ test('the same writer retries the cited contrast and both attempts survive assig
   assert.match(trace, /Attempt 1 · rejected · .*基本上可以互换/);
   assert.match(trace, /Attempt 2 · ready · Validated/);
   assert.match(trace, /assigned · Taken from ready pool/);
+});
+
+test('a restart before retry recovers the rejected headline, body and reason together', async t => {
+  const { db, j, path } = contrastFixture(t, () => repaired);
+  await idle(j);
+  // Restore the durable state immediately after rejection, before the second call.
+  db.exec(`UPDATE curation_preparations SET attempts=json_remove(attempts,'$[1]'),status='selected',card=NULL`);
+  const retries: TurnContext[] = [];
+  const restarted = openJournal(path, { ...demo, async tutor(ctx) {
+    retries.push(ctx);
+    return { reminder: { headline: 'When two words can trade places', body: repaired } };
+  } });
+  try {
+    await idle(restarted);
+    assert.equal(retries.length, 1);
+    assert.deepEqual(retries[0].reminder?.previousAttempt, { headline: 'Two expressions', body: draft });
+    assert.match(retries[0].preparationFeedback!, /omitted.*基本上可以互换/);
+    assert.equal(db.prepare('SELECT status FROM curation_preparations').get()!.status, 'ready');
+  } finally { restarted.close(); }
 });
 
 test('a second miss defers the same decision with both reasons and no substitute', async t => {
