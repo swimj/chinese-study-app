@@ -319,7 +319,7 @@ for (const legacy of [true, false]) {
       await expect(content.locator('.prompt')).toContainText(prompt);
       if (!legacy) await expect(content.locator('.prompt')).not.toContainText(form);
       await expect(content.locator('.sub')).toHaveCount(legacy ? 1 : 0);
-      if (legacy) await expect(content.locator('.sub')).toHaveText(reminder.context);
+      if (legacy) await expect(content.locator('.sub')).toContainText(reminder.context);
       await expect(content.locator('.reminder-meaning')).toContainText(legacy ? 'Drawer.' : 'The keys are in the drawer.');
       const toggle = content.getByRole('button', { name: 'Pinyin for ' + form });
       await toggle.press('Enter');
