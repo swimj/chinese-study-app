@@ -1,12 +1,25 @@
 # Hosting the Mandarin Journal on PostgreSQL
 
-**Design for review.** Justin can use the [decisions](#owner-decisions) to authorize
-the next steps. Implementers can take the [packets](#build-packets) in order.
-The first proof is deliberately small. Two invited test accounts can each save
-a screenshot with a note, close the browser, reopen the original and see the
-result of a background task. Personal cutover waits for isolation, recovery
-and a comparison against a private copy. History follows daily use and precedes
-the invited beta.
+Use this plan to move Justin's existing journal to a multi-user service.
+**The first milestone is daily hosted use by the owner.** Justin uses the
+local app until cutover. The [build packets](#build-packets)
+start with a packaged service for two synthetic accounts using stubbed models.
+Prove isolation through capture and saved-text lookup, then build import
+and basic recovery in parallel. Port Daily mix last while local practice
+evolves. Rehearse each area on stopped private copies as it becomes ready.
+
+Personal cutover requires six daily essentials working together with the
+owner's data and real model access. Justin can resume **Daily mix**, **capture**
+a screenshot, follow up with **Tutor**, pick up a **reading**, use the
+**dictionary** in context and inspect what happened in private **development
+tools**. New Talk conversations and reflection may wait. Preserve past turns
+for Tutor context and source links either way.
+
+Use the [owner decisions](#owner-decisions) as requirements. Passing
+[acceptance](#one-writer) does not authorize production cutover. Justin must
+authorize that operation separately and explicitly. After personal deployment,
+deliver chronological History and prove a single-learner restore before
+inviting beta learners.
 
 Run one service on one Linux VPS with PostgreSQL 17, an HTTPS reverse proxy,
 one Node web process and a shared worker process. Use one database, shared
@@ -15,15 +28,11 @@ PostgreSQL**. Share only application resources and the verified read-only
 language release. Two learners tapping the same word get independent evidence,
 model requests, receipts and learned senses.
 
-This follows the [gap audit](first-release-gaps.md) on what needs isolation.
-Its private-store recommendation would simplify selective recovery but would
-also distribute migrations and backup checks across stores. We accept a more
-careful restore tool in exchange for one schema and one recovery point.
-The [learning model](../MODEL.md#where-this-is-going) discusses a fresh start
-for the old hosted product and a single production transition. Treat the
-separate invite-only installation as a pilot. It carries over Justin's
-**journal** without routing existing hosted users to a second implementation.
-Replacing the old service for its users remains a separate release decision.
+The [gap audit](first-release-gaps.md) identifies the local paths that need
+isolation. A shared schema gives the service one migration path and one
+recovery point. It requires careful filtering when restoring just one learner.
+This invite-only installation carries over Justin's **journal**. Replacing
+the existing hosted product for its users is a separate release decision.
 
 ## From sign-in to a committed capture
 
@@ -33,6 +42,12 @@ Replacing the old service for its users remains a separate release decision.
 ledger and reader before `createServer`. [journalRequestOrigins](../tailnet-access.ts)
 checks the request origin. Neither selects an account. Use a separate hosted
 entry point with an explicit route list.
+
+The checks below define the access boundary. The local session table, cookie,
+view nonce and single-use exchange described here are one proposed way to
+enforce it. References to them in the browser and tests assume that design.
+Keep the simplest mechanism that passes the stale-tab, switch and revocation
+tests. Browser session identity and learner work have different lifetimes.
 
 1. Use a dedicated Clerk instance in [restricted mode](https://clerk.com/docs/guides/secure/restricting-access).
    An operator invites the person, verifies the resulting account and binds
@@ -60,35 +75,47 @@ entry point with an explicit route list.
    a single-use sign-in challenge tied to the browser, its prior generation
    and this completed Clerk flow. Reject delayed exchanges and revoked session
    IDs even on bootstrap. Never refresh a stale view's nonce to retry its work.
-4. Require cookie, verified token, active binding and expected view nonce and
-   generations to agree. Carry the latter in headers, including on authenticated
-   image fetches. A stale tab borrowing B's cookies cannot submit A's draft.
-   Derive an immutable request scope from the server record.
+4. For subsequent requests require the cookie, verified token, active binding,
+   view nonce and generations to agree. Send nonce and generations in
+   headers, including on authenticated image fetches. A stale tab borrowing
+   B's cookies cannot submit A's draft.
+   After bootstrap the browser can restore matching text for this verified
+   learner, session and conversation or exercise on a same-tab reload. Clear
+   drafts on sign-out or switch. Never replay a draft or pending request
+   into another session. Keep unsent images in memory.
    Return 401 for missing authentication, 403 for denied access, 409 for a
    stale view and the same 404 for absent and foreign objects. Reject supplied
    ownership fields. Resource IDs, parent links, tool arguments and request
    IDs are untrusted references.
-5. Validate the JPEG and note, then in one short transaction lock the learner
-   control row and session in that order, recheck the scope, insert bytes,
-   encounter, saved piece, receipt and queued interpretation. Return the
-   committed IDs. A failed save leaves none of them. A later read can already
-   show the original while the interpretation is pending.
+5. **Accept once.** At admission check current session and learner status
+   together and bind an immutable request scope to the verified learner
+   and current access and data generations. Reject stale or unauthorized
+   requests here. Validate the JPEG and note. In a short transaction lock
+   the learner control row, recheck learner status and generations, then
+   insert bytes, encounter, saved piece and receipt. Queue interpretation
+   in that transaction for a normal submission. A failed save leaves none
+   of them. The original opens independently of any model delay or failure.
+   Prefer keeping [Just keep it](../public/index.html) for storage alone.
+6. **Deliver only to a current view.** Before returning committed IDs or
+   authorizing a stream chunk, check browser access again. Stop delivery
+   on revocation. Bytes authorized earlier may arrive, so the browser also
+   discards late output. Never hold a transaction across network I/O.
 
-Serialize session changes against the same locks. Sign-out first invalidates
-the local session and records a revoked Clerk session ID, then ends the Clerk
-session. Switch through sign-out before entering B. If local revocation cannot
-be confirmed, blank the page and block switching until reconciled. Disablement
-or rebinding advances the access generation, invalidates all affected sessions
-and fences jobs. Lock multiple learners in UUID order. Check current status on
-every transaction and before authorizing a response or stream chunk. Stop
-streams on revocation without holding transactions open across network I/O.
-Bytes authorized earlier may still arrive. External Clerk revocation alone
-can lag until token expiry or online recheck. Use the local disable operation for immediate exclusion.
+**Race rule.** Check browser access when work comes in and when results go
+out. Once accepted, A's request can finish for A even if sign-out precedes
+the save commit or the browser never receives a reply. The same applies to
+durable Tutor work and jobs. Normal validation, revision and duplicate
+checks apply throughout.
 
-**Race rule.** If revocation commits first, the save fails. If the save
-commits first, A owns it even if the browser never receives the reply.
-A committed background task belongs to A independently of the browser
-session. Disablement also stops background work. See decision 1.
+Sign-out invalidates local access and records the revoked Clerk session ID,
+then ends the Clerk session. Switch through sign-out before entering B. If
+local revocation cannot be confirmed, blank the page and block switching
+until reconciled. External Clerk revocation alone can lag until token expiry
+or online recheck. For immediate exclusion disable the learner locally.
+Disablement or rebinding advances the access generation under the learner
+lock, invalidates affected sessions and fences outstanding writes and claims
+even across re-enablement. Lock control before session rows and multiple
+learners in UUID order.
 
 ### Prevent local disclosure
 
@@ -98,33 +125,47 @@ use session storage, [queuePosition](../public/reading.js) delays writes and
 [the dev-note queue](../public/dev-notes-queue.js) uses IndexedDB.
 
 Use a fresh origin. Bootstrap before rendering, restoring routes or starting
-timers. Keep private drafts, pending requests and previews in memory only
-(decision 2). Never read legacy keys or start the developer outbox. Put
-opaque server-generated IDs only in links. Keep private responses and HTML
-`private, no-store`, disable proxy caching, use no-referrer and fetch image
-blobs through the same client as JSON. Revoke object URLs on teardown.
+timers. Prefer inexpensive same-tab text recovery, for example a small
+session-storage entry keyed by verified learner, sign-in session and exact
+destination (composer and thread, annotation, or practice session and card).
+Restore only the text after verifying the scope and current destination on
+reload. Discard mismatches, completed or skipped exercises and submitted
+drafts. Never auto-submit. Use memory alone if storage is unavailable or
+scope cannot be established safely. Keep unsent images, previews and pending
+requests in memory. Never read legacy keys or start the local developer
+outbox. Put opaque server-generated IDs only in links. Keep private responses
+and HTML `private, no-store`, disable proxy caching, use no-referrer and
+fetch image blobs through the same client as JSON. Revoke object URLs on
+teardown.
 
 On sign-out, account change or rejected scope, mask synchronously, broadcast
-invalidation, abort requests and streams, cancel queued writes and clear DOM,
-forms, URLs, revisions and in-memory state. Every callback checks the original
-view nonce and a local render generation before writing or displaying anything.
-A rejected scope forces a new blank shell without replaying pending actions.
-Scrub on pagehide, mask when hidden and require revalidation on pageshow,
-focus and visibility return, including Back from the browser cache. A missed
-broadcast must be safe. A failed recheck stays blank. No client can retract
-bytes already seen or guarantee erasure from a compromised device.
+invalidation, abort browser fetches and streams, cancel unsent writes and
+clear draft storage, DOM, forms, URLs, revisions and in-memory state. This
+teardown leaves accepted server work running for its learner. Every callback
+checks the original view nonce and a local render generation before writing
+or displaying anything. A rejected scope forces a new blank shell without
+replaying pending actions.
+
+Scrub the rendered page on pagehide, mask when hidden and require revalidation
+on pageshow, focus and visibility return, including Back from the browser
+cache. After a missed broadcast, clear stale drafts before displaying anything.
+A new session, including for the same learner, cannot recover or replay the
+old text. A failed recheck stays blank. No client can retract bytes already
+seen or guarantee erasure from a compromised device.
 
 ### Enforce ownership twice
 
 Use typed, parameterized repositories requiring a verified request scope or
-a worker scope. Limit unclaimed work to queue operations. On one checked-out
-connection begin a transaction, set
+a worker scope. After admission, authorize database work by learner status,
+generations and operation regardless of browser lifetime. Limit unclaimed
+work to queue operations. On one checked-out connection begin a transaction, set
 `set_config('journal.learner_id', $1, true)`, verify control state through
 a narrowly granted function and run queries with explicit learner predicates.
 Commit or roll back before returning the connection. Destroy it on uncertain
 cleanup. No pool-level queries inside a transaction or session-wide tenant
 setting. Use a consistent repeatable-read snapshot for composed reads.
-Recheck authorization in a fresh transaction after slow work.
+Recheck learner authorization in a fresh transaction after slow work.
+Reserve session checks for admission and delivery.
 
 Enable and force [row-level security](https://www.postgresql.org/docs/17/ddl-rowsecurity.html)
 on every learner data table. Use the same condition for visibility (`USING`) and
@@ -149,14 +190,22 @@ names, no public execute and no caller-supplied SQL.
 ### Keep other entrances closed
 
 [server.ts](../server.ts) includes operator activity, dictionary reporting,
-extension import, developer notes and the [loopback MCP receiver](../tutor-mcp.ts).
-Omit these handlers, static tools, development switches and any general action
-dispatcher from the public build. Allow individual operations as each passes
-isolation tests. Drop unknown routes at proxy and app. Use an SSH-only CLI
-with audited, explicitly learner-scoped access for diagnostics. Expose only
-a content-free health result publicly. During cutover stop local intake too.
-A future ChatGPT integration would need separate revocable credentials bound
-to one learner and one operation.
+extension import, developer notes and a loopback endpoint used by the
+[ChatGPT bridge](../tutor-mcp.ts). Omit these handlers, static tools,
+development switches and any general action dispatcher from the public build.
+Allow individual learner operations as each passes isolation tests. Drop
+unknown routes at proxy and app. Expose only a content-free health result
+publicly.
+
+Provide audited, learner-scoped private access to model activity, comparison
+runs and [developer notes](../dev-notes.ts) with screenshots. Decide how
+Justin reaches these tools separately from learner sign-in. Keep private
+diagnostic content out of infrastructure logs. Never pass developer
+screenshots or unsent drafts to automatic Tutor processing.
+
+Pause new external ChatGPT intake at cutover. Preserve [existing notes](../MODEL.md#external-tutor-notes),
+their evidence, routing decisions and dependent practice. A future integration
+needs its own revocable authorization bound to one learner and operation.
 
 ## What travels with a learner
 
@@ -164,6 +213,10 @@ Use a versioned migration manifest classifying every table as control,
 learner data or rebuildable operational state. For mixed records classify
 columns too. Job intents, versions, fingerprints, terminal dispositions and
 effect receipts are learner data. Lease fields are transient.
+
+Use this inventory for import and future single-learner recovery. Classify
+new tables as they land so one learner's complete record can be exported
+without access state, shared assets or another learner's rows.
 
 The following are proposed relations. Every private primary key, unique key,
 foreign key and lookup index starts with `learner_id`. For example, a turn references
@@ -174,7 +227,7 @@ typed columns for identity, links, state, time, order and query predicates.
 Keep versioned JSONB for bounded values read together, such as one card's
 content, one judgment's evidence snapshot or one provider result.
 
-| Source at [d555d240](https://github.com/swimj/chinese-study-app/commit/d555d240a66ecdff35bc0971118439950d64324c) | Hosted records and constraints |
+| Local source | Hosted records and constraints |
 | --- | --- |
 | [State, Board, Item and Thread](../journal.ts), [media model](../media/model.ts) | Split the journal body into settings, saved pieces, board group and piece visibility, word intakes, learner activity, media references, decisions and work. Preserve legacy learning notes separately. Store Talk threads, ordered turns, active thread, reflections and takeaways. Keep Tutor messages separate from Talk. Link replies, source excerpts, attachments and annotations by ID. |
 | [ReadingState](../reading.ts), [createImportReviewer](../import-validation.ts) | Documents and ordered immutable blocks, progress per document including sitting start, bookmarks and finishes, annotations, annotation threads and replies. Pin built-in document versions. Scope pending URL previews by owner and session with expiry and consume once against the exact reviewed snapshot. |
@@ -183,7 +236,7 @@ content, one judgment's evidence snapshot or one provider result.
 | [createRecordTables](../record.ts), [lookup reviews](../lookup-admission.ts) | Events with stable IDs and learner-local sequence, event-target links, append-only judgments by event and source, targets unique by exact form, admission and withdrawal evidence, record metadata. Lookup admissions can point directly to lookup evidence without inventing an answer event. Derive target state from evidence. |
 | [readerLedger](../reader-ledger.ts), [readCatalog](../reader-catalog.ts), [readingEvidence](../lookup-encounters.ts) | Immutable lookup decisions, source anchors and offsets, input, answer, evidence, previous decision and first wrong flag. Store learned words, forms, senses, revisions and growth receipts per decision and feedback version. Resolve base IDs against recorded release and transitions. Keep unknown, split and retired senses explicit. Never merge learners' extensions into the release. |
 | [initializeHistory](../curation-history.ts), [initializeCuration](../curation-worker.ts) | Append passes with exact inputs and evidence IDs, opportunities with unique member keys, revisions, predecessor edges, decisions, members and teaching links. Separate replaceable preparations keyed by decision with source fingerprint, status and card. Record servings by session, card and position. |
-| [createActivity](../activity.ts), [reader comparisons](../reader-comparison-activity.ts), [recall shadows](../recall-shadow-activity.ts) | Private action spans, parent and dependency edges, job links, comparison and shadow rows. Restrict access and retention under decision 4. Keep durable domain provenance independent of expiring diagnostics. |
+| [createActivity](../activity.ts), [reader comparisons](../reader-comparison-activity.ts), [recall shadows](../recall-shadow-activity.ts) | Private action spans, parent and dependency edges, job links, comparison and shadow rows. Store private developer notes and screenshots separately from captures. Keep learning provenance complete even when diagnostics expire. |
 
 Use UTC instants and preserve the learner's IANA zone. [day.ts](../day.ts)
 falls back to the machine zone. Require a confirmed zone before hosted
@@ -221,21 +274,24 @@ insufficient evidence of a link.
 
 ## Moving the storage boundary
 
-At the cited revision, running `git grep -lE 'DatabaseSync|node:sqlite' -- '*.ts'`
-in the journal finds 73 files, **including tests, reports and read-only
-language access**. That is a coupling indicator, not a count of production
-repositories. [transaction](../practice-storage.ts) takes synchronous
+Redesign storage where it simplifies the next operation. Split out records
+that need independent ownership checks, ordering or concurrent claims. Keep
+structures that work well, such as a frozen card read as a unit. Convert
+data without redesigning the exercise or changing its meaning.
+
+[transaction](../practice-storage.ts) takes synchronous
 callbacks. [openJournal](../journal.ts) combines lazy SQL reads, mutation,
 receipts, card selection and worker startup. Simply making the outer callback
 async could commit before its writes finish.
 
-**First deployable cut.** Build the dedicated entry point, sign-in shell,
-capture form and detail view, a small async PostgreSQL repository and one
-worker handler. Migrate only control, settings, original and attachment,
-saved piece, encounter/action, receipt, job, interpretation and minimal trace
-records. The worker reads back the actual JPEG and text, passes them through
-the stub model boundary and publishes one attributed result. No startup of
-the local journal, no full-state endpoint and no general practice port.
+**First deployable cut.** Build the async PostgreSQL repository and one
+worker handler first. Follow with the dedicated entry point, sign-in shell,
+capture form, detail view and packaging. Migrate only control, settings,
+original and attachment, saved piece, encounter/action, receipt, job,
+interpretation and minimal trace records. The worker reads back the actual
+JPEG and text, passes them through the stub model boundary and publishes one
+attributed result. No startup of the local journal, no full-state endpoint
+and no general practice port.
 Include a small synthetic source-to-row fixture with each new slice.
 
 **Then move one workflow at a time.** Expose typed async operations such as
@@ -258,7 +314,7 @@ domain calculations and rendering where they are independent of storage.
   answer, evidence, follow-up, receipt and revision together. Recheck receipts
   before reporting stale input. Lost races reload or return conflict.
   Do network work strictly between transactions.
-- Keep the local SQLite app usable until cutover. Extract pure transitions
+- Keep the local SQLite app in daily use until cutover. Extract pure transitions
   when moving a path, with the existing local reader supplying equivalent
   inputs for comparison on fixtures. Test the same cases against PostgreSQL.
   Practice changes land in the shared rules and cases. Track unmoved reads
@@ -266,6 +322,12 @@ domain calculations and rendering where they are independent of storage.
   modules and rerun comparisons whenever local persistence changes. No dual
   writes, SQL emulation or perpetual adapter. Retire the conversion path
   after cutover. Keep the immutable language databases read-only.
+- Port learning and Daily mix after the other product areas. Selection
+  rules can be exercised early against fixed evidence fixtures. Follow the
+  local [open writing switch](../open-writing.ts) (paused by default),
+  preserve historical work and compare the [Skip exercise action](../public/practice-form-actions.js)
+  on unanswered cards, including the [skip event and follow-ups](../journal.ts).
+  Keep it distinct from skipping a form for today after an answer.
 
 ## Shared workers and model calls
 
@@ -274,6 +336,14 @@ claims. [curationWorker](../curation-worker.ts) has a singleton worker row and
 process-local ownership. [startReaderGrowth](../reader-growth-queue.ts)
 replays ledger decisions against catalog receipts. Replace those scheduling
 mechanisms with one durable jobs table.
+
+Real learners use shared, service-managed model access. Carry forward the
+[Tutor integration](../tutor.ts), [OpenAI and OpenRouter reader calls](../reader-model.ts)
+and other existing integrations, including comparison and shadow runs.
+The service supplies credentials and controls dispatch. Each call, including
+each comparison arm, uses only its learner's inputs. Use deterministic stubs
+for tests and synthetic accounts. Review provider disclosures and which
+content leaves the service before beta invitations.
 
 1. **Enqueue with the cause.** Store learner, job ID, kind, source ID and
    version, expected input fingerprint, generations, originating action,
@@ -300,8 +370,8 @@ mechanisms with one durable jobs table.
    reader, shadow, media and background calls. Never coalesce across accounts.
 4. **Publish once.** In a new scoped transaction lock in the same order,
    recheck lease token, expiry, generations, pending status and current source
-   fingerprint, including flags and withdrawals. For foreground requests
-   recheck the browser session too. Insert the unique effect receipt, results,
+   fingerprint, including flags and withdrawals. Apply the learner checks
+   to accepted foreground work too. Insert the unique effect receipt, results,
    evidence, any successor jobs and completion atomically. Stale owners cannot
    update even the replacement claim. Superseded inputs require a fresh plan.
    Recheck a preparation again when serving it. A crash after a provider
@@ -318,10 +388,9 @@ mechanisms with one durable jobs table.
    on explicit resume. Under lock, assign current generations and clear
    claims only for valid intents with no effect receipt, keeping the same
    effect key. Mark obsolete versions superseded. A call already authorized
-   may escape cancellation. Ordinary sign-out drops interactive results
-   and streams but permits an already
-   committed learner job to finish. A restart scans durable pending work and
-   receipts, never old PIDs.
+   may escape cancellation. Sign-out closes browser delivery while
+   accepted requests, durable Tutor work and jobs finish for their learner.
+   A restart scans durable pending work and receipts, never old PIDs.
 
 ## Deployment and recovery
 
@@ -333,10 +402,12 @@ Build a dedicated allowlisted context from a clean checkout. The
 Node 24 patch at least 24.13 and base image digest, install from the journal
 [package](../package.json) and lockfile with `npm ci`, and include the
 transitive root modules used by [recall](../recall-typo.ts) and
-[the dictionary](../reader-dictionary.ts), static resources, reader samples
-used by [createLookupService](../reader-lookup-service.ts) and required PDF
-assets from [server.ts](../server.ts) as those paths land. Exclude checkout
-data, local profiles, credentials, developer tools and arbitrary caches.
+[the dictionary](../reader-dictionary.ts), static resources and required
+PDF assets from [server.ts](../server.ts) if PDF import ships. Supply
+[createLookupService](../reader-lookup-service.ts) with the verified release
+and the learner's catalog snapshot in place of seed data. Exclude checkout
+data, local profiles, credentials and arbitrary caches. Package private
+developer tools separately from the public service.
 
 Fetch and verify the [v1 release](../language-assets/README.md#fetch-and-verify-a-release)
 including the registry, manifests, ID and transition maps and notices. Pin
@@ -362,33 +433,48 @@ the synthetic environment. Require explicit enablement for real learners.
 
 ### Back up and notice failures
 
+**Before relying on hosted writes**, take encrypted off-machine backups,
+archive WAL continuously and preserve matching builds and language assets.
+Make backup failures, archive gaps, disk pressure and service or worker
+failures visible to the operator. Verify one [full restore](#full-restore)
+on an isolated host. Build this alongside import. Defer elaborate automation
+and recurring drills.
+
+**Phase in the recovery targets.** Aim for at most five minutes of lost
+writes, 30 days of point-in-time history and a best-effort four-hour restore.
+These are unmeasured targets, with no high-availability or on-call commitment.
+History accumulates from the first recoverable backup. An archive outage
+can extend the loss window. Report actual coverage, lag and drill times
+separately from the targets.
+
 Use [pgBackRest](https://pgbackrest.org/user-guide.html) to an encrypted
 repository on an independently administered second machine. Weekly full,
 daily differential, continuous [WAL archiving](https://www.postgresql.org/docs/17/continuous-archiving.html)
 with a one-minute archive timeout for quiet periods. Confirm success only on
 durable off-host delivery. Keep a recoverable base plus uninterrupted WAL
-and timeline history covering decision 3's window. Use
+and timeline history as the window grows. Use
 [time-based retention](https://pgbackrest.org/configuration.html) and test
-the oldest promised point. Protect repository snapshots against deletion by
-VPS credentials. Escrow decryption keys, configuration and recovery access
-separately. Keep a restricted, append-only off-host operator log of binding,
-disablement, erasure and provider permission changes. If its currency is
-uncertain, keep affected accounts closed until reconciled. WAL does not
-preserve host config. Encrypt temporary exports,
+the oldest retained point as coverage builds. Protect repository snapshots
+against deletion by VPS credentials. Escrow decryption keys, configuration
+and recovery access separately. Keep a restricted, append-only off-host
+operator log of binding, disablement, erasure and provider permission
+changes. If its currency is uncertain, keep affected accounts closed until
+reconciled. WAL does not preserve host config. Encrypt temporary exports,
 restrict access and remove them after verification.
 
-Monitor from outside the VPS. Write a periodic synthetic heartbeat and track
+Start with operator checks. As monitoring develops, observe from outside
+the VPS. Write a periodic synthetic heartbeat and track
 its archived WAL position, queue of unarchived bytes, last successful backup
 and verification, disk and WAL headroom, restore drill age and TLS expiry.
-Alert on missing heartbeat or archive lag over five minutes, backup age over
-26 hours, low space, failed checks or a missing release. Also watch authenticated
-synthetic save/reopen and worker latency, oldest ready job, lease expiries,
-discarded completions, stuck pending answers, ownership violations and error
-rates. Use counts and opaque correlation IDs, no content, tokens, URLs or
-model inputs. On archive failure investigate before pruning anything, pause
-writes before space or loss limits are breached and verify catch-up. Store
-drill dates, targets, actual loss window, elapsed recovery, checks and
-operator sign-off off-machine.
+Proposed alerts include missing heartbeat or archive lag over five minutes,
+backup age over 26 hours, low space, failed checks or a missing release.
+Also watch authenticated synthetic save/reopen and worker latency, oldest
+ready job, lease expiries, discarded completions, stuck pending answers,
+ownership violations and error rates. Use counts and opaque correlation IDs.
+Exclude content, tokens, URLs and model inputs. On archive failure investigate
+before pruning anything, pause writes if space or recoverability is at risk
+and verify catch-up. Store drill dates, targets, actual loss window,
+elapsed recovery, checks and operator sign-off off-machine.
 
 ### Full restore
 
@@ -407,22 +493,26 @@ operator sign-off off-machine.
    Clerk and independent operator records of access changes. Require positive
    reconfirmation where uncertain. Require new Clerk sessions issued after
    recovery. Apply current erasure records and retention limits before
-   serving data. Rotate compromised secrets. Check constraints,
-   receipts, byte hashes, links, lookup flags, practice and pending effects.
+   serving data. Rotate compromised secrets. Check constraints, receipts,
+   byte hashes, links and pending effects for the restored release. Include
+   lookup flags and practice as those records land.
    Exercise synthetic sign-in, negative isolation and worker replay with stubs.
 4. For real recovery, establish a new backup and verified archive stream,
    confirm only one writer, reopen HTTPS, then resume reviewed pending jobs.
    In either restore, hold uncertain external effects for operator review.
    A provider may have handled a call whose receipt was lost after the target.
-   For a drill destroy the isolated copy after recording results. Rehearse
-   both restores before personal use, after material schema or recovery
-   changes and quarterly.
+   For a drill destroy the isolated copy after recording results.
 
 ### Restore learner A without rewinding B
 
-The target is **A's entire journal at T**. This deliberately discards A's later
-journal changes subject to decision 5. The live cluster remains authoritative
-for access and everyone else's work.
+**Required before beta invitations.** Implement and rehearse this after
+personal deployment. Import and owner use need the schema inventory but
+neither depends on a single-learner restore. The live cluster remains
+authoritative for access and everyone else's work.
+
+The proposed procedure reconstructs **A's entire journal at T**. Replacing
+A would discard later changes. Decide who can authorize that loss and what
+to salvage before using replacement. Stop at a private export if unresolved.
 
 1. Restore to T in an isolated cluster as above, with no network dispatch.
    Check the historical UUID against the current binding and operator audit.
@@ -432,13 +522,14 @@ for access and everyone else's work.
    table manifest, with IDs, parent links, counters, bytes, pending intents,
    completion receipts and retained traces. Verify row counts and hashes.
    Exclude access, sessions, leases, control audit and shared assets. Apply
-   the current retention cutoff and any later erasures from the independent
+   any applicable retention limits and later erasures from the independent
    operator audit. Reject unclassified tables, foreign owners and unresolved
    required edges, including those broken by erasure. Stage privately.
 3. Put A in maintenance under the control lock using a unique operation ID.
-   Advance A's data generation, invalidate A's sessions and stop A's claims. Drain or fence outstanding
-   requests. Preserve an encrypted rollback export of current A. Compare it
-   with T and authorize the loss. Leave B writable.
+   Advance A's data generation, invalidate A's sessions and stop A's claims.
+   Drain or fence outstanding requests. Preserve an encrypted rollback export
+   of current A. Compare it with T and apply the agreed salvage and loss
+   authorization procedure. Leave B writable.
 4. In one transaction under A's control lock recheck identity, generation
    and maintenance operation ID. Use a dedicated restore role subject to RLS.
    Treat it as privileged because the operator selects the learner context.
@@ -460,27 +551,36 @@ for access and everyone else's work.
 
 Run against the packaged HTTPS service, two restricted synthetic Clerk
 accounts, real PostgreSQL runtime roles and deterministic model doubles.
-Use barriers around authorization, dispatch and commit to force both race
-orders. Inspect browser output, server rows, stub inputs and effects through
-independent assertions. Keep the suite as a gate on each added surface.
-Start with capture and a real narrow lookup path. Exercise future record
-types through storage fixtures until their routes ship, then repeat end to end.
+Pause work at admission, dispatch or publication to test the relevant
+boundary. Inspect browser output, server rows, stub inputs and effects through
+independent assertions. Start with capture and one saved-text lookup.
+Run applicable isolation cases on each new surface, first on storage
+fixtures and then end to end as routes ship. Run the recovery rows at
+their own milestones (3d for full restore, 6d for single-learner restore).
 
 | Exercise | Required evidence |
 | --- | --- |
-| Gate and pool reuse | Anonymous, uninvited, wrong issuer or origin, revoked and disabled sessions fail. Unknown, MCP, extension, developer, operator and static traversal paths reveal nothing. Alternate A/B on a one-connection pool through success, rollback and cancellation. Missing scope fails closed, omitted filters see only the bound learner, and cross-owner inserts, updates and references fail. |
+| Gate and pool reuse | Anonymous, uninvited, wrong issuer or origin, revoked and disabled sessions fail. Unknown, MCP, unapproved extension, developer, operator and static traversal paths reveal nothing. Alternate A/B on a one-connection pool through success, rollback and cancellation. Missing scope fails closed, omitted filters see only the bound learner, and cross-owner inserts, updates and references fail. |
 | Concurrent saves | Submit the same word and request ID simultaneously with different notes and JPEG markers. Each reopens only its own original after restart. Repeat with identical bytes and verify two independent rows and jobs. Replay after a lost response gives one effect per learner. Change the body under the same ID and expect conflict. |
 | Swap links and bytes | Exchange capture and image URLs, parent IDs, previews, threads, readings, attempt links, display receipts, lookup and flag IDs. Try reads, writes, nested references and model tool calls. Expect no foreign metadata, content, existence signal or mutation. Inspect response and proxy caches. |
 | Reader and model | Look up the same spelling in distinct contexts, recheck and flag only A. Compare histories, learned senses, evidence, growth receipts, curation inputs and traces. Capture every stub prompt, tool read and byte digest. Require the right marker and absence of the other, including after pool reuse. Verify zero external model traffic. |
-| One browser | Seed old storage keys and outbox, leave A's text, annotation and screenshot drafts open in two tabs. Switch to B, race delayed sign-in and bootstrap responses, use Back, restore a suspended tab, reload, lose broadcast and try delayed position writes. Check DOM before hydration, storage, network and object URLs. No A content flashes or sends as B. A stale nonce fails even with B's credentials. |
-| Late results | Hold a save before commit, sign out or disable A, release it and assert no effect. Reverse the race and check only A has one receipt. Delay a stream, background call and preparation. Sign-out hides replies while A's committed job can finish. Disable then re-enable before release and verify old generations cannot publish. Change a flag or source while paused and reject the obsolete plan. |
+| Draft recovery | Reload in the same tab during a conversation and an unanswered exercise. Recover text only after verifying the same learner, session and destination. Change thread, advance or skip the card, or start a new session as A. No draft transfers or auto-sends. Check that unsent images disappear on reload and unavailable storage is safe. |
+| One browser | Seed old storage keys and outbox. Leave A's drafts open in two tabs. Sign out and switch to B. Delay sign-in and bootstrap, use Back, suspend a tab, miss a broadcast and try delayed position writes. Check DOM before hydration, storage, network and object URLs. Drafts clear, no A content flashes or sends as B, and a stale view fails even with B's credentials. |
+| Sign-out | Pause an accepted save before commit, sign out A and release it. Expect one A receipt and original even without a browser reply. Let accepted Tutor work and its job finish for A. Hide late replies and streams, reject new requests from the old session and verify the result on fresh A sign-in. |
+| Disablement and stale work | Disable A before publication, then re-enable and release the old request and worker. Neither can publish under the old generation. Pause a preparation and change a flag or source. Reject the obsolete plan. |
+| Screenshots and diagnostics | Normal submission queues automatic interpretation. Fail the stub and reopen the original. If offered, “Just keep it” saves without dispatch. Unsent drafts and developer images never reach the automatic Tutor stub. Check private access, comparison isolation and intact learning links after diagnostic expiry. |
 | Restart and stop | Kill a worker after claim, after stub reply and just after commit. Race two workers over lease expiry including a late first owner. Check one interpretation, growth receipt, teaching effect or serving per logical key, no stranded work, no duplicate successors. Verify pause, drain and hard stop. |
-| Recovery | Archive T with linked images, flags, senses and pending jobs. Complete a stub call after T, add newer work for both, change access and disable A. Rebuild offline through T. Verify no automatic replay of the call. Wrong assets, missing WAL and broken links must fail closed. Separately restore A while B writes. Compare B's rows and bytes plus acknowledged writes, verify current bindings and disablement, reject old A tabs and claims, and inject a mid-replacement failure. Verify a fresh backup after recovery. |
+| Full restore before personal reliance | Archive T with available originals, linked images and pending jobs. Complete a stub call after T, add newer work and change access. Rebuild offline through T with matching assets. Verify no automatic replay of the call. Wrong assets, missing WAL and broken links fail closed. Verify a fresh backup after recovery. |
+| Single-learner restore before beta | Restore A including flags, senses and practice while B writes. Compare B's rows and bytes plus acknowledged writes. Verify current bindings and disablement, reject old A tabs and claims, and inject a mid-replacement failure to prove rollback. |
 
 ## Carrying over the personal journal
 
-Build a one-shot, offline converter from the journal's own SQLite schema and
-sidecars alongside each destination schema change. [hosted-export.cjs](../hosted-export.cjs)
+Start the one-shot offline converter after isolation, in parallel with basic
+operations. Read the journal's SQLite schema and sidecars. Each area adds
+its destination storage, conversion and comparison cases together. Rehearse
+ready areas on stopped private copies while daily work continues locally.
+Report dependencies on unfinished areas explicitly and repeat comparisons
+on the complete journal before cutover. [hosted-export.cjs](../hosted-export.cjs)
 and [importHosted](../hosted-import.ts) transfer old hosted vocabulary and
 schedules. Neither is an input to this process.
 
@@ -488,7 +588,8 @@ schedules. Neither is an input to this process.
 
 1. For private rehearsal the operator supplies a stopped, consistent copy.
    Follow the [runbook](../RUNBOOK.md#select-install-or-roll-back-a-language-release).
-   Stop browser writes, local intake, CLI writers and workers together.
+   Stop browser writes, local intake, CLI writers and workers together
+   to take the copy. Resume local use once the rehearsal copy is sealed.
    [snapshot and copyDatabase](../storage.ts) cover SQLite alone. Include
    the standalone database with committed WAL applied, or a matching raw
    database, WAL and SHM set for recovery on a disposable duplicate. Include
@@ -498,7 +599,10 @@ schedules. Neither is an input to this process.
    `.attachments/`, `.lookups/`, `.catalog.json`, any previous `.bak` and
    `.dev-notes/` beside the database. Record absent versus empty, hash every
    file and record source revision, zone and release digest. Seal and encrypt
-   the set. Keep the previous catalog for recovery only.
+   the set. Keep the previous catalog for recovery only. Inventory old
+   diagnostics even if migration is costly. In that case keep them in the
+   sealed source and document the exclusion. Preserve learning provenance
+   in hosted records regardless of diagnostic import or retention.
 2. Accept only an explicit private copy directory and manifest. Refuse live
    paths, symlinks, unknown schemas or unaccounted files. Open the normalized
    copy read-only, check SQLite integrity and foreign keys and validate all
@@ -513,7 +617,7 @@ schedules. Neither is an input to this process.
    historical receipt fingerprints with their format version. Import no
    identity, credentials, PIDs, active leases or browser state. Map outstanding
    obligations to held work, respecting completed deliveries and growth.
-4. Load in dependency order using the selective restore inventory. Validate
+4. Load in dependency order using the migration manifest. Validate
    before one atomic publication with an import receipt. Rerunning an identical
    completed run verifies its report without writing. A different run against
    populated data must fail. Rehearse twice in independent empty databases,
@@ -539,7 +643,8 @@ on disposable copies.
   teaching, targets, grants, withdrawals, corrections, events, judgments and
   their provenance. Check repeated receipt and pending delivery behavior.
 - Resume the same session, current card, pending answer, queued retries,
-  follow-ups and time totals. Compare [targetStates](../priority.ts),
+  follow-ups and time totals. Compare unanswered skips, their effect on
+  outstanding work and the default pause on open writing. Compare [targetStates](../priority.ts),
   [practiceInputs and deal](../journal.ts) and [collectCuration](../curation-pool.ts)
   equivalents at a day boundary and at capture time. Compare allowed and
   excluded candidates with reasons, due state, reminders, read checks, prior
@@ -548,6 +653,9 @@ on disposable copies.
 - Compare every lookup occurrence, source count, decision chain, wrong flag,
   accepted sense, learned extension, historical resolution, growth receipt
   and admission. Test one subsequent lookup and answer on disposable clones.
+- Trace a model call, run a stub comparison and reopen a private developer
+  note with its screenshot. Verify imported diagnostics against the chosen
+  scope and account for anything kept only in the sealed source.
 
 Block cutover on any unexplained difference, omitted required original,
 broken required link, duplicate effect or owner mismatch. List source gaps
@@ -555,85 +663,177 @@ and intentional exclusions separately. Never fabricate missing evidence.
 
 ### One writer
 
-After rehearsals, freeze the converter and source format briefly. Stop local
-writers and intake, preserve the final stopped set off-machine, then repeat
-the exact import and comparisons for the verified personal binding. Check
-the final delta from rehearsal. Take and verify a hosted backup including
-the load. With writes and workers held, check sign-in, original links, images
-and practice resume through a read-only acceptance session restricted to
-the confirmed owner. Before acceptance, failure can discard the closed
-destination and reopen the preserved source. On acceptance record the boundary,
-keep SQLite offline, open hosted writes and release validated jobs. After
-the first hosted write recover or repair PostgreSQL. Switching back would
-lose new work. Retain the source encrypted and read-only. No sync, compatibility
+**Final acceptance.** Repeat the complete import and comparison from a
+stopped private copy. Verify all six essentials on a disposable destination.
+Separately repeat the two-account isolation checks with synthetic data.
+Review the full restore evidence, failure visibility, release match, private
+tooling and real provider configuration. Keep tests and rehearsals stubbed.
+Record outstanding limits and the go/no-go decision in the runbook.
+
+**Production cutover requires separate, explicit authorization from Justin.**
+A merged PR or successful rehearsal grants no permission to switch writers.
+Once authorized, freeze the converter and source format briefly. Stop local
+writers, workers and external intake. Preserve the final stopped set
+off-machine, repeat the exact import and comparisons for the verified
+personal binding and check the delta from rehearsal. Take and verify a
+hosted backup including the load. With writes and workers held, check
+sign-in, original links, images and practice resume through a read-only
+acceptance session restricted to the confirmed owner.
+
+Before opening hosted writes, failure can discard the closed destination and
+reopen the preserved source. On acceptance record the boundary, keep SQLite
+offline, open hosted writes and release validated jobs. Leave ChatGPT intake
+paused. Observe daily use with service-managed models. **After hosted writes
+begin, repair or recover PostgreSQL.** Returning to SQLite would lose new
+work. Retain the source encrypted and read-only. No sync, compatibility
 service or continuing migration lane.
 
 ## Owner decisions
 
-These are proposals for approval, independent of the settled hosting direction.
-Packet numbers identify the first dependency.
+These eight decisions govern implementation and acceptance.
 
-1. **Does sign-out stop already saved work?** Cancel all outstanding jobs or
-   allow committed work to finish. Recommend letting saved work finish for the same
-   enabled learner. Cancel session-bound interactions and use disablement
-   to halt both. Blocks packet 1's race contract.
-2. **Should drafts survive reload?** Choose memory only or authenticated
-   private server drafts with expiry. Recommend memory only initially.
-   Reload loses unsent text and images, and the browser retains no durable
-   private draft for the next account. Blocks packet 1's client behavior.
-3. **What loss window and recovery cost are acceptable?** Choose nightly
-   recovery only as a service target with best-effort WAL, or target at most
-   five minutes of lost writes, four hours to restore and 30 days of
-   point-in-time coverage. Recommend the latter, subject to measured drills
-   and off-machine storage cost. Archive outages can exceed these targets.
-   Blocks packet 3's alerts and acceptance thresholds.
-4. **Which diagnostics travel and how long do they stay?** Import full private
-   traces and developer notes, or keep historical diagnostics in the sealed
-   source. Recommend the latter, with 14 days of minimal scoped operational
-   spans in service, no raw prompt logging and no hosted dev notes or their
-   screenshots. Backups age out separately. Keep learning evidence, curation
-   history and learner screenshots regardless. Blocks trace expansion in
-   packet 2 and final import exclusions.
-5. **What may a selective restore discard?** Replace A as of T after explicit
-   review of newer losses, or stop at an offline export for manual salvage.
-   Recommend replacement only with recorded authorization and rollback copy.
-   No automatic merge. Blocks packet 4's production restore procedure.
-6. **Is local ChatGPT intake needed on day one?** Pause it at cutover or
-   require a separately scoped authenticated replacement first. Recommend
-   pausing and retaining earlier external notes. Blocks packet 11 if a
-   replacement is essential.
-7. **Which real model calls may leave the VPS?** Keep stubs, enable only
-   approved providers and input types, or enable every existing integration.
-   Recommend an explicit provider and task allowlist for the personal account
-   with shadow calls off. Confirm disclosure and permission before beta.
-   Blocks real dispatch in packet 11.
-8. **May a model receive screenshots?** Choose storage only, an explicit
-   per-image action or automatic analysis. Recommend sending only the image
-   the learner explicitly asks the tutor to interpret. Blocks enabling real
-   image interpretation in packet 11. Saving an original works either way.
+1. **Sign-out ends browser access.** Authenticate incoming work and reject
+   stale or unauthorized requests. Finish accepted requests, durable Tutor
+   work and jobs for the original learner even when the browser gets no
+   reply. Hide late output. Disabling a learner stops work and invalidates
+   old claims.
+2. **Prefer inexpensive same-tab text recovery.** After reload, verify the
+   learner, session and exact conversation or exercise before restoring
+   text. Clear on sign-out or account switch. Never replay across sessions.
+   Unsent images can stay in memory.
+3. **Phase in recovery targets.** Aim for five minutes of possible loss,
+   30 days of point-in-time history and a best-effort four-hour restore.
+   These are unmeasured targets with no high-availability or on-call promise.
+4. **Keep useful private diagnostics.** Support model activity, comparisons
+   and developer notes. Exact retention and historical import are open.
+   Keep the sealed source if conversion is costly. Learning provenance
+   survives diagnostic expiry.
+5. **Restore one learner before beta invitations.** Preserve that option in
+   the schema. Defer implementation until after personal deployment. Decide
+   loss authorization and salvage when designing the operator procedure.
+6. **Pause new ChatGPT intake at cutover.** Carry over existing notes and
+   the practice they support. Future intake needs its own learner-bound
+   authorization.
+7. **Provide real models for real learners.** Share service-managed access,
+   preserve existing integrations and comparisons and isolate each learner's
+   inputs. Stub tests. Revisit provider disclosures before beta.
+8. **Interpret normally submitted screenshots automatically.** Save the
+   original independently. Keeping “Just keep it” for storage alone is
+   recommended. Never send unsent drafts or developer screenshots to
+   automatic Tutor processing.
+
+### Still open
+
+- Which reading imports does Justin use daily (paste, URL, PDF, extension)?
+  Which Talk interactions, if any, must accompany access to past turns?
+- How should Justin reach the private tools? Which historical diagnostics
+  justify conversion, and how long should each class be retained?
+- Which parts of the proposed local session machinery add necessary protection
+  beyond verified Clerk sessions? Test a simpler implementation against the
+  same sign-out, stale-tab and switch cases.
+- Before beta, settle selective loss authorization and salvage, and review
+  disclosures for providers, comparison calls and the context they receive.
 
 ## Build packets
 
-Each row targets one review PR. M covers one workflow and L an integrated
-slice with its storage and tests. Dependencies are minimum prerequisites. Run earlier
-gates again on each extension. The converter grows with the tables, while
-personal data stays out until the private rehearsal. Packet 1 serves work
-item 1, packets 2–4 serve item 2 and packets 5–11 serve item 3.
+Each row is a proposed review PR. Sizes estimate review scope. S covers a
+focused check or procedure, M one workflow and L a workflow with several
+coupled storage and runtime changes. Split larger rows further if a smaller
+change can prove a useful result. “Needs” lists the dependencies for that
+proof. Reuse the [isolation suite](#isolation-and-recovery-test-plan) on
+every new surface.
 
-| # | Work and size | Needs | What the PR proves |
+The **hosted integration lead** coordinates edits to [journal.ts](../journal.ts)
+with the local practice maintainer. Assign one writer at a time to that file,
+land shared rule extractions with local regression cases and refresh comparisons
+after local changes. Other contributors can work in parallel in separate
+modules against agreed inputs, receipts, scoped transactions, job claims
+and import ID mappings.
+
+### 1–2. Packaged service and isolation
+
+Foundation work starts with two changes, 1a and 1b. Both use synthetic
+learners and deterministic model doubles.
+
+| PR | Scope and size | Needs | Proof |
 | --- | --- | --- | --- |
-| 1 | **Packaged two-account slice** · L | Decisions 1–2 | Clean build boots with pinned assets over HTTPS. Two invited users can each save and reopen a note and JPEG, with one durable stub interpretation. Only this narrow UI and API ship. |
-| 2 | **Isolation harness and narrow reader path** · M | 1, decision 4 | Add one saved-text lookup, flag and stub growth operation. Exercise the browser, pool, colliding requests, model, late result and restart rows of the test plan. |
-| 3 | **Backup, monitoring and full recovery** · M | 2, decision 3 | Rebuild a blank host to T from independently retained artifacts, observe failure alarms and measure recovery. |
-| 4 | **Selective recovery** · M | 3, decision 5 | Replace A under a fence while B writes. Prove rollback, unchanged current access and no stale effects. Require every future migration to extend this drill. |
-| 5 | **Import foundation and originals** · M | 4 | Validate stopped fixture sets, map IDs and load originals, board, settings, media and receipts twice with identical projections. |
-| 6 | **Conversation and capture paths** · L | 5 | Port Tutor, Talk, intake and delivery using scoped context. Reopen imported conversations, source links and confirmations without repeating effects. |
-| 7 | **Reading and dictionary** · L | 5–6 | Resume documents, previews and annotations. Reconstruct full lookup evidence, private senses and ordered growth from sidecars. |
-| 8 | **Learning record and selection inputs** · L | 6–7 | Port events, judgments, admissions, targets and teaching. Match eligibility, exclusions and due inputs at fixed times. |
-| 9 | **Practice session and attempts** · L | 8 | Resume deck, pending answer and obligations. Commit answer, effects and receipt atomically under conflict and restart. |
-| 10 | **Curation and remaining workers** · L | 9 | Port comparison history, prepared pool and serving. Move feedback and media jobs with their owning workflows in packets 5–9. Match candidate evidence and reject stale plans. Check every job and route against the inventory. |
-| 11 | **Personal rehearsal and cutover runbook** · M | 10, decisions 4, 6–8 | Repeat private comparison, isolation and both restore drills on the complete schema. Document the go/no-go evidence. Run the cutover separately after explicit authorization, then observe daily hosted use. |
-| 12 | **Chronological History** · L | Personal deployment | Follow original → actions → interpretations → evidence → dependent practice. Retire the Scrapbook surface while preserving its material. Repeat isolation and recovery before inviting two or three beta learners. |
+| 1a | PostgreSQL ownership, capture storage, receipt and worker · L | Empty PostgreSQL 17 database and synthetic identities | With runtime roles, save a note and JPEG atomically. A restarted worker reads the saved bytes and publishes one attributed stub result. |
+| 1b | Sign-in, capture page, detail view and HTTPS package · L | 1a | Boot cleanly with pinned assets. Two restricted synthetic accounts can each submit, close and reopen their own original and result. |
+| 2a | Two-account isolation harness · M | 1b | Force pool reuse, colliding IDs, foreign links, delayed replies, reload, switch, sign-out, disablement and worker restart through the package. Verify that accepted work finishes only for its owner and stale views cannot act. |
+| 2b | Narrow saved-text lookup, wrong flag and stub growth · M | 1b, 2a harness | Look up the same word in two saved notes. A's flag affects only A's evidence, calls and learned sense. |
+
+### 3. Import and basic operations in parallel
+
+Start both paths after 2b. Import needs the ownership and reference rules.
+A verified full restore is required before relying on hosted writes.
+
+| PR | Scope and size | Needs | Proof |
+| --- | --- | --- | --- |
+| 3a | Stopped-set manifest and source reader · M | 2b | Reject live paths, unsupported formats, bad hashes and missing sidecars on synthetic sets. Identify hidden records and outstanding work. |
+| 3b | ID mapping, atomic load and comparison harness · M | 3a | Load the foundation records twice in independent empty destinations. Compare links, bytes and receipts. Reject wrong owners and recover from interruption. |
+| 3c | Off-machine backup, WAL, release archive and basic failure checks · M | 2b, independent of 3a–b | Locate matching build and language assets for a recovery point. Detect failed backup, archive lag and service or worker failure. |
+| 3d | Full restore procedure and evidence · M | 3c | Restore to a marked point on an isolated host. Verify data, access and job fences, record observed loss and time, and reject gaps or mismatched assets. |
+
+### 4. Daily use, one area at a time
+
+Start once the shared interfaces in 3b hold. The operations path can
+continue alongside the product work. Each area owns its migrations, scoped
+reads and writes, conversion, source and destination comparisons, and worker
+and browser cases. Add real provider adapters with the workflows that use
+them and test through stubs. The rows below give integration order. Work
+on independent modules can overlap once their shared interfaces are stable.
+
+| PR | Scope and size | Needs | Proof |
+| --- | --- | --- | --- |
+| 4a | Capture, originals, board, settings and media · L | 3b | Reopen imported pieces, external notes and attachments. Compare visibility and media decisions. Save a new image through model failure without losing it. |
+| 4b | Tutor context and conversation history · M | 4a | Resolve ordered Talk turns, reflections, takeaways and Tutor messages from imported sources. Build context for only the verified learner. |
+| 4c | Tutor replies, intake routing and durable delivery · L | 4b and daily Talk scope | Follow up on a capture, restart mid-delivery and recover one reply and its actions. Check any required Talk interactions. Preserve external note destinations with new external intake closed. |
+| 4d | Reading documents, daily import methods and progress · M | 4c, daily import choice | Compare immutable blocks, bookmarks and finishes. Import and resume on another device. Check ownership and expiry of any previews. |
+| 4e | Annotations, selections and reading discussions · M | 4d | Reopen a linked exchange at the same passage. Restore text only to the correct annotation. |
+| 4f | Dictionary lookup, recheck, ledger and private catalog growth · L | 4d and 2b, parallel with 4e | Resolve imported senses against the pinned release. Compare decision chains and flags. Replay growth in order without duplicate or shared effects. |
+| 4g | Private model activity and comparison tools · M | 4e–f, private access choice | Inspect a call and run isolated comparisons with stubs. Deny public access and preserve learning evidence when a trace expires. |
+| 4h | Developer notes and screenshots · M | 4e–f and private access choice, parallel with 4g | Save and reopen private notes. Check diagnostic import or sealed exclusions and absence of developer images from Tutor inputs. |
+| 4i | Operator controls and failure visibility for product jobs · M | 3c, 4e–f, parallel with 4g–h | Find a stuck job, pause dispatch, restart and retry safely. Check content-free logging and credential isolation. |
+
+**Learning and Daily mix come last** because local practice is changing.
+Only the pure selection work in 4j can start early against fixed evidence
+fixtures. Integrate with the current local rules and cases before acceptance.
+
+| PR | Scope and size | Needs | Proof |
+| --- | --- | --- | --- |
+| 4j | Selection rules and shared fixture cases · M | Fixed inputs and a coordinated extraction from local practice | At fixed instants match allowed and excluded candidates, reasons, priorities and day boundaries. |
+| 4k | Learning events, judgments, admissions, targets and teaching · L | 4g–i | Follow evidence from a capture, external note and lookup to the same derived states. Compare withdrawals and corrections without relying on traces. |
+| 4l | Curation history, preparation and selection integration · L | 4j–k | Compare selection on stored evidence with the shared rules, preserve decision ancestry, reject obsolete preparations and recover pending work once. |
+| 4m | Daily mix sessions, serving and skips · L | 4l | Resume the same deck and cursor. Claim one ready card, skip an unanswered exercise, preserve obligations and respect the default open-writing pause. |
+| 4n | Answers, attempts, feedback and follow-ups · L | 4m | Resume a pending answer. Under conflict and restart commit one submission, receipt and learning effect. Compare retries, teaching, grading comparisons and time totals. |
+
+### 5. Rehearsal and personal acceptance
+
+Run 5a as soon as the first area is ready. Apply it within each later area
+PR. Keep private inputs and diffs out of review artifacts.
+
+| PR | Scope and size | Needs | Proof |
+| --- | --- | --- | --- |
+| 5a | Per-area private rehearsal procedure and checks · S | 3b and first ready area, parallel with later ports | On a stopped private copy compare the ready area, identify deferred links and report only counts and categories. |
+| 5b | Complete acceptance and cutover runbook · M | All of 4, area rehearsals and 3d | Repeat import and all six daily flows on disposable copies. Reconcile every route, job and required link. Record isolation, restore evidence, remaining risks and the single-writer checks. |
+
+[Production cutover](#one-writer) is a separate operation after 5b. Obtain
+Justin's explicit authorization before running it. Confirm the owner can
+use the hosted journal daily and record real model and operational results
+separately from test evidence.
+
+### 6. After personal deployment, before beta invitations
+
+History and single-learner recovery can proceed in parallel. Extend the
+restore inventory for any new History records and exercise both together.
+
+| PR | Scope and size | Needs | Proof |
+| --- | --- | --- | --- |
+| 6a | Chronological History and source navigation · M | Personal deployment | Follow an original through actions, interpretations, evidence and dependent practice in order. Preserve material when retiring the Scrapbook surface. |
+| 6b | History corrections · M | 6a | Append a correction and find affected future work while retaining the attempt and its exact sources. |
+| 6c | Single-learner export and validation · M | Personal deployment and 3d | Reconstruct A at T with all required links and bytes. Exclude B, current controls and erased content. |
+| 6d | Fenced replacement and rollback · L | 6c and agreed procedure for loss and salvage | Restore A while B writes, inject failure, recover A and verify B's newer work, current access and rejection of stale claims. |
+| 6e | Invitation readiness checks and disclosures · S | 6b and 6d | Verify both synthetic journeys through History and recovery on the packaged release. Review provider disclosures and document any blockers before inviting learners. |
 
 The design establishes no production readiness by itself. Stub runs can prove
 ownership and restart behavior. Real model quality, operating costs and actual
