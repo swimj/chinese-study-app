@@ -312,6 +312,9 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
   border-bottom: 0;
 }
 .practice-paper .feedback .answer-text { font: 1.2rem/1.6 var(--han); }
+.feedback .recall-response { margin: .2rem 0; }
+.feedback .recall-option { margin: .55rem 0 0; }
+.feedback :is(.recall-response, .recall-option) .small { margin-inline-end: .3rem; }
 .word-progress {
   display: inline-flex;
   gap: .23em;

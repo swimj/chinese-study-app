@@ -207,7 +207,10 @@ before revealing the answer. Only the submission the learner keeps counts.
 On first attempts and retries, the rule accepts the reference and listed
 alternatives. For a nonmatch the journal saves the pending submission before
 the tutor evaluates the submitted wording against the cue and intended skill.
-An accepted alternative earns full recall credit.
+An accepted alternative earns full recall credit. In both immediate and
+Recent feedback, **Correct** confirms what the learner wrote. Any tutor
+comment follows it, then the card’s answer appears as another option for
+this cue. Spacing or punctuation alone never calls for a second option.
 
 When the learner gets the target right and the intended meaning remains
 clear, a small typing slip elsewhere earns credit with a brief fix. For

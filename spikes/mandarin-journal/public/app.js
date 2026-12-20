@@ -848,6 +848,52 @@ function readCheckContent(card, headingTag) {
   }
   return body;
 }
+
+function appendAcceptedRecall(box, attempt, card, result, next) {
+  const reference = attempt.card.answer;
+  // Compare wording for display only. The stored verdict already settled credit.
+  const wording = text => text.normalize('NFKC').replace(/[\s\p{P}]/gu, '');
+  const different = wording(attempt.answer) !== wording(reference);
+  // Tutor feedback starts with the card answer on its own line. Older rule
+  // results can contain the entire card explanation instead of just the answer.
+  const prefix = reference + '\n';
+  let comment = '';
+  if (attempt.gradeSource === 'tutor' && result.feedback !== reference)
+    comment = result.feedback.startsWith(prefix) ? result.feedback.slice(prefix.length) : result.feedback;
+
+  if (different) {
+    const response = practiceText(card, 'response', 'span', attempt.answer, 'answer-text');
+    response.lang = 'zh';
+    const line = node('p', undefined, 'recall-response');
+    line.append(node('span', 'You wrote', 'small'), ' ', response);
+    box.append(line);
+  } else {
+    box.append(practiceText(card, 'feedback', 'p', reference, 'result', card.answerReading));
+  }
+  if (comment) {
+    const note = practiceText(card, 'comment', 'p', comment, 'result');
+    if (!attempt.pendingFeedback) trackDisplay(note, { kind: 'feedback', id: attempt.id });
+    box.append(note);
+  }
+  if (!different) return;
+
+  const option = node('p', undefined, 'recall-option');
+  const word = practiceText(card, 'feedback', 'span', reference, undefined, card.answerReading);
+  word.lang = 'zh';
+  option.append(node('span', 'Another option', 'small'), ' ', word);
+  box.append(option);
+
+  // Focus moves straight to Continue. Omit lookup and pinyin controls from its description.
+  if (next) {
+    const summary = node('span', [`Correct. You wrote “${attempt.answer}”.`, comment, `Another option “${reference}”.`]
+      .filter(Boolean).join(' '));
+    summary.hidden = true;
+    summary.id = 'recall-summary';
+    box.append(summary);
+    next.setAttribute('aria-describedby', [summary.id, next.getAttribute('aria-describedby')].filter(Boolean).join(' '));
+  }
+}
+
 function attemptContent(attempt, card, result, next) {
   const box = node('div', undefined, 'feedback');
   const selfReported = card.kind === 'reminder' || card.kind === 'read' || card.kind === 'refresh';
@@ -871,12 +917,6 @@ function attemptContent(attempt, card, result, next) {
       next.setAttribute('aria-describedby', hanzi.id);
     }
   } else {
-    // Older correct results stored the whole explanation in feedback.
-    const tutorCredit = result.correct === true && attempt?.gradeSource === 'tutor';
-    const ruleAnswer = card.kind === 'revision' ? attempt?.answer : attempt?.card.answer;
-    const text = result.correct === true && attempt && !tutorCredit ? ruleAnswer : result.feedback;
-    if (attempt && (result.correct !== true || attempt.answer !== text))
-      box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
     const verdict = node('strong', result.correct === true ? 'Correct' : result.correct === false ? 'Review' : 'Tutor feedback');
     if (result.oneCorrectLeft && next && !attempt?.flagged) {
       const progress = node('span', undefined, 'word-progress');
@@ -886,12 +926,23 @@ function attemptContent(attempt, card, result, next) {
       next.setAttribute('aria-describedby', progress.id);
       verdict.append(progress);
     }
-    box.append(verdict);
-    if (tutorCredit) box.append(node('p', card.kind === 'revision' ? 'One possible revision' : 'The card’s answer', 'small'));
-    const explanation = practiceText(card, 'feedback', 'p', text, 'result', card.answerReading);
-    if (attempt && !attempt.pendingFeedback && (!result.correct || tutorCredit))
-      trackDisplay(explanation, { kind: 'feedback', id: attempt.id });
-    box.append(explanation);
+    if (card.kind === 'recall' && result.correct === true && attempt) {
+      box.append(verdict);
+      appendAcceptedRecall(box, attempt, card, result, next);
+    } else {
+      // Older correct results stored the whole explanation in feedback.
+      const tutorCredit = result.correct === true && attempt?.gradeSource === 'tutor';
+      const ruleAnswer = card.kind === 'revision' ? attempt?.answer : attempt?.card.answer;
+      const text = result.correct === true && attempt && !tutorCredit ? ruleAnswer : result.feedback;
+      if (attempt && (result.correct !== true || attempt.answer !== text))
+        box.append(node('p', 'Your answer', 'small'), practiceText(card, 'response', 'p', attempt.answer, 'answer-text'));
+      box.append(verdict);
+      if (tutorCredit) box.append(node('p', card.kind === 'revision' ? 'One possible revision' : 'The card’s answer', 'small'));
+      const explanation = practiceText(card, 'feedback', 'p', text, 'result', card.answerReading);
+      if (attempt && !attempt.pendingFeedback && (!result.correct || tutorCredit))
+        trackDisplay(explanation, { kind: 'feedback', id: attempt.id });
+      box.append(explanation);
+    }
   }
   if (!attempt) {
     if (next) box.append(next);
