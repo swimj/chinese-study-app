@@ -59,6 +59,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if ((post || req.headers.origin !== undefined) && req.headers.origin !== config.origin) return send(403);
   const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
   if ('x-learner-id' in req.headers || 'x-journal-learner' in req.headers) return send(400);
+  if (path !== '/api/saves' || !post) {
+    if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) > 0) return send(400);
+  }
   if (path === '/api/sign-out') {
     if (req.headers['x-journal-session'] !== sid) return send(409);
     await signOut(pool, scope, sid);

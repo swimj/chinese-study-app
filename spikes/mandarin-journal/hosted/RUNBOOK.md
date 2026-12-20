@@ -7,7 +7,7 @@ personal material out. It has no backup or recovery procedure yet.
 ## Local HTTPS rehearsal
 
 Use an ordinary user with the official Node **24.24.0** distribution, npm,
-Python 3, Bash, Caddy 2 and PostgreSQL 17 binaries on PATH. From
+Python 3, Bash, Caddy 2 and PostgreSQL 17 server and client binaries on PATH. From
 `spikes/mandarin-journal` run the following on Linux.
 
 ```sh
@@ -60,13 +60,13 @@ Build on the target OS and architecture. From the Journal directory run
 bash hosted/build.sh /tmp/journal-release
 sudo cp -a /tmp/journal-release /opt/journal
 sudo chown -R root:root /opt/journal
-sudo chmod -R go-w /opt/journal
+sudo chmod -R a+rX,go-w /opt/journal
 sudo useradd --system --no-create-home journal-web
 sudo useradd --system --no-create-home journal-run-worker
 sudo install -d -m 700 /etc/journal
 cd /opt/journal
 sudo -u postgres createdb journal
-sudo -u postgres psql -X -v ON_ERROR_STOP=1 -1 -d journal < hosted/storage/bootstrap.sql
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -1 -d journal -f hosted/storage/bootstrap.sql
 sudo -u postgres psql -X -d journal
 ```
 

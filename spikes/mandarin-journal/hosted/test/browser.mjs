@@ -55,7 +55,8 @@ function token(who, overrides = {}) {
 const db = new Pool({ user: 'postgres', database: 'journal', port: 5432, host: dir });
 async function setup() {
   await admin.query('create database journal');
-  await db.query('begin;\n' + readFileSync(cwd + '/hosted/storage/bootstrap.sql', 'utf8') + '\ncommit;');
+  execFileSync('psql', ['-h', dir, '-p', '5432', '-U', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1',
+    '-1', '-d', 'journal', '-f', 'hosted/storage/bootstrap.sql'], { cwd, env: { PATH: process.env.PATH } });
   for (const role of ['web', 'worker', 'migrator']) {
     await db.query("alter role journal_" + role + " password '" + password + "'");
   }
@@ -110,6 +111,9 @@ async function boundaries() {
   assert.equal((await api.get('/api/view', { headers: await bearer('unknown') })).status(), 403);
   const a = await headers('A'), b = await headers('B');
   const data = { requestId: randomUUID(), note: 'forbidden' };
+  assert.equal((await api.post('/api/sign-out', {
+    headers: { ...a, 'X-Journal-Session': 'sess_A' + visitNumber }, data: { learnerId: 'B' },
+  })).status(), 400);
   for (const Origin of [undefined, 'https://other.test']) {
     const h = { ...a };
     if (Origin) h.Origin = Origin;
