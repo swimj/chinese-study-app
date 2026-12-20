@@ -1285,6 +1285,26 @@ test('a withdrawn expression remains excluded even when requested in a compariso
   assert.equal((await start(j)).practice.card, null);
 });
 
+test('a requested pattern reaches practice with just its first connector missing', async t => {
+  const form = '之所以…是因为…';
+  const prompt = '我们____改坐火车，是因为航班取消了。';
+  const { j, db } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.trigger === 'ask') return { reply: 'Noted.', action: {
+      kind: 'practice', title: form, detail: 'Explain a decision.', forms: [form],
+    } };
+    if (!ctx.learnerRequests) return demoTutor(ctx);
+    return { action: { kind: 'practice', title: 'Travel', detail: 'Explain a decision.',
+      exercise: { kind: 'recall', prompt, hint: 'The reason we…', choices: [], answer: '之所以', accepted: [],
+        translation: 'We switched to the train because our flight was cancelled.',
+        explanation: '之所以 introduces the decision.' } } };
+  } });
+  await idle(j);
+  await j.act(ask('Can I practise ' + form + '?'));
+  await idle(j);
+  assert.equal(requestRows(db)[0].status, 'ready');
+  assert.equal((await start(j)).practice.card?.prompt, prompt);
+});
+
 test('a writer cannot switch the requested word and gets the rejected draft to repair', async t => {
   const calls: TurnContext[] = [];
   const { j, db } = fixture(t, { ...demo, async tutor(ctx) {

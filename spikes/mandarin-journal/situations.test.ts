@@ -4,7 +4,7 @@ import { randomUUID } from 'node:crypto';
 import test from 'node:test';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
-import { constructionBoundary, plainEnglish, recallFraming } from './situations/core.ts';
+import { clozeEnglish, constructionBoundary, plainEnglish, recallFraming } from './situations/core.ts';
 import { recallCueError } from './situations/recall.ts';
 import { instructionsFor, promptVersions, situationFor, situations, validateTurn, type SituationName } from './situations/index.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
@@ -285,6 +285,14 @@ test('recall writers share construction boundaries while only flexible formats o
   for (const name of ['practiceGen', 'feedback', 'refresh', 'wordVariant', 'correctionLesson'] as const) {
     const instructions = instructionsFor(name);
     assert.equal(instructions.split(constructionBoundary).length, 2, name);
+    assert.equal(instructions.split(clozeEnglish).length, 2, name);
+    assert.match(instructions, /one main thing to retrieve/);
+    assert.match(instructions, /blank one complete part/);
+    assert.match(instructions, /把这件事看得太绝对/);
+    assert.match(instructions, /weave an idiom/);
+    if (name === 'correctionLesson') assert.match(instructions, /Keep both sides of a single phrase/);
+    assert.doesNotMatch(instructions, /elicit the complete construction|blank out the whole pattern/);
+    assert.equal(instructions.includes('producing a whole structure'), name === 'practiceGen', name);
     assert.equal(instructions.includes(recallFraming), name !== 'wordVariant' && name !== 'correctionLesson', name);
   }
 });
@@ -585,6 +593,23 @@ test('a correction cloze must leave the missed 是 for the learner to supply', (
   const recall = { prompt: '这部电影____是一部经典。', hint: 'is considered', translation: 'This film is considered a classic.', answer: '被认为',
     accepted: [], explanation: 'The film is regarded as a classic.' };
   assert.throws(() => validateTurn('correctionLesson', { correctionLesson: { ...lesson, recall } }, ctx), /outside the blank/);
+});
+
+test('a correction recall can leave one clause visible while testing the missed connector', () => {
+  const ctx: TurnContext = { ...base, trigger: 'correctionLesson', correctionLesson: {
+    form: '之所以…是因为…', line: '我之所以没来，所以我病了。', flawedForm: '所以我病了',
+    relatedForms: [], note: 'Introduce the reason.', previousPrompts: [],
+  } };
+  const check = (prompt: string, answer: string) => validateTurn('correctionLesson', { correctionLesson: {
+    quote: ctx.correctionLesson!.line, meaning: 'You were sick.', change: 'Introduce the reason with 是因为.',
+    corrected: '我之所以没来，是因为我病了。', contrast: null,
+    recall: { prompt, answer, hint: 'is because', translation: 'We moved because the rent went up.',
+      accepted: [], explanation: 'The second clause gives the reason.' },
+  } }, ctx);
+  assert.equal(check('我们之所以搬家，____房租涨了。', '是因为').recall.answer, '是因为');
+  assert.throws(() => check('我们之所以____，是因为房租涨了。', '搬家'), /noticed construction/);
+  assert.throws(() => check('我们之所以搬家，是____房租涨了。', '因为'), /noticed construction/);
+  assert.throws(() => check('我们搬家，____房租涨了。', '是因为'), /noticed construction/);
 });
 
 test('correction teaching quotes the actual slip and checks the concrete phrase in a different situation', () => {

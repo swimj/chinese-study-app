@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { recordNoticedTargets } from './noticed-targets.ts';
+import { recallsForm, recordNoticedTargets } from './noticed-targets.ts';
 import { createRecordTables, targetByForm, upsertTarget } from './record.ts';
 import type { Notice } from './situations/notice.ts';
 
@@ -20,6 +20,14 @@ const notice: Notice = {
   intended: [],
   confusions: [{ form: '把…看得太绝对', confusedForm: '看待得那么绝对', evidence: '并不能看待得那么绝对' }],
 };
+
+test('a visible clause can cue a connector, while a compact target stays together', () => {
+  assert.ok(recallsForm('乍一看很贵；____，其实很划算。', '再往深了想', '乍一看…，往深了想…'));
+  assert.ok(recallsForm('一来太贵，____太远，三来没空。', '二来', '一来…二来…三来…'));
+  assert.ok(!recallsForm('三来没空，____太远，一来太贵。', '二来', '一来…二来…三来…'));
+  assert.ok(!recallsForm('别把这件事____。', '看得太绝对', '把…看得太绝对'));
+  assert.ok(!recallsForm('这部电影____是一部经典。', '被认为', '被认为是'));
+});
 
 test('the construction and the flawed use share the attributed slip, independently of other flaws and needs', t => {
   const db = new DatabaseSync(':memory:');

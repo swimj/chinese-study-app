@@ -16,7 +16,10 @@ export function citationAnchors(form: string) {
 export function citedSpan(line: string, form: string): string | undefined {
   if (line.includes(form)) return form;
   const anchors = citationAnchors(form);
-  if (!anchors?.length) return;
+  if (anchors?.length) return anchorSpan(line, anchors);
+}
+
+function anchorSpan(line: string, anchors: string[]): string | undefined {
   const start = line.indexOf(anchors[0]);
   if (start < 0) return;
   let end = start + anchors[0].length;
@@ -26,6 +29,25 @@ export function citedSpan(line: string, form: string): string | undefined {
     end = next + anchor.length;
   }
   return line.slice(start, end);
+}
+
+/** A cloze can leave other clauses visible. The answer itself
+ * must supply a complete anchor, never just the words filling a slot. */
+export function recallsForm(prompt: string, answer: string, form: string): boolean {
+  if (citedSpan(answer, form)) return true;
+  const anchors = citationAnchors(form)?.map(part => part.replace(/^[，；、\s]+|[，；、\s]+$/gu, '')).filter(Boolean);
+  if (!anchors || anchors.length < 2) return false;
+  const [before, after] = prompt.split('____');
+  if (after === undefined) return false;
+
+  // Only look outside the gap across a clause boundary. Keep compact
+  // constructions such as 把…看得太绝对 together.
+  const boundary = /[，。；！？,;!?]/u;
+  const left = before.split(boundary).slice(0, -1).join('，');
+  const right = after.split(boundary).slice(1).join('，');
+  return anchors.some((anchor, i) => answer.includes(anchor) &&
+    (i === 0 || anchorSpan(left, anchors.slice(0, i))) &&
+    (i === anchors.length - 1 || anchorSpan(right, anchors.slice(i + 1))));
 }
 
 export function recordNoticedTargets(db: DatabaseSync, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string,
