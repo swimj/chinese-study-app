@@ -40,7 +40,7 @@ An active withdrawal overrides both paths until undo or a later explicit save. L
 flowchart TD
     E["Events and judgments"] --> S["priority.ts · signalsFrom"]
     S --> L["lifecycle.ts · lifecycle"]
-    S --> C["contrast.ts · contrastsFrom"]
+    S --> C["contrast.ts · contrastHistory"]
     E -->|choice options| C
     S --> T["priority.ts · targetStates"]
     L --> T
@@ -54,6 +54,16 @@ flowchart TD
 [Priority](../../priority.ts) derives signals from bounded grades, lessons and the latest successful notices, excluding flagged answers. [Lifecycle replay](../../lifecycle.ts) uses the lesson's assigned [graduation intervals](../../MODEL.md#recall-and-graduation). A correct typed recall on or after its due day advances the schedule. A miss on recall or choice resets it. Due dates use [local calendar days](../../day.ts).
 
 [Contrast replay](../../contrast.ts) tracks each directional pair separately. Repeated misses or a slip followed by a bounded exercise can enable choice. Correct choices on two distinct local days retire a pair. Substituting that competitor again reopens it. Settling still requires typed recall.
+
+On upgrade the journal records the last event sequence in `record_meta` as
+`comparison_recall_after`. Replay can use earlier days, but only a choice
+after that boundary can earn a [one-time recall](../../MODEL.md#typed-recall-and-choice).
+For targets without a vocabulary policy, the earliest eligible retirement
+supplies the due date and choice event ID. The schedule decision and card
+keep that ID so the worker and deck can recheck them against replay. The
+graded review records it as `comparisonEvent`. A retry or a replay in Past
+mistakes can earn correct recall credit without a miss there settling a
+later review.
 
 [Contrast lessons](../practice-curation.md#contrast-lessons) have their own
 pair on the lesson and answer events. Both leave the vocabulary target list

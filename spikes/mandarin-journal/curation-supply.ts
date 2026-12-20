@@ -43,7 +43,7 @@ export function scheduledTarget(plan: Selection) {
   if (requested(plan) || !recallIntroduction(plan.group)) return;
   const member = plan.members.find(c => c.target);
   const stage = member?.practice?.stage;
-  if (member?.target && (stage === 'scheduled' || stage === 'checkup'))
+  if (member?.target && (stage === 'scheduled' || stage === 'checkup' || stage === 'comparison'))
     return { id: member.target.id, form: member.target.form, due: member.practice?.due, stage };
 }
 

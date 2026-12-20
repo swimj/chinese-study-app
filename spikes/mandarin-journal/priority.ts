@@ -20,7 +20,7 @@
 import { correctionNotice } from './external-triage.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { ReadingSense } from './lookup-encounters.ts';
-import { answerContrast, competingForm, contrastsFrom, type Contrast } from './contrast.ts';
+import { answerContrast, competingForm, contrastsFrom, type ComparisonRecall, type Contrast } from './contrast.ts';
 import { learningDay } from './day.ts';
 import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
 import type { Notice } from './situations/notice.ts';
@@ -147,6 +147,7 @@ export type Ranked = {
   readingSense?: ReadingSense;
   refresh?: { eventId: string; evidence?: string; gloss?: string };
   refreshWhenDue?: Ranked['refresh'];
+  comparisonRecall?: ComparisonRecall;
 };
 const production = new Set<Role>(['needed', 'flawed']);
 /** Signals from a rule-judged (bounded) exercise. */

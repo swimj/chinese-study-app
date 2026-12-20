@@ -5,13 +5,13 @@ import { practiceDay } from './day.ts';
 
 /**
  * Why a card was asked for, which steers its form. teach: a lesson card that teaches a
- * new word and asks nothing. settle: a typed recall of a word taught on a lesson card,
- * at the stage its lifecycle is in.
+ * new word and asks nothing. settle: a scheduled or first typed recall.
  */
 export type TutorPurpose = 'requested' | 'teach' | 'settle' | 'review' | 'weakness' | 'material';
 export type Purpose = TutorPurpose | 'remind' | 'read';
-/** first: the recall after a word's lesson; scheduled: a settling recall; checkup: the one after graduation. */
-export type Stage = 'first' | 'scheduled' | 'checkup';
+/** first: the recall after a word's lesson; scheduled: a settling recall; checkup: the one after graduation.
+ * comparison: one typed recall after recognition, independent of vocabulary graduation. */
+export type Stage = 'first' | 'scheduled' | 'checkup' | 'comparison';
 
 export type CardKind = 'choice' | 'open' | 'recall';
 /**

@@ -1,6 +1,6 @@
 // A contrast belongs to one target and one competing written form. Replay the
 // learner's choices separately from the evidence for recall and graduation.
-import { learningDay } from './day.ts';
+import { addDays, learningDay } from './day.ts';
 import type { RecordedEvent } from './record.ts';
 import type { Signal } from './priority.ts';
 
@@ -8,6 +8,7 @@ export const CONTRAST_CORRECT_DAYS = 2;
 
 export type Contrast = { confusedForm: string; state: 'open' | 'retired'; correctDays: number; reopened?: true };
 export type Contrasts = Map<string, Contrast[]>;
+export type ComparisonRecall = { eventId: string; seq: number; due: string; prompts: string[] };
 
 /** Compare the written forms a learner could actually enter. Cited constructions
  * can end in an ellipsis even when the card asks for just the words before it. */
@@ -74,7 +75,11 @@ function includeUnassigned(byTarget: Map<string, Observation[]>, events: Recorde
 
 /** Signals for one target, in event order. A different miss leaves this pair's
  * recognition alone. An undated attempt cannot establish a learner day or reopen it. */
-function replay(own: Observation[], zone: string): Contrast[] {
+function replay(own: Observation[], zone: string, events: ReadonlyMap<string, RecordedEvent>, after: number) {
+  // Each open claim belongs to the choice that first crossed the threshold.
+  // A single typed answer can settle several pairs for this target.
+  const pending = new Map<string, RecordedEvent>();
+  const prompts = new Set<string>();
   const practice = new Map<string, Set<string>>();
   const misses = new Map<string, Set<string>>();
   const slips = new Map<string, number>();
@@ -97,12 +102,20 @@ function replay(own: Observation[], zone: string): Contrast[] {
         }
       }
     }
+    const event = events.get(s.eventId);
+    if (s.exercise === 'recall' && (s.role === 'correct' || event?.context.comparisonEvent)) pending.clear();
+    if (s.exercise === 'choice' && s.choiceForms && typeof event?.context.prompt === 'string')
+      prompts.add(event.context.prompt);
     if (s.role === 'recognized') {
       for (const form of s.choiceForms ?? []) {
         if (s.knownPairsOnly && !practice.has(form)) continue;
         const days = daysFor(form);
+        const before = days.size;
         days.add(learningDay(s.at, zone));
-        if (days.size >= CONTRAST_CORRECT_DAYS) retiredBefore.add(form);
+        if (before < CONTRAST_CORRECT_DAYS && days.size === CONTRAST_CORRECT_DAYS) {
+          retiredBefore.add(form);
+          if (event && event.seq > after && !event.context.contrastPair) pending.set(form, event);
+        }
       }
       continue;
     }
@@ -115,6 +128,7 @@ function replay(own: Observation[], zone: string): Contrast[] {
       const days = practice.get(form);
       if (days) {
         days.clear();
+        pending.delete(form);
       } else if (s.knownPairsOnly) {
         continue;
       } else if (s.role === 'missed') {
@@ -127,13 +141,18 @@ function replay(own: Observation[], zone: string): Contrast[] {
       }
     }
   }
-  return [...practice].map(([confusedForm, days]) => ({
+  const pairs: Contrast[] = [...practice].map(([confusedForm, days]) => ({
     confusedForm, state: days.size >= CONTRAST_CORRECT_DAYS ? 'retired' : 'open', correctDays: days.size,
     ...(days.size < CONTRAST_CORRECT_DAYS && retiredBefore.has(confusedForm) && { reopened: true }),
   }));
+  return { pairs, pending, prompts };
 }
 
-export function contrastsFrom(signals: Signal[], zone: string, events?: RecordedEvent[]): Contrasts {
+export function contrastsFrom(signals: Signal[], zone: string, events: RecordedEvent[] = []): Contrasts {
+  return contrastHistory(signals, zone, new Map(events.map(e => [e.id, e])), Infinity).contrasts;
+}
+
+export function contrastHistory(signals: Signal[], zone: string, events: ReadonlyMap<string, RecordedEvent>, after: number) {
   const byTarget = new Map<string, Observation[]>();
   for (const s of signals) {
     if (!s.at) continue;
@@ -141,11 +160,16 @@ export function contrastsFrom(signals: Signal[], zone: string, events?: Recorded
     own.push(s);
     byTarget.set(s.form, own);
   }
-  if (events) includeUnassigned(byTarget, events);
+  if (events.size) includeUnassigned(byTarget, [...events.values()]);
+  const recalls = new Map<string, Map<string, ComparisonRecall>>();
   const contrasts: Contrasts = new Map();
   for (const [form, own] of byTarget) {
-    const states = replay(own.sort((a, b) => Date.parse(a.at!) - Date.parse(b.at!) || (a.seq ?? 0) - (b.seq ?? 0)), zone);
-    if (states.length) contrasts.set(form, states);
+    own.sort((a, b) => Date.parse(a.at!) - Date.parse(b.at!) || (a.seq ?? 0) - (b.seq ?? 0));
+    const { pairs, pending, prompts } = replay(own, zone, events, after);
+    if (pairs.length) contrasts.set(form, pairs);
+    if (pending.size) recalls.set(form, new Map([...pending].map(([other, event]) => [other, {
+      eventId: event.id, seq: event.seq, due: addDays(learningDay(event.at!, zone), 1), prompts: [...prompts],
+    }])));
   }
-  return contrasts;
+  return { contrasts, recalls };
 }

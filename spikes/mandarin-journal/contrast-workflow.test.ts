@@ -126,8 +126,10 @@ test('Daily mix retires a practised contrast across learner days and offers it a
       const choice = ctx.exerciseForms?.includes('choice');
       const prompt = choice
         ? (choiceCards++ === 0 ? '我不常看电影，只____去电影院。' : '她不常出差，只____去一趟上海。')
-        : (recallCards++ === 0 ? 'Occasionally; from time to time.' : 'Every now and then.');
+        : (recallCards++ === 0 ? '我平时坐地铁，____也会骑车。' : '他平常自己做饭，____也点外卖。');
       return { action: { kind: 'practice', title: 'Frequency', detail: 'Recall how often it happens.', exercise: {
+        ...(!choice && { hint: recallCards === 1 ? 'occasionally' : 'every now and then',
+          translation: recallCards === 1 ? 'I usually take the subway but occasionally cycle.' : 'He normally cooks but sometimes orders takeout.' }),
         kind: choice ? 'choice' : 'recall', prompt, choices: choice ? choices : [], answer: form, explanation, accepted: [],
       } } };
     },

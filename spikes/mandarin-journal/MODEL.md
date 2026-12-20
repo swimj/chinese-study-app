@@ -232,10 +232,27 @@ recognition and can close session work. Each pair of target and competing form
 has its own [contrast history](contrast.ts). Correct choices on two distinct
 local days retire the pair. A later substitution reopens it and resets its count.
 
+When a pair retires, the journal [schedules one review](design/practice-curation.md#scheduled-reviews)
+for the next local day, starting at midnight. The learner types the practised
+expression in a new Mandarin sentence. Several retired pairs for the same
+expression share that chance. A vocabulary lesson with an assigned schedule
+already covers the expression. A correct typed recall elsewhere after
+retirement also clears the obligation.
+
+One graded attempt settles this review. A miss or **Show me** gets the usual
+feedback and retry without starting a vocabulary schedule. Skipping rests
+the expression as usual. Flagging the recall removes its grade. In either
+case the review remains due. Withdrawing the expression cancels the review.
+A pair stops contributing if it reopens, the learner says they know it, or
+a flag leaves it short of two correct days. Finishing it again earns a new
+recall. Only retirements recorded after the journal first opens with this
+rule qualify. Earlier correct days still count toward an unfinished pair.
+
 The [contrast lesson](design/practice-curation.md#contrast-lessons) checks
 recognition of one difference. Its lesson and quiz create no vocabulary
 targets, graduation schedules or word retries. The quiz records the
-chosen answer and grade. A miss can return in Past mistakes.
+chosen answer and grade. The quiz itself opens no typed review. A miss
+can return in Past mistakes.
 
 **Show me** on recall or choice records an incorrect attempt with outcome
 `revealed`. It differs from a submitted wrong answer but has the same

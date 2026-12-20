@@ -40,7 +40,7 @@ export const contentGap = (gap: string): Gap => ({ gap, retryable: true });
 export const finalGap = (gap: string): Gap => ({ gap, retryable: false });
 type Prepared = { card: QueuedCard } | Gap;
 export type ReviewCandidate = Candidate & {
-  practice: NonNullable<Candidate['practice']> & { stage: 'scheduled' | 'checkup'; due: string };
+  practice: NonNullable<Candidate['practice']> & { stage: 'scheduled' | 'checkup' | 'comparison'; due: string };
 };
 type Options = {
   db: DatabaseSync;
@@ -189,7 +189,8 @@ function orderedPool(db: DatabaseSync, preferReview: boolean) {
     if (order) return order;
     const left = scheduledTarget(a.plan), right = scheduledTarget(b.plan);
     if (!left || !right) return 0;
-    return (left.due ?? '').localeCompare(right.due ?? '') || left.id - right.id;
+    return Number(left.stage === 'comparison') - Number(right.stage === 'comparison') ||
+      (left.due ?? '').localeCompare(right.due ?? '') || left.id - right.id;
   });
 }
 
@@ -408,9 +409,14 @@ export function curationWorker(options: Options) {
       cutoff: Number(db.prepare('SELECT max(seq) AS n FROM events').get()!.n),
       candidates, excluded: {}, evidence: [], lookupLedger: false,
     };
-    const data = { input, eventIds: {} };
+    const eventIds: Snapshot['eventIds'] = {};
+    for (const seq of candidates.flatMap(c => c.events))
+      eventIds[seq] = String(db.prepare('SELECT id FROM events WHERE seq=?').get(seq)!.id);
+    const data = { input, eventIds };
     const groups = candidates.map((c, i): Group => {
-      const rationale = 'Review schedule · ' + c.practice.stage + ' due ' + c.practice.due;
+      const rationale = c.practice.stage === 'comparison'
+        ? 'Comparison retired · one typed recall due ' + c.practice.due
+        : 'Review schedule · ' + c.practice.stage + ' due ' + c.practice.due;
       return { id: c.id, members: [{ id: c.id, rationale }], rationale, focus: c.label,
         objectives: ['production'], introduction: c.practice.refresh ? 'refresh' : 'direct',
         taughtAt: null, decision: 'selected', rank: i + 1 };

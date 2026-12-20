@@ -202,7 +202,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     item.target = row.target;
     if (correction && flagged.has(correction.eventId)) item.target = { ...row.target, correction: undefined };
     item.practice = {
-      due: row.life?.due, stage: row.stage, newLesson: !!row.fresh,
+      due: row.life?.due ?? row.comparisonRecall?.due, stage: row.stage, newLesson: !!row.fresh,
       correction: introductions.has(form), refresh: !!row.refresh, contrast: !!row.contrast,
     };
     link(item, 'target');
