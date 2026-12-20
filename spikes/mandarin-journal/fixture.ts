@@ -3,6 +3,7 @@
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
+import type { Compare } from './curation-worker.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
@@ -78,10 +79,10 @@ async function seedReadingLookups(j: Journal, path: string) {
   lookup('after-the-show', 'street', '一群', 'yì qún', group);
 }
 
-export async function buildFixture(path: string) {
+export async function buildFixture(path: string, compare?: Compare) {
   if (existsSync(path)) rmSync(path);
   mkdirSync(dirname(path), { recursive: true });
-  const j = openJournal(path, offline);
+  const j = openJournal(path, { ...offline, compare });
   const act = (a: Record<string, unknown>) => j.act({ id: randomUUID(), ...a } as Parameters<Journal['act']>[0]);
   try {
     // An earlier session includes a listed alternative, a tutor credit and an ambiguous cue.
