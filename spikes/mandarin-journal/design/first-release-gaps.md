@@ -1,6 +1,6 @@
 # Mandarin Journal gaps for the invited pilot
 
-**Two accounts would share one journal.** Use hosted identity and a private store per learner before inviting a second account. Offline tests show that an unavailable grader can record a miss and failed preparation can look like exhaustion.
+**Two accounts would share one journal.** Follow the [hosted service design](hosted-service.md) for identity, learner isolation and build order. Offline tests show that an unavailable grader can record a miss and failed preparation can look like exhaustion.
 
 At `84fb4d7c`, **partial** means a working path leaves a gap and **missing** means the central guarantee is absent. S, M and L indicate small, medium and large next steps. Paths start in [the journal](../) or at the repository root for leading `/`.
 
@@ -28,7 +28,7 @@ At `84fb4d7c`, **partial** means a working path leaves a gap and **missing** mea
 | Reader | [reader-workflow.ts](../reader-workflow.ts) `readerWorkflow` binds ledger and source. [reader-lookup-service.ts](../reader-lookup-service.ts) `createLookupService`, [lookup-encounters.ts](../lookup-encounters.ts) `readingEvidence` and the learned catalog cache private results. [reader-growth-queue.ts](../reader-growth-queue.ts) `startReaderGrowth` replays decisions with retry timers and no stop handle. |
 | Browser | Reset [public/app.js](../public/app.js) previews and `setFullState` revision tracking, [public/reading.js](../public/reading.js) `queuePosition` writes and any [public/dev-notes-queue.js](../public/dev-notes-queue.js) `devNoteQueue` IndexedDB outbox. |
 
-**Next · L** — Use [/server/db/learner-context.ts](../../../server/db/learner-context.ts) `requireLearnerId` in Clerk mode to select one runtime per learner. Derive connection and files together. Bind jobs to owners, recheck enablement before dispatch and commit, and drain before closing.
+**Next · L** — Scope each transaction to the verified learner, including file access. Bind jobs to owners, recheck enablement before dispatch and commit, and drain before closing.
 
 ### 3. Recovery — Partial
 
@@ -51,9 +51,9 @@ At `84fb4d7c`, **partial** means a working path leaves a gap and **missing** mea
 
 [hosted-export.cjs](../hosted-export.cjs) reads hosted `learner_words`, `lexical_words` and schedules read-only from `/data/app.db` for one selected learner. `count` summarizes legacy and adaptive production attempts. [hosted-import.ts](../hosted-import.ts) `importHosted` upserts eligible targets. This one-way seed records the learner as metadata without verifying destination ownership.
 
-**Next · S** — Rehearse migrating and restoring one of two synthetic stores with identical forms and request IDs. Check import ownership explicitly.
+**Next · S** — Check import ownership with two synthetic learners using identical forms and request IDs.
 
-**Recommendation** — Use private stores with a shared read-only language release. The main risk is skipping a store or pairing it with stale files. Verify each set against the learner registry.
+**Selected route** — Use [learner-scoped PostgreSQL rows](hosted-service.md#what-travels-with-a-learner) and a shared read-only language release.
 
 ### 5. Provider outage — Partial
 
@@ -104,8 +104,10 @@ At `84fb4d7c`, **partial** means a working path leaves a gap and **missing** mea
 ## First two-account hosted test
 
 1. Package the journal and pinned assets behind restricted Clerk access. Keep model dispatch off and use two synthetic accounts.
-2. Route every request and worker to private stores. Test same-browser switching, Back, stale tabs, sign-out and disablement during a pending save.
-3. Run concurrent captures with colliding IDs and distinct markers. Swap links and JPEG IDs. Delay curation, inspect stubbed model inputs and verify neither account reads or changes the other.
-4. Restore one account, verify the other is unchanged, then exercise provider stop and restart before enabling real calls.
+2. Bind every request and worker to its learner. Test same-browser switching, Back, stale tabs, sign-out and disablement during a pending save.
+3. Run concurrent captures with colliding IDs and distinct markers. Swap links and JPEG IDs. Delay saved-text lookup work, inspect stubbed model inputs and verify neither account reads or changes the other.
+4. Exercise provider stop and restart before enabling real calls.
+
+After personal deployment and before beta invitations, [restore one learner](hosted-service.md#restore-learner-a-without-rewinding-b) while the other writes.
 
 **Evidence limits** — 168 focused offline Node tests passed. A simulated DOM retained a failed upload and submitted once on retry. Replaying a photo save over offline HTTP produced one item. Browser launches failed before rendering. Hosted isolation, full recovery, real outages and live-model image judgment remain unverified.
