@@ -1,13 +1,18 @@
 name: Journal composer browser tests
 on:
   pull_request:
-    paths:
-      - 'spikes/mandarin-journal/public/**'
-      - 'spikes/mandarin-journal/browser-tests/**'
-      - 'spikes/mandarin-journal/playwright.config.mjs'
-      - 'spikes/mandarin-journal/package*.json'
-      - 'spikes/mandarin-journal/server.ts'
+    paths: &journal_paths
+      - 'spikes/mandarin-journal/**'
+      - '!spikes/mandarin-journal/**/*.md'
+      - '!spikes/mandarin-journal/design/**'
+      # Shared dependencies of the reader dictionary and typed recall.
+      - 'scripts/lib/cc-cedict.ts'
+      - 'scripts/lib/canonical-words.ts'
+      - 'src/lib/align-vocabulary-pinyin.ts'
       - '.github/workflows/journal-composers.yml'
+  push:
+    branches: [main]
+    paths: *journal_paths
 jobs:
   composers:
     runs-on: ubuntu-latest

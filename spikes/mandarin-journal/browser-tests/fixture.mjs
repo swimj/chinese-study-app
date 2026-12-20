@@ -2,6 +2,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
+import { demoCuration } from '../demo-curation.ts';
 import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
@@ -9,6 +10,20 @@ import { seedCatalogue, seedQueued } from '../test/queued.ts';
 import { buildFixture } from '../fixture.ts';
 
 const demo = { mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => demoTutor(ctx) };
+
+// Rank the openings together, even if startup compares before the last
+// encounter is ready. Practice still schedules the follow-ups itself.
+function lessonDeck(...picks) {
+  return async input => {
+    const candidates = picks.map(pick => input.candidates.find(c => c.label === pick || c.observation?.line === pick));
+    if (candidates.includes(undefined)) return [];
+    // Fill out the week behind them so finishing Past mistakes doesn't
+    // trigger another comparison with its own ranking.
+    const rest = input.candidates.filter(c => !candidates.includes(c));
+    return demoCuration({ ...input, candidates: [...candidates, ...rest] });
+  };
+}
+
 const folder = mkdtempSync(join(tmpdir(), 'journal-composers-'));
 process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 process.on('SIGTERM', () => process.exit());
@@ -46,9 +61,10 @@ if (process.argv[2] === 'daily-target') {
     journal.close();
   }
 } else if (process.argv[2] === 'correction-lesson') {
-  const journal = openJournal(process.env.JOURNAL_DB, demo);
+  const tea = '窗台上搁着半杯茶。';
+  const journal = openJournal(process.env.JOURNAL_DB, { ...demo, compare: lessonDeck('把…看得太绝对', tea) });
   try {
-    for (const message of ['窗台上搁着半杯茶。', '下乡这个事情并不能看待得那么绝对。']) {
+    for (const message of [tea, '下乡这个事情并不能看待得那么绝对。']) {
       await journal.act({ id: crypto.randomUUID(), type: 'chat', source: '', message });
     }
     await journal.act({ id: 'reflect', type: 'reflect', source: '' });
@@ -87,19 +103,22 @@ if (process.argv[2] === 'daily-target') {
   } finally {
     journal.close();
   }
-} else await buildFixture(process.env.JOURNAL_DB);
-if (process.argv[2] === 'keyboard') {
+} else if (process.argv[2] === 'keyboard') {
+  // Keep only learner requests until the reminder has its teaching receipt.
+  await buildFixture(process.env.JOURNAL_DB, input => demoCuration({ ...input, vacancies: 0 }));
   // This journey opens the tutor halfway through practice. Model a learner
   // who already read these replies, so viewport height cannot change which
   // previously taught points are eligible for the reminder shortcuts.
-  const journal = openJournal(process.env.JOURNAL_DB, demo);
+  const journal = openJournal(process.env.JOURNAL_DB, {
+    ...demo, compare: lessonDeck('分心', '透透气', '屠龙之技', '报备', '一群', '我最近在阳台上放了一些鸟食。'),
+  });
   try {
     journal.confirmDisplay(journal.get().tutor.filter(m => m.role === 'assistant').map(m => ({ kind: 'tutor', id: m.id })));
     await journal.curate();
   } finally {
     journal.close();
   }
-}
+} else await buildFixture(process.env.JOURNAL_DB);
 if (process.argv[2] === 'saved-lesson') {
   // Reopen a lesson stored before target ranges were added to the practice view.
   const form = '形成闭环';
