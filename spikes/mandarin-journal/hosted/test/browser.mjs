@@ -10,6 +10,7 @@ import { Pool } from 'pg';
 import { SignJWT } from 'jose';
 import { chromium, request } from 'playwright';
 import { observe, hold, until } from './signals.mjs';
+import { suspend, watchSwitch } from './switch.mjs';
 import { isolation } from './isolation.mjs';
 import { connect } from './fixture.ts';
 
@@ -38,7 +39,12 @@ async function stop(child, signal = 'SIGTERM') {
 }
 async function launch(name) {
   const child = spawn('./node', ['--import', new URL('./observe.mjs', import.meta.url).href, 'hosted/' + name + '.ts'],
-    { cwd, env, stdio: ['ignore', 'pipe', 'inherit', 'ipc'] });
+    { cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
+  child.retries = 0;
+  child.stderr.on('data', chunk => {
+    if (chunk.toString().includes('worker queue unavailable')) child.retries++;
+    process.stderr.write(chunk);
+  });
   observe(child);
   children.add(child);
   await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw new Error(name + ' exited'); })]);
@@ -134,6 +140,10 @@ async function visit(width, account) {
   visitNumber++;
   browser = await chromium.launch();
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 800 } });
+  await context.route('**/*', route => {
+    assert.equal(new URL(route.request().url()).origin, origin);
+    return route.continue();
+  });
   await context.route(issuer + '/**', async route => {
     const jwt = { A: await token('A'), B: await token('B') };
     const body = route.request().url().endsWith('/clerk.browser.js') ? `
@@ -234,6 +244,7 @@ async function reopenNotes() {
 
 async function switching(first) {
   const page = await visit(390, 'A');
+  const wake = await suspend(page, origin, screenshots.get('A'));
   const stale = await page.context().newPage();
   await stale.goto(origin);
   await stale.locator('#note').fill('private draft');
@@ -259,6 +270,7 @@ async function switching(first) {
   const admission = hold('save.accepted', first);
   const accepted = api.post('/api/saves', { headers: a, data: { requestId: randomUUID(), note: 'accepted for A' } });
   const held = await admission;
+  const verifySwitch = await watchSwitch(page, origin);
   await page.route('**/api/sign-out', route => route.abort(), { times: 1 });
   await page.locator('#exit').click();
   await page.getByText('Retry sign-out').waitFor();
@@ -274,6 +286,7 @@ async function switching(first) {
   assert.equal(await submitting.locator('#journal').innerHTML(), '');
   await stale.getByText('Sign-in changed.').waitFor();
   assert.equal(await stale.locator('#note').count(), 0);
+  await wake();
   await stale.reload();
   await back.goBack();
   for (const tab of [page, stale, back]) {
@@ -284,6 +297,7 @@ async function switching(first) {
     assert.doesNotMatch(await tab.locator('body').innerText(), /A 在|private draft|finished for A|discard on Back/);
     assert.equal(await tab.evaluate(() => sessionStorage.getItem('journal.capture')), null);
   }
+  await verifySwitch([page, stale, back]);
   await browser.close();
   const returned = await visit(390, 'A');
   assert.equal(await returned.locator('#note').inputValue(), '');
@@ -307,8 +321,9 @@ async function restartDatabase(worker) {
   const cluster = dir + '/db';
   // Keep both packaged processes running. Leave the socket absent through
   // multiple poll intervals so the worker also sees connection refusals.
+  const outage = until('worker retry after socket closed', () => worker.retries >= 2);
   execFileSync('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop']);
-  await delay(1500);
+  await outage;
   assert.equal(worker.exitCode, null);
   assert.equal(worker.signalCode, null);
   execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log',
@@ -349,7 +364,12 @@ async function exercise() {
   await switching(first);
   operator('enable', first);
   await stop(worker);
-  await isolation({ api, db, cwd, headers, launch, stop, operator, visit, closeBrowser: () => browser.close(), screenshots, note });
+  const restartWeb = async () => {
+    await stop(web);
+    web = await launch('web');
+  };
+  await isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit,
+    closeBrowser: () => browser.close(), screenshots, note });
   return launch('run-worker');
 }
 

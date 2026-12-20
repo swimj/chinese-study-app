@@ -24,7 +24,7 @@ async function indistinguishable(send, foreign) {
   assert.deepEqual(await inspect(foreign), await inspect(randomUUID()));
 }
 
-export async function isolation({ api, db, cwd, headers, launch, stop, operator, visit, closeBrowser, screenshots, note }) {
+export async function isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit, closeBrowser, screenshots, note }) {
   const release = () => ['lex', 'catalog'].map(file =>
     sha(readFileSync(cwd + '/language-assets/.cache/v1/releases/v1/' + file + '.sqlite')));
   const pins = release();
@@ -67,6 +67,13 @@ export async function isolation({ api, db, cwd, headers, launch, stop, operator,
     assert.equal((await query('select * from journal.receipts where request_id=$1', requestId)).length, 2);
   }
   assert.equal((await jobs()).length, 4);
+
+  await restartWeb();
+  for (const p of people) {
+    const path = p.path.slice(0, -'/lookups'.length);
+    assert.equal((await ok(p.get(path))).note, p.text);
+    assert.deepEqual(await (await p.get(path + '/image')).body(), p.jpeg);
+  }
 
   const requestId = randomUUID();
   const both = pair(people, p => hold('lookup.dispatch', p.owner));
@@ -114,7 +121,7 @@ export async function isolation({ api, db, cwd, headers, launch, stop, operator,
     assert.equal(row.pinyin, p.first.pinyin);
   }
   await drained();
-  assert.deepEqual(await history(b), [(await history(b))[0], b.first]);
+  assert.deepEqual((await history(b)).slice(1), [b.first]);
   await stop(worker);
 
   async function expire(id) {
@@ -177,6 +184,7 @@ export async function isolation({ api, db, cwd, headers, launch, stop, operator,
     await page.locator('#list button').filter({ hasText: p.text }).last().click();
     await page.locator('#lookups li').first().waitFor();
     assert.doesNotMatch(await page.locator('#lookups').innerText(), p === a ? /háng/ : /xíng/);
+    const count = await page.locator('#lookups li').count();
     const word = page.locator('#original [role=button]').first();
     if (p === a) {
       await word.press('Enter');
@@ -190,6 +198,7 @@ export async function isolation({ api, db, cwd, headers, launch, stop, operator,
       });
       await page.getByText('Look up selection').click();
     }
+    await page.locator('#lookups li').nth(count).waitFor();
     const latest = page.locator('#lookups li').first();
     await latest.getByText('From your dictionary').waitFor();
     assert.match(await latest.innerText(), new RegExp(p.first.pinyin));

@@ -467,3 +467,56 @@ test('independent ownership probes detect a removed application filter and a rem
   }
   await policy();
 });
+
+test('lookup, flag and learned records remain bound on a reused connection, including nested references', async () => {
+  const [a,b] = await Promise.all([learner(), learner()]);
+  const { lookup, wrong, history: decisions } = await import('../storage/lookups.ts');
+  const { readerExample } = await import('./fixture.ts');
+  const samples = [readerExample('A'), readerExample('B')];
+  const unexpected = (): never => { throw new Error('Unexpected release call'); };
+  const release: import('../../reader-language-release.ts').LanguageRelease = {
+    identity: { id: 'fixture', digest: '0'.repeat(64) }, close() {},
+    generated: {
+      dictionary: { byForm: new Map(), hasForm: word => word === '行', maxLength: 1 },
+      sensesFor: () => samples.map(({ decision: { result: { answer } } }) => ({
+        wordId: answer.pinyin, senseId: answer.pinyin, label: answer.gloss, pinyin: answer.pinyin,
+      })),
+      lexDigest: '', wordCount: 2, senseCount: 2, senseById: unexpected,
+      readingsForSenses: unexpected, resolveHistorical: unexpected, search: unexpected,
+    },
+  };
+  const requestId = randomUUID();
+  const records = await Promise.all([a,b].map(async (scope, i) => {
+    const { text, ...focus } = samples[i].decision.input;
+    const { pieceId } = await save(single, scope, { note: text, requestId, jpeg: null });
+    const row = await lookup(single, scope, release, pieceId, { ...focus, requestId });
+    assert.ok(row);
+    assert.equal(row.pinyin, samples[i].decision.result.answer.pinyin);
+    const owner = await workerFor(scope);
+    assert.ok(await workOnce(worker, owner));
+    assert.ok(await workOnce(worker, owner));
+    return { row, pieceId };
+  }));
+  const [one,two] = records;
+  assert.equal(await wrong(single, a, one.pieceId, two.row.lookupId, requestId), null);
+  await assert.rejects(scoped(single, a, client => client.query(
+    'insert into journal.wrong_flags values ($1,$2,gen_random_uuid(),gen_random_uuid())',
+    [a.learnerId, two.row.lookupId])), { code: '23503' });
+  await assert.rejects(scoped(single, a, client => client.query(
+    'insert into journal.wrong_flags values ($1,$2,gen_random_uuid(),gen_random_uuid())',
+    [b.learnerId, two.row.lookupId])), { code: '42501' });
+  const flag = await wrong(single, a, one.pieceId, one.row.lookupId, requestId);
+  assert.ok(flag?.flagId);
+  for (const [scope, { row, pieceId }] of [[b,two], [a,one], [b,two]] as const) {
+    for (const table of ['lookups', 'growth', 'wrong_flags']) {
+      const sql = 'select lookup_id from journal.' + table;
+      assert.deepEqual((await single.query(sql)).rows, []);
+      const visible = await scoped(single, scope, client => client.query(sql));
+      assert.deepEqual(visible.rows, scope === b && table === 'wrong_flags' ? [] : [{ lookup_id: row.lookupId }]);
+    }
+    assert.deepEqual(await decisions(single, scope, pieceId), [scope === a ? flag : row]);
+  }
+  const { text, ...focus } = samples[0].decision.input;
+  const next = await lookup(single, a, release, one.pieceId, { ...focus, requestId: randomUUID() });
+  assert.equal(next?.learned, false, 'late flag retires the published sense');
+});
