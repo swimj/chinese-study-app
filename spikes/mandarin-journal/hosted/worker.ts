@@ -4,7 +4,6 @@ import type { Pool } from 'pg';
 import type { Original, Interpretation } from './capture.ts';
 import { claim, finish, loadGrowth, loadInput } from './storage/jobs.ts';
 import { AccessDenied, queue, type WorkerScope } from './storage/transaction.ts';
-
 import { stage } from './stages.ts';
 import { grow } from './reader.ts';
 

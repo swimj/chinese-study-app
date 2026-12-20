@@ -1,7 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { fingerprint, type Interpretation, type Original } from '../capture.ts';
 import { AccessDenied, scoped, type WorkerScope } from './transaction.ts';
-
 import type { GrowthInput } from '../reader.ts';
 
 type Claim = Readonly<{ kind: 'grow' | 'interpret'; scope: WorkerScope; jobId: string; token: string }>;
@@ -116,7 +115,9 @@ export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: In
         returning attempts, status`,
         [owner, job.scope.generation, job.jobId, job.token, expected, reply !== null, maxAttempts, job.kind]);
       if (!rows.length) return false;
-      if (reply !== null && (typeof reply === 'string') !== (job.kind === 'grow')) throw new Error('Wrong job result');
+      if (reply !== null && (typeof reply === 'string') !== (job.kind === 'grow')) {
+        throw new Error('Wrong job result');
+      }
       if (typeof reply === 'string') {
         await recordGrowth(client, owner, job.jobId, reply);
       } else if (reply) {
@@ -125,7 +126,7 @@ export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: In
           values ($1,$2,$3,$4)`, [owner, job.jobId, reply.author, reply.result]);
       }
       const { attempts, status } = rows[0];
-      await trace(client, owner, job.jobId, attempts, reply ? 'published' : status === 'queued' ? 'retry' : 'failed');
+      await trace(client, owner, job.jobId, attempts, reply !== null ? 'published' : status === 'queued' ? 'retry' : 'failed');
       return true;
     });
   } catch (error) {

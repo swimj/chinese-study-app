@@ -1,7 +1,7 @@
 # Run the hosted Journal with synthetic accounts
 
 Use a clean checkout, a new origin and an empty dedicated PostgreSQL 17 cluster.
-This slice stores notes and optional JPEGs and runs a deterministic stub. Keep
+This slice stores notes, optional JPEGs and private lookup history. All models are stubs. Keep
 personal material out. It has no backup or recovery procedure yet.
 
 ## Local HTTPS rehearsal
@@ -29,6 +29,42 @@ the cluster and package on exit. Synthetic screenshots go in `.local/hosted`.
 Only Playwright intercepts the two external Clerk scripts and supplies
 locally signed short-lived tokens. The package has no issuer fixture, private
 signing key, test login route or bypass flag. No Clerk account is needed.
+
+## Extend the isolation suite
+
+The [CI job](../../../.github/workflows/journal-postgres.yml) runs both
+commands above with separate disposable clusters. Run both after a change.
+
+1. Add a pair of synthetic inputs and expected outputs in
+   [fixture.ts](test/fixture.ts). Use distinct markers, shared source IDs
+   and colliding request IDs. The reader example pairs local ledger and
+   catalog shapes with the expected hosted answer and learned label.
+2. Extend [storage tests](test/postgres.test.ts) with the new tables, unfiltered
+   reads, rollback, foreign writes and parent references. Exercise each
+   ownership layer separately. The negative controls run a mutated repository
+   module against an administrator connection, then drop and replace a policy
+   while probing through a runtime login. Each probe must detect its fault.
+3. Add a scenario to [browser.mjs](test/browser.mjs) or a module like
+   [isolation.mjs](test/isolation.mjs). Use the packaged service through
+   Caddy. Assert private headers, missing versus foreign responses, DOM,
+   original bytes, database effects and model inputs independently.
+   [switch.mjs](test/switch.mjs) covers missed notifications, object URLs
+   and a frozen Chromium tab. Only synthetic screenshots go to CI artifacts.
+4. For races, emit a named [stage](stages.ts) outside any transaction.
+   Arm [hold](test/signals.mjs) before starting an operation, await the
+   signal, change access or the source, then release it. To simulate death,
+   kill the signalled child, expire only its lease in the fixture database
+   and restart. Poll observable state with a deadline for asynchronous
+   completion. Never use elapsed time as evidence that work started.
+5. The [test preload](test/observe.mjs) limits each packaged pool to one
+   connection and rejects Node socket connections outside the temporary
+   database socket. Playwright intercepts Clerk scripts and checks other
+   requests. Dispatch events carry the exact stub input, with image bytes
+   reduced to a digest before crossing processes. Assert ownership of all
+   fields. Never attach an input observer to real data or log these events.
+
+The package contains no test controller or model credentials. The rehearsal
+doesn't exercise real Clerk, external providers, a public host or restoration.
 
 ## Owner setup
 

@@ -26,11 +26,17 @@ export async function suspend(page, origin, jpeg) {
   await tab.locator('#note').fill('frozen draft');
   await tab.locator('#file').setInputFiles({ name: 'unsent.jpg', mimeType: 'image/jpeg', buffer: jpeg });
   const protocol = await tab.context().newCDPSession(tab);
+  await protocol.send('Emulation.setFocusEmulationEnabled', { enabled: false });
   await page.bringToFront();
+  // Playwright emulates focus in background pages. Supply explicit lifecycle
+  // notifications as well as suspending the renderer with CDP.
+  await tab.evaluate(() => document.dispatchEvent(new Event('freeze')));
+  assert.equal(await tab.locator('#journal').isVisible(), false);
   await protocol.send('Page.setWebLifecycleState', { state: 'frozen' });
   return async () => {
     await protocol.send('Page.setWebLifecycleState', { state: 'active' });
     await tab.bringToFront();
+    await tab.evaluate(() => document.dispatchEvent(new Event('resume')));
     await tab.getByText('Sign-in changed.').waitFor();
     assert.deepEqual(await tab.evaluate(() => [
       document.querySelector('#journal').innerHTML, window.blobs.size, sessionStorage.getItem('journal.capture'),

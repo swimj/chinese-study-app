@@ -8,8 +8,7 @@ import { RequestConflict } from './capture.ts';
 import { history, reopen, save } from './storage/captures.ts';
 import { checkSession, signOut } from './storage/sessions.ts';
 import { AccessDenied } from './storage/transaction.ts';
-
-import { gesture } from './reader.ts';
+import { gesture, InvalidFocus, NoEntry } from './reader.ts';
 import * as reader from './storage/lookups.ts';
 import { stage } from './stages.ts';
 
@@ -18,6 +17,7 @@ const { pool, release } = await start('web');
 const asset = (name: string) => readFileSync(new URL('./public/' + name, import.meta.url), 'utf8');
 const shell = asset('index.html').replaceAll('ISSUER', config.issuer).replaceAll('PUBLISHABLE', config.publishable);
 const client = asset('journal.js'), style = asset('journal.css');
+const flagRequest = z.strictObject({ requestId: z.uuid() });
 const capture = z.strictObject({
   requestId: z.uuid(), note: z.string().max(20000).refine(value => !!value.trim()),
   jpeg: z.base64().optional(),
@@ -66,7 +66,10 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (lookup) {
     const [, parent, id, wrong, flag] = lookup;
     if ([parent, id, flag].some(value => value && !z.uuid().safeParse(value).success)) return send(404);
-    if (post ? !!flag || (!!id && !wrong) : req.method !== 'GET' || (!!wrong && !flag)) return send(404);
+    const list = !id;
+    const read = req.method === 'GET' && (!wrong || flag);
+    const write = post && (list || (wrong && !flag));
+    if (!read && !write) return send(404);
   } else if (post ? !['/api/saves', '/api/sign-out'].includes(path) :
     req.method !== 'GET' || (!piece && !['/api/view', '/api/saves'].includes(path))) return send(404);
   if ((post || req.headers.origin !== undefined) && req.headers.origin !== config.origin) return send(403);
@@ -86,14 +89,15 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   if (lookup) {
     const [, parent, id, , flag] = lookup;
     const result = !post ? await reader.history(pool, scope, parent, id, flag) :
-      id ? await reader.wrong(pool, scope, parent, id, z.strictObject({ requestId: z.uuid() }).parse(await body(req)).requestId) :
+      id ? await reader.wrong(pool, scope, parent, id, flagRequest.parse(await body(req)).requestId) :
         await reader.lookup(pool, scope, release, parent, gesture.parse(await body(req)));
     await checkSession(pool, scope, sid);
     return result ? json(result) : send(404);
   }
   if (!piece) {
-    if (post) await stage('save.accepted', scope.learnerId);
-    const result = post ? await save(pool, scope, parseCapture(await body(req))) : await history(pool, scope);
+    const input = post ? parseCapture(await body(req)) : null;
+    if (input) await stage('save.accepted', scope.learnerId);
+    const result = input ? await save(pool, scope, input) : await history(pool, scope);
     await checkSession(pool, scope, sid);
     return json(result);
   }
@@ -124,8 +128,8 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, (r
   ].join('; '));
   route(req, res).catch(error => {
     const status = error instanceof InvalidToken ? 401 : error instanceof AccessDenied ? 403 :
-      error instanceof RequestConflict ? 422 : error instanceof AttachmentError ? error.status :
-      error instanceof z.ZodError ? 400 : 500;
+      error instanceof RequestConflict || error instanceof NoEntry ? 422 : error instanceof AttachmentError ? error.status :
+      error instanceof z.ZodError || error instanceof InvalidFocus ? 400 : 500;
     if (!res.headersSent) res.writeHead(status);
     res.end();
   });

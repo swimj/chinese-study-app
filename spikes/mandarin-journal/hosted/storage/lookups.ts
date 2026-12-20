@@ -79,7 +79,6 @@ export async function lookup(pool: Pool, scope: RequestScope, release: LanguageR
     const model = { ...occurrence, cards, learned };
     await stage('lookup.dispatch', scope.learnerId, model);
     const answer = choose(model);
-    if (!answer) throw new RequestConflict();
     await stage('lookup.reply', scope.learnerId);
     const result = await scoped(pool, scope, async (client, owner) => {
       const prior = await replay(client, owner, piece, input);

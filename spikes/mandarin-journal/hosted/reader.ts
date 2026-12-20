@@ -2,7 +2,9 @@ import { z } from 'zod';
 import type { LanguageRelease } from '../reader-language-release.ts';
 import { validFocus } from '../reader-lookup-input.ts';
 import { lookupLocal } from '../reader-match.ts';
-import { AttachmentError } from '../attachments.ts';
+
+export class InvalidFocus extends Error {}
+export class NoEntry extends Error {}
 
 export const gesture = z.strictObject({
   requestId: z.uuid(), kind: z.enum(['tap', 'selection']),
@@ -15,7 +17,7 @@ export type Occurrence = { text: string; start: number; end: number; word: strin
 export function match(release: LanguageRelease, text: string, { kind, start, end }: Gesture) {
   if (!release.generated) throw new Error('Hosted lookup requires a generated release');
   const input = { kind, text, start, end };
-  if (!validFocus(input) || [...text.slice(start, end)].length > 32) throw new AttachmentError(400, 'Invalid range');
+  if (!validFocus(input) || [...text.slice(start, end)].length > 32) throw new InvalidFocus();
   const local = lookupLocal(release.generated.dictionary, input, { checkSelectionBoundary: false });
   const span = local.occurrence ?? input;
   const word = text.slice(span.start, span.end);
@@ -37,7 +39,7 @@ export function choose({ text, start, end, word, cards, learned }: Occurrence & 
   const base = cards.find(card => hint?.test(card.label)) ?? cards[0];
   const prior = learned.find(card => !base || (card.pinyin === base.pinyin && card.label === refine(base.label)));
   const selected = prior ?? base;
-  if (!selected) return null;
+  if (!selected) throw new NoEntry();
   return { pinyin: selected.pinyin, meaning: selected.label, selectedSenseId: selected.senseId, learned: !!prior };
 }
 
