@@ -263,7 +263,6 @@ test('upgrading a ledger leaves earlier practice actions ungrouped, even with ma
   t.after(() => db.close());
   await createActivity(db).action('Prepare practice', 'legacy', async () => {});
   db.exec(`DROP INDEX activity_by_session;
-    DROP INDEX activity_practice_receipt;
     ALTER TABLE activity_spans DROP COLUMN practiceSessionId;
     ALTER TABLE activity_spans DROP COLUMN practiceMode;
     ALTER TABLE activity_spans DROP COLUMN practiceEvent;`);

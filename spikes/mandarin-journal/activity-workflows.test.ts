@@ -376,16 +376,21 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
     assert.match(first.practice.result!.feedback, /修复/);
     await settled(() => calls === 1);
     assert.equal((await act(reveal)).attempts.length, 1);
-    await assert.rejects(act({ ...reveal, id: randomUUID() }), /already/);
+    const secondReveal = { ...reveal, id: randomUUID() };
+    await assert.rejects(act(secondReveal), /already/);
     const next = await act({ type: 'next', id: randomUUID(), cardId: card.id });
     assert.notEqual(next.practice.card?.id, card.id);
     assert.equal(next.practice.result, null);
     const replay = await act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
     assert.equal(replay.practice.card?.id, card.id);
-    await activity.action('Practice lookup', 'old-feedback', async () => journal.recordPracticeLookup(card.id, reveal.id));
+    await activity.action('Practice lookup', 'old-feedback', async () =>
+      journal.recordPracticeLookup(card.id, { attemptId: reveal.id }));
+    await activity.action('Practice lookup', 'old-tab', async () =>
+      journal.recordPracticeLookup(card.id, { sessionId: started.practice.session!.id }));
     await activity.action('Practice lookup', 'replayed-card', async () => journal.recordPracticeLookup(card.id));
-    const secondReveal = { ...reveal, id: randomUUID() };
+    // Only this successful use of the request ID owns its receipt.
     const second = await act(secondReveal);
+    await act(secondReveal);
     assert.deepEqual(second.practice.result?.hook, { status: 'pending' });
 
     releaseFirst();
@@ -408,8 +413,12 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
     assert.deepEqual(sessions.map(entry => [entry.label, entry.id, entry.answered]), [
       ['Past mistakes', replay.practice.session!.id, 0], ['Daily mix', started.practice.session!.id, 0],
     ]);
-    assert.ok(activity.report(24).actions.some(entry => entry.reference === 'old-feedback'));
-    assert.ok(activity.sessionActions(replay.practice.session!.id).some(entry => entry.reference === 'replayed-card'));
+    for (const reference of ['old-feedback', 'old-tab'])
+      assert.ok(activity.report(24).actions.some(entry => entry.reference === reference));
+    const replayActions = activity.sessionActions(replay.practice.session!.id);
+    assert.ok(replayActions.some(entry => entry.reference === 'replayed-card'));
+    assert.deepEqual(replayActions.filter(entry => entry.reference === secondReveal.id).map(entry => entry.outcome),
+      ['ok', 'Receipt replay']);
     const actions = activity.sessionActions(started.practice.session!.id);
     const original = actions.find((action) => action.reference === reveal.id && action.outcome !== 'Receipt replay')!;
     const receipt = actions.find((action) => action.reference === reveal.id && action.outcome === 'Receipt replay')!;
@@ -443,7 +452,6 @@ test('practice follows the committed session through a wrap, resume, deck change
   const second = next.practice.card!;
   const answer = { type: 'answer' as const, id: randomUUID(), cardId: second.id, answer: second.choices[0] };
   await act(answer);
-  await act({ type: 'flagExercise', id: randomUUID(), attemptId: answer.id });
   const third = await act({ type: 'next', id: randomUUID(), cardId: second.id });
   const withdrawalId = randomUUID();
   await act({ type: 'withdrawAdmission', id: withdrawalId, cardId: third.practice.card!.id });
@@ -454,6 +462,7 @@ test('practice follows the committed session through a wrap, resume, deck change
   assert.equal((await start()).practice.session?.id, session.id);
   const past = await act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
   await act(answer);
+  await act({ type: 'flagExercise', id: randomUUID(), attemptId: answer.id });
   await activity.action('Practice lookup', 'older', async () => journal.recordPracticeLookup(second.id));
   await settled(() => !journal.busy());
   const { actions } = activity.report(1);
@@ -463,8 +472,8 @@ test('practice follows the committed session through a wrap, resume, deck change
   assert.ok(actions.some(entry => entry.reference === 'older'));
   const inside = activity.sessionActions(session.id);
   assert.deepEqual(inside.map(row => row.label), ['practice', 'reveal', 'skipForToday', 'next', 'Answer practice card',
-    'flagExercise', 'next', 'withdrawAdmission', 'undoAdmissionWithdrawal', 'Practice lookup', 'wrapPractice', 'practice', 'Answer practice card']);
-  assert.equal(inside.at(-1)?.outcome, 'Receipt replay');
+    'next', 'withdrawAdmission', 'undoAdmissionWithdrawal', 'Practice lookup', 'wrapPractice', 'practice', 'Answer practice card', 'flagExercise']);
+  assert.equal(inside.at(-2)?.outcome, 'Receipt replay');
   assert.equal(JSON.stringify(inside).includes(answer.answer), false);
 });
 

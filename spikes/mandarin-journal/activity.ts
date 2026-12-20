@@ -142,8 +142,6 @@ export function createActivity(db: DatabaseSync) {
     }
     db.exec(`CREATE INDEX IF NOT EXISTS activity_by_session ON activity_spans(practiceSessionId,startedAt)
         WHERE practiceSessionId IS NOT NULL;
-      CREATE INDEX IF NOT EXISTS activity_practice_receipt ON activity_spans(reference)
-        WHERE practiceSessionId IS NOT NULL;
       CREATE UNIQUE INDEX IF NOT EXISTS activity_lookup_decision ON activity_spans(json_extract(lookupLatency,'$.decisionId'))
       WHERE lookupLatency IS NOT NULL; COMMIT`);
   } catch (error) {
@@ -223,10 +221,11 @@ export function createActivity(db: DatabaseSync) {
     // Replays and lookup follow-ups can arrive after switching decks. Follow
     // the saved request or decision, never the currently displayed session.
     followPractice(origin: 'receipt' | 'decision', id: string) {
-      const filter = origin === 'receipt' ? 'reference=?'
+      const filter = origin === 'receipt'
+        ? "id=(SELECT spanId FROM activity_links WHERE kind='Practice receipt' AND reference=?)"
         : "lookupLatency IS NOT NULL AND json_extract(lookupLatency,'$.decisionId')=?";
       const row = observeActivityWrite(() => db.prepare(`SELECT practiceSessionId,practiceMode FROM activity_spans
-        WHERE practiceSessionId IS NOT NULL AND ${filter} ORDER BY rowid LIMIT 1`).get(id));
+        WHERE practiceSessionId IS NOT NULL AND ${filter}`).get(id));
       if (row) practice(String(row.practiceSessionId), String(row.practiceMode));
     },
     sessionActions(id: string) {

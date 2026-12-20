@@ -11,7 +11,7 @@ test('a card lookup opens under its session and keeps its context check and flag
   const { practice: { card, session } } = await act({ type: 'practice', mode: 'Daily mix' });
   const text = '我＿＿在这儿等人。';
   const tap = { source: { kind: 'practice', cardId: card.id, part: 'prompt' }, text, kind: 'tap', start: 4, end: 5 };
-  const lookup = await post('reader-lookup', tap);
+  const lookup = await post('reader-lookup', { ...tap, practiceVisit: { sessionId: session.id } });
   await post('reader-lookup', { ...tap, source: { kind: 'tutor', messageId: 'reply' } });
   await post('reader-lookup', { ...tap, source: { kind: 'chat', messageId: 'message', threadId: 'thread' } });
   await post('reader-lookup', { kind: 'tap', documentId: 'riverside-kiosk', blockId: 'opening', start: 0, end: 1 });

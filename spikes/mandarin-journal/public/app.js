@@ -158,9 +158,13 @@ const annotations = createAnnotations({
   getPending, retryPending, onViewChange: displayPendingError,
   lookupPassage(body) {
     // Past mistakes can display the same card as an older feedback page.
-    const target = route();
-    const historical = body.source?.kind === 'practice' && target.page === 'practice' && target.kind === 'attempt';
-    return postJson('/api/reader-lookup', historical ? { ...body, attemptId: target.id } : body);
+    if (body.source?.kind === 'practice') {
+      const target = route();
+      const practiceVisit = target.kind === 'attempt' ? { attemptId: target.id }
+        : state.practice.session ? { sessionId: state.practice.session.id } : undefined;
+      return postJson('/api/reader-lookup', { ...body, practiceVisit });
+    }
+    return postJson('/api/reader-lookup', body);
   },
   flagLookup: id => postJson('/api/reader-lookup/feedback', { id }),
   async reportLookupShown(id, clientMs) {

@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import { activityOutcome, type ActivityStore } from './activity.ts';
 import { traceContext } from './lookup-trace.ts';
-import { lookupRequest, resolveLookupRange, validFocus } from './reader-lookup-input.ts';
+import { lookupRequest, resolveLookupRange, validFocus, type PracticeVisit } from './reader-lookup-input.ts';
 import { compareAnswers, type readerLedger, type ReaderDecisionRow } from './reader-ledger.ts';
 import type { createLookupService } from './reader-lookup-service.ts';
 
@@ -46,7 +46,7 @@ function occurrence(request: LookupRequest, paragraphs: Paragraphs) {
 
 export function readerWorkflow(ledger: ReturnType<typeof readerLedger>, service: ReturnType<typeof createLookupService>,
   paragraphs: Paragraphs, enqueue: (id: string) => void, activity?: ActivityStore,
-  recordPracticeLookup?: (cardId: string, attemptId?: string) => void) {
+  recordPracticeLookup?: (cardId: string, visit?: PracticeVisit) => void) {
   function decision(id: string) {
     const row = ledger.get(id);
     if (!row) throw new ReaderRequestError(404, 'Lookup decision not found.');
@@ -60,7 +60,7 @@ export function readerWorkflow(ledger: ReturnType<typeof readerLedger>, service:
     }
     if ('source' in request && request.source.kind === 'practice') {
       if (parent) activity?.followPractice('decision', parent.id);
-      else recordPracticeLookup?.(request.source.cardId, request.attemptId);
+      else recordPracticeLookup?.(request.source.cardId, request.practiceVisit);
     }
     const startedAt = new Date().toISOString();
     const { canCheckContext, ...result } = await service.lookup(input, source, parent ? {
