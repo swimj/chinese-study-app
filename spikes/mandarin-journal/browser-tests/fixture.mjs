@@ -7,6 +7,8 @@ import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
 import { seedCatalogue, seedQueued } from '../test/queued.ts';
+import { createActivity } from '../activity.ts';
+import { preparePair, reviewWriter } from '../test/preparation-run.ts';
 import { buildFixture } from '../fixture.ts';
 
 const demo = { mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => demoTutor(ctx) };
@@ -29,7 +31,17 @@ process.on('exit', () => rmSync(folder, { recursive: true, force: true }));
 process.on('SIGTERM', () => process.exit());
 process.env.JOURNAL_PROFILE = 'fixture';
 process.env.JOURNAL_DB = join(folder, 'fixture.sqlite');
-if (process.argv[2] === 'daily-target') {
+if (process.argv[2] === 'preparation') {
+  const activity = createActivity(new DatabaseSync(process.env.JOURNAL_DB));
+  const journal = openJournal(process.env.JOURNAL_DB, { ...demo, tutor: reviewWriter }, activity);
+  try {
+    await preparePair(activity.db, journal);
+    seedQueued(activity.db, []);
+  } finally {
+    journal.close();
+    activity.db.close();
+  }
+} else if (process.argv[2] === 'daily-target') {
   // Use three explicit queued cards. Seed time from a
   // previous sitting and the visible card so the browser can cross the target.
   const journal = openJournal(process.env.JOURNAL_DB, demo);

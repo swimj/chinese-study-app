@@ -443,8 +443,9 @@ and sets aside the unwritten tail of earlier rankings.
 
 In [Model activity](#inspect-model-activity), open a **Curate practice**
 action. Its label says what started the pass, such as **after a session**
-or **quiet after changes**. When the live tutor compares the pool, look
-under the **Curate practice** job for **Compare practice**. This call
+or **quiet after changes**. When the live tutor compares the pool, open
+**Show call details** and look under the **Curate practice** job for
+**Compare practice**. This call
 counts once toward the action and page totals, including any usage reported
 for a failed or incomplete comparison. The trace also shows **Reading admission**
 reviews. Writer labels show the introduction only, such as
@@ -676,7 +677,15 @@ Open **Model activity** in the scrapbook menu, or visit `/operator/activity` on 
 
 Actions include valid local operations and receipt replays. Saving a reading position updates the bookmark without adding an action to Model activity. After a restart, work queued before recording began can appear under **Previously queued**. Expand **Usage by app behavior** to compare action frequency, total calls, calls per action, and spend for actions started in the period. Use **Refresh** for new activity.
 
-Open **Scheduled reviews · on restart** or another **Scheduled reviews** row to see the preparations, retries and model calls for one check. Checks can run several times a day. The label names the first event that queued the check, even if more events arrived before it ran. A check that selected nothing adds no row. Work resumed after a restart stays under the original check. **Curate practice** rows cover tutor comparisons and learner requests.
+Open **Scheduled reviews** for one check of due words or **Curate practice** for a tutor comparison, including learner requests. The label names the trigger. A scheduled check can run several times a day and uses the first event that queued it. A check that selected nothing adds no row. Work resumed after a restart stays under the original check.
+
+Opening the row reads the saved records. It runs no writers and assigns no cards. The result describes what the run prepared. For example, **Both ready · 1 after a retry** stays the same if one card is later withdrawn. The elapsed time through the latest recorded step, model calls and spend cover the whole action, including retries.
+
+- Each card shows its review due date or the tutor’s reason for selecting it. Expand recorded deferrals to see why other selections waited.
+- **Rejected** is the Journal’s verdict on a draft. A model call can complete and still produce a repeated prompt. Open **Rejection reason and draft** to inspect it, then look at the next attempt. A missing retry result leaves the preparation incomplete.
+- Read the prepared prompt and open **Show expected answer** to reveal an unanswered card’s reference, including the review word when it gives away the answer. After a recorded answer the reference is visible. Expand **Explanation and source** for context. For the learner’s submission and grading, open **Answer practice card**.
+- **Since then** separates assignment, confirmed display and recorded answers, including separate visits in Past mistakes. Reopen the row to pick up later activity. The time zone changes displayed times while the original due day stays fixed.
+- **Show call details** opens the full timeline. Call numbers on each attempt point to its steps. Selecting a call in **Model calls** opens that timeline with the call highlighted. Older rows can cover one writer alone. Where links are missing, a match by order is marked uncertain.
 
 The [curation trace](#trace-practice-curation) and practice supply diagnostic keep `trigger` set to `schedule` and report the cause separately as `reviewCause`. Older checks show **Trigger not recorded** there. Existing ledger rows keep their original grouping. In the private JSON trace, each new preparation attempt’s `activitySpanId` identifies its **Prepare curated practice** job, including a separate job for each retry. Older attempts and attempts made while recording was unavailable can lack this link.
 
