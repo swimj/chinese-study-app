@@ -2322,12 +2322,13 @@ test('skipping a retry beats a late variant and leaves a fresh recall due tomorr
   const held = heldWordVariant();
   const j = openJournal(box.path, { ...demo, async tutor(ctx) {
     if (ctx.trigger !== 'practice') return held.tutor(ctx);
+    assert.equal(ctx.source, '修复数据');
     return { reply: '', action: { kind: 'practice', title: 'Repair', detail: 'Another setting',
       exercise: { kind: 'recall', prompt: 'Restore a damaged painting.', answer: '修复', accepted: [], choices: [], explanation: 'Restore.' } } };
   } });
   const db = new DatabaseSync(box.path);
   t.after(() => { held.release(); db.close(); j.close(); box.done(); });
-  seedQueued(db, [catalogue[0]]);
+  seedQueued(db, [{ ...catalogue[0], targets: ['修复'], sourceIsEncounter: true, source: '修复数据' }]);
   const daily = () => j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   const original = (await daily()).practice.card!;
   const miss = randomUUID();
@@ -2345,6 +2346,11 @@ test('skipping a retry beats a late variant and leaves a fresh recall due tomorr
   assert.deepEqual(j.get().attempts.map(a => a.id), [miss]);
   assert.deepEqual(body(box.path).practice.wordLapses?.[0].variants, []);
   t.mock.timers.tick(86_400_000);
+  const review = await j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
+  assert.equal(review.practice.card?.id, original.id);
+  await j.act({ type: 'reveal', cardId: original.id, id: randomUUID() });
+  await j.act({ type: 'next', cardId: original.id, id: randomUUID() });
+  await settle(j);
   await daily();
   await settle(j);
   const fresh = j.get().practice.card!;
@@ -2354,4 +2360,29 @@ test('skipping a retry beats a late variant and leaves a fresh recall due tomorr
   await settle(j);
   assert.equal(j.get().practice.canReviewMisses, false);
   assert.equal(j.get().practice.card, null);
+});
+
+test('skipping Past mistakes preserves the miss until a later review answers it', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  t.after(() => { j.close(); box.done(); });
+  seedQueued(box.path, [catalogue[0]]);
+  const original = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
+  await j.act({ type: 'reveal', cardId: original.id, id: randomUUID() });
+  await settle(j);
+  const past = () => j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
+  const card = (await past()).practice.card!;
+  const skipped = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: card.id });
+  assert.equal(skipped.practice.canReviewMisses, false);
+  assert.equal((await past()).practice.card, null);
+  assert.equal(j.get().attempts.length, 1);
+  t.mock.timers.tick(86_400_000);
+  const review = (await past()).practice.card!;
+  assert.notEqual(review.id, card.id);
+  assert.equal(review.prompt, original.prompt);
+  await answerAndNext(j, '修复');
+  await settle(j);
+  assert.equal(j.get().practice.canReviewMisses, false);
+  assert.equal(j.get().attempts.length, 2);
 });

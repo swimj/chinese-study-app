@@ -458,3 +458,26 @@ test('Skip exercise spends no credit, rests all choices across midnight and cann
   assert.equal((await j.actPractice(action)).practice.card?.id, 'another');
   assert.equal(events(db).filter(e => e.kind === 'skip').length, 2);
 });
+
+test('a skip rests overlapping reservations regardless of opener order', async t => {
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  t.after(() => { db.close(); j.close(); box.done(); });
+  const recall = (form: string, accepted: string[] = []) => ({
+    id: form, kind: 'recall' as const, targets: [form], accepted, prompt: 'Only', answer: form, choices: [], explanation: '',
+  });
+  seedQueued(db, [recall('仅仅')]);
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  const opener = (followUp: ReturnType<typeof recall>) => ({
+    ...followUp, id: randomUUID(), kind: 'open', followUp, targets: [],
+  });
+  body(box.path, ({ practice }) => Object.assign(practice, {
+    cards: [opener(recall('只')), opener(recall('只是', ['只', '仅仅'])), ...practice.cards], index: 2,
+  }));
+  const end = await j.actPractice({ type: 'skipExercise', cardId: '仅仅', id: randomUUID() });
+  assert.equal(end.practice.card, null);
+  await settle(j);
+  assert.ok(j.get().practice.done);
+  assert.deepEqual(events(db).at(-1)?.context.forms, ['仅仅', '只是', '只']);
+});

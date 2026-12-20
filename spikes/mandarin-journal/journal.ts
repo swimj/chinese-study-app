@@ -949,7 +949,7 @@ function expressionForms(card: QueuedCard): string[] {
 // A choice can practise both sides of a contrast. An open reply's sample
 // answer and a sentence revision's listed fixes are never expressions to rest.
 function practiceForms(card: QueuedCard) {
-  return [...new Set([...removablePracticeForms(card), ...card.curation?.forms ?? [],
+  return [...new Set([...removablePracticeForms(card), ...(card.curation?.forms ?? []),
     ...(card.correction ? correctionForms(card.correction) : []), ...(card.readingOrigin ? [card.readingOrigin.form] : [])])];
 }
 
@@ -2740,7 +2740,10 @@ function updateWordLapse(p: Practice, attempt: Attempt, opener: QueuedCard, call
 
 // A reservation is session-local. If the learner skips its exercise, keep
 // the reason for a fresh recall without carrying yesterday's deck forward.
-type DeferredRecall = { form: string; followUpTo: string; sourceAnswerId?: string; retryOf?: string };
+type DeferredRecall = {
+  form: string; followUpTo: string; sourceAnswerId?: string; retryOf?: string;
+  encounter?: string; readingSense?: ReadingSense;
+};
 
 function exerciseSkipHistory(events: Iterable<RecordedEvent>) {
   const ids = new Set<string>();
@@ -2753,9 +2756,12 @@ function exerciseSkipHistory(events: Iterable<RecordedEvent>) {
         prompts.add(event.context.prompt);
       for (const work of event.context.owed as DeferredRecall[] ?? []) owed.set(work.form, work);
     }
-    if (event.kind === 'admissionWithdrawn' || event.kind === 'answer' &&
-        (event.context.kind === 'recall' || event.context.kind === 'choice'))
-      for (const form of event.targets) owed.delete(form);
+    // A missed replay in Past mistakes neither fulfils nor replaces this obligation.
+    if (event.kind === 'admissionWithdrawn') for (const form of event.targets) owed.delete(form);
+    if (event.kind === 'answer' && event.context.kind === 'recall') for (const form of event.targets) {
+      const work = owed.get(form);
+      if (work && (event.context.correct === true || event.context.followUpTo === work.followUpTo)) owed.delete(form);
+    }
     if (event.kind === 'flag') for (const [form, work] of owed)
       if (work.sourceAnswerId === event.ref) owed.delete(form);
   }
@@ -2769,18 +2775,28 @@ function skipExercise(s: State, card: QueuedCard, id: string, at: string, outbox
   const forms = new Set(targets.map(normalized));
   if (card.kind === 'recall') for (const form of expressionForms(card)) forms.add(form);
   const owed: DeferredRecall[] = [];
-  for (const work of openWork(p)) {
-    const closer = reservedCard(work);
-    if (!closesWork(work, card) && !(work.form && (forms.has(normalized(work.form)) ||
-        closer && restsToday(closer, forms)))) continue;
-    if (hasExpression(work)) {
-      for (const form of workForms(work)) forms.add(form);
-      // The vocabulary lifecycle already owns first recalls and scheduled reviews.
-      if (work.opener.kind !== 'lesson' && closer && !firstRecall(closer) && closer.purpose !== 'settle')
-        owed.push({ form: work.form, followUpTo: work.opener.id, sourceAnswerId: workAttemptId(work), retryOf: closer.retryOf });
+  // A shared closer can add aliases belonging to an earlier reservation.
+  // Settle the whole group before the scheduler can place any of them again.
+  const remaining = new Set(openWork(p));
+  let size;
+  do {
+    size = forms.size;
+    for (const work of remaining) {
+      const closer = reservedCard(work);
+      const overlaps = hasExpression(work) && (workForms(work).some(form => forms.has(form)) ||
+        closer && restsToday(closer, forms));
+      if (!closesWork(work, card) && !overlaps) continue;
+      remaining.delete(work);
+      if (hasExpression(work)) {
+        for (const form of workForms(work)) forms.add(form);
+        // The vocabulary lifecycle already owns first recalls and scheduled reviews.
+        if (work.opener.kind !== 'lesson' && closer && closer.purpose !== 'settle')
+          owed.push({ form: work.form, followUpTo: work.opener.id, sourceAnswerId: workAttemptId(work), retryOf: closer.retryOf,
+            encounter: cardEncounter(closer) || cardEncounter(work.opener) || undefined, readingSense: closer.readingSense });
+      }
+      detachReservation(p, work, true);
     }
-    detachReservation(p, work, true);
-  }
+  } while (forms.size > size);
   outbox.events.push({ id, at, kind: 'skip', surface: 'practice', ref: card.id, text: '', targets,
     context: { skipExercise: true, sessionId: session.id, cardId: card.id, kind: card.kind, prompt: card.prompt,
       forms: [...forms], ...(owed.length && { owed }) } });
@@ -4592,15 +4608,16 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         readingSense: row.readingSense, taughtWith: row.taughtWith };
       const lesson = recordEvents(db).findLast(e => e.kind === 'lesson' && e.targets.includes(row.target.form));
       const card = lesson?.context.firstRecall as QueuedCard | undefined;
-      return { pick, card: card && !inputs.exerciseSkips().ids.has(card.id) && !retiredCard(card, inputs) ? card : undefined };
+      if (card && restsToday(card, inputs.skippedForms())) continue;
+      return { pick, card: card && !ids.has(card.id) && !retiredCard(card, inputs) ? card : undefined };
     }
-    for (const { form, ...replacement } of owed.values()) {
+    for (const { form, encounter, readingSense, ...replacement } of owed.values()) {
       const key = 'deferred:' + form;
       if (!available(key, form) || inputs.retiredForms().has(form) || inputs.corrections().heldForms.has(form)) continue;
       const row = inputs.states().get(form);
       if (row?.stage || inputs.target(form)?.hosted?.dismissed) continue;
       const pick: PracticeSource = { key, purpose: 'review', replacement, target: row?.target ?? { form, pinyin: null, gloss: null },
-        readingSense: row?.readingSense };
+        encounter, readingSense: readingSense ?? row?.readingSense };
       return { pick };
     }
   }
@@ -5013,11 +5030,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   function finished(p: Practice) {
     return !!p.session && (p.session.ended || (!currentCard(p) && (p.mode === 'Past mistakes' || p.session.stopped === 'exhausted')));
   }
-  function checkSessionEnd(s: State) {
+  function checkSessionEnd(s: State, skippedExercise = false) {
     const p = s.practice;
     if (!finished(p)) return;
     const exhausted = p.mode === 'Daily mix' && !p.session?.ended;
-    if (exhausted && (!p.index || hasValidQueued(s, practiceInputs()))) return;
+    if (exhausted && ((!p.index && !skippedExercise) || hasValidQueued(s, practiceInputs()))) return;
     curation.sessionEnd(exhausted);
   }
   function appendObservations(observations: Message[]) {
@@ -5197,7 +5214,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       curation.dirty();
     if (outbox.practiceRequest) void curation.wake('request');
     // Check again may claim ready work, but an unchanged stop is not a new session end.
-    else if (!wasFinished || (a.type === 'practice' && a.mode === 'Past mistakes')) checkSessionEnd(s);
+    else if (!wasFinished || (a.type === 'practice' && a.mode === 'Past mistakes')) checkSessionEnd(s, a.type === 'skipExercise');
     if (a.type === 'timeZone') void curation.wake('zone');
     else if (s.practice.mode === 'Daily mix' && !finished(s.practice)) {
       if (a.type === 'practice') void curation.wake('start');

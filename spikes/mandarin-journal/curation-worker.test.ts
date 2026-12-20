@@ -1941,3 +1941,25 @@ test('Skip exercise leaves a scheduled review due and supplies only weak exercis
   t.mock.timers.tick(14 * 86_400_000);
   assert.equal(snapshot().recentSkips, undefined);
 });
+
+test('skipping the only exercise requests one refill with the skip in the planner input', async t => {
+  const comparisons: CurationView[] = [];
+  const { j, db } = fixture(t, { ...demo, tutor: recallWriter().tutor, compare(input) {
+    comparisons.push(input);
+    return demoCuration(input);
+  } });
+  seedTargets(db);
+  await idle(j);
+  const card = (await start(j)).practice.card!;
+  seedTargets(db, 2);
+  const action = { type: 'skipExercise', id: randomUUID(), cardId: card.id } as const;
+  const end = await j.actPractice(action);
+  assert.equal(end.practice.done, true);
+  assert.equal(end.practice.session?.finished, 0);
+  await idle(j);
+  await j.actPractice(action);
+  await idle(j);
+  assert.equal(comparisons.length, 2);
+  assert.equal(comparisons[1].recentSkips?.[0].prompt, card.prompt);
+  assert.equal(j.get().practice.session?.availability, 'ready');
+});
