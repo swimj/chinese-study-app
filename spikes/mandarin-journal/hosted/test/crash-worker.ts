@@ -1,0 +1,26 @@
+import { claim, queue } from '../storage/jobs.ts';
+import { stub, workOnce } from '../worker.ts';
+import { connect } from './fixture.ts';
+
+const [, , learner, phase] = process.argv;
+const pool = connect('journal_worker');
+const scope = (await queue(pool)).find(s => s.learnerId === learner);
+if (!scope) throw new Error('No worker scope');
+
+function pause(): Promise<never> {
+  process.send!(phase);
+  setInterval(() => {}, 1000);
+  return new Promise(() => {});
+}
+
+if (phase === 'claimed') {
+  if (!await claim(pool, scope)) throw new Error('No claim');
+  await pause();
+}
+const published = await workOnce(pool, scope, async input => {
+  const reply = await stub(input);
+  if (phase === 'replied') await pause();
+  return reply;
+});
+if (!published) throw new Error('No publication');
+await pause();
