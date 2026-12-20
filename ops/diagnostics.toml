@@ -1,0 +1,27 @@
+[journal-activity]
+purpose = "List recent journal actions, outcomes, failed steps, durations and known model costs, newest first."
+when = "Start here to see what ran, find a failure or get an action ID for a trace."
+url = "http://127.0.0.1:4317/api/diagnostics/activity"
+[journal-activity.params]
+hours = "Optional lookback in whole hours, 1 to 720. Defaults to 24."
+limit = "Optional actions per page, 1 to 100. Defaults to 20."
+before = "Optional action ID from nextBefore. Keep the same hours to page back."
+
+[journal-trace]
+purpose = "Show one journal action and its recorded steps, including background jobs and model costs."
+when = "Use an activity ID to investigate a slow or failed action or see which calls it triggered."
+url = "http://127.0.0.1:4317/api/diagnostics/trace"
+[journal-trace.params]
+id = "Required action ID from journal-activity."
+
+[practice-supply]
+purpose = "Count ready, held and unfinished practice cards and summarize recorded comparisons and scheduled reviews."
+when = "Use when practice is empty, preparation failed or a restart seems to have rewritten cards. Routine checks can leave no record."
+url = "http://127.0.0.1:4317/api/diagnostics/supply"
+
+[practice-card]
+purpose = "Look up one exercise, its selection reason, source kind and any recorded answer and feedback."
+when = "Use a known ID to investigate a confusing card or grade. This returns private card and answer text."
+url = "http://127.0.0.1:4317/api/diagnostics/card"
+[practice-card.params]
+id = "Required card ID or answer ID. Use an answer ID for a specific attempt."

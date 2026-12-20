@@ -233,6 +233,12 @@ function alive(pid: number, owner: string) {
   catch (e) { return (e as NodeJS.ErrnoException).code !== 'ESRCH'; }
 }
 
+export function preparationWorkers(db: DatabaseSync) {
+  const row = db.prepare('SELECT pid,owner,review_pid,review_owner FROM curation_worker').get()!;
+  return { tutor: !!row.owner && alive(Number(row.pid), String(row.owner)),
+    schedule: !!row.review_owner && alive(Number(row.review_pid), String(row.review_owner)) };
+}
+
 export function curationWorker(options: Options) {
   const { db, path, compare, background } = options;
   let closed = false;
@@ -557,7 +563,7 @@ export function curationWorker(options: Options) {
 
 export type Availability = 'checking' | 'preparing' | 'failed' | 'later' | 'ready' | 'empty';
 
-function* inspectPool(db: DatabaseSync, retired: ReturnType<Options['retirement']>, check: ReturnType<Options['checks']>,
+export function* inspectPool(db: DatabaseSync, retired: ReturnType<Options['retirement']>, check: ReturnType<Options['checks']>,
   preferReview = true) {
   for (const row of orderedPool(db, preferReview)) {
     const { plan, card } = row;

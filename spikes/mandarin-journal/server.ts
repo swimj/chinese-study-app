@@ -2,6 +2,7 @@ import { displayInput } from './teaching-events.ts';
 import { journalResponse } from './http-response.ts';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
+import { diagnostics } from './diagnostics.ts';
 import { createActivity } from './activity.ts';
 import { ImportPreview } from './import-validation.ts';
 import { createServer, type IncomingMessage } from 'node:http';
@@ -187,10 +188,17 @@ const server = createServer(async (req, res) => {
   try {
     const origin = requestOrigins.get(req.headers.host ?? '');
     if (!origin) throw new RequestError(403, 'Unexpected request host.');
+    const direct = origin === `http://127.0.0.1:${port}` && req.headers.origin === undefined &&
+      !Object.keys(req.headers).some(name => name === 'forwarded' || name.startsWith('x-forwarded-'));
+    if (req.method === 'GET' && req.url?.startsWith('/api/diagnostics/')) {
+      if (!direct) throw new RequestError(403, 'Diagnostics require a direct loopback request.');
+      const reply = diagnostics(storage, req.url);
+      await json(reply.status, reply.body);
+      return;
+    }
     if (req.method === 'POST' && req.url === '/api/tutor-mcp/moments') {
       // The tunnel's stdio adapter calls the local journal directly.
-      if (origin !== `http://127.0.0.1:${port}` || req.headers.origin !== undefined ||
-          Object.keys(req.headers).some(name => name === 'forwarded' || name.startsWith('x-forwarded-')))
+      if (!direct)
         throw new RequestError(403, 'Tutor intake requires a direct loopback request.');
       if (req.headers['content-type']?.split(';')[0] !== 'application/json')
         throw new RequestError(415, 'Expected JSON.');

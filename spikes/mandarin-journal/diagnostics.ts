@@ -1,0 +1,283 @@
+import { constants, copyFileSync, mkdtempSync, rmSync, statSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { DatabaseSync } from 'node:sqlite';
+import { preparationWorkers, type Plan } from './curation-worker.ts';
+import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from './journal.ts';
+
+// Even a read-only SQLite connection can update WAL read marks in the source
+// -shm. Clone the database and WAL into a private directory and let SQLite
+// rebuild its own index there. Retry if another process wrote during the copy.
+function snapshot<T>(path: string, read: (db: DatabaseSync) => T): T {
+  const files = [path, path + '-wal'];
+  const stamp = () => files.map(file => {
+    const s = statSync(file, { bigint: true, throwIfNoEntry: false });
+    return s && [s.ino, s.size, s.mtimeNs, s.ctimeNs].join('/');
+  });
+  for (let attempt = 0; attempt < 3; attempt++) {
+    const dir = mkdtempSync(join(tmpdir(), 'journal-diagnostics-'));
+    try {
+      const copy = join(dir, 'snapshot.sqlite');
+      const before = stamp();
+      copyFileSync(path, copy, constants.COPYFILE_FICLONE);
+      if (before[1]) {
+        try { copyFileSync(files[1], copy + '-wal', constants.COPYFILE_FICLONE); }
+        catch (error) {
+          if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
+          throw error;
+        }
+      }
+      const after = stamp();
+      if (before.some((value, i) => value !== after[i])) continue;
+      const db = new DatabaseSync(copy, { readOnly: true });
+      try { return read(db); } finally { db.close(); }
+    } finally { rmSync(dir, { recursive: true, force: true }); }
+  }
+  throw new Error('Journal changed during snapshot');
+}
+
+const maxBytes = 64 * 1024;
+const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
+export const endpoints = {
+  activity: ['hours', 'limit', 'before'],
+  trace: ['id'],
+  supply: [],
+  card: ['id'],
+};
+
+function positive(value: string | null, fallback: number, max: number) {
+  if (value === null) return fallback;
+  return /^[1-9]\d*$/.test(value) && Number(value) <= max ? Number(value) : undefined;
+}
+
+export function diagnostics(path: string, url: string) {
+  const [route] = url.split('?');
+  const name = route.slice('/api/diagnostics/'.length);
+  if (!Object.hasOwn(endpoints, name)) return { status: 404, body: { error: 'Unknown diagnostic.' } };
+  const allowed: readonly string[] = endpoints[name as keyof typeof endpoints];
+  const invalid = { status: 400, body: { error: 'Invalid diagnostic parameters.' } };
+  const raw = url.slice(route.length + 1);
+  if (raw && raw.split('&').some(pair => !/^[^?=&]+=[^&]+$/.test(pair))) return invalid;
+  const query = new URLSearchParams(raw);
+  for (const [key, value] of query) {
+    if (!allowed.includes(key) || query.getAll(key).length !== 1 || !idPattern.test(value)) return invalid;
+  }
+  const hours = positive(query.get('hours'), 24, 720);
+  const limit = positive(query.get('limit'), 20, 100);
+  const id = query.get('id');
+  if (!hours || !limit || (allowed.includes('id') && !id) || url.includes('#')) return invalid;
+
+  const now = new Date();
+  const output = responseBudget(now);
+  const body = snapshot(path, db => {
+    switch (name) {
+      case 'activity': return activity(db, output, now, hours, limit, query.get('before'));
+      case 'trace': return trace(db, output, id!);
+      case 'supply': return supply(db, output, path, now);
+      case 'card': return card(db, output, id!);
+      default: throw new Error('Missing diagnostic handler');
+    }
+  });
+  if (Buffer.byteLength(JSON.stringify(body)) >= maxBytes)
+    return { status: 200, body: output.reply({ truncated: true, message: 'Record exceeds the diagnostic size limit.' }) };
+  return { status: 200, body };
+}
+
+type Output = ReturnType<typeof responseBudget>;
+function responseBudget(now: Date) {
+  let truncated = false;
+  // Only projected fields reach this boundary. Also withhold apparent secrets
+  // and local paths embedded in otherwise displayable learner or tutor text.
+  function text(value: unknown, cap = 160) {
+    if (typeof value !== 'string') return null;
+    const credential = /\b(?:bearer\s|sk-|gh[pousr]_|github_pat_|api[_ -]?key|password|(?:secret|token)\s*[:=])|:\/\/[^/\s]+@/i;
+    const localPath = /(?:^|[\s("'=:\uFF1A])(?:~?\/[^\s/]|\.\.?\/|[a-z]:\\)|file:\/\//i;
+    if (credential.test(value) || localPath.test(value)) return '[withheld]';
+    if (value.length <= cap) return value;
+    truncated = true;
+    return value.slice(0, cap).replace(/[\uD800-\uDBFF]$/, '') + '…';
+  }
+  const reply = (data: object) => ({ observedAt: now.toISOString(), truncated, ...data });
+  function page<T>(items: T[], limit: number) {
+    // Reserve space for the action, totals and continuation outside the list.
+    let remaining = maxBytes - 8192;
+    for (const [index, item] of items.entries()) {
+      remaining -= Buffer.byteLength(JSON.stringify(item)) + 1;
+      if (index === limit || remaining < 0) {
+        truncated = true;
+        return items.slice(0, index);
+      }
+    }
+    return items;
+  }
+
+  function span(row: Record<string, unknown>) {
+    const label = String(row.label).replace(/^(Prepare curated practice · \S+) [\s\S]*$/, '$1');
+    return { ...row, id: String(row.id), label: text(label), outcome: text(row.outcome) ?? 'unfinished',
+      durationMs: row.finishedAt ? Date.parse(String(row.finishedAt)) - Date.parse(String(row.startedAt)) : null };
+  }
+  const list = (values?: string[]) => {
+    if (values && values.length > 8) truncated = true;
+    return values?.slice(0, 8).map(value => text(value, 100));
+  };
+  return { text, list, page, span, reply };
+}
+
+const spanFields = 's.id,s.kind,s.label,s.phase,s.startedAt,s.finishedAt,s.outcome';
+const actionFields = `${spanFields},
+  (SELECT count(*) FROM activity_spans WHERE actionId=s.id AND kind='model') AS calls,
+  (SELECT coalesce(sum(costUsd),0) FROM activity_spans WHERE actionId=s.id AND kind='model') AS knownUsd,
+  (SELECT count(*) FROM activity_spans WHERE actionId=s.id AND kind='model' AND costUsd IS NULL) AS unpriced,
+  (SELECT count(*) FROM activity_spans WHERE actionId=s.id AND kind!='action' AND
+    (lower(outcome) IN ('error','interrupted','incomplete','feedback unavailable','rejected before execution',
+      'openai declined the decision') OR outcome LIKE 'HTTP %' OR outcome LIKE '%failed' OR outcome LIKE '%timed out'
+      OR outcome LIKE 'Invalid %' OR outcome LIKE 'Missing %' OR outcome LIKE 'Unexpected %'
+      OR outcome LIKE 'Incomplete %' OR outcome LIKE 'Inconsistent %')) AS failedSteps`;
+
+function activity(db: DatabaseSync, { reply, page, span }: Output, now: Date, hours: number, limit: number, before: string | null) {
+  const since = new Date(+now - hours * 3600000).toISOString();
+  const cursor = before && db.prepare("SELECT startedAt,rowid FROM activity_spans WHERE kind='action' AND id=?").get(before);
+  if (before && !cursor) return reply({ message: 'No recorded action for this page cursor.' });
+  const totals = db.prepare(`SELECT count(*) FILTER (WHERE kind='action') AS actions,
+      count(*) FILTER (WHERE kind='model') AS calls,
+      count(*) FILTER (WHERE kind='model' AND costUsd IS NULL) AS unpriced,
+      coalesce(sum(costUsd) FILTER (WHERE kind='model'),0) AS knownUsd
+    FROM activity_spans WHERE kind IN ('action','model') AND startedAt BETWEEN ? AND ?`).get(since, now.toISOString());
+  const rows = db.prepare(`SELECT ${actionFields} FROM activity_spans s
+    WHERE kind='action' AND startedAt>=? AND startedAt<=?
+    ${cursor ? 'AND (startedAt,rowid)<(?,?)' : ''} ORDER BY startedAt DESC,rowid DESC LIMIT ?`)
+    .all(since, now.toISOString(), ...(cursor ? [cursor.startedAt, cursor.rowid] : []), limit + 1);
+  const actions = page(rows.map(span), limit);
+  const nextBefore = rows.length > actions.length ? actions.at(-1)?.id : null;
+  return reply({ since, totals, actions, nextBefore, ...(!actions.length && {
+    message: 'No recorded actions in this part of the window.' }) });
+}
+
+function trace(db: DatabaseSync, { reply, page, span, text }: Output, id: string) {
+  const root = db.prepare(`SELECT ${actionFields} FROM activity_spans s WHERE kind='action' AND id=?`).get(id);
+  if (!root) return reply({ message: 'No recorded action with that ID.' });
+  const steps = db.prepare(`SELECT ${spanFields},parentId,provider,model,costUsd,costSource
+    FROM activity_spans s WHERE actionId=? AND kind!='action' ORDER BY startedAt,rowid LIMIT 201`).all(id);
+  return reply({ action: span(root), steps: page(steps.map(step => ({
+    ...span(step), model: text(step.model), provider: text(step.provider),
+  })), 200) });
+}
+
+function supply(db: DatabaseSync, { reply, page }: Output, path: string, now: Date) {
+  const inventory = inspectSupply(db, path, now);
+  const workers = preparationWorkers(db);
+  const comparisons = page(history(db, false), 10);
+  const scheduledReviews = page(history(db, true), 3);
+  const latest = comparisons[0];
+  const { deck, pool } = inventory;
+  const reason = deck.current ? 'The current deck has a card.'
+    : deck.wrappingUp ? 'Only owed follow-ups are eligible during wrap-up.'
+    : deck.stopped === 'failed' ? 'The session stopped after preparation failures.'
+    : deck.mode === 'Past mistakes' ? 'Past mistakes draws from missed exercises, outside the Daily mix pool.'
+    : pool.ready || deck.queueEligible ? 'Cards are available for Daily mix.'
+    : workers.tutor || workers.schedule ? 'A practice worker is active.'
+    : pool.preparing ? 'Selections await preparation.'
+    : latest?.result === 'failed' ? 'The latest recorded comparison failed.'
+    : (latest?.rejected || latest?.failedPreparations) && !latest.written ? 'Preparation failed to produce cards for the latest comparison.'
+    : pool.invalid || deck.retired ? 'Ineligible cards were excluded from these counts.'
+    : pool.waiting || deck.queued ? 'Cards are waiting for eligibility.'
+    : !latest ? 'No comparison recorded.'
+    : !latest.selected ? 'The latest comparison selected no cards.'
+    : 'No eligible cards remain.';
+  return reply({ ...inventory, workers, reason, comparisons, scheduledReviews,
+    note: 'Routine checks without a comparison are not recorded. Null counts were not recorded. ' +
+      'Preparing counts unfinished selections. Workers indicate current activity.' });
+}
+
+// Match the private curation trace's counts without loading its frozen prompt,
+// candidates, drafts or provider errors. Count cards, not individual retries.
+function history(db: DatabaseSync, schedule: boolean) {
+  const rows = db.prepare(`SELECT id,at,trigger,failure IS NOT NULL AS failed,
+      stock_json->>'$.supply' AS supply,stock_json->>'$.target' AS target,
+      stock_json->>'$.pending' AS pending,stock_json->>'$.vacancies' AS vacancies,
+      json_array_length(stock_json,'$.held') AS held,json_array_length(stock_json,'$.kept') AS kept
+    FROM curation_passes WHERE trigger${schedule ? '=' : '!='}'schedule' ORDER BY seq DESC LIMIT ?`)
+    .all(schedule ? 4 : 11);
+  const counts = db.prepare(`SELECT count(*) AS selected,
+      count(*) FILTER (WHERE EXISTS (SELECT 1 FROM json_each(p.attempts) a WHERE a.value->>'$.outcome'='ready')) AS written,
+      count(*) FILTER (WHERE p.attempts->>'$[#-1].outcome' IN ('failed','deferred')) AS rejected,
+      count(*) FILTER (WHERE json_array_length(p.attempts)>1) AS retried,
+      count(*) FILTER (WHERE p.status='failed') AS failed
+    FROM curation_decisions d JOIN curation_preparations p ON p.decision=d.id WHERE d.pass=?`);
+  const retired = db.prepare('SELECT count(*) AS n FROM curation_preparations WHERE retired_in=?');
+  return rows.map(row => {
+    const c = counts.get(row.id)!;
+    const recorded = schedule || row.kept !== null;
+    return { id: row.id, at: row.at, trigger: row.trigger, result: row.failed ? 'failed' : 'complete',
+      supply: row.supply, target: row.target, pending: row.pending, vacancies: row.vacancies,
+      kept: row.kept, held: row.held, selected: c.selected,
+      written: recorded ? c.written : null, rejected: recorded ? c.rejected : null,
+      retried: recorded ? c.retried : null, failedPreparations: c.failed,
+      retired: row.kept !== null ? retired.get(row.id)!.n : null };
+  });
+}
+
+function card(db: DatabaseSync, { reply, text, list }: Output, id: string) {
+  const record = findCard(db, id);
+  if (!record) return reply({ message: 'No recorded card or answer with that ID.' });
+  const { exercise: c, attempt, pending, served, plan } = record;
+  return reply({
+    card: { id: c.id, kind: c.kind, prompt: text(c.prompt, 1600), hint: text(c.hint, 400),
+      translation: text(c.translation, 400),
+      instruction: c.kind === 'revision' ? text(c.instruction, 400) : undefined,
+      choices: list(c.choices), expectedAnswer: text(c.answer || c.readCheck?.meaning || c.reminder?.meaning, 800),
+      accepted: list(c.accepted), targets: list(removablePracticeForms(c)),
+      purpose: c.purpose, rationale: text(c.rationale ?? plan?.group.rationale, 200),
+      selection: text(served?.reason), assignedAt: served?.at ?? null, displayedAt: served?.displayed ?? null,
+      sourceKinds: list(sourceKinds(c, plan)) ?? null },
+    answer: attempt || pending ? { id: attempt?.id ?? pending?.id, text: text(attempt?.answer ?? pending?.answer, 1200),
+      outcome: attempt?.result.outcome, correct: attempt?.result.correct, feedback: text(attempt?.result.feedback, 1200),
+      pending: !!pending || !!attempt?.pendingFeedback, flagged: !!attempt?.flagged } : null,
+    note: 'Null details are unrecorded or inapplicable. Assignment alone does not confirm display.',
+  });
+}
+
+function sourceKinds(c: QueuedCard, plan?: Plan) {
+  const kinds = new Set<string>();
+  for (const member of plan?.members ?? []) {
+    for (const kind of member.sources) kinds.add(kind);
+    if (member.material?.reading) kinds.add('reading');
+  }
+  if (c.externalNoteId) kinds.add('external');
+  if (c.readingSense) kinds.add(c.readingSense.source?.kind ?? 'reading');
+  if (c.readCheck) kinds.add('read-check');
+  if (c.savedWordId) kinds.add('word-piece');
+  if (!kinds.size && c.sourceIsEncounter) kinds.add('encounter');
+  return kinds.size ? [...kinds] : undefined;
+}
+
+function findCard(db: DatabaseSync, id: string) {
+  const state = db.prepare('SELECT practice,pending FROM practice_state WHERE id=1').get()!;
+  const p: State['practice'] = JSON.parse(String(state.practice));
+  const exact = db.prepare('SELECT body FROM practice_attempts WHERE id=?').get(id);
+  const pending = !exact && (p.pendingRecall?.id === id || p.pendingRecall?.card.id === id) ? p.pendingRecall : undefined;
+  const current = p.cards[p.index];
+  const unanswered = current?.id === id && !p.result && !p.session?.ended;
+  // Past mistakes reuses a card ID. Bind a specific answer to its original
+  // serving and never borrow that answer for a later unanswered assignment.
+  const answer = exact ?? (!pending && !unanswered && db.prepare(`SELECT body FROM practice_attempts
+    WHERE body->>'$.card.id'=? ORDER BY position DESC LIMIT 1`).get(id));
+  let attempt: State['attempts'][number] | undefined = answer ? JSON.parse(String(answer.body)) : undefined;
+  const cardId = attempt?.card.id ?? pending?.card.id ?? id;
+  const session = attempt && db.prepare("SELECT context_json->>'$.sessionId' AS session FROM events WHERE id=?").get(attempt.id)?.session;
+  const served = db.prepare(`SELECT s.at,s.reason,s.session,s.decision,s.detail->'$.actual' AS actual,p.at AS displayed
+    FROM curation_servings s LEFT JOIN practice_presentations p ON p.card_id=s.card AND p.session_id=s.session
+    WHERE s.card=? ${exact && session ? 'AND s.session=?' : ''} ORDER BY s.rowid DESC LIMIT 1`)
+    .get(cardId, ...(exact && session ? [session] : []));
+  if (!exact && session && served && session !== served.session) attempt = undefined;
+  const queued: QueuedCard[] = JSON.parse(String(state.pending));
+  const prepared = db.prepare("SELECT card FROM curation_preparations WHERE card->>'$.id'=? LIMIT 1");
+  const exercise: QueuedCard | undefined = attempt?.card ?? pending?.card ??
+    (unanswered ? current : undefined) ?? (served?.actual ? JSON.parse(String(served.actual)) : undefined) ??
+    [...p.cards, ...queued].find(card => card.id === id) ?? JSON.parse(String(prepared.get(id)?.card ?? null));
+  if (!exercise) return;
+  const decision = exercise.curation?.decision ?? served?.decision;
+  const record = decision && db.prepare('SELECT plan FROM curation_preparations WHERE decision=?').get(decision);
+  const plan: Plan | undefined = record ? JSON.parse(String(record.plan)) : undefined;
+  return { exercise, attempt, pending, served, plan };
+}
