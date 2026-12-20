@@ -84,15 +84,25 @@ function responseBudget(now: Date) {
     return { ...row, id: String(row.id), label: text(label), outcome: text(row.outcome) ?? 'unfinished',
       durationMs: row.finishedAt ? Date.parse(String(row.finishedAt)) - Date.parse(String(row.startedAt)) : null };
   }
+
+  function action(row: Record<string, unknown>) {
+    const { latestAt, ...fields } = row;
+    const { durationMs: ownMs, ...summary } = span(fields);
+    return { ...summary, ownMs, throughMs: Date.parse(String(latestAt)) - Date.parse(String(row.startedAt)) };
+  }
+
   const list = (values?: string[]) => {
     if (values && values.length > 8) truncated = true;
     return values?.slice(0, 8).map(value => text(value, 100));
   };
-  return { text, list, page, span, reply };
+  return { text, list, page, span, action, reply };
 }
 
 const spanFields = 's.id,s.kind,s.label,s.phase,s.startedAt,s.finishedAt,s.outcome';
+// Every span in the group, including the action, uses the same actionId and UTC ISO timestamps.
 const actionFields = `${spanFields},
+  (SELECT max(coalesce(finishedAt,startedAt)) FROM activity_spans WHERE actionId=s.id) AS latestAt,
+  (SELECT count(*) FROM activity_spans WHERE actionId=s.id AND finishedAt IS NULL) AS unfinishedSpans,
   (SELECT count(*) FROM activity_spans WHERE actionId=s.id AND kind='model') AS calls,
   (SELECT coalesce(sum(costUsd),0) FROM activity_spans WHERE actionId=s.id AND kind='model') AS knownUsd,
   (SELECT count(*) FROM activity_spans WHERE actionId=s.id AND kind='model' AND costUsd IS NULL) AS unpriced,
@@ -102,7 +112,12 @@ const actionFields = `${spanFields},
       OR outcome LIKE 'Invalid %' OR outcome LIKE 'Missing %' OR outcome LIKE 'Unexpected %'
       OR outcome LIKE 'Incomplete %' OR outcome LIKE 'Inconsistent %')) AS failedSteps`;
 
-function activity(db: DatabaseSync, { reply, page, span }: Output, now: Date, hours: number, limit: number, before: string | null) {
+const actionTimingNote = 'ownMs is the server reply time for foreground actions and the first segment for background actions. ' +
+  'throughMs covers all recorded work through the latest finish or unfinished start. ' +
+  'unfinishedSpans counts the action and steps with no finish. When this count is above zero, throughMs is incomplete. ' +
+  'Unfinished spans may be running or interrupted, as their outcome shows.';
+
+function activity(db: DatabaseSync, { reply, page, action }: Output, now: Date, hours: number, limit: number, before: string | null) {
   const since = new Date(+now - hours * 3600000).toISOString();
   const cursor = before && db.prepare("SELECT startedAt,rowid FROM activity_spans WHERE kind='action' AND id=?").get(before);
   if (before && !cursor) return reply({ message: 'No recorded action for this page cursor.' });
@@ -115,20 +130,20 @@ function activity(db: DatabaseSync, { reply, page, span }: Output, now: Date, ho
     WHERE kind='action' AND startedAt>=? AND startedAt<=?
     ${cursor ? 'AND (startedAt,rowid)<(?,?)' : ''} ORDER BY startedAt DESC,rowid DESC LIMIT ?`)
     .all(since, now.toISOString(), ...(cursor ? [cursor.startedAt, cursor.rowid] : []), limit + 1);
-  const actions = page(rows.map(span), limit);
+  const actions = page(rows.map(action), limit);
   const nextBefore = rows.length > actions.length ? actions.at(-1)?.id : null;
-  return reply({ since, totals, actions, nextBefore, ...(!actions.length && {
+  return reply({ since, totals, actions, nextBefore, note: actionTimingNote, ...(!actions.length && {
     message: 'No recorded actions in this part of the window.' }) });
 }
 
-function trace(db: DatabaseSync, { reply, page, span, text }: Output, id: string) {
+function trace(db: DatabaseSync, { reply, page, span, action, text }: Output, id: string) {
   const root = db.prepare(`SELECT ${actionFields} FROM activity_spans s WHERE kind='action' AND id=?`).get(id);
   if (!root) return reply({ message: 'No recorded action with that ID.' });
   const steps = db.prepare(`SELECT ${spanFields},parentId,provider,model,costUsd,costSource
     FROM activity_spans s WHERE actionId=? AND kind!='action' ORDER BY startedAt,rowid LIMIT 201`).all(id);
-  return reply({ action: span(root), steps: page(steps.map(step => ({
+  return reply({ action: action(root), steps: page(steps.map(step => ({
     ...span(step), model: text(step.model), provider: text(step.provider),
-  })), 200) });
+  })), 200), note: actionTimingNote });
 }
 
 function supply(db: DatabaseSync, { reply, page }: Output, path: string, now: Date) {

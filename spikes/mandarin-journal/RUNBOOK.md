@@ -656,8 +656,8 @@ Origin or forwarding headers. The tailnet route is refused.
 
 | Diagnostic | What to check |
 | --- | --- |
-| `journal-activity` | Recent actions, outcomes, failed steps, durations and costs. Follow `nextBefore` with `before`. Window totals use call start times. Action costs include all recorded calls for each action. `unpriced` counts calls missing a cost. |
-| `journal-trace` | Pass an action’s `id` to see its steps, including background jobs and provider calls. |
+| `journal-activity` | Recent actions, outcomes, failed steps, timings and costs. `ownMs` is the server reply time for foreground actions and the first segment for background actions. `throughMs` spans the full recorded action, through the latest finish or unfinished start. If `unfinishedSpans` is above zero, that timing is incomplete. Follow `nextBefore` with `before`. Window totals use call start times. Action costs include all recorded calls for each action. `unpriced` counts calls missing a cost. |
+| `journal-trace` | Pass an action’s `id` to see its steps, including background jobs and provider calls. The action timing fields match `journal-activity`. `throughMs` and `unfinishedSpans` cover the full group even when the steps list is truncated. Individual steps report `durationMs`. Check each unfinished span’s `outcome` to distinguish running from interrupted work. |
 | `practice-supply` | Inspect the deck, ready and held openings, selections awaiting preparation and active workers. Compare kept, written, retried, rejected and retired counts for each recorded comparison. Scheduled reviews appear separately. Routine checks can leave no record. |
 | `practice-card` | Pass a known card or answer `id` to see the exercise, selection reason, source kind and any answer and feedback. Use the answer ID to distinguish attempts. |
 
