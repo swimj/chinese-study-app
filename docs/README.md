@@ -120,6 +120,7 @@ hosted operations, and contributor development clearly separated.
 - Hosted operation: [release and maintenance](ops/hosted-beta-deployment.md),
   [release candidates and ephemeral rehearsal](ops/hosted-release-candidate.md),
   [backup service and isolated restore](ops/hosted-backups.md),
+  [backup freshness checks and alerts](ops/hosted-backups.md#freshness-and-independent-observation),
   [S3 backup access and retention](ops/sqlite-backup-s3.md),
   [hosted performance metrics](ops/hosted-observability.md),
   [read-only production observation from a cloud checkout](ops/cloud-production-observation.md),
