@@ -38,8 +38,8 @@ async function workerFor(scope: RequestScope) {
   return found;
 }
 
-const tables = ['action_encounters', 'actions', 'attachments', 'encounters', 'interpretations',
-  'jobs', 'originals', 'pieces', 'receipts', 'settings', 'trace'];
+const tables = ['action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'interpretations',
+  'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'];
 
 test('all learner relations have forced RLS, a primary key and learner-first indexes and references', async () => {
   const { rows } = await admin.query(`
@@ -199,7 +199,7 @@ test('late save failure rolls back every row. Concurrent replay has one effect a
   await assert.rejects(save(web, a, { ...capture, jpeg: image(6) }), RequestConflict);
   await assert.rejects(save(web, a, { ...capture, note: 'different' }), RequestConflict);
   const saved = await counts();
-  for (const name of tables) assert.equal(saved[name], ['interpretations','trace'].includes(name) ? 0 : 1, name);
+  for (const name of tables) assert.equal(saved[name], ['interpretations','trace','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
 });
 
 test('strict body, existing JPEG structure and size checks plus bounds on both dimensions', () => {
@@ -421,3 +421,49 @@ test('a publication error and a stuck interpretation cannot strand the next lear
       release({ author: 'late', result: 'obsolete' });
     }
   });
+
+test('independent ownership probes detect a removed application filter and a removed policy', async () => {
+  const a = await learner(), b = await learner();
+  const one = await save(web, a, example(1).capture);
+  const two = await save(web, b, example(2).capture);
+  // Bypass RLS only on this disposable cluster's admin connection so the
+  // actual repository query has to enforce ownership on its own.
+  const app = async (read: typeof reopen) => {
+    assert.ok(await read(admin, a, one.pieceId));
+    assert.equal(await read(admin, a, two.pieceId), null, 'application exposed a foreign original');
+  };
+  await app(reopen);
+  const { registerHooks } = await import('node:module');
+  const url = new URL('../storage/captures.ts?mutant', import.meta.url).href;
+  const hooks = registerHooks({
+    load(specifier, context, next) {
+      const loaded = next(specifier, context);
+      if (specifier !== url) return loaded;
+      const source = String(loaded.source).replace('p.learner_id = $1 and p.piece_id', '$1::uuid is not null and p.piece_id');
+      return { ...loaded, source };
+    },
+  });
+  try {
+    await assert.rejects(app((await import(url)).reopen), /application exposed a foreign original/);
+  } finally { hooks.deregister(); }
+
+  const policy = async () => {
+    const { rows } = await scoped(single, a, client => client.query('select piece_id from journal.pieces'));
+    assert.deepEqual(rows, [{ piece_id: one.pieceId }], 'policy must return exactly the owner');
+  };
+  await policy();
+  // A missing permissive policy denies even the owner. Check the positive
+  // control too, then simulate a fail-open replacement.
+  await admin.query('drop policy bound_learner on journal.pieces');
+  try {
+    await assert.rejects(policy(), /policy must return exactly the owner/);
+    await admin.query('create policy open_access on journal.pieces using (true)');
+    await assert.rejects(policy(), /policy must return exactly the owner/);
+  } finally {
+    await admin.query(`drop policy if exists open_access on journal.pieces;
+      create policy bound_learner on journal.pieces
+      using (learner_id = nullif(current_setting('journal.learner_id', true), '')::uuid)
+      with check (learner_id = nullif(current_setting('journal.learner_id', true), '')::uuid)`);
+  }
+  await policy();
+});

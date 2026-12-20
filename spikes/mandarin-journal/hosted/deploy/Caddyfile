@@ -14,7 +14,7 @@
 	request_body {
 		max_size 1536KiB
 	}
-	@journal path_regexp journal ^/($|health$|journal\.(js|css)$|api/(view|sign-out|saves(/[0-9a-f-]{36}(/image)?)?)$)
+	@journal path_regexp journal ^/($|health$|journal\.(js|css)$|api/(view|sign-out|saves(/[0-9a-f-]{36}(/image|/lookups(/[0-9a-f-]{36}(/wrong(/[0-9a-f-]{36})?)?)?)?)?)$)
 	handle @journal {
 		reverse_proxy 127.0.0.1:8787 {
 			header_up -Cookie

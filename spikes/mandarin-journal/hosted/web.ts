@@ -9,6 +9,10 @@ import { history, reopen, save } from './storage/captures.ts';
 import { checkSession, signOut } from './storage/sessions.ts';
 import { AccessDenied } from './storage/transaction.ts';
 
+import { gesture } from './reader.ts';
+import * as reader from './storage/lookups.ts';
+import { stage } from './stages.ts';
+
 const config = browserConfig();
 const { pool, release } = await start('web');
 const asset = (name: string) => readFileSync(new URL('./public/' + name, import.meta.url), 'utf8');
@@ -33,6 +37,10 @@ async function body(req: IncomingMessage) {
   } catch {
     throw new AttachmentError(400, 'Expected UTF-8 JSON');
   }
+  return data;
+}
+
+function parseCapture(data: unknown) {
   const { requestId, note, jpeg } = capture.parse(data);
   return { requestId, note, jpeg: jpeg === undefined ? null : Buffer.from(jpeg, 'base64') };
 }
@@ -53,13 +61,18 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   }
 
   const piece = /^\/api\/saves\/([a-f0-9-]{36})(\/image)?$/.exec(path);
+  const lookup = /^\/api\/saves\/([a-f0-9-]{36})\/lookups(?:\/([a-f0-9-]{36})(?:\/(wrong)(?:\/([a-f0-9-]{36}))?)?)?$/.exec(path);
   const post = req.method === 'POST';
-  if (post ? !['/api/saves', '/api/sign-out'].includes(path) :
+  if (lookup) {
+    const [, parent, id, wrong, flag] = lookup;
+    if ([parent, id, flag].some(value => value && !z.uuid().safeParse(value).success)) return send(404);
+    if (post ? !!flag || (!!id && !wrong) : req.method !== 'GET' || (!!wrong && !flag)) return send(404);
+  } else if (post ? !['/api/saves', '/api/sign-out'].includes(path) :
     req.method !== 'GET' || (!piece && !['/api/view', '/api/saves'].includes(path))) return send(404);
   if ((post || req.headers.origin !== undefined) && req.headers.origin !== config.origin) return send(403);
   const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
   if ('x-learner-id' in req.headers || 'x-journal-learner' in req.headers) return send(400);
-  if (path !== '/api/saves' || !post) {
+  if (!post || path === '/api/sign-out') {
     if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) > 0) return send(400);
   }
   if (path === '/api/sign-out') {
@@ -70,8 +83,17 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   await checkSession(pool, scope, sid);
   if (path === '/api/view') return json({ view, sid });
   if (req.headers['x-journal-view'] !== view) return send(409);
+  if (lookup) {
+    const [, parent, id, , flag] = lookup;
+    const result = !post ? await reader.history(pool, scope, parent, id, flag) :
+      id ? await reader.wrong(pool, scope, parent, id, z.strictObject({ requestId: z.uuid() }).parse(await body(req)).requestId) :
+        await reader.lookup(pool, scope, release, parent, gesture.parse(await body(req)));
+    await checkSession(pool, scope, sid);
+    return result ? json(result) : send(404);
+  }
   if (!piece) {
-    const result = post ? await save(pool, scope, await body(req)) : await history(pool, scope);
+    if (post) await stage('save.accepted', scope.learnerId);
+    const result = post ? await save(pool, scope, parseCapture(await body(req))) : await history(pool, scope);
     await checkSession(pool, scope, sid);
     return json(result);
   }

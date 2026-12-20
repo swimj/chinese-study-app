@@ -2,7 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import { fingerprint, type Interpretation, type Original } from '../capture.ts';
 import { AccessDenied, scoped, type WorkerScope } from './transaction.ts';
 
-type Claim = Readonly<{ scope: WorkerScope; jobId: string; token: string }>;
+import type { GrowthInput } from '../reader.ts';
+
+type Claim = Readonly<{ kind: 'grow' | 'interpret'; scope: WorkerScope; jobId: string; token: string }>;
 const maxAttempts = 3;
 
 async function trace(client: PoolClient, owner: string, job: string, attempt: number, event: string) {
@@ -23,11 +25,14 @@ export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
       insert into journal.trace(learner_id, job_id, attempt, event)
       select learner_id, job_id, attempts, 'failed' from exhausted`, [owner, scope.generation, maxAttempts]);
 
-    const { rows } = await client.query<{ jobId: string; token: string; attempts: number }>(`
+    const { rows } = await client.query<{ jobId: string; token: string; attempts: number; kind: Claim['kind'] }>(`
       with due as (
         select job_id from journal.jobs
         where learner_id = $1 and generation = $2 and attempts < $3
-          and kind = 'interpret' and version = 1
+          and (kind = 'interpret' or version = (
+            select min(version) from journal.jobs
+            where learner_id = $1 and kind = 'grow' and status in ('queued','running')
+          ))
           and ((status = 'queued' and available_at <= clock_timestamp())
             or (status = 'running' and lease_until <= clock_timestamp()))
         order by coalesce(lease_until, available_at), job_id limit 1 for update skip locked
@@ -35,12 +40,12 @@ export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
       update journal.jobs j set status = 'running', attempts = attempts + 1,
         lease_token = gen_random_uuid(), lease_until = clock_timestamp() + interval '30 seconds'
       from due where j.learner_id = $1 and j.job_id = due.job_id
-      returning j.job_id as "jobId", j.lease_token as token, j.attempts`,
+      returning j.job_id as "jobId", j.lease_token as token, j.attempts, j.kind`,
       [owner, scope.generation, maxAttempts]);
     if (!rows.length) return null;
-    const { jobId, token, attempts } = rows[0];
+    const { jobId, token, attempts, kind } = rows[0];
     await trace(client, owner, jobId, attempts, 'claimed');
-    return Object.freeze({ scope, jobId, token });
+    return Object.freeze({ scope, jobId, token, kind });
   });
 }
 
@@ -56,16 +61,49 @@ export function loadInput(pool: Pool, job: Claim) {
       join journal.pieces p using (learner_id, piece_id)
       join journal.originals o using (learner_id, original_id)
       left join journal.attachments a using (learner_id, attachment_id)
-      where ${current}`, [owner, job.scope.generation, job.jobId, job.token]);
+      where ${current} and j.kind = 'interpret'`, [owner, job.scope.generation, job.jobId, job.token]);
     if (!rows.length) return null;
     if (!fingerprint(rows[0]).equals(rows[0].fingerprint)) throw new Error('Capture no longer matches receipt');
     return rows[0];
   });
 }
 
+export function loadGrowth(pool: Pool, job: Claim) {
+  return scoped(pool, job.scope, async (client, owner) => {
+    const { rows } = await client.query<GrowthInput & { fingerprint: Buffer }>(`
+      select o.note as text, l.span_start as start, l.span_end as "end", l.word,
+        l.pinyin, l.meaning, r.fingerprint
+      from journal.jobs j join journal.lookups l using (learner_id, job_id, encounter_id)
+      join journal.receipts r using (learner_id, action_id)
+      join journal.encounters e using (learner_id, encounter_id)
+      join journal.pieces p using (learner_id, piece_id)
+      join journal.originals o using (learner_id, original_id)
+      left join journal.wrong_flags f using (learner_id, lookup_id)
+      where ${current} and f.flag_id is null`, [owner, job.scope.generation, job.jobId, job.token]);
+    if (!rows.length) return null;
+    const row = rows[0];
+    if (row.text.slice(row.start, row.end) !== row.word) throw new Error('Lookup source mismatch');
+    return row;
+  });
+}
+
+async function recordGrowth(client: PoolClient, owner: string, jobId: string, label: string) {
+  const result = await client.query(`
+    insert into journal.growth(learner_id, lookup_id, sense_id, label)
+    select l.learner_id, l.lookup_id, coalesce((
+      select g.sense_id from journal.growth g join journal.lookups prior using (learner_id, lookup_id)
+      left join journal.wrong_flags f using (learner_id, lookup_id)
+      where g.learner_id = $1 and g.sense_id = g.lookup_id and f.flag_id is null
+        and prior.word = l.word and prior.pinyin = l.pinyin and g.label = $3
+    ), l.lookup_id), $3
+    from journal.lookups l left join journal.wrong_flags w using (learner_id, lookup_id)
+    where l.learner_id = $1 and l.job_id = $2 and w.flag_id is null`, [owner, jobId, label]);
+  if (result.rowCount !== 1) throw new Error('Expected one active decision');
+}
+
 // The immutable receipt pins both note and bytes. A late reply, including a
 // failure, must never modify a successor's lease.
-export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: Interpretation | null) {
+export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: Interpretation | string | null) {
   try {
     return await scoped(pool, job.scope, async (client, owner) => {
       const { rows } = await client.query<{ attempts: number; status: string }>(`
@@ -74,11 +112,14 @@ export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: In
           available_at = clock_timestamp() + attempts * interval '1 second',
           lease_token = null, lease_until = null
         from journal.receipts r where ${current}
-          and r.learner_id = j.learner_id and r.action_id = j.action_id and r.fingerprint = $5
+          and j.kind = $8 and r.learner_id = j.learner_id and r.action_id = j.action_id and r.fingerprint = $5
         returning attempts, status`,
-        [owner, job.scope.generation, job.jobId, job.token, expected, reply !== null, maxAttempts]);
+        [owner, job.scope.generation, job.jobId, job.token, expected, reply !== null, maxAttempts, job.kind]);
       if (!rows.length) return false;
-      if (reply) {
+      if (reply !== null && (typeof reply === 'string') !== (job.kind === 'grow')) throw new Error('Wrong job result');
+      if (typeof reply === 'string') {
+        await recordGrowth(client, owner, job.jobId, reply);
+      } else if (reply) {
         await client.query(`
           insert into journal.interpretations(learner_id, job_id, author, result)
           values ($1,$2,$3,$4)`, [owner, job.jobId, reply.author, reply.result]);
