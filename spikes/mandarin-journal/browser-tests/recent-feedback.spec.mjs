@@ -141,7 +141,9 @@ test('a tutor-credited slip shows the original and fix beside Correct and in Rec
     await expect(view.locator('.result')).toBeVisible();
     expect(await view.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
     if (section === '#practice-body') {
-      await view.getByRole('button', { name: 'Continue →', exact: true }).press('Enter');
+      const next = view.getByRole('button', { name: 'Continue →', exact: true });
+      await expect(next).toHaveAccessibleDescription(`Correct. You wrote “${answer}”. ${fix} Another option “${card.answer}”.`);
+      await next.press('Enter');
       await page.getByRole('link', { name: 'Recent feedback', exact: true }).press('Enter');
     }
   }

@@ -72,6 +72,10 @@ async function journal(t, { page, initial, onAction, onReading }) {
         flags.push(JSON.parse(options.body));
         return Response.json({ flagged: true });
       }
+      if (path.startsWith('/api/practice/attempt?')) {
+        const id = new URL(path, window.location.href).searchParams.get('attemptId');
+        return Response.json({ revision: 1, attempt: state.attempts.find(a => a.id === id) });
+      }
       if (path === '/api/action') onAction(JSON.parse(options.body), state);
       else assert.equal(path, '/api/state');
       return Response.json(state);
@@ -243,4 +247,56 @@ test('the tutor follows the selected reading while document loads overlap, then 
   const missing = await ask();
   assert.equal(missing.referenceId, undefined);
   assert.equal(missing.sourceLabel, 'Reading');
+});
+
+test('accepted recall confirms the learner’s wording and keeps each lookup tied to its own text', async t => {
+  const card = { id: 'survey', kind: 'recall', prompt: '这次调查主要关注每天骑车上班的____，想了解他们最希望改善哪些路段。',
+    answer: '人群', accepted: ['群体'], answerReading: { form: '人群', pinyin: 'rénqún' } };
+  const result = { correct: true, feedback: card.answer };
+  const current = { id: 'listed', card, answer: '群体', gradeSource: 'rule', result };
+  const comment = '群体 fits the survey context.';
+  const attempts = [
+    { ...current, id: 'exact', answer: '人群' },
+    { ...current, id: 'spacing', answer: '人 群。' },
+    { ...current, id: 'legacy', gradeSource: undefined, result: { ...result, feedback: '人群 means a crowd.' } },
+    { ...current, id: 'tutor', card: { ...card, accepted: [] }, gradeSource: 'tutor',
+      result: { ...result, feedback: card.answer + '\n' + comment } },
+    current,
+  ];
+  const initial = { attempts, practiceRevision: 1, practice: {
+    mode: 'Daily mix', card, result: { ...result, oneCorrectLeft: true }, latestFeedbackId: current.id,
+  } };
+  const { query, lookups } = await journal(t, { page: 'practice', initial });
+  const live = query('#practice-body .feedback');
+  function lines(feedback) {
+    const copy = feedback.cloneNode(true);
+    copy.querySelectorAll('[hidden], [data-lookup-ignore], .feedback-actions').forEach(el => el.remove());
+    return Array.from(copy.children, el => el.textContent);
+  }
+  const listed = ['Correct', 'You wrote 群体', 'Another option 人群'];
+  assert.deepEqual(lines(live), listed);
+  assert.equal(live.querySelector('.practice-next').getAttribute('aria-describedby'), 'recall-summary word-progress');
+  const pinyin = live.querySelector('.pinyin-toggle');
+  assert.equal(pinyin.getAttribute('aria-label'), 'Pinyin for 人群');
+  pinyin.click();
+  assert.equal(pinyin.getAttribute('aria-expanded'), 'true');
+  for (const [part, text] of [['response', '群体'], ['feedback', '人群']]) {
+    live.querySelector(`[data-annotation-block="${part}"] .an-shortcut`).click();
+    const { body } = lookups.at(-1);
+    assert.deepEqual(body.source, { kind: 'practice', cardId: card.id, part });
+    assert.equal(body.text, text);
+  }
+
+  for (const [id, expected] of [
+    ['listed', listed], ['legacy', listed], ['tutor', ['Correct', 'You wrote 群体', comment, 'Another option 人群']],
+    ['exact', ['Correct', '人群']], ['spacing', ['Correct', '人群']],
+  ]) {
+    const previous = query('#attempt-detail .feedback');
+    location.hash = '#practice/attempt/' + id;
+    const detail = await until(() => {
+      const feedback = query('#attempt-detail .feedback');
+      return feedback !== previous && feedback;
+    }, id);
+    assert.deepEqual(lines(detail), expected);
+  }
 });
