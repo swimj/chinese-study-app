@@ -3929,7 +3929,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         deal(snapshot.s, snapshot.inputs);
         writePractice(db, snapshot);
         if (!wasFinished) checkSessionEnd(snapshot.s);
-        if (!finished(snapshot.s.practice)) void curation.wake('schedule');
+        if (!finished(snapshot.s.practice)) void curation.wake('progress');
         if (needsCard(snapshot.s.practice)) practice.wake();
       }
       return project(snapshot);
@@ -4793,7 +4793,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
 
   const curation = curationWorker({
     reviews,
-    db, path, zone: () => zoneOf(db), background, link: activity?.link, review: prepareLookupReviews,
+    db, path, zone: () => zoneOf(db), background, link: activity?.link,
+    linkBatch: activity?.linkBatch, review: prepareLookupReviews,
     compare: backend.compare ?? (backend.mode === 'demo' ? demoCuration : undefined),
     sitting: () => {
       const { practice } = read('practice').s;
@@ -5042,9 +5043,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (outbox.practiceRequest) void curation.wake('request');
     // Check again may claim ready work, but an unchanged stop is not a new session end.
     else if (!wasFinished || (a.type === 'practice' && a.mode === 'Past mistakes')) checkSessionEnd(s);
-    if (a.type === 'timeZone' || s.practice.mode === 'Daily mix' && !finished(s.practice) &&
-        (a.type === 'practice' || currentCard(s.practice)?.id !== formerlyShown))
-      void curation.wake('schedule');
+    if (a.type === 'timeZone') void curation.wake('zone');
+    else if (s.practice.mode === 'Daily mix' && !finished(s.practice)) {
+      if (a.type === 'practice') void curation.wake('start');
+      else if (currentCard(s.practice)?.id !== formerlyShown) void curation.wake('progress');
+    }
     if (needsCard(s.practice)) practice.wake();
     if (a.type === 'reveal') reveals.wake();
     if (s.practice.wordLapses?.some(l => l.pending.length)) variants.wake();

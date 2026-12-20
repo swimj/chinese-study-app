@@ -31,6 +31,8 @@ export interface ActivityRow extends ProviderMetadata {
   costSource: 'reported' | 'estimated' | 'unknown'; pricingBasis: string | null;
   callCount: number; knownUsd: number; unpriced: number; actionLabel: string;
 }
+type BackgroundBatch = { id: string; label: string; at: string };
+type BackgroundOptions = { jobLabel?: string; actionLabel?: string; recoverBatch?: () => BackgroundBatch | undefined };
 type Context = { db: DatabaseSync; id: string; actionId: string; phase: Phase; span: ActivitySpan;
   lookup?: ReturnType<typeof lookupSample>; gesture?: LookupGestureTrace };
 const active = new AsyncLocalStorage<Context>();
@@ -151,7 +153,23 @@ export function createActivity(db: DatabaseSync) {
     const ctx = active.getStore();
     if (!ctx) return;
     if (ctx.db !== db) throw new Error('Activity link belongs to another journal');
-    observeActivityWrite(() => db.prepare('INSERT OR IGNORE INTO activity_links VALUES (?,?,?)').run(kind, reference, ctx.id));
+    saveLink(kind, reference, ctx.id);
+  }
+  function saveLink(kind: string, reference: string, id: string) {
+    observeActivityWrite(() => db.prepare('INSERT OR IGNORE INTO activity_links VALUES (?,?,?)').run(kind, reference, id));
+  }
+
+  // Selection has already committed. Use its UUID and timestamp so even a
+  // crash before the first link can be repaired from the selecting pass.
+  function linkBatch(batch: BackgroundBatch, kind: string, references: string[]) {
+    const { id, label, at } = batch;
+    const saved = observeActivityWrite(() => db.prepare(`INSERT INTO activity_spans
+      (id,actionId,kind,label,phase,reference,startedAt,finishedAt,outcome,dependencies)
+      VALUES (?,?,'action',?,'background',?,?,?,'ok','[]') ON CONFLICT(id) DO NOTHING`)
+      .run(id, id, label, id, at, at));
+    if (!saved) return;
+    for (const reference of references) saveLink(kind, reference, id);
+    return { id, actionId: id };
   }
   function rows(where: string, value: string, order: string, totals: boolean, includeCallInputs = false) {
     // Per-action totals cover all its calls, including work outside the selected start-time window.
@@ -172,7 +190,7 @@ export function createActivity(db: DatabaseSync) {
     }));
   }
   return {
-    db, link,
+    db, link, linkBatch,
     lookupDecision(decisionId: string, evidence: LookupTimingEvidence, gesture?: LookupGestureTrace) {
       const ctx = active.getStore();
       if (!ctx) return;
@@ -188,10 +206,15 @@ export function createActivity(db: DatabaseSync) {
     action<T>(label: string, reference: string, work: () => Promise<T>, requestStarted?: number) {
       return execute(begin(db, 'action', label, 'foreground', { reference }, undefined, requestStarted), work);
     },
-    background<T>(kind: string, reference: string, work: () => Promise<T>,
-      { jobLabel = kind, actionLabel }: { jobLabel?: string; actionLabel?: string } = {}): Promise<T> {
-      const origin = db.prepare(`SELECT s.id,s.actionId FROM activity_links l JOIN activity_spans s ON s.id=l.spanId
-        WHERE l.kind=? AND l.reference=?`).get(kind, reference);
+    background<T>(kind: string, reference: string, work: (span?: ActivitySpan) => Promise<T>,
+      { jobLabel = kind, actionLabel, recoverBatch }: BackgroundOptions = {}): Promise<T> {
+      let origin = observeActivityWrite(() => db.prepare(`SELECT s.id,s.actionId FROM activity_links l JOIN activity_spans s ON s.id=l.spanId
+        WHERE l.kind=? AND l.reference=?`).get(kind, reference));
+      if (!origin && recoverBatch) {
+        const batch = observeActivityWrite(recoverBatch);
+        origin = batch && linkBatch(batch, kind, [reference]);
+        if (!origin) return execute(undefined, work);
+      }
       if (origin) return execute(begin(db, 'job', jobLabel, 'background', { reference },
         { id: String(origin.id), actionId: String(origin.actionId) }), work);
       // A worker can start its own action. Only unlinked jobs without a known trigger need the fallback.

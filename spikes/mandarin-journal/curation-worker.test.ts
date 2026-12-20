@@ -8,12 +8,13 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { setImmediate as turn } from 'node:timers/promises';
 import { fileURLToPath } from 'node:url';
-import { createActivity } from './activity.ts';
+import { activityStep, createActivity } from './activity.ts';
 import { traceReport } from './curation-history.ts';
 import { dailyOpenings, previewSupply } from './curation-supply.ts';
 import { decisions } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
 import { invalidatePlans } from './curation-worker.ts';
+import { diagnostics } from './diagnostics.ts';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
@@ -110,6 +111,7 @@ test('the same writer retries the cited contrast and both attempts survive assig
   assert.ok(!JSON.stringify(activity.trace(actions[0].id)).includes('private focus'));
   assert.equal(row.status, 'ready');
   const [first, retry] = JSON.parse(String(row.attempts));
+  assert.deepEqual([first.activitySpanId, retry.activitySpanId], jobs.map(job => job.id));
   assert.match(first.reason, /基本上可以互换/);
   assert.equal(calls[1].preparationRetry?.reason, first.reason);
   assert.equal(retry.outcome, 'ready');
@@ -1174,6 +1176,9 @@ test('an omitted or grouped request still gets a preparation', async t => {
   assert.equal(requestRows(db)[0].status, 'ready');
   assert.equal(db.prepare('SELECT count(*) n FROM curation_preparations').get()!.n, 1);
   assert.equal(JSON.parse(String(requestRows(db)[0].plan)).members.length, 2);
+  const [attempt] = JSON.parse(String(requestRows(db)[0].attempts));
+  const job = db.prepare("SELECT reference FROM activity_spans WHERE kind='job' AND id=?").get(attempt.activitySpanId);
+  assert.equal(job?.reference, JSON.parse(String(requestRows(db)[0].plan)).id);
 });
 
 test('lookup distinguishes a request, a waiting card, an active card and no match across restart and rollover', async t => {
@@ -1436,6 +1441,167 @@ function cleanRecall(db: DatabaseSync, form: string, at: string) {
 const reviewRows = (db: DatabaseSync) => db.prepare(`SELECT p.status, p.card, p.attempts, p.plan FROM curation_preparations p
   JOIN curation_decisions d ON d.id=p.decision JOIN curation_passes c ON c.id=d.pass WHERE c.trigger='schedule' ORDER BY p.rowid`).all();
 
+test('one manual check owns both reviews, their calls and spend, independently of tutor work', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const writer = writing();
+  const { db, j, activity, path } = fixture(t, { ...demo, compare: selectLines, async tutor(ctx) {
+    if (!ctx.practiceWord) return writer.tutor(ctx);
+    return activityStep('model', 'Write review', async span => {
+      span.usage({ usage: { cost: 0.125 } });
+      return demoTutor(ctx);
+    }, { provider: 'openrouter' });
+  } });
+  material(db);
+  await idle(j);
+  const checks = () => activity.report(1).actions.filter(a => a.label.startsWith('Scheduled reviews'));
+  assert.deepEqual(checks(), []);
+  material(db);
+  scheduledWord(db, '窗台', 'windowsill');
+  scheduledWord(db, '楼梯', 'stairs');
+  await j.curate();
+  assert.deepEqual(checks().map(a => a.label), ['Scheduled reviews · started manually']);
+  const [check] = checks();
+  assert.equal(check.phase, 'background');
+  const trace = activity.trace(check.id)!;
+  const jobs = trace.spans.filter(s => s.kind === 'job');
+  const reviews = reviewRows(db);
+  assert.deepEqual(reviews.map(r => r.status), ['ready', 'ready']);
+  assert.deepEqual(jobs.map(s => s.reference), reviews.map(r => JSON.parse(String(r.plan)).id));
+  assert.deepEqual(jobs.map(s => s.id), reviews.map(r => JSON.parse(String(r.attempts))[0].activitySpanId));
+  assert.deepEqual(trace.spans.filter(s => s.kind === 'model').map(s => s.parentId), jobs.map(s => s.id));
+  assert.equal(check.callCount, 2);
+  assert.equal(check.knownUsd, 0.25);
+  const { summary, actions } = activity.report(1);
+  assert.equal(summary.calls, 2);
+  assert.equal(summary.knownUsd, 0.25);
+  assert.ok(!actions.some(a => a.label.startsWith('Previously queued')));
+  assert.match(traceReport(path, ['--pass', check.reference!]), /schedule · started manually/);
+  assert.partialDeepStrictEqual(diagnostics(path, '/api/diagnostics/supply').body, {
+    scheduledReviews: [{ trigger: 'schedule', reviewCause: 'started manually', written: 2 }],
+  });
+  assert.equal(JSON.parse(traceReport(path, ['--pass', 'latest', '--json'])).passes[0].trigger, 'manual');
+  await j.curate();
+  assert.equal(checks().length, 1, 'no new action without a new selection');
+});
+
+test('restart queues the check before a simultaneous manual run, then session end queues its own', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const writer = writing();
+  const { db, j, activity } = fixture(t, { ...demo, compare: selectLines,
+    tutor: async ctx => ctx.practiceWord ? demoTutor(ctx) : writer.tutor(ctx) });
+  material(db, 2);
+  scheduledWord(db, '窗台', 'windowsill');
+  await j.curate();
+  const causes = () => db.prepare("SELECT review_cause FROM curation_passes WHERE trigger='schedule' ORDER BY seq")
+    .all().map(row => row.review_cause);
+  assert.deepEqual(causes(), ['restart']);
+  const { practice } = await start(j);
+  await idle(j);
+  scheduledWord(db, '楼梯', 'stairs');
+  await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: practice.session!.id });
+  await idle(j);
+  assert.deepEqual(causes(), ['restart', 'session end']);
+  assert.deepEqual(activity.report(1).actions.filter(a => a.label.startsWith('Scheduled reviews')).map(a => a.label),
+    ['Scheduled reviews · after a session', 'Scheduled reviews · on restart']);
+});
+
+for (const interrupted of ['selection', 'rejection']) {
+  test('restart after ' + interrupted + ' keeps the original check even when another selects first', async t => {
+    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+    const writer = writing();
+    const backend: Backend = { ...demo, compare: selectLines, async tutor(ctx) {
+      if (!ctx.practiceWord) return writer.tutor(ctx);
+      if (interrupted === 'rejection' && ctx.practiceWord.title === '窗台' && !ctx.preparationRetry) return { action: null };
+      return demoTutor(ctx);
+    } };
+    const { db, j, path, activity } = fixture(t, backend);
+    material(db);
+    await idle(j);
+    scheduledWord(db, '窗台', 'windowsill');
+    await j.curate();
+    j.close();
+    const original = activity.report(1).actions.find(a => a.label === 'Scheduled reviews · started manually')!;
+    // Restore the committed boundary, including the crash window before activity linking.
+    const first = JSON.parse(String(reviewRows(db)[0].attempts))[0];
+    const keep = interrupted === 'rejection';
+    db.prepare("UPDATE curation_preparations SET status='selected',card=NULL,attempts=? WHERE decision=?")
+      .run(JSON.stringify(keep ? [first] : []), JSON.parse(String(reviewRows(db)[0].plan)).id);
+    db.prepare('DELETE FROM activity_spans WHERE actionId=? AND id NOT IN (?,?)')
+      .run(original.id, keep ? original.id : '', keep ? first.activitySpanId : '');
+    if (!keep) db.prepare('DELETE FROM activity_links WHERE spanId=?').run(original.id);
+    scheduledWord(db, '楼梯', 'stairs');
+    const resumed = openJournal(path, backend, activity);
+    t.after(() => resumed.close());
+    assert.equal(activity.trace(original.id)?.action.label, original.label, 'recovered before rechecking eligibility');
+    await idle(resumed);
+    const checks = activity.report(1).actions.filter(a => a.label.startsWith('Scheduled reviews'));
+    assert.deepEqual(checks.map(a => a.label).sort(), ['Scheduled reviews · on restart', 'Scheduled reviews · started manually']);
+    assert.deepEqual(reviewRows(db).map(row => row.status), ['ready', 'ready']);
+    const attempts = JSON.parse(String(reviewRows(db)[0].attempts));
+    assert.deepEqual(attempts.map((a: { outcome: string }) => a.outcome), keep ? ['rejected', 'ready'] : ['ready']);
+    if (keep) assert.deepEqual(attempts[0], first);
+    const jobs = activity.trace(original.id)!.spans.filter(s => s.kind === 'job');
+    assert.deepEqual(attempts.map((a: { activitySpanId: string }) => a.activitySpanId), jobs.map(job => job.id));
+    assert.equal(jobs.length, keep ? 2 : 1);
+    assert.equal(activity.trace(checks.find(a => a.id !== original.id)!.id)!.spans.filter(s => s.kind === 'job').length, 1);
+  });
+}
+
+test('opening a pre-trigger journal leaves its passes, attempts, links and ledger intact', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const { db, j, path, activity } = fixture(t, { ...demo, compare: async () => [] });
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  j.close();
+  db.exec(`ALTER TABLE curation_passes DROP COLUMN review_cause;
+    UPDATE curation_preparations SET attempts=json_remove(attempts,'$[0].activitySpanId');
+    UPDATE activity_spans SET label='Previously queued · Prepare curated practice'
+      WHERE kind='action' AND label LIKE 'Scheduled reviews%'`);
+  const id = String(db.prepare("SELECT id FROM curation_passes WHERE trigger='schedule'").get()!.id);
+  const snapshot = () => ['curation_passes','curation_preparations','activity_spans','activity_links']
+    .map(table => db.prepare('SELECT * FROM ' + table + ' ORDER BY rowid').all());
+  const before = snapshot();
+  assert.partialDeepStrictEqual(diagnostics(path, '/api/diagnostics/supply').body, {
+    scheduledReviews: [{ trigger: 'schedule', reviewCause: 'Trigger not recorded' }],
+  });
+  assert.match(traceReport(path, ['--pass', id]), /schedule · Trigger not recorded/);
+  const reopened = openJournal(path, demo, activity);
+  reopened.close();
+  const after = snapshot();
+  for (const pass of after[0]) {
+    assert.equal(pass.review_cause, null);
+    delete pass.review_cause;
+  }
+  assert.deepEqual(after, before);
+  assert.match(traceReport(path, ['--pass', id]), /schedule · Trigger not recorded/);
+});
+
+test('a failed activity link leaves the scheduled writer under its check', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const { db, j, activity } = fixture(t, { ...demo, compare: async () => [] });
+  db.exec("CREATE TRIGGER fail_link BEFORE INSERT ON activity_links BEGIN SELECT RAISE(ROLLBACK,'no links'); END;");
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  const { actions } = activity.report(1);
+  assert.ok(!actions.some(a => a.label.startsWith('Previously queued')));
+  const checks = actions.filter(a => a.label === 'Scheduled reviews · on restart');
+  assert.equal(checks.length, 1);
+  const [review] = reviewRows(db);
+  assert.equal(review.status, 'ready');
+  assert.equal(activity.trace(checks[0].id)!.spans[0].id, JSON.parse(String(review.attempts))[0].activitySpanId);
+});
+
+test('failed activity inserts cannot roll back scheduled selections or stop preparation', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const { db, j, activity } = fixture(t, { ...demo, compare: async () => [] });
+  db.exec("CREATE TRIGGER fail_activity BEFORE INSERT ON activity_spans BEGIN SELECT RAISE(ROLLBACK,'no activity'); END;");
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  assert.deepEqual(reviewRows(db).map(r => r.status), ['ready']);
+  assert.equal(JSON.parse(String(reviewRows(db)[0].attempts))[0].activitySpanId, undefined);
+  assert.deepEqual(activity.report(1).actions, []);
+});
+
 test('midnight with full supply prepares a bounded mix independently, survives restart and measures only tutor picks', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-11T23:59:50Z') });
   const writer = writing();
@@ -1449,7 +1615,7 @@ test('midnight with full supply prepares a bounded mix independently, survives r
       }
       return writer.tutor(ctx);
     } };
-  const { j, db, path } = fixture(t, backend);
+  const { j, db, path, activity } = fixture(t, backend);
   material(db, 23);
   await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'UTC' });
   await idle(j);
@@ -1463,7 +1629,7 @@ test('midnight with full supply prepares a bounded mix independently, survives r
   assert.deepEqual(calls, forms.slice(0, 2));
   const first = JSON.parse(String(reviewRows(db)[0].card));
   j.close();
-  const resumed = openJournal(path, backend);
+  const resumed = openJournal(path, backend, activity);
   t.after(() => resumed.close());
   await idle(resumed);
   assert.equal(comparisons, 1);
@@ -1487,6 +1653,9 @@ test('midnight with full supply prepares a bounded mix independently, survives r
   assert.equal(dailyOpenings(db, 'UTC'), 8.4);
   assert.equal(previewSupply(db, 'UTC', []).prepared.length, 18);
   assert.deepEqual(calls, forms.slice(0, 4));
+  const labels = activity.report(1).actions.map(a => a.label);
+  assert.ok(labels.includes('Scheduled reviews · at the start of a new calendar day'));
+  assert.ok(labels.includes('Scheduled reviews · moving through practice'));
 });
 
 test('a due-only sitting stops at the limit and the comparison cannot nominate a duplicate', async t => {

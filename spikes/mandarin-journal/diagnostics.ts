@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { reviewTriggerLabel } from './curation-history.ts';
 import { preparationWorkers, type Plan } from './curation-worker.ts';
 import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from './journal.ts';
 import { transaction } from './practice-storage.ts';
@@ -175,7 +176,10 @@ function supply(db: DatabaseSync, { reply, page }: Output, path: string, now: Da
 // Match the private curation trace's counts without loading its frozen prompt,
 // candidates, drafts or provider errors. Count cards, not individual retries.
 function history(db: DatabaseSync, schedule: boolean) {
-  const rows = db.prepare(`SELECT id,at,trigger,failure IS NOT NULL AS failed,
+  // A read-only report may run before the journal has upgraded this copy.
+  const cause = schedule && db.prepare("SELECT 1 FROM pragma_table_info('curation_passes') WHERE name='review_cause'").get()
+    ? 'review_cause' : 'NULL';
+  const rows = db.prepare(`SELECT id,at,trigger,${cause} AS review_cause,failure IS NOT NULL AS failed,
       stock_json->>'$.supply' AS supply,stock_json->>'$.target' AS target,
       stock_json->>'$.pending' AS pending,stock_json->>'$.vacancies' AS vacancies,
       json_array_length(stock_json,'$.held') AS held,json_array_length(stock_json,'$.kept') AS kept
@@ -192,6 +196,7 @@ function history(db: DatabaseSync, schedule: boolean) {
     const c = counts.get(row.id)!;
     const recorded = schedule || row.kept !== null;
     return { id: row.id, at: row.at, trigger: row.trigger, result: row.failed ? 'failed' : 'complete',
+      ...(schedule && { reviewCause: reviewTriggerLabel(row.review_cause) }),
       supply: row.supply, target: row.target, pending: row.pending, vacancies: row.vacancies,
       kept: row.kept, held: row.held, selected: c.selected,
       written: recorded ? c.written : null, rejected: recorded ? c.rejected : null,
