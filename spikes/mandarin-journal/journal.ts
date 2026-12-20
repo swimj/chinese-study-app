@@ -87,7 +87,7 @@ import {
   eventById, hasRecord, recentExternalMoments, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
 } from './record.ts';
 import { asPair, contrastEncounter, knowsPair, type ContrastQuiz, type Pair } from './contrast-lessons.ts';
-import { choiceForms, contrastsFrom, writtenForm, type Contrasts } from './contrast.ts';
+import { choiceForms, contrastHistory, writtenForm, type ComparisonRecall, type Contrasts } from './contrast.ts';
 import { targetStates, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
 import {
   AHEAD, DAILY_TARGET_SECONDS, MAX_FAILURES, MISSED_REVIEW_SECONDS, MORE_MISSED_SECONDS, RECALL_GAP,
@@ -291,7 +291,7 @@ type Activity = { id: string; at: string; text: string; source: string; referenc
 // card and is never treated as evidence about the learner.
 // targets are the forms the journal asked this card to practice, when it asked for any.
 // purpose is why the journal asked for it; queued and catalogue cards have none.
-// stage is where a settling word's recall sits in its lifecycle.
+// stage distinguishes vocabulary recalls from the one recall after a comparison.
 // A lesson card (kind lesson, purpose teach) carries only teaching: the beat sequence
 // that introduces a never-studied target; it asks nothing, and the word's recall comes
 // on a later card. introduction appears only on cards in older history: the removed
@@ -308,6 +308,8 @@ export type QueuedCard = Omit<Card, 'kind'> & {
   contrastPair?: Pair;
   contrastQuiz?: ContrastQuiz;
   contrastDismissed?: true;
+  /** The choice that earned this scheduled recall. */
+  comparisonEvent?: string;
   refresher?: { note: string; callback: string };
   refreshChoice?: Extract<Action, { type: 'refreshChoice' }>['choice'];
   followUp?: QueuedCard;
@@ -882,7 +884,7 @@ type PracticeSource = {
   key: string; encounter?: string; externalNoteId?: string; difficulty?: string; purpose: TutorPurpose;
   contrastLesson?: Omit<NonNullable<TurnContext['contrastLesson']>, 'previousPrompts'>;
   target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[];
-  stage?: Stage; taughtWith?: string[]; refresh?: ReturnType<typeof refreshMaterial>;
+  stage?: Stage; comparisonRecall?: ComparisonRecall; taughtWith?: string[]; refresh?: ReturnType<typeof refreshMaterial>;
 } | { key: string; purpose: 'remind'; form: string; request: NonNullable<TurnContext['reminder']>; stage?: never }
   | { key: string; purpose: 'read'; readCheck: ReadCheck; stage?: never };
 /** A review can commit while a lesson or follow-up is being generated. */
@@ -1300,6 +1302,9 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const savedWord = target && !sense ? s.saved.find(item => item.kind === 'Word' && item.title === target.form) : undefined;
   const wordNoteId = savedWord && !savedWord.reference ? sourceIntake(s, savedWord)?.externalNoteId : undefined;
   const previousPrompts = [...recentPracticePrompts(s), ...[...inputs.exerciseSkips().prompts].slice(-24)];
+  if (pick.comparisonRecall) {
+    for (const prompt of pick.comparisonRecall.prompts) if (!previousPrompts.includes(prompt)) previousPrompts.push(prompt);
+  }
   if (pick.contrastLesson) {
     const ctx = taskContext('contrastLesson', mode);
     ctx.contrastLesson = { ...pick.contrastLesson, previousPrompts };
@@ -1384,7 +1389,9 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     if (!forms.includes(rejection.kind)) throw new Error('The attempted exercise form is no longer eligible');
     forms = [rejection.kind];
   }
-  const message = pick.savedExpression
+  const message = pick.comparisonRecall
+    ? 'The learner recognized this expression among choices. Ask for it from memory in a fresh situation. Use a Mandarin sentence with one ____ for the expression, a short English hint and a full translation, even for a standalone word.'
+    : pick.savedExpression
     ? 'Invite open writing on the supplied teaching intention. Give a concrete reason to use the expression and a natural example in the reference answer. Accept other natural ways to express the same idea.'
     : pick.externalNoteId
     ? 'Invite open writing about the broader difficulty in this exchange. Give the learner a clear reason to speak.'
@@ -1412,6 +1419,11 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const card = exerciseCard(response.action, encounter);
   // Curated preparations can ask for a fresh prompt. Other callers skip repeats.
   if (!card) return null;
+  if (pick.comparisonRecall) {
+    if (card.kind !== 'recall' || !card.hint)
+      throw new RejectedDraft('Use a new Mandarin sentence with one blank, an English hint and a translation');
+    card.comparisonEvent = pick.comparisonRecall.eventId;
+  }
   if (repeatsCard(card, previousPrompts)) {
     if (preparation) throw new RejectedDraft('The exercise repeated a previous prompt');
     return null;
@@ -1545,6 +1557,11 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
     if (!check || grouped) return 'No eligible recognition check for this sense';
     return { key: check.form, purpose: 'read', readCheck: check };
   }
+  if (scheduledTarget(plan)?.stage === 'comparison') {
+    if (!row?.comparisonRecall) return 'Comparison recall no longer due';
+    return { key: describeTarget(row.target), purpose: 'settle', stage: 'comparison', target: row.target,
+      comparisonRecall: row.comparisonRecall, readingSense: row.readingSense, encounter: target?.correction?.line };
+  }
   if (grouped && !contrast) return 'One typed answer cannot demonstrate this group of objectives';
   if (row && (row.target.origin !== 'saved' && row.target.origin !== 'lookup' || row.life || row.pressing || inputs.admitted().has(form))) {
     if (row.life && !row.stage || row.stage === 'first') return { wait: 'Recall outside its due window or already owed' };
@@ -1630,7 +1647,7 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
     if (!row || !(inputs.admitted().has(card.answer) || stash?.inStash && stash.mode === 'unstudied') ||
         !supportedQueuedSense(card, inputs)) return finalGap('Lesson grant or sense changed');
   }
-  if (scheduledOpening(card) && !requested(plan) && card.targets?.some(f => inputs.states().get(f)?.stage !== card.stage))
+  if (scheduledOpening(card) && card.stage !== 'comparison' && !requested(plan) && card.targets?.some(f => inputs.states().get(f)?.stage !== card.stage))
     return finalGap('Scheduled recall no longer due');
   if (card.purpose === 'settle' && card.targets?.some(f => inputs.states().get(f)?.life?.state === 'checked'))
     return finalGap('Scheduled check-up completed');
@@ -2378,6 +2395,10 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeO
   outbox.attemptChanges.append(attempt);
   const event = answerEvent(attempt, at);
   event.context = { ...event.context, sessionId: s.practice.session?.id };
+  // A replay in Past mistakes can still earn correct recall credit, but a
+  // miss there must not settle a newer comparison's scheduled review.
+  if (card.comparisonEvent && !card.retryOf && s.practice.mode === 'Daily mix')
+    event.context.comparisonEvent = card.comparisonEvent;
   outbox.events.push(event);
   if ((card.kind === 'recall' || card.kind === 'choice') && card.targets?.length)
     outbox.judgments.push(choiceJudgment(attempt.id, result.correct === true, card.targets, at, card.kind, attempt.gradeSource));
@@ -2453,17 +2474,24 @@ function variantCount(p: Practice, form: string) {
 
 /** Withdraw unattempted cards and their reservations from the working deck. The
  * played prefix stays in place for timing, and a submitted answer can finish grading. */
-function discardRetiredPractice(s: State, inputs: Retirement, now = new Date(), removedWriting?: Set<string>): boolean {
+function discardRetiredPractice(s: State, inputs: Retirement & Pick<PracticeInputs, 'states'>, now = new Date(), removedWriting?: Set<string>): boolean {
   const p = s.practice;
   const shown = currentCard(p)?.id;
   const firstUnattempted = p.index + Number(!!p.result || !!p.pendingRecall);
   const waitingWriting = !openWritingEnabled && (s.pending.some(c => c.kind === 'open') ||
     p.cards.some((c, i) => i >= firstUnattempted && c.kind === 'open'));
-  // Startup only needs a deck repair if there is writing to remove.
-  if (removedWriting && !waitingWriting) return false;
+  // Recheck assigned reviews too. A flag on an earlier choice can undo
+  // retirement while its recall is waiting. Leave retries and Past mistakes alone.
+  const comparison = (card: QueuedCard) => p.mode === 'Daily mix' && card.stage === 'comparison' && !card.retryOf;
+  const waitingComparison = p.cards.some((c, i) => i >= firstUnattempted && comparison(c));
+  if (removedWriting && !waitingWriting && !waitingComparison) return false;
   const retired = inputs.retiredForms();
-  if (!retired.size && !waitingWriting) return false;
+  if (!retired.size && !waitingWriting && !waitingComparison) return false;
   function discard(card: QueuedCard) {
+    if (comparison(card)) {
+      const recall = inputs.states().get(exerciseForm(card))?.comparisonRecall;
+      if (!recall || recall.eventId !== card.comparisonEvent || recall.due > learningDay(now, learnerZone(s.settings))) return true;
+    }
     if (!openWritingEnabled && card.kind === 'open' && card.curation) removedWriting?.add(card.curation.decision);
     return retiredCard(card, inputs);
   }
@@ -3768,10 +3796,23 @@ function prioritiesFrom(db: DatabaseSync, now: Date, zone: string, admission: Re
       (event.kind === 'ask' || event.kind === 'annotation') &&
       (event.text.includes(signal.form) || String(event.context.respondingTo ?? '').includes(signal.form)));
   });
-  const contrasts = contrastsFrom(signals, zone, [...byId.values()]);
+  const cutoff = Number(meta(db, 'comparison_recall_after') ?? Infinity);
+  const { contrasts, recalls } = contrastHistory(signals, zone, byId, cutoff);
+  let progress: CorrectionPractice | undefined;
+  const corrections = () => progress ??= correctionPractice(targetList, [...byId.values()], signals, retired);
   function states() {
     const ranked = targetStates(targetList, signals, now, zone, allowed, contrasts, retired);
     for (const row of ranked) {
+      const form = row.target.form;
+      const pending = recalls.get(form);
+      if (!row.life && pending) {
+        // Use the earliest surviving retirement. Any one graded review covers them all.
+        for (const [other, recall] of pending) {
+          if (retired.has(other) || knowsPair(corrections().knownContrasts, [form, other])) continue;
+          row.comparisonRecall = recall;
+          break;
+        }
+      }
       if (row.purpose === 'teach' && !intakeGrants.has(row.target.form)) {
         const grant = outcomes.find(({ decision }) => decision.admit && decision.form === row.target.form);
         if (grant) {
@@ -3788,7 +3829,7 @@ function prioritiesFrom(db: DatabaseSync, now: Date, zone: string, admission: Re
   let skips: ReturnType<typeof exerciseSkipHistory> | undefined;
   const exerciseSkips = () => skips ??= exerciseSkipHistory(byId.values());
   const ranked = () => states().filter(row => row.score > 0).sort((a, b) => b.score - a.score);
-  return { states, ranked, exerciseSkips, retired, learnerWithdrawals: admission.learnerWithdrawals, contrasts, corrections: () => correctionPractice(targetList, [...byId.values()], signals, retired) };
+  return { states, ranked, exerciseSkips, retired, learnerWithdrawals: admission.learnerWithdrawals, contrasts, corrections };
 }
 
 /** The current priority ranking over a journal database, on the learner's days. */
@@ -3851,7 +3892,8 @@ export function readJournal(path: string) {
     let progress: CorrectionPractice | undefined;
     const corrections = () => progress ??= priorities().corrections();
     const retirement = practiceRetirement(db, () => priorities().retired);
-    if (hasRecord(db)) discardRetiredPractice(s, retirement);
+    if (hasRecord(db)) discardRetiredPractice(s, { ...retirement,
+      states: () => new Map(priorities().states().map(row => [row.target.form, row])) });
     const unavailable = hasRecord(db) ? unavailableCard({
       ...retirement,
       retiredChoice: retiredChoices(() => priorities().contrasts, corrections),
@@ -3931,7 +3973,11 @@ function practiceReaders(db: DatabaseSync, path: string, practiceReadings?: () =
       const review = scheduledTarget(plan);
       if (review) {
         const row = inputs.states().get(review.form);
-        if (row?.stage !== review.stage || row.life?.due !== review.due)
+        if (review.stage === 'comparison') {
+          const recall = row?.comparisonRecall;
+          if (!recall || recall.due !== review.due || !plan.events.includes(recall.eventId) ||
+              recall.due > learningDay(new Date(), zoneOf(db))) return 'Comparison recall no longer due';
+        } else if (row?.stage !== review.stage || row.life?.due !== review.due)
           return 'Scheduled recall no longer due';
       }
       if (plan.events.some(id => flags.has(id)) || flaggedTeaching.has(plan.group.taughtAt)) return 'Flagged evidence';
@@ -4143,6 +4189,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       throw error;
     }
   }
+  // Only new retirements create work. Keep earlier choices as evidence
+  // toward an unfinished pair, including history converted above.
+  db.exec(`INSERT OR IGNORE INTO record_meta(key,value)
+    SELECT 'comparison_recall_after', coalesce(max(seq),0) FROM events`);
   // Admission is judged from this version on. Words saved before it were saved under
   // the old rule that every save is studied, until reviewed (admission.ts).
   if (!meta(db, 'legacy_admission_ids')) {
@@ -4944,24 +4994,36 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     // Look through the next couple of positions when there are spacers.
     // With only reviews available, stop at the current serving allowance.
     const ahead = stock.length > waiting.length ? AHEAD : 0;
-    const limit = Math.min(AHEAD, dueAllowed(cards, ahead)) - waiting.filter(row => row.plan.forms.every(eligible)).length;
+    const eligibleStock = waiting.filter(row => row.plan.forms.every(eligible));
+    // A comparison prepared yesterday must leave room for newly due vocabulary.
+    const comparisons = eligibleStock.filter(row => scheduledTarget(row.plan)?.stage === 'comparison').length;
+    const limit = Math.min(AHEAD, dueAllowed(cards, ahead)) - (eligibleStock.length - comparisons);
     if (limit <= 0) return [];
-    const due = [...inputs.states().values()].flatMap(row => {
-      const { stage, target: { form }, life } = row;
-      if (stage !== 'scheduled' && stage !== 'checkup' || !eligible(form) || reserved.has(form) || deferred.has(form)) return [];
-      if (!life?.due) throw new Error('Missing due date for scheduled recall');
-      return [{ ...row, stage, due: life.due }];
+    const today = learningDay(now, zone);
+    type Due = { row: Ranked; stage: ReviewCandidate['practice']['stage']; due: string };
+    const vocabulary: Due[] = [], recognition: Due[] = [];
+    for (const row of inputs.states().values()) {
+      const { stage, target: { form }, life, comparisonRecall } = row;
+      if (!eligible(form) || reserved.has(form) || deferred.has(form)) continue;
+      if (stage === 'scheduled' || stage === 'checkup') {
+        if (!life?.due) throw new Error('Missing due date for scheduled recall');
+        vocabulary.push({ row, stage, due: life.due });
+      } else if (comparisonRecall && comparisonRecall.due <= today)
+        recognition.push({ row, stage: 'comparison', due: comparisonRecall.due });
+    }
+    const order = (a: Due, b: Due) => a.due.localeCompare(b.due) || a.row.target.id - b.row.target.id;
+    const selected = vocabulary.sort(order).slice(0, limit);
+    const remaining = limit - selected.length - comparisons;
+    if (remaining > 0) selected.push(...recognition.sort(order).slice(0, remaining));
+    return selected.map(({ row: { target, refresh, taughtWith, readingSense, comparisonRecall }, stage, due }, i) => {
+      const { form } = target;
+      const material = comparisonRecall ? undefined : refresh && refreshMaterial(s, inputs, form, refresh);
+      const grounded = material?.origin && (backend.mode === 'live' ||
+        demoRefresh(refreshRequest(inputs, target, material, recentPracticePrompts(s), taughtWith, readingSense)));
+      return { id: String(i + 1), key: `schedule:${target.id}:${stage}:${due}`, label: form, forms: [form], target,
+        sources: ['target'], events: comparisonRecall ? [comparisonRecall.seq] : [],
+        practice: { stage, due, refresh: !!grounded, newLesson: false, correction: false, contrast: false } };
     });
-    return due.sort((a, b) => a.due.localeCompare(b.due) || a.target.id - b.target.id)
-      .slice(0, limit).map(({ target, stage, due, refresh, taughtWith, readingSense }, i) => {
-        const { form } = target;
-        const material = refresh && refreshMaterial(s, inputs, form, refresh);
-        const grounded = material?.origin && (backend.mode === 'live' ||
-          demoRefresh(refreshRequest(inputs, target, material, recentPracticePrompts(s), taughtWith, readingSense)));
-        return { id: String(i + 1), key: `schedule:${target.id}:${stage}:${due}`, label: form, forms: [form], target,
-          sources: ['target'], events: [],
-          practice: { stage, due, refresh: !!grounded, newLesson: false, correction: false, contrast: false } };
-      });
   }
 
   const curation = curationWorker({

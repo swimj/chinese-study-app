@@ -65,8 +65,9 @@ the forms, focus, objectives, exercise type and matching candidates in this
 snapshot. This includes unfinished selections. Only delivered teaching can
 justify a reminder.
 
-For a taught expression with a recall still on its schedule, the tutor
-sees `practice.recallScheduled` in place of the review date and stage.
+For an expression with a vocabulary review or a one-time recall after
+a [retired comparison](../MODEL.md#typed-recall-and-choice), the tutor sees
+`practice.recallScheduled` in place of the review date and stage.
 The journal filters out proposals that would render that recall or its
 refresh. A mistake can still suggest a different exercise on the expression,
 such as a contrast lesson. Read checks and reminders remain tutor picks.
@@ -294,10 +295,12 @@ retirement reasons and reports writing, retries and final rejections.
 The same worker checks [recall schedules](../MODEL.md#recall-and-graduation)
 on routine runs, at local midnight and as the learner starts or advances
 Daily mix. A schedule check alone never triggers reading admission or
-a refill. It takes the oldest eligible due dates first, reuses pending
-and ready reviews and looks ahead at most two cards. With only reviews
-available it uses the current allowance. With other openings it can
-anticipate room after the next two positions.
+a refill. Due vocabulary reviews and check-ups take precedence over
+one-time recalls after a comparison. Within each group the oldest eligible
+due dates come first. The worker reuses pending and ready reviews and
+looks ahead at most two cards. With only reviews available it uses the
+current allowance. With other openings it can anticipate room after the
+next two positions.
 
 Each due recall or check-up gets a fresh cue. A settling word with no
 clean recalls gets a sentence-first refresh when the lesson supplies
@@ -352,8 +355,9 @@ target can retain a selection's identity when the source and forms match.
 Spelling alone cannot establish continuity. A merge or split links the new
 revision to its predecessors. A change of rank alone can reuse a revision.
 Each comparison adds decisions without rewriting any previous ones.
-A local `schedule` pass records just the selected targets, stages and due
-dates under separate keys. These decisions share the preparation and
+A local `schedule` pass records the selected targets, stages and due
+dates under separate keys. For a one-time recall it also links the choice
+that retired the comparison. These decisions share the preparation and
 serving history and never become a prior tutor assessment.
 
 | Record | What a reviewer can recover |
