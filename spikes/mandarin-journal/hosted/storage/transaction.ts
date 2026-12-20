@@ -1,15 +1,23 @@
 import type { Pool, PoolClient } from 'pg';
 
 export type Identity = Readonly<{ learnerId: string; generation: number }>;
-export type RequestScope = Identity & { readonly kind: 'request' };
-export type WorkerScope = Identity & { readonly kind: 'worker' };
+// A JSON object cannot accidentally satisfy the scope contract.
+const source = Symbol('journal scope');
+export type RequestScope = Identity & { readonly [source]: 'request' };
+export type WorkerScope = Identity & { readonly [source]: 'worker' };
 
 export class AccessDenied extends Error {}
 
 // The caller supplies the server's verified binding, never fields from the save body.
 // Authorization is checked again under lock for every operation.
 export function verifiedRequest(binding: Identity): RequestScope {
-  return Object.freeze({ kind: 'request', learnerId: binding.learnerId, generation: binding.generation });
+  return Object.freeze({ [source]: 'request' as const, learnerId: binding.learnerId, generation: binding.generation });
+}
+
+export async function queue(pool: Pool): Promise<WorkerScope[]> {
+  const { rows } = await pool.query<Identity>(
+    'select learner_id as "learnerId", generation from journal.work_queue()');
+  return rows.map(row => Object.freeze({ ...row, [source]: 'worker' as const }));
 }
 
 export async function transaction<T>(pool: Pool, run: (client: PoolClient) => Promise<T>): Promise<T> {
@@ -41,6 +49,7 @@ export async function bind(client: PoolClient, learnerId: string) {
 
 export function scoped<T>(pool: Pool, scope: RequestScope | WorkerScope,
                           run: (client: PoolClient, learnerId: string) => Promise<T>) {
+  if (!scope?.[source]) throw new AccessDenied();
   const { learnerId, generation } = scope;
   if (!learnerId || !Number.isSafeInteger(generation)) throw new AccessDenied();
   return transaction(pool, async client => {

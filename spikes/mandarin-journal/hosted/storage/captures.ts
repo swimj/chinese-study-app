@@ -3,7 +3,13 @@ import type { Pool } from 'pg';
 import { prepare, RequestConflict, type Capture, type Original } from '../capture.ts';
 import { scoped, type RequestScope } from './transaction.ts';
 
-type Receipt = { actionId: string; pieceId: string; encounterId: string; jobId: string };
+export type OpenedCapture = Original & {
+  attachmentId: string;
+  author: string | null;
+  result: string | null;
+};
+
+export type Receipt = { actionId: string; pieceId: string; encounterId: string; jobId: string };
 
 export async function save(pool: Pool, scope: RequestScope, input: Capture): Promise<Receipt> {
   const { requestId, note, jpeg, fingerprint } = prepare(input);
@@ -30,8 +36,11 @@ export async function save(pool: Pool, scope: RequestScope, input: Capture): Pro
     await client.query('insert into journal.pieces values ($1,$2,$3)', [owner, pieceId, original]);
     await client.query('insert into journal.encounters(learner_id, encounter_id, piece_id) values ($1,$2,$3)',
       [owner, encounterId, pieceId]);
-    await client.query("insert into journal.actions(learner_id, action_id, kind) values ($1,$2,'capture')",
-      [owner, actionId]);
+    // The same control lock makes this sequence stable and local to the learner.
+    await client.query(`
+      insert into journal.actions(learner_id, action_id, kind, recorded_order)
+      select $1::uuid, $2::uuid, 'capture', coalesce(max(recorded_order), 0) + 1
+      from journal.actions where learner_id = $1`, [owner, actionId]);
     await client.query('insert into journal.action_encounters values ($1,$2,$3)', [owner, actionId, encounterId]);
     await client.query('insert into journal.receipts values ($1,$2,$3,$4)', [owner, requestId, actionId, fingerprint]);
     await client.query(`
@@ -41,11 +50,9 @@ export async function save(pool: Pool, scope: RequestScope, input: Capture): Pro
   });
 }
 
-export function reopen(pool: Pool, scope: RequestScope, pieceId: string) {
+export function reopen(pool: Pool, scope: RequestScope, pieceId: string): Promise<OpenedCapture | null> {
   return scoped(pool, scope, async (client, owner) => {
-    const { rows } = await client.query<Original & {
-      attachmentId: string; author: string | null; result: string | null;
-    }>(`
+    const { rows } = await client.query<OpenedCapture>(`
       select o.note, a.bytes as jpeg, a.attachment_id as "attachmentId", i.author, i.result
       from journal.pieces p join journal.originals o using (learner_id, original_id)
       join journal.attachments a using (learner_id, attachment_id)

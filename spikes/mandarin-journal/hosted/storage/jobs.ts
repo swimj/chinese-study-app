@@ -1,12 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { fingerprint, type Interpretation, type Original } from '../capture.ts';
-import { AccessDenied, scoped, type Identity, type WorkerScope } from './transaction.ts';
-
-export async function queue(pool: Pool): Promise<WorkerScope[]> {
-  const { rows } = await pool.query<Identity>(
-    'select learner_id as "learnerId", generation from journal.work_queue()');
-  return rows.map(row => Object.freeze({ ...row, kind: 'worker' as const }));
-}
+import { AccessDenied, scoped, type WorkerScope } from './transaction.ts';
 
 type Claim = Readonly<{ scope: WorkerScope; jobId: string; token: string }>;
 const maxAttempts = 3;
@@ -16,7 +10,7 @@ async function trace(client: PoolClient, owner: string, job: string, attempt: nu
     [owner, job, attempt, event]);
 }
 
-export function claim(pool: Pool, scope: WorkerScope, leaseMs = 30_000): Promise<Claim | null> {
+export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
   return scoped(pool, scope, async (client, owner) => {
     // A crash on the last attempt has no surviving caller to record failure.
     await client.query(`
@@ -39,10 +33,10 @@ export function claim(pool: Pool, scope: WorkerScope, leaseMs = 30_000): Promise
         order by coalesce(lease_until, available_at), job_id limit 1 for update skip locked
       )
       update journal.jobs j set status = 'running', attempts = attempts + 1,
-        lease_token = gen_random_uuid(), lease_until = clock_timestamp() + $4 * interval '1 millisecond'
+        lease_token = gen_random_uuid(), lease_until = clock_timestamp() + interval '30 seconds'
       from due where j.learner_id = $1 and j.job_id = due.job_id
       returning j.job_id as "jobId", j.lease_token as token, j.attempts`,
-      [owner, scope.generation, maxAttempts, leaseMs]);
+      [owner, scope.generation, maxAttempts]);
     if (!rows.length) return null;
     const { jobId, token, attempts } = rows[0];
     await trace(client, owner, jobId, attempts, 'claimed');

@@ -1,4 +1,5 @@
-import { claim, queue } from '../storage/jobs.ts';
+import { queue } from '../storage/transaction.ts';
+import { claim } from '../storage/jobs.ts';
 import { stub, workOnce } from '../worker.ts';
 import { connect } from './fixture.ts';
 

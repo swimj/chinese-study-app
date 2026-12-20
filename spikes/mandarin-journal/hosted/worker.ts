@@ -2,8 +2,8 @@ import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Pool } from 'pg';
 import type { Original, Interpretation } from './capture.ts';
-import { claim, finish, loadInput, queue } from './storage/jobs.ts';
-import { AccessDenied, type WorkerScope } from './storage/transaction.ts';
+import { claim, finish, loadInput } from './storage/jobs.ts';
+import { AccessDenied, queue, type WorkerScope } from './storage/transaction.ts';
 
 export async function stub({ note, jpeg }: Original): Promise<Interpretation> {
   return { author: 'journal-stub/v1', result: JSON.stringify({

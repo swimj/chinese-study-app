@@ -6,8 +6,8 @@ import { after, before, test } from 'node:test';
 import { prepare, RequestConflict } from '../capture.ts';
 import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
 import { save, reopen } from '../storage/captures.ts';
-import { claim, finish, loadInput, queue } from '../storage/jobs.ts';
-import { AccessDenied, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
+import { claim, finish, loadInput } from '../storage/jobs.ts';
+import { AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { runWorker, stub, workOnce } from '../worker.ts';
 import { connect, example, image } from './fixture.ts';
 
@@ -79,6 +79,7 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
     }
   }
   await assert.rejects(web.query('select * from journal.work_queue()'), { code: '42501' });
+  await assert.rejects(web.query('select lease_token from journal.jobs'), { code: '42501' });
   await assert.rejects(web.query('select * from journal.trace'), { code: '42501' });
   await assert.rejects(worker.query('delete from journal.originals'), { code: '42501' });
 });
@@ -110,6 +111,12 @@ test('concurrent learners, shared request and note, distinct then identical scre
     } finally { await reader.end(); }
     assert.equal(ids.size, 2);
 
+    for (const scope of scopes) {
+      const history = await scoped(web, scope, (client, owner) => client.query(`
+        select recorded_order::int as position from journal.actions
+        where learner_id = $1 order by recorded_order`, [owner]));
+      assert.deepEqual(history.rows.map(row => row.position), markers[0] === 1 ? [1] : [1, 2]);
+    }
     const stop = new AbortController();
     const running = runWorker(worker, stop.signal);
     try {
@@ -134,6 +141,8 @@ test('one backend alternates after commit, rollback and query cancellation. Fore
   const a = await learner(), b = await learner();
   const [one, two] = await Promise.all([save(web, a, example(1).capture), save(web, b, example(2).capture)]);
   const pid = async () => (await single.query('select pg_backend_pid() as pid')).rows[0].pid;
+  // Even a serialized copy of a valid scope is untrusted request data.
+  await assert.rejects(save(single, JSON.parse(JSON.stringify(a)), example(1).capture), AccessDenied);
   const backend = await pid();
   const all = 'select piece_id from journal.pieces';
   async function check(scope: RequestScope, id: string) {
@@ -150,7 +159,7 @@ test('one backend alternates after commit, rollback and query cancellation. Fore
   }), { code: '57014' });
   await check(b, two.pieceId);
   await assert.rejects(scoped(single, a, client => client.query(
-    "insert into journal.actions(learner_id, action_id, kind) values ($1,gen_random_uuid(),'capture')",
+    "insert into journal.actions(learner_id, action_id, kind, recorded_order) values ($1,gen_random_uuid(),'capture',42)",
     [b.learnerId])), { code: '42501' });
   await assert.rejects(scoped(single, a, client => client.query(
     'insert into journal.action_encounters values ($1,$2,$3)', [a.learnerId, one.actionId, two.encounterId])),
@@ -294,6 +303,25 @@ test('a disabled learner loses queued work, held replies and old access even acr
   }
   await save(web, fresh, { ...capture, requestId: 'new' });
   assert.ok(await workOnce(worker, await workerFor(fresh)));
+});
+
+test('dispatch releases the transaction and rejects a reply after an access change', async () => {
+  const scope = await learner();
+  const { capture } = example(7);
+  const receipt = await save(web, scope, capture);
+  let replay;
+  const result = await workOnce(worker, await workerFor(scope), async input => {
+    // This round trip must be possible before the worker returns its reply.
+    await setEnabled(migrator, scope.learnerId, false);
+    const fresh = verifiedRequest(await setEnabled(migrator, scope.learnerId, true));
+    replay = await save(web, fresh, capture);
+    return stub(input);
+  });
+  assert.deepEqual(replay, receipt);
+  assert.equal(result, false);
+  assert.deepEqual(await state(scope), [
+    { status: 'cancelled', attempts: 1, released: true, effects: 0, published: 0 },
+  ]);
 });
 
 test('failed dispatch backs off and stops after three tries, even on a final crash', async () => {

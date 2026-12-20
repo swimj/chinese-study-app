@@ -64,6 +64,8 @@ create table journal.actions (
   action_id uuid,
   kind text not null check (kind = 'capture'),
   recorded_at timestamptz not null default clock_timestamp(),
+  recorded_order bigint not null,
+  unique (learner_id, recorded_order),
   primary key (learner_id, action_id)
 );
 create table journal.action_encounters (
@@ -149,7 +151,10 @@ grant insert on journal.attachments, journal.originals, journal.pieces, journal.
   journal.actions, journal.action_encounters, journal.receipts to journal_web;
 grant insert (learner_id, job_id, action_id, encounter_id, generation) on journal.jobs to journal_web;
 grant select on journal.attachments, journal.originals, journal.pieces, journal.encounters,
-  journal.actions, journal.action_encounters, journal.receipts, journal.jobs to journal_web, journal_worker;
+  journal.receipts to journal_web, journal_worker;
+grant select on journal.actions to journal_web;
+grant select (learner_id, action_id, encounter_id, job_id, kind, version) on journal.jobs to journal_web;
+grant select on journal.jobs to journal_worker;
 grant select on journal.interpretations to journal_web;
 grant update (status, attempts, available_at, lease_token, lease_until) on journal.jobs to journal_worker;
 grant insert on journal.interpretations, journal.trace to journal_worker;
