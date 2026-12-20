@@ -1,0 +1,354 @@
+// End-to-end against only the release directory. The test issuer replaces
+// Clerk's *external* browser scripts in Playwright, never in the server.
+import assert from 'node:assert/strict';
+import { execFileSync, spawn } from 'node:child_process';
+import { createHash, generateKeyPairSync, randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { readFileSync, writeFileSync, renameSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { Pool } from 'pg';
+import { SignJWT } from 'jose';
+import { chromium, request } from 'playwright';
+import { connect } from './fixture.ts';
+
+const admin = connect('postgres');
+const dir = process.env.JOURNAL_TEST_SOCKET;
+const cwd = dir + '/package';
+const origin = 'https://127.0.0.1:9443', issuer = 'https://clerk.fixture.test';
+const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
+const der = publicKey.export({ format: 'der', type: 'spki' });
+const password = randomUUID();
+const env = {
+  JOURNAL_SOCKET: dir, JOURNAL_ORIGIN: origin, JOURNAL_DB_PASSWORD: password,
+  CLERK_ISSUER: issuer, CLERK_PUBLISHABLE_KEY: 'pk_live_' + Buffer.from('clerk.fixture.test$').toString('base64url'),
+  CLERK_PUBLIC_DER: der.toString('base64'), CLERK_KEY_SHA256: createHash('sha256').update(der).digest('hex'),
+};
+const args = { cwd, env, timeout: 8000, stdio: 'pipe' };
+const operator = (...params) => execFileSync('./node', ['hosted/operator.ts', ...params], args).toString().trim();
+const children = new Set();
+async function stop(child) {
+  if (child.exitCode === null && child.signalCode === null) {
+    const done = once(child, 'exit');
+    child.kill();
+    await done;
+  }
+  children.delete(child);
+}
+async function launch(name) {
+  const child = spawn('./node', ['hosted/' + name + '.ts'], { cwd, env, stdio: ['ignore', 'pipe', 'inherit'] });
+  children.add(child);
+  await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw new Error(name + ' exited'); })]);
+  return child;
+}
+function fails(pattern, overrides = {}, name = 'web') {
+  assert.throws(() => execFileSync('./node', ['hosted/' + name + '.ts'], { ...args, env: { ...env, ...overrides } }),
+    error => pattern.test(error.stderr.toString()));
+}
+let visitNumber = 0;
+function token(who, overrides = {}) {
+  const now = Math.floor(Date.now() / 1000);
+  return new SignJWT({ iss: issuer, sub: 'user_' + who, sid: 'sess_' + who + visitNumber, azp: origin, v: 2,
+    nbf: now - 1, iat: now, exp: now + 60, ...overrides })
+    .setProtectedHeader({ alg: 'RS256', typ: 'JWT' }).sign(privateKey);
+}
+
+const db = new Pool({ user: 'postgres', database: 'journal', port: 5432, host: dir });
+async function setup() {
+  await admin.query('create database journal');
+  execFileSync('psql', ['-h', dir, '-p', '5432', '-U', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1',
+    '-1', '-d', 'journal', '-f', 'hosted/storage/bootstrap.sql'], { cwd, env: { PATH: process.env.PATH } });
+  for (const role of ['web', 'worker', 'migrator']) {
+    await db.query("alter role journal_" + role + " password '" + password + "'");
+  }
+  writeFileSync(dir + '/db/pg_hba.conf', 'local all postgres trust\nlocal all all scram-sha-256\n');
+  await admin.query('select pg_reload_conf()');
+  fails(/migrations/);
+  fails(/credentials/, { JOURNAL_DB_PASSWORD: 'wrong' });
+  operator('migrate');
+  const first = operator('invite', 'user_A', 'Asia/Shanghai');
+  operator('invite', 'user_B', 'America/New_York');
+  assert.throws(() => operator('invite', 'user_A', 'UTC'), /Already bound/);
+  fails(/Missing JOURNAL_DB_PASSWORD/, { JOURNAL_DB_PASSWORD: '' }, 'run-worker');
+  fails(/fingerprint/, { CLERK_KEY_SHA256: 'wrong' });
+  fails(/CLERK_PUBLISHABLE_KEY/, { CLERK_PUBLISHABLE_KEY: 'pk_test_example' });
+  const asset = cwd + '/language-assets/.cache/v1/releases/v1/lex.sqlite';
+  renameSync(asset, asset + '.absent');
+  fails(/language release/, {}, 'run-worker');
+  renameSync(asset + '.absent', asset);
+
+  const file = cwd + '/Caddyfile';
+  writeFileSync(file, readFileSync(file, 'utf8').replace('admin off',
+    'admin off\n skip_install_trust\n auto_https disable_redirects'));
+  children.add(spawn('caddy', ['run', '--config', file], { cwd, env: { ...env, HOME: dir }, stdio: 'inherit' }));
+  return first;
+}
+
+const api = await request.newContext({ baseURL: origin, ignoreHTTPSErrors: true });
+const bearer = async (id, claims) => ({ Authorization: 'Bearer ' + await token(id, claims) });
+async function headers(id) {
+  const h = await bearer(id);
+  const response = await api.get('/api/view', { headers: h });
+  assert.equal(response.status(), 200);
+  return { ...h, 'X-Journal-View': (await response.json()).view, Origin: origin };
+}
+
+async function boundaries() {
+  const health = await api.get('/health', { maxRetries: 3 });
+  assert.equal(await health.text(), 'ok');
+  for (const path of ['/api/state', '/api/intake', '/api/extension/import', '/api/dev-notes', '/api/operator',
+    '/server.ts', '/hosted/operator.ts', '/api/saves?learnerId=other']) {
+    assert.equal((await api.get(path)).status(), 404, path);
+  }
+  for (const claims of [{ exp: 1 }, { nbf: 3000000000 }, { azp: 'https://other.test' }, { azp: undefined },
+    { sid: undefined }, { iss: 'https://other.test' }, { sts: 'pending' }, { v: 1 }]) {
+    assert.equal((await api.get('/api/view', { headers: await bearer('A', claims) })).status(), 401);
+  }
+  assert.equal((await api.get('/api/view', { headers: { Authorization: 'Bearer broken' } })).status(), 401);
+  const [head, body, signature] = (await token('A')).split('.');
+  const forged = [head, body, (signature[0] === 'a' ? 'b' : 'a') + signature.slice(1)].join('.');
+  assert.equal((await api.get('/api/view', { headers: { Authorization: 'Bearer ' + forged } })).status(), 401);
+  assert.equal((await api.get('/api/view')).status(), 401);
+  assert.equal((await api.get('/api/view', { headers: await bearer('unknown') })).status(), 403);
+  const a = await headers('A'), b = await headers('B');
+  const data = { requestId: randomUUID(), note: 'forbidden' };
+  assert.equal((await api.post('/api/sign-out', {
+    headers: { ...a, 'X-Journal-Session': 'sess_A' + visitNumber }, data: { learnerId: 'B' },
+  })).status(), 400);
+  for (const Origin of [undefined, 'https://other.test']) {
+    const h = { ...a };
+    if (Origin) h.Origin = Origin;
+    else delete h.Origin;
+    assert.equal((await api.post('/api/saves', { headers: h, data })).status(), 403);
+  }
+  assert.equal((await api.post('/api/saves', { headers: a, data: { ...data, learnerId: 'B' } })).status(), 400);
+  assert.equal((await api.post('/api/saves', { headers: { ...a, Authorization: b.Authorization }, data })).status(), 409);
+  console.log('Closed routes, rejected sessions, ownership and origin checks passed');
+}
+
+let browser;
+async function visit(width, account) {
+  visitNumber++;
+  browser = await chromium.launch();
+  const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 800 } });
+  await context.route(issuer + '/**', async route => {
+    const jwt = { A: await token('A'), B: await token('B') };
+    const body = route.request().url().endsWith('/clerk.browser.js') ? `
+      const who = localStorage.getItem('testAccount');
+      window.Clerk = {
+        load: async () => {}, addListener: () => {},
+        session: who && { id: 'sess_' + who + ${visitNumber}, getToken: async () => (${JSON.stringify(jwt)})[who] },
+        signOut: async () => localStorage.removeItem('testAccount'),
+        mountSignIn: node => {
+          for (const name of ['A','B']) {
+            const button = document.createElement('button');
+            button.textContent = 'Sign in ' + name;
+            button.onclick = () => { localStorage.setItem('testAccount', name); location.reload(); };
+            node.append(button);
+          }
+        },
+      };` : '';
+    await route.fulfill({ contentType: 'text/javascript', headers: { 'Access-Control-Allow-Origin': '*' }, body });
+  });
+  const page = await context.newPage();
+  page.setDefaultTimeout(8000);
+  page.on('response', response => {
+    if (response.status() >= 400) console.log(response.status(), new URL(response.url()).pathname);
+  });
+  page.on('pageerror', error => console.error(error.message));
+  await page.goto(origin);
+  await page.getByText('Sign in ' + account).click();
+  await page.locator('#note').waitFor();
+  return page;
+}
+
+const note = id => id + ' 在哪儿？' + '很长'.repeat(70);
+const people = [['A', 360], ['B', 1100]];
+const screenshots = new Map();
+async function saveNotes() {
+  for (const [id, width] of people) {
+    const page = await visit(width, id);
+    const field = page.locator('#note');
+    await field.fill(note(id));
+    await page.reload();
+    await field.waitFor();
+    await page.getByText('No saved notes yet.').waitFor();
+    assert.equal(await field.inputValue(), note(id));
+    const buffer = await field.screenshot({ type: 'jpeg' });
+    screenshots.set(id, buffer);
+    await page.locator('#file').setInputFiles({ name: 'test.jpg', mimeType: 'image/jpeg', buffer });
+    // Lose the first durable response. An unchanged retry must reuse the receipt.
+    await page.route('**/api/saves', async route => {
+      if (route.request().method() !== 'POST') return route.continue();
+      assert.equal((await route.fetch()).status(), 200);
+      await route.abort();
+    }, { times: 1 });
+    await page.locator('#save').press('Enter');
+    await page.getByText('Retry save').click();
+    await page.getByText('Saved', { exact: true }).waitFor();
+    await page.getByText('Interpretation pending…').waitFor();
+    await browser.close();
+  }
+}
+
+async function reopenNotes() {
+  for (const [id, width] of people) {
+    const page = await visit(width, id);
+    const rows = page.locator('#list button');
+    await rows.first().waitFor();
+    assert.equal(await rows.count(), 1);
+    await rows.first().press('Enter');
+    await page.getByText(/Interpretation ready/).waitFor();
+    assert.equal(await page.locator('#original p').first().textContent(), note(id));
+    const img = page.locator('#original img');
+    await img.evaluate(node => node.decode());
+    assert.ok(await img.evaluate(node => node.naturalWidth > 250));
+    await page.screenshot({ path: '.local/hosted/' + width + '.png', fullPage: true });
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    const h = await headers(id);
+    const [row] = await (await api.get('/api/saves', { headers: h })).json();
+    const path = '/api/saves/' + row.pieceId;
+    const jpeg = await api.get(path + '/image', { headers: h });
+    assert.match(jpeg.headers()['cache-control'], /no-store/);
+    assert.deepEqual(await jpeg.body(), screenshots.get(id));
+    const badImage = await api.get(path + '/image', { headers: { ...h, ...await bearer(id, { exp: 1 }) } });
+    assert.equal(badImage.status(), 401);
+    assert.equal((await api.get(path + '/image')).status(), 401);
+    const other = await headers(id === 'A' ? 'B' : 'A');
+    for (const ending of ['', '/image']) {
+      const foreign = await api.get(path + ending, { headers: other });
+      const missing = await api.get('/api/saves/' + randomUUID() + ending, { headers: other });
+      assert.equal(foreign.status(), 404);
+      assert.equal(missing.status(), 404);
+      assert.deepEqual(await foreign.body(), await missing.body());
+    }
+    await browser.close();
+  }
+  assert.equal((await db.query('select count(*)::int as n from journal.interpretations')).rows[0].n, 2);
+  console.log('Both originals and interpretations survived browser and process restarts');
+}
+
+async function switching(first) {
+  const page = await visit(390, 'A');
+  const stale = await page.context().newPage();
+  await stale.goto(origin);
+  await stale.locator('#note').fill('private draft');
+  const back = await page.context().newPage();
+  await back.goto(origin);
+  await back.locator('#note').fill('discard on Back');
+  await back.goto(origin + '/health');
+
+  const committed = Promise.withResolvers(), release = Promise.withResolvers();
+  const submitting = await page.context().newPage();
+  await submitting.goto(origin);
+  await submitting.route('**/api/saves', async route => {
+    if (route.request().method() !== 'POST') return route.continue();
+    const response = await route.fetch();
+    committed.resolve(response.status());
+    await release.promise;
+    await route.fulfill({ response }).catch(() => {});
+  });
+  await submitting.locator('#note').fill('finished for A');
+  await submitting.locator('#save').click();
+  assert.equal(await committed.promise, 200);
+  const a = await headers('A');
+  await page.route('**/api/sign-out', route => route.abort(), { times: 1 });
+  await page.locator('#exit').click();
+  await page.getByText('Retry sign-out').waitFor();
+  assert.equal(await page.locator('#note').count(), 0);
+  await page.reload();
+  await page.getByText('Sign in B').click();
+  await page.locator('#note').waitFor();
+  release.resolve();
+  assert.equal((await api.get('/api/view', { headers: a })).status(), 403);
+  await submitting.getByText('Sign-in changed.').waitFor();
+  assert.equal(await submitting.locator('#journal').innerHTML(), '');
+  await stale.getByText('Sign-in changed.').waitFor();
+  assert.equal(await stale.locator('#note').count(), 0);
+  await stale.reload();
+  await back.goBack();
+  for (const tab of [page, stale, back]) {
+    await tab.locator('#note').waitFor();
+    assert.equal(await tab.locator('#note').inputValue(), '');
+    await tab.locator('#list button').first().waitFor();
+    assert.equal(await tab.locator('#list button').count(), 1);
+    assert.doesNotMatch(await tab.locator('body').innerText(), /A 在|private draft|finished for A|discard on Back/);
+    assert.equal(await tab.evaluate(() => sessionStorage.getItem('journal.capture')), null);
+  }
+  await browser.close();
+  const returned = await visit(390, 'A');
+  assert.equal(await returned.locator('#note').inputValue(), '');
+  await returned.locator('#list button').filter({ hasText: 'finished for A' }).click();
+  await returned.getByText(/Interpretation ready/).waitFor();
+  assert.doesNotMatch(await returned.locator('#original').innerText(), /pending/);
+  assert.equal(await returned.locator('#original img').count(), 0);
+  assert.equal(await returned.locator('#list button').count(), 2);
+  await browser.close();
+  const effects = await db.query(`select learner_id from journal.interpretations
+    where result::json->>'note' = 'finished for A'`);
+  assert.deepEqual(effects.rows.map(row => row.learner_id), [first]);
+  operator('disable', first);
+  assert.equal((await api.get('/api/view', { headers: await bearer('A', { sid: 'sess_new' }) })).status(), 403);
+  console.log('Logout, delayed save, stale tab, Back, reload and disablement passed');
+}
+
+async function restartDatabase(worker) {
+  const cluster = dir + '/db';
+  // Keep both packaged processes running. Leave the socket absent through
+  // multiple poll intervals so the worker also sees connection refusals.
+  execFileSync('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop']);
+  await delay(1500);
+  assert.equal(worker.exitCode, null);
+  assert.equal(worker.signalCode, null);
+  execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log',
+    '-o', `-c listen_addresses='' -k ${dir} -p 5432`, '-w', 'start']);
+  const h = await headers('B');
+  const data = { requestId: randomUUID(), note: 'After PostgreSQL restart' };
+  const saved = await api.post('/api/saves', { headers: h, data });
+  assert.equal(saved.status(), 200);
+  const { pieceId } = await saved.json();
+  for (let i = 0; i < 100; i++) {
+    const response = await api.get('/api/saves/' + pieceId, { headers: h });
+    assert.equal(response.status(), 200);
+    const opened = await response.json();
+    if (opened.status === 'ready') {
+      assert.equal(JSON.parse(opened.result).note, data.note);
+      assert.equal(worker.exitCode, null);
+      assert.equal(worker.signalCode, null);
+      console.log('The same worker published a new interpretation after PostgreSQL restarted');
+      return;
+    }
+    await delay(100);
+  }
+  assert.fail('Worker did not recover after PostgreSQL restart');
+}
+
+async function exercise() {
+  const first = await setup();
+  let web = await launch('web');
+  await boundaries();
+  await saveNotes();
+  let worker = await launch('run-worker');
+  for (let i = 0; i < 60; i++) {
+    if ((await db.query('select count(*)::int as n from journal.interpretations')).rows[0].n === 2) break;
+    await delay(100);
+  }
+  await Promise.all([stop(worker), stop(web)]);
+  web = await launch('web');
+  worker = await launch('run-worker');
+  await reopenNotes();
+  await switching(first);
+  return worker;
+}
+
+try {
+  const worker = await exercise().finally(async () => {
+    await db.end();
+    await admin.end();
+  });
+  await restartDatabase(worker);
+} finally {
+  await browser?.close();
+  await api.dispose();
+  await Promise.all([...children].map(stop));
+}

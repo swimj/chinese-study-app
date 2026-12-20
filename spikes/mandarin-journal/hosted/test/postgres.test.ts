@@ -3,9 +3,10 @@ import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
-import { prepare, RequestConflict } from '../capture.ts';
+import { prepare, RequestConflict, type Interpretation } from '../capture.ts';
 import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
-import { save, reopen } from '../storage/captures.ts';
+import { history, save, reopen } from '../storage/captures.ts';
+import { checkSession, signOut } from '../storage/sessions.ts';
 import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { runWorker, stub, workOnce } from '../worker.ts';
@@ -45,7 +46,8 @@ test('all learner relations have forced RLS, a primary key and learner-first ind
     select n.nspname || '.' || c.relname as name,
       c.relrowsecurity and c.relforcerowsecurity as forced,
       exists (select from pg_index where indrelid = c.oid and indisprimary) as pk,
-      not exists (select from pg_index where indrelid = c.oid and indkey[0] <> a.attnum) as indexes,
+      not exists (select from pg_index where indrelid = c.oid and indkey[0] <> a.attnum
+          and indexrelid <> 'control.unique_identity'::regclass) as indexes,
       not exists (
         select from pg_constraint f
         where f.conrelid = c.oid and f.contype = 'f' and
@@ -56,7 +58,7 @@ test('all learner relations have forced RLS, a primary key and learner-first ind
     left join pg_attribute a on a.attrelid = c.oid and a.attname = 'learner_id'
     where n.nspname in ('control','journal','public') and c.relkind in ('r','v','m','p','f')
       and c.oid <> 'control.migrations'::regclass and a.attnum is not null`);
-  assert.deepEqual(rows.map(row => row.name).sort(), ['control.learners', ...tables.map(t => 'journal.' + t)]);
+  assert.deepEqual(rows.map(row => row.name).sort(), ['control.learners', 'control.signed_out', ...tables.map(t => 'journal.' + t)]);
   for (const row of rows) assert.ok(row.forced && row.pk && row.indexes && row.refs, row.name);
   const inventory = await admin.query(`
     select relname from pg_class where relnamespace = 'journal'::regnamespace and relkind in ('r','v','m','p','f')`);
@@ -73,7 +75,7 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
         exists (select from pg_class where relowner = r.oid) as elevated
       from pg_roles r where rolname = current_user`);
     assert.equal(rows[0].elevated, false);
-    for (const query of ['select * from control.learners', 'set role journal_owner',
+    for (const query of ['select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
       'truncate journal.jobs', 'alter table journal.pieces disable row level security']) {
       await assert.rejects(pool.query(query), { code: '42501' });
     }
@@ -99,6 +101,7 @@ test('concurrent learners, shared request and note, distinct then identical scre
         assert.equal(await reopen(reader, scope, receipts[1-i].pieceId), null);
         const opened = await reopen(reader, scope, pieceId);
         assert.ok(opened);
+        assert.ok(opened.attachmentId);
         ids.add(opened.attachmentId);
         assert.equal(opened.result, null);
         assert.deepEqual(opened.jpeg, samples[i].source.screenshot);
@@ -345,3 +348,76 @@ test('failed dispatch backs off and stops after three tries, even on a final cra
     assert.deepEqual(await state(scope), [{ status: 'failed', attempts: 3, released: true, effects: 0, published: 0 }]);
   }
 });
+
+test('a note alone has no attachment and uses the same one-result and retry rules', async () => {
+  const scope = await learner();
+  const input = { note: '  怎么说？\n', requestId: 'text', jpeg: null };
+  const first = await save(web, scope, input);
+  assert.deepEqual(await save(web, scope, input), first);
+  await assert.rejects(save(web, scope, { ...input, jpeg: image(8) }), RequestConflict);
+  assert.ok(await workOnce(worker, await workerFor(scope)));
+  const [entry] = await history(web, scope);
+  assert.equal(entry.pieceId, first.pieceId);
+  assert.equal(entry.preview, input.note);
+  const opened = await reopen(web, scope, first.pieceId);
+  assert.equal(opened?.attachmentId, null);
+  assert.equal(opened.jpeg, null);
+  assert.equal(opened.status, 'done');
+  assert.deepEqual(JSON.parse(opened.result!), { note: input.note, imageSha256: null });
+  assert.equal(await workOnce(worker, await workerFor(scope)), false);
+});
+
+test('sign-out after admission blocks delivery and new work but leaves accepted work intact', async () => {
+  const scope = await learner();
+  const sid = 'sess_accepted';
+  await checkSession(web, scope, sid);
+  await signOut(web, scope, sid);
+  const receipt = await save(web, scope, example(42).capture);
+  await assert.rejects(checkSession(web, scope, sid), AccessDenied);
+  await checkSession(web, scope, 'sess_returned');
+  assert.ok(await workOnce(worker, await workerFor(scope)));
+  assert.equal((await reopen(web, scope, receipt.pieceId))?.status, 'done');
+  assert.equal(await workOnce(worker, await workerFor(scope)), false);
+});
+
+test('a publication error and a stuck interpretation cannot strand the next learner',
+  { timeout: 15000 }, async () => {
+    const scopes = await Promise.all([learner(), learner(), learner()]);
+    const [broken, stuck, healthy] = scopes.sort((a, b) => a.learnerId.localeCompare(b.learnerId));
+    for (const [scope, note] of [[broken, 'broken'], [stuck, 'stuck'], [healthy, 'healthy']] as const) {
+      await save(web, scope, { requestId: 'resilience', note, jpeg: null });
+    }
+    const stop = new AbortController();
+    let release!: (reply: Interpretation) => void;
+    const delayed = new Promise<Interpretation>(resolve => { release = resolve; });
+    let cancelled = false;
+    const seen: string[] = [];
+    const running = runWorker(worker, stop.signal, async (input, signal) => {
+      if (['broken', 'stuck', 'healthy'].includes(input.note)) seen.push(input.note);
+      // PostgreSQL rejects the result during publication, outside the call.
+      if (input.note === 'broken') return { author: 'test', result: '\0' };
+      if (input.note === 'stuck') {
+        signal.addEventListener('abort', () => { cancelled = true; });
+        return delayed;
+      }
+      if (input.note === 'healthy') stop.abort();
+      return stub(input);
+    });
+    try {
+      await running;
+      assert.deepEqual(seen, ['broken', 'stuck', 'healthy']);
+      assert.ok(cancelled);
+      assert.deepEqual(await state(healthy), [done(1)]);
+      assert.equal((await state(broken))[0].status, 'running');
+      assert.equal((await state(stuck))[0].status, 'queued');
+      await expire(broken);
+      await admin.query('update journal.jobs set available_at = now() where learner_id = $1', [stuck.learnerId]);
+      for (const scope of [broken, stuck]) assert.ok(await workOnce(worker, await workerFor(scope)));
+      release({ author: 'late', result: 'obsolete' });
+      await new Promise(resolve => setImmediate(resolve));
+      for (const scope of [broken, stuck]) assert.deepEqual(await state(scope), [done(2)]);
+    } finally {
+      stop.abort();
+      release({ author: 'late', result: 'obsolete' });
+    }
+  });

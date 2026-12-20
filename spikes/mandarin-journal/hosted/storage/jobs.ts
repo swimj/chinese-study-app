@@ -55,7 +55,7 @@ export function loadInput(pool: Pool, job: Claim) {
       join journal.encounters e using (learner_id, encounter_id)
       join journal.pieces p using (learner_id, piece_id)
       join journal.originals o using (learner_id, original_id)
-      join journal.attachments a using (learner_id, attachment_id)
+      left join journal.attachments a using (learner_id, attachment_id)
       where ${current}`, [owner, job.scope.generation, job.jobId, job.token]);
     if (!rows.length) return null;
     if (!fingerprint(rows[0]).equals(rows[0].fingerprint)) throw new Error('Capture no longer matches receipt');

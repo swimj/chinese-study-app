@@ -22,6 +22,11 @@ export async function queue(pool: Pool): Promise<WorkerScope[]> {
 
 export async function transaction<T>(pool: Pool, run: (client: PoolClient) => Promise<T>): Promise<T> {
   const client = await pool.connect();
+  // A checked-out client can emit an error separately from the rejected
+  // query, including between statements during a server restart.
+  let disconnected = false;
+  const onDisconnect = () => { disconnected = true; };
+  client.on('error', onDisconnect);
   let reusable = false;
   try {
     await client.query('begin');
@@ -39,7 +44,8 @@ export async function transaction<T>(pool: Pool, run: (client: PoolClient) => Pr
     }
     throw error;
   } finally {
-    client.release(!reusable);
+    client.off('error', onDisconnect);
+    client.release(disconnected || !reusable);
   }
 }
 

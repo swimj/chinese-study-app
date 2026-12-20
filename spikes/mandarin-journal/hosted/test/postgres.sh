@@ -15,4 +15,10 @@ pg_ctl -D "$dir/db" -l "$dir/log" -o "-c listen_addresses='' -k $dir -p 5432" -w
   cat "$dir/log"
   exit 1
 }
-JOURNAL_TEST_SOCKET="$dir" node --test hosted/test/*.test.ts
+export JOURNAL_TEST_SOCKET="$dir"
+if [[ ${1:-} == browser ]]; then
+  bash hosted/build.sh "$dir/package"
+  node hosted/test/browser.mjs
+else
+  node --test hosted/test/*.test.ts
+fi

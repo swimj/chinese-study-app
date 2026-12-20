@@ -9,7 +9,7 @@ export async function bootstrap(admin: Pool) {
   await transaction(admin, async client => { await client.query(setup); });
 }
 
-const versions = ['001_capture'];
+export const versions = ['001_capture', '002_browser'];
 
 export async function migrate(migrator: Pool) {
   await transaction(migrator, async client => {
@@ -26,14 +26,15 @@ export async function migrate(migrator: Pool) {
 }
 
 // Offline operations. No runtime login can assume journal_owner.
-export function provision(migrator: Pool, learnerId: string, timeZone: string): Promise<Identity> {
+export function provision(migrator: Pool, learnerId: string, timeZone: string,
+                          account?: { issuer: string; subject: string }): Promise<Identity> {
   new Intl.DateTimeFormat('en', { timeZone });
   return transaction(migrator, async client => {
     await client.query('set local role journal_owner');
     await bind(client, learnerId);
     const { rows } = await client.query<Identity>(`
-      insert into control.learners(learner_id) values ($1)
-      returning learner_id as "learnerId", generation`, [learnerId]);
+      insert into control.learners(learner_id, issuer, subject) values ($1, $2, $3)
+      returning learner_id as "learnerId", generation`, [learnerId, account?.issuer, account?.subject]);
     await client.query('insert into journal.settings values ($1, $2)', [learnerId, timeZone]);
     return rows[0];
   });
