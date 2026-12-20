@@ -80,6 +80,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   // Every situation speaks as the same tutor and carries only its own instructions.
   assert.ok(requests[0].instructions.startsWith(voice));
   assert.match(requests[0].instructions, /On ask, first answer/);
+  assert.match(requests[0].instructions, /free writing in practice.*Suggest a focused alternative.*Leave action null/);
   assert.doesNotMatch(requests[0].instructions, /On reflect|On wordIntake|On miss|On practice,/);
   assert.match(JSON.stringify(requests[1].input), /sample observation/);
   const ask = userPayload(requests[0]);
@@ -284,30 +285,9 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   assert.match(JSON.stringify(requests.at(-1).text.format.schema), /"const":"practice"|"enum":\["practice"\]/);
   assertFocusedRequest(requests.at(-1));
   assert.deepEqual(userPayload(requests.at(-1)).previousPrompts, input.previousPrompts);
-  const silentCard = {
-    kind: 'practice',
-    title: 'Another scene',
-    detail: 'Use it in context.',
-    exercise: {
-      kind: 'open',
-      format: 'question',
-      prompt: '你在哪儿等朋友？',
-      choices: [],
-      accepted: [],
-      answer: '在窗边等。',
-      explanation: 'Give the location.',
-    },
-  };
-  replies = [structured({ reply: '', action: silentCard })];
-  assert.deepEqual(validateTurn('practiceGen', await tutorTurn(practice), practice).action, silentCard);
-  const openWriting = { material: 'revisited', recentPrompts: ['你常去哪里散步？'],
-    preferences: [{ description: 'Walking routes around the neighborhood', daysAgo: 3 }] };
-  const material = { ...practice, openWriting };
-  replies = [structured({ reply: '', action: silentCard, everydayQuestion: true })];
-  assert.equal(validateTurn('practiceGen', await tutorTurn(material), material).everydayQuestion, true);
-  assert.deepEqual(required(requests.at(-1)), ['action', 'everydayQuestion', 'reply']);
-  assertFocusedRequest(requests.at(-1));
-  assert.deepEqual(userPayload(requests.at(-1)).openWriting, openWriting);
+  assert.doesNotMatch(requests.at(-1).instructions, /open writing|requestedOpenFormat|• open|choose express/i);
+  assert.doesNotMatch(JSON.stringify(requests.at(-1).text.format.schema), /"open"|"express"|"revise"/);
+  await assert.rejects(tutorTurn({ ...practice, exerciseForms: ['open'] }), /disabled/);
   const nudge = { ...input, trigger: 'topicPreference', source: '你常去哪里散步？', previousPrompts: ['出门买菜之前，你会列清单吗？'] };
   replies = [structured({ topicDescription: 'Taking walks' })];
   assert.equal(validateTurn('topicPreference', await tutorTurn(nudge), nudge), 'Taking walks');
@@ -418,9 +398,10 @@ test('offline reflection anchors scoped learner lines and practice respects the 
         .text.includes(item.quote),
     );
   const previousPrompts = [];
-  for (let i = 0; i < 6; i++) {
+  for (let i = 0; i < 3; i++) {
     const { action } = demoTutor({ ...input, source: '等着鸟来喂', trigger: 'practice', previousPrompts });
     assert.equal(action.kind, 'practice');
+    assert.notEqual(action.exercise.kind, 'open');
     assert(!previousPrompts.includes(action.exercise.prompt));
     previousPrompts.push(action.exercise.prompt);
   }

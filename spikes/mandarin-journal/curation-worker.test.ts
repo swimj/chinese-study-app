@@ -17,52 +17,44 @@ import { invalidatePlans } from './curation-worker.ts';
 import { diagnostics } from './diagnostics.ts';
 import { demoCuration } from './demo-curation.ts';
 import { openJournal } from './journal.ts';
-import { catalogue, demoFriend, demoTutor } from './practice.ts';
+import { catalogue, demoTutor } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { situations } from './situations/index.ts';
 import { cleanRecall, preparePair, reviewWriter, scheduledWord } from './test/preparation-run.ts';
+import { demo, fixture, idle, start, type Backend, type Journal } from './test/curation.ts';
 import { seedCatalogue, seedQueued } from './test/queued.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
-type Journal = ReturnType<typeof openJournal>;
-type Backend = NonNullable<Parameters<typeof openJournal>[1]>;
-const demo: Backend = {
-  mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => demoTutor(ctx),
-};
-const start = (j: Journal) => j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
-async function idle(j: Journal) {
-  for (let i = 0; i < 200 && j.busy(); i++) await turn();
-  assert.ok(!j.busy(), 'background work finished');
-}
-function fixture(t: TestContext, backend: Backend) {
-  const root = mkdtempSync(join(tmpdir(), 'journal-worker-'));
-  const path = join(root, 'copy.sqlite');
-  const activity = createActivity(new DatabaseSync(path));
-  const j = openJournal(path, backend, activity);
-  const db = new DatabaseSync(path);
-  t.after(() => { j.close(); activity.db.close(); db.close(); rmSync(root, { recursive: true }); });
-  return { path, j, db, activity };
-}
 function gate() {
   let resolve!: () => void;
   const promise = new Promise<void>(done => { resolve = done; });
   return { promise, resolve };
 }
-function material(db: DatabaseSync, n = 1) {
-  for (let i = 0; i < n; i++)
-    appendEvent(db, { kind: 'chat', surface: 'talk', text: '周末我要去散步。' + i, id: randomUUID(), at: new Date().toISOString() });
+// Distinct targets give each opening its own source and reusable offline recall cue.
+const words = Object.entries({
+  车站: 'Station', 车票: 'Train ticket', 月台: 'Platform', 车厢: 'Railway carriage', 行李: 'Luggage',
+  机场: 'Airport', 航班: 'Flight', 乘客: 'Passenger', 出口: 'Exit', 入口: 'Entrance',
+  单程: 'One way', 往返: 'Round trip', 护照: 'Passport', 签证: 'Visa', 酒店: 'Hotel',
+  饭店: 'Restaurant', 餐厅: 'Dining room', 菜单: 'Menu', 筷子: 'Chopsticks', 勺子: 'Spoon',
+  杯子: 'Cup', 盘子: 'Plate', 毛巾: 'Towel', 牙刷: 'Toothbrush', 牙膏: 'Toothpaste',
+  电梯: 'Elevator', 房间: 'Room', 前台: 'Front desk', 走廊: 'Corridor', 地图: 'Map',
+});
+function seedTargets(db: DatabaseSync, n = 1) {
+  const existing = new Set(db.prepare('SELECT form FROM targets').all().map(row => row.form));
+  const fresh = words.filter(([form]) => !existing.has(form)).slice(0, n);
+  assert.equal(fresh.length, n);
+  for (const [form, gloss] of fresh) upsertTarget(db, { form, gloss, origin: 'noticed', at: new Date().toISOString() });
 }
-function writing(onGenerate: (count: number) => Promise<void> = async () => {}) {
+function recallWriter(onGenerate: () => Promise<void> = async () => {}) {
   let count = 0;
   const tutor: Backend['tutor'] = async ctx => {
-    if (ctx.trigger !== 'practice') return demoTutor(ctx);
-    const n = ++count;
-    await onGenerate(n);
-    return { reply: '', action: { kind: 'practice', title: 'Weekend', detail: 'Plans',
-      exercise: { kind: 'open', format: 'question', prompt: '你周末要做什么？ ' + n,
-        choices: [], answer: '我想去散步。', accepted: [], explanation: 'Describe a plan.' } } };
+    if (ctx.trigger === 'practice') {
+      count++;
+      await onGenerate();
+    }
+    return demoTutor(ctx);
   };
   return { tutor, count: () => count };
 }
@@ -220,7 +212,7 @@ test('a cooling reminder repairs content once and waits without being discarded'
 
 test('a queued card skipped today waits until midnight and can then be claimed', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T23:59:00Z') });
-  const { db, j } = fixture(t, { ...demo, compare: selectLines });
+  const { db, j } = fixture(t, demo);
   await idle(j);
   await j.act({ type: 'timeZone', timeZone: 'UTC', id: randomUUID() });
   const [first, second] = catalogue;
@@ -341,19 +333,6 @@ test('an older prepared recall grades and reopens without republishing its mixed
     assert.equal(state.practice.result?.correct, false);
     assert.equal(state.attempts.at(-1)?.card.source, mixed);
   } finally { reopened.close(); }
-});
-
-test('an everyday question cannot replace chosen material, even on retry', async t => {
-  const { db, j } = fixture(t, { ...demo, async tutor(ctx) {
-    if (!ctx.openWriting) return demoTutor(ctx);
-    return demoTutor({ ...ctx, openWriting: { ...ctx.openWriting, material: 'none' } });
-  } });
-  material(db);
-  await idle(j);
-  const row = db.prepare(`SELECT status, detail FROM curation_preparations
-    WHERE plan->>'$.members[0].material.source' LIKE '%周末%'`).get()!;
-  assert.equal(row.status, 'deferred');
-  assert.match(String(row.detail), /left the chosen material/);
 });
 
 test('a second connection can change evidence during the second draft and invalidate the result', async t => {
@@ -627,10 +606,11 @@ test('a new judgment ID alone preserves a selection while the comparison is runn
   const { db, j } = fixture(t, { ...demo, async compare(input) {
     entered.resolve();
     await release.promise;
-    return selectLines(input);
-  }, tutor: writing().tutor });
+    return demoCuration(input);
+  } });
   const at = new Date().toISOString();
-  appendEvent(db, { id: 'line', kind: 'chat', surface: 'talk', text: '周末我要去散步。', at });
+  seedTargets(db);
+  appendEvent(db, { id: 'line', kind: 'addWord', surface: 'home', text: '车站', at, context: { intent: 'save' } });
   await entered.promise;
   try {
     addJudgment(db, { id: 'later', eventId: 'line', at, source: 'demo/notice-v3',
@@ -638,7 +618,7 @@ test('a new judgment ID alone preserves a selection while the comparison is runn
   } finally { release.resolve(); }
   await idle(j);
   const row = db.prepare(`SELECT status FROM curation_preparations
-    WHERE plan ->> '$.members[0].observation.seq' = 1`).get();
+    WHERE plan ->> '$.events[0]' = 'line'`).get();
   assert.equal(row?.status, 'ready');
 });
 
@@ -660,11 +640,11 @@ test('withdrawal through a queued exercise immediately retires a matching ready 
 
 test('full supply survives prompt change, restart, rollover, quiet, manual and session end without writers', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
-  const writer = writing();
+  const writer = recallWriter();
   let comparisons = 0;
-  const backend: Backend = { ...demo, tutor: writer.tutor, compare(input) { comparisons++; return selectLines(input); } };
+  const backend: Backend = { ...demo, tutor: writer.tutor, compare(input) { comparisons++; return demoCuration(input); } };
   const { db, path, j } = fixture(t, backend);
-  material(db, 25);
+  seedTargets(db, 25);
   await idle(j);
   const stock = () => db.prepare("SELECT * FROM curation_preparations WHERE status='ready' ORDER BY rowid").all();
   const original = stock();
@@ -678,7 +658,7 @@ test('full supply survives prompt change, restart, rollover, quiet, manual and s
   t.mock.timers.setTime(Date.now() + 86_400_000);
   t.mock.timers.tick(15_000);
   await idle(j);
-  material(db);
+  seedTargets(db);
   t.mock.timers.tick(12 * 60_000);
   await idle(j);
   await j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
@@ -696,18 +676,18 @@ test('full supply survives prompt change, restart, rollover, quiet, manual and s
 
 test('a quiet interval starts again at the last change and fills only two vacancies despite over-selection', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
-  const writer = writing();
+  const writer = recallWriter();
   const inputs: CurationView[] = [];
   const { db, j } = fixture(t, { ...demo, tutor: writer.tutor, async compare(input) {
     inputs.push(input);
-    const groups = await selectLines({ ...input, prepared: [], vacancies: 100 });
+    const groups = await demoCuration({ ...input, prepared: [], vacancies: 100 });
     return groups.map(group => ({ ...group, focus: group.focus + ' ' + inputs.length }));
   } });
-  material(db, 18);
+  seedTargets(db, 18);
   await idle(j);
-  material(db, 10);
+  seedTargets(db, 10);
   t.mock.timers.tick(9 * 60_000);
-  material(db);
+  seedTargets(db);
   t.mock.timers.tick(9 * 60_000);
   await idle(j);
   assert.equal(inputs.length, 1);
@@ -721,16 +701,10 @@ test('a quiet interval starts again at the last change and fills only two vacanc
   assert.equal(db.prepare("SELECT count(DISTINCT plan->>'$.members[0].key') n FROM curation_preparations").get()?.n, 20);
 });
 
-// Only select the learner lines our writer handles, leaving the everyday question out of the batch.
-const selectLines: NonNullable<Backend['compare']> = async input => {
-  const lines = new Set(input.candidates.filter(c => c.observation).map(c => c.id));
-  return (await demoCuration(input)).map(g => lines.has(g.id) ? g : { ...g, decision: 'deferred', rank: null });
-};
-
 test('restart finishes an interrupted batch with the original activity links, counting pending picks once', async t => {
-  const writer = writing();
-  const { j, db, path, activity } = fixture(t, { ...demo, tutor: writer.tutor, compare: selectLines });
-  material(db, 20);
+  const writer = recallWriter();
+  const { j, db, path, activity } = fixture(t, { ...demo, tutor: writer.tutor });
+  seedTargets(db, 20);
   await idle(j);
   const pass = activity.report(1).actions.find(a => a.label === 'Curate practice · on restart')!;
   db.exec("UPDATE curation_preparations SET status='selected',card=NULL,attempts='[]' WHERE rowid>7");
@@ -750,12 +724,12 @@ test('restart finishes an interrupted batch with the original activity links, co
 });
 
 test('activity write failures never stop or repeat a comparison or its card writers', async t => {
-  const { tutor, count } = writing();
+  const { tutor, count } = recallWriter();
   let comparisons = 0;
-  const { db, j } = fixture(t, { ...demo, tutor, compare(input) { comparisons++; return selectLines(input); } });
+  const { db, j } = fixture(t, { ...demo, tutor, compare(input) { comparisons++; return demoCuration(input); } });
   db.exec(`CREATE TRIGGER reject_link BEFORE INSERT ON activity_links BEGIN SELECT RAISE(ROLLBACK,'no links'); END;
     CREATE TRIGGER reject_finish BEFORE UPDATE OF finishedAt ON activity_spans BEGIN SELECT RAISE(FAIL,'no finish'); END;`);
-  material(db);
+  seedTargets(db);
   await idle(j);
   assert.equal(comparisons, 1);
   assert.equal(count(), 1);
@@ -764,14 +738,14 @@ test('activity write failures never stop or repeat a comparison or its card writ
 
 test('no top-up while practising, including restart and quiet time, then one batch on exhaustion', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-12T14:00:00Z') });
-  const writer = writing();
+  const writer = recallWriter();
   let calls = 0;
-  const backend: Backend = { ...demo, tutor: writer.tutor, compare(input) { calls++; return selectLines(input); } };
+  const backend: Backend = { ...demo, tutor: writer.tutor, compare(input) { calls++; return demoCuration(input); } };
   const { j, db, path } = fixture(t, backend);
-  material(db, 3);
+  seedTargets(db, 3);
   await idle(j);
   await start(j);
-  material(db, 20);
+  seedTargets(db, 20);
   const reopened = openJournal(path, backend);
   await idle(reopened);
   reopened.close();
@@ -781,7 +755,7 @@ test('no top-up while practising, including restart and quiet time, then one bat
   for (let i = 0; i < 3; i++) {
     assert.equal(writer.count(), 3);
     const cardId = j.get().practice.card!.id;
-    await j.act({ type: 'answer', cardId, id: randomUUID(), answer: '我想去散步。' });
+    await j.act({ type: 'answer', cardId, id: randomUUID(), answer: words[i][0] });
     await j.act({ type: 'next', cardId, id: randomUUID() });
     await idle(j);
   }
@@ -798,17 +772,17 @@ test('no top-up while practising, including restart and quiet time, then one bat
 test('checking during and after a failed refill never requests another batch', async t => {
   const entered = gate(), release = gate();
   let comparisons = 0;
-  const writer = writing();
+  const writer = recallWriter();
   const { j, db } = fixture(t, { ...demo, tutor: writer.tutor, async compare(input) {
-    if (++comparisons === 1) return selectLines(input);
+    if (++comparisons === 1) return demoCuration(input);
     entered.resolve();
     await release.promise;
     throw new Error('Provider unavailable');
   } });
-  material(db);
+  seedTargets(db);
   await idle(j);
   const cardId = (await start(j)).practice.card!.id;
-  await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '我想去散步。' });
+  await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '车站' });
   const end = await j.act({ type: 'next', id: randomUUID(), cardId });
   assert.equal(end.practice.session?.availability, 'checking');
   await entered.promise;
@@ -828,7 +802,7 @@ test('checking during and after a failed refill never requests another batch', a
 });
 
 test('opening and rechecking an empty Daily mix leaves the worker idle', async t => {
-  const { j, db } = fixture(t, { ...demo, compare: selectLines });
+  const { j, db } = fixture(t, demo);
   await idle(j);
   for (let i = 0; i < 2; i++) {
     const { practice } = await start(j);
@@ -840,13 +814,13 @@ test('opening and rechecking an empty Daily mix leaves the worker idle', async t
 });
 
 test('a failed comparison retains every valid card and waits for another check', async t => {
-  const writer = writing();
+  const writer = recallWriter();
   let calls = 0;
   const { j, db, activity } = fixture(t, { ...demo, tutor: writer.tutor, async compare(input) {
     if (++calls > 1) throw new Error('Provider unavailable');
-    return selectLines(input);
+    return demoCuration(input);
   } });
-  material(db, 4);
+  seedTargets(db, 4);
   await idle(j);
   const before = db.prepare('SELECT * FROM curation_preparations').all();
   await j.curate();
@@ -891,9 +865,9 @@ test('a saved standalone revision is deferred on restart without generating a su
 });
 
 test('opening an older journal keeps its cards and history but does not write the old ranking', async t => {
-  const writer = writing();
-  const { db, j, path } = fixture(t, { ...demo, tutor: writer.tutor, compare: selectLines });
-  material(db, 20);
+  const writer = recallWriter();
+  const { db, j, path } = fixture(t, { ...demo, tutor: writer.tutor });
+  seedTargets(db, 20);
   await idle(j);
   db.exec(`ALTER TABLE curation_worker DROP COLUMN review_pid;
     ALTER TABLE curation_worker DROP COLUMN review_owner;
@@ -916,7 +890,7 @@ test('the last usable preparation stays available during a slow addition and aft
   const entered = gate();
   const release = gate();
   let replace = false;
-  const { tutor } = writing(async () => {
+  const { tutor } = recallWriter(async () => {
     if (replace) {
       entered.resolve();
       await release.promise;
@@ -928,10 +902,10 @@ test('the last usable preparation stays available during a slow addition and aft
     if (replace) for (const group of groups) group.focus += ' with a new situation';
     return groups;
   } });
-  material(db, 3);
+  seedTargets(db, 3);
   await idle(j);
   const original = db.prepare("SELECT card->>'id' AS id FROM curation_preparations WHERE status='ready' ORDER BY rowid").all();
-  material(db);
+  seedTargets(db);
   replace = true;
   const work = j.curate();
   try {
@@ -941,49 +915,9 @@ test('the last usable preparation stays available during a slow addition and aft
   await work;
   assert.ok(db.prepare("SELECT 1 FROM curation_preparations WHERE status='deferred' AND detail LIKE '%Provider unavailable%'").get());
   const cardId = j.get().practice.card!.id;
-  await j.act({ type: 'answer', cardId, id: randomUUID(), answer: '我想去散步。' });
+  await j.act({ type: 'answer', cardId, id: randomUUID(), answer: '车站' });
   const next = await j.act({ type: 'next', id: randomUUID(), cardId });
   assert.equal(next.practice.card!.id, original[1].id);
-});
-
-test('a reading selection can support open writing without creating an admission, target, lesson or grade', async t => {
-  const { db, j } = fixture(t, { ...demo, async compare(input) {
-    const groups = await demoCuration(input);
-    const selected = input.candidates.find(c => c.forms.includes('定型'))!;
-    return groups.map(g => g.id === selected.id
-      ? { ...g, rank: 1, decision: 'selected', objectives: ['production', 'refinement'], introduction: 'direct', focus: 'A design taking shape' }
-      : { ...g, rank: null, decision: 'deferred' });
-  }, async tutor(ctx) {
-    if (ctx.trigger !== 'practice') return demoTutor(ctx);
-    assert.deepEqual(ctx.exerciseForms, ['open']);
-    assert.equal(ctx.source, '这个设计还没定型。');
-    assert.equal(ctx.writer?.focus, 'A design taking shape');
-    assert.equal(ctx.practiceWord?.title, '定型');
-    assert.equal(ctx.openWriting?.readingRole, 'savedExpression');
-    assert.deepEqual(situations.practiceGen.buildInput(ctx).openWriting, ctx.openWriting);
-    if (ctx.preparationRetry) assert.match(ctx.preparationRetry.reason, /Leave the saved sentence/);
-    const prompt = ctx.preparationRetry ? '新海报的版式定型了吗？'
-      : '“这个设计还没定型。” Tell a colleague if the layout has settled.';
-    return { reply: '', action: { kind: 'practice', title: 'Design', detail: 'New plan', exercise: {
-      kind: 'open', format: 'question', prompt,
-      answer: '版式已经定型了。', accepted: [], choices: [], explanation: 'Give an update.' } } };
-  } });
-  const reading = { positions: { paper: 'p' }, imports: [{ id: 'paper', title: 'Plans',
-    paragraphs: [{ id: 'p', text: '这个设计还没定型。' }] }] };
-  const threads = [{ id: 'selection', capturedAt: new Date().toISOString(), messages: [], anchor: {
-    surface: 'read', ownerId: 'paper', quote: '定型', startId: 'p', endId: 'p', startOffset: 6, endOffset: 8 } }];
-  db.prepare("UPDATE journal SET body=json_set(body,'$.reading',json(?),'$.annotationThreads',json(?))")
-    .run(JSON.stringify(reading), JSON.stringify(threads));
-  await idle(j);
-  const card = (await start(j)).practice.card!;
-  assert.equal(card.kind, 'open');
-  assert.match(card.prompt, /定型/);
-  assert.doesNotMatch(card.prompt, /这个设计还没定型/);
-  assert.deepEqual(card.readingOrigin, { form: '定型', documentId: 'paper' });
-  assert.equal(db.prepare("SELECT card->>'source' AS source FROM curation_preparations WHERE card->>'id'=?").get(card.id)?.source,
-    '这个设计还没定型。');
-  for (const table of ['targets', 'events', 'judgments', 'teaching_events'])
-    assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get()?.n, 0);
 });
 
 test('first upgrade discards unseen mechanical picks while keeping the visible card and a personal request', async t => {
@@ -1025,21 +959,17 @@ test('a targetless contrast loses its rank until a request joins the same lookup
   const line = '这家酒店是什么级别？';
   const inputs: CurationView[] = [];
   const writers: TurnContext[] = [];
-  const writingTutor = writing();
   const { db, path, j, activity } = fixture(t, { ...demo, async compare(input) {
     inputs.push(input);
     const lookup = input.candidates.find(c => c.lookups)!;
-    const otherLines = input.candidates.filter(c => c.observation && c.observation.line !== line);
+    const targets = input.candidates.filter(c => c.target);
     const write = (c: typeof lookup) => ({ members: [c.id], introduction: 'direct', taughtAt: null,
-      focus: c.observation!.line, rationale: 'Practise writing.', objectives: ['production'] });
+      focus: c.label, rationale: 'Recall this word.', objectives: ['production'] });
     const members = input.candidates.filter(c => c === lookup || c.learnerRequest || c.observation?.line === line);
-    return decisions(input, { additions: [write(otherLines[1]), { introduction: 'direct', taughtAt: null, focus,
-      rationale, objectives: ['contrast'], members: members.map(c => c.id) }, write(otherLines[0])] });
+    return decisions(input, { additions: [write(targets[1]), { introduction: 'direct', taughtAt: null, focus,
+      rationale, objectives: ['contrast'], members: members.map(c => c.id) }, write(targets[0])] });
   }, async tutor(ctx) {
-    if (ctx.trigger === 'practice') {
-      writers.push(ctx);
-      if (!ctx.learnerRequests) return writingTutor.tutor(ctx);
-    }
+    if (ctx.trigger === 'practice') writers.push(ctx);
     return demoTutor(ctx);
   } });
   const at = new Date().toISOString();
@@ -1047,13 +977,13 @@ test('a targetless contrast loses its rank until a request joins the same lookup
     input: { kind: 'tap', text: '档次', start: 0, end: 1 }, startedAt: at,
     result: { route: 'context', start: 0, end: 2, answer: { span: '档次', pinyin: 'dàngcì', gloss: 'tier' }, evidence: {} } });
   appendEvent(db, { kind: 'chat', surface: 'talk', text: line, id: 'line', at });
-  material(db, 2);
+  seedTargets(db, 2);
   await idle(j);
 
   const reason = 'A direct contrast needs an eligible practice target in the group';
   const story = activity.trace(activity.report(1).actions[0].id)!.preparation!;
   assert.deepEqual(story.others, [{ decision: 'deferred', focus, rationale, reason }]);
-  assert.equal(story.cards[0].rationale, 'Practise writing.');
+  assert.equal(story.cards[0].rationale, 'Recall this word.');
   const trace = traceReport(path, ['--form', '档次']);
   assert.match(trace, /deferred · 档次/);
   assert.ok(trace.includes('Cannot prepare · ' + reason));
@@ -1069,9 +999,9 @@ test('a targetless contrast loses its rank until a request joins the same lookup
   assert.equal(db.prepare("SELECT rank FROM curation_decisions WHERE disposition='deferred'").get()!.rank, null);
   const ordered = db.prepare(`SELECT d.rank, d.body_json ->> '$.focus' AS focus, p.status FROM curation_decisions d
     JOIN curation_preparations p ON p.decision=d.id ORDER BY d.rank`).all();
-  assert.deepEqual(ordered.map(r => [r.rank, r.focus, r.status]), [[1, '周末我要去散步。1', 'ready'], [2, '周末我要去散步。0', 'ready']]);
+  assert.deepEqual(ordered.map(r => [r.rank, r.focus, r.status]), [[1, '车票', 'ready'], [2, '车站', 'ready']]);
   assert.deepEqual(writers.map(ctx => ctx.writer?.focus), ordered.map(r => r.focus));
-  assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
+  assert.deepEqual(db.prepare('SELECT form FROM targets ORDER BY id').all().map(row => row.form), ['车站', '车票']);
 
   await j.act(ask('Can I practise 级别 vs 档次?'));
   await idle(j);
@@ -1091,7 +1021,7 @@ test('a targetless contrast loses its rank until a request joins the same lookup
   assert.equal(group.rank, 1);
   assert.equal(group.infeasibilityReason, undefined);
   assert.deepEqual(JSON.parse(String(request.card)).choices, ['级别', '档次']);
-  assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
+  assert.deepEqual(db.prepare('SELECT form FROM targets ORDER BY id').all().map(row => row.form), ['车站', '车票']);
 });
 
 for (const [introduction, objective] of [
@@ -1293,12 +1223,13 @@ test('a request rejected twice names the failure once and never returns for anot
 
 test('all requests get an attempt and a failed comparison leaves them open', async t => {
   let offline = true;
-  const { j, db } = fixture(t, { ...demo, tutor: writing().tutor, async compare(input) {
+  const { j, db } = fixture(t, { ...demo, async compare(input) {
     if (offline) throw new Error('Unavailable');
     return demoCuration(input);
   } });
   await idle(j);
-  for (let i = 0; i < 9; i++) await j.act(ask('Queue practice for weekend plan ' + i));
+  for (const form of ['责任分配', '毫不相关', '毫无关系', '让人觉得', '被认为是', '有所', '烛芯剪', '只是', '散场'])
+    await j.act(ask('Queue practice for ' + form));
   await idle(j);
   await j.curate();
   assert.equal(requestRows(db).filter(row => row.status === null).length, 9);
@@ -1358,7 +1289,7 @@ test('a writer cannot switch the requested word and gets the rejected draft to r
 });
 
 test('a full supply bypasses reading admission and an explicit request gets the only new writer and first opening', async t => {
-  const writer = writing();
+  const writer = recallWriter();
   let admissions = 0;
   const inputs: CurationView[] = [];
   const backend: Backend = { ...demo, async compare(input) {
@@ -1369,7 +1300,7 @@ test('a full supply bypasses reading admission and an explicit request gets the 
     return ctx.learnerRequests || ctx.trigger !== 'practice' ? demoTutor(ctx) : writer.tutor(ctx);
   } };
   const { db, j, path } = fixture(t, backend);
-  material(db, 23);
+  seedTargets(db, 23);
   await idle(j);
   const stock = () => db.prepare("SELECT decision,card FROM curation_preparations WHERE status='ready' ORDER BY rowid").all();
   const original = stock();
@@ -1401,8 +1332,8 @@ test('a full supply bypasses reading admission and an explicit request gets the 
 
 test('a failed batch uses one retry per card and waits for an independent check', async t => {
   let calls = 0;
-  const { db, j, path } = fixture(t, { ...demo, compare: selectLines, async tutor() { calls++; return { action: null }; } });
-  material(db, 3);
+  const { db, j, path } = fixture(t, { ...demo, async tutor() { calls++; return { action: null }; } });
+  seedTargets(db, 3);
   await idle(j);
   assert.equal(calls, 6);
   assert.equal((await start(j)).practice.session?.availability, 'failed');
@@ -1417,17 +1348,17 @@ test('a failed batch uses one retry per card and waits for an independent check'
 
 test('a flag retires its source alone, and a changed target sense retires the original decision during writing', async t => {
   const entered = gate(), release = gate();
-  const writer = writing();
   const { db, j, path } = fixture(t, { ...demo, async tutor(ctx) {
-    if (ctx.practiceWord) {
+    if (ctx.practiceWord?.title === '修复') {
       entered.resolve();
       await release.promise;
-      return demoTutor(ctx);
     }
-    return writer.tutor(ctx);
+    return demoTutor(ctx);
   } });
   upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString(), gloss: 'restore' });
-  material(db, 2);
+  seedTargets(db, 2);
+  for (const form of ['车站', '车票']) appendEvent(db, { id: randomUUID(), kind: 'addWord', surface: 'home',
+    text: form, at: new Date().toISOString(), context: { intent: 'save' } });
   await entered.promise;
   db.exec("UPDATE targets SET gloss='repair a machine' WHERE form='修复'");
   release.resolve();
@@ -1449,19 +1380,18 @@ const reviewRows = (db: DatabaseSync) => db.prepare(`SELECT p.status, p.card, p.
 
 test('one manual check owns both reviews, their calls and spend, independently of tutor work', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
-  const writer = writing();
-  const { db, j, activity, path } = fixture(t, { ...demo, compare: selectLines, async tutor(ctx) {
-    if (!ctx.practiceWord) return writer.tutor(ctx);
+  const { db, j, activity, path } = fixture(t, { ...demo, compare: demoCuration, async tutor(ctx) {
+    if (!['窗台', '楼梯'].includes(ctx.practiceWord?.title ?? '')) return demoTutor(ctx);
     return activityStep('model', 'Write review', async span => {
       span.usage({ usage: { cost: 0.125 } });
       return demoTutor(ctx);
     }, { provider: 'openrouter' });
   } });
-  material(db);
+  seedTargets(db);
   await idle(j);
   const checks = () => activity.report(1).actions.filter(a => a.label.startsWith('Scheduled reviews'));
   assert.deepEqual(checks(), []);
-  material(db);
+  seedTargets(db);
   scheduledWord(db, '窗台', 'windowsill');
   scheduledWord(db, '楼梯', 'stairs');
   await j.curate();
@@ -1492,10 +1422,8 @@ test('one manual check owns both reviews, their calls and spend, independently o
 
 test('restart queues the check before a simultaneous manual run, then session end queues its own', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
-  const writer = writing();
-  const { db, j, activity } = fixture(t, { ...demo, compare: selectLines,
-    tutor: async ctx => ctx.practiceWord ? demoTutor(ctx) : writer.tutor(ctx) });
-  material(db, 2);
+  const { db, j, activity } = fixture(t, demo);
+  seedTargets(db, 2);
   scheduledWord(db, '窗台', 'windowsill');
   await j.curate();
   const causes = () => db.prepare("SELECT review_cause FROM curation_passes WHERE trigger='schedule' ORDER BY seq")
@@ -1514,14 +1442,12 @@ test('restart queues the check before a simultaneous manual run, then session en
 for (const interrupted of ['selection', 'rejection']) {
   test('restart after ' + interrupted + ' keeps the original check even when another selects first', async t => {
     t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
-    const writer = writing();
-    const backend: Backend = { ...demo, compare: selectLines, async tutor(ctx) {
-      if (!ctx.practiceWord) return writer.tutor(ctx);
-      if (interrupted === 'rejection' && ctx.practiceWord.title === '窗台' && !ctx.preparationRetry) return { action: null };
+    const backend: Backend = { ...demo, compare: demoCuration, async tutor(ctx) {
+      if (interrupted === 'rejection' && ctx.practiceWord?.title === '窗台' && !ctx.preparationRetry) return { action: null };
       return demoTutor(ctx);
     } };
     const { db, j, path, activity } = fixture(t, backend);
-    material(db);
+    seedTargets(db);
     await idle(j);
     scheduledWord(db, '窗台', 'windowsill');
     await j.curate();
@@ -1616,22 +1542,22 @@ test('failed activity inserts cannot roll back scheduled selections or stop prep
 
 test('midnight with full supply prepares a bounded mix independently, survives restart and measures only tutor picks', async t => {
   t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-11T23:59:50Z') });
-  const writer = writing();
+  const writer = recallWriter();
+  const forms = ['窗台', '门口', '阳台', '卧室', '厨房', '楼梯'];
   const calls: string[] = [];
   let comparisons = 0;
-  const backend: Backend = { ...demo, compare(input) { comparisons++; return selectLines(input); },
+  const backend: Backend = { ...demo, compare(input) { comparisons++; return demoCuration(input); },
     async tutor(ctx) {
-      if (ctx.trigger === 'practice' && ctx.practiceWord) {
+      if (ctx.trigger === 'practice' && ctx.practiceWord && forms.includes(ctx.practiceWord.title)) {
         calls.push(ctx.practiceWord.title);
         return demoTutor(ctx);
       }
       return writer.tutor(ctx);
     } };
   const { j, db, path, activity } = fixture(t, backend);
-  material(db, 23);
+  seedTargets(db, 23);
   await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'UTC' });
   await idle(j);
-  const forms = ['窗台', '门口', '阳台', '卧室', '厨房', '楼梯'];
   forms.forEach((form, i) => scheduledWord(db, form, ['windowsill', 'doorway', 'balcony', 'bedroom', 'kitchen', 'stairs'][i]));
   await idle(j);
   assert.equal(writer.count(), 20);
@@ -1649,10 +1575,10 @@ test('midnight with full supply prepares a bounded mix independently, survives r
   assert.equal((await start(resumed)).practice.card?.id, first.id);
   assert.equal(dailyOpenings(db, 'UTC'), 10);
   assert.equal(previewSupply(db, 'UTC', []).prepared.length, 20);
-  for (const answer of [forms[0], '我想去散步。', forms[1], '我想去散步。']) {
+  for (const answer of [forms[0], '车站', forms[1], '车票']) {
     const cardId = resumed.get().practice.card!.id;
     const result = await resumed.act({ type: 'answer', cardId, id: randomUUID(), answer });
-    if (forms.includes(answer)) assert.equal(result.practice.result?.correct, true);
+    assert.equal(result.practice.result?.correct, true);
     await resumed.act({ type: 'next', cardId, id: randomUUID() });
     await idle(resumed);
   }
@@ -1700,21 +1626,21 @@ test('a due-only sitting stops at the limit and the comparison cannot nominate a
 
 test('serving bypasses a slow review writer, then a new grade retires the stale review', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
-  const entered = gate(), release = gate(), writer = writing();
-  const { j, db } = fixture(t, { ...demo, compare: selectLines, async tutor(ctx) {
-    if (!ctx.practiceWord) return writer.tutor(ctx);
+  const entered = gate(), release = gate();
+  const { j, db } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.practiceWord?.title !== '窗台') return demoTutor(ctx);
     entered.resolve();
     await release.promise;
     return demoTutor(ctx);
   } });
-  material(db, 2);
+  seedTargets(db, 2);
   await idle(j);
   scheduledWord(db, '窗台', 'windowsill');
   const pending = j.curate();
   await entered.promise;
   try {
     assert.equal(previewSupply(db, 'UTC', []).vacancies, 18);
-    assert.equal((await start(j)).practice.card?.kind, 'open');
+    assert.equal((await start(j)).practice.card?.prompt, 'Station.');
     cleanRecall(db, '窗台', new Date().toISOString());
   } finally { release.resolve(); }
   await pending;
@@ -1815,24 +1741,25 @@ test('a failed schedule check cannot report a tutor failure or hide a real one',
 for (const status of ['held', 'writing', 'failed'] as const) {
   test('exhaustion refills tutor picks independently of scheduled reviews · ' + status, { timeout: 5000 }, async t => {
     t.mock.timers.enable({ apis: ['Date', 'setInterval'], now: Date.parse('2026-12-11T23:59:50Z') });
-    const entered = gate(), release = gate(), writer = writing();
+    const entered = gate(), release = gate();
     let comparisons = 0;
     const { j, db } = fixture(t, { ...demo, async compare(input) {
       comparisons++;
-      return selectLines(input);
+      // Keep the scheduled expression out of the discretionary batch, even as a read check.
+      return (await demoCuration(input)).filter(g => g.focus !== '窗台');
     }, async tutor(ctx) {
-      if (!ctx.practiceWord) return writer.tutor(ctx);
+      if (ctx.practiceWord?.title !== '窗台') return demoTutor(ctx);
       entered.resolve();
       if (status === 'writing') await release.promise;
       if (status === 'failed') return { action: null };
       return demoTutor(ctx);
     } });
-    material(db);
+    seedTargets(db);
     await j.act({ type: 'timeZone', timeZone: 'UTC', id: randomUUID() });
     await idle(j);
     const cardId = (await start(j)).practice.card!.id;
     scheduledWord(db, '窗台', 'windowsill');
-    material(db, 3);
+    seedTargets(db, 3);
     t.mock.timers.tick(15_000);
     await entered.promise;
     try {
@@ -1843,13 +1770,13 @@ for (const status of ['held', 'writing', 'failed'] as const) {
           text: '', targets: ['窗台'] });
       }
       assert.equal(comparisons, 1);
-      await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '我想去散步。' });
+      await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '车站' });
       const end = await j.act({ type: 'next', id: randomUUID(), cardId });
       assert.equal(end.practice.session?.availability, 'checking');
       for (let i = 0; i < 100 && j.get().practice.session?.availability !== 'ready'; i++) await turn();
       assert.equal(comparisons, 2);
       assert.equal(j.getPractice()!.practice.session?.availability, 'ready');
-      assert.equal((await start(j)).practice.card?.kind, 'open');
+      assert.equal((await start(j)).practice.card?.prompt, 'Train ticket.');
     } finally { release.resolve(); }
     await idle(j);
     if (status !== 'failed') assert.equal(reviewRows(db).length, 1);

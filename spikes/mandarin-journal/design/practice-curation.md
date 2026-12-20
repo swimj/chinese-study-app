@@ -25,10 +25,11 @@ The [collector](../curation-pool.ts) reconstructs the active candidates from
 existing history at a single cutoff. It includes targets, admissions even
 without practice, deliberate reading selections even without lookups, asks,
 lookup senses, External tutor notes, noticed corrections and learner lines.
-Material for open writing can come from a saved sentence, a reading position,
-a discussion or Talk. Even a fresh everyday question has to compete for a place. Building
-this input creates no targets, lessons or grades. Ordinary lookup admission
-runs separately before the comparison.
+While open writing is paused, material whose only use would be an open
+prompt remains available as evidence. The tutor leaves it out of the plan.
+The everyday conversation candidate is also omitted. A resulting vacancy
+can stay empty. Building this input creates no targets, lessons or grades.
+Ordinary lookup admission runs separately before the comparison.
 
 The journal keeps the full snapshot to match earlier decisions, carry
 prepared work forward and detect changes to the evidence. Background
@@ -46,10 +47,10 @@ The previous decision, intention, date and rationale travel with a returning
 candidate. When the journal deferred an unsupported selection, each returning
 member also carries `prior.infeasibilityReason`. The tutor can reconsider the
 grouping or introduction with that constraint in view.
-The everyday conversation candidate identifies topics the learner
-asked to see less often.
+When open writing is enabled, the everyday conversation candidate identifies
+topics the learner asked to see less often.
 
-In `curate-v12`, the [tutor](../curation-report.ts) reads the whole pool
+In `curate-v13`, the [tutor](../curation-report.ts) reads the whole pool
 and returns only `additions` in preferred order. The journal supplies
 `vacancies` and a separate list of `prepared` coverage. Each entry identifies
 the forms, focus, objectives, exercise type and matching candidates in this
@@ -77,11 +78,17 @@ displace a prepared card. Unused candidates keep their evidence without
 a new decision. Earlier passes can include explicit declines, deferrals
 and [usefulness ratings](../../../docs/evaluation/trials/2026-12-19-curation-value.md).
 
-A `learnerRequest` always earns an attempt. The tutor chooses the focus,
-introduction, companions and order. If omitted, the journal adds direct
+A saved `learnerRequest` earns a preparation attempt. The tutor chooses the
+focus, introduction, companions and order. If omitted, the journal adds direct
 practice on the requested aim. A comparison like 级别 versus 档次 can support
 a choice without a recorded confusion. A requested pattern can support
-a typed cloze without a vocabulary target.
+a typed cloze without a vocabulary target. While open writing is paused, an
+existing request needs a clear focus that fits an available exercise. Requests
+without such a focus follow the ordinary preparation failure path. When the
+journal removes an unanswered open card it keeps the preparation record and
+returns any linked request to comparison. A late writer on another connection
+cannot restore the card. To re-enable future cards, set `JOURNAL_OPEN_WRITING=1`
+in the journal directory’s `.env` and restart.
 [Request and card examples](../../../docs/evaluation/trials/2026-12-19-practice-requests/README.md)
 
 ## What the learner has actually seen
@@ -108,7 +115,7 @@ that the selected form can teach or test that particular point.
 
 | Introduction | Example and limits |
 | --- | --- |
-| Direct practice | A read check tests recognition of an eligible sense. Typed recall can elicit a distinction such as 通用 versus 互换 in a fresh situation. A discretionary choice needs evidence of confusion. Material can support open writing. |
+| Direct practice | A read check tests recognition of an eligible sense. Typed recall can elicit a distinction such as 通用 versus 互换 in a fresh situation. A discretionary choice needs evidence of confusion. Typed recall and choice each test a clear target in about one line. |
 | Light reminder | A short comparison of 感觉 and 觉得 can recall an earlier explanation. Reminders compete on their own merits and open no follow-up. The tutor must cite a teaching event in the group that covers this focus. An answer alone cannot justify a reminder. |
 | Small lesson | Use the learner’s line to teach a refinement involving 怀旧 or 水瓶. Keep the intended meaning and show the change in context. A first vocabulary lesson needs a suitable grant or an unstudied imported stash word. A new lesson includes the first recall. |
 | [Contrast lesson](#contrast-lessons) | Teach a specific difference between two expressions, then ask which fits a fresh situation. One encounter in the group can anchor the pair. |
@@ -135,6 +142,8 @@ itself remains selected.
 
 ### Writing from a reading
 
+When open writing is [enabled](../README.md#the-record-and-priority), material
+from a saved sentence, reading, discussion or Talk can compete for an open card.
 The [writer](../situations/practice.ts) receives `openWriting.readingRole`
 when the selection comes from a reading. For `passage`, the task quotes
 one short line and depends on what the line says. For `savedExpression`,

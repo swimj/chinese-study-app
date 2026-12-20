@@ -1,81 +1,21 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import test, { type TestContext } from 'node:test';
+import type { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
 import { activeWithdrawals, isAdmission, type AdmissionBody } from './admission.ts';
-import { admittedOf, openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { admittedOf } from './journal.ts';
+import { catalogue, demoTutor } from './practice.ts';
 import { eventById, events, judgments, targetByForm, targets, upsertTarget } from './record.ts';
 import { signalsFrom } from './priority.ts';
 import { RECALL_GAP } from './session.ts';
 import type { TurnContext } from './tutor.ts';
-
-type Journal = ReturnType<typeof openJournal>;
-type Capture = Parameters<Journal['act']>[0] & { type: 'externalLearningMoment' };
-type Backend = NonNullable<Parameters<typeof openJournal>[1]>;
-
-const demo: Backend = {
-  mode: 'demo',
-  tutor: async ctx => demoTutor(ctx),
-  friend: async ctx => demoFriend(ctx),
-};
+import { capture, fixture, material, outcome, plainNote, settle, type Journal } from './test/external-triage.ts';
+import { seedCatalogue } from './test/queued.ts';
 
 const word = '散场';
 const wordAsk = 'What does 散场 mean in 散场以后?';
 const wordSave = 'Please save 散场 as a word to practice when I talk about films.';
 const production = '昨天再下雨了。';
-const material = 'I know all the words but lose track of which branch of a conditional applies.';
-const plainNote = 'Please remember that I like handwritten notes.';
-
-function capture(learnerQuote: string, extra: Partial<Capture> = {}): Capture {
-  return {
-    type: 'externalLearningMoment',
-    id: randomUUID(),
-    title: 'A moment from tutoring',
-    forms: [],
-    learnerQuote,
-    difficulty: 'A point the learner wanted to revisit.',
-    explicitSave: false,
-    ...extra,
-  };
-}
-
-function fixture(t: TestContext, tutor: Backend['tutor'] = demo.tutor) {
-  const dir = mkdtempSync(join(tmpdir(), 'journal-external-triage-'));
-  const path = join(dir, 'journal.db');
-  const backend = { ...demo, tutor };
-  let journal = openJournal(path, backend);
-  const db = new DatabaseSync(path);
-  t.after(() => {
-    journal.close();
-    db.close();
-    rmSync(dir, { recursive: true, force: true });
-  });
-  return {
-    get journal() { return journal; },
-    db,
-    reopen() {
-      journal.close();
-      journal = openJournal(path, backend);
-    },
-  };
-}
-
-async function settle(journal: Journal) {
-  for (let attempt = 0; attempt < 150 && journal.busy(); attempt++) {
-    await new Promise(resolve => setTimeout(resolve, 20));
-  }
-  assert.equal(journal.busy(), false, 'journal workers finished');
-}
-
-function outcome(journal: Journal, noteId: string) {
-  const note = journal.get().saved.find(piece => piece.id === noteId);
-  assert.equal(note?.kind, 'Note');
-  return note.triage;
-}
 
 function wordOutcome(journal: Journal, db: DatabaseSync, noteId: string, intent: 'ask' | 'save') {
   const result = outcome(journal, noteId);
@@ -191,9 +131,6 @@ test('an external correction teaches the exact wording and schedules fresh recal
   const f = fixture(t);
   const moment = capture(production, { forms: ['再', '又'], tutorFeedback: 'For a repeat that already happened, use 又.' });
   await settle(f.journal); // Compare only once all evidence for this batch is present.
-  // Unrelated Talk supplies enough open material to fill the correction recall gap.
-  for (const message of ['窗台上搁着半杯茶。', '门口挂着一桶伞，上面写着“没带伞就拿一把”。'])
-    await f.journal.act({ id: randomUUID(), type: 'chat', message, source: '' });
   await f.journal.act(moment);
   await settle(f.journal);
   const result = outcome(f.journal, moment.id);
@@ -226,6 +163,7 @@ test('an external correction teaches the exact wording and schedules fresh recal
     JOIN opportunity_teaching o ON o.revision=d.revision
     JOIN teaching_events t ON t.id=o.teaching_id AND t.card_id=s.card WHERE t.kind='lesson' AND s.card=?`);
   assert.equal(receipt.get(lesson.id), undefined, 'preparation and serving alone do not teach');
+  seedCatalogue(f.db);
   const lessonEventId = randomUUID();
   await f.journal.act({ type: 'next', id: lessonEventId, cardId: lesson.id });
   await settle(f.journal);
@@ -239,8 +177,8 @@ test('an external correction teaches the exact wording and schedules fresh recal
   for (let position = 0; position < RECALL_GAP; position++) {
     await settle(f.journal);
     const card = f.journal.get().practice.card;
-    assert.equal(card?.kind, 'open');
-    await f.journal.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '我下班以后才有空。' });
+    assert.equal(card?.kind, 'choice');
+    await f.journal.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: catalogue[position].answer });
     await f.journal.act({ type: 'next', id: randomUUID(), cardId: card.id });
   }
   await settle(f.journal);
@@ -262,9 +200,6 @@ for (const finish of ['wrap up', 'out of material'] as const) {
   test(`a correction lesson serves its prepared recall immediately on ${finish}`, async t => {
     const f = fixture(t);
     await settle(f.journal);
-    if (finish === 'wrap up') {
-      await f.journal.act({ id: randomUUID(), type: 'chat', message: '窗台上搁着半杯茶。', source: '' });
-    }
     await f.journal.act(capture(production, { forms: ['再', '又'] }));
     await settle(f.journal);
     await f.journal.curate();
@@ -272,11 +207,12 @@ for (const finish of ['wrap up', 'out of material'] as const) {
     const lesson = opened.practice.card!;
     assert.equal(lesson.kind, 'lesson');
     const sessionId = opened.practice.session!.id;
+    if (finish === 'wrap up') seedCatalogue(f.db);
     const taught = randomUUID();
     await f.journal.act({ id: taught, type: 'next', cardId: lesson.id });
     await settle(f.journal);
     if (finish === 'wrap up') {
-      assert.equal(f.journal.get().practice.card?.kind, 'open', 'a spacer is already on screen');
+      assert.equal(f.journal.get().practice.card?.kind, 'choice', 'a spacer is already on screen');
       await f.journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId });
     } else {
       assert.equal(f.journal.get().practice.session?.waiting, false, 'the prepared closer needs no further work');
@@ -298,7 +234,7 @@ for (const finish of ['wrap up', 'out of material'] as const) {
   });
 }
 
-test('a first attributed slip on an existing word and a separate writing difficulty both reach practice', async t => {
+test('a first attributed slip on an existing word reaches practice while separate writing material stays in the note', async t => {
   const { journal, db } = fixture(t);
   upsertTarget(db, { form: '又', kind: 'word', origin: 'noticed', at: new Date().toISOString() });
   const mixed = capture(production + ' ' + material, { forms: ['又', '再'] });
@@ -310,10 +246,12 @@ test('a first attributed slip on an existing word and a separate writing difficu
   assert.equal(opened.practice.card?.kind, 'lesson');
   await journal.act({ id: randomUUID(), type: 'next', cardId: opened.practice.card.id });
   await settle(journal);
-  const writing = journal.get().practice.card;
-  assert.equal(writing?.kind, 'open');
-  assert.equal(writing.externalNoteId, mixed.id);
-  assert.match(writing.prompt, /要是雨停了/);
+  const recall = journal.get().practice.card;
+  assert.equal(recall?.kind, 'recall');
+  assert.equal(recall.externalNoteId, mixed.id);
+  const route = outcome(journal, mixed.id);
+  assert.equal(route?.status, 'done');
+  assert.equal(route.material, true);
 });
 
 test('a later external intake leaves the earlier local card attributed to its original source', async t => {
@@ -332,10 +270,10 @@ test('a later external intake leaves the earlier local card attributed to its or
   assert.equal(journal.get().wordIntakes.at(-1)?.externalNoteId, asked.id);
 });
 
-test('broad material supplies one linked open exercise and a plain note stays out of practice', async t => {
+test('broad material stays distinguishable from a plain note without generating an exercise', async t => {
   const calls: TurnContext[] = [];
   const { journal, db } = fixture(t, async ctx => {
-    if (ctx.openWriting && ctx.source || ctx.trigger === 'answer') calls.push(ctx);
+    if (ctx.trigger === 'practice') calls.push(ctx);
     return demoTutor(ctx);
   });
   const exerciseSource = capture(material, { difficulty: 'Following the condition and its consequence.' });
@@ -358,19 +296,8 @@ test('broad material supplies one linked open exercise and a plain note stays ou
 
   await journal.curate();
   const started = await journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
-  const card = started.practice.card;
-  assert.equal(card?.kind, 'open');
-  assert.match(card.prompt, /要是雨停了/);
-  assert.equal(card.externalNoteId, exerciseSource.id);
-  assert.equal(card.readingOrigin, undefined);
-  const answerId = randomUUID();
-  await journal.act({ type: 'answer', id: answerId, cardId: card.id, answer: '我下班以后才有空。' });
-  assert.equal(calls[0].difficulty, exerciseSource.difficulty);
-  assert.equal(calls[0].source, material);
-  assert.equal(JSON.parse(calls.find(c => c.trigger === 'answer')!.source).source, material);
-  assert.equal(journal.get().attempts.at(-1)?.card.source, material);
-  assert.deepEqual(eventById(db, answerId)?.targets, []);
-  assert.equal(eventById(db, answerId)?.context.externalNoteId, exerciseSource.id);
+  assert.equal(started.practice.card, null);
+  assert.deepEqual(calls, []);
 });
 
 test('a failed triage can be retried after restart without duplicating its routes', async t => {

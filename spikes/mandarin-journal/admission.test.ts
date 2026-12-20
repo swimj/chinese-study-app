@@ -255,8 +255,8 @@ test('a quiet save cannot become a recall through another meaning question or an
   await j.curate();
   await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   await settle(j);
-  assert.ok(proposedRecalls > 0);
-  assert.equal(j.get().practice.card?.kind, 'reminder', 'the quiet form can resurface after the proposed recall is rejected');
+  assert.equal(proposedRecalls, 0, 'the discussion alone never commissions a drill');
+  assert.equal(j.get().practice.card?.kind, 'reminder', 'the quiet form can resurface through teaching evidence');
   assert.equal(j.get().practice.card?.reminder?.form, form);
 });
 

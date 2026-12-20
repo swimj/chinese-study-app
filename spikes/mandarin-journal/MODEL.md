@@ -51,8 +51,8 @@ reasons on the note. Retries and reopening preserve existing destinations.
 - An attributed correction requires a flaw in an identifiable learner line.
   It can introduce a target or teach an existing one. Later observations
   retain their sources and preserve the original lesson and recall history.
-- A broader difficulty can supply open writing material. A capture can
-  remain a note or take several routes. Each route links back to the note.
+- A broader difficulty can stay in the note as evidence. One capture can
+  take several routes, each linked back to the note.
 
 ## Intake and admission
 
@@ -97,10 +97,13 @@ Past mistakes, capping elapsed time at three times the card estimate.
 Daily mix can continue past the ten-minute target or run out of work earlier.
 Past mistakes has its own timed review budget.
 
-When the learner asks the tutor for practice, the journal records the aim
-and prepares a card in the background. A deliberate request always earns
-a preparation attempt. If preparation fails, Journal activity names the
-request. A question about meaning or practice status alone creates no request.
+When the learner asks the tutor for focused practice, the journal records
+the aim and attempts to prepare a card in the background. While open writing
+is paused, the tutor declines requests for free writing and suggests a
+focused alternative. The journal attempts a focused card for an existing
+request when its aim supports one. If preparation fails, Journal activity
+names the request. A question about meaning or practice status alone
+creates no request.
 
 Daily mix keeps about two days of tutor picks ready. A day’s worth is the
 mean number of distinct tutor-picked openings on the last five practice
@@ -185,12 +188,11 @@ A standalone word can use a short English cue. A new cloze starts with
 the shortest natural English hint that evokes the missing idea, then a
 Mandarin cue with one main thing to retrieve. Keep small words like 是
 in 被认为是 and cue the object inside a short phrase like 把这件事看得太绝对.
-For a pattern across clauses, one part can stay visible, as in
-我们____改坐火车，是因为航班取消了。 The learner supplies 之所以.
-Use open writing when available if composing the whole thought is the aim.
+For a pattern across clauses, test one complete part and keep the rest
+visible, as in 我们____改坐火车，是因为航班取消了。 The learner supplies 之所以.
 
-Usually one short sentence gives enough context. Idioms generally belong
-in what the speaker is doing with the sentence, such as giving advice.
+Typed recall and choice address a clear target in about one line. Idioms
+generally belong in what the speaker is doing, such as giving advice.
 The hint and sentence together must give a fair chance to answer.
 Writers can sharpen the cue or accept other answers that fit.
 
@@ -260,20 +262,20 @@ graduation.
   attempt. Neither changes admission, recall strength or graduation.
 - **Reminder.** A cited explanation can return on its own. The response
   sets a [return interval](reminders.ts) without recall credit or a follow-up.
-- **Open writing.** A passage task quotes a short line and asks the learner
-  to respond to its meaning. A saved expression can inspire a new situation.
-  The task names the expression and usually invites one sentence of the
-  learner’s own. The saved sentence supplies context for the writer. The
-  card shows a [reading note](design/practice-curation.md#writing-from-a-reading)
-  in its place. The card and answer record the format (`question`,
-  `express` or `revise`) and identify everyday questions. Feedback records
-  whether the answer fit the situation in `landed`, without a correctness
-  grade. Target use can inform priority independently. Omitting an intended
-  expression creates no weakness. **Less of this topic**
-  records a dated description on the attempt. The tutor receives the latest
-  three descriptions and their ages across sessions.
-- **Sentence revision.** Open writing feedback can reserve a fresh sentence
-  with the same flaw. A natural edit that preserves the meaning and fixes
+- **Open writing.** New open cards are paused by default, including everyday
+  questions, material-based prompts, retries and requested cards. Opening
+  the journal removes unanswered open cards from every practice queue,
+  including the active card, without recording a miss, skip or withdrawal.
+  Records stay in the journal. Re-enabling open writing makes future cards
+  eligible and leaves previously removed cards retired. To enable it, set
+  `JOURNAL_OPEN_WRITING=1` in the journal directory’s `.env` and restart. Answered cards stay
+  readable, including their [reading notes](design/practice-curation.md#writing-from-a-reading).
+  Feedback can finish and keeps its ungraded judgment in `landed`. Target
+  use can inform priority independently. Practice hides **Less of this topic**
+  during the pause and retains saved topic preferences. Writing in Talk,
+  Tutor and elsewhere in the journal remains available.
+- **Sentence revision.** Feedback on an answered open card can reserve a
+  fresh sentence with the same flaw. A natural edit that preserves the meaning and fixes
   the point earns credit. The revision has its own grade within the session,
   separate from the original answer's aptness. It has no word target and
   does not enter graduation or Past mistakes.

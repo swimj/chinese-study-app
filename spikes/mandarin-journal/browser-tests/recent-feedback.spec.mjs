@@ -361,3 +361,21 @@ for (const legacy of [true, false]) {
     }
   });
 }
+
+test('past writing stays readable without offering a topic preference', async ({ page, request, isMobile }) => {
+  const attempt = {
+    id: 'answered-writing', card: { id: 'writing', kind: 'open', format: 'question',
+      prompt: '你平时怎么记下要买的东西？', choices: [], answer: '我会列个清单。' },
+    answer: '我在手机上记下来。', result: { correct: null, landed: true, feedback: '记下来 works well here.' },
+  };
+  await journalFixture(page, request, { card: tomorrow, session: activeSession, latestFeedbackId: attempt.id });
+  await feedbackReads(page, [attempt], 40);
+  if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
+  await page.goto('/#practice');
+  await page.addStyleTag({ content: 'html:root { font-size: 150% !important; }' });
+  await page.getByRole('link', { name: 'Recent feedback', exact: true }).click();
+  const detail = page.locator('#attempt-detail');
+  for (const text of [attempt.card.prompt, attempt.answer, attempt.result.feedback]) await expect(detail).toContainText(text);
+  await expect(detail.getByRole('button', { name: 'Less of this topic' })).toHaveCount(0);
+  await expect(detail.getByRole('link', { name: /Return to current practice/ })).toBeVisible();
+});

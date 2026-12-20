@@ -53,7 +53,7 @@ test('offline CLI compares the actual fixture without changing the database, led
   const file = path + '.curation.json';
   const report = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(report.version, 'curate-v12');
+  assert.equal(report.version, 'curate-v13');
   assert.equal(report.feasibilityChecked, false);
   assert.equal(report.counts.selected, 0, 'the scripted lesson is already covered');
   const trace = traceReport(path, ['--report', file]);
@@ -257,11 +257,11 @@ test('one strong tutor request across sources, with membership and objective che
     assert.equal(request.store, false);
     assert.equal(request.text.format.strict, true);
     assert.doesNotMatch(JSON.stringify(request.text.format.schema), /"revision"/);
-    assert.doesNotMatch(request.instructions, /standalone sentence revision/i);
+    assert.doesNotMatch(request.instructions, /standalone sentence revision|open writing|everyday question/i);
     assert.deepEqual(request.text.format.schema.required, ['additions']);
     assert.equal(request.text.format.schema.properties.additions.maxItems, 20);
     const input: CurationView = JSON.parse(request.input);
-    assert.deepEqual(input.candidates.map(c => c.sources), [['reading-save', 'lookup'], ['ask'], ['material']]);
+    assert.deepEqual(input.candidates.map(c => c.sources), [['reading-save', 'lookup'], ['ask']]);
     assert.equal(input.candidates[0].lookups?.[0].count, 1);
     assert.equal(request.stream, true);
     return streamed(raw);
@@ -499,7 +499,7 @@ test('the exact saved occurrence, open reading sources and teaching receipts sur
     { documentId: 'paper', title: 'Design notes', sentence: '这个设计还没定型。' });
   assert.deepEqual(candidates.filter(c => c.material?.reading).map(c => c.material?.source),
     ['Design notes · 开始画图。', 'Design notes · 他们刚到。这个设计还没定型。']);
-  assert.equal(candidates.filter(c => c.material?.source === '').length, 1);
+  assert.equal(candidates.filter(c => c.material?.source === '').length, 0);
 });
 
 test('a lookup flag invalidates the evidence cache between snapshots on the same journal handle', t => {
@@ -581,7 +581,7 @@ test('preview and worker send and record identical evidence while history retain
   assert.ok(input.candidates.some(c => c.practice?.refresh));
   assert.ok(input.candidates.some(c => c.readCheck?.meaning && c.lookups?.[0].sentence));
   assert.ok(input.candidates.some(c => c.observation?.line && c.material?.source));
-  assert.deepEqual(input.candidates.flatMap(c => c.lessOfTheseTopics ?? []), [{ description: 'Weekend plans', at }]);
+  assert.deepEqual(input.candidates.flatMap(c => c.lessOfTheseTopics ?? []), [], 'stored preferences are dormant');
   assert.ok(input.evidence.some(e => e.tutorSaid));
 });
 

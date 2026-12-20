@@ -1,10 +1,11 @@
+import { openWritingEnabled } from './open-writing.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
-import { contentGap, curationWorker, finalGap, initializeCuration, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
+import { contentGap, curationWorker, finalGap, initializeCuration, retireOpenWriting, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
   type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './curation-worker.ts';
 import { requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
@@ -594,7 +595,8 @@ function practiceCardView(s: State, readingFor?: (form: string, targeted: boolea
     if (eventId && s.saved.some(note => note.id === eventId && note.triage)) return eventId;
   }
   function publicAttempt({ pendingFeedback, ...attempt }: Attempt) {
-    return { ...attempt, ...(pendingFeedback && { pendingFeedback: true }),
+    return { ...attempt, ...(openWritingEnabled && attempt.card.kind === 'open' && { canDownplayTopic: true }),
+      ...(pendingFeedback && { pendingFeedback: true }),
       card: { ...attempt.card, ...refreshView(attempt.card),
         externalNoteId: externalNoteId(attempt.card), answerReading: answerReading(attempt.card, true) } };
   }
@@ -916,6 +918,7 @@ export function removablePracticeForms(card: QueuedCard): string[] {
 }
 type Retirement = Pick<PracticeInputs, 'retiredForms' | 'retiredContrastCue'>;
 function retiredCard(card: QueuedCard, inputs: Retirement): boolean {
+  if (!openWritingEnabled && card.kind === 'open') return true;
   const retired = inputs.retiredForms();
   if (!retired.size) return false;
   if (card.curation?.forms.some(form => retired.has(form)) || removablePracticeForms(card).some(form => retired.has(form))) return true;
@@ -1156,7 +1159,9 @@ function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
 // demonstrably confused. A material slot can also invite open writing. A new
 // word is taught on a lesson card, which asks for no exercise.
 const purposeMessages: Record<Exclude<TutorPurpose, 'teach'>, string> = {
-  requested: 'Write one exercise for the practice the learner asked for. Preserve their intended sense and task.',
+  requested: openWritingEnabled
+    ? 'Write one exercise for the practice the learner asked for. Preserve their intended sense and task.'
+    : 'Practise the particular language in the request through typed recall or choice. Preserve the intended sense. Return no exercise if neither fits.',
   settle:
     'The learner was taught the target expression and is settling it. Use a fresh situation for typed recall of this expression or one part of a pattern that spans clauses. Move beyond the examples used to teach it. The learner sees only the exercise, so never call it “the target”.',
   review:
@@ -1216,7 +1221,12 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   preparation?: Preparation): Promise<QueuedCard | null> {
   const plan = preparation?.plan;
   const writer = plan && { focus: plan.group.focus, earlierTeaching: selectedTeaching(plan)?.excerpt };
-  const rejection = preparation?.rejection;
+  // A pre-pause request can be waiting for a second draft. Its open
+  // format and rejected prompt are no longer instructions for this writer.
+  const prior = preparation?.rejection;
+  const writingDraft = prior && (prior.kind === 'open' ||
+    attemptedExercise.safeParse(prior.rejectedDraft).data?.action.exercise.kind === 'open');
+  const rejection = !openWritingEnabled && writingDraft ? undefined : prior;
   async function render<K extends keyof typeof preparationSteps>(
     name: K, ctx: TurnContext,
   ): Promise<SituationOutput<K>> {
@@ -1344,6 +1354,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   let forms = formsFor(pick.purpose, pick.contrast);
   // Some direct plans allow either recall or choice. Repair the attempted
   // exercise in its original form, within the plan's current permissions.
+  if (!forms.length) throw new Error('No exercise form available for ' + pick.purpose);
   if (rejection?.kind) {
     if (!forms.includes(rejection.kind)) throw new Error('The attempted exercise form is no longer eligible');
     forms = [rejection.kind];
@@ -1422,8 +1433,11 @@ function introduction(plan: Plan, s: State, inputs: PracticeInputs): PracticeSou
   const source = supportedIntroduction(plan, s, inputs);
   const planned = typeof source !== 'string' && 'wait' in source ? source.wait : source;
   if (!requested(plan)) return planned;
-  if (typeof planned !== 'string' && (group.introduction !== 'direct' || planned.purpose === 'read' ||
-      'target' in planned && planned.target && forms.length === 1)) return planned;
+  if (typeof planned !== 'string') {
+    if (group.introduction !== 'direct' || planned.purpose === 'read') {
+      if (openWritingEnabled) return planned;
+    } else if ('target' in planned && planned.target && forms.length === 1) return planned;
+  }
   // Direct practice can use the learner's aim even without a vocabulary target.
   const encounters = members.flatMap(m => m.request?.encounter ? [m.request.encounter] : []);
   return { key: plan.id, purpose: 'requested', encounter: [...new Set(encounters)].join('\n') || undefined };
@@ -1515,6 +1529,7 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
       stage: row.stage, taughtWith: row.taughtWith, contrast: row.contrast && openForms?.length !== 0, openForms };
   }
   if (contrast) return 'A direct contrast needs an eligible practice target in the group';
+  if (!openWritingEnabled) return 'No supported production target';
   // A saved expression can support writing before it enters the vocabulary lifecycle.
   const material = writingMaterial(plan);
   if (!material) return 'No supported production target or writing source';
@@ -1575,6 +1590,7 @@ function planChecks(inputs: PracticeInputs, state: State) {
 }
 
 function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: State): Gap | undefined {
+  if (!openWritingEnabled && card.kind === 'open') return finalGap('Open writing paused');
   const retired = inputs.retiredForms();
   if (plan.forms.some(f => retired.has(f)) || retiredCard(card, inputs) || inputs.retiredChoice(card) ||
       card.followUp && retiredCard(card.followUp, inputs)) return finalGap('Excluded form or retired contrast');
@@ -1728,7 +1744,7 @@ function retiredChoices(history: () => Contrasts, lessons: () => CorrectionPract
 /** Graded cards whose latest attempt was wrong or revealed and unflagged. */
 function missedExercises(attempts: Attempt[], skippedForms: Set<string>, unavailable: (card: QueuedCard) => boolean): QueuedCard[] {
   const latest = new Map(attempts.map(a => [a.card.retryOf ?? a.card.id, a]));
-  return [...latest.values()].reverse().filter(a => a.card.kind !== 'revision' && a.result.correct === false && !a.flagged && !matchesForms(a.card, skippedForms) && !unavailable(a.card)).map(a => a.card);
+  return [...latest.values()].reverse().filter(a => (openWritingEnabled || a.card.kind !== 'open') && a.card.kind !== 'revision' && a.result.correct === false && !a.flagged && !matchesForms(a.card, skippedForms) && !unavailable(a.card)).map(a => a.card);
 }
 function unavailableCard(inputs: Pick<PracticeInputs, 'corrections' | 'retiredChoice'> & Retirement) {
   return (card: QueuedCard) => retiredCard(card, inputs) || inputs.retiredChoice(card) || blockedByCorrection(card, inputs.corrections());
@@ -2403,13 +2419,21 @@ function variantCount(p: Practice, form: string) {
 
 /** Withdraw unattempted cards and their reservations from the working deck. The
  * played prefix stays in place for timing, and a submitted answer can finish grading. */
-function discardRetiredPractice(s: State, inputs: Retirement, now = new Date()): boolean {
-  const retired = inputs.retiredForms();
-  if (!retired.size) return false;
+function discardRetiredPractice(s: State, inputs: Retirement, now = new Date(), removedWriting?: Set<string>): boolean {
   const p = s.practice;
   const shown = currentCard(p)?.id;
   const firstUnattempted = p.index + Number(!!p.result || !!p.pendingRecall);
-  const pending = s.pending.filter(c => !retiredCard(c, inputs));
+  const waitingWriting = !openWritingEnabled && (s.pending.some(c => c.kind === 'open') ||
+    p.cards.some((c, i) => i >= firstUnattempted && c.kind === 'open'));
+  // Startup only needs a deck repair if there is writing to remove.
+  if (removedWriting && !waitingWriting) return false;
+  const retired = inputs.retiredForms();
+  if (!retired.size && !waitingWriting) return false;
+  function discard(card: QueuedCard) {
+    if (!openWritingEnabled && card.kind === 'open' && card.curation) removedWriting?.add(card.curation.decision);
+    return retiredCard(card, inputs);
+  }
+  const pending = s.pending.filter(c => !discard(c));
   let changed = pending.length !== s.pending.length;
   s.pending = pending;
 
@@ -2445,7 +2469,7 @@ function discardRetiredPractice(s: State, inputs: Retirement, now = new Date()):
     changed ||= opener !== card;
     return opener;
   });
-  const discarded = discardUnattempted(p, firstUnattempted, card => retiredCard(card, inputs));
+  const discarded = discardUnattempted(p, firstUnattempted, discard);
   if (!changed && !discarded) return false;
   if (p.session && firstUnattempted > p.index && !currentCard(p)) {
     // A submitted closer may have lost its reservation during wrap-up.
@@ -3128,6 +3152,7 @@ async function mutate(
       s.settings.timeZone = a.timeZone;
       return;
     case 'lessOfThisTopic': {
+      if (!openWritingEnabled) throw new JournalConflict('Topic preferences are paused.');
       const index = s.attempts.findIndex(attempt => attempt.id === a.attemptId);
       const attempt = s.attempts[index];
       if (attempt?.card.kind !== 'open') throw new JournalConflict('Choose an answered open-writing card.');
@@ -5104,6 +5129,23 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     await finishMissFeedback(a.id);
     return closed ? result : render();
   }
+
+  if (!openWritingEnabled) transaction(db, 'BEGIN IMMEDIATE', () => {
+    const snapshot = read('practice');
+    const { s } = snapshot;
+    const p = s.practice;
+    const shown = currentCard(p)?.id;
+    const removed = new Set<string>();
+    const inputs = practiceInputs();
+    const wasWriting = currentCard(p)?.kind === 'open' && !p.result;
+    const changed = discardRetiredPractice(s, inputs, new Date(), removed);
+    retireOpenWriting(db, removed);
+    if (!changed) return;
+    if (wasWriting && p.session && !p.session.ended) delete p.session.stopped;
+    presentPracticeCard(s, shown, inputs);
+    deal(s, inputs);
+    writePractice(db, snapshot);
+  });
 
   if (db.prepare('SELECT 1 FROM tutor_action_confirmations WHERE pending IS NOT NULL LIMIT 1').get()) tutorActions.wake();
   triage.wake();

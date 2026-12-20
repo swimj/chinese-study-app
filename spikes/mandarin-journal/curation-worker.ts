@@ -1,3 +1,4 @@
+import { materialOnly, openWritingEnabled } from './open-writing.ts';
 // Comparisons only add plans. The original decision owns the card through
 // preparation, temporary holds, assignment or concrete retirement.
 import { randomUUID } from 'node:crypto';
@@ -88,6 +89,16 @@ export function initializeCuration(db: DatabaseSync) {
     INSERT OR IGNORE INTO curation_worker(id) VALUES (1);
   `);
   initializeRequests(db);
+  // An older server may still own a comparison or request writer outside
+  // SQLite. Its publication must obey the new policy even on that connection.
+  if (openWritingEnabled) db.exec('DROP TRIGGER IF EXISTS pause_open_writing');
+  else db.exec(`CREATE TRIGGER IF NOT EXISTS pause_open_writing
+    AFTER UPDATE OF status ON curation_preparations
+    WHEN NEW.status='ready' AND NEW.card->>'kind'='open'
+    BEGIN
+      UPDATE practice_requests SET decision=NULL WHERE decision=NEW.decision;
+      UPDATE curation_preparations SET status='invalidated',detail='Open writing paused' WHERE decision=NEW.decision;
+    END`);
   // A review writer can be running when Daily mix needs its next tutor batch.
   // Keep both claims on the same singleton, independent across server handles.
   if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_worker') WHERE name='review_owner'").get())
@@ -197,6 +208,21 @@ function change(db: DatabaseSync, id: string, status: string, detail: string, ca
       db.prepare("UPDATE journal SET body=json_insert(body,'$.activity[#]',json(?)),revision=revision+1 WHERE id=1")
         .run(JSON.stringify(activity));
     }
+  }
+}
+
+// Run in the same startup transaction as deck cleanup. A writer already
+// outside SQLite will see the changed status before publishing its result.
+// Return unanswered requests to comparison, retaining the original decision,
+// card and attempt log. Never detach a request from an answered card.
+export function retireOpenWriting(db: DatabaseSync, removed: Set<string>) {
+  for (const { plan, card, rejection } of pool(db)) {
+    if (card?.kind === 'open' || !card && !requested(plan) &&
+        (rejection?.kind === 'open' || materialOnly(plan.group, plan.members))) removed.add(plan.id);
+  }
+  for (const decision of removed) {
+    db.prepare('UPDATE practice_requests SET decision=NULL WHERE decision=?').run(decision);
+    change(db, decision, 'invalidated', 'Open writing paused');
   }
 }
 

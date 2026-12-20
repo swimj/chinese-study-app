@@ -1,3 +1,4 @@
+import { openWritingEnabled } from './open-writing.ts';
 // Practice keeps a small deck ready and can finish outstanding work on request.
 import { randomUUID } from 'node:crypto';
 import { practiceDay } from './day.ts';
@@ -22,8 +23,8 @@ export type CardKind = 'choice' | 'open' | 'recall';
  * of one expression.
  */
 export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
-  if (purpose === 'requested') return ['recall', 'choice', 'open'];
-  if (purpose === 'material') return ['open'];
+  if (purpose === 'requested') return openWritingEnabled ? ['recall', 'choice', 'open'] : ['recall', 'choice'];
+  if (purpose === 'material') return openWritingEnabled ? ['open'] : [];
   return contrast && purpose !== 'teach' && purpose !== 'settle' ? ['recall', 'choice'] : ['recall'];
 }
 
