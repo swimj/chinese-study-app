@@ -1211,7 +1211,7 @@ function renderPractice() {
   if (session?.id) trackDisplay(body.firstElementChild, { kind: 'card', session: session.id, id: card.id });
   if (originalNote) body.append(link('Original tutor note ↗', originalNote, 'text-button'));
   if (!pendingRecall) appendPracticeFormActions(body, {
-    card, skipItems: result ? skipItems : skipItems.slice(0, 1), removalForms, answered: !!result,
+    card, skipItems, removalForms, answered: !!result || !!card.refreshChoice,
   }, submit);
 }
 
@@ -1848,7 +1848,7 @@ function displayPendingError() {
   if (get('error-message').textContent !== message) showError(message);
 }
 // Answer also has a compact reply, but grading may wait on a model.
-const quickPracticeTypes = new Set(['reveal', 'next', 'skipForToday', 'withdrawAdmission', 'undoAdmissionWithdrawal',
+const quickPracticeTypes = new Set(['reveal', 'next', 'skipExercise', 'skipForToday', 'withdrawAdmission', 'undoAdmissionWithdrawal',
   'contrastFeedback', 'refreshChoice', 'flagExercise', 'wrapPractice']);
 const practiceTimeoutMs = 10_000;
 async function sendAction(action, append = text => appendConversationText(action.type, text)) {
@@ -1921,7 +1921,7 @@ async function runAction(action) {
     if (action.type === 'answer' && recallPaused) {
       ui.practiceDraft = { ...currentPracticeDraft(state.practice.card), id: action.cardId, shownAt: state.practice.card.shownAt, text: action.answer, pausedAnswer: action.answer };
     } else if (action.type === 'answer' || action.type === 'reveal' ||
-        (['skipForToday', 'contrastFeedback', 'withdrawAdmission'].includes(action.type) && ui.practiceDraft?.id === action.cardId)) {
+        (['skipExercise', 'skipForToday', 'contrastFeedback', 'withdrawAdmission'].includes(action.type) && ui.practiceDraft?.id === action.cardId)) {
       delete ui.practiceDraft;
     }
     delete ui.pending;

@@ -33,7 +33,7 @@ On upgrade, validated cards keep their decisions and IDs. Legacy `reserve` becom
 
 `GET /api/practice?revision=P` reconciles the active deck, including a waking-day rollover or a retired card, before comparing its practice revision with `P`. An equal revision returns 304. A changed revision returns the compact card, relevant attempts and their tutor observations. A bookmark in another tab leaves that comparison unchanged.
 
-Answer, Reveal, Next, Skip for today, contrast and refresh choices, removal and Undo, Flag and Wrap up return the same compact view. It includes the latest attempt, the current card’s feedback and the specific attempt being answered, revealed, refreshed or flagged when those differ. The browser merges by practice revision and updates an open feedback page by attempt ID. New observations also appear in the Tutor column.
+Answer, Reveal, Next, Skip exercise, Skip for today, contrast and refresh choices, removal and Undo, Flag and Wrap up return the same compact view. It includes the latest attempt, the current card’s feedback and the specific attempt being answered, revealed, refreshed or flagged when those differ. The browser merges by practice revision and updates an open feedback page by attempt ID. New observations also appear in the Tutor column.
 
 If a compact action takes ten seconds, the browser stops waiting and offers Retry. Answer is exempt because grading can wait on a model. Retry sends the original action ID. If the action already committed, the server recognizes its receipt and returns the current practice view without applying the action again.
 

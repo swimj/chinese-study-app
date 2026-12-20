@@ -2274,3 +2274,84 @@ test('a post-target fifth lesson drains its recall without vetoing a sixth word'
     box.done();
   }
 });
+
+test('skipping a lesson leaves no teaching receipt or recall, including on wrap and restart', async t => {
+  const box = sandbox();
+  let j = openJournal(box.path, lessonTutor());
+  const db = new DatabaseSync(box.path);
+  t.after(() => { db.close(); j.close(); box.done(); });
+  const lesson = await startWithLesson(j, box.path);
+  await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: lesson.id });
+  assert.ok((await wrapPractice(j)).practice.session?.ended);
+  await settle(j);
+  j.close();
+  j = openJournal(box.path, lessonTutor());
+  assert.ok(!events(db).some(e => e.kind === 'lesson'));
+  assert.equal(db.prepare("SELECT count(*) n FROM teaching_events WHERE kind='lesson'").get()?.n, 0);
+  assert.equal(j.get().attempts.length, 0);
+  assert.ok(body(box.path).practice.cards.every(card => card.answer !== '透透气'));
+});
+
+test('skipping a paired first recall while wrapping keeps the first recall due with a new cue', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const box = sandbox();
+  let j = openJournal(box.path, lessonTutor());
+  t.after(() => { j.close(); box.done(); });
+  const lesson = await startWithLesson(j, box.path);
+  await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
+  const recall = (await wrapPractice(j)).practice.card!;
+  assert.equal(recall.kind, 'recall');
+  const end = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: recall.id });
+  assert.ok(end.practice.session?.ended);
+  await settle(j);
+  j.close();
+  t.mock.timers.tick(86_400_000);
+  j = openJournal(box.path, lessonTutor());
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  await settle(j);
+  const replacement = j.get().practice.card!;
+  assert.equal(replacement.purpose, 'settle');
+  assert.notEqual(replacement.id, recall.id);
+  assert.notEqual(replacement.prompt, recall.prompt);
+  assert.equal(j.get().attempts.length, 0);
+});
+
+test('skipping a retry beats a late variant and leaves a fresh recall due tomorrow', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const box = sandbox();
+  const held = heldWordVariant();
+  const j = openJournal(box.path, { ...demo, async tutor(ctx) {
+    if (ctx.trigger !== 'practice') return held.tutor(ctx);
+    return { reply: '', action: { kind: 'practice', title: 'Repair', detail: 'Another setting',
+      exercise: { kind: 'recall', prompt: 'Restore a damaged painting.', answer: '修复', accepted: [], choices: [], explanation: 'Restore.' } } };
+  } });
+  const db = new DatabaseSync(box.path);
+  t.after(() => { held.release(); db.close(); j.close(); box.done(); });
+  seedQueued(db, [catalogue[0]]);
+  const daily = () => j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  const original = (await daily()).practice.card!;
+  const miss = randomUUID();
+  await j.act({ id: miss, type: 'reveal', cardId: original.id });
+  await assert.rejects(j.actPractice({ type: 'skipExercise', id: randomUUID(), cardId: original.id }), /unanswered/);
+  await held.started;
+  const retry = (await wrapPractice(j)).practice.card!;
+  assert.notEqual(retry.id, original.id);
+  const end = await j.actPractice({ type: 'skipExercise', id: randomUUID(), cardId: retry.id });
+  held.release();
+  await settle(j);
+  assert.ok(end.practice.session?.ended);
+  assert.equal(j.get().practice.card, null);
+  assert.equal(j.get().practice.canReviewMisses, false);
+  assert.deepEqual(j.get().attempts.map(a => a.id), [miss]);
+  assert.deepEqual(body(box.path).practice.wordLapses?.[0].variants, []);
+  t.mock.timers.tick(86_400_000);
+  await daily();
+  await settle(j);
+  const fresh = j.get().practice.card!;
+  assert.equal(fresh.prompt, 'Restore a damaged painting.');
+  assert.notEqual(fresh.id, retry.id);
+  await answerAndNext(j, '修复');
+  await settle(j);
+  assert.equal(j.get().practice.canReviewMisses, false);
+  assert.equal(j.get().practice.card, null);
+});

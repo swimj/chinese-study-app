@@ -3,7 +3,7 @@
 // training (targets). The journal blob still holds pieces and interface state;
 // these tables sit beside it in the same SQLite file and commit with it.
 import type { DatabaseSync } from 'node:sqlite';
-import { learningDay } from './day.ts';
+import { learningDay, practiceDay } from './day.ts';
 
 /**
  * Kinds of journal activity. Production kinds carry the learner's own language.
@@ -157,11 +157,13 @@ export function eventById(db: DatabaseSync, id: string): RecordedEvent | undefin
 /** The same UTC instants are interpreted in the learner's current time zone, including across DST. */
 export function skippedPracticeForms(db: DatabaseSync, now: Date, zone: string): Set<string> {
   const today = learningDay(now, zone);
+  const wakingDay = practiceDay(now, zone);
   const forms = new Set<string>();
   for (const row of db.prepare("SELECT * FROM events WHERE kind='skip' AND at >= ?")
     .all(new Date(now.getTime() - 2 * 86_400_000).toISOString())) {
     const event = eventFrom(row);
-    if (event.at && learningDay(event.at, zone) === today) {
+    // Unanswered skips last through the practice day. Feedback and legacy skips expire at midnight.
+    if (event.at && (event.context.skipExercise ? practiceDay(event.at, zone) === wakingDay : learningDay(event.at, zone) === today)) {
       for (const form of event.targets) forms.add(form);
       if (Array.isArray(event.context.forms)) {
         for (const form of event.context.forms) if (typeof form === 'string') forms.add(form);

@@ -144,3 +144,14 @@ test('replacing the session during the gap leaves the revision behind', async t 
   assert.notEqual(practice.session.id, reservation.context.sessionId);
   assert.ok(!JSON.stringify([JSON.parse(String(row.pending)), practice.cards]).includes(String(reservation.context.cardId)));
 });
+
+test('Skip exercise closes a targetless revision during wrap without grading it', async t => {
+  const { journal, db } = await startFixture(t);
+  const wrap = await journal.actPractice({ id: 'wrap', type: 'wrapPractice', sessionId: journal.get().practice.session!.id });
+  assert.equal(wrap.practice.card?.kind, 'revision');
+  const result = await journal.actPractice({ id: 'skip', type: 'skipExercise', cardId: wrap.practice.card.id });
+  assert.equal(result.practice.session?.ended, true);
+  assert.deepEqual(result.attempts.map(a => a.id), ['original']);
+  assert.deepEqual(eventById(db, 'skip')?.targets, []);
+  assert.equal(eventById(db, 'skip')?.context.kind, 'revision');
+});

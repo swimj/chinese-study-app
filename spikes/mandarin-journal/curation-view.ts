@@ -13,10 +13,11 @@ function sense({ pinyin, gloss, sentence, contextStart, source }: ReadingSense) 
   return { pinyin, gloss, sentence, contextStart, source: lookupSourceView(source) };
 }
 
-export function curationView({ asOf, today, excluded, knownContrasts, candidates, evidence }: CurationInput, planning: Planning = emptySupply()) {
+export function curationView({ asOf, today, excluded, knownContrasts, recentSkips, candidates, evidence }: CurationInput, planning: Planning = emptySupply()) {
   return {
     vacancies: planning.vacancies, prepared: planning.prepared,
     asOf, today, excluded: Object.keys(excluded), ...(knownContrasts && { knownContrasts }),
+    ...(recentSkips && { recentSkips }),
     candidates: candidates.map(c => {
       const { id, label, forms, sources, events, target, practice, prior, material } = c;
       const hosted = target?.hosted;

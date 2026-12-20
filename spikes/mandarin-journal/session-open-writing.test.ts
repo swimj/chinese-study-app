@@ -415,3 +415,46 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
     box.done();
   }
 });
+
+test('Skip exercise spends no credit, rests all choices across midnight and cannot replay the card', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-28T04:55:00Z') });
+  const box = sandbox();
+  let j = openJournal(box.path, demo);
+  const db = new DatabaseSync(box.path);
+  t.after(() => { db.close(); j.close(); box.done(); });
+  await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
+  const daily = () => j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
+  const recall = { kind: 'recall', prompt: 'A different cue', answer: '体会', choices: [], explanation: '' } as const;
+  seedQueued(db, [
+    { ...recall, id: 'comparison', kind: 'choice', prompt: 'Some reflections', choices: ['心得', '体会'], answer: '心得' },
+    { ...recall, id: 'another', choices: [] },
+    { ...recall, id: 'unrelated', kind: 'open', prompt: 'A new question', answer: '这是我的心得。', choices: [] },
+  ]);
+  assert.equal((await daily()).practice.card?.id, 'comparison');
+  t.mock.timers.tick(60_000);
+  const action = { type: 'skipExercise', id: randomUUID(), cardId: 'comparison' } as const;
+  const after = await j.actPractice(action);
+  assert.equal(after.practice.card?.id, 'unrelated');
+  assert.equal(after.practice.daily.spentSeconds, 0);
+  assert.equal(after.practice.session?.exercises, 0);
+  assert.equal(after.notice, '');
+  assert.ok(!('reading' in after));
+  assert.equal((await j.actPractice(action)).revision, after.revision);
+  assert.deepEqual(events(db).map(e => [e.kind, e.ref, e.context.kind, e.targets]), [['skip', 'comparison', 'choice', ['心得', '体会']]]);
+  assert.deepEqual(judgments(db), []);
+  assert.deepEqual(j.get().attempts, []);
+  await assert.rejects(j.act({ ...action, id: randomUUID() }), /changed/);
+  await j.actPractice({ ...action, id: randomUUID(), cardId: 'unrelated' });
+  assert.deepEqual(events(db).at(-1)?.targets, []);
+  assert.ok(j.get().practice.done);
+  await settle(j);
+  j.close();
+  t.mock.timers.setTime(Date.parse('2026-11-28T08:59:59Z'));
+  j = openJournal(box.path, demo);
+  assert.equal((await daily()).practice.card, null);
+  await settle(j);
+  t.mock.timers.tick(1000);
+  assert.equal((await daily()).practice.card?.id, 'another');
+  assert.equal((await j.actPractice(action)).practice.card?.id, 'another');
+  assert.equal(events(db).filter(e => e.kind === 'skip').length, 2);
+});

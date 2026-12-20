@@ -89,7 +89,7 @@ intake grant. Imported recall counts are distinct from journal attempts.
 Store timestamps as UTC instants. Derive both [day keys](day.ts) in the
 learner's time zone. Local midnight starts the calendar day for recall,
 clean days, cooldowns and **Skip for today**. The waking day starts at
-4 a.m. for practice time and pool renewal. A card finished at 1 a.m.
+4 a.m. for practice time, pool renewal and **Skip exercise**. A card finished at 1 a.m.
 contributes time to the preceding waking day.
 
 [Session timing](session.ts) credits finished cards across Daily mix and
@@ -165,7 +165,7 @@ exercise. Teach an unseen refinement before testing it.
   **I already know this** on either step before answering closes the pair
   without a grade. The tutor remembers this in either order across days.
   The learner can still request that comparison or practise either word.
-  **Skip for today** sets both words aside until local midnight. **Not
+  **Skip exercise** rests both words until the next waking day. **Not
   worth studying** lets the learner choose which word to withdraw.
 - **Sentence-first refresh.** Show the expression in a new sentence in the
   encountered sense. **I know it** advances, **Let me check** reveals the
@@ -238,8 +238,21 @@ chosen answer and grade. A miss can return in Past mistakes.
 `revealed`. It differs from a submitted wrong answer but has the same
 effect on priority, the recall schedule and eligibility for Past mistakes.
 A flag discounts the named attempt as learning evidence without deleting it.
-**Skip for today** keeps earlier attempts and sets the form aside until
-local midnight.
+
+**Skip exercise** moves past any unanswered card, including a partially
+viewed lesson or a revealed read check awaiting self-assessment. A `skip`
+event identifies the exercise, its kind and the expressions it practises.
+Those expressions rest across all practice modes until the next waking day.
+A card without an expression simply goes away. A skip adds no attempt,
+practice time, teaching, grade or schedule credit. A prior reveal stays
+on record. Skipping a lesson opens no first recall, and the tutor can
+select the lesson again later.
+
+The skipped card leaves the deck. Work already owed, including a first
+recall after a completed lesson, can return with a fresh cue. Past mistakes
+keeps the original miss for another review. On answer feedback, **Skip for
+today** still sets aside the chosen retry until local midnight and keeps
+the earlier grade.
 
 ### Retries and corrections
 

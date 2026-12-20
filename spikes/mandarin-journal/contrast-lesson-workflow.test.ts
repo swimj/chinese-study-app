@@ -28,7 +28,7 @@ const feedback = (j: Journal, response: 'known' | 'skip') =>
 
 async function fixture(t: TestContext, options: {
   pair?: string[]; lookups?: string[]; retry?: boolean; seed?: (db: DatabaseSync) => void;
-  compete?: boolean;
+  freshQuiz?: boolean; compete?: boolean;
 } = {}) {
   const root = mkdtempSync(join(tmpdir(), 'contrast-'));
   const path = join(root, 'fixture.sqlite');
@@ -56,6 +56,8 @@ async function fixture(t: TestContext, options: {
       const result = demoTutor(ctx);
       if (ctx.contrastLesson) {
         writers.push(ctx);
+        if (options.freshQuiz && ctx.contrastLesson.previousPrompts.some(prompt => prompt.includes('房租')))
+          result.contrastLesson!.quiz.prompt = '我也想参加，____那天我得上班。';
         if (options.retry && !ctx.preparationRetry) result.contrastLesson!.quiz.firstFits = true;
       }
       return result;
@@ -259,4 +261,26 @@ test('skip on the lesson records no teaching or quiz and expires on a new learne
   const resumed = await reopen();
   await resumed.curate();
   assert.equal((await start(resumed)).practice.card?.kind, 'lesson');
+});
+
+test('Skip exercise keeps the contrast owed but replaces its stored quiz', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
+  const { j, db, reopen } = await fixture(t, { freshQuiz: true });
+  await start(j);
+  const quiz = (await next(j)).practice.card!;
+  const end = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: quiz.id });
+  assert.equal(end.practice.card, null);
+  assert.deepEqual(events(db).at(-1)?.targets, ['只', '只是']);
+  assert.equal((await start(j)).practice.card, null);
+  t.mock.timers.tick(86_400_000);
+  const resumed = await reopen();
+  await start(resumed);
+  await idle(resumed);
+  const fresh = resumed.get().practice.card!;
+  assert.equal(fresh.kind, 'choice');
+  assert.notEqual(fresh.id, quiz.id);
+  assert.match(fresh.prompt, /上班/);
+  await resumed.act({ id: randomUUID(), type: 'answer', cardId: fresh.id, answer: '只是' });
+  assert.equal(practicePriorities(db).corrections().waiting.length, 0);
+  assert.equal(events(db).filter(event => event.kind === 'lesson').length, 1);
 });
