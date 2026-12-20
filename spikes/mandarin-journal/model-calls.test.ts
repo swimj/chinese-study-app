@@ -226,7 +226,7 @@ test('serialized SDK messages, tools and selected schemas', async t => {
   const focus = { x: 0, y: 0, width: 1, height: 1 };
   const text = '等';
   const captureTask = { intent: 'custom' as const, question: 'Why?', response: text };
-  const openWriting = { material: 'fresh' as const, reading: true, recentPrompts: [text], preferences: [{ description: text, daysAgo: 1 }] };
+  const openWriting = { material: 'fresh' as const, readingRole: 'passage' as const, recentPrompts: [text], preferences: [{ description: text, daysAgo: 1 }] };
   const evidence = {
     form: text, pinyin: 'děng', gloss: 'wait', sentence: '等一等。', contextStart: 2,
     count: 4, readingCount: 1, practiceCardCount: 1, messageCount: 2, firstAt: '2026-01-01', lastAt: '2026-01-02',

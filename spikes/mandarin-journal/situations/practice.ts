@@ -1,5 +1,6 @@
 import { choiceForms, writtenForm } from '../contrast.ts';
 import { z } from 'zod';
+import { normalizedCue } from './recall.ts';
 import { checkExercise, exerciseAction, exerciseDesign, rejectOtherEffects, type Situation, type ExerciseAction } from './core.ts';
 
 const schema = z.object({
@@ -7,11 +8,13 @@ const schema = z.object({
   action: exerciseAction.nullable(),
 });
 
-export const materialPrompt = 'practiceGen-material-v11';
+export const materialPrompt = 'practiceGen-material-v12';
 export const materialSchema = schema.extend({ everydayQuestion: z.boolean() });
 export const materialInstructions = `For Daily mix, use openWriting to choose what would give this learner something fresh to say. Stay with the selected writing intention. Compare the conversation the proposed task would invite with recentPrompts and the topics the learner asked to see less often. Different passages or speakers can still lead to the same conversation. Give older preferences progressively less weight. A fresh angle on the material is welcome.
 
-When openWriting.reading is true and you choose a material-based open exercise, put one accessible Mandarin sentence from the passage verbatim in exercise.prompt. The learner sees only that field. Choose a line whose meaning stands on its own, quote it, then give one concrete reason to write. For a passage containing 惟有到了夜深人静的时候，我才能安心读书。, the whole prompt could be: “惟有到了夜深人静的时候，我才能安心读书。” Tell a friend the same thing in words you'd actually say. Another option is to invite the learner to use a line's pattern for a situation in their own life. Leave the surrounding argument on the page.
+When openWriting.readingRole is savedExpression, the encounter shows how target.form was used. Leave the passage and its attribution out of exercise.prompt. Name target.form in the task and invite a thought of the learner’s own. Usually one sentence about something familiar is enough. For 顾客, try “想想你常去的一家店。那里的顾客大多是什么人？” Prefer a single question like this over finishing someone else’s message with several points to cover. Use the expression naturally in the sample answer. Leave room for the learner to say it another way.
+
+When openWriting.readingRole is passage, quote one short, accessible Mandarin sentence verbatim in exercise.prompt. Choose a line that stands on its own. Ask the learner to respond to what it says, explain a detail or put the idea in their own words. For example: “惟有到了夜深人静的时候，我才能安心读书。” Tell a friend the same thing in words you'd actually say. If the task works just as well without the line, make the connection clearer or choose a different line.
 
 If the selected material offers no fresh task, return an empty turn. When openWriting.material is none the tutor has chosen an everyday question. Imagine answering it yourself: a real habit, small choice or familiar detail should come to mind immediately. “你平时怎么记下要买的东西？” works whether someone keeps a list or remembers as they shop. Choose a fresh subject and a natural Mandarin question the learner can answer in their own way. Set everydayQuestion to true only for this selection and use the open question format. Set it to false for a material-based exercise or an empty turn.`;
 
@@ -56,6 +59,13 @@ export const practiceGen: Situation<typeof schema, { reply: string; action: Exer
       throw new Error('An everyday question needs a Daily mix open question');
     if (input.openWriting?.material === 'none' && action && !result.everydayQuestion)
       throw new Error('A card without journal material must be an everyday question');
+    if (input.openWriting?.readingRole === 'savedExpression' && exercise?.kind === 'open' && !result.everydayQuestion) {
+      const form = input.practiceWord?.title;
+      if (!form || !exercise.prompt.includes(form)) throw new Error('Name the saved expression in the writing prompt');
+      const sentence = normalizedCue(input.source);
+      if (sentence && !normalizedCue(form).includes(sentence) && normalizedCue(exercise.prompt).includes(sentence))
+        throw new Error('Leave the saved sentence out of the writing prompt');
+    }
     if (contrast && exercise?.kind === 'choice') {
       const others = choiceForms(contrast.target, exercise.answer, exercise.choices);
       if (writtenForm(exercise.answer) !== writtenForm(contrast.target) || others.length !== exercise.choices.length - 1 ||

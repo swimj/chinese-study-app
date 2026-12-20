@@ -138,6 +138,11 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
   margin: 0 0 1.25rem;
   font: 500 clamp(1.45rem, 3vw, 2.05rem)/1.55 var(--serif);
 }
+.reading-origin {
+  margin: -.65rem 0 1.15rem;
+  font-size: .9rem;
+  color: var(--quiet);
+}
 .reminder-content + .options { margin-top: 1.25rem; }
 .practice-paper .reminder-content .prompt { margin-bottom: .35rem; }
 .reminder-meaning, .practice-judgment { margin: 0; }

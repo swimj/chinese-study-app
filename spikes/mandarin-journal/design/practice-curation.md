@@ -133,6 +133,23 @@ A recognition check on cooldown keeps its rank. Preparation and serving enforce 
 A selection can therefore have a deferred preparation while the decision
 itself remains selected.
 
+### Writing from a reading
+
+The [writer](../situations/practice.ts) receives `openWriting.readingRole`
+when the selection comes from a reading. For `passage`, the task quotes
+one short line and depends on what the line says. For `savedExpression`,
+`target.form` comes from the saved selection. The sentence in `encounter`
+shows the sense. Preparation asks for a repair if the prompt omits the
+expression or reproduces the whole surrounding sentence. The sample answer
+uses the expression. A learner can express the idea another way.
+[Comparison cases](../../../docs/evaluation/trials/2026-12-19-writing-origin/README.md)
+
+The journal keeps the selected form and document ID together in the card’s
+optional `readingOrigin`. Practice and Recent feedback link the note when
+that ID is in the Reader’s document list. An unavailable reading leaves a
+plain note. Older cards without this record keep their original wording,
+even when their prompt quotes the saved sentence.
+
 ### Contrast lessons
 
 The tutor can select at most one discretionary `contrastLesson` per pass.

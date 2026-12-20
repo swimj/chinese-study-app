@@ -666,7 +666,7 @@ function practice(input: TurnContext): TutorResult {
     };
   };
   if (writing?.material === 'none') return everyday();
-  if (writing?.reading) {
+  if (writing?.readingRole === 'passage') {
     if (writing.material === 'revisited') return everyday();
     const source = input.source.replace(/^Asked the tutor · [\s\S]*? · about: |^Encountered in reading: /, '')
       .split('\nSelected text: ')[0]!;

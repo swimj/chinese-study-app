@@ -362,6 +362,7 @@ test('broad material supplies one linked open exercise and a plain note stays ou
   assert.equal(card?.kind, 'open');
   assert.match(card.prompt, /要是雨停了/);
   assert.equal(card.externalNoteId, exerciseSource.id);
+  assert.equal(card.readingOrigin, undefined);
   const answerId = randomUUID();
   await journal.act({ type: 'answer', id: answerId, cardId: card.id, answer: '我下班以后才有空。' });
   assert.equal(calls[0].difficulty, exerciseSource.difficulty);

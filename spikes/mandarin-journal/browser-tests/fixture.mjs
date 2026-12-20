@@ -5,7 +5,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
-import { seedCatalogue } from '../test/queued.ts';
+import { seedCatalogue, seedQueued } from '../test/queued.ts';
 import { buildFixture } from '../fixture.ts';
 
 const demo = { mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => demoTutor(ctx) };
@@ -55,6 +55,24 @@ if (process.argv[2] === 'daily-target') {
     for (let i = 0; i < 150 && journal.busy(); i++) await new Promise(resolve => setTimeout(resolve, 20));
     if (journal.busy()) throw new Error('The fixture correction was still being prepared.');
     await journal.curate();
+  } finally {
+    journal.close();
+  }
+} else if (process.argv[2] === 'saved-expression') {
+  const journal = openJournal(process.env.JOURNAL_DB, demo);
+  try {
+    const source = '他决定做网站，第一步是了解目标受众的需求。';
+    const { documentId } = await journal.importFromExtension({ sourceUrl: 'https://example.org/design',
+      title: '设计网站', paragraphs: [{ text: source }] });
+    const card = { kind: 'open', purpose: 'material', format: 'question', source, sourceIsEncounter: true,
+      prompt: '想想你最近看到的一张海报。它的目标受众是谁？', choices: [], accepted: [],
+      answer: '这张海报的目标受众是附近的居民。', explanation: 'Say who the poster is for.' };
+    seedQueued(process.env.JOURNAL_DB, [
+      { ...card, readingOrigin: { form: '目标受众', documentId } },
+      { ...card, prompt: '谁是你博客的受众？', readingOrigin: { form: '受众', documentId: 'missing' } },
+      { ...card, prompt: '“' + source + '” Who might visit the site?' },
+    ]);
+    await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
   } finally {
     journal.close();
   }

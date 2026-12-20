@@ -54,7 +54,7 @@ test('Model activity identifies the prompt used for open-answer feedback', async
 test('Model activity distinguishes ordinary practice and the Daily mix material prompt', async t => {
   const store = fixture(t);
   const practice = { ...input, trigger: 'practice', surface: 'Daily mix' };
-  const openWriting = { material: 'none', reading: false, recentPrompts: [], preferences: [] };
+  const openWriting = { material: 'none', recentPrompts: [], preferences: [] };
   const result = { reply: '', action: null, everydayQuestion: false };
   t.mock.method(globalThis, 'fetch', async () => Response.json(completed([message(JSON.stringify(result))], 100)));
   await store.action('Prepare practice', 'practice-1', async () => {
@@ -62,7 +62,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
     await tutorTurn({ ...practice, openWriting });
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['practiceGen-v10', 'practiceGen-material-v11']);
+    ['practiceGen-v10', 'practiceGen-material-v12']);
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {

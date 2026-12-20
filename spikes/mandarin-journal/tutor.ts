@@ -89,7 +89,7 @@ export interface TurnContext {
   previousPrompts?: string[];
   openWriting?: {
     material: 'fresh' | 'revisited' | 'none';
-    reading: boolean;
+    readingRole?: 'passage' | 'savedExpression';
     recentPrompts: string[];
     preferences: { description: string; daysAgo: number }[];
   };

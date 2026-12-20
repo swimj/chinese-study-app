@@ -182,7 +182,7 @@ export const modelCalls = {
       choiceContrast: { target: 'correct option', confusedForms: 'observed distractors' } },
     output: { reply: 'unused', action },
     openWriting: {
-      input: { openWriting: { material: 'freshness', reading: 'quote passage', recentPrompts: 'avoid repetition',
+      input: { openWriting: { material: 'freshness', readingRole: 'respond to a passage or invite use of a saved expression', recentPrompts: 'avoid repetition',
         preferences: { description: 'topics to downplay', daysAgo: 'preference recency' } } },
       output: { everydayQuestion: 'material fallback check' },
     },

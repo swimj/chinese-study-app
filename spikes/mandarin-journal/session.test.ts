@@ -113,16 +113,18 @@ test('Daily mix quotes one reading line, then records an everyday question when 
   const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.equal(practice.card?.kind, 'open');
   const first = practice.card!;
+  assert.equal(first.readingOrigin, undefined);
   assert.match(first.prompt, /“窗子开着，窗台上搁着半杯茶。”/);
   assert.match(first.prompt, /邻居问你为什么/);
   assert.deepEqual(first.prompt.match(/“[^”]+”/g), ['“窗子开着，窗台上搁着半杯茶。”']);
   await settle(j);
-  assert.deepEqual(calls.slice(0, 3).map(c => [c.openWriting!.reading, c.openWriting!.material]),
-    [[true, 'fresh'], [true, 'fresh'], [false, 'none']]);
+  assert.deepEqual(calls.slice(0, 3).map(c => [c.openWriting!.readingRole, c.openWriting!.material]),
+    [['passage', 'fresh'], ['passage', 'fresh'], [undefined, 'none']]);
   await answerAndNext(j, '窗台上的茶还没喝完。');
   await answerAndNext(j, '谢谢，明天我就还给你。');
   const everyday = j.get().practice.card!;
   assert.equal(everyday.format, 'question');
+  assert.equal(everyday.readingOrigin, undefined);
   assert.match(everyday.prompt, /早上.*吃什么/);
   const answerId = randomUUID();
   const answered = await j.act({ id: answerId, type: 'answer', cardId: everyday.id, answer: '我一般吃面包。' });
