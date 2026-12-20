@@ -32,6 +32,10 @@ export interface ActivityRow extends ProviderMetadata {
   costSource: 'reported' | 'estimated' | 'unknown'; pricingBasis: string | null;
   callCount: number; knownUsd: number; unpriced: number; actionLabel: string;
 }
+type SessionHeading = {
+  label: string; startedAt: string; latestAt: string; finishedAt: string;
+  answered: number; lookups: number; callCount: number; knownUsd: number; unpriced: number;
+};
 type BackgroundBatch = { id: string; label: string; at: string };
 type BackgroundOptions = { jobLabel?: string; actionLabel?: string; recoverBatch?: () => BackgroundBatch | undefined };
 type Context = { db: DatabaseSync; id: string; actionId: string; phase: Phase; span: ActivitySpan;
@@ -112,7 +116,7 @@ export async function activityStep<T>(kind: Step, label: string, work: (span: Ac
   return parent ? execute(begin(parent.db, kind, label, parent.phase, meta, parent), work) : work(noop);
 }
 
-const projections = `s.id,s.actionId,s.parentId,s.kind,s.label,s.reference,s.phase,s.startedAt,s.finishedAt,s.outcome,
+const projections = `s.practiceSessionId,s.id,s.actionId,s.parentId,s.kind,s.label,s.reference,s.phase,s.startedAt,s.finishedAt,s.outcome,
   s.provider,s.model,s.inputTokens,s.outputTokens,s.cachedTokens,s.writeTokens,s.reasoningTokens,s.costUsd,s.costSource,s.pricingBasis,
   s.dependencies,s.providerMetadata,root.label AS actionLabel`;
 const limit = 250;
@@ -133,10 +137,12 @@ export function createActivity(db: DatabaseSync) {
     initializeReaderComparisons(db);
     initializeRecallShadows(db);
     const columns = db.prepare('PRAGMA table_info(activity_spans)').all().map(column => column.name);
-    for (const name of ['lookupLatency', 'providerMetadata', 'lookupInput']) {
+    for (const name of ['lookupLatency', 'providerMetadata', 'lookupInput', 'practiceSessionId', 'practiceMode', 'practiceEvent']) {
       if (!columns.includes(name)) db.exec('ALTER TABLE activity_spans ADD COLUMN ' + name + ' TEXT');
     }
-    db.exec(`CREATE UNIQUE INDEX IF NOT EXISTS activity_lookup_decision ON activity_spans(json_extract(lookupLatency,'$.decisionId'))
+    db.exec(`CREATE INDEX IF NOT EXISTS activity_by_session ON activity_spans(practiceSessionId,startedAt)
+        WHERE practiceSessionId IS NOT NULL;
+      CREATE UNIQUE INDEX IF NOT EXISTS activity_lookup_decision ON activity_spans(json_extract(lookupLatency,'$.decisionId'))
       WHERE lookupLatency IS NOT NULL; COMMIT`);
   } catch (error) {
     db.exec('ROLLBACK');
@@ -180,7 +186,7 @@ export function createActivity(db: DatabaseSync) {
       : "iif(s.kind='model',1,0) AS callCount,coalesce(s.costUsd,0) AS knownUsd,iif(s.kind='model' AND s.costUsd IS NULL,1,0) AS unpriced";
     const result = db.prepare(`SELECT ${projections},${rollup}${includeCallInputs ? ',s.lookupInput' : ''} FROM activity_spans s
       JOIN activity_spans root ON root.id=s.actionId WHERE ${where} ORDER BY ${order}`).all(value) as unknown as (Omit<ActivityRow, 'dependsOn' | keyof ProviderMetadata>
-        & { dependencies: string; providerMetadata: string | null; lookupInput?: string | null })[];
+        & { practiceSessionId: string | null; dependencies: string; providerMetadata: string | null; lookupInput?: string | null })[];
     return result.map(({ dependencies, providerMetadata, lookupInput, ...row }) => ({
       ...row,
       // Earlier writer jobs appended private forms or a free-text focus.
@@ -190,8 +196,43 @@ export function createActivity(db: DatabaseSync) {
       ...(providerMetadata ? JSON.parse(providerMetadata) as ProviderMetadata : { upstreamProvider: null, providerTiming: {} }),
     }));
   }
+  function practice(sessionId: string, mode: string, event: 'answer' | 'lookup' | 'action' = 'action') {
+    const ctx = active.getStore();
+    if (!ctx) return;
+    if (ctx.db !== db || ctx.id !== ctx.actionId) throw new Error('Practice activity requires its journal action');
+    observeActivityWrite(() => db.prepare(`UPDATE activity_spans SET practiceSessionId=?,practiceMode=?,practiceEvent=?
+      WHERE id=?`).run(sessionId, mode, event, ctx.id));
+  }
+
+  // Reduce calls to one row per action before counting answers and gestures.
+  // Neither the period nor the list limit bounds the contents of a session.
+  const heading = db.prepare(`WITH actions AS (
+    SELECT a.id,a.practiceMode,a.practiceEvent,a.startedAt,a.finishedAt,count(c.id) calls,
+      coalesce(sum(c.costUsd),0) knownUsd,count(c.id) FILTER (WHERE c.costUsd IS NULL) unpriced
+    FROM activity_spans a LEFT JOIN activity_spans c ON c.actionId=a.id AND c.kind='model'
+    WHERE a.practiceSessionId=? GROUP BY a.id
+  ) SELECT practiceMode AS label,min(startedAt) startedAt,max(startedAt) latestAt,
+    max(coalesce(finishedAt,startedAt)) finishedAt,sum(practiceEvent='answer') answered,
+    sum(practiceEvent='lookup') lookups,sum(calls) callCount,sum(knownUsd) knownUsd,sum(unpriced) unpriced
+    FROM actions GROUP BY practiceMode`);
+
   return {
-    db, link, linkBatch,
+    db, link, linkBatch, practice,
+    // Replays and lookup follow-ups can arrive after switching decks. Follow
+    // the saved request or decision, never the currently displayed session.
+    followPractice(origin: 'receipt' | 'decision', id: string) {
+      const filter = origin === 'receipt'
+        ? "id=(SELECT spanId FROM activity_links WHERE kind='Practice receipt' AND reference=?)"
+        : "lookupLatency IS NOT NULL AND json_extract(lookupLatency,'$.decisionId')=?";
+      const row = observeActivityWrite(() => db.prepare(`SELECT practiceSessionId,practiceMode FROM activity_spans
+        WHERE practiceSessionId IS NOT NULL AND ${filter}`).get(id));
+      if (row) practice(String(row.practiceSessionId), String(row.practiceMode));
+    },
+    sessionActions(id: string) {
+      const comparisons = comparisonsForActions(db, 's.practiceSessionId=?', id);
+      return rows('s.practiceSessionId=?', id, 's.startedAt,s.rowid', true)
+        .map(row => ({ ...row, ...comparisons.get(row.id) }));
+    },
     lookupDecision(decisionId: string, evidence: LookupTimingEvidence, gesture?: LookupGestureTrace) {
       const ctx = active.getStore();
       if (!ctx) return;
@@ -247,7 +288,17 @@ export function createActivity(db: DatabaseSync) {
       })));
       const comparisons = comparisonsForActions(db, 's.startedAt>=?', since);
       const slowest = lookupLatency.slowest.map(row => ({ ...row, ...comparisons.get(row.actionId) }));
-      const actions = actionRows.slice(0,limit).map(row => ({ ...row, ...comparisons.get(row.id) }));
+      const seen = new Set<string>();
+      const actions = [];
+      for (const row of actionRows.slice(0, limit)) {
+        const id = row.practiceSessionId;
+        if (!id) actions.push({ ...row, ...comparisons.get(row.id) });
+        else if (!seen.has(id)) {
+          seen.add(id);
+          const totals = heading.get(id) as unknown as SessionHeading;
+          actions.push({ ...totals, id, kind: 'session' as const, reference: null, comparison: undefined });
+        }
+      }
       return { since, summary, behaviors, lookupLatency: { ...lookupLatency, slowest }, actions, calls: callRows.slice(0,limit),
         typedRecallShadow: recallShadowSummary(db, since),
         readerComparisons: summarizeReaderComparisons(comparisons.values()),

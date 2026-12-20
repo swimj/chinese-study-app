@@ -424,9 +424,9 @@ export function sortRows(rows, sort, actions) {
       if (!actions) return row.costUsd ?? -Infinity;
       return row.callCount > 0 && row.unpriced === row.callCount ? -Infinity : row.knownUsd;
     }
-    return Date.parse(row.startedAt);
+    return Date.parse(row.latestAt ?? row.startedAt);
   };
-  return [...rows].sort((a, b) => value(b) - value(a) || b.startedAt.localeCompare(a.startedAt));
+  return [...rows].sort((a, b) => value(b) - value(a) || (b.latestAt ?? b.startedAt).localeCompare(a.latestAt ?? a.startedAt));
 }
 
 // Only the open item owns a request. Closing also invalidates a response already in flight.
@@ -636,9 +636,9 @@ function startPage() {
   function paintList(from = 0) {
     const actions = view === 'actions';
     const rows = sortRows(data[view], order[view], actions);
-    const total = data.summary[view];
+    const total = actions ? rows.length : data.summary.calls;
     const table = byId('ledger');
-    const headers = actions ? ['App action', 'Start', 'Model calls', 'Server reply', 'Model spend']
+    const headers = actions ? ['App action or session', 'Start', 'Model calls', 'Time', 'Model spend']
       : ['Model call', 'App action', 'Start', 'Input / output tokens', 'Latency', 'Model spend'];
     if (from === 0) {
       disclosure.close(table);
@@ -668,13 +668,19 @@ function startPage() {
         note(td, secondary);
         return td;
       };
-      const pick = traceButton(row.label, row.actionId, target, view + '-trace-' + row.id);
+      const session = row.kind === 'session';
+      const pick = traceButton(session ? row.label + ' session' : row.label, row.actionId ?? row.id, target, view + '-trace-' + row.id);
       if (!actions) pick.dataset.call = row.id;
       if (actions) {
-        note(cell(pick, outcome(row)), comparisonNote(row.comparison));
+        if (session) {
+          pick.dataset.session = row.id;
+          cell(pick, count(row.answered) + (row.answered === 1 ? ' card answered' : ' cards answered') + ' · '
+            + count(row.lookups) + (row.lookups === 1 ? ' lookup' : ' lookups'));
+        } else note(cell(pick, outcome(row)), comparisonNote(row.comparison));
         cell(timestamp(row.startedAt, 'ledger-start'));
         cell(count(row.callCount));
-        cell(row.phase === 'background' ? '—' : duration(elapsed(row)), row.phase === 'background' ? 'Background action' : '');
+        if (row.phase === 'background') cell('—', 'Background action');
+        else cell(duration(elapsed(row)), session ? 'First to last activity' : 'Server reply');
         cell(actionSpend(row), row.unpriced ? count(row.unpriced) + ' unpriced' : '');
       } else {
         const model = cell(pick, identity(row));
@@ -687,12 +693,14 @@ function startPage() {
       }
     });
     paintTimes(table);
-    const truncated = actions ? data.truncatedActions : data.truncatedCalls;
-    const noun = actions ? 'actions' : 'model calls';
-    byId('row-count').textContent = rows.length === 0 ? 'No ' + noun + ' started in this period.'
-      : 'Showing ' + count(Math.min(visible, rows.length)) + ' of ' + count(total) + ' ' + noun
-        + (truncated ? ' · Ordering covers the newest ' + count(rows.length) + '.' : '.');
-    if (actions && rows.length) byId('row-count').textContent += ' Each action includes its later calls.';
+    const noun = actions ? (total === 1 ? 'entry' : 'entries') : 'model calls';
+    let message = rows.length === 0 ? 'No ' + noun + ' in this period.'
+      : 'Showing ' + count(Math.min(visible, rows.length)) + ' of ' + count(total) + ' ' + noun + '.';
+    if (actions && rows.length) {
+      message += ' Each session counts as one entry. Totals include later calls.';
+      if (data.truncatedActions) message += ' List based on the newest 250 actions, with sessions shown in full.';
+    } else if (!actions && data.truncatedCalls) message += ' Ordering covers the newest ' + count(rows.length) + '.';
+    byId('row-count').textContent = message;
     byId('more').hidden = visible >= rows.length;
   }
 
@@ -801,21 +809,49 @@ function startPage() {
     else content.append(node('p', 'No child steps recorded.', 'byline'));
   }
 
+  function paintSession(content, actions, signal) {
+    const list = node('ol', undefined, 'session-actions');
+    list.setAttribute('aria-label', 'Session actions, oldest first');
+    const nested = createTraceDisclosure(showTrace);
+    signal.addEventListener('abort', () => nested.close(), { once: true });
+    for (const row of actions) {
+      const item = node('li');
+      const line = node('div', undefined, 'session-line');
+      const target = node('div');
+      const pick = traceButton(row.label, row.id, target, 'session-trace-' + row.id);
+      pick.addEventListener('click', event => {
+        event.stopPropagation();
+        openDetail(nested, pick, target);
+      });
+      line.append(pick, timestamp(row.startedAt), node('span', outcome(row)),
+        node('span', count(row.callCount) + (row.callCount === 1 ? ' call' : ' calls') + ' · ' + actionSpend(row)));
+      note(line, comparisonNote(row.comparison));
+      item.append(line, target);
+      list.append(item);
+    }
+    paintTimes(list);
+    content.replaceChildren(list);
+  }
+
   async function showTrace(button, content, signal) {
+    const session = button.dataset.session;
     const trace = byId('trace-template').content.firstElementChild.cloneNode(true);
+    if (session) trace.setAttribute('aria-label', 'Session detail');
     content.replaceChildren(trace);
     const status = trace.querySelector('[role="status"]');
-    status.textContent = 'Loading action…';
+    status.textContent = session ? 'Loading session…' : 'Loading action…';
     try {
-      const response = await fetch('/api/operator/activity/' + encodeURIComponent(button.dataset.action), { signal });
+      const path = session ? 'session/' + encodeURIComponent(session) : encodeURIComponent(button.dataset.action);
+      const response = await fetch('/api/operator/activity/' + path, { signal });
       if (!response.ok) throw Error(String(response.status));
       const detail = await response.json();
       if (signal.aborted) return;
-      paintTrace(trace, detail, button.dataset.call);
+      if (session) paintSession(content, detail.actions, signal);
+      else paintTrace(trace, detail, button.dataset.call);
       status.textContent = '';
     } catch (error) {
       if (signal.aborted) return;
-      status.textContent = 'Could not load this action (' + error.message + ').';
+      status.textContent = 'Could not load this ' + (session ? 'session' : 'action') + ' (' + error.message + ').';
       const retry = node('button', 'Retry detail', 'outlined');
       retry.type = 'button';
       retry.addEventListener('click', () => {
@@ -874,14 +910,16 @@ function startPage() {
     const from = visible;
     visible += 24;
     paintList(from);
-    byId('ledger').querySelectorAll('button[data-action]')[from]?.focus();
+    byId('ledger').querySelectorAll('tr.ledger-item button')[from]?.focus();
   });
   function openTrace(event) {
     const button = event.target.closest('tr.ledger-item')?.querySelector('button')
       ?? event.target.closest('button[data-action]');
     if (!button) return;
-    const target = byId(button.getAttribute('aria-controls'));
-    void disclosure.toggle(button, target);
+    openDetail(disclosure, button, byId(button.getAttribute('aria-controls')));
+  }
+  function openDetail(controller, button, target) {
+    void controller.toggle(button, target);
     if (target.hidden) return;
     const loadingHeight = target.getBoundingClientRect().height;
     // Keyboard activation can restore the old scroll position after the click.

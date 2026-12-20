@@ -80,6 +80,7 @@ fixtureTest('tap, keyboard and selection lookups use only the original Chinese s
     expect(response.ok()).toBe(true);
     expect(response.request().postDataJSON()).toMatchObject({
       source: { kind: 'practice', cardId: 'feedback-loop', part: 'teaching-1-0' },
+      practiceVisit: { sessionId: expect.any(String) },
       text: sentence, kind, start, end,
     });
     await toolbar.getByRole('button', { name: 'Close lookup' }).click();

@@ -13,6 +13,7 @@ import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
 import { z } from 'zod';
+import type { PracticeVisit } from './reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
 import { attachmentIdSchema, readAttachment } from './attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './situations/capture.ts';
@@ -4930,6 +4931,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     } else if (old) {
       if (old.fingerprint !== hash)
         throw new JournalConflict('This action ID already identifies a different request.');
+      if (practiceAction) activity?.followPractice('receipt', a.id);
       activityOutcome('Receipt replay');
       if (a.type === 'importPdf') return result('pdf-' + a.fingerprint);
       if (a.type === 'importReading') {
@@ -4947,6 +4949,16 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       }
       return result();
     }
+    // Capture the deck handling the request, even if the last card ends it.
+    // A start or resume instead owns the deck selected by startPractice.
+    const deck = s.practice;
+    if (a.type === 'flagExercise' || a.type === 'lessOfThisTopic') {
+      // Recent feedback can still target an attempt from another deck.
+      const original = activity && observeActivityWrite(() => db.prepare(
+        "SELECT context_json->>'$.sessionId' AS session FROM events WHERE id=?").get(a.attemptId));
+      if (deck.session && original?.session === deck.session.id) activity?.practice(deck.session.id, deck.mode);
+      else activity?.followPractice('receipt', a.attemptId);
+    } else if (practiceAction && a.type !== 'practice' && deck.session) activity?.practice(deck.session.id, deck.mode);
     const before = practiceAction ? undefined : anchorIds(s);
     const previousZone = a.type === 'timeZone' ? s.settings.timeZone : undefined;
     const priorSlots = new Set(openSlots(s.practice));
@@ -5064,6 +5076,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       db.exec('ROLLBACK');
       throw error;
     }
+    // Only a committed submission counts. Keep the activity write outside
+    // the learner transaction so an observer failure cannot roll it back.
+    if (a.type === 'practice' && s.practice.session) activity?.practice(s.practice.session.id, s.practice.mode);
+    if (a.type === 'answer' && deck.session) activity?.practice(deck.session.id, deck.mode, 'answer');
+    if (practiceAction) activity?.link('Practice receipt', a.id);
     if (a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') triage.wake();
     if (!practiceAction && s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
     if (!practiceAction && s.mediaJobs.some((job) => job.status === 'pending')) wakeMedia();
@@ -5165,6 +5182,20 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   return {
     curate: () => curation.wake('manual'),
     lookupFlagged: () => curation.recheck(),
+    recordPracticeLookup(cardId: string, visit?: PracticeVisit) {
+      // Inspect the saved deck without polling, dealing or rolling the day.
+      observeActivityWrite(() => {
+        const { practice: p, settings } = read('practice').s;
+        if (!p.session || stale(p, new Date(), learnerZone(settings))) return;
+        // A replay can reuse the same card ID. Feedback identifies the visit.
+        if (visit && 'sessionId' in visit && visit.sessionId !== p.session.id) return;
+        const belongs = visit && 'attemptId' in visit
+          ? db.prepare("SELECT context_json->>'$.sessionId' AS session FROM events WHERE id=? AND ref=?")
+              .get(visit.attemptId, cardId)?.session === p.session.id
+          : p.cards.some((card, i) => i <= p.index && card.id === cardId);
+        if (belongs) activity?.practice(p.session.id, p.mode, 'lookup');
+      });
+    },
     confirmDisplay: (receipt: Parameters<typeof confirmDisplay>[1]) => confirmDisplay(db, receipt),
     get: () => reconciled('journal', fullView),
     getThread(id: string) {

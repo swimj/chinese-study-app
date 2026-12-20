@@ -156,7 +156,16 @@ async function postJson(path, body) {
 }
 const annotations = createAnnotations({
   getPending, retryPending, onViewChange: displayPendingError,
-  lookupPassage: body => postJson('/api/reader-lookup', body),
+  lookupPassage(body) {
+    // Past mistakes can display the same card as an older feedback page.
+    if (body.source?.kind === 'practice') {
+      const target = route();
+      const practiceVisit = target.kind === 'attempt' ? { attemptId: target.id }
+        : state.practice.session ? { sessionId: state.practice.session.id } : undefined;
+      return postJson('/api/reader-lookup', { ...body, practiceVisit });
+    }
+    return postJson('/api/reader-lookup', body);
+  },
   flagLookup: id => postJson('/api/reader-lookup/feedback', { id }),
   async reportLookupShown(id, clientMs) {
     try {

@@ -80,3 +80,39 @@ test('invalid or unavailable browser storage falls back to UTC', async ({ page }
   await page.reload();
   await expect(since).toHaveText(/ UTC$/);
 });
+
+test('ordering and Show more use whole entries even with a session and trace open', async ({ page, request }) => {
+  const report = await (await request.get('/api/operator/activity?hours=24')).json();
+  const instant = n => new Date(Date.UTC(2026, 0, 1, 0, n)).toISOString();
+  const action = { id: 'card', actionId: 'card', label: 'Next practice card', phase: 'foreground',
+    startedAt: instant(0), finishedAt: instant(1), callCount: 0, knownUsd: 0, unpriced: 0 };
+  const session = { kind: 'session', label: 'Daily mix', id: 'daily', startedAt: instant(0),
+    latestAt: instant(45), finishedAt: instant(46), answered: 23, lookups: 7, callCount: 3, knownUsd: 0.02, unpriced: 1 };
+  report.actions = [session, ...Array.from({ length: 13 }, (_, i) => ({
+    ...action, id: String(i), actionId: String(i), label: 'Other ' + i, startedAt: instant(i + 1), finishedAt: instant(i + 2),
+  }))];
+  report.summary.actions = 400;
+  report.truncatedActions = true;
+  await page.route('**/api/operator/activity**', route => {
+    const path = new URL(route.request().url()).pathname;
+    return route.fulfill({ json: path.endsWith('/daily') ? { actions: [action] } : path.endsWith('/card') ? { action, spans: [] } : report });
+  });
+  await page.goto('/operator/activity');
+  const first = page.locator('#ledger .ledger-item').first();
+  await expect(first).toContainText('Daily mix session');
+  await expect(first).toContainText('46m 0s');
+  await expect(first).toContainText('$0.02 + unknown');
+  await expect(page.locator('#row-count')).toContainText('Showing 12 of 14 entries');
+  await expect(page.locator('#row-count')).toContainText('newest 250 actions');
+  for (const order of ['duration', 'spend', 'calls']) {
+    await page.locator('#order').selectOption(order);
+    await expect(first).toContainText('Daily mix session');
+  }
+  await first.getByRole('button').press('Enter');
+  await page.getByRole('button', { name: 'Next practice card' }).press('Enter');
+  await expect(page.locator('#ledger .byline')).toContainText('UTC');
+  await page.getByRole('button', { name: 'Show more' }).press('Enter');
+  await expect(page.locator('#ledger .ledger-item button').nth(12)).toBeFocused();
+  await expect(page.locator('#row-count')).toContainText('Showing 14 of 14 entries');
+  await expect(page.locator('#ledger .byline')).toContainText('UTC');
+});

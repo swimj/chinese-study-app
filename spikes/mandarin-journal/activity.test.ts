@@ -216,3 +216,61 @@ test('slowest ten and nearest-rank p90 are computed over the full lookup cohort'
   assert.deepEqual(stages.serverMs, { count: 12, median: 6.5, p90: 11 });
   assert.deepEqual(slowest.map(row => row.timings.serverMs), [12,11,10,9,8,7,6,5,4,3]);
 });
+
+test('a session found in the newest 250 actions includes earlier actions and all their calls exactly once', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  const store = createActivity(db);
+  const first = '2020-01-01T00:00:00.000Z';
+  await store.action('Answer practice card', 'submission', async () => {
+    store.practice('one', 'Daily mix', 'answer');
+    store.link('Feedback', 'submission');
+    await activityStep('model', 'Grade', async span => {
+      recordProviderUsage(span, { usage: { cost: 0.01 } });
+    }, { provider: 'openrouter' });
+  });
+  db.prepare('UPDATE activity_spans SET startedAt=?,finishedAt=?').run(first, first);
+  await store.action('Practice lookup', 'gesture', async () => store.practice('one', 'Daily mix', 'lookup'));
+  for (let i = 0; i < 251; ++i) {
+    await store.action('Next', String(i), async () => store.practice('one', 'Daily mix'));
+  }
+  await store.background('Feedback', 'submission', async () => {
+    await activityStep('model', 'Explain', async () => {});
+    await activityStep('model', 'Retry', async span => {
+      recordProviderUsage(span, { usage: { cost: 0.02 } });
+    }, { provider: 'openrouter' });
+  });
+  const report = store.report(1);
+  assert.equal(report.truncatedActions, true);
+  assert.equal(report.summary.actions, 252);
+  assert.equal(report.summary.calls, 2);
+  assert.equal(report.behaviors.find(row => row.label === 'Next')?.actions, 251);
+  assert.equal(report.actions.length, 1);
+  const [entry] = report.actions;
+  assert.equal(entry.kind, 'session');
+  assert.deepEqual([entry.startedAt, entry.answered, entry.lookups, entry.callCount, entry.knownUsd, entry.unpriced],
+    [first, 1, 1, 3, 0.03, 1]);
+  const actions = store.sessionActions(entry.id);
+  assert.deepEqual(actions.map(row => row.reference), ['submission', 'gesture', ...Array.from({ length: 251 }, (_, i) => String(i))]);
+  assert.equal(actions[0].callCount, 3);
+  assert.equal(entry.finishedAt, actions.at(-1)?.finishedAt);
+  assert.equal(entry.latestAt, actions.at(-1)?.startedAt);
+  assert.equal(store.trace(actions[0].id)?.spans.filter(span => span.phase === 'background').length, 3);
+});
+
+test('upgrading a ledger leaves earlier practice actions ungrouped, even with matching labels', async t => {
+  const db = new DatabaseSync(':memory:');
+  t.after(() => db.close());
+  await createActivity(db).action('Prepare practice', 'legacy', async () => {});
+  db.exec(`DROP INDEX activity_by_session;
+    ALTER TABLE activity_spans DROP COLUMN practiceSessionId;
+    ALTER TABLE activity_spans DROP COLUMN practiceMode;
+    ALTER TABLE activity_spans DROP COLUMN practiceEvent;`);
+  const store = createActivity(db);
+  await store.action('Prepare practice', 'resume', async () => store.practice('one', 'Daily mix'));
+  const [session, old] = store.report(1).actions;
+  assert.equal(session.kind, 'session');
+  assert.equal(old.kind, 'action');
+  assert.equal(store.trace(old.id)?.action.reference, 'legacy');
+  assert.deepEqual(store.sessionActions(session.id).map(a => a.reference), ['resume']);
+});

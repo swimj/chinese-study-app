@@ -28,7 +28,8 @@ test('curation and generation run as background jobs while notices follow their 
   const act = (a: Parameters<typeof journal.act>[0]) => a.type === 'answer' ? journal.act(a)
     : activity.action(a.type, a.id, () => journal.act(a));
   const trace = (ref: string) => {
-    const row = activity.report(24).actions.find(root => root.reference === ref)!;
+    const row = activity.report(24).actions.flatMap(entry =>
+      entry.kind === 'session' ? activity.sessionActions(entry.id) : [entry]).find(root => root.reference === ref)!;
     return activity.trace(row.id)!;
   };
   try {
