@@ -16,7 +16,7 @@ export class AttachmentError extends Error {
 
 // Check frame and scan structure without decoding pixels. Entropy data can
 // contain escaped marker bytes and restart markers.
-function isJpeg(bytes: Buffer): boolean {
+function isJpeg(bytes: Buffer, maxDimension: number): boolean {
   if (bytes.length < 4 || bytes.readUInt16BE(0) !== 0xffd8) return false;
   let offset = 2;
   let frame = false;
@@ -38,6 +38,10 @@ function isJpeg(bytes: Buffer): boolean {
     if (marker >= 0xc0 && marker <= 0xcf && ![0xc4, 0xc8, 0xcc].includes(marker)) {
       if (length < 11 || length !== 8 + 3 * bytes[offset + 7] ||
           !bytes.readUInt16BE(offset + 3) || !bytes.readUInt16BE(offset + 5)) return false;
+      if (bytes.readUInt16BE(offset + 3) > maxDimension ||
+          bytes.readUInt16BE(offset + 5) > maxDimension) {
+        throw new AttachmentError(413, `Screenshot exceeds ${maxDimension} pixels per side.`);
+      }
       frame = true;
     }
     if (marker === 0xda) {
@@ -53,9 +57,13 @@ export function saveAttachment(journalPath: string, bytes: Buffer): string {
   return saveJpeg(journalPath + '.attachments', bytes);
 }
 
-export function saveJpeg(directory: string, bytes: Buffer): string {
+export function validateJpeg(bytes: Buffer, maxDimension = Infinity): void {
   if (bytes.length > maxAttachmentBytes) throw new AttachmentError(413, 'Screenshot exceeds 1 MiB.');
-  if (!isJpeg(bytes)) throw new AttachmentError(400, 'Invalid JPEG screenshot.');
+  if (!isJpeg(bytes, maxDimension)) throw new AttachmentError(400, 'Invalid JPEG screenshot.');
+}
+
+export function saveJpeg(directory: string, bytes: Buffer): string {
+  validateJpeg(bytes);
   const id = createHash('sha256').update(bytes).digest('hex');
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const path = join(directory, id + '.jpg');

@@ -753,7 +753,8 @@ and import ID mappings.
 ### 1–2. Packaged service and isolation
 
 Foundation work starts with two changes, 1a and 1b. Both use synthetic
-learners and deterministic model doubles.
+learners and deterministic model doubles. See the [stage 1a guide](../hosted/README.md)
+for the capture store, disablement behavior and PostgreSQL tests.
 
 | PR | Scope and size | Needs | Proof |
 | --- | --- | --- | --- |

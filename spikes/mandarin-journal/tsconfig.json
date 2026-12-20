@@ -9,5 +9,5 @@
     "noEmit": true,
     "types": ["node"]
   },
-  "include": ["*.ts", "lookup-experiment/*.ts"]
+  "include": ["*.ts", "lookup-experiment/*.ts", "hosted/**/*.ts"]
 }

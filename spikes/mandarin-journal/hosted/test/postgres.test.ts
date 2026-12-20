@@ -1,0 +1,347 @@
+import assert from 'node:assert/strict';
+import { fork } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { once } from 'node:events';
+import { after, before, test } from 'node:test';
+import { prepare, RequestConflict } from '../capture.ts';
+import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
+import { save, reopen } from '../storage/captures.ts';
+import { claim, finish, loadInput } from '../storage/jobs.ts';
+import { AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
+import { runWorker, stub, workOnce } from '../worker.ts';
+import { connect, example, image } from './fixture.ts';
+
+const admin = connect('postgres');
+const migrator = connect('journal_migrator');
+const web = connect('journal_web');
+const single = connect('journal_web', 1);
+const worker = connect('journal_worker');
+
+before(async () => {
+  assert.match((await admin.query('show server_version')).rows[0].server_version, /^17\./);
+  await bootstrap(admin);
+  await migrate(migrator);
+  await migrate(migrator);
+});
+after(async () => {
+  await Promise.all([admin, migrator, web, single, worker].map(pool => pool.end()));
+});
+
+async function learner() {
+  return verifiedRequest(await provision(migrator, randomUUID(), 'Asia/Shanghai'));
+}
+
+async function workerFor(scope: RequestScope) {
+  const found = (await queue(worker)).find(item => item.learnerId === scope.learnerId);
+  assert.ok(found);
+  return found;
+}
+
+const tables = ['action_encounters', 'actions', 'attachments', 'encounters', 'interpretations',
+  'jobs', 'originals', 'pieces', 'receipts', 'settings', 'trace'];
+
+test('all learner relations have forced RLS, a primary key and learner-first indexes and references', async () => {
+  const { rows } = await admin.query(`
+    select n.nspname || '.' || c.relname as name,
+      c.relrowsecurity and c.relforcerowsecurity as forced,
+      exists (select from pg_index where indrelid = c.oid and indisprimary) as pk,
+      not exists (select from pg_index where indrelid = c.oid and indkey[0] <> a.attnum) as indexes,
+      not exists (
+        select from pg_constraint f
+        where f.conrelid = c.oid and f.contype = 'f' and
+          (f.conkey[1] <> a.attnum or f.confkey[1] <>
+            (select attnum from pg_attribute where attrelid = f.confrelid and attname = 'learner_id'))
+      ) as refs
+    from pg_class c join pg_namespace n on n.oid = c.relnamespace
+    left join pg_attribute a on a.attrelid = c.oid and a.attname = 'learner_id'
+    where n.nspname in ('control','journal','public') and c.relkind in ('r','v','m','p','f')
+      and c.oid <> 'control.migrations'::regclass and a.attnum is not null`);
+  assert.deepEqual(rows.map(row => row.name).sort(), ['control.learners', ...tables.map(t => 'journal.' + t)]);
+  for (const row of rows) assert.ok(row.forced && row.pk && row.indexes && row.refs, row.name);
+  const inventory = await admin.query(`
+    select relname from pg_class where relnamespace = 'journal'::regnamespace and relkind in ('r','v','m','p','f')`);
+  assert.deepEqual(inventory.rows.map(row => row.relname).sort(), tables);
+});
+
+test('runtime roles cannot administer, assume the owner, see control data or change schema', async () => {
+  for (const pool of [web, worker]) {
+    const { rows } = await pool.query(`
+      select rolsuper or rolbypassrls or rolcreaterole or rolcreatedb or rolreplication or
+        has_database_privilege(current_database(), 'CREATE,TEMP') or
+        has_schema_privilege('journal','CREATE') or has_schema_privilege('public','CREATE') or
+        exists (select from pg_auth_members where member = r.oid) or
+        exists (select from pg_class where relowner = r.oid) as elevated
+      from pg_roles r where rolname = current_user`);
+    assert.equal(rows[0].elevated, false);
+    for (const query of ['select * from control.learners', 'set role journal_owner',
+      'truncate journal.jobs', 'alter table journal.pieces disable row level security']) {
+      await assert.rejects(pool.query(query), { code: '42501' });
+    }
+  }
+  await assert.rejects(web.query('select * from journal.work_queue()'), { code: '42501' });
+  await assert.rejects(web.query('select lease_token from journal.jobs'), { code: '42501' });
+  await assert.rejects(web.query('select * from journal.trace'), { code: '42501' });
+  await assert.rejects(worker.query('delete from journal.originals'), { code: '42501' });
+});
+
+test('concurrent learners, shared request and note, distinct then identical screenshots, reopen and publish', async () => {
+  const scopes = await Promise.all([learner(), learner()]);
+  for (const markers of [[1, 2], [3, 3]]) {
+    const samples = markers.map(example);
+    const receipts = await Promise.all(scopes.map((scope, i) =>
+      save(web, scope, { ...samples[i].capture, requestId: 'same-' + markers[0] })));
+    assert.notEqual(receipts[0].jobId, receipts[1].jobId);
+    const reader = connect('journal_web', 1);
+    const ids = new Set<string>();
+    try {
+      for (const [i, scope] of scopes.entries()) {
+        const { pieceId } = receipts[i];
+        assert.equal(await reopen(reader, scope, receipts[1-i].pieceId), null);
+        const opened = await reopen(reader, scope, pieceId);
+        assert.ok(opened);
+        ids.add(opened.attachmentId);
+        assert.equal(opened.result, null);
+        assert.deepEqual(opened.jpeg, samples[i].source.screenshot);
+        const mapped = await scoped(reader, scope, (client, owner) => client.query(`
+          select note, encode(digest,'hex') as digest, size_bytes as size, media_type as media
+          from journal.originals join journal.attachments using (learner_id, attachment_id)
+          where learner_id = $1 and attachment_id = $2`, [owner, opened.attachmentId]));
+        assert.deepEqual(mapped.rows, [samples[i].expected]);
+      }
+    } finally { await reader.end(); }
+    assert.equal(ids.size, 2);
+
+    for (const scope of scopes) {
+      const history = await scoped(web, scope, (client, owner) => client.query(`
+        select recorded_order::int as position from journal.actions
+        where learner_id = $1 order by recorded_order`, [owner]));
+      assert.deepEqual(history.rows.map(row => row.position), markers[0] === 1 ? [1] : [1, 2]);
+    }
+    const stop = new AbortController();
+    const running = runWorker(worker, stop.signal);
+    try {
+      for (const [i, scope] of scopes.entries()) {
+        const { pieceId } = receipts[i];
+        let opened;
+        for (let poll = 0; poll < 100; poll++) {
+          opened = await reopen(web, scope, pieceId);
+          if (opened?.result) break;
+          await new Promise(resolve => setTimeout(resolve, 20));
+        }
+        assert.equal(opened?.author, 'journal-stub/v1');
+        assert.deepEqual(JSON.parse(opened.result!), {
+          note: samples[i].source.text, imageSha256: samples[i].expected.digest,
+        });
+      }
+    } finally { stop.abort(); await running; }
+  }
+});
+
+test('one backend alternates after commit, rollback and query cancellation. Foreign writes fail', async () => {
+  const a = await learner(), b = await learner();
+  const [one, two] = await Promise.all([save(web, a, example(1).capture), save(web, b, example(2).capture)]);
+  const pid = async () => (await single.query('select pg_backend_pid() as pid')).rows[0].pid;
+  // Even a serialized copy of a valid scope is untrusted request data.
+  await assert.rejects(save(single, JSON.parse(JSON.stringify(a)), example(1).capture), AccessDenied);
+  const backend = await pid();
+  const all = 'select piece_id from journal.pieces';
+  async function check(scope: RequestScope, id: string) {
+    assert.deepEqual((await single.query(all)).rows, []);
+    assert.deepEqual((await scoped(single, scope, client => client.query(all))).rows, [{ piece_id: id }]);
+    assert.equal(await pid(), backend);
+  }
+  await check(a, one.pieceId);
+  await assert.rejects(scoped(single, b, client => client.query('select 1/0')), { code: '22012' });
+  await check(a, one.pieceId);
+  await assert.rejects(scoped(single, a, async client => {
+    await client.query("set local statement_timeout = '25ms'");
+    await client.query('select pg_sleep(2)');
+  }), { code: '57014' });
+  await check(b, two.pieceId);
+  await assert.rejects(scoped(single, a, client => client.query(
+    "insert into journal.actions(learner_id, action_id, kind, recorded_order) values ($1,gen_random_uuid(),'capture',42)",
+    [b.learnerId])), { code: '42501' });
+  await assert.rejects(scoped(single, a, client => client.query(
+    'insert into journal.action_encounters values ($1,$2,$3)', [a.learnerId, one.actionId, two.encounterId])),
+    { code: '23503' });
+  const workerA = await workerFor(a);
+  const changed = await scoped(worker, workerA, client => client.query(
+    "update journal.jobs set status = 'failed' where job_id = $1", [two.jobId]));
+  assert.equal(changed.rowCount, 0);
+  await assert.rejects(scoped(worker, workerA, client => client.query(
+    'update journal.jobs set learner_id = $1', [b.learnerId])), { code: '42501' });
+  await check(a, one.pieceId);
+});
+
+test('late save failure rolls back every row. Concurrent replay has one effect and changed content conflicts', async () => {
+  const a = await learner();
+  const { capture } = example(5);
+  const counts = async () => {
+    const result: Record<string, number> = {};
+    for (const name of tables) {
+      const { rows } = await admin.query('select count(*)::int as n from journal.' + name + ' where learner_id=$1',
+        [a.learnerId]);
+      result[name] = rows[0].n;
+    }
+    return result;
+  };
+  const before = await counts();
+  await admin.query('revoke insert (learner_id, job_id, action_id, encounter_id, generation) on journal.jobs from journal_web');
+  try { await assert.rejects(save(web, a, capture), { code: '42501' }); }
+  finally { await admin.query('grant insert (learner_id, job_id, action_id, encounter_id, generation) on journal.jobs to journal_web'); }
+  assert.deepEqual(await counts(), before);
+  const first = await Promise.all([save(web, a, capture), save(web, a, capture)]);
+  assert.deepEqual(first[0], first[1]);
+  assert.deepEqual(await save(web, a, capture), first[0]);
+  await assert.rejects(save(web, a, { ...capture, jpeg: image(6) }), RequestConflict);
+  await assert.rejects(save(web, a, { ...capture, note: 'different' }), RequestConflict);
+  const saved = await counts();
+  for (const name of tables) assert.equal(saved[name], ['interpretations','trace'].includes(name) ? 0 : 1, name);
+});
+
+test('strict body, existing JPEG structure and size checks plus bounds on both dimensions', () => {
+  const { capture } = example(5);
+  assert.throws(() => prepare({ ...capture, ...{ learnerId: randomUUID() } }));
+  for (const jpeg of [Buffer.alloc(1048577), capture.jpeg.subarray(0, -1)]) {
+    assert.throws(() => prepare({ ...capture, jpeg }));
+  }
+  for (const offset of [5, 7]) {
+    const jpeg = image(1);
+    jpeg.writeUInt16BE(8193, jpeg.indexOf(Buffer.from([255,192])) + offset);
+    assert.throws(() => prepare({ ...capture, jpeg }), { status: 413 });
+  }
+});
+
+async function expire(scope: RequestScope) {
+  const { rowCount } = await admin.query(`
+    update journal.jobs set lease_until = clock_timestamp() - interval '1 second'
+    where learner_id = $1 and status = 'running'`, [scope.learnerId]);
+  assert.equal(rowCount, 1);
+}
+
+async function state(scope: RequestScope) {
+  const { rows } = await admin.query(`
+    select status, attempts, lease_token is null as released,
+      (select count(*)::int from journal.interpretations i where i.learner_id = j.learner_id and i.job_id = j.job_id) as effects,
+      (select count(*)::int from journal.trace t where t.learner_id = j.learner_id and t.job_id = j.job_id and event = 'published') as published
+    from journal.jobs j where learner_id = $1 order by available_at`, [scope.learnerId]);
+  return rows;
+}
+
+const done = (attempts: number) => ({ status: 'done', attempts, released: true, effects: 1, published: 1 });
+
+for (const phase of ['claimed', 'replied', 'committed']) {
+  test('SIGKILL after ' + phase + ' leaves one effect after restart', { timeout: 15000 }, async () => {
+    const scope = await learner();
+    await save(web, scope, example(5).capture);
+    const child = fork(new URL('crash-worker.ts', import.meta.url), [scope.learnerId, phase]);
+    const exit = once(child, 'exit');
+    try {
+      const message = await Promise.race([once(child, 'message'), exit]);
+      assert.equal(message[0], phase);
+    } finally {
+      child.kill('SIGKILL');
+      assert.equal((await exit)[1], 'SIGKILL');
+    }
+    if (phase !== 'committed') await expire(scope);
+    const next = await workerFor(scope);
+    assert.equal(await workOnce(worker, next), phase !== 'committed');
+    assert.equal(await workOnce(worker, next), false);
+    assert.deepEqual(await state(scope), [done(phase === 'committed' ? 1 : 2)]);
+  });
+}
+
+test('two workers race to reclaim an expired lease. Late success and failure cannot replace the winner', async () => {
+  const scope = await learner();
+  await save(web, scope, example(1).capture);
+  const owner = await workerFor(scope);
+  const old = await claim(worker, owner);
+  assert.ok(old);
+  const input = await loadInput(worker, old);
+  assert.ok(input);
+  await expire(scope);
+  const reply = await stub(input);
+  assert.equal(await finish(worker, old, input.fingerprint, reply), false);
+  const claims = await Promise.all([claim(worker, owner), claim(worker, owner)]);
+  const [winner] = claims.filter(job => job !== null);
+  assert.equal(claims.filter(Boolean).length, 1);
+  assert.notEqual(winner.token, old.token);
+  assert.equal(await loadInput(worker, old), null);
+  assert.equal(await finish(worker, old, input.fingerprint, null), false);
+  assert.equal(await finish(worker, old, input.fingerprint, reply), false);
+  assert.equal(await finish(worker, winner, Buffer.alloc(32), reply), false);
+  assert.equal(await finish(worker, winner, input.fingerprint, reply), true);
+  assert.equal(await finish(worker, winner, input.fingerprint, reply), false);
+  assert.deepEqual(await state(scope), [done(2)]);
+});
+
+test('a disabled learner loses queued work, held replies and old access even across re-enable', async () => {
+  const a = await learner(), b = await learner();
+  const { capture } = example(1);
+  await save(web, a, capture);
+  await save(web, a, { ...capture, requestId: 'queued' });
+  const owner = await workerFor(a);
+  const held = await claim(worker, owner);
+  assert.ok(held);
+  const input = await loadInput(worker, held);
+  assert.ok(input);
+  await setEnabled(migrator, a.learnerId, false);
+  await assert.rejects(save(web, a, capture), AccessDenied);
+  await assert.rejects(save(web, a, { ...capture, requestId: 'new' }), AccessDenied);
+  assert.ok(!(await queue(worker)).some(row => row.learnerId === a.learnerId));
+  await save(web, b, capture);
+  assert.ok(await workOnce(worker, await workerFor(b)));
+  const fresh = verifiedRequest(await setEnabled(migrator, a.learnerId, true));
+  await assert.rejects(save(web, a, capture), AccessDenied);
+  assert.equal(await finish(worker, held, input.fingerprint, await stub(input)), false);
+  assert.equal(await workOnce(worker, await workerFor(fresh)), false);
+  const cancelled = await state(a);
+  assert.equal(cancelled.length, 2);
+  for (const job of cancelled) {
+    assert.equal(job.status, 'cancelled');
+    assert.ok(job.released && !job.effects);
+  }
+  await save(web, fresh, { ...capture, requestId: 'new' });
+  assert.ok(await workOnce(worker, await workerFor(fresh)));
+});
+
+test('dispatch releases the transaction and rejects a reply after an access change', async () => {
+  const scope = await learner();
+  const { capture } = example(7);
+  const receipt = await save(web, scope, capture);
+  let replay;
+  const result = await workOnce(worker, await workerFor(scope), async input => {
+    // This round trip must be possible before the worker returns its reply.
+    await setEnabled(migrator, scope.learnerId, false);
+    const fresh = verifiedRequest(await setEnabled(migrator, scope.learnerId, true));
+    replay = await save(web, fresh, capture);
+    return stub(input);
+  });
+  assert.deepEqual(replay, receipt);
+  assert.equal(result, false);
+  assert.deepEqual(await state(scope), [
+    { status: 'cancelled', attempts: 1, released: true, effects: 0, published: 0 },
+  ]);
+});
+
+test('failed dispatch backs off and stops after three tries, even on a final crash', async () => {
+  for (const crash of [false, true]) {
+    const scope = await learner();
+    await save(web, scope, example(1).capture);
+    const owner = await workerFor(scope);
+    for (let i = 1; i <= 3; i++) {
+      if (i === 3 && crash) {
+        assert.ok(await claim(worker, owner));
+        await expire(scope);
+      } else {
+        assert.ok(await workOnce(worker, owner, async () => { throw new Error('synthetic failure'); }));
+        assert.equal(await claim(worker, owner), null);
+        await admin.query(`
+          update journal.jobs set available_at = now() where learner_id = $1 and status = 'queued'`,
+          [scope.learnerId]);
+      }
+    }
+    assert.equal(await claim(worker, owner), null);
+    assert.deepEqual(await state(scope), [{ status: 'failed', attempts: 3, released: true, effects: 0, published: 0 }]);
+  }
+});

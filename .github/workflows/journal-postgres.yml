@@ -1,0 +1,33 @@
+name: Journal PostgreSQL
+on:
+  pull_request:
+    paths: &paths
+      - 'spikes/mandarin-journal/**'
+      - '.github/workflows/journal-postgres.yml'
+  push:
+    branches: [main]
+    paths: *paths
+permissions:
+  contents: read
+jobs:
+  isolation:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: spikes/mandarin-journal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: spikes/mandarin-journal/package-lock.json
+      - run: npm ci
+      - run: npm run check
+      - run: |
+          if ! test -x /usr/lib/postgresql/17/bin/initdb; then
+            sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+            sudo apt-get install -y postgresql-17
+          fi
+          PATH=/usr/lib/postgresql/17/bin:$PATH npm run test:hosted

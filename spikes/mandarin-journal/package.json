@@ -32,7 +32,8 @@
     "journal:priority": "node priority-report.ts",
     "journal:rejudge": "node --env-file-if-exists=../../.env --env-file-if-exists=.env admission-rerun.ts",
     "journal:import-hosted": "node hosted-import.ts",
-    "pull-dev-notes": "node pull-dev-notes.ts"
+    "pull-dev-notes": "node pull-dev-notes.ts",
+    "test:hosted": "bash hosted/test/postgres.sh"
   },
   "dependencies": {
     "@openai/agents": "0.22.0",
@@ -41,12 +42,14 @@
     "openai": "7.62.0",
     "parse5": "^8.1.1",
     "pdfjs-dist": "6.5.438",
+    "pg": "^8.23.1",
     "pinyin-pro": "^3.29.5",
     "zod": "^4.0.0"
   },
   "devDependencies": {
     "@playwright/test": "^1.66.0",
     "@types/node": "^24.0.0",
+    "@types/pg": "^8.23.1",
     "happy-dom": "21.0.4",
     "smol-toml": "^1.9.1",
     "typescript": "^5.9.3"

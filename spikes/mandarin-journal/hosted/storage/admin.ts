@@ -1,0 +1,62 @@
+import { readFile } from 'node:fs/promises';
+import type { Pool } from 'pg';
+import { bind, transaction, type Identity } from './transaction.ts';
+
+const sql = (name: string) => readFile(new URL(name, import.meta.url), 'utf8');
+
+export async function bootstrap(admin: Pool) {
+  const setup = await sql('bootstrap.sql');
+  await transaction(admin, async client => { await client.query(setup); });
+}
+
+const versions = ['001_capture'];
+
+export async function migrate(migrator: Pool) {
+  await transaction(migrator, async client => {
+    await client.query('set local role journal_owner');
+    await client.query('lock table control.migrations in exclusive mode');
+    const { rows } = await client.query<{ version: string }>(
+      'select version from control.migrations order by version');
+    if (rows.some(({ version }, i) => version !== versions[i])) throw new Error('Unknown migration history');
+    for (const version of versions.slice(rows.length)) {
+      await client.query(await sql(`migrations/${version}.sql`));
+      await client.query('insert into control.migrations(version) values ($1)', [version]);
+    }
+  });
+}
+
+// Offline operations. No runtime login can assume journal_owner.
+export function provision(migrator: Pool, learnerId: string, timeZone: string): Promise<Identity> {
+  new Intl.DateTimeFormat('en', { timeZone });
+  return transaction(migrator, async client => {
+    await client.query('set local role journal_owner');
+    await bind(client, learnerId);
+    const { rows } = await client.query<Identity>(`
+      insert into control.learners(learner_id) values ($1)
+      returning learner_id as "learnerId", generation`, [learnerId]);
+    await client.query('insert into journal.settings values ($1, $2)', [learnerId, timeZone]);
+    return rows[0];
+  });
+}
+
+export function setEnabled(migrator: Pool, learnerId: string, enabled: boolean): Promise<Identity> {
+  return transaction(migrator, async client => {
+    await client.query('set local role journal_owner');
+    await bind(client, learnerId);
+    const { rows } = await client.query<Identity>(`
+      update control.learners set enabled = $2, generation = generation + (enabled <> $2)::integer
+      where learner_id = $1 returning learner_id as "learnerId", generation`, [learnerId, enabled]);
+    if (!rows.length) throw new Error('Unknown learner');
+    if (!enabled) {
+      await client.query(`
+        with stopped as (
+          update journal.jobs set status = 'cancelled', lease_token = null, lease_until = null
+          where learner_id = $1 and status in ('running','queued')
+          returning learner_id, job_id, attempts
+        )
+        insert into journal.trace(learner_id, job_id, attempt, event)
+        select learner_id, job_id, attempts, 'cancelled' from stopped`, [learnerId]);
+    }
+    return rows[0];
+  });
+}
