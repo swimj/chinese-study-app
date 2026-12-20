@@ -67,6 +67,70 @@ alongside the database and its [other sidecars](#select-install-or-roll-back-a-l
 Keep these files private. A branch copy that needs its screenshots opens them
 from `.local/live-copy.sqlite.attachments/`.
 
+## Seal and check a stopped copy for hosted import
+
+Use this offline check before a [personal import](design/hosted-service.md#produce-and-load-a-consistent-set).
+Only the operator on the source machine takes the copy. Agents use synthetic
+fixtures only. Keep the copy, its manifest and temporary storage private.
+
+1. Record the source checkout's full Git commit, the learner's confirmed IANA
+   time zone and the active language release ID. Have the [same release](#fetch-the-language-assets)
+   installed for the check. Close browser tabs, stop local and extension
+   intake, the Tutor bridge, CLI writers, workers and the server together.
+   Keep them stopped until the set is sealed and checked.
+2. Create a fresh private parent directory outside the journal home and
+   checkout with `umask 077`. Make an empty `copy/` inside it. Use physical
+   paths throughout, without symbolic or hard links. Copy the standalone
+   database with all commits applied as `copy/journal.sqlite`. If copying raw
+   SQLite files, take the database, `-wal` and `-shm` from the same stop,
+   preserving both suffixes on the new name. Never discard a WAL or mix
+   snapshots. If only one companion exists, obtain a fresh consistent set.
+3. Copy every existing sibling below with the same base-name change. Preserve
+   empty directories and leave absent components absent. Check the names
+   and file counts against the stopped original. Account for unexpected
+   siblings before proceeding.
+
+   | Suffix | Contents |
+   | --- | --- |
+   | `.attachments/` | Learner JPEG originals |
+   | `.lookups/` | Decisions and wrong flags |
+   | `.catalog.json` | Learned entries and growth receipts |
+   | `.catalog.json.bak` | Previous catalog for recovery only |
+   | `.dev-notes/` | Developer screenshots |
+
+4. From the Journal package, set `SET` to the private parent's absolute path,
+   `REVISION` to the recorded commit, `ZONE` to the confirmed zone and
+   `RELEASE` to the release ID (for example `v1` or `seed`). Run
+
+   ```sh
+   node hosted/source/cli.ts seal "$SET/copy" "$SET/manifest.json" "$REVISION" "$ZONE" "$RELEASE"
+   node hosted/source/cli.ts check "$SET/copy" "$SET/manifest.json"
+   ```
+
+   Sealing creates a new external manifest with the release digest, component
+   states and each file's relative name, byte length and SHA-256. Protect it
+   independently. The seal detects changes since copying. It cannot establish
+   that an unreferenced file was originally present or prove the origin of
+   a database paired with an unrelated WAL and matching SHM.
+5. On refusal, keep the set intact and investigate the reported category.
+   Retake a damaged copy. For storage drift update the [classification](hosted/source/tables.ts)
+   and reader together. Never repair the sealed files or regenerate a
+   manifest to clear a mismatch. After success secure and encrypt the set
+   and manifest before resuming local use. The command provides no encryption.
+
+The checker reads the set into memory. Allow space for a disposable SQLite
+duplicate outside the set. Raw recovery compares the rebuilt WAL index with
+the native-endian SHM header, then opens the normalized duplicate read-only.
+Use a machine with the same byte order as the source. The
+[private reader](hosted/source/reader.ts) retains raw rows, including transient
+fields. Only the inventory is suitable for sharing. Outstanding counts can
+overlap and do not authorize replay. Historical sources without a surviving
+anchor remain unknown. Unreferenced images remain in the set. Broken required
+links block import. Exclusions identify recovery-only and operational state.
+
+Run `node --test journal-source.test.ts` for synthetic rehearsals. The command
+starts no server, job or model and makes no PostgreSQL connection.
+
 ## Collect developer notes
 
 Developer mode is off by default. Enabling it lets **anyone who can reach the journal** read and write feedback and screenshots. Use it only on a trusted network. The snapshot can include private conversations and the image can show unfinished answers or drafts.

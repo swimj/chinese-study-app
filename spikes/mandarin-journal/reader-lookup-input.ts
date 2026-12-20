@@ -10,7 +10,7 @@ const practiceSource = z.strictObject({ kind: z.literal('practice'), cardId: ide
   bounds: boundsSchema.optional(),
 }).refine(source => !source.bounds || source.part === 'prompt');
 type LookupBounds = z.infer<typeof boundsSchema>;
-const textSource = z.discriminatedUnion('kind', [
+export const textSource = z.discriminatedUnion('kind', [
   practiceSource,
   z.strictObject({ kind: z.literal('chat'), threadId: identifier, messageId: identifier }),
   z.strictObject({ kind: z.literal('tutor'), messageId: identifier }),

@@ -124,11 +124,11 @@ function collect(groups: Map<string, Group>, key: string, hit: Occurrence, retai
 /** Each gesture contributes its latest unflagged answer, including a correction
  * to the span or sense. Failed and flagged rechecks leave an earlier valid
  * answer in place. The time of the encounter is the time of the original tap. */
-function collectLookups(path: string, includeRead: boolean) {
+export function collectLookups(rows: Iterable<ReaderDecisionRow>, includeRead: boolean) {
   const samples = new Set<string>();
   const gestures: ReaderDecisionRow[] = [];
   const rechecks = new Map<string, ReaderDecisionRow[]>();
-  for (const row of readerLedger(path).rows()) {
+  for (const row of rows) {
     if (row.previousDecisionId) {
       const children = rechecks.get(row.previousDecisionId) ?? [];
       children.push(row);
@@ -174,7 +174,7 @@ function collectLookups(path: string, includeRead: boolean) {
 }
 
 export function lookupEncounters(path: string): LookupEncounter[] {
-  return collectLookups(path, false).encounters;
+  return collectLookups(readerLedger(path).rows(), false).encounters;
 }
 
 // The newest lookup may replace the representative sentence without
@@ -191,7 +191,7 @@ export function readingEvidence(path: string) {
   let cached: { modified?: bigint } & ReturnType<typeof collectLookups> | undefined;
   function evidence() {
     const modified = statSync(directory, { throwIfNoEntry: false, bigint: true })?.mtimeNs;
-    if (!cached || cached.modified !== modified) cached = { modified, ...collectLookups(path, true) };
+    if (!cached || cached.modified !== modified) cached = { modified, ...collectLookups(readerLedger(path).rows(), true) };
     return cached;
   }
   const read = (use: 'encounters' | 'read' = 'encounters') => evidence()[use];

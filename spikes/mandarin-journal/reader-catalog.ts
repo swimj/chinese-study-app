@@ -176,10 +176,21 @@ type CatalogCommit = {
 };
 export type ReceiptObserver = (db: DatabaseSync, receipt: GrowthReceipt) => void;
 
+function seedEntries(release: LanguageRelease) {
+  const seedFile = new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url);
+  return release.generated ? [] : entriesSchema.parse(JSON.parse(readFileSync(seedFile, 'utf8')));
+}
+
+// Validate an already-read snapshot without opening the writable catalog store.
+export function inspectCatalog(source: unknown, release: LanguageRelease) {
+  const file = fileSchema.parse(source);
+  const { resolveSense } = readCatalog(file, seedEntries(release), release);
+  return { file, resolveSense };
+}
+
 export function openReaderCatalog(databasePath: string, release = openLanguageRelease('seed')) {
   const path = databasePath + '.catalog.json';
-  const seedFile = new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url);
-  const seed = release.generated ? [] : entriesSchema.parse(JSON.parse(readFileSync(seedFile, 'utf8')));
+  const seed = seedEntries(release);
   let cached: { stamp: string; file: CatalogFile; view: ReturnType<typeof readCatalog> } | undefined;
 
   function current() {
