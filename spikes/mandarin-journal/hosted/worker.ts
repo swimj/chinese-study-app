@@ -7,7 +7,7 @@ import { AccessDenied, queue, type WorkerScope } from './storage/transaction.ts'
 
 export async function stub({ note, jpeg }: Original): Promise<Interpretation> {
   return { author: 'journal-stub/v1', result: JSON.stringify({
-    note, imageSha256: createHash('sha256').update(jpeg).digest('hex'),
+    note, imageSha256: jpeg && createHash('sha256').update(jpeg).digest('hex'),
   }) };
 }
 

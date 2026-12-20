@@ -45,7 +45,8 @@ test('all learner relations have forced RLS, a primary key and learner-first ind
     select n.nspname || '.' || c.relname as name,
       c.relrowsecurity and c.relforcerowsecurity as forced,
       exists (select from pg_index where indrelid = c.oid and indisprimary) as pk,
-      not exists (select from pg_index where indrelid = c.oid and indkey[0] <> a.attnum) as indexes,
+      not exists (select from pg_index where indrelid = c.oid and indkey[0] <> a.attnum
+          and indexrelid <> 'control.unique_identity'::regclass) as indexes,
       not exists (
         select from pg_constraint f
         where f.conrelid = c.oid and f.contype = 'f' and
@@ -56,7 +57,7 @@ test('all learner relations have forced RLS, a primary key and learner-first ind
     left join pg_attribute a on a.attrelid = c.oid and a.attname = 'learner_id'
     where n.nspname in ('control','journal','public') and c.relkind in ('r','v','m','p','f')
       and c.oid <> 'control.migrations'::regclass and a.attnum is not null`);
-  assert.deepEqual(rows.map(row => row.name).sort(), ['control.learners', ...tables.map(t => 'journal.' + t)]);
+  assert.deepEqual(rows.map(row => row.name).sort(), ['control.learners', 'control.signed_out', ...tables.map(t => 'journal.' + t)]);
   for (const row of rows) assert.ok(row.forced && row.pk && row.indexes && row.refs, row.name);
   const inventory = await admin.query(`
     select relname from pg_class where relnamespace = 'journal'::regnamespace and relkind in ('r','v','m','p','f')`);
@@ -73,7 +74,7 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
         exists (select from pg_class where relowner = r.oid) as elevated
       from pg_roles r where rolname = current_user`);
     assert.equal(rows[0].elevated, false);
-    for (const query of ['select * from control.learners', 'set role journal_owner',
+    for (const query of ['select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
       'truncate journal.jobs', 'alter table journal.pieces disable row level security']) {
       await assert.rejects(pool.query(query), { code: '42501' });
     }
@@ -99,6 +100,7 @@ test('concurrent learners, shared request and note, distinct then identical scre
         assert.equal(await reopen(reader, scope, receipts[1-i].pieceId), null);
         const opened = await reopen(reader, scope, pieceId);
         assert.ok(opened);
+        assert.ok(opened.attachmentId);
         ids.add(opened.attachmentId);
         assert.equal(opened.result, null);
         assert.deepEqual(opened.jpeg, samples[i].source.screenshot);
@@ -344,4 +346,19 @@ test('failed dispatch backs off and stops after three tries, even on a final cra
     assert.equal(await claim(worker, owner), null);
     assert.deepEqual(await state(scope), [{ status: 'failed', attempts: 3, released: true, effects: 0, published: 0 }]);
   }
+});
+
+test('a note alone has no attachment and uses the same one-result and retry rules', async () => {
+  const scope = await learner();
+  const input = { note: '  怎么说？\n', requestId: 'text', jpeg: null };
+  const first = await save(web, scope, input);
+  assert.deepEqual(await save(web, scope, input), first);
+  await assert.rejects(save(web, scope, { ...input, jpeg: image(8) }), RequestConflict);
+  assert.ok(await workOnce(worker, await workerFor(scope)));
+  const opened = await reopen(web, scope, first.pieceId);
+  assert.equal(opened?.attachmentId, null);
+  assert.equal(opened.jpeg, null);
+  assert.equal(opened.status, 'done');
+  assert.deepEqual(JSON.parse(opened.result!), { note: input.note, imageSha256: null });
+  assert.equal(await workOnce(worker, await workerFor(scope)), false);
 });

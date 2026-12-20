@@ -1,0 +1,28 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Mandarin Journal</title>
+<link rel="stylesheet" href="/journal.css">
+<script defer crossorigin="anonymous" src="ISSUER/npm/@clerk/ui@1/dist/ui.browser.js"></script>
+<script defer crossorigin="anonymous" data-clerk-publishable-key="PUBLISHABLE" src="ISSUER/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
+<script defer src="/journal.js"></script>
+<main>
+  <header><h1>Mandarin Journal</h1><button hidden id="exit">Sign out</button></header>
+  <div id="gate" role="status">Checking sign-in…</div>
+  <button hidden id="reload">Return to sign-in</button>
+  <div id="journal" hidden>
+    <form autocomplete="off">
+      <label for="note">New note</label>
+      <textarea id="note" rows="4" required maxlength="20000" autocomplete="off"></textarea>
+      <label for="file">Screenshot <small>Optional · JPEG up to 1 MiB</small></label>
+      <input type="file" accept="image/jpeg" id="file">
+      <button id="save">Save note</button>
+      <span id="feedback" role="status"></span>
+    </form>
+    <section id="original" hidden tabindex="-1" aria-label="Saved note"></section>
+    <h2>History</h2>
+    <div id="list"></div>
+  </div>
+</main>
+</html>
