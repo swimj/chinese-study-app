@@ -5,7 +5,7 @@
 const byId = id => document.getElementById(id);
 const gate = byId('gate'), journal = byId('journal'), exit = byId('exit');
 const draftKey = 'journal.capture', activeKey = 'journal.activeSession';
-const initialSession = localStorage.getItem(activeKey);
+let initialSession;
 const controller = new AbortController();
 const signal = controller.signal;
 let session, view, imageUrl, recheck = 0;
@@ -20,7 +20,7 @@ function closeView(message, clear = true) {
   controller.abort();
   releaseImage();
   journal.replaceChildren();
-  if (clear) sessionStorage.removeItem(draftKey);
+  if (clear) storeDraft(null);
   gate.textContent = message;
   exit.hidden = true;
   byId('reload').hidden = false;
@@ -73,8 +73,8 @@ async function request(path, data, signingOut = false) {
 async function signOut() {
   closeView('Signing out…');
   byId('reload').hidden = true;
-  localStorage.setItem(activeKey, 'signed-out:' + session.id);
   try {
+    localStorage.setItem(activeKey, 'signed-out:' + session.id);
     await request('sign-out', undefined, true);
     await Clerk.signOut({ sessionId: session.id });
     location.replace('/');
@@ -114,20 +114,21 @@ async function openNote(id) {
       image.src = imageUrl = URL.createObjectURL(blob);
       section.insertBefore(image, status);
     }
-    async function update(data) {
+    let data = note;
+    while (active() && data.status === 'pending') {
+      status.textContent = 'Interpretation pending…';
+      await new Promise(resolve => setTimeout(resolve, 1200));
       if (!active()) return;
-      if (data.status === 'ready') {
-        const { note, imageSha256 } = JSON.parse(data.result);
-        status.textContent = 'Interpretation ready · Test result\n' + note + (imageSha256 ? '\nScreenshot included.' : '');
-      } else if (data.status === 'failed') {
-        status.textContent = 'Interpretation failed. Your original is saved.';
-      } else {
-        status.textContent = 'Interpretation pending…';
-        await new Promise(resolve => setTimeout(resolve, 1200));
-        if (active()) await update(await request(path));
-      }
+      data = await request(path);
     }
-    await update(note);
+    if (!active()) return;
+    if (data.status === 'ready') {
+      const { note: text, imageSha256 } = JSON.parse(data.result);
+      status.replaceChildren(element('strong', 'Interpretation ready · Test result'),
+        '\n' + text + (imageSha256 ? '\nScreenshot included.' : ''));
+    } else {
+      status.textContent = 'Interpretation failed. Your original is saved.';
+    }
   } catch {
     if (active()) section.textContent = 'Could not load the note. Reopen it from History to retry.';
   }
@@ -152,20 +153,38 @@ async function historyList() {
   }
 }
 
+// If private browsing or a quota blocks tab storage, the in-memory form
+// can still submit. Never fall back to cross-tab storage for note text.
+function storeDraft(draft) {
+  try {
+    if (draft) sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    else sessionStorage.removeItem(draftKey);
+  } catch {
+    if (draft) storeDraft(null);
+  }
+}
+
+function readDraft() {
+  try {
+    const value = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
+    if (value?.view === view && typeof value.note === 'string' && typeof value.requestId === 'string') return value;
+  } catch { /* Unavailable or corrupt storage. */ }
+  storeDraft(null);
+  return null;
+}
+
 function captureForm() {
   const note = byId('note'), file = byId('file'), save = byId('save'), feedback = byId('feedback');
-  const previous = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
-  let draft = previous?.view === view ? previous : null;
-  if (!draft) sessionStorage.removeItem(draftKey);
+  let draft = readDraft();
   note.value = draft?.note ?? '';
   if (draft?.image) feedback.textContent = 'Select the screenshot again before retrying.';
   if (draft?.attempted) save.textContent = 'Retry save';
 
   function persist() {
-    if (current()) sessionStorage.setItem(draftKey, JSON.stringify(draft));
+    if (current()) storeDraft(draft);
   }
   note.oninput = () => {
-    draft = { view, note: note.value, requestId: crypto.randomUUID() };
+    draft = { view, note: note.value, image: !!file.files.length, requestId: crypto.randomUUID() };
     feedback.textContent = '';
     save.textContent = 'Save note';
     persist();
@@ -178,7 +197,7 @@ function captureForm() {
     event.preventDefault();
     if (!current() || save.disabled || !note.value.trim()) return;
     const image = file.files[0];
-    if (draft?.image && !image) {
+    if (draft?.attempted && draft.image && !image) {
       feedback.textContent = 'Select the original screenshot to retry.';
       return;
     }
@@ -202,7 +221,7 @@ function captureForm() {
       if (!current()) return;
       const { pieceId } = await request('saves', { note: draft.note, requestId: draft.requestId, jpeg });
       if (!current()) return;
-      sessionStorage.removeItem(draftKey);
+      storeDraft(null);
       draft = null;
       note.value = file.value = '';
       save.textContent = 'Save note';
@@ -212,8 +231,13 @@ function captureForm() {
     } catch (error) {
       if (!current()) return;
       save.textContent = 'Retry save';
-      feedback.textContent = ['400', '413'].includes(error.message) ?
-        'Check the note and JPEG (up to 8192 pixels per side).' : 'Save unconfirmed. Retry with the same note and screenshot.';
+      if (['400', '413'].includes(error.message)) {
+        draft.attempted = false;
+        persist();
+        feedback.textContent = 'Check the note and JPEG (up to 8192 pixels per side).';
+      } else if (error.message === '422') {
+        feedback.textContent = 'This save already used a different screenshot. Check History or retry with the original.';
+      } else feedback.textContent = 'Save unconfirmed. Retry with the same note and screenshot.';
     } finally {
       if (current()) save.disabled = file.disabled = note.readOnly = false;
     }
@@ -243,11 +267,12 @@ async function verify() {
 }
 
 async function boot() {
+  initialSession = localStorage.getItem(activeKey);
   await Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
   if (signal.aborted) return;
   session = Clerk.session;
   if (!session) {
-    sessionStorage.removeItem(draftKey);
+    storeDraft(null);
     gate.textContent = '';
     Clerk.mountSignIn(gate, { routing: 'hash', forceRedirectUrl: location.origin });
     return;

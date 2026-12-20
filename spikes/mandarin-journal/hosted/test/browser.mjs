@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { SignJWT } from 'jose';
 import { chromium, request } from 'playwright';
-import { connect, image } from './fixture.ts';
+import { connect } from './fixture.ts';
 
 const admin = connect('postgres');
 const dir = process.env.JOURNAL_TEST_SOCKET;
@@ -44,9 +44,10 @@ function fails(pattern, overrides = {}, name = 'web') {
   assert.throws(() => execFileSync('./node', ['hosted/' + name + '.ts'], { ...args, env: { ...env, ...overrides } }),
     error => pattern.test(error.stderr.toString()));
 }
+let visitNumber = 0;
 function token(who, overrides = {}) {
   const now = Math.floor(Date.now() / 1000);
-  return new SignJWT({ iss: issuer, sub: 'user_' + who, sid: 'sess_' + who, azp: origin, v: 2,
+  return new SignJWT({ iss: issuer, sub: 'user_' + who, sid: 'sess_' + who + visitNumber, azp: origin, v: 2,
     nbf: now - 1, iat: now, exp: now + 60, ...overrides })
     .setProtectedHeader({ alg: 'RS256', typ: 'JWT' }).sign(privateKey);
 }
@@ -102,6 +103,9 @@ async function boundaries() {
     assert.equal((await api.get('/api/view', { headers: await bearer('A', claims) })).status(), 401);
   }
   assert.equal((await api.get('/api/view', { headers: { Authorization: 'Bearer broken' } })).status(), 401);
+  const [head, body, signature] = (await token('A')).split('.');
+  const forged = [head, body, (signature[0] === 'a' ? 'b' : 'a') + signature.slice(1)].join('.');
+  assert.equal((await api.get('/api/view', { headers: { Authorization: 'Bearer ' + forged } })).status(), 401);
   assert.equal((await api.get('/api/view')).status(), 401);
   assert.equal((await api.get('/api/view', { headers: await bearer('unknown') })).status(), 403);
   const a = await headers('A'), b = await headers('B');
@@ -119,6 +123,7 @@ async function boundaries() {
 
 let browser;
 async function visit(width, account) {
+  visitNumber++;
   browser = await chromium.launch();
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 800 } });
   await context.route(issuer + '/**', async route => {
@@ -127,7 +132,7 @@ async function visit(width, account) {
       const who = localStorage.getItem('testAccount');
       window.Clerk = {
         load: async () => {}, addListener: () => {},
-        session: who && { id: 'sess_' + who, getToken: async () => (${JSON.stringify(jwt)})[who] },
+        session: who && { id: 'sess_' + who + ${visitNumber}, getToken: async () => (${JSON.stringify(jwt)})[who] },
         signOut: async () => localStorage.removeItem('testAccount'),
         mountSignIn: node => {
           for (const name of ['A','B']) {
@@ -153,9 +158,10 @@ async function visit(width, account) {
 }
 
 const note = id => id + ' 在哪儿？' + '很长'.repeat(70);
-const people = [['A', 360, 1], ['B', 1100, 2]];
+const people = [['A', 360], ['B', 1100]];
+const screenshots = new Map();
 async function saveNotes() {
-  for (const [id, width, marker] of people) {
+  for (const [id, width] of people) {
     const page = await visit(width, id);
     const field = page.locator('#note');
     await field.fill(note(id));
@@ -163,7 +169,9 @@ async function saveNotes() {
     await field.waitFor();
     await page.getByText('No saved notes yet.').waitFor();
     assert.equal(await field.inputValue(), note(id));
-    await page.locator('#file').setInputFiles({ name: 'test.jpg', mimeType: 'image/jpeg', buffer: image(marker) });
+    const buffer = await field.screenshot({ type: 'jpeg' });
+    screenshots.set(id, buffer);
+    await page.locator('#file').setInputFiles({ name: 'test.jpg', mimeType: 'image/jpeg', buffer });
     // Lose the first durable response. An unchanged retry must reuse the receipt.
     await page.route('**/api/saves', async route => {
       if (route.request().method() !== 'POST') return route.continue();
@@ -179,7 +187,7 @@ async function saveNotes() {
 }
 
 async function reopenNotes() {
-  for (const [id, width, marker] of people) {
+  for (const [id, width] of people) {
     const page = await visit(width, id);
     const rows = page.locator('#list button');
     await rows.first().waitFor();
@@ -189,7 +197,7 @@ async function reopenNotes() {
     assert.equal(await page.locator('#original p').first().textContent(), note(id));
     const img = page.locator('#original img');
     await img.evaluate(node => node.decode());
-    assert.equal(await img.evaluate(node => node.naturalWidth), 1);
+    assert.ok(await img.evaluate(node => node.naturalWidth > 250));
     await page.screenshot({ path: '.local/hosted/' + width + '.png', fullPage: true });
     await page.addStyleTag({ content: ':root { font-size: 150% }' });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
@@ -198,7 +206,9 @@ async function reopenNotes() {
     const path = '/api/saves/' + row.pieceId;
     const jpeg = await api.get(path + '/image', { headers: h });
     assert.match(jpeg.headers()['cache-control'], /no-store/);
-    assert.deepEqual(await jpeg.body(), image(marker));
+    assert.deepEqual(await jpeg.body(), screenshots.get(id));
+    const badImage = await api.get(path + '/image', { headers: { ...h, ...await bearer(id, { exp: 1 }) } });
+    assert.equal(badImage.status(), 401);
     assert.equal((await api.get(path + '/image')).status(), 401);
     const other = await headers(id === 'A' ? 'B' : 'A');
     for (const ending of ['', '/image']) {
@@ -238,7 +248,11 @@ async function switching(first) {
   await submitting.locator('#save').click();
   assert.equal(await committed.promise, 200);
   const a = await headers('A');
+  await page.route('**/api/sign-out', route => route.abort(), { times: 1 });
   await page.locator('#exit').click();
+  await page.getByText('Retry sign-out').waitFor();
+  assert.equal(await page.locator('#note').count(), 0);
+  await page.reload();
   await page.getByText('Sign in B').click();
   await page.locator('#note').waitFor();
   release.resolve();
@@ -258,7 +272,15 @@ async function switching(first) {
     assert.equal(await tab.evaluate(() => sessionStorage.getItem('journal.capture')), null);
   }
   await browser.close();
-  const effects = await db.query(`select learner_id, result from journal.interpretations
+  const returned = await visit(390, 'A');
+  assert.equal(await returned.locator('#note').inputValue(), '');
+  await returned.locator('#list button').filter({ hasText: 'finished for A' }).click();
+  await returned.getByText(/Interpretation ready/).waitFor();
+  assert.doesNotMatch(await returned.locator('#original').innerText(), /pending/);
+  assert.equal(await returned.locator('#original img').count(), 0);
+  assert.equal(await returned.locator('#list button').count(), 2);
+  await browser.close();
+  const effects = await db.query(`select learner_id from journal.interpretations
     where result::json->>'note' = 'finished for A'`);
   assert.deepEqual(effects.rows.map(row => row.learner_id), [first]);
   operator('disable', first);

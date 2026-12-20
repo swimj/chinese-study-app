@@ -1,0 +1,130 @@
+# Run the hosted Journal with synthetic accounts
+
+Use a clean checkout, a new origin and an empty dedicated PostgreSQL 17 cluster.
+This slice stores notes and optional JPEGs and runs a deterministic stub. Keep
+personal material out. It has no backup or recovery procedure yet.
+
+## Local HTTPS rehearsal
+
+Use an ordinary user with the official Node **24.24.0** distribution, npm,
+Python 3, Bash, Caddy 2 and PostgreSQL 17 binaries on PATH. From
+`spikes/mandarin-journal` run the following on Linux.
+
+```sh
+export PATH=/usr/lib/postgresql/17/bin:$PATH
+npm ci
+npm run check
+npm run test:hosted
+npx playwright install --with-deps chromium
+bash hosted/test/postgres.sh browser
+```
+
+The [browser run](test/browser.mjs) needs free loopback ports 8787 and 9443.
+It builds an isolated package, runs the offline commands, uses a temporary
+PostgreSQL socket with SCRAM for app logins and starts Caddy with a local
+certificate. It closes the browsers and restarts web and worker. It removes
+the cluster and package on exit. Synthetic screenshots go in `.local/hosted`.
+Only Playwright intercepts the two external Clerk scripts and supplies
+locally signed short-lived tokens. The package has no issuer fixture, private
+signing key, test login route or bypass flag. No Clerk account is needed.
+
+## Owner setup
+
+1. Point a fresh hostname at the server. Allow inbound HTTP and HTTPS for
+   Caddy and restrict SSH to operators. Keep port 8787 and PostgreSQL private.
+   Configure a dedicated production Clerk instance, its DNS records, the
+   Journal HTTPS origin and return URL `/`. Use
+   [restricted access](https://clerk.com/docs/guides/secure/restricting-access),
+   single-session mode and a direct sign-in method such as email code. Complete
+   invitations through Clerk. Verify each resulting user ID in the dashboard.
+2. Use standard [v2 session tokens](https://clerk.com/docs/guides/sessions/session-tokens)
+   with the default short lifetime, a matching Frontend API issuer and exact
+   Journal authorized party. Avoid custom templates or impersonation. Keep
+   server time synchronized. Record the live publishable key and obtain the
+   instance's [RSA public key](https://clerk.com/docs/guides/sessions/manual-jwt-verification).
+   Convert the public PEM to single-line base64 DER and check its fingerprint
+   against an independently trusted copy. Repeat on rotation and restart web.
+
+```sh
+openssl pkey -pubin -in clerk.pem -outform DER | openssl base64 -A
+openssl pkey -pubin -in clerk.pem -outform DER | openssl dgst -sha256
+```
+
+## Fresh Linux installation
+
+On Ubuntu with systemd, install the official Node distribution above, Python 3,
+Caddy 2 and PostgreSQL 17 (use the PostgreSQL apt repository where necessary).
+Build on the target OS and architecture. From the Journal directory run
+
+```sh
+bash hosted/build.sh /tmp/journal-release
+sudo cp -a /tmp/journal-release /opt/journal
+sudo chown -R root:root /opt/journal
+sudo chmod -R go-w /opt/journal
+sudo useradd --system --no-create-home journal-web
+sudo useradd --system --no-create-home journal-run-worker
+sudo install -d -m 700 /etc/journal
+cd /opt/journal
+sudo -u postgres createdb journal
+sudo -u postgres psql -X -v ON_ERROR_STOP=1 -1 -d journal < hosted/storage/bootstrap.sql
+sudo -u postgres psql -X -d journal
+```
+
+In psql use `\password journal_migrator`, `\password journal_web` and
+`\password journal_worker` with distinct long random passwords and SCRAM
+encryption. Quit with `\q`. Put this line before general peer rules in
+`pg_hba.conf` and reload PostgreSQL. Use the cluster on port 5432 with the
+socket directory below. Keep the administrator on local peer authentication.
+
+```text
+local journal journal_migrator,journal_web,journal_worker scram-sha-256
+```
+
+Create root-owned mode 0600 files under `/etc/journal`. In each of
+`migrator.env`, `web.env` and `run-worker.env` set
+`JOURNAL_SOCKET=/var/run/postgresql` and `JOURNAL_DB_PASSWORD` for that role.
+Use single-line `NAME=value` settings. Add `CLERK_ISSUER` to migrator and web.
+Only web needs the remaining settings shown here. Replace all examples.
+
+```text
+CLERK_ISSUER=https://clerk.example.com
+JOURNAL_ORIGIN=https://journal.example.com
+CLERK_PUBLISHABLE_KEY=pk_live_REPLACE
+CLERK_PUBLIC_DER=REPLACE
+CLERK_KEY_SHA256=REPLACE
+```
+
+Leave model keys and Clerk secret keys out. The browser obtains tokens
+directly from Clerk. Verification uses the pinned public key. Run migrations
+offline before starting either process. Invite each verified synthetic user
+once and record the printed learner UUID privately.
+
+```sh
+cd /opt/journal
+sudo ./node --env-file=/etc/journal/migrator.env hosted/operator.ts migrate
+sudo ./node --env-file=/etc/journal/migrator.env hosted/operator.ts invite user_REPLACE Asia/Shanghai
+sudo install -m 644 journal@.service /etc/systemd/system/
+sudo systemctl daemon-reload
+sudo systemctl enable --now journal@web journal@run-worker
+# Substitute the same public origin as web.env.
+sed 's|{$JOURNAL_ORIGIN}|https://journal.example.com|' Caddyfile | sudo tee /etc/caddy/Caddyfile >/dev/null
+sudo systemctl enable caddy
+sudo systemctl restart caddy
+curl -fsS https://journal.example.com/health
+```
+
+Expect only `ok`. Check both units with `systemctl status`. Confirm systemd
+enforces the unit IP filters on this kernel or enforce equivalent outbound
+firewall rules for both UIDs before use. Permit loopback only. Verify public
+TLS, Clerk sign-in, sign-out, a two-account switch, a JPEG round trip and
+restart with synthetic data. A successful health check only shows web
+startup. To stop a learner's requests and outstanding jobs run
+
+```sh
+sudo ./node --env-file=/etc/journal/migrator.env hosted/operator.ts disable LEARNER_UUID
+```
+
+Use `enable` for future work. Cancelled jobs stay cancelled. For startup
+errors check the exact Node patch, v1 files, role credentials, issuer and key
+pins, then the migration history. Rebuild a damaged package from the clean
+checkout. Never point these commands at the local app or a live journal.

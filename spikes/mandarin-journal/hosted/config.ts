@@ -19,7 +19,7 @@ export function origin(key: string) {
 export function browserConfig() {
   const issuer = origin('CLERK_ISSUER');
   const publishable = required('CLERK_PUBLISHABLE_KEY');
-  if (!/^pk_live_[A-Za-z0-9_-]+$/.test(publishable) ||
+  if (!/^pk_live_[A-Za-z0-9_-]+={0,2}$/.test(publishable) ||
       Buffer.from(publishable.slice(8), 'base64url').toString() !== new URL(issuer).host + '$') {
     throw new Error('CLERK_PUBLISHABLE_KEY must match the production CLERK_ISSUER');
   }

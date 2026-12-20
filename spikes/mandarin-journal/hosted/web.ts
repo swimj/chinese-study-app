@@ -27,7 +27,12 @@ async function body(req: IncomingMessage) {
     if ((size += chunk.length) > 1572864) throw new AttachmentError(413, 'Body too large');
     chunks.push(chunk);
   }
-  const data: unknown = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+  let data: unknown;
+  try {
+    data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
+  } catch {
+    throw new AttachmentError(400, 'Expected UTF-8 JSON');
+  }
   const { requestId, note, jpeg } = capture.parse(data);
   return { requestId, note, jpeg: jpeg === undefined ? null : Buffer.from(jpeg, 'base64') };
 }
@@ -53,6 +58,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     req.method !== 'GET' || (!piece && !['/api/view', '/api/saves'].includes(path))) return send(404);
   if ((post || req.headers.origin !== undefined) && req.headers.origin !== config.origin) return send(403);
   const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
+  if ('x-learner-id' in req.headers || 'x-journal-learner' in req.headers) return send(400);
   if (path === '/api/sign-out') {
     if (req.headers['x-journal-session'] !== sid) return send(409);
     await signOut(pool, scope, sid);
@@ -94,7 +100,7 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, (r
   route(req, res).catch(error => {
     const status = error instanceof InvalidToken ? 401 : error instanceof AccessDenied ? 403 :
       error instanceof RequestConflict ? 422 : error instanceof AttachmentError ? error.status :
-      error instanceof SyntaxError || error instanceof z.ZodError ? 400 : 500;
+      error instanceof z.ZodError ? 400 : 500;
     if (!res.headersSent) res.writeHead(status);
     res.end();
   });

@@ -24,6 +24,8 @@ textarea { resize: vertical; background: #fffef8; padding: .8rem; border-radius:
 #list button { display: block; text-align: left; width: 100%; border: 0; border-radius: 0; border-top: 1px solid #aebfb2; padding: .85rem 0; }
 time { display: block; }
 section { margin: 2rem 0; padding: 1rem; background: #fffef8; border-left: .2rem solid #2b6458; }
+section h2 { margin-top: 0; }
+section strong { color: #2b6458; }
 section p { white-space: pre-wrap; }
 img { display: block; max-width: 100%; max-height: 60vh; }
 #gate:not(:empty) { margin-bottom: 1rem; }

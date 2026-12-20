@@ -2,6 +2,8 @@
 
 A local, single-learner app for practising Mandarin, reading, talking with a conversation partner and keeping pieces in a scrapbook. The same tutor is available across all four rooms. It has its own package, server, and SQLite journal. Readings, actions, and study records stay separate from the hosted study app.
 
+For the separate hosted capture service and two-account HTTPS rehearsal, see the [hosted Journal runbook](hosted/RUNBOOK.md).
+
 The [project context named in AGENTS.md](../../AGENTS.md#project-context) holds the product vision and principles. [The learning model](MODEL.md) explains the journal's records, practice rules and grading. [The journal's interface](DESIGN.md) records the design direction, current observations and open questions for what the learner sees.
 
 Follow the [journal architecture walkthrough](ARCHITECTURE.md) from a lookup, capture or tutor turn to its stored evidence and the practice it can produce.
