@@ -2,11 +2,11 @@ import { z } from 'zod';
 import type { TurnContext } from '../tutor.ts';
 import { plainEnglish, rejectOtherEffects, type Situation } from './core.ts';
 
-export const NOTICE_PROMPT = 'notice-v5';
+export const NOTICE_PROMPT = 'notice-v6';
 
 /** Older judgments from this model still count as completed work. */
 export function noticeSourcesFor(prefix: string): [string, ...string[]] {
-  return [prefix + NOTICE_PROMPT, prefix + 'notice-v4', prefix + 'notice-v3', prefix + 'notice-v2', prefix + 'notice-v1'];
+  return [prefix + NOTICE_PROMPT, prefix + 'notice-v5', prefix + 'notice-v4', prefix + 'notice-v3', prefix + 'notice-v2', prefix + 'notice-v1'];
 }
 
 /** One piece of the learner's own language, as the record holds it. */
@@ -87,6 +87,8 @@ needs: places where the text shows the learner reaching for something they did n
 intended: for an exercise answer with intended forms, say for each whether the answer used it naturally, used it with a flaw, or avoided it. Mark a clear attempt with a wrong character or expression as flawed. Avoided means the answer conveyed the meaning without attempting that form; that is not an error. For the exercise, an answer like 我只是看了一眼 for a prompt about merely glancing uses 只是 naturally even if the reference answer differs.
 
 tutorSaid, when present, is what the tutor already told the learner about this text. The learner hears one tutor, so stay consistent with it: if the tutor accepted a phrasing, do not record it as flawed, and expressions the tutor offered are not additional needs; a need still comes only from the learner's own words, as when they asked how to say something. If you are confident the tutor was wrong, keep your own judgment and begin that entry's note with "Disagrees with tutor:" and the reason.
+
+For an exercise answer, a small typing slip the tutor lets pass is no evidence of a language gap. For example, “同时 should be 同事 here” in an otherwise successful answer practicing 之所以…是因为… points out a local input slip. Record no need, flawed use or confusion for either word from that slip, even if listed in knownInText. Still credit the construction. Distinguish this from feedback identifying a real mix-up between the two meanings.
 
 For kind reflect, tutorSaid holds the tutor's reflection on that stretch: an overview and takeaways quoting the learner. The learner has just read them. Record flaws and needs only where those takeaways addressed them, so practice follows what the learner was shown; leave other problems for the tutor to raise another time. Uses may come from any line.
 
