@@ -92,6 +92,7 @@ function threadReflections() {
 }
 let state;
 let fullPracticeRevision;
+const compactAttemptRevisions = new WeakMap();
 let refreshAfterPractice = false;
 let historyBootstrap = false;
 function mergeAttempts(older, newer) {
@@ -1018,8 +1019,13 @@ function readAttempt(id, signal) {
 }
 function displayedAttempt(id) {
   if (attemptPage?.attempt?.id !== id) return;
-  // A full action response (for example, Less of this topic) may have updated this attempt since its page loaded.
-  if (fullPracticeRevision > attemptPage.revision) return state.attempts.find(a => a.id === id);
+  // Flag can land before or after a paged read. A newer deck alone says
+  // nothing about this answer unless its response included the attempt.
+  if (state.practiceRevision > attemptPage.revision) {
+    const cached = state.attempts.find(a => a.id === id);
+    const revision = compactAttemptRevisions.get(cached) ?? fullPracticeRevision;
+    if (revision > attemptPage.revision) return cached;
+  }
   return attemptPage.attempt;
 }
 
@@ -1057,11 +1063,7 @@ function mergePracticeView({ revision, practice, attempts, notice, observations 
   // Activity and scrapbook links can still open an older attempt during this visit.
   if (revision < state.practiceRevision) return;
   state = { ...state, practiceRevision: revision, practice, notice, attempts: mergeAttempts(state.attempts, attempts) };
-  // A flag can edit a paged answer without changing the card or its neighbors.
-  if (attemptPage?.attempt && revision >= attemptPage.revision) {
-    const attempt = attempts.find(item => item.id === attemptPage.attempt.id);
-    if (attempt) attemptPage = { ...attemptPage, revision, attempt };
-  }
+  for (const attempt of attempts) compactAttemptRevisions.set(attempt, revision);
   renderPracticeTicket();
   const latest = observations.filter(note => !state.tutor.some(turn => turn.id === note.id));
   if (latest.length) {

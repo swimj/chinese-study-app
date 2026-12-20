@@ -147,6 +147,34 @@ test('a tutor-credited slip shows the original and fix beside Correct and in Rec
   }
 });
 
+test('a late feedback read cannot replace a flag committed while the page opens', async ({ page, request }) => {
+  const attempt = correctAttempt(today);
+  const { full, compact } = await journalFixture(page, request, {
+    card: today, session: activeSession, result: attempt.result, latestFeedbackId: attempt.id,
+  });
+  full.attempts = [attempt];
+  const opening = Promise.withResolvers();
+  const release = Promise.withResolvers();
+  await feedbackReads(page, [attempt], full.practiceRevision, async (route, payload) => {
+    opening.resolve();
+    await release.promise;
+    await route.fulfill({ json: payload });
+  });
+  await page.route('**/api/action', async route => {
+    expect(route.request().postDataJSON()).toMatchObject({ type: 'flagExercise', attemptId: attempt.id });
+    await opening.promise;
+    await route.fulfill({ json: { ...compact, revision: full.practiceRevision + 1,
+      attempts: [{ ...attempt, flagged: new Date().toISOString() }] } });
+  });
+  await page.goto('/#practice');
+  await page.getByRole('button', { name: 'Flag as a bad exercise' }).click();
+  await page.locator('#recent-feedback').click();
+  await opening.promise;
+  await expect(page.locator('#wrap-practice')).toBeEnabled(); // The foreground action has completed.
+  release.resolve();
+  await expect(page.locator('#attempt-detail .flagged')).toBeVisible();
+});
+
 test('loads a bookmarked reveal, updates its hook, and keeps late feedback off the new route', async ({ page, request }) => {
   const { fullReads } = await journalFixture(page, request, { card: morning, session: activeSession });
   const oldest = correctAttempt(yesterday);
