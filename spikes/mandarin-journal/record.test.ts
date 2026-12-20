@@ -69,7 +69,7 @@ test('chat is read through its reflection, so a reach the learner was shown link
     assert.match(String(event.context.tutorSaid), /分心/, 'the judgment sees the takeaways the learner read');
     const [judgment] = read(box.path, judgments);
     assert.equal(judgment.eventId, event.id);
-    assert.equal(judgment.source, 'demo:notice-v5');
+    assert.equal(judgment.source, 'demo:notice-v6');
     const target = read(box.path, targets).find((t) => t.form === '分心')!;
     assert.equal(target.origin, 'imported', 'the need attaches to the imported word rather than creating another');
     const top = j.priority()[0];
@@ -539,8 +539,10 @@ test('the newer notice queue skips judgments from an earlier notice version of t
     const stored = judgments(db).find(j => j.id === 'v4')!;
     assert.deepEqual(stored.body, prior);
     assert.deepEqual(signalsFrom([stored], new Map(events(db).map(e => [e.id, e]))).map(s => s.form), ['走走']);
+    appendEvent(db, { ...event, id: 'previous-version' });
+    addJudgment(db, { at: at(22), id: 'v5', eventId: 'previous-version', source: 'model:x/notice-v5', body: prior });
     const sources = noticeSourcesFor('model:x/');
-    assert.equal(sources[0], 'model:x/notice-v5');
+    assert.equal(sources[0], 'model:x/notice-v6');
     assert.equal(nextUnjudged(db, sources, at(21))?.id, 'other-model');
     addJudgment(db, { at: at(22), id: 'judged', eventId: 'other-model', source: 'model:x/notice-v2', body: {} });
     assert.equal(nextUnjudged(db, sources, at(21))?.id, 'new');
@@ -606,6 +608,47 @@ for (const [typed, matchedAlternative] of [['单 车。', '单车'], ['自 行�
   });
 }
 
+test('a forgiven recall slip keeps the original answer and feedback without creating practice', async t => {
+  const box = sandbox();
+  const answer = '之所以把会议改成线上形式是因为某些同时来不了办公室';
+  const reference = '之所以把会议改到线上，是因为有几位同事没法来办公室';
+  const reply = '同时 should be 同事 here.';
+  const pattern = '之所以…是因为…';
+  const j = openJournal(box.path, { ...demo, async tutor(ctx) {
+    if (ctx.trigger === 'miss') return { reply, valid_alternative: { answer, reason: 'Both halves of the pattern fit.' } };
+    return demoTutor(ctx);
+  } });
+  t.after(() => { j.close(); box.done(); });
+  seedQueued(box.path, [{
+    kind: 'recall', title: 'Explain the change', rationale: pattern, targets: [pattern],
+    prompt: '我们____。', hint: "We moved the meeting online because a few coworkers couldn't come to the office.",
+    answer: reference, choices: [], explanation: 'Give the reason using ' + pattern,
+  }]);
+  const { practice } = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+  const cardId = practice.card!.id;
+  const id = randomUUID();
+  const state = await j.act({ id, type: 'answer', cardId, answer });
+  const result = { correct: true, feedback: reference + '\n' + reply };
+  assert.deepEqual(state.practice.result, result);
+  assert.deepEqual(state.practice.skipItems, []);
+  await j.act({ id: randomUUID(), type: 'next', cardId });
+  await settle(j);
+  const saved = j.getAttempt(id)!.attempt;
+  assert.equal(saved.answer, answer);
+  assert.equal(saved.gradeSource, 'tutor');
+  assert.deepEqual(saved.result, result);
+  const history = read(box.path, events);
+  const event = history.find(e => e.id === id)!;
+  assert.equal(event.text, answer);
+  assert.equal(event.context.tutorVerdict, 'valid_alternative');
+  assert.equal(history.some(e => e.kind === 'callback' && e.ref === id), false);
+  const rows = read(box.path, judgments).filter(row => row.eventId === id);
+  assert.deepEqual(rows.map(row => row.source).sort(), ['tutor', 'tutor:recall-v1']);
+  assert.ok(event.at);
+  const since = event.at;
+  assert.equal(read(box.path, db => nextUnjudged(db, ['unseen-notice-version'], since)), undefined);
+});
+
 async function startTypoCheck(t: TestContext, missFeedback?: TutorResult) {
   const box = sandbox();
   const assets = join(dirname(box.path), 'assets');
@@ -650,7 +693,7 @@ test('a tutor-endorsed recall retains its feedback and earns the correct priorit
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
     kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: true,
-    model: 'demo', prompt: 'feedback-v11',
+    model: 'demo', prompt: 'feedback-v12',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
   assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);

@@ -184,7 +184,7 @@ test('an image-only ask survives restart and its background notice reads the sto
   assert.ok(notice.notice?.respondingTo?.includes(evidence.transcription));
   assert.ok(notice.notice?.respondingTo?.includes(evidence.description));
   assert.equal(notice.image, undefined);
-  assert.ok(judgments(box.db).some(j => j.eventId === action.id && j.source === 'demo:notice-v5'));
+  assert.ok(judgments(box.db).some(j => j.eventId === action.id && j.source === 'demo:notice-v6'));
   assert.equal(box.calls.filter(call => call.trigger === 'ask').length, 1);
 });
 

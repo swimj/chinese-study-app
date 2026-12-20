@@ -198,8 +198,18 @@ On typed recall, a [possible typo](recall-typo.ts) can prompt one check
 before revealing the answer. Only the submission the learner keeps counts.
 On first attempts and retries, the rule accepts the reference and listed
 alternatives. For a nonmatch the journal saves the pending submission before
-the tutor evaluates the submitted wording against the cue and intended skill. An accepted alternative
-earns full recall credit. An ambiguous cue can leave evidence for both
+the tutor evaluates the submitted wording against the cue and intended skill.
+An accepted alternative earns full recall credit.
+
+When the learner gets the target right and the intended meaning remains
+clear, a small typing slip elsewhere earns credit with a brief fix. For
+example, 同时 for 同事 can pass on a card practising 之所以…是因为….
+It misses on a card practising 同事. An extra or missing 了 matters when
+了 is the teaching point. A change of meaning or a paraphrase that avoids
+the required construction still misses. A forgiven slip creates no retry,
+follow-up exercise or correction lesson.
+
+An ambiguous cue can leave evidence for both
 readings without changing the grade. If the tutor returns no usable
 decision, the prototype records a miss with
 `rule_fallback`, shows the prepared explanation and keeps the ordinary retry.

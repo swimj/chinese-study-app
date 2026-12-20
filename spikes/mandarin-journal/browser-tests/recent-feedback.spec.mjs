@@ -115,6 +115,38 @@ test('pages recent feedback without changing the current exercise or its draft',
   expect(writes.map(({ type }) => type)).toEqual(['answer', 'next']);
 });
 
+test('a tutor-credited slip shows the original and fix beside Correct and in Recent feedback', async ({ page, request, isMobile }) => {
+  await page.setViewportSize({ width: isMobile ? 390 : 560, height: 800 });
+  const card = { id: 'meeting', kind: 'recall', prompt: '我们____。', answer: '之所以把会议改到线上，是因为有几位同事没法来办公室' };
+  const answer = '之所以把会议改成线上形式是因为某些同时来不了办公室';
+  const fix = '同时 should be 同事 here.';
+  const result = { correct: true, feedback: card.answer + '\n' + fix };
+  const attempt = { id: 'credited', card, answer, result, gradeSource: 'tutor' };
+  const { full, compact } = await journalFixture(page, request, { card, session: activeSession, result, latestFeedbackId: attempt.id });
+  full.attempts = compact.attempts = [attempt];
+  await feedbackReads(page, [attempt], 41);
+  await page.route('**/api/action', route => {
+    expect(route.request().postDataJSON().type).toBe('next');
+    const practice = { ...full.practice, card: tomorrow, result: null };
+    return route.fulfill({ json: Object.assign(compact, { revision: 41, practice }) });
+  });
+  await page.goto('/#practice');
+  await page.addStyleTag({ content: ':root { font-size: 150%; }' });
+  for (const section of ['#practice-body', '#attempt-detail']) {
+    const view = page.locator(section);
+    await expect(view.getByText('Correct', { exact: true })).toBeVisible();
+    await expect(view.locator('.answer-text')).toContainText(answer);
+    await expect(view.locator('.answer-text')).toBeVisible();
+    await expect(view.locator('.result')).toContainText(fix);
+    await expect(view.locator('.result')).toBeVisible();
+    expect(await view.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
+    if (section === '#practice-body') {
+      await view.getByRole('button', { name: 'Continue →', exact: true }).press('Enter');
+      await page.getByRole('link', { name: 'Recent feedback', exact: true }).press('Enter');
+    }
+  }
+});
+
 test('loads a bookmarked reveal, updates its hook, and keeps late feedback off the new route', async ({ page, request }) => {
   const { fullReads } = await journalFixture(page, request, { card: morning, session: activeSession });
   const oldest = correctAttempt(yesterday);
