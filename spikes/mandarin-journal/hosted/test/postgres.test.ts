@@ -5,7 +5,8 @@ import { once } from 'node:events';
 import { after, before, test } from 'node:test';
 import { prepare, RequestConflict } from '../capture.ts';
 import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
-import { save, reopen } from '../storage/captures.ts';
+import { history, save, reopen } from '../storage/captures.ts';
+import { checkSession, signOut } from '../storage/sessions.ts';
 import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { runWorker, stub, workOnce } from '../worker.ts';
@@ -355,10 +356,26 @@ test('a note alone has no attachment and uses the same one-result and retry rule
   assert.deepEqual(await save(web, scope, input), first);
   await assert.rejects(save(web, scope, { ...input, jpeg: image(8) }), RequestConflict);
   assert.ok(await workOnce(worker, await workerFor(scope)));
+  const [entry] = await history(web, scope);
+  assert.equal(entry.pieceId, first.pieceId);
+  assert.equal(entry.preview, input.note);
   const opened = await reopen(web, scope, first.pieceId);
   assert.equal(opened?.attachmentId, null);
   assert.equal(opened.jpeg, null);
   assert.equal(opened.status, 'done');
   assert.deepEqual(JSON.parse(opened.result!), { note: input.note, imageSha256: null });
+  assert.equal(await workOnce(worker, await workerFor(scope)), false);
+});
+
+test('sign-out after admission blocks delivery and new work but leaves accepted work intact', async () => {
+  const scope = await learner();
+  const sid = 'sess_accepted';
+  await checkSession(web, scope, sid);
+  await signOut(web, scope, sid);
+  const receipt = await save(web, scope, example(42).capture);
+  await assert.rejects(checkSession(web, scope, sid), AccessDenied);
+  await checkSession(web, scope, 'sess_returned');
+  assert.ok(await workOnce(worker, await workerFor(scope)));
+  assert.equal((await reopen(web, scope, receipt.pieceId))?.status, 'done');
   assert.equal(await workOnce(worker, await workerFor(scope)), false);
 });

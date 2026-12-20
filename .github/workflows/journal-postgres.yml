@@ -36,3 +36,9 @@ jobs:
           sudo apt-get install -y caddy
           npx playwright install --with-deps chromium
           PATH=/usr/lib/postgresql/17/bin:$PATH bash hosted/test/postgres.sh browser
+      - uses: actions/upload-artifact@v4
+        with:
+          name: synthetic-journal
+          path: spikes/mandarin-journal/.local/hosted
+          include-hidden-files: true
+          retention-days: 1

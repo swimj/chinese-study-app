@@ -6,7 +6,8 @@ import { authenticate, InvalidToken } from './auth.ts';
 import { browserConfig, start } from './config.ts';
 import { RequestConflict } from './capture.ts';
 import { history, reopen, save } from './storage/captures.ts';
-import { AccessDenied, scoped } from './storage/transaction.ts';
+import { checkSession, signOut } from './storage/sessions.ts';
+import { AccessDenied } from './storage/transaction.ts';
 
 const config = browserConfig();
 const { pool, release } = await start('web');
@@ -52,19 +53,22 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     req.method !== 'GET' || (!piece && !['/api/view', '/api/saves'].includes(path))) return send(404);
   if ((post || req.headers.origin !== undefined) && req.headers.origin !== config.origin) return send(403);
   const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
-  if (path === '/api/view') {
-    await scoped(pool, scope, async () => {});
-    return json({ view, sid });
-  }
-  if (req.headers['x-journal-view'] !== view) return send(409);
   if (path === '/api/sign-out') {
-    await scoped(pool, scope, db => db.query('select journal.sign_out($1)', [sid]));
+    if (req.headers['x-journal-session'] !== sid) return send(409);
+    await signOut(pool, scope, sid);
     return send(204);
   }
-  if (post) return json(await save(pool, scope, await body(req)));
-  if (!piece) return json(await history(pool, scope));
+  await checkSession(pool, scope, sid);
+  if (path === '/api/view') return json({ view, sid });
+  if (req.headers['x-journal-view'] !== view) return send(409);
+  if (!piece) {
+    const result = post ? await save(pool, scope, await body(req)) : await history(pool, scope);
+    await checkSession(pool, scope, sid);
+    return json(result);
+  }
   if (!z.uuid().safeParse(piece[1]).success) return send(404);
   const opened = await reopen(pool, scope, piece[1]);
+  await checkSession(pool, scope, sid);
   if (!opened) return send(404);
   const { note, jpeg, status, result } = opened;
   if (piece[2]) {

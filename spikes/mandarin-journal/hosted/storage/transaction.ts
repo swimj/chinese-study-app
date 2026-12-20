@@ -3,15 +3,15 @@ import type { Pool, PoolClient } from 'pg';
 export type Identity = Readonly<{ learnerId: string; generation: number }>;
 // A JSON object cannot accidentally satisfy the scope contract.
 const source = Symbol('journal scope');
-export type RequestScope = Identity & { readonly [source]: 'request'; readonly sessionId?: string };
+export type RequestScope = Identity & { readonly [source]: 'request' };
 export type WorkerScope = Identity & { readonly [source]: 'worker' };
 
 export class AccessDenied extends Error {}
 
 // The caller supplies the server's verified binding, never fields from the save body.
 // Authorization is checked again under lock for every operation.
-export function verifiedRequest(binding: Identity, sessionId?: string): RequestScope {
-  return Object.freeze({ [source]: 'request' as const, sessionId, learnerId: binding.learnerId, generation: binding.generation });
+export function verifiedRequest(binding: Identity): RequestScope {
+  return Object.freeze({ [source]: 'request' as const, learnerId: binding.learnerId, generation: binding.generation });
 }
 
 export async function queue(pool: Pool): Promise<WorkerScope[]> {
@@ -57,11 +57,6 @@ export function scoped<T>(pool: Pool, scope: RequestScope | WorkerScope,
     const { rows } = await client.query<{ allowed: boolean }>(
       'select journal.authorize($1) as allowed', [generation]);
     if (!rows[0].allowed) throw new AccessDenied();
-    if (scope[source] === 'request' && scope.sessionId !== undefined) {
-      const session = await client.query<{ open: boolean }>(
-        'select journal.session_open($1) as open', [scope.sessionId]);
-      if (!session.rows[0].open) throw new AccessDenied();
-    }
     return run(client, learnerId);
   });
 }

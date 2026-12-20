@@ -1,4 +1,5 @@
 alter table journal.originals alter column attachment_id drop not null;
+grant select on journal.action_encounters to journal_web;
 grant select (status) on journal.jobs to journal_web;
 
 -- Only an offline operator can add a binding. Existing unbound learners

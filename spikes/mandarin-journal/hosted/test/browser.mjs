@@ -142,6 +142,9 @@ async function visit(width, account) {
   });
   const page = await context.newPage();
   page.setDefaultTimeout(8000);
+  page.on('response', response => {
+    if (response.status() >= 400) console.log(response.status(), new URL(response.url()).pathname);
+  });
   page.on('pageerror', error => console.error(error.message));
   await page.goto(origin);
   await page.getByText('Sign in ' + account).click();
@@ -157,6 +160,8 @@ async function saveNotes() {
     const field = page.locator('#note');
     await field.fill(note(id));
     await page.reload();
+    await field.waitFor();
+    await page.getByText('No saved notes yet.').waitFor();
     assert.equal(await field.inputValue(), note(id));
     await page.locator('#file').setInputFiles({ name: 'test.jpg', mimeType: 'image/jpeg', buffer: image(marker) });
     // Lose the first durable response. An unchanged retry must reuse the receipt.
@@ -184,7 +189,8 @@ async function reopenNotes() {
     assert.equal(await page.locator('#original p').first().textContent(), note(id));
     const img = page.locator('#original img');
     await img.evaluate(node => node.decode());
-    assert.equal(await img.evaluate(async node => (await (await fetch(node.src)).blob()).size), image(marker).length);
+    assert.equal(await img.evaluate(node => node.naturalWidth), 1);
+    await page.screenshot({ path: '.local/hosted/' + width + '.png', fullPage: true });
     await page.addStyleTag({ content: ':root { font-size: 150% }' });
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     const h = await headers(id);
@@ -219,15 +225,17 @@ async function switching(first) {
   await back.goto(origin + '/health');
 
   const committed = Promise.withResolvers(), release = Promise.withResolvers();
-  await page.route('**/api/saves', async route => {
+  const submitting = await page.context().newPage();
+  await submitting.goto(origin);
+  await submitting.route('**/api/saves', async route => {
     if (route.request().method() !== 'POST') return route.continue();
     const response = await route.fetch();
     committed.resolve(response.status());
     await release.promise;
     await route.fulfill({ response }).catch(() => {});
   });
-  await page.locator('#note').fill('finished for A');
-  await page.locator('#save').click();
+  await submitting.locator('#note').fill('finished for A');
+  await submitting.locator('#save').click();
   assert.equal(await committed.promise, 200);
   const a = await headers('A');
   await page.locator('#exit').click();
@@ -235,11 +243,14 @@ async function switching(first) {
   await page.locator('#note').waitFor();
   release.resolve();
   assert.equal((await api.get('/api/view', { headers: a })).status(), 403);
+  await submitting.getByText('Sign-in changed.').waitFor();
+  assert.equal(await submitting.locator('#journal').innerHTML(), '');
   await stale.getByText('Sign-in changed.').waitFor();
   assert.equal(await stale.locator('#note').count(), 0);
   await stale.reload();
   await back.goBack();
   for (const tab of [page, stale, back]) {
+    await tab.locator('#note').waitFor();
     assert.equal(await tab.locator('#note').inputValue(), '');
     await tab.locator('#list button').first().waitFor();
     assert.equal(await tab.locator('#list button').count(), 1);

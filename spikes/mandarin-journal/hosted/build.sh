@@ -6,11 +6,11 @@ out=${1:?Specify a new output directory}
 python3 language-assets/tools/fetch_release.py v1
 mkdir "$out"
 mkdir -p "$out"/{hosted/{storage/migrations,public},language-assets/{releases/{seed,v1},registry/transitions,.cache/v1/releases/v1},lookup-experiment}
-cp "$(command -v node)" "$out/node"
+cp "$(node -p process.execPath)" "$out/node"
 cp hosted/deploy/{package.json,package-lock.json,Caddyfile,journal@.service} "$out/"
 cp attachments.ts reader-language-release.ts "$out/"
 cp hosted/{auth,capture,config,operator,run-worker,web,worker}.ts "$out/hosted/"
-cp hosted/storage/{admin,captures,jobs,transaction}.ts hosted/storage/bootstrap.sql "$out/hosted/storage/"
+cp hosted/storage/{admin,captures,jobs,sessions,transaction}.ts hosted/storage/bootstrap.sql "$out/hosted/storage/"
 cp hosted/storage/migrations/{001_capture,002_browser}.sql "$out/hosted/storage/migrations/"
 cp hosted/public/{index.html,journal.js,journal.css} "$out/hosted/public/"
 for file in lookup-experiment/sense-catalog.sample.json language-assets/{releases/{seed/manifest.json,v1/{manifest.json,LICENSE.txt,NOTICE.md}},registry/{v1.json,transitions/seed-to-v1.jsonl},.cache/v1/releases/v1/{lex,catalog}.sqlite}; do

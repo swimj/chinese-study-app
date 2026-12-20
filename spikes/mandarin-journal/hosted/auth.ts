@@ -24,5 +24,5 @@ export async function authenticate(pool: Pool, config: ReturnType<typeof browser
   if (!binding) throw new AccessDenied();
   const view = createHash('sha256')
     .update(JSON.stringify([config.issuer, sub, sid, binding.learnerId, binding.generation])).digest('base64url');
-  return { view, sid, scope: verifiedRequest(binding, sid) };
+  return { view, sid, scope: verifiedRequest(binding) };
 }

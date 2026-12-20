@@ -5,6 +5,7 @@
 const byId = id => document.getElementById(id);
 const gate = byId('gate'), journal = byId('journal'), exit = byId('exit');
 const draftKey = 'journal.capture', activeKey = 'journal.activeSession';
+const initialSession = localStorage.getItem(activeKey);
 const controller = new AbortController();
 const signal = controller.signal;
 let session, view, imageUrl, recheck = 0;
@@ -45,10 +46,11 @@ async function request(path, data, signingOut = false) {
   const token = await session.getToken();
   if (!signingOut && !current()) throw new Error();
   const headers = { Authorization: 'Bearer ' + token };
+  if (signingOut) headers['X-Journal-Session'] = session.id;
   if (view) headers['X-Journal-View'] = view;
   if (data) headers['Content-Type'] = 'application/json';
   const response = await fetch('/api/' + path, {
-    method: data || signingOut ? 'POST' : 'GET', headers, credentials: 'omit', cache: 'no-store',
+    method: data || signingOut ? 'POST' : 'GET', headers, credentials: 'omit', referrerPolicy: 'same-origin', cache: 'no-store',
     body: JSON.stringify(data), redirect: 'error',
     signal: signingOut ? AbortSignal.timeout(10000) : AbortSignal.any([signal, AbortSignal.timeout(20000)]),
   });
@@ -73,7 +75,7 @@ async function signOut() {
   byId('reload').hidden = true;
   localStorage.setItem(activeKey, 'signed-out:' + session.id);
   try {
-    if (view) await request('sign-out', undefined, true);
+    await request('sign-out', undefined, true);
     await Clerk.signOut({ sessionId: session.id });
     location.replace('/');
   } catch {
@@ -226,6 +228,8 @@ async function verify() {
     if (!current() || check !== recheck) return;
     if (result.sid !== session.id || (view && result.view !== view)) return closeView('Sign-in changed.');
     if (!view) {
+      const active = localStorage.getItem(activeKey);
+      if (active !== initialSession && active !== session.id) return closeView('Sign-in changed.');
       localStorage.setItem(activeKey, session.id);
       view = result.view;
       captureForm();
