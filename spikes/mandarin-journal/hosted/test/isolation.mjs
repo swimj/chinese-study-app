@@ -89,6 +89,9 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
     assert.deepEqual(await ok(p.get(p.path + '/' + row.lookupId)), row);
     assert.equal((await p.post(p.path, { ...p.focus, requestId, kind: 'tap' })).status(), 422);
     const foreign = people[1-i];
+    for (const invalid of [{ end: 20001 }, { start: -1 }, { text: foreign.text }, { learnerId: foreign.owner }]) {
+      assert.equal((await p.post(p.path, { ...p.focus, requestId: randomUUID(), ...invalid })).status(), 400);
+    }
     await indistinguishable(id => p.post('/api/saves/' + id + '/lookups', { ...p.focus, requestId }),
       foreign.path.split('/')[3]);
     await indistinguishable(id => p.get(p.path + '/' + id), rows[1-i].lookupId);
@@ -129,8 +132,10 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
       from journal.lookups l where l.learner_id=j.learner_id and l.job_id=j.job_id
       and l.lookup_id=$1 and j.status='running' returning j.job_id`, id)).length, 1);
   }
+  const recoveries = new Map();
   for (const phase of ['claimed', 'reply', 'committed']) {
     const row = await lookup(a);
+    recoveries.set(row.lookupId, phase === 'committed' ? 1 : 2);
     const hit = hold('grow.' + phase, a.owner);
     worker = await startWorker();
     assert.equal((await hit).child, worker);
@@ -143,6 +148,8 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
 
   // A second worker must leave a later decision queued even when due.
   const first = await lookup(a), second = await lookup(a);
+  recoveries.set(first.lookupId, 2);
+  recoveries.set(second.lookupId, 1);
   const reply = hold('grow.reply', a.owner);
   worker = await startWorker();
   const late = await reply;
@@ -178,6 +185,24 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
   assert.deepEqual(await ok(api.get(a.path, { headers: next })), before);
   await drained();
   assert.deepEqual(await query('select * from journal.growth where lookup_id=$1', doomed.lookupId), []);
+
+  // Unlike disablement, sign-out closes delivery only. Complete the
+  // accepted decision and its growth before A signs back in.
+  const { sid } = await ok(api.get('/api/view', { headers: next }));
+  const accepted = randomUUID();
+  const replied = hold('lookup.reply', a.owner);
+  const lateLookup = api.post(a.path, { headers: next, data: { ...a.focus, requestId: accepted } });
+  const result = await replied;
+  assert.equal((await api.post('/api/sign-out', {
+    headers: { ...next, 'X-Journal-Session': sid },
+  })).status(), 204);
+  result.release();
+  const denied = await lateLookup;
+  assert.equal(denied.status(), 403);
+  assert.equal(await denied.text(), '');
+  await drained();
+  assert.deepEqual(await query(`select l.learner_id from journal.lookups l
+    join journal.growth g using (learner_id,lookup_id) where l.request_id=$1`, accepted), [{ learner_id: a.owner }]);
 
   for (const p of people) {
     const page = await visit(360, p.who);
@@ -218,12 +243,19 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
     (select count(*)::int from journal.trace t where t.learner_id=j.learner_id and t.job_id=j.job_id and event='published') as effects
     from journal.lookups l join journal.jobs j using (learner_id,job_id)
     left join journal.growth g using (learner_id,lookup_id) order by l.decision_order`);
+  for (const [id, attempts] of recoveries) {
+    const row = ledger.find(l => l.lookup_id === id);
+    assert.deepEqual([row.status, row.effects, row.attempts], ['done', 1, attempts]);
+  }
   assert.equal(ledger.length, (await query("select * from journal.jobs where kind='grow'")).length);
   for (const p of people) {
     const own = ledger.filter(l => l.learner_id === p.owner);
     assert.deepEqual(own.map(l => l.decision_order), own.map((_, i) => i+1));
     for (const row of own) {
       assert.equal(row.pinyin, p.first.pinyin);
+      if (row.evidence.learned) {
+        assert.equal(row.evidence.selectedSenseId, (p === a ? fresh : p.first).lookupId);
+      }
       assert.ok(['done', 'cancelled'].includes(row.status));
       assert.equal(row.effects, row.status === 'done' ? 1 : 0);
       assert.equal(row.sense_id, row.effects ? (p === a ? fresh : p.first).lookupId : null);
@@ -238,6 +270,8 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
         assert.ok(expected.includes(input.digest), 'wrong original or image input');
       } else {
         assert.equal(input.text, p.text);
+        assert.equal(input.text.slice(input.start, input.end), '行');
+        if (name === 'grow.dispatch') assert.equal(input.pinyin, p.first.pinyin);
         assert.doesNotMatch(JSON.stringify(input), p === a ? /BLUE/ : /AMBER/);
         for (const card of input.learned ?? []) assert.ok(own.some(l => l.lookup_id === card.senseId));
       }
@@ -246,4 +280,5 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
   assert.equal(dispatches.filter(d => !people.some(p => p.owner === d.learnerId)).length, 0);
   assert.deepEqual(release(), pins);
   console.log('Collisions, swapped IDs, growth order, stale plans, crash recovery, model inputs and UI passed');
+  return b.owner;
 }

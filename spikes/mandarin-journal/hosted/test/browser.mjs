@@ -9,7 +9,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { SignJWT } from 'jose';
 import { chromium, request } from 'playwright';
-import { observe, hold, until } from './signals.mjs';
+import { dispatches, observe, hold, until } from './signals.mjs';
 import { suspend, watchSwitch } from './switch.mjs';
 import { isolation } from './isolation.mjs';
 import { connect } from './fixture.ts';
@@ -317,7 +317,7 @@ async function switching(first) {
   console.log('Logout, delayed save, stale tab, Back, reload and disablement passed');
 }
 
-async function restartDatabase(worker) {
+async function restartDatabase({ worker, owner }) {
   const cluster = dir + '/db';
   // Keep both packaged processes running. Leave the socket absent through
   // multiple poll intervals so the worker also sees connection refusals.
@@ -329,7 +329,7 @@ async function restartDatabase(worker) {
   execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log',
     '-o', `-c listen_addresses='' -k ${dir} -p 5432`, '-w', 'start']);
   const h = await headers('B');
-  const data = { requestId: randomUUID(), note: 'After PostgreSQL restart' };
+  const data = { requestId: randomUUID(), note: 'BLUE after PostgreSQL restart' };
   const saved = await api.post('/api/saves', { headers: h, data });
   assert.equal(saved.status(), 200);
   const { pieceId } = await saved.json();
@@ -339,6 +339,8 @@ async function restartDatabase(worker) {
     const opened = await response.json();
     if (opened.status === 'ready') {
       assert.equal(JSON.parse(opened.result).note, data.note);
+      const { learnerId, name, input } = dispatches.at(-1);
+      assert.deepEqual([learnerId, name, input], [owner, 'interpret.dispatch', { note: data.note, jpeg: null }]);
       assert.equal(worker.exitCode, null);
       assert.equal(worker.signalCode, null);
       console.log('The same worker published a new interpretation after PostgreSQL restarted');
@@ -368,17 +370,17 @@ async function exercise() {
     await stop(web);
     web = await launch('web');
   };
-  await isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit,
+  const owner = await isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit,
     closeBrowser: () => browser.close(), screenshots, note });
-  return launch('run-worker');
+  return { worker: await launch('run-worker'), owner };
 }
 
 try {
-  const worker = await exercise().finally(async () => {
+  const processes = await exercise().finally(async () => {
     await db.end();
     await admin.end();
   });
-  await restartDatabase(worker);
+  await restartDatabase(processes);
 } finally {
   await browser?.close();
   await api.dispose();
