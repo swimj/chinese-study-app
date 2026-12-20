@@ -115,8 +115,8 @@ test('mixed and practice-only candidates share the pass cap and a read check quo
   tap('兰花', { ...a, part: 'feedback' });
   tap('梅花', 'one');
   tap('梅花', 'two');
-  tap('散场', a);
-  tap('散场', b);
+  tap('散场', a, '散场了。', 'disperse');
+  tap('散场', b, '散场了。', 'disperse');
   // The latest gesture supplies the source sentence, even when the two IDs match.
   const sentence = '师傅把氍毹卷起来。';
   tap('氍毹', b, '散场了。' + sentence + '我们也走了。');
@@ -125,7 +125,10 @@ test('mixed and practice-only candidates share the pass cap and a read check quo
   assert.equal(reviews.length, LOOKUP_REVIEWS_PER_PASS);
   assert.deepEqual(new Set(reviews.map(r => r.encounter.form)), new Set(['散场', '梅花', '氍毹']));
   assert.match(reviews.find(r => r.encounter.form === '氍毹')!.body.decisions[0].reason, /one reading and one practice card/);
-  assert.match(reviews.find(r => r.encounter.form === '散场')!.body.decisions[0].reason, /2 practice cards/);
+  const review = reviews.find(r => r.encounter.form === '散场')!;
+  assert.match(review.body.decisions[0].reason, /2 practice cards/);
+  assert.equal(review.encounter.acceptedSenseId, 'disperse');
+  assert.deepEqual('source' in review.encounter && review.encounter.source, { kind: 'practice', ...b });
   assert.equal(lesson?.kind, 'lesson');
   assert.deepEqual(events(db), []);
   const next = await j.act({ type: 'next', cardId: lesson.id, id: randomUUID() });

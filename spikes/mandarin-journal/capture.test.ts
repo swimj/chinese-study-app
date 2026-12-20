@@ -152,7 +152,9 @@ test('Home capture answers omit recent tutor turns and ordinary Tutor replies in
   await journal.act({ ...tutor, id: randomUUID(), message: 'Can you give another example?' });
   const ask = calls.findLast(call => call.trigger === 'ask')!;
   assert.equal(ask.message, 'Can you give another example?');
-  assert.deepEqual(situations.ask.buildInput(ask).recentTutorTurns, before.tutor.slice(-8));
+  const recent = situations.ask.buildInput(ask).recentTutorTurns;
+  assert.ok(Array.isArray(recent));
+  assert.deepEqual(recent.map(turn => turn.text), before.tutor.slice(-8).map(turn => turn.text));
 });
 
 test('an image-only ask survives restart and its background notice reads the stored image as quoted context', async t => {

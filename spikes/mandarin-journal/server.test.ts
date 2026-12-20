@@ -210,7 +210,11 @@ test('a reflection belongs to one stretch and one thread across reopening and di
       message: 'Why?',
       referenceId: first.id,
     });
-    assert.match(inputs.at(-1)!.source, /Who is feeding whom/);
+    assert.deepEqual(JSON.parse(inputs.at(-1)!.source), {
+      overview: 'You described waiting for birds.',
+      takeaways: [{ quote: '等着鸟来喂', text: 'Who is feeding whom?' }],
+      selected: '等着鸟来喂',
+    });
     await j.act({ id: randomUUID(), type: 'selectThread', threadId });
     assert.equal(j.get().chat.length, 4);
   } finally {

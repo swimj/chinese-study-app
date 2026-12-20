@@ -19,20 +19,25 @@ const photo = { input: { image: 'read screenshot', focus } };
 const captureTask = { intent: 'chosen task', question: 'custom question', response: 'learner interpretation or context' };
 const clarification = { text: 'original submission', question: 'resolve ambiguity', previousReply: 'prior clarification' };
 const cue = { prompt: 'visible task', hint: 'meaning cue', translation: 'sentence meaning' };
-const turn = { role: 'speaker', text: 'conversation continuity', source: 'ground reference', id: 'unused' };
-// Journal history passes through the stored Message, including Tutor bookkeeping.
+const turn = { role: 'speaker', text: 'conversation continuity', source: 'ground reference' };
+const reference = { kind: 'source type', quote: 'anchor discussion', label: 'source title' };
 const history = {
-  ...turn, kind: 'distinguish observations', sourceLabel: 'question context',
-  reference: { kind: 'source type', quote: 'anchor discussion', label: 'source title', id: 'unused', threadId: 'unused' },
-  wordIntakeId: 'unused', wordRequestId: 'unused', lookingInto: 'unused', attachmentId: 'unused',
-  focus: { x: 'unused', y: 'unused', width: 'unused', height: 'unused' },
-  captureKind: 'submission type', captureIntent: 'chosen task', captureOriginId: 'unused', captureQuestionId: 'unused',
-  captureResolved: 'clarification status',
+  ...turn, kind: 'distinguish observations', sourceLabel: 'question context', reference,
+  captureKind: 'submission type', captureIntent: 'chosen task', captureResolved: 'clarification status',
 };
+
+// Each recall result is a list of records from the requested collection.
+export const recallResults = {
+  tutor: history, chat: turn,
+  annotations: { ...turn, quote: 'annotated words' },
+  saved: { kind: 'type of save', title: 'saved subject', detail: 'saved content', source: 'original context',
+    reference, savedAt: 'when saved' },
+};
+
 const recall = { prompt: 'practice card', hint: 'card cue', translation: 'translation disclosure',
   accepted: 'recall grader', explanation: 'answer review' };
 const action = {
-  kind: 'action dispatch', title: 'item or card title', detail: 'saved detail, unused for practice',
+  kind: 'action dispatch', title: 'item or card title', detail: 'saved practice card rationale',
   exercise: { ...recall, kind: 'card renderer', format: 'writing renderer', choices: 'choice buttons', answer: 'grader and review' },
 };
 const contrastExample = { use: 'when it fits', sentence: 'lesson example', translation: 'example meaning' };
@@ -71,7 +76,7 @@ export const modelCalls = {
         $: 'room or passage', exercise: { $: 'exercise prompt', ...cue }, learnerAnswer: 'attempt', correct: 'result',
         expected: 'reference answer', accepted: 'other answers', explanation: 'answer rationale', feedback: 'earlier reply',
         outcome: 'reveal status', hook: 'memory aid', overview: 'reflection summary', selected: 'question focus',
-        takeaways: { quote: 'learner wording', text: 'teaching point', messageId: 'unused', annotationId: 'unused' },
+        takeaways: { quote: 'learner wording', text: 'teaching point' },
       },
       recentTutorTurns: history, recentChatTurns: turn, recentReadings: 'resolve reading references',
       captureClarification: clarification,
@@ -121,9 +126,7 @@ export const modelCalls = {
         form: 'candidate', pinyin: 'reading', gloss: 'meaning', example: 'usage',
         encounters: { otherIntake: 'repeat interest', otherIntakeContext: 'distinguish occasions',
           selectedInReading: 'active selection', learnerChat: 'independent use', productionNeed: 'observed reach',
-          lookups: { ...lookups, form: 'queried form', acceptedSenseId: 'unused',
-            source: { ...lookupSource, cardId: 'unused', threadId: 'unused', messageId: 'unused',
-              bounds: { start: 'unused', end: 'unused' } } } },
+          lookups: { ...lookups, form: 'queried form', source: lookupSource } },
       } },
     output: { admission: { decisions: { form: 'candidate match', admit: 'practice eligibility', reason: 'admission record' } } },
   },
@@ -177,7 +180,7 @@ export const modelCalls = {
       difficulty: 'known obstacle', compareForms: 'contrast set', taughtWith: 'avoid taught sentences',
       encounter: 'personal context', allowedForms: 'eligible card types', requestedOpenFormat: 'comparison format',
       choiceContrast: { target: 'correct option', confusedForms: 'observed distractors' } },
-    output: { reply: 'unused', action: { ...action, detail: 'unused' } },
+    output: { reply: 'unused', action },
     openWriting: {
       input: { openWriting: { material: 'freshness', reading: 'quote passage', recentPrompts: 'avoid repetition',
         preferences: { description: 'topics to downplay', daysAgo: 'preference recency' } } },

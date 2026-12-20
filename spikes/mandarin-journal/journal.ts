@@ -228,7 +228,10 @@ type Reference = {
   label: string;
   threadId?: string;
 };
-type Message = TurnContext['tutorHistory'][number] & {
+type Message = {
+  role: 'user' | 'assistant';
+  text: string;
+  source?: string;
   id?: string;
   reference?: Reference;
   sourceLabel?: string;
@@ -1861,7 +1864,7 @@ function resolveReference(s: State, key: string, supplied: string): { reference:
       },
       source: JSON.stringify({
         overview: reflection.overview,
-        takeaways: reflection.takeaways,
+        takeaways: reflection.takeaways.map(({ quote, text }) => ({ quote, text })),
         selected: supplied,
       }),
     };
