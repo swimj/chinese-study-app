@@ -75,9 +75,15 @@ Run `npm test` separately for the local Journal. Those tests need no PostgreSQL.
 - [runWorker](worker.ts) takes a `journal_worker` pool and an AbortSignal.
   It visits enabled learners in rounds, one job per learner, and stops
   polling on abort. Only the stub runs between load and publication. Each
-  claim lasts 30 seconds. Failed calls back off for one then two seconds.
+  claim lasts 30 seconds. The worker stops waiting after five seconds,
+  requests cancellation and discards late replies even when the interpreter
+  ignores cancellation. Failed calls back off for one then two seconds.
   A third failure or expired third lease ends the job. A crash may repeat a
   call. The unique interpretation and job completion commit together.
+  An unexpected job error leaves the lease rules in charge of recovery
+  and the round continues with the next learner. After startup a database
+  interruption triggers queue retries at 250 ms, doubling to at most five
+  seconds. Warnings omit learner data and exception details.
 - Disablement cancels all queued and running jobs and advances the access
   generation. Re-enabling allows fresh saves. Replaying an old request with a
   fresh scope returns its original IDs without reviving cancelled work.

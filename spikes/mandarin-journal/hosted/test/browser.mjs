@@ -292,7 +292,38 @@ async function switching(first) {
   console.log('Logout, delayed save, stale tab, Back, reload and disablement passed');
 }
 
-try {
+async function restartDatabase(worker) {
+  const cluster = dir + '/db';
+  // Keep both packaged processes running. Leave the socket absent through
+  // multiple poll intervals so the worker also sees connection refusals.
+  execFileSync('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop']);
+  await delay(1500);
+  assert.equal(worker.exitCode, null);
+  assert.equal(worker.signalCode, null);
+  execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log',
+    '-o', `-c listen_addresses='' -k ${dir} -p 5432`, '-w', 'start']);
+  const h = await headers('B');
+  const data = { requestId: randomUUID(), note: 'After PostgreSQL restart' };
+  const saved = await api.post('/api/saves', { headers: h, data });
+  assert.equal(saved.status(), 200);
+  const { pieceId } = await saved.json();
+  for (let i = 0; i < 100; i++) {
+    const response = await api.get('/api/saves/' + pieceId, { headers: h });
+    assert.equal(response.status(), 200);
+    const opened = await response.json();
+    if (opened.status === 'ready') {
+      assert.equal(JSON.parse(opened.result).note, data.note);
+      assert.equal(worker.exitCode, null);
+      assert.equal(worker.signalCode, null);
+      console.log('The same worker published a new interpretation after PostgreSQL restarted');
+      return;
+    }
+    await delay(100);
+  }
+  assert.fail('Worker did not recover after PostgreSQL restart');
+}
+
+async function exercise() {
   const first = await setup();
   let web = await launch('web');
   await boundaries();
@@ -307,10 +338,17 @@ try {
   worker = await launch('run-worker');
   await reopenNotes();
   await switching(first);
+  return worker;
+}
+
+try {
+  const worker = await exercise().finally(async () => {
+    await db.end();
+    await admin.end();
+  });
+  await restartDatabase(worker);
 } finally {
   await browser?.close();
   await api.dispose();
   await Promise.all([...children].map(stop));
-  await db.end();
-  await admin.end();
 }

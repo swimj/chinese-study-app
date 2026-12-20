@@ -40,6 +40,9 @@ export async function database(role: 'web' | 'worker' | 'migrator') {
   const user = 'journal_' + role;
   const pool = new Pool({ user, host, port: 5432, database: 'journal',
     password: required('JOURNAL_DB_PASSWORD'), connectionTimeoutMillis: 5000, statement_timeout: 10000 });
+  // pg removes broken idle clients and reports them on the pool. Without
+  // a listener the error event alone would terminate a healthy process.
+  pool.on('error', () => console.warn('Journal lost an idle database connection.'));
   try {
     const { rows } = await pool.query("select current_user, current_setting('server_version_num')::int as version");
     if (rows[0].current_user !== user || Math.floor(rows[0].version / 10000) !== 17) {

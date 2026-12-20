@@ -3,7 +3,7 @@ import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
-import { prepare, RequestConflict } from '../capture.ts';
+import { prepare, RequestConflict, type Interpretation } from '../capture.ts';
 import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
 import { history, save, reopen } from '../storage/captures.ts';
 import { checkSession, signOut } from '../storage/sessions.ts';
@@ -379,3 +379,45 @@ test('sign-out after admission blocks delivery and new work but leaves accepted 
   assert.equal((await reopen(web, scope, receipt.pieceId))?.status, 'done');
   assert.equal(await workOnce(worker, await workerFor(scope)), false);
 });
+
+test('a publication error and a stuck interpretation cannot strand the next learner',
+  { timeout: 15000 }, async () => {
+    const scopes = await Promise.all([learner(), learner(), learner()]);
+    const [broken, stuck, healthy] = scopes.sort((a, b) => a.learnerId.localeCompare(b.learnerId));
+    for (const [scope, note] of [[broken, 'broken'], [stuck, 'stuck'], [healthy, 'healthy']] as const) {
+      await save(web, scope, { requestId: 'resilience', note, jpeg: null });
+    }
+    const stop = new AbortController();
+    let release!: (reply: Interpretation) => void;
+    const delayed = new Promise<Interpretation>(resolve => { release = resolve; });
+    let cancelled = false;
+    const seen: string[] = [];
+    const running = runWorker(worker, stop.signal, async (input, signal) => {
+      if (['broken', 'stuck', 'healthy'].includes(input.note)) seen.push(input.note);
+      // PostgreSQL rejects the result during publication, outside the call.
+      if (input.note === 'broken') return { author: 'test', result: '\0' };
+      if (input.note === 'stuck') {
+        signal.addEventListener('abort', () => { cancelled = true; });
+        return delayed;
+      }
+      if (input.note === 'healthy') stop.abort();
+      return stub(input);
+    });
+    try {
+      await running;
+      assert.deepEqual(seen, ['broken', 'stuck', 'healthy']);
+      assert.ok(cancelled);
+      assert.deepEqual(await state(healthy), [done(1)]);
+      assert.equal((await state(broken))[0].status, 'running');
+      assert.equal((await state(stuck))[0].status, 'queued');
+      await expire(broken);
+      await admin.query('update journal.jobs set available_at = now() where learner_id = $1', [stuck.learnerId]);
+      for (const scope of [broken, stuck]) assert.ok(await workOnce(worker, await workerFor(scope)));
+      release({ author: 'late', result: 'obsolete' });
+      await new Promise(resolve => setImmediate(resolve));
+      for (const scope of [broken, stuck]) assert.deepEqual(await state(scope), [done(2)]);
+    } finally {
+      stop.abort();
+      release({ author: 'late', result: 'obsolete' });
+    }
+  });

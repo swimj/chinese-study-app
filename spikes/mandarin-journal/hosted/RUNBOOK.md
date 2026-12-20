@@ -22,7 +22,9 @@ bash hosted/test/postgres.sh browser
 The [browser run](test/browser.mjs) needs free loopback ports 8787 and 9443.
 It builds an isolated package, runs the offline commands, uses a temporary
 PostgreSQL socket with SCRAM for app logins and starts Caddy with a local
-certificate. It closes the browsers and restarts web and worker. It removes
+certificate. It closes the browsers and restarts web and worker. It also stops and
+restarts the temporary database while both processes stay alive and checks
+that the same worker handles a new save. It removes
 the cluster and package on exit. Synthetic screenshots go in `.local/hosted`.
 Only Playwright intercepts the two external Clerk scripts and supplies
 locally signed short-lived tokens. The package has no issuer fixture, private
