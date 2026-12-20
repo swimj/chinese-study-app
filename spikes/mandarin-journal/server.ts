@@ -125,7 +125,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   capture: 'Home capture', tutor: 'Ask the tutor', chat: 'Send chat message', reflect: 'Reflect on chat',
   externalLearningMoment: 'Save tutoring moment from ChatGPT', retryExternalTriage: 'Retry external tutor review',
   practice: 'Prepare practice', wrapPractice: 'Wrap up practice', next: 'Next practice card',
-  reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help', skipForToday: 'Skip practice expression',
+  reveal: 'Reveal practice answer', refreshChoice: 'Choose refresh help', skipExercise: 'Skip exercise', skipForToday: 'Skip practice expression',
   contrastFeedback: 'Respond to contrast lesson',
   withdrawAdmission: 'Remove expression from practice', undoAdmissionWithdrawal: 'Undo practice removal',
   newThread: 'Start conversation', selectThread: 'Open conversation', closeQuickChat: 'Close quick chat', importReading: 'Import reading',

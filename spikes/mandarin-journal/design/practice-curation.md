@@ -50,7 +50,15 @@ grouping or introduction with that constraint in view.
 When open writing is enabled, the everyday conversation candidate identifies
 topics the learner asked to see less often.
 
-In `curate-v13`, the [tutor](../curation-report.ts) reads the whole pool
+The separate `recentSkips` list contains up to ten exercises skipped before
+answering in the last fourteen days. Each gives the time, task kind, a
+short excerpt of the prompt and any expressions practised. The planner
+can take this as weak evidence about which task to offer next. Skipping
+a cloze for 心得 gives no evidence that the learner struggles with 心得
+or wants to drop it. Skips supply no grades, teaching or candidate
+history. Feedback’s **Skip for today** stays out of this list.
+
+In `curate-v14`, the [tutor](../curation-report.ts) reads the whole pool
 and returns only `additions` in preferred order. The journal supplies
 `vacancies` and a separate list of `prepared` coverage. Each entry identifies
 the forms, focus, objectives, exercise type and matching candidates in this
@@ -272,9 +280,12 @@ for ownership and recovery.
 The original decision and card ID survive later passes, additional activity
 and restarts. Withdrawal, a flagged source, changed sense or correction,
 a known contrast or loss of an exercise's prerequisites can retire the
-affected plan, including during comparison or writing. Skip for today,
-cooldowns, pending corrections, lesson spacing and deck limits hold the
-card until it can be served. The private pass trace records starting
+affected plan, including during comparison or writing. Cooldowns, pending
+corrections, lesson spacing and deck limits hold a card until it can be
+served. **Skip exercise** consumes the displayed assignment and rests
+its expressions until 4 a.m. in the learner’s time zone. Other prepared
+cards on those expressions wait, even if preparation finishes after the
+skip. Feedback’s **Skip for today** holds its expression until midnight. The private pass trace records starting
 supply, pending work, average, vacancies and cards kept or held. It links
 retirement reasons and reports writing, retries and final rejections.
 
@@ -307,6 +318,15 @@ lesson can await its first recall or quiz. Each assignment checks exact
 forms, cooldowns, duplicates, outstanding work and deck limits. When no opening is
 ready, the session finishes any remaining obligations. Past mistakes replays
 earlier attempts independently.
+
+A skipped exercise leaves the deck without entering the completed cards.
+The journal detaches its reservation so wrap-up can finish. The schedule
+still owns any due review or first vocabulary recall. For a skipped retry or
+follow-up the record keeps the outstanding expression and its source.
+The background worker can prepare a fresh cue on a later practice day.
+A replacement quiz or correction recall points back to the completed lesson,
+so answering it closes that lesson’s obligation. A skipped lesson itself
+never makes its paired cue due.
 
 Finishing the last available exercise with no valid tutor supply left triggers
 one session-end check. A scheduled review on hold or still being written

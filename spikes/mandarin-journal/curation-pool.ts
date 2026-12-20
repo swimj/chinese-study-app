@@ -437,7 +437,13 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
   }
   const cited = new Set(candidates.flatMap(c => [...c.events, ...(c.lookupCardEvents ?? [])]));
   const citedEvents = ledger.filter(e => cited.has(e.seq));
+  // Keep exercise preferences separate from attempts and candidate provenance.
+  const since = new Date(now.getTime() - 14 * 86_400_000).toISOString();
+  const recentSkips = ledger.flatMap(({ kind, at, context, targets }) =>
+    kind === 'skip' && context.skipExercise && at && at >= since && at <= now.toISOString()
+      ? [{ at, exercise: context.kind, prompt: excerpt(context.prompt, 180), forms: targets }] : []).slice(-10);
   const input = {
+    ...(recentSkips.length && { recentSkips }),
     asOf: now.toISOString(), zone, today: learningDay(now, zone), cutoff: ledger.at(-1)?.seq ?? 0, lookupLedger,
     excluded: Object.fromEntries(excluded), candidates, ...(knownContrasts.length && { knownContrasts }),
     evidence: citedEvents.map(e => ({

@@ -27,6 +27,7 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
   const knownContrasts: Pair[] = [];
   const introduced = new Set<string>();
   const answered = new Set<string>();
+  const completedLessons = new Set<string>();
   const heldForms = new Set<string>();
   const waiting: CorrectionPractice['waiting'] = [];
   let laterCards = 0;
@@ -37,12 +38,16 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
       if (!pair) throw new Error('Missing pair for contrast feedback');
       knownContrasts.push(pair);
     }
-    if (event.kind === 'answer' && event.ref && (event.context.correction || event.context.contrastPair)) answered.add(event.ref);
+    if (event.kind === 'answer' && event.ref && (event.context.correction || event.context.contrastPair)) {
+      answered.add(event.ref);
+      // A replacement for a skipped cue has its own ID and the original lesson as parent.
+      if (typeof event.context.followUpTo === 'string') completedLessons.add(event.context.followUpTo);
+    }
     if (event.kind === 'lesson' && event.context.contrastPair) {
       const quiz = event.context.quiz as ContrastQuiz | undefined;
       if (!quiz?.id || !event.ref || quiz.followUpTo !== event.ref) throw new Error('Missing quiz for contrast lesson');
       const forms = quiz.contrastPair;
-      if (!answered.has(quiz.id) && !knowsPair(knownContrasts, forms) && !forms.some(f => retired.has(f))) {
+      if (!completedLessons.has(event.ref) && !answered.has(quiz.id) && !knowsPair(knownContrasts, forms) && !forms.some(f => retired.has(f))) {
         for (const form of forms) heldForms.add(form);
         waiting.push({ ready: laterCards >= RECALL_GAP, card: quiz });
       }
@@ -53,7 +58,7 @@ export function correctionPractice(targets: Target[], events: RecordedEvent[], s
       if (!recall?.id || !event.ref) throw new Error('Missing recall for a noticed lesson');
       introduced.add(correction.form);
       const group = correctionForms(correction);
-      if (!group.some(form => retired.has(form)) && !retired.has(recall.answer) && !answered.has(recall.id)) {
+      if (!group.some(form => retired.has(form)) && !retired.has(recall.answer) && !completedLessons.has(event.ref) && !answered.has(recall.id)) {
         for (const form of group) heldForms.add(form);
         waiting.push({ ready: laterCards >= RECALL_GAP, card: {
           ...recall, kind: 'recall', purpose: 'weakness', targets: [correction.form], choices: [],

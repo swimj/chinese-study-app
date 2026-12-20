@@ -400,8 +400,9 @@ Run `node --test revision-callback.test.ts` from the journal directory to replay
 Choose **Not worth studying** on the card. If it offers several expressions,
 select the spelling you want to remove. The next card appears, and that form
 leaves practice across sessions. Choose **Undo** before moving past the next
-card to restore eligibility with the word’s history. **Skip for today** on a
-retry or its feedback sets the expression aside only until the next learner day.
+card to restore eligibility with the word’s history. **Skip exercise** moves
+past an unanswered card and rests its expressions until 4 a.m. On feedback,
+**Skip for today** sets the selected retry aside until local midnight.
 
 Run `npm run journal:priority` for the fixture (or add `-- --copy` for a
 copy). The **Removed by the learner** section lists each form alongside its

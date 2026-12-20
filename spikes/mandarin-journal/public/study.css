@@ -349,6 +349,10 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
   min-height: 2.75rem;
   color: var(--quiet);
 }
+.practice-removal-choices {
+  max-inline-size: 100%;
+  overflow-wrap: anywhere;
+}
 .practice-removal-choices summary {
   padding-block: .7rem;
   color: var(--quiet);

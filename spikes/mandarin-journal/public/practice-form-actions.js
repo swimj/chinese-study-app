@@ -1,6 +1,6 @@
 // Every active card uses this footer, including lessons and cards with teaching beats.
 export function appendPracticeFormActions(container, { card, skipItems, removalForms, answered }, submit) {
-  if (!card.canDismissContrast && !skipItems.length && !removalForms.length) return;
+  if (answered && !skipItems.length && !removalForms.length) return;
   const actions = document.createElement('div');
   actions.className = 'practice-skip-actions';
   function actionButton(key, label, fields) {
@@ -19,15 +19,14 @@ export function appendPracticeFormActions(container, { card, skipItems, removalF
     word.textContent = form;
     return word;
   }
-  if (card.canDismissContrast && !answered) {
-    actions.append(
-      actionButton('K', 'I already know this', { type: 'contrastFeedback', response: 'known' }),
-      actionButton('S', 'Skip for today', { type: 'contrastFeedback', response: 'skip' }),
-    );
+  if (!answered) {
+    actions.append(actionButton('S', 'Skip exercise', { type: 'skipExercise' }));
+    if (card.canDismissContrast)
+      actions.append(actionButton('K', 'I already know this', { type: 'contrastFeedback', response: 'known' }));
   }
-  for (const { form, attemptId } of skipItems) {
+  for (const { form, attemptId } of answered ? skipItems : []) {
     const skip = actionButton('S', 'Skip for today', { type: 'skipForToday', attemptId, form });
-    if (skipItems.length > 1 || (answered && removalForms.length > 1))
+    if (skipItems.length > 1 || removalForms.length > 1)
       skip.replaceChildren('Skip ', expression(form), ' for today');
     actions.append(skip);
   }

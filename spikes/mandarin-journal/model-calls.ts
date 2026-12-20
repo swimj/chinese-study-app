@@ -241,6 +241,7 @@ export const modelCalls = {
       vacancies: 'maximum discretionary additions', prepared: { candidates: 'covered subjects', forms: 'expression group',
         focus: 'intended sense or capability', objectives: 'skills covered', exercise: 'type of practice already planned' },
       asOf: 'evidence cutoff', today: 'learning day', excluded: 'unavailable forms', knownContrasts: 'pairs the learner already knows',
+      recentSkips: { at: 'recency', exercise: 'skipped task kind', prompt: 'cue shown', forms: 'expressions practised' },
       candidates: {
         id: 'group membership and prepared coverage', learnerRequest: 'required practice aim', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
         target: { kind: 'expression type', gloss: 'meaning', pinyin: 'reading', origin: 'provenance', createdAt: 'age', correction,

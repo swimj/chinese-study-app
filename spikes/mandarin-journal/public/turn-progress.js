@@ -115,6 +115,7 @@ export function createTurnProgress({ get, retryPending }) {
           return;
         }
         break;
+      case 'skipExercise':
       case 'next':
         if (onCard) {
           const label = state.practice.session?.last ? 'Finishing the session…' : 'Getting the next exercise…';

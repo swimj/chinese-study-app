@@ -110,10 +110,12 @@ Talk, Tutor and margin questions show your submitted words immediately and leave
 | T | Show or hide a cloze translation outside the answer field |
 | R / Space | Reveal the answer / continue through a lesson, refresh or feedback |
 | A / F | Ask the tutor / flag the exercise |
-| S / N / U | Skip for today / remove from practice / undo removal |
+| S | **Skip exercise** before answering. On feedback, **Skip for today** sets aside a coming retry. |
+| K | **I already know this** on a contrast lesson or its quiz |
+| N / U | Remove from practice / undo removal |
 | P / M | Start, check again or retry / switch between Past mistakes and regular practice |
 
-When several words can be skipped or removed, press **S** or **N** to focus each word in turn, then **Enter** to confirm. While typing, **Enter** checks a recall answer and **Ctrl/⌘+Enter** submits a sentence revision. **Tab** leaves the field so you can use the card shortcuts. Shortcuts resume when the card and its feedback are ready.
+When feedback offers several retries to skip or a card offers several words to remove, press **S** or **N** to focus each word in turn, then **Enter** to confirm. While typing, **Enter** checks a recall answer and **Ctrl/⌘+Enter** submits a sentence revision. **Tab** leaves the field so you can use the card shortcuts. Shortcuts resume when the card and its feedback are ready.
 
 On a new fill-in-the-blank card, read the English hint first, then fill the gap in the Mandarin sentence. **Show translation** gives you the whole sentence in English and keeps what you’ve typed. You can hide it again. Only **Show me** reveals the answer. Feedback and earlier attempts include the full translation.
 
@@ -200,6 +202,8 @@ When feedback supplies an expression worth reinforcing, the tutor can prepare a 
 Feedback on an answered open card can still reserve a revision card. After two intervening cards, or sooner when the learner wraps up or other material runs out, the learner sees a short Chinese sentence with the same flaw in a new situation. Listed fixes earn rule credit. For any other answer, the tutor checks whether the revision sounds natural, preserves the meaning and resolves the point. A miss gets feedback on that point. The revision answer links to the original attempt through `sourceAnswerId`. The session closes this work after one answer, and the original writing keeps its `landed` judgment. [Try a revision on the offline fixture with open writing enabled](RUNBOOK.md#try-a-revision-card)
 
 For an expression recall, a `callback` event links to the original answer by `ref` and records the expression, the tutor’s reason, the session and the reserved card. The original exercise keeps its intended targets. Each retry or callback attempt records an ordinary graded `answer` with `sourceAnswerId` linking to the original attempt. **Skip for today** records a separate `skip` linked to that attempt and keeps the expression out of practice until the next learner day. The original grade stays in the record.
+
+Use **Skip exercise** to move on without answering. The card goes away and its expressions rest until 4 a.m. local time. Skipping gives no grade or schedule credit. Owed work can return in a fresh exercise. In Past mistakes the original miss stays available for another review.
 
 Use **Not worth studying** on a practice card to remove its word or expression from all future practice. On a card with several forms, choose the one to remove. Practice advances immediately and records no new answer or miss. **Undo** is available through the next card, including while its feedback is showing. Moving past that card closes the Undo window.
 

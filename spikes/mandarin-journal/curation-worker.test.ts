@@ -11,12 +11,14 @@ import { fileURLToPath } from 'node:url';
 import { activityStep, createActivity } from './activity.ts';
 import { traceReport } from './curation-history.ts';
 import { dailyOpenings, previewSupply } from './curation-supply.ts';
-import { decisions } from './curation-report.ts';
+import { collectCuration } from './curation-pool.ts';
+import { curationView } from './curation-view.ts';
+import { decisions, instructions } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
 import { invalidatePlans } from './curation-worker.ts';
 import { diagnostics } from './diagnostics.ts';
 import { demoCuration } from './demo-curation.ts';
-import { openJournal } from './journal.ts';
+import { openJournal, practicePriorities } from './journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
@@ -1898,4 +1900,67 @@ test('a lost retry or missing link cannot turn a rejected draft into a successfu
   assert.equal(read().attempts[0].jobId, undefined);
   db.exec("UPDATE curation_preparations SET attempts='[]' WHERE status='ready'");
   assert.equal(activity.trace(action.id)!.preparation!.cards[0].result, 'ready');
+});
+
+test('Skip exercise leaves a scheduled review due and supplies only weak exercise-fit evidence', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const backend: Backend = { ...demo, compare: async () => [], async tutor(ctx) {
+    const result = demoTutor(ctx);
+    if (ctx.trigger === 'practice' && result.action?.exercise && ctx.previousPrompts?.includes('windowsill.'))
+      result.action.exercise.prompt = 'The ledge below a window.';
+    return result;
+  } };
+  const { j, db, path } = fixture(t, backend);
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  const state = () => practicePriorities(db).states().find(row => row.target.form === '窗台');
+  const before = state();
+  assert.equal(before?.stage, 'scheduled');
+  const original = (await start(j)).practice.card!;
+  const end = await j.actPractice({ type: 'skipExercise', id: randomUUID(), cardId: original.id });
+  assert.equal(end.practice.done, true);
+  await idle(j);
+  assert.deepEqual(state(), before);
+  assert.equal((await start(j)).practice.card, null);
+  const snapshot = () => curationView(collectCuration(db, path, new Date()).input);
+  const view = snapshot();
+  assert.deepEqual(view.recentSkips, [{ at: new Date().toISOString(), exercise: 'recall', prompt: original.prompt, forms: ['窗台'] }]);
+  assert.match(instructions, /recentSkips as weak evidence/);
+  assert.ok(!view.evidence.some(event => event.kind === 'skip'));
+  assert.ok(view.excluded.includes('窗台'));
+  j.close();
+  t.mock.timers.tick(86_400_000);
+  const resumed = openJournal(path, backend);
+  t.after(() => resumed.close());
+  await idle(resumed);
+  assert.ok(!snapshot().excluded.includes('窗台'));
+  assert.equal(state()?.stage, 'scheduled');
+  const fresh = (await start(resumed)).practice.card!;
+  assert.notEqual(fresh.id, original.id);
+  assert.equal(fresh.prompt, 'The ledge below a window.');
+  assert.deepEqual(state()?.life, before?.life);
+  t.mock.timers.tick(14 * 86_400_000);
+  assert.equal(snapshot().recentSkips, undefined);
+});
+
+test('skipping the only exercise requests one refill with the skip in the planner input', async t => {
+  const comparisons: CurationView[] = [];
+  const { j, db } = fixture(t, { ...demo, tutor: recallWriter().tutor, compare(input) {
+    comparisons.push(input);
+    return demoCuration(input);
+  } });
+  seedTargets(db);
+  await idle(j);
+  const card = (await start(j)).practice.card!;
+  seedTargets(db, 2);
+  const action = { type: 'skipExercise', id: randomUUID(), cardId: card.id } as const;
+  const end = await j.actPractice(action);
+  assert.equal(end.practice.done, true);
+  assert.equal(end.practice.session?.finished, 0);
+  await idle(j);
+  await j.actPractice(action);
+  await idle(j);
+  assert.equal(comparisons.length, 2);
+  assert.equal(comparisons[1].recentSkips?.[0].prompt, card.prompt);
+  assert.equal(j.get().practice.session?.availability, 'ready');
 });
