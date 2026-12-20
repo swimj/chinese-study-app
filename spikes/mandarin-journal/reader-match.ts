@@ -1,0 +1,86 @@
+import type { CedictEntry } from '../../scripts/lib/cc-cedict.ts';
+import type { Dictionary, LocalResult, LookupInput } from './reader-dictionary.ts';
+
+// Reuse the legacy dictionary entries across catalog revisions. Catalog forms
+// participate in segmentation without adding glosses to the dictionary.
+export function withCatalogForms(dictionary: Dictionary, forms: Iterable<string>): Dictionary {
+  const catalog = new Set(forms);
+  let maxLength = dictionary.maxLength;
+  for (const form of catalog) maxLength = Math.max(maxLength, [...form].length);
+  return { ...dictionary, maxLength, hasForm: form => catalog.has(form) || dictionary.hasForm(form) };
+}
+
+const han = /^\p{Script=Han}$/u;
+const hanRun = /^\p{Script=Han}+$/u;
+const cutsSurrogate = (text: string, offset: number) =>
+  /[\uD800-\uDBFF]/.test(text.charAt(offset - 1)) && /[\uDC00-\uDFFF]/.test(text.charAt(offset));
+
+// Segment the contiguous Han run from each end. Unknown characters consume one
+// code point; they can establish a boundary but cannot produce a local answer.
+function tokenAt(dictionary: Dictionary, chars: string[], target: number, direction: 1 | -1) {
+  let cursor = target;
+  while (han.test(chars[cursor - direction] ?? '')) cursor -= direction;
+  let remaining = 1;
+  while (han.test(chars[cursor + remaining * direction] ?? '')) remaining++;
+  while (remaining > 0) {
+    let length = Math.min(dictionary.maxLength, remaining);
+    let start: number;
+    let end: number;
+    while (true) {
+      start = direction === 1 ? cursor : cursor - length + 1;
+      end = start + length;
+      if (length === 1 || dictionary.hasForm(chars.slice(start, end).join(''))) break;
+      length--;
+    }
+    if (start <= target && target < end) return { start, end };
+    cursor += length * direction;
+    remaining -= length;
+  }
+  throw new Error('Target escaped its Han run');
+}
+
+function resolveEntry(entries: CedictEntry[], span: string): LocalResult {
+  const readings = new Set(entries.map(entry => entry.toneMarkedPinyin));
+  if (readings.size !== 1) return { answer: null, reason: 'multiple-readings' };
+  const glosses = new Set(entries.flatMap(entry => entry.glosses).filter(gloss => !/^CL:/.test(gloss)));
+  if (glosses.size !== 1) return { answer: null, reason: 'multiple-or-missing-glosses' };
+  const [gloss] = glosses;
+  // A cross-reference or a bound form needs another lookup or its host word.
+  if (/^(?:see\b|(?:.*?\s)?variant of\b|(?:abbr\.|abbreviation) (?:for|of)\b|\(bound form\))/i.test(gloss)) {
+    return { answer: null, reason: 'dictionary-reference-or-bound-form' };
+  }
+  return { answer: { span, pinyin: entries[0].toneMarkedPinyin, gloss }, reason: 'single-reading-and-gloss' };
+}
+
+export function lookupLocal(dictionary: Dictionary, input: LookupInput,
+  { checkSelectionBoundary = true } = {}): LocalResult {
+  const { kind, text, start, end } = input;
+  if (!Number.isInteger(start) || !Number.isInteger(end) || start < 0 || end > text.length || start >= end ||
+      cutsSurrogate(text, start) || cutsSurrogate(text, end)) throw new RangeError('Invalid UTF-16 target range');
+  const selected = text.slice(start, end);
+  if (kind === 'tap' && Array.from(selected).length !== 1) throw new RangeError('Tap must target one code point');
+  if (kind === 'tap' && !han.test(selected)) return { answer: null, reason: 'non-han-tap' };
+  if (kind === 'selection' && !dictionary.hasForm(selected)) return { answer: null, reason: 'no-exact-entry' };
+
+  let span = selected;
+  let spanStart = start;
+  if ((kind === 'tap' || checkSelectionBoundary) && hanRun.test(selected)) {
+    const chars = Array.from(text);
+    const target = Array.from(text.slice(0, start)).length;
+    const forward = tokenAt(dictionary, chars, target, 1);
+    const backward = tokenAt(dictionary, chars, target, -1);
+    if (forward.start !== backward.start || forward.end !== backward.end) {
+      return { answer: null, reason: 'competing-boundaries' };
+    }
+    span = chars.slice(forward.start, forward.end).join('');
+    spanStart = start - chars.slice(forward.start, target).join('').length;
+    if (kind === 'selection' && (forward.start !== target || selected !== span)) {
+      return { answer: null, reason: 'selection-crosses-word-boundary' };
+    }
+  }
+  const entries = dictionary.byForm.get(span);
+  if (!dictionary.hasForm(span)) return { answer: null, reason: 'no-dictionary-entry' };
+  const occurrence = { text, start: spanStart, end: spanStart + span.length };
+  if (!entries) return { answer: null, reason: 'catalog-form', occurrence };
+  return { ...resolveEntry(entries, span), occurrence };
+}

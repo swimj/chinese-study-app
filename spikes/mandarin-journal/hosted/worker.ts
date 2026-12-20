@@ -2,8 +2,10 @@ import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Pool } from 'pg';
 import type { Original, Interpretation } from './capture.ts';
-import { claim, finish, loadInput } from './storage/jobs.ts';
+import { claim, finish, loadGrowth, loadInput } from './storage/jobs.ts';
 import { AccessDenied, queue, type WorkerScope } from './storage/transaction.ts';
+import { stage } from './stages.ts';
+import { grow } from './reader.ts';
 
 export async function stub({ note, jpeg }: Original): Promise<Interpretation> {
   return { author: 'journal-stub/v1', result: JSON.stringify({
@@ -38,8 +40,21 @@ export async function workOnce(pool: Pool, scope: WorkerScope, interpret: Interp
   try {
     const job = await claim(pool, scope);
     if (!job) return false;
+    if (job.kind === 'grow') {
+      await stage('grow.claimed', scope.learnerId);
+      const row = await loadGrowth(pool, job);
+      if (!row) return false;
+      const { fingerprint, ...input } = row;
+      await stage('grow.dispatch', scope.learnerId, input);
+      const label = grow(input);
+      await stage('grow.reply', scope.learnerId);
+      const published = await finish(pool, job, fingerprint, label);
+      await stage(published ? 'grow.committed' : 'grow.discarded', scope.learnerId);
+      return published;
+    }
     const input = await loadInput(pool, job);
     if (!input) return false;
+    await stage('interpret.dispatch', scope.learnerId, { note: input.note, jpeg: input.jpeg });
     const reply = await interpretOnce(interpret, { note: input.note, jpeg: input.jpeg });
     return await finish(pool, job, input.fingerprint, reply);
   } catch (error) {

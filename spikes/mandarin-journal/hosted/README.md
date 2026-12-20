@@ -1,21 +1,22 @@
 # Hosted Mandarin Journal
 
 Use the [runbook](RUNBOOK.md) to build and rehearse the two-account HTTPS
-service. Stage 1b serves a note, optional JPEG, History and a stub result.
+service. Save a note with an optional JPEG, reopen it from History and look up a word.
+Interpretation, sense selection and dictionary growth use deterministic stubs.
 The local Journal keeps its own entry point and data. The
 [hosting design](../design/hosted-service.md) also covers later stages.
 
 ## How a tab stays with its learner
 
 [Web](web.ts) exposes only the sign-in shell, its two assets, health, view
-bootstrap, sign-out, saves and their images. The browser sends a Clerk bearer
+bootstrap, sign-out, saves, their images and saved-text lookups. The browser sends a Clerk bearer
 token on every private request. [Verification](auth.ts) checks RS256 with a
 pinned public key, issuer, required authorized party, times, v2 session claims
 and the enabled database binding. There is no enrollment path over HTTP.
 
 The server hashes the verified issuer, subject, session ID, learner and access
 generation into a stable view identifier. The browser pins that identifier
-once per document. It has no authority by itself. Even if an old tab gets a
+once per document. The identifier has no authority by itself. Even if an old tab gets a
 new account's token, its view header fails. A separate cookie or local login
 exchange would duplicate session identity here. External revocation alone
 can lag until JWT expiry. Explicit sign-out also persists the revoked session
@@ -23,8 +24,9 @@ in PostgreSQL and blocks the old token immediately.
 
 [The page](public/journal.js) shares only a session marker across tabs. It
 checks for switches before rendering or sending, aborts callbacks and drops
-the private DOM on invalidation. It restores text and the retry ID only for
-the verified view in the current tab's capture form. A reload drops unsent
+the private DOM on invalidation. It masks the page on freeze and verifies
+again on resume. It restores text and the retry ID only for
+the verified view on a reload of the current tab's capture form. A reload drops unsent
 image bytes. Reattach the same file to retry an unanswered save. No draft
 submits automatically. Editing the text starts a new request.
 
@@ -33,6 +35,43 @@ logout. Between them an accepted operation retains its learner and generation.
 A lost reply or sign-out cannot move or cancel a valid save. A disablement
 can fence that work and its job. Both processes require the ordered migrations
 and open the pinned v1 language release read-only.
+
+## Look up a saved word
+
+Tap a word, focus one with Tab and use the arrow keys and Enter, or select up
+to 32 characters and choose **Look up selection**. The newest answer stays
+visible. Expand **Earlier lookups** for the rest. **Mark as wrong** keeps the
+answer and records its first flag. Reopen the note to see its history.
+Synthetic examples include 行 in 行！ (xíng)
+and a selection of 行 in 一行字 (háng). A tap can resolve to a longer word.
+
+Under `/api/saves/:piece/lookups`, GET lists decisions and POST accepts
+`requestId`, `kind` (tap or selection) and UTF-16 offsets `start` and `end`.
+The server reloads the immutable text. GET `/:lookup` reads one decision.
+POST `/:lookup/wrong` takes a request ID and returns the updated decision.
+GET `/:lookup/wrong/:flag` verifies the whole chain. Each write has its own
+learner-scoped request namespace. Foreign and absent resources return 404.
+
+[Matching](../reader-match.ts) and [range validation](../reader-lookup-input.ts)
+are shared with local lookup. The [stub](reader.ts) chooses from v1 cards
+and this learner's active additions for the resolved spelling. It recognizes
+a few synthetic contexts and otherwise falls back to the first card. Unknown
+selections can have no entry. It provides no evidence of general model quality.
+
+[Storage](storage/lookups.ts) rechecks the receipt and applicable cards under
+the learner lock after dispatch. A changed menu requires a new decision.
+The saved gesture, resolved span, answer and evidence commit with a growth
+job anchored to the original encounter. The job version orders decisions
+within one learner. The [worker](storage/jobs.ts) only claims the earliest
+unfinished growth job, even when that job is backing off. One receipt per
+decision either adds a learned label or points to an existing addition.
+The receipt, published trace and lease completion commit together. A crash
+can repeat a stub call. No successor job is needed.
+
+The [migration](storage/migrations/003_lookup.sql) cancels an outstanding
+lease in the flag transaction. A flag after publication leaves the receipt
+intact and excludes the flagged addition from future menus. Flagging a link
+doesn't withdraw a different decision's addition.
 
 ## Run the isolation suite
 
@@ -52,6 +91,11 @@ synthetic notes and one-pixel JPEGs. The [source fixture](test/fixture.ts)
 pairs a local piece and screenshot with the expected hosted text, digest,
 length and media type. The local ID supplies a repeatable request key. It
 never becomes the hosted piece ID.
+
+For the packaged HTTPS and browser cases, follow the
+[Linux rehearsal](RUNBOOK.md#local-https-rehearsal).
+See [extending the suite](RUNBOOK.md#extend-the-isolation-suite) before
+adding another hosted feature.
 
 Run `npm test` separately for the local Journal. Those tests need no PostgreSQL.
 
