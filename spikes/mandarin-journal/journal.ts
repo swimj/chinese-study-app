@@ -363,7 +363,7 @@ export type PracticeInputs = {
   skippedForms: () => Set<string>;
   exerciseSkips: () => ReturnType<typeof exerciseSkipHistory>;
 };
-type TutorDelivery = {
+export type TutorDelivery = {
   request: Extract<Action, { type: 'tutor' }>;
   source: string;
   reference?: Reference;
