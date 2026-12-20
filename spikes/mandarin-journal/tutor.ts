@@ -1,6 +1,8 @@
 import { Agent, tool, user, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-activity.ts';
 import { z } from 'zod';
+import type { State } from './journal.ts';
+import { chatTurn, savedView, tutorTurnView } from './history-view.ts';
 import type { Cue } from './situations/recall.ts';
 import type { ExerciseAction, OpenFormat } from './situations/core.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
@@ -71,9 +73,9 @@ export interface TurnContext {
   source: string;
   /** Omit the inline window for an ask while keeping tutorHistory available to recall. */
   omitRecentTutorTurns?: boolean;
-  tutorHistory: { role: 'user' | 'assistant'; text: string; source?: string }[];
+  tutorHistory: State['tutor'];
   chatHistory: { role: 'user' | 'assistant'; text: string; source?: string }[];
-  saved: { kind: string; title: string; detail: string }[];
+  saved: State['saved'];
   annotations?: { role: 'user' | 'assistant'; text: string; source: string; quote: string }[];
   reflectionTurns?: { id: string; role: 'user' | 'assistant'; text: string }[];
   topic?: string;
@@ -149,18 +151,26 @@ const recall = tool<typeof recallInput, TurnContext>({
       if (!runContext) throw new Error('Journal context is required for recall');
       const state = runContext.context;
       const needle = query.trim().toLocaleLowerCase();
-      const conversations = needle
-        ? [...(state.otherChatHistory ?? []), ...state.chatHistory]
-        : state.chatHistory;
-      const records =
-        from === 'tutor' ? state.tutorHistory : from === 'chat' ? conversations : (state[from] ?? []);
-      return records
-        .filter((record) =>
-          Object.values(record).some(
-            (value) => typeof value === 'string' && value.toLocaleLowerCase().includes(needle),
-          ),
-        )
-        .slice(-8);
+      // Match only visible evidence. Stop once we have the most recent eight.
+      function matches<T, V extends object>(records: T[], view: (record: T) => V) {
+        const found: V[] = [];
+        for (let i = records.length - 1; i >= 0 && found.length < 8; i--) {
+          const row = view(records[i]);
+          if (!needle || Object.values(row).some(value =>
+            typeof value === 'string' && value.toLocaleLowerCase().includes(needle))) found.push(row);
+        }
+        return found.reverse();
+      }
+      switch (from) {
+        case 'tutor': return matches(state.tutorHistory, tutorTurnView);
+        case 'chat': {
+          const conversations = needle ? [...(state.otherChatHistory ?? []), ...state.chatHistory] : state.chatHistory;
+          return matches(conversations, chatTurn);
+        }
+        case 'saved': return matches(state.saved, savedView);
+        case 'annotations': return matches(state.annotations ?? [], ({ role, text, source, quote }) =>
+          ({ role, text, source, quote }));
+      }
     });
   },
 });
@@ -297,7 +307,7 @@ export async function friendTurn(input: TurnContext, onText?: (text: string) => 
     const prompt = JSON.stringify({
       source: input.source,
       topic: input.topic,
-      recentChatTurns: input.chatHistory.slice(-12),
+      recentChatTurns: input.chatHistory.slice(-12).map(chatTurn),
       message: input.message,
     });
     const options = { maxTurns: 1, signal: AbortSignal.timeout(60_000) };

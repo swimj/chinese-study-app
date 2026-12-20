@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { tutorTurnView } from '../history-view.ts';
 import { rejectOtherEffects, type Situation } from './core.ts';
 
 export const reflectionSchema = z.object({
@@ -16,7 +17,7 @@ export const reflect: Situation<typeof schema, { reflection: Reflection }> = {
     trigger: input.trigger,
     surface: input.surface,
     source: input.source,
-    recentTutorTurns: input.tutorHistory.slice(-8),
+    recentTutorTurns: input.tutorHistory.slice(-8).map(tutorTurnView),
     reflectionTurns: input.reflectionTurns,
     topic: input.topic,
     message: input.message,

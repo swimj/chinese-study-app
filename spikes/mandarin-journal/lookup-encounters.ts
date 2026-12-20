@@ -13,6 +13,21 @@ export type LookupEncounter = {
   contextStart?: number;
 } & EncounterSource;
 
+export function lookupSourceView(source?: TextLookupSource) {
+  if (source) return { kind: source.kind, part: source.kind === 'practice' ? source.part : undefined };
+}
+
+// A reading can connect a save to a lookup. Other local keys only link
+// records inside the Journal, including during later admission reviews.
+export function lookupView(l: LookupEncounter) {
+  return {
+    count: l.count, readingCount: l.readingCount, practiceCardCount: l.practiceCardCount, messageCount: l.messageCount,
+    firstAt: l.firstAt, lastAt: l.lastAt, sentence: l.sentence, contextStart: l.contextStart,
+    pinyin: l.pinyin, gloss: l.gloss,
+    ...('source' in l ? { source: lookupSourceView(l.source) } : { documentId: l.documentId }),
+  };
+}
+
 type SourceCounts = Pick<LookupEncounter, 'readingCount' | 'practiceCardCount' | 'messageCount'>;
 
 export function distinctLookupSources({ readingCount, practiceCardCount = 0, messageCount = 0 }: SourceCounts) {

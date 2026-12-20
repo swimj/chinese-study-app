@@ -2,20 +2,15 @@
 // evidence here so new fields in the journal don't silently enter the request.
 import type { CurationInput } from './curation-pool.ts';
 import { emptySupply, type Planning } from './curation-supply.ts';
-import type { ReadingSense } from './lookup-encounters.ts';
-import type { TextLookupSource } from './reader-lookup-input.ts';
+import { lookupView, lookupSourceView, type ReadingSense } from './lookup-encounters.ts';
 import type { NoticedCorrection } from './record.ts';
 
 function correction({ line, flawedForm, form, relatedForms, note }: NoticedCorrection) {
   return { line, flawedForm, form, relatedForms, note };
 }
 
-function sourceOf(source?: TextLookupSource) {
-  if (source) return { kind: source.kind, part: source.kind === 'practice' ? source.part : undefined };
-}
-
 function sense({ pinyin, gloss, sentence, contextStart, source }: ReadingSense) {
-  return { pinyin, gloss, sentence, contextStart, source: sourceOf(source) };
+  return { pinyin, gloss, sentence, contextStart, source: lookupSourceView(source) };
 }
 
 export function curationView({ asOf, today, excluded, knownContrasts, candidates, evidence }: CurationInput, planning: Planning = emptySupply()) {
@@ -47,13 +42,7 @@ export function curationView({ asOf, today, excluded, knownContrasts, candidates
         lessOfTheseTopics: c.topicPreferences?.map(({ description, at }) => ({ description, at })),
         observation: c.observation,
         readingSaves: c.readingSaves?.map(({ at, source }) => ({ at, source })),
-        // Document identity can connect a save to a lookup in the same reading.
-        lookups: c.lookups?.map(l => ({
-          count: l.count, readingCount: l.readingCount, practiceCardCount: l.practiceCardCount, messageCount: l.messageCount,
-          firstAt: l.firstAt, lastAt: l.lastAt, sentence: l.sentence, contextStart: l.contextStart,
-          pinyin: l.pinyin, gloss: l.gloss,
-          ...('source' in l ? { source: sourceOf(l.source) } : { documentId: l.documentId }),
-        })),
+        lookups: c.lookups?.map(lookupView),
         lookupCardEvents: c.lookupCardEvents, teaching: c.teaching,
         prior: prior && { at: prior.at, decision: prior.decision, focus: prior.focus, rationale: prior.rationale,
           infeasibilityReason: prior.infeasibilityReason },

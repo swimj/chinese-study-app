@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import type { AdmissionDecision } from '../admission.ts';
-import { describeLookupSources } from '../lookup-encounters.ts';
+import { sourceView } from '../history-view.ts';
+import { describeLookupSources, lookupView } from '../lookup-encounters.ts';
 import type { TurnContext } from '../tutor.ts';
 import { rejectOtherEffects, type Situation } from './core.ts';
 
@@ -34,7 +35,22 @@ For origin=lookup the learner looked up the expression while reading. Their gest
 
 When the case for productive practice is uncertain, leave the expression for recognition. Give one short internal reason naming the decisive evidence, for example "A useful way to keep a colleague informed" or "They saved a pun from one post to remember the joke." Nothing you write is shown to the learner.`,
   schema,
-  buildInput: (input) => ({ ...input.admission }),
+  buildInput({ admission }) {
+    if (!admission) throw new Error('Missing admission request');
+    const { origin, sent, context, replies, explanation, explicit, forms } = admission;
+    return {
+      origin, sent, context: sourceView(context), replies, explanation, explicit,
+      forms: forms.map(({ form, pinyin, gloss, example, encounters }) => ({
+        form, pinyin, gloss, example,
+        encounters: {
+          otherIntake: encounters.otherIntake, otherIntakeContext: sourceView(encounters.otherIntakeContext),
+          selectedInReading: encounters.selectedInReading, learnerChat: encounters.learnerChat,
+          productionNeed: encounters.productionNeed,
+          lookups: encounters.lookups?.map(lookup => ({ form: lookup.form, ...lookupView(lookup) })),
+        },
+      })),
+    };
+  },
   validate(result, input) {
     rejectOtherEffects(result, ['admission']);
     const request = input.admission;

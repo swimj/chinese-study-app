@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { chatTurn, tutorTurnView } from '../history-view.ts';
 import { actionSchema, checkAction, rejectOtherEffects, type Situation, type TutorAction } from './core.ts';
 
 const schema = z.object({ reply: z.string(), action: actionSchema.nullable() });
@@ -23,8 +24,8 @@ Confirm a saved word as a scrapbook piece. A separate admission judgment decides
       trigger: input.trigger,
       surface: input.surface,
       source: input.source,
-      recentTutorTurns: input.omitRecentTutorTurns ? [] : input.tutorHistory.slice(-8),
-      recentChatTurns: input.surface.toLowerCase() === 'chat' ? input.chatHistory.slice(-6) : undefined,
+      recentTutorTurns: input.omitRecentTutorTurns ? [] : input.tutorHistory.slice(-8).map(tutorTurnView),
+      recentChatTurns: input.surface.toLowerCase() === 'chat' ? input.chatHistory.slice(-6).map(chatTurn) : undefined,
       topic: input.topic,
       recentReadings: input.recentReadings,
       captureClarification: input.captureFollowUp,

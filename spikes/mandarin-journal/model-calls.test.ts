@@ -3,12 +3,14 @@ import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test from 'node:test';
+import { RunContext, type Tool } from '@openai/agents';
 import ts from 'typescript';
 import { z } from 'zod';
 import { journalRunner } from './agent-activity.ts';
 import { guideCapture } from './capture-guide.ts';
 import { judgeImport } from './import-judge.ts';
-import { modelCalls, type Fields, type Call } from './model-calls.ts';
+import type { LookupEncounter } from './lookup-encounters.ts';
+import { modelCalls, recallResults, type Call } from './model-calls.ts';
 import { situations, type SituationName } from './situations/index.ts';
 import { friendTurn, runSituation, type TurnContext } from './tutor.ts';
 
@@ -63,10 +65,11 @@ function shape(node: ts.Node) {
   return fields(checker.getTypeAtLocation(node));
 }
 
-function listed(map: Fields, prefix = ''): string[] {
+type FieldTree = { [key: string]: string | boolean | FieldTree };
+function listed(map: FieldTree, prefix = ''): string[] {
   return Object.entries(map).flatMap(([key, value]) => {
     const path = key === '$' ? prefix : prefix ? prefix + '.' + key : key;
-    return typeof value === 'string' ? [path] : listed(value, path);
+    return typeof value === 'object' ? listed(value, path) : [path];
   });
 }
 
@@ -79,15 +82,6 @@ function check(label: string, actual: string[], expected: string[]) {
   if (errors.length) assert.fail(errors.join('\n'));
 }
 
-// TurnContext describes just role, text and source. Check the records that
-// actually go into both history windows before that narrowing, too.
-function includeChatHistory(input: string[]) {
-  if (!input.includes('recentChatTurns.text')) return;
-  const journal = program.getSourceFile(join(root, 'journal.ts'))!;
-  for (const turn of args(journal, 'thread.turns.push'))
-    input.push(...shape(turn).map(k => 'recentChatTurns.' + k));
-}
-
 function builderFields(name: SituationName) {
   const registry = declaration('situations/index', 'situations');
   const entry = checker.getTypeAtLocation(registry).getProperty(name)!.valueDeclaration!;
@@ -98,10 +92,7 @@ function builderFields(name: SituationName) {
     find(situation, ts.isPropertyAssignment).find(p => p.name.getText() === 'buildInput')!.initializer;
   const signature = checker.getTypeAtLocation(builder).getCallSignatures()[0];
   const input = fields(signature.getReturnType());
-  includeChatHistory(input);
   // Some source strings carry another serialized object.
-  if (input.includes('recentTutorTurns.text'))
-    input.push(...shape(declaration('journal', 'Message')).map(k => 'recentTutorTurns.' + k));
   if (name === 'ask' || name === 'feedback') {
     const context = declaration('journal', name === 'ask' ? 'resolveReference' : 'feedbackContext');
     for (const call of find(context, ts.isCallExpression).filter(c => c.expression.getText() === 'JSON.stringify'))
@@ -135,7 +126,6 @@ for (const name of Object.keys(otherCalls) as (keyof typeof otherCalls)[]) {
       return;
     }
     const input = shape(args(scope, 'JSON.stringify')[0]);
-    includeChatHistory(input);
     // A structurally wider batch can pass through the Judge parameter intact.
     if (name === 'apiJudge') {
       const batch = args(declaration(otherCalls[name], 'reviewGlosses'), 'judge')[0];
@@ -168,11 +158,64 @@ function outputFields(schema: z.core.JSONSchema._JSONSchema, path = ''): string[
   return [path];
 }
 
+const chat = { text: '等', role: 'user' as const, source: 'Birds' };
+const chatTurn = { ...chat, id: 'chat-id' };
+const reference = { kind: 'reflection', label: 'Birds', quote: '等' } as const;
+const tutor = {
+  ...chat, kind: 'observation', sourceLabel: 'Talk', reference,
+  captureKind: 'photo', captureIntent: 'custom', captureResolved: true,
+} as const;
+const tutorTurn = {
+  ...tutor, id: 'message-id', reference: { ...reference, id: 'reference-id', threadId: 'thread-id' },
+  wordIntakeId: '1', wordRequestId: '2', lookingInto: 'pending', attachmentId: '1',
+  focus: { x: 0, y: 0, width: 0.5, height: 1 }, captureOriginId: '1', captureQuestionId: '2',
+};
+
+test('recall searches and returns only the documented evidence from each collection', async t => {
+  const saved = { kind: 'Word', title: '分心', detail: 'get distracted', source: 'Library', savedAt: '2026-01-01', reference };
+  const annotation = { ...chat, quote: '河边' };
+  const previous = { ...chat, source: 'Film night', text: '散场了。' };
+  const earlierTurn = { ...previous, id: 'old-chat' };
+  const older = Array.from({ length: 10 }, (_, i) => ({ ...chat, text: 'Earlier ' + i }));
+  const oldSource = JSON.stringify({
+    overview: 'Birds', takeaways: [{ quote: '等', text: 'wait', messageId: 'old-id', annotationId: 'link-id' }], selected: '等',
+  });
+  const input: TurnContext = {
+    trigger: 'ask', message: 'When?', surface: 'home', source: '', omitRecentTutorTurns: true,
+    tutorHistory: [{ ...tutorTurn, source: oldSource }], chatHistory: [chatTurn],
+    otherChatHistory: [...older, earlierTurn],
+    saved: [{ ...saved, id: 'piece', reference: tutorTurn.reference, attachmentId: 'image', focus: tutorTurn.focus }],
+    annotations: [annotation],
+  };
+  const stopped = new Error('captured');
+  t.mock.method(journalRunner, 'run', async (agent: { tools: Tool<TurnContext>[] }, _message: string, options: { context: TurnContext }) => {
+    const tool = agent.tools.find(tool => tool.name === 'recall');
+    assert.ok(tool?.type === 'function');
+    const recall = async (from: keyof typeof recallResults, query: string, expected: FieldTree[]) => {
+      const result = await tool.invoke(new RunContext(options.context), JSON.stringify({ from, query }));
+      const rows = JSON.parse(JSON.stringify(result));
+      assert.deepEqual(rows, expected);
+      if (rows.length) check('recall ' + from, listed(rows[0]), listed(recallResults[from]));
+    };
+    const source = JSON.stringify({ overview: 'Birds', takeaways: [{ quote: '等', text: 'wait' }], selected: '等' });
+    await recall('tutor', '等', [{ ...tutor, source }]);
+    await recall('tutor', 'pending', []);
+    await recall('saved', '分心', [saved]);
+    await recall('annotations', '河边', [annotation]);
+    await recall('chat', 'Earlier', older.slice(-8));
+    await recall('chat', '散场', [previous]);
+    await recall('chat', ' FILM ', [previous]);
+    await recall('chat', '', [chat]);
+    throw stopped;
+  });
+  await assert.rejects(runSituation('ask', input), error => error === stopped);
+});
+
 // Reach the actual SDK boundary, including the image part outside the JSON.
 // Populate optional branches together so an undefined fixture can't hide a key.
 test('serialized SDK messages, tools and selected schemas', async t => {
   const stopped = new Error('captured');
-  type Agent = { tools: { name: string }[]; outputType: z.ZodObject | 'text' };
+  type Agent = { tools: Tool<TurnContext>[]; outputType: z.ZodObject | 'text' };
   type Message = string | { content: [{ text: string }, { type: string; image: string }] }[];
   let received: { agent: Agent; message: Message };
   t.mock.method(journalRunner, 'run', async (agent: Agent, message: Message) => {
@@ -184,19 +227,27 @@ test('serialized SDK messages, tools and selected schemas', async t => {
   const text = '等';
   const captureTask = { intent: 'custom' as const, question: 'Why?', response: text };
   const openWriting = { material: 'fresh' as const, reading: true, recentPrompts: [text], preferences: [{ description: text, daysAgo: 1 }] };
-  const chatTurn = { id: '1', text, role: 'user' as const, source: text };
-  const tutorTurn = {
-    ...chatTurn, kind: 'observation', sourceLabel: text, reference: { kind: 'reading', id: '1', label: text, quote: text, threadId: '1' },
-    wordIntakeId: '1', wordRequestId: '2', lookingInto: '1', attachmentId: '1', focus, captureKind: 'photo',
-    captureIntent: 'custom', captureOriginId: '1', captureQuestionId: '2', captureResolved: true,
+  const evidence = {
+    form: text, pinyin: 'děng', gloss: 'wait', sentence: '等一等。', contextStart: 2,
+    count: 4, readingCount: 1, practiceCardCount: 1, messageCount: 2, firstAt: '2026-01-01', lastAt: '2026-01-02',
   };
+  const stored = { ...evidence, acceptedSenseId: 'sense-id' };
+  const lookups = [
+    { ...stored, documentId: 'reading' },
+    { ...stored, source: { kind: 'practice', cardId: 'card-id', part: 'prompt', bounds: { start: 0, end: 4 } } },
+    { ...stored, source: { kind: 'chat', threadId: 'thread-id', messageId: 'chat-id' } },
+    { ...stored, source: { kind: 'tutor', messageId: 'message-id' } },
+  ] satisfies LookupEncounter[];
+  const partial = '{"overview":"Birds","takeaways":[{"messageId":"old-id","quote":"等';
+  const encounters = { otherIntake: true, otherIntakeContext: partial, selectedInReading: true, learnerChat: text, productionNeed: text };
+  const word = { form: text, pinyin: 'děng', gloss: 'wait', example: '等一等。' };
   const base: TurnContext = {
     trigger: 'ask', surface: 'chat', message: text, source: text, topic: text, saved: [],
     chatHistory: [chatTurn], tutorHistory: [tutorTurn], recentReadings: [text], learnerRequests: [{ title: text, detail: text, message: text }],
     captureFollowUp: { text, question: text, previousReply: text }, reflectionTurns: [{ id: '1', role: 'user', text }],
     externalMoment: { title: text, forms: [text], learnerQuote: text, difficulty: text, tutorFeedback: text, explicitSave: true },
     wordIntake: { text, context: text, history: [], localWords: [] },
-    admission: { origin: 'lookup', forms: [], sent: text, context: text, replies: [], explanation: text, explicit: true },
+    admission: { origin: 'lookup', forms: [{ ...word, encounters: { ...encounters, lookups } }], sent: text, context: text, replies: [], explanation: text, explicit: true },
     notice: { kind: 'answer', text, respondingTo: text, tutorSaid: text, intended: [], knownInText: [],
       exercise: { prompt: text, reference: text, explanation: text } },
     media: { term: text, candidates: [], anchor: { id: '1', kind: 'word' } },
@@ -220,10 +271,19 @@ test('serialized SDK messages, tools and selected schemas', async t => {
     const extra = variant && spec[variant];
     const label = name + (variant ? ' ' + variant : '');
     const data: Record<string, unknown> = JSON.parse(typeof message === 'string' ? message : message[0].content[0].text);
-    if ('recentChatTurns' in data) assert.deepEqual(data.recentChatTurns, [chatTurn], label + ' recentChatTurns');
-    if ('recentTutorTurns' in data) assert.deepEqual(data.recentTutorTurns, [tutorTurn], label + ' recentTutorTurns');
+    if ('recentChatTurns' in data) assert.deepEqual(data.recentChatTurns, [chat], label + ' recentChatTurns');
+    if ('recentTutorTurns' in data) assert.deepEqual(data.recentTutorTurns, [tutor], label + ' recentTutorTurns');
+    if (name === 'reflect') assert.deepEqual(data.reflectionTurns, base.reflectionTurns);
+    if (name === 'admit') assert.deepEqual(data.forms, [{ ...word, encounters: {
+      ...encounters, otherIntakeContext: '{"overview":"Birds"}', lookups: [
+        { ...evidence, documentId: 'reading' },
+        { ...evidence, source: { kind: 'practice', part: 'prompt' } },
+        { ...evidence, source: { kind: 'chat' } },
+        { ...evidence, source: { kind: 'tutor' } },
+      ] } }]);
     const keys = Object.keys(data);
     if (typeof message !== 'string') {
+      assert.deepEqual(data.focus, focus);
       assert.equal(message.length, 1, label + ' messages');
       assert.equal(message[0].content.length, 2, label + ' image parts');
       const part = message[0].content[1];
