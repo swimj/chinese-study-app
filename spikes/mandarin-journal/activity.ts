@@ -4,6 +4,7 @@ import type { DatabaseSync } from 'node:sqlite';
 import { lookupBreakdown, lookupLatencyReport, lookupSample, type LookupTimingEvidence } from './lookup-latency.ts';
 import type { LookupCallTrace, LookupGestureTrace } from './lookup-trace.ts';
 import { readProviderMetadata } from './provider-metadata.ts';
+import { preparationTrace } from './preparation-activity.ts';
 import { meterUsage } from './activity-pricing.ts';
 import { initializeRecallShadows, recallShadowJob, recallShadowSummary, recallShadowTrace } from './recall-shadow-activity.ts';
 import { comparisonsForActions, initializeReaderComparisons, summarizeReaderComparisons } from './reader-comparison-activity.ts';
@@ -258,7 +259,8 @@ export function createActivity(db: DatabaseSync) {
       const timing = db.prepare(`SELECT lookupLatency, lookupInput, json_extract(lookupLatency, '$.decisionId') AS decisionId
         FROM activity_spans WHERE id=?`).get(id)!;
       const isRecallAction = action.label === 'Answer practice card' || action.label === 'Previously queued · ' + recallShadowJob;
-      return { action, spans: rows("s.kind<>'action' AND s.actionId=?", id, 's.startedAt,s.rowid', false, true),
+      const spans = rows("s.kind<>'action' AND s.actionId=?", id, 's.startedAt,s.rowid', false, true);
+      return { action, spans, preparation: preparationTrace(db, action, spans),
         typedRecallShadow: isRecallAction && action.reference ? recallShadowTrace(db, action.reference) : null,
         lookupDecisionId: timing.decisionId,
         lookup: typeof timing.lookupLatency === 'string' ? { ...lookupBreakdown(timing.lookupLatency),

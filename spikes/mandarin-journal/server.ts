@@ -61,6 +61,7 @@ const requestOrigins = await journalRequestOrigins(resolved.profile, port);
 const files = new Map([
   ['/', ['index.html', 'text/html']],
   ['/operator/activity', ['model-activity.html', 'text/html']],
+  ['/preparation-story.js', ['preparation-story.js', 'text/javascript']],
   ['/model-activity.js', ['model-activity.js', 'text/javascript']],
   ['/model-activity.css', ['model-activity.css', 'text/css']],
   ['/display.js', ['display.js', 'text/javascript']],

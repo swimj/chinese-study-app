@@ -1,3 +1,5 @@
+import { preparationStory } from './preparation-story.js';
+
 // Costs are often a fraction of a cent. Keep metered zero and unknown distinct.
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
 export function money(amount) {
@@ -694,17 +696,25 @@ function startPage() {
     byId('more').hidden = visible >= rows.length;
   }
 
-  function paintTrace(content, { action, spans, lookup, lookupDecisionId, typedRecallShadow }, callId) {
+  function paintTrace(content, { action, spans, lookup, lookupDecisionId, typedRecallShadow, preparation }, callId) {
     const { entries, throughMs } = traceLayout(action, spans);
     content.append(node('h2', action.label));
     const info = node('div', undefined, 'byline');
-    if (action.reference) info.append(action.reference + ' · ');
-    info.append(timestamp(action.startedAt), ' · ' + outcome(action));
+    const preparing = preparation !== undefined;
+    if (!preparing && action.reference) info.append(action.reference + ' · ');
+    info.append(timestamp(action.startedAt));
+    if (!preparing) info.append(' · ' + outcome(action));
+    else if (!preparation && action.outcome === 'error') info.append(' · Run failed');
+    else if (!preparation && action.outcome === 'interrupted') info.append(' · Run interrupted');
+    else if (preparation && !action.label.endsWith(preparation.trigger)) info.append(' · ' + preparation.trigger);
     paintTimes(info);
     content.append(info);
     const annotations = [];
     if (action.phase === 'foreground' && action.finishedAt) annotations.push('Server reply ' + duration(elapsed(action)));
-    annotations.push(duration(throughMs) + ' through latest recorded event', count(action.callCount) + ' model calls', actionSpend(action) + ' model spend');
+    const estimated = preparing && spans.some(s => s.kind === 'model' && s.costSource === 'estimated');
+    annotations.push(duration(throughMs) + ' through latest recorded event',
+      count(action.callCount) + (preparing && action.callCount === 1 ? ' model call' : ' model calls'),
+      actionSpend(action) + (estimated ? ' estimated model spend' : ' model spend'));
     content.append(node('div', annotations.join(' · ')));
     if (lookup) {
       content.append(node('h3', lookup.route));
@@ -717,6 +727,16 @@ function startPage() {
       }
     }
     if (typedRecallShadow) content.append(recallShadowAnswer(typedRecallShadow));
+    if (preparing) {
+      const story = preparationStory(preparation, entries, { node, timestamp, outcome });
+      paintTimes(story);
+      const details = node('details', undefined, 'call-details');
+      details.open = !!callId;
+      details.append(node('summary', 'Show call details'),
+        node('p', ['Action', outcome(action), action.reference].filter(Boolean).join(' · '), 'context'));
+      content.append(story, details);
+      content = details;
+    }
     const list = node('ol', undefined, 'trace-list');
     list.setAttribute('aria-label', 'Action timeline');
     for (const entry of entries) {

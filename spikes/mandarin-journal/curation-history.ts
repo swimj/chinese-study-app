@@ -8,6 +8,8 @@ import type { Candidate, CurationInput, curationPool } from './curation-pool.ts'
 import type { inventory } from './curation-supply.ts';
 import type { Group } from './curation-report.ts';
 import type { CurationView } from './curation-view.ts';
+import type { Plan } from './curation-worker.ts';
+import type { QueuedCard } from './journal.ts';
 import { transaction } from './practice-storage.ts';
 import { requireJournalCopy } from './private-report.ts';
 
@@ -209,13 +211,14 @@ export function appendPass(db: DatabaseSync, snapshot: Snapshot, info: Pass, gro
   });
 }
 
-function passTrace(db: DatabaseSync, id: string) {
-  const row = db.prepare('SELECT * FROM curation_passes WHERE id=?').get(id)!;
-  const input: CurationView | CurationInput = JSON.parse(String(row.input_json));
-  const snapshot: CurationInput | undefined = row.snapshot_json ? JSON.parse(String(row.snapshot_json)) : undefined;
-  const members = db.prepare('SELECT candidate, key, decision, assessment FROM curation_members WHERE pass=?').all(id);
+export type RecordedAttempt = {
+  at?: string; outcome: string; reason?: string; step?: string; activitySpanId?: string;
+  rejectedDraft?: unknown; reminderDraft?: unknown;
+};
+
+export function passDecisions(db: DatabaseSync, id: string) {
   const links = db.prepare('SELECT teaching_id, objective FROM opportunity_teaching WHERE revision=?');
-  const decisions = db.prepare(`SELECT d.id, d.revision AS decisionRevision, d.body_json, r.opportunity, r.predecessors_json,
+  return db.prepare(`SELECT d.id, d.revision AS decisionRevision, d.body_json, r.opportunity, r.predecessors_json,
     r.reason, r.forms_json, r.evidence_json, p.*
     FROM curation_decisions d JOIN curation_revisions r ON r.id=d.revision
     LEFT JOIN curation_preparations p ON p.decision=d.id
@@ -226,13 +229,19 @@ function passTrace(db: DatabaseSync, id: string) {
       id: String(d.id), revision: String(d.decisionRevision), opportunity: d.opportunity,
       predecessors: JSON.parse(String(d.predecessors_json)), reason: d.reason, forms, group,
       evidence: JSON.parse(String(d.evidence_json)), teaching: links.all(d.decisionRevision),
-      preparation: d.status === null ? null : { status: d.status, at: d.at, detail: d.detail,
-        attempts: JSON.parse(String(d.attempts ?? '[]')) as {
-          at: string; outcome: string; reason: string; step?: string; activitySpanId?: string;
-        }[],
-        card: JSON.parse(String(d.card)), plan: JSON.parse(String(d.plan)) },
+      preparation: d.status === null ? null : { status: String(d.status), at: String(d.at), detail: String(d.detail),
+        attempts: JSON.parse(String(d.attempts ?? '[]')) as RecordedAttempt[],
+        card: JSON.parse(String(d.card)) as QueuedCard | null, plan: JSON.parse(String(d.plan)) as Plan },
     };
   });
+}
+
+function passTrace(db: DatabaseSync, id: string) {
+  const row = db.prepare('SELECT * FROM curation_passes WHERE id=?').get(id)!;
+  const input: CurationView | CurationInput = JSON.parse(String(row.input_json));
+  const snapshot: CurationInput | undefined = row.snapshot_json ? JSON.parse(String(row.snapshot_json)) : undefined;
+  const members = db.prepare('SELECT candidate, key, decision, assessment FROM curation_members WHERE pass=?').all(id);
+  const decisions = passDecisions(db, id);
   const stock: StockTrace | undefined = row.stock_json ? JSON.parse(String(row.stock_json)) : undefined;
   const retired = stock ? db.prepare('SELECT decision,detail AS reason FROM curation_preparations WHERE retired_in=?').all(id) : [];
   const attempts = decisions.flatMap(d => d.preparation ? [d.preparation.attempts] : []);

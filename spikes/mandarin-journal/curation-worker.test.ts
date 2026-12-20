@@ -22,6 +22,7 @@ import { readerLedger } from './reader-ledger.ts';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { situations } from './situations/index.ts';
+import { cleanRecall, preparePair, reviewWriter, scheduledWord } from './test/preparation-run.ts';
 import { seedCatalogue, seedQueued } from './test/queued.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
@@ -122,6 +123,9 @@ test('the same writer retries the cited contrast and both attempts survive assig
   assert.deepEqual(j.get().practice.removalForms, calls[0].reminder?.forms);
   await j.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: card.id, form: '互换' });
   assert.equal(j.get().practice.card, null);
+  const story = activity.trace(actions[0].id)!.preparation!;
+  assert.equal(story.cards[0].result, 'ready');
+  assert.equal(story.cards[0].exercises[0].servings[0].events[0].kind, 'admissionWithdrawn');
   const trace = execFileSync(process.execPath, [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)),
     'trace', '--form', '通用'], { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
   assert.match(trace, /Attempt 1 · rejected · reminder · .*基本上可以互换/);
@@ -170,12 +174,16 @@ test('trace and a pending retry can still read a reminder recorded before step a
 });
 
 test('a second miss defers the same decision with both reasons and no substitute', async t => {
-  const { db, j, calls } = contrastFixture(t, () => '这两个词基本上可以互换。');
+  const { db, j, calls, activity } = contrastFixture(t, () => '这两个词基本上可以互换。');
   await idle(j);
   assert.equal(calls.length, 2);
   const row = db.prepare('SELECT status,detail,card FROM curation_preparations').get()!;
   assert.equal(row.status, 'deferred');
   assert.match(String(row.detail), /First attempt failed .*基本上可以互换.*Retry failed .*通用/);
+  const story = activity.trace(activity.report(1).actions[0].id)!.preparation!.cards[0];
+  assert.equal(story.result, 'deferred');
+  assert.deepEqual(story.attempts.map(a => a.outcome), ['rejected', 'deferred']);
+  assert.ok(story.attempts.every(a => a.draft && a.reason));
   assert.equal(row.card, null);
   assert.equal((await start(j)).practice.card, null);
   await idle(j);
@@ -305,7 +313,7 @@ test('a grouped contrast keeps the teaching receipt and comparison out of the en
 
 test('an older prepared recall grades and reopens without republishing its mixed source', async t => {
   const calls: TurnContext[] = [];
-  const { db, j, path } = fixture(t, { ...demo, async tutor(ctx) {
+  const { db, j, path, activity } = fixture(t, { ...demo, async tutor(ctx) {
     calls.push(ctx);
     if (ctx.trigger === 'miss') return { reply: 'Try 修复.', observation: 'A repair verb.' };
     return demoTutor(ctx);
@@ -315,6 +323,11 @@ test('an older prepared recall grades and reopens without republishing its mixed
   const mixed = 'Target: 修复\nTeaching intention: private plan';
   db.prepare(`UPDATE curation_preparations SET card=json_set(json_remove(card,'$.sourceIsEncounter'),'$.source',?)
     WHERE status='ready'`).run(mixed);
+  const comparison = activity.report(1).actions[0];
+  db.prepare("UPDATE activity_spans SET label='Previously queued · Curate practice' WHERE id=?").run(comparison.id);
+  const history = activity.trace(comparison.id)!.preparation!;
+  assert.equal(history.legacyComparison, true);
+  assert.equal(history.cards[0].exercises[0].source, undefined);
   const card = (await start(j)).practice.card!;
   assert.equal(card.kind, 'recall');
   await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '忘了' });
@@ -434,7 +447,7 @@ test('a rejected lesson goes only to its writer, then a clean first recall uses 
 
 test('the original lesson survives a mismatched recall and a restart before its replacement', async t => {
   const calls: TurnContext[] = [];
-  const { j, db, path } = fixture(t, { ...demo, async tutor(ctx) {
+  const { j, db, path, activity } = fixture(t, { ...demo, async tutor(ctx) {
     if (ctx.teach || ctx.practiceWord) calls.push(ctx);
     if (ctx.practiceWord && !ctx.preparationRetry) return badRecall;
     // Snapshot the committed rejection before any replacement has returned.
@@ -461,6 +474,9 @@ test('the original lesson survives a mismatched recall and a restart before its 
     return lesson.id;
   };
   const id = verify(db);
+  const stories = activity.report(1).actions.flatMap(a => activity.trace(a.id)?.preparation?.cards ?? []);
+  const { exercises } = stories.find(c => c.exercises[0]?.kind === 'lesson')!;
+  assert.deepEqual(exercises.map(e => [e.kind, e.expected]), [['lesson', undefined], ['recall', word]]);
   const resumed: TurnContext[] = [];
   const restarted = openJournal(path + '.restart', { ...demo, async tutor(ctx) {
     resumed.push(ctx);
@@ -826,7 +842,7 @@ test('opening and rechecking an empty Daily mix leaves the worker idle', async t
 test('a failed comparison retains every valid card and waits for another check', async t => {
   const writer = writing();
   let calls = 0;
-  const { j, db } = fixture(t, { ...demo, tutor: writer.tutor, async compare(input) {
+  const { j, db, activity } = fixture(t, { ...demo, tutor: writer.tutor, async compare(input) {
     if (++calls > 1) throw new Error('Provider unavailable');
     return selectLines(input);
   } });
@@ -837,6 +853,8 @@ test('a failed comparison retains every valid card and waits for another check',
   await idle(j);
   assert.equal(calls, 2);
   assert.equal(db.prepare('SELECT failure FROM curation_passes ORDER BY seq DESC LIMIT 1').get()?.failure, 'Provider unavailable');
+  const failed = activity.report(1).actions.find(a => a.label === 'Curate practice · started manually')!;
+  assert.partialDeepStrictEqual(activity.trace(failed.id)?.preparation, { failure: 'Provider unavailable', cards: [] });
   assert.deepEqual(db.prepare('SELECT * FROM curation_preparations').all(), before);
 });
 
@@ -1008,7 +1026,7 @@ test('a targetless contrast loses its rank until a request joins the same lookup
   const inputs: CurationView[] = [];
   const writers: TurnContext[] = [];
   const writingTutor = writing();
-  const { db, path, j } = fixture(t, { ...demo, async compare(input) {
+  const { db, path, j, activity } = fixture(t, { ...demo, async compare(input) {
     inputs.push(input);
     const lookup = input.candidates.find(c => c.lookups)!;
     const otherLines = input.candidates.filter(c => c.observation && c.observation.line !== line);
@@ -1033,6 +1051,9 @@ test('a targetless contrast loses its rank until a request joins the same lookup
   await idle(j);
 
   const reason = 'A direct contrast needs an eligible practice target in the group';
+  const story = activity.trace(activity.report(1).actions[0].id)!.preparation!;
+  assert.deepEqual(story.others, [{ decision: 'deferred', focus, rationale, reason }]);
+  assert.equal(story.cards[0].rationale, 'Practise writing.');
   const trace = traceReport(path, ['--form', '档次']);
   assert.match(trace, /deferred · 档次/);
   assert.ok(trace.includes('Cannot prepare · ' + reason));
@@ -1423,21 +1444,6 @@ test('a flag retires its source alone, and a changed target sense retires the or
   assert.match(traceReport(path, ['--pass', 'latest']), /Retired .*Flagged evidence/);
 });
 
-// One clean recall under policy A leaves the second due a calendar day later.
-function scheduledWord(db: DatabaseSync, form: string, gloss: string, clean = '2026-12-11') {
-  const at = new Date(Date.parse(clean + 'T12:00:00Z') - 86_400_000).toISOString();
-  upsertTarget(db, { form, origin: 'noticed', at, gloss });
-  appendEvent(db, { kind: 'lesson', id: randomUUID(), at, surface: 'practice', text: '', targets: [form],
-    context: { graduation: { policy: 'A', version: 'graduation-v1' } } });
-  cleanRecall(db, form, clean + 'T12:00:00.000Z');
-}
-
-function cleanRecall(db: DatabaseSync, form: string, at: string) {
-  const eventId = randomUUID();
-  appendEvent(db, { kind: 'answer', id: eventId, at, surface: 'practice', text: form, targets: [form], context: { kind: 'recall' } });
-  addJudgment(db, { id: randomUUID(), eventId, at, source: 'rule:recall-v1', body: { correct: true, targets: [form] } });
-}
-
 const reviewRows = (db: DatabaseSync) => db.prepare(`SELECT p.status, p.card, p.attempts, p.plan FROM curation_preparations p
   JOIN curation_decisions d ON d.id=p.decision JOIN curation_passes c ON c.id=d.pass WHERE c.trigger='schedule' ORDER BY p.rowid`).all();
 
@@ -1574,6 +1580,12 @@ test('opening a pre-trigger journal leaves its passes, attempts, links and ledge
   }
   assert.deepEqual(after, before);
   assert.match(traceReport(path, ['--pass', id]), /schedule · Trigger not recorded/);
+  const decision = JSON.parse(String(reviewRows(db)[0].plan)).id;
+  db.prepare("UPDATE activity_spans SET reference=? WHERE id=?").run(decision, id);
+  const story = activity.trace(id)!.preparation!;
+  assert.equal(story.trigger, 'Trigger not recorded');
+  assert.equal(story.single, true);
+  assert.equal(story.cards[0].attempts[0].uncertain, true);
 });
 
 test('a failed activity link leaves the scheduled writer under its check', async t => {
@@ -1884,4 +1896,78 @@ test('a review writer alone never advertises a tutor batch, even on another hand
   assert.equal(writers, 1);
   assert.equal(other.get().practice.session?.availability, 'ready');
   assert.equal((await start(other)).practice.card?.prompt, 'windowsill.');
+});
+
+test('preparation detail keeps both writer verdicts, isolates each serving and never starts work', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-13T16:00:00Z') });
+  const { j, db, activity } = fixture(t, { ...demo, tutor: reviewWriter });
+  await preparePair(db, j);
+  await idle(j);
+  const report = activity.report(1);
+  const action = report.actions.find(a => a.label.startsWith('Scheduled reviews'))!;
+  assert.equal(action.callCount, 3);
+  assert.doesNotMatch(JSON.stringify(report), /stairs|windowsill|楼梯|窗台/);
+  const read = () => activity.trace(action.id)!;
+  const changes = () => activity.db.prepare('SELECT total_changes() AS n').get()!.n;
+  const before = changes();
+  const trace = read();
+  assert.equal(changes(), before);
+  assert.equal(j.busy(), false);
+  assert.equal(trace.action.knownUsd, action.knownUsd);
+  assert.equal(trace.action.callCount, action.callCount);
+  const [first, second] = trace.preparation!.cards;
+  assert.match(first.rationale, /due 2026-12-12/);
+  assert.deepEqual(first.attempts.map(a => a.outcome), ['ready']);
+  assert.deepEqual(second.attempts.map(a => a.outcome), ['rejected', 'ready']);
+  assert.equal(second.attempts[0].reason, 'The exercise repeated a previous prompt');
+  assert.match(JSON.stringify(second.attempts[0].draft), /stairs\./);
+  assert.equal(trace.spans.find(s => s.parentId === second.attempts[0].jobId)?.outcome, 'ok');
+  assert.equal(second.exercises[0].prompt, 'From memory: stairs.');
+  assert.equal(second.exercises[0].expected, '楼梯');
+  assert.deepEqual(first.exercises[0].servings, []);
+  seedQueued(db, []);
+  t.mock.timers.tick(1000);
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.prompt, first.exercises[0].prompt);
+  const servings = () => read().preparation!.cards[0].exercises[0].servings;
+  assert.deepEqual(servings(), [{ assigned: '2026-12-13T16:00:01.000Z', shown: null, events: [], reason: 'Review schedule' }]);
+  const session = String(db.prepare('SELECT session FROM curation_servings').get()!.session);
+  t.mock.timers.tick(1000);
+  j.confirmDisplay([{ kind: 'card', id: card.id, session }]);
+  assert.equal(servings()[0].shown, '2026-12-13T16:00:02.000Z');
+  t.mock.timers.tick(1000);
+  await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: 'PRIVATE RESPONSE' });
+  await idle(j);
+  assert.deepEqual(servings()[0].events, [{ kind: 'answer', at: '2026-12-13T16:00:03.000Z' }]);
+  assert.doesNotMatch(JSON.stringify(read()), /PRIVATE RESPONSE|correct|feedback/);
+  const replay = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
+  assert.equal(replay.practice.card?.id, card.id);
+  assert.equal(servings()[1].reason, 'Past mistakes');
+  assert.equal(servings()[1].shown, null);
+  assert.deepEqual(servings()[1].events, []);
+  invalidatePlans(db, ['楼梯']);
+  const updated = read().preparation!.cards;
+  assert.deepEqual(updated.map(c => c.result), ['ready', 'ready']);
+  assert.equal(updated[1].status, 'invalidated');
+  assert.deepEqual(updated[1].attempts, second.attempts);
+  assert.deepEqual(updated[1].exercises, second.exercises);
+});
+
+test('a lost retry or missing link cannot turn a rejected draft into a successful attempt', async t => {
+  const { j, db, activity } = fixture(t, { ...demo, tutor: reviewWriter });
+  await preparePair(db, j);
+  await idle(j);
+  const action = activity.report(1).actions.find(a => a.label.startsWith('Scheduled reviews'))!;
+  const read = () => activity.trace(action.id)!.preparation!.cards[1];
+  const [rejected, retry] = read().attempts;
+  db.prepare("UPDATE activity_spans SET outcome='interrupted',finishedAt=NULL WHERE id=?").run(retry.jobId!);
+  db.exec(`UPDATE curation_preparations SET status='selected',card=NULL,
+    attempts=json_remove(attempts,'$[1]','$[0].activitySpanId') WHERE json_array_length(attempts)=2`);
+  assert.equal(read().result, 'incomplete');
+  assert.deepEqual(read().attempts, [{ ...rejected, uncertain: true }]);
+  assert.deepEqual(read().unmatched, [retry.jobId]);
+  db.exec("UPDATE curation_preparations SET attempts=json_set(attempts,'$[0].activitySpanId','missing') WHERE status='selected'");
+  assert.equal(read().attempts[0].jobId, undefined);
+  db.exec("UPDATE curation_preparations SET attempts='[]' WHERE status='ready'");
+  assert.equal(activity.trace(action.id)!.preparation!.cards[0].result, 'ready');
 });
