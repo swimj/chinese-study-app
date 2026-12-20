@@ -9,6 +9,8 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { Pool } from 'pg';
 import { SignJWT } from 'jose';
 import { chromium, request } from 'playwright';
+import { observe, hold, until } from './signals.mjs';
+import { isolation } from './isolation.mjs';
 import { connect } from './fixture.ts';
 
 const admin = connect('postgres');
@@ -26,16 +28,18 @@ const env = {
 const args = { cwd, env, timeout: 8000, stdio: 'pipe' };
 const operator = (...params) => execFileSync('./node', ['hosted/operator.ts', ...params], args).toString().trim();
 const children = new Set();
-async function stop(child) {
+async function stop(child, signal = 'SIGTERM') {
   if (child.exitCode === null && child.signalCode === null) {
     const done = once(child, 'exit');
-    child.kill();
+    child.kill(signal);
     await done;
   }
   children.delete(child);
 }
 async function launch(name) {
-  const child = spawn('./node', ['hosted/' + name + '.ts'], { cwd, env, stdio: ['ignore', 'pipe', 'inherit'] });
+  const child = spawn('./node', ['--import', new URL('./observe.mjs', import.meta.url).href, 'hosted/' + name + '.ts'],
+    { cwd, env, stdio: ['ignore', 'pipe', 'inherit', 'ipc'] });
+  observe(child);
   children.add(child);
   await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw new Error(name + ' exited'); })]);
   return child;
@@ -95,7 +99,7 @@ async function headers(id) {
 async function boundaries() {
   const health = await api.get('/health', { maxRetries: 3 });
   assert.equal(await health.text(), 'ok');
-  for (const path of ['/api/state', '/api/intake', '/api/extension/import', '/api/dev-notes', '/api/operator',
+  for (const path of ['/mcp', '/api/tutor/mcp', '/%2e%2e%2fhosted%2fweb.ts', '/api/state', '/api/intake', '/api/extension/import', '/api/dev-notes', '/api/operator',
     '/server.ts', '/hosted/operator.ts', '/api/saves?learnerId=other']) {
     assert.equal((await api.get(path)).status(), 404, path);
   }
@@ -252,6 +256,9 @@ async function switching(first) {
   await submitting.locator('#save').click();
   assert.equal(await committed.promise, 200);
   const a = await headers('A');
+  const admission = hold('save.accepted', first);
+  const accepted = api.post('/api/saves', { headers: a, data: { requestId: randomUUID(), note: 'accepted for A' } });
+  const held = await admission;
   await page.route('**/api/sign-out', route => route.abort(), { times: 1 });
   await page.locator('#exit').click();
   await page.getByText('Retry sign-out').waitFor();
@@ -260,6 +267,8 @@ async function switching(first) {
   await page.getByText('Sign in B').click();
   await page.locator('#note').waitFor();
   release.resolve();
+  held.release();
+  assert.equal((await accepted).status(), 403);
   assert.equal((await api.get('/api/view', { headers: a })).status(), 403);
   await submitting.getByText('Sign-in changed.').waitFor();
   assert.equal(await submitting.locator('#journal').innerHTML(), '');
@@ -282,11 +291,13 @@ async function switching(first) {
   await returned.getByText(/Interpretation ready/).waitFor();
   assert.doesNotMatch(await returned.locator('#original').innerText(), /pending/);
   assert.equal(await returned.locator('#original img').count(), 0);
-  assert.equal(await returned.locator('#list button').count(), 2);
+  assert.equal(await returned.locator('#list button').count(), 3);
+  await returned.locator('#list button').filter({ hasText: 'accepted for A' }).click();
+  await returned.getByText(/Interpretation ready/).waitFor();
   await browser.close();
   const effects = await db.query(`select learner_id from journal.interpretations
-    where result::json->>'note' = 'finished for A'`);
-  assert.deepEqual(effects.rows.map(row => row.learner_id), [first]);
+    where result::json->>'note' in ('finished for A', 'accepted for A')`);
+  assert.deepEqual(effects.rows.map(row => row.learner_id), [first, first]);
   operator('disable', first);
   assert.equal((await api.get('/api/view', { headers: await bearer('A', { sid: 'sess_new' }) })).status(), 403);
   console.log('Logout, delayed save, stale tab, Back, reload and disablement passed');
@@ -329,16 +340,17 @@ async function exercise() {
   await boundaries();
   await saveNotes();
   let worker = await launch('run-worker');
-  for (let i = 0; i < 60; i++) {
-    if ((await db.query('select count(*)::int as n from journal.interpretations')).rows[0].n === 2) break;
-    await delay(100);
-  }
+  await until('two interpretations', async () =>
+    (await db.query('select count(*)::int as n from journal.interpretations')).rows[0].n === 2);
   await Promise.all([stop(worker), stop(web)]);
   web = await launch('web');
   worker = await launch('run-worker');
   await reopenNotes();
   await switching(first);
-  return worker;
+  operator('enable', first);
+  await stop(worker);
+  await isolation({ api, db, cwd, headers, launch, stop, operator, visit, closeBrowser: () => browser.close(), screenshots, note });
+  return launch('run-worker');
 }
 
 try {
@@ -350,5 +362,5 @@ try {
 } finally {
   await browser?.close();
   await api.dispose();
-  await Promise.all([...children].map(stop));
+  await Promise.all([...children].map(child => stop(child, 'SIGKILL')));
 }
