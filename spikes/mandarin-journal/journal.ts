@@ -220,8 +220,13 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ id, type: z.literal('timeZone'), timeZone: z.string().max(64).refine(validZone, 'Unknown time zone.') }),
 ]);
 type Action = z.infer<typeof actionSchema>;
-const practiceActions = new Set<Action['type']>(['practice', 'wrapPractice', 'flagExercise', 'lessOfThisTopic', 'undoAdmissionWithdrawal',
-  'withdrawAdmission', 'contrastFeedback', 'skipForToday', 'refreshChoice', 'answer', 'reveal', 'next']);
+const quickPracticeTypes = ['reveal', 'next', 'skipForToday', 'withdrawAdmission', 'undoAdmissionWithdrawal',
+  'contrastFeedback', 'refreshChoice', 'flagExercise', 'wrapPractice'] as const satisfies readonly Action['type'][];
+type QuickPracticeAction = Extract<Action, { type: typeof quickPracticeTypes[number] }>;
+export function isQuickPracticeAction(action: Action): action is QuickPracticeAction {
+  return quickPracticeTypes.some(type => type === action.type);
+}
+const practiceActions = new Set<Action['type']>(['practice', 'lessOfThisTopic', 'answer', ...quickPracticeTypes]);
 type Reference = {
   kind: 'attempt' | 'reflection' | 'reading' | 'annotation';
   id: string;
@@ -5204,8 +5209,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       return documentsFor(read().s.reading).find(doc => doc.id === documentId)?.paragraphs;
     },
     act: (a: Action, onChatText?: (text: string) => void) => act(a, () => transaction(db, 'BEGIN', () => fullView(read())), onChatText),
-    actPractice: (a: Extract<Action, { type: 'answer' | 'reveal' | 'next' | 'skipForToday' }>) =>
-      act(a, () => transaction(db, 'BEGIN', () => recentPracticeView(read('practice'), a.id))),
+    actPractice: (a: Answer | QuickPracticeAction) =>
+      act(a, () => transaction(db, 'BEGIN', () => recentPracticeView(read('practice'), a.type === 'flagExercise' ? a.attemptId : a.id))),
     /** Legacy target diagnostics, independent of the tutor's selections. */
     priority: (now?: Date) => priorityOf(db, now),
     close() {

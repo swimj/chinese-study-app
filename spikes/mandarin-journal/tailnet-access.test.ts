@@ -327,6 +327,29 @@ test('practice actions and revision polls return only the displayed exercise and
   assert.equal((await request('/api/practice/attempt')).status, 400);
   assert.equal((await request('/api/practice/attempt?attemptId=missing')).status, 404);
   assert.deepEqual(evidence(), beforePaging, 'paging preserves the journal, session, Past mistakes evidence and judgments');
+
+  const flag = { id: randomUUID(), type: 'flagExercise', attemptId: reveal.id };
+  const flagged = await compact('/api/action', flag);
+  assert.deepEqual(flagged.attempts.map(a => a.id), [reveal.id, answer.id]);
+  assert.ok(flagged.attempts[0].flagged);
+  assert.equal(flagged.attempts[1].flagged, undefined);
+
+  const remove = { id: randomUUID(), type: 'withdrawAdmission', cardId: second.id };
+  const removed = await compact('/api/action', remove);
+  assert.equal(removed.practice.undoRemoval?.withdrawalId, remove.id);
+  assert.deepEqual(removed.attempts.map(a => a.id), [answer.id]);
+  const undo = { id: randomUUID(), type: 'undoAdmissionWithdrawal', withdrawalId: remove.id };
+  const restored = await compact('/api/action', undo);
+  assert.equal(restored.practice.undoRemoval, null);
+  const wrapped = await compact('/api/action', { id: randomUUID(), type: 'wrapPractice', sessionId: restored.practice.session!.id });
+  const afterWrap = evidence();
+  for (const action of [remove, undo, flag]) {
+    const replay = await compact('/api/action', action);
+    assert.equal(replay.revision, wrapped.revision);
+    assert.deepEqual(replay.practice, wrapped.practice);
+    if (action === flag) assert.deepEqual(replay.attempts[0], flagged.attempts[0]);
+  }
+  assert.deepEqual(evidence(), afterWrap, 'retries return the current deck without duplicating learning events');
 });
 
 test('stdio saves distinct tutoring examples and keeps one note and activity entry per example', async t => {

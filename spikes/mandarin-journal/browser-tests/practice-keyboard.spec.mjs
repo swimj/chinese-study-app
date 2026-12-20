@@ -96,6 +96,7 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(button('Undo')).toBeFocused();
   await press('u');
   await expect(button('Undo')).toBeHidden();
+  await expect(practice.locator('#practice-body .prompt')).toBeFocused();
   await expect(practice.locator('#session-message')).not.toContainText('Removed 只是');
 
   await expect(button('Refresh my memory')).toHaveAttribute('aria-keyshortcuts', '3');
@@ -420,7 +421,7 @@ for (const [index, judgment] of ['Good reminder', "I've got this"].entries()) {
       const practice = { mode: 'Daily mix', card: reminder };
       if (action.type === 'refreshChoice') {
         expect(action).toMatchObject({ cardId: refresh.id, choice: 'remembered' });
-        await route.fulfill({ json: { ...state, practiceRevision: state.practiceRevision + 1, practice } });
+        await route.fulfill({ json: { revision: state.practiceRevision + 1, practice, attempts: [], notice: '', observations: [] } });
       } else {
         expect(action).toMatchObject({ type: 'answer', cardId: reminder.id, answer: judgment });
         const result = { correct: null, feedback: '' };

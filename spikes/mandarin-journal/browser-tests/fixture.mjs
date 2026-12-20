@@ -142,6 +142,31 @@ if (process.argv[2] === 'preparation') {
     journal.close();
   }
 } else await buildFixture(process.env.JOURNAL_DB);
+if (process.argv[2] === 'practice-history') {
+  // Keep the week's current deck and feedback links, with older synthetic history behind them.
+  using db = new DatabaseSync(process.env.JOURNAL_DB);
+  const journal = JSON.parse(db.prepare('SELECT body FROM journal').get().body);
+  const attempts = db.prepare('SELECT body FROM practice_attempts ORDER BY position').all().map(row => JSON.parse(row.body));
+  const insert = db.prepare('INSERT INTO practice_attempts(position, id, body) VALUES (?, ?, ?)');
+  db.exec('BEGIN');
+  for (let i = 0; i < 600; i++) {
+    const attempt = structuredClone(attempts[i % attempts.length]);
+    attempt.id = crypto.randomUUID();
+    attempt.card.id = crypto.randomUUID();
+    insert.run(i - 600, attempt.id, JSON.stringify(attempt));
+  }
+  const messages = journal.tutor.filter(turn => !turn.reference && !turn.wordIntakeId);
+  journal.tutor.unshift(...Array.from({ length: 300 }, (_, i) => {
+    const { role, text } = messages[i % messages.length];
+    return { id: crypto.randomUUID(), role, text };
+  }));
+  const article = journal.reading.imports[0];
+  for (let i = 0; i < 30; i++) journal.reading.imports.push({
+    ...article, id: crypto.randomUUID(), title: article.title + ' ' + i, sourceUrl: article.sourceUrl + '/' + i,
+  });
+  db.prepare('UPDATE journal SET body=?').run(JSON.stringify(journal));
+  db.exec('COMMIT');
+}
 if (process.argv[2] === 'saved-lesson') {
   // Reopen a lesson stored before target ranges were added to the practice view.
   const form = '形成闭环';

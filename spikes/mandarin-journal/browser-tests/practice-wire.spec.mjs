@@ -127,9 +127,12 @@ test('leaving during an answer restores the full journal for the destination and
       reference: { kind: 'attempt', id: older.id, label: 'Earlier answer' } });
     await route.fulfill({ json: { revision: full.practiceRevision, practice: full.practice, attempts: [attempt], notice: '', observations: [] } });
   });
+  await page.clock.install();
   await page.goto('/#practice');
   await page.getByRole('textbox', { name: 'Your answer' }).fill('明天');
   await page.getByRole('button', { name: 'Check answer' }).click();
+  await expect(page.locator('.turn-working')).toBeVisible();
+  await page.clock.fastForward(15_000);
   await expect(page.locator('.turn-working')).toBeVisible();
   await page.evaluate(() => { location.hash = 'saved'; });
   await expect(page.locator('[data-page="saved"]')).toBeVisible();

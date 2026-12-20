@@ -600,8 +600,9 @@ for (const [choice, outcome] of [
       const before = j.priority(at).find(r => r.target.form === '分心');
       assert.ok(before?.refresh);
       const action = { id: randomUUID(), type: 'refreshChoice' as const, cardId: opening.id, choice };
-      await j.act(action);
-      await j.act(action);
+      const refreshed = await j.actPractice(action);
+      assert.deepEqual(refreshed.attempts.map(a => a.id), [action.id]);
+      await j.actPractice(action);
       assert.deepEqual(j.priority(at).find(r => r.target.form === '分心'), before);
       const openings = events(db).filter(e => e.kind === 'refresh');
       assert.deepEqual(openings.map(e => [e.ref, e.targets, e.context.choice]), [[opening.id, ['分心'], choice]]);

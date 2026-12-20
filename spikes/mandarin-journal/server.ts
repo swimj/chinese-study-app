@@ -13,7 +13,7 @@ import { fileURLToPath } from 'node:url';
 import { ImportError } from './article.ts';
 import { ReadingConflict } from './reading.ts';
 import { ZodError, type z } from 'zod';
-import { actionSchema, engine, JournalConflict, openJournal } from './journal.ts';
+import { actionSchema, engine, isQuickPracticeAction, JournalConflict, openJournal } from './journal.ts';
 import { buildFixture } from './fixture.ts';
 import { resolveStorage } from './storage.ts';
 import { journalRequestOrigins } from './tailnet-access.ts';
@@ -385,7 +385,7 @@ const server = createServer(async (req, res) => {
           const state = await journal.act(action, text => line({ type: 'delta', text }));
           line({ type: 'done', state });
           res.end();
-        } else if (action.type === 'reveal' || action.type === 'next' || action.type === 'skipForToday') {
+        } else if (isQuickPracticeAction(action)) {
           await json(200, await journal.actPractice(action));
         } else await json(200, await journal.act(action));
       });

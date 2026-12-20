@@ -24,7 +24,7 @@ const start = (j: Journal) => j.act({ id: randomUUID(), type: 'practice', mode: 
 const next = (j: Journal) => j.act({ id: randomUUID(), type: 'next', cardId: j.get().practice.card!.id });
 const wrap = (j: Journal) => j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id });
 const feedback = (j: Journal, response: 'known' | 'skip') =>
-  j.act({ id: randomUUID(), type: 'contrastFeedback', cardId: j.get().practice.card!.id, response });
+  j.actPractice({ id: randomUUID(), type: 'contrastFeedback', cardId: j.get().practice.card!.id, response });
 
 async function fixture(t: TestContext, options: {
   pair?: string[]; lookups?: string[]; retry?: boolean; seed?: (db: DatabaseSync) => void;
