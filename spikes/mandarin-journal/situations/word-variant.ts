@@ -27,7 +27,7 @@ Think of a different situation in which someone would naturally reach for this s
 
 ${plainEnglish}
 
-In sentence, write one short, complete sentence of contemporary Mandarin containing the exact form once. The app replaces the whole form with one blank. For a standalone word, an object after a verb can clarify which verb fits. For a construction or collocation, choose a sentence that brings out its rhythm. ${constructionBoundary} Supply the sentence with the form filled in. ${clozeEnglish}
+In sentence, write one short, complete sentence of contemporary Mandarin containing the exact form once. The app replaces that exact form with one blank. Apply these checks to the resulting cue, returning the sentence filled in. ${constructionBoundary} ${clozeEnglish}
 
 Give the word’s reading here in tone-marked pinyin. In accepted, include other written forms that work in this sentence, such as its Traditional spelling. Consider the new wording before accepting alternatives from an earlier card. ${cardExplanation} Keep all learner-facing wording about this card alone.`,
   schema,

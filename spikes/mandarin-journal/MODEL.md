@@ -183,9 +183,15 @@ exercise. Teach an unseen refinement before testing it.
 
 A standalone word can use a short English cue. A new cloze starts with
 the shortest natural English hint that evokes the missing idea, then a
-Mandarin sentence with one blank for the entire form. For 把…看得太绝对,
-the hint also names the issue that belongs inside the pattern. The hint
-and sentence must give a fair chance to answer without more help.
+Mandarin cue with one main thing to retrieve. Keep small words like 是
+in 被认为是 and cue the object inside a short phrase like 把这件事看得太绝对.
+For a pattern across clauses, one part can stay visible, as in
+我们____改坐火车，是因为航班取消了。 The learner supplies 之所以.
+Use open writing when available if composing the whole thought is the aim.
+
+Usually one short sentence gives enough context. Idioms generally belong
+in what the speaker is doing with the sentence, such as giving advice.
+The hint and sentence together must give a fair chance to answer.
 Writers can sharpen the cue or accept other answers that fit.
 
 The learner can open a faithful English translation of the sentence.

@@ -77,7 +77,7 @@ import { OfflineMediaUnavailable } from './media/demo.ts';
 import type { MediaOutcome } from './situations/media.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
-import { citationAnchors, citedSpan, recordNoticedTargets } from './noticed-targets.ts';
+import { citationAnchors, citedSpan, recallsForm, recordNoticedTargets } from './noticed-targets.ts';
 import { noticeSourcesFor, type NoticeRequest } from './situations/notice.ts';
 import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RetryJudgment } from './situations/feedback.ts';
 import {
@@ -1153,9 +1153,9 @@ function sessionRecalls(p: Practice, sparse = false): PracticeSource[] {
 const purposeMessages: Record<Exclude<TutorPurpose, 'teach'>, string> = {
   requested: 'Write one exercise for the practice the learner asked for. Preserve their intended sense and task.',
   settle:
-    'The learner was taught the target expression and is settling it. Offer typed recall in a fresh situation and sentence where this expression is the natural answer. Move beyond the examples used to teach it. The learner sees only the exercise, so never call it “the target”.',
+    'The learner was taught the target expression and is settling it. Use a fresh situation for typed recall of this expression or one part of a pattern that spans clauses. Move beyond the examples used to teach it. The learner sees only the exercise, so never call it “the target”.',
   review:
-    'A review of the target expression, which the learner has met before. Offer a typed recall exercise for which this expression is the natural answer. The learner sees only the exercise, so never call it “the target”.',
+    'A review of the target expression, which the learner has met before. Offer a typed recall exercise on this expression or one part of a pattern that spans clauses. The learner sees only the exercise, so never call it “the target”.',
   weakness:
     'The learner reached for or misused the target expression in their own Chinese. Test it with typed recall. Evoke what they were trying to say and make sure the learner has to supply the part they missed. The learner sees only the exercise, so never call it “the target”.',
   material:
@@ -1541,7 +1541,7 @@ async function renderPlan(preparation: Preparation, state: State, backend: Backe
       purpose: 'settle', target: source.target, key: source.key, encounter: card.source,
       stage: 'first', taughtWith: taughtSentences(card.teaching ?? []), readingSense: source.readingSense,
     }, backend, inputs, preparation);
-    if (!recall || recall.kind !== 'recall' || !citedSpan(recall.answer, card.answer))
+    if (!recall || recall.kind !== 'recall' || !recallsForm(recall.prompt, recall.answer, card.answer))
       return contentGap('No matching fresh first recall for the lesson');
     card.followUp = { ...recall, followUpTo: card.id };
   }
@@ -1575,10 +1575,10 @@ function planGap(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: St
     return finalGap('Scheduled check-up completed');
   if (card.kind === 'read' && !inputs.supportsReadCheck(state, card.readCheck))
     return finalGap('Recognition check lost its supporting sense');
-  if (card.kind === 'recall' && card.targets && !card.targets.some(form => citedSpan(card.answer, form)))
+  if (card.kind === 'recall' && card.targets && !card.targets.some(form => recallsForm(card.prompt, card.answer, form)))
     return contentGap('The cue tests a different expression');
   if (card.purpose === 'requested' && card.kind === 'recall' && plan.forms.length &&
-      !plan.forms.some(form => [card.answer, ...card.accepted ?? []].some(answer => citedSpan(answer, form))))
+      !plan.forms.some(form => [card.answer, ...card.accepted ?? []].some(answer => recallsForm(card.prompt, answer, form))))
     return contentGap('The recall lost the requested expression or pattern');
   if (plan.group.objectives.includes('contrast') && plan.forms.length > 1 &&
       (card.kind === 'choice' || card.kind === 'recall' || card.kind === 'open') &&
