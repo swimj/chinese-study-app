@@ -16,6 +16,8 @@ import { activityStep, createActivity } from './activity.ts';
 import { diagnostics, endpoints } from './diagnostics.ts';
 import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
+// @ts-expect-error The browser's plain JavaScript module has no TypeScript declarations.
+import { traceLayout } from './public/model-activity.js';
 import { appendEvent } from './record.ts';
 import { newSession } from './session.ts';
 import { seedQueued } from './test/queued.ts';
@@ -138,7 +140,8 @@ test('activity shows failed steps, elapsed time and partial costs without model 
   assert.equal(action.label, 'Check practice');
   assert.equal(action.knownUsd, 0.25);
   assert.equal(action.failedSteps, 1);
-  assert.ok(action.durationMs >= 0);
+  assert.ok(action.ownMs >= 0);
+  assert.equal(action.unfinishedSpans, 0);
   assert.equal(summary.nextBefore, action.id);
   const trace = read('trace?id=' + action.id);
   assert.deepEqual(trace.action, action);
@@ -148,6 +151,50 @@ test('activity shows failed steps, elapsed time and partial costs without model 
   assert.notEqual(read('activity?before=' + action.id).actions[0].id, action.id);
   db.exec('DELETE FROM activity_spans');
   assert.match(read('activity').message, /No recorded/);
+});
+
+test('both diagnostics time all grouped work using the Model activity timeline', async t => {
+  const { activity, db, idle, read } = fixture(t);
+  await idle();
+  const origin = Date.now() - 600_000;
+  const at = (ms: number) => new Date(origin + ms).toISOString();
+  const insert = db.prepare(`INSERT INTO activity_spans
+    (id,actionId,parentId,kind,phase,label,startedAt,finishedAt,outcome,dependencies)
+    VALUES (?,?,?,?,?,?,?,?,?,'[]')`);
+  insert.run('group', 'group', null, 'action', 'background', 'Curate practice', at(0), at(220_995), 'ok');
+  insert.run('late', 'group', 'group', 'job', 'background', 'Prepare practice', at(221_000), at(357_123), 'ok');
+  insert.run('running', 'group', 'late', 'model', 'background', 'Write exercise', at(340_000), null, null);
+  insert.run('interrupted', 'group', 'late', 'model', 'background', 'Check exercise', at(355_000), null, 'interrupted');
+  insert.run('solo', 'solo', null, 'action', 'foreground', 'Skip', at(100), at(124), 'ok');
+  insert.run('open', 'open', null, 'action', 'foreground', 'Open reading', at(200), null, null);
+
+  function check(id: string, ownMs: number | null, throughMs: number, unfinishedSpans: number) {
+    const summary = read('activity?limit=100');
+    const action = summary.actions.find((row: { id: string }) => row.id === id);
+    const trace = read('trace?id=' + id);
+    assert.deepEqual(trace.action, action);
+    assert.deepEqual({ ownMs: action.ownMs, throughMs: action.throughMs, unfinishedSpans: action.unfinishedSpans },
+      { ownMs, throughMs, unfinishedSpans });
+    assert.ok(!Object.hasOwn(action, 'durationMs'));
+    assert.match(summary.note, /ownMs.*server reply.*first segment.*throughMs.*unfinishedSpans.*incomplete.*outcome/);
+    assert.equal(trace.note, summary.note);
+    const layout = activity.trace(id)!;
+    assert.equal(action.throughMs, traceLayout(layout.action, layout.spans).throughMs);
+    return trace.steps;
+  }
+
+  const [late, running, interrupted] = check('group', 220_995, 357_123, 2);
+  assert.equal(late.durationMs, 136_123);
+  assert.equal(running.durationMs, null);
+  assert.equal(running.outcome, 'unfinished');
+  assert.equal(interrupted.outcome, 'interrupted');
+  // A later unfinished start extends the recorded timeline even without a finish.
+  db.prepare("UPDATE activity_spans SET startedAt=? WHERE id='interrupted'").run(at(360_001));
+  check('group', 220_995, 360_001, 2);
+  check('solo', 24, 24, 0);
+  insert.run('follow-up', 'solo', 'solo', 'job', 'background', 'Prepare next card', at(125), at(1300), 'ok');
+  check('solo', 24, 1200, 0);
+  check('open', null, 0, 1);
 });
 
 test('large multilingual records stay within the byte budget, preserve page boundaries and omit private fields', async t => {
@@ -166,6 +213,8 @@ test('large multilingual records stay within the byte budget, preserve page boun
       .run('p' + i, at, secret, JSON.stringify({ candidates: [secret] }), secret);
   }
   db.exec('COMMIT');
+  db.prepare("UPDATE activity_spans SET finishedAt=? WHERE id='m399'")
+    .run(new Date(Date.parse(at) + 5001).toISOString());
   seedQueued(db, [{ ...catalogue[0], prompt: large, hint: '/Users/' + secret + '/file',
     choices: Array(50).fill(large.slice(0, 500)), explanation: secret, source: secret, rationale: 'Bearer ' + secret }]);
   const summary = read('activity?limit=100');
@@ -175,6 +224,10 @@ test('large multilingual records stay within the byte budget, preserve page boun
   const trace = read('trace?id=a399');
   assert.equal(trace.truncated, true);
   assert.ok(trace.steps[0].label.endsWith('…'));
+  assert.ok(trace.steps.length < 200);
+  assert.deepEqual(trace.action, summary.actions[0]);
+  assert.equal(trace.action.throughMs, 5001);
+  assert.equal(trace.action.unfinishedSpans, 400);
   const card = read('card?id=restore-data');
   assert.equal(card.truncated, true);
   assert.ok(card.card.prompt.endsWith('…'));
