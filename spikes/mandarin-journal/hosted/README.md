@@ -39,9 +39,10 @@ and open the pinned v1 language release read-only.
 ## Look up a saved word
 
 Tap a word, focus one with Tab and use the arrow keys and Enter, or select up
-to 32 characters and choose **Look up selection**. The newest answer appears
-first. **Mark as wrong** keeps the answer and records its first flag. Reopen
-the note to see its history. Synthetic examples include 行 in 行！ (xíng)
+to 32 characters and choose **Look up selection**. The newest answer stays
+visible. Expand **Earlier lookups** for the rest. **Mark as wrong** keeps the
+answer and records its first flag. Reopen the note to see its history.
+Synthetic examples include 行 in 行！ (xíng)
 and a selection of 行 in 一行字 (háng). A tap can resolve to a longer word.
 
 Under `/api/saves/:piece/lookups`, GET lists decisions and POST accepts

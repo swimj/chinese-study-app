@@ -208,7 +208,12 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
     const page = await visit(360, p.who);
     await page.locator('#list button').filter({ hasText: p.text }).last().click();
     await page.locator('#lookups li').first().waitFor();
+    const earlier = page.locator('#lookups summary');
+    await earlier.press('Enter');
+    await page.locator('#lookups li').last().waitFor();
     assert.doesNotMatch(await page.locator('#lookups').innerText(), p === a ? /háng/ : /xíng/);
+    await earlier.press('Enter');
+    await page.locator('#lookups li').last().waitFor({ state: 'hidden' });
     const count = await page.locator('#lookups li').count();
     const word = page.locator('#original [role=button]').first();
     if (p === a) {
@@ -223,7 +228,7 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
       });
       await page.getByText('Look up selection').click();
     }
-    await page.locator('#lookups li').nth(count).waitFor();
+    await page.locator('#lookups li').nth(count).waitFor({ state: 'attached' });
     const latest = page.locator('#lookups li').first();
     await latest.getByText('From your dictionary').waitFor();
     assert.match(await latest.innerText(), new RegExp(p.first.pinyin));

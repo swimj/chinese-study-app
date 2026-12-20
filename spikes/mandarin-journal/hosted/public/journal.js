@@ -126,11 +126,23 @@ function savedText(text, path, active) {
   const selection = element('button', 'Look up selection');
   const feedback = element('div', '');
   feedback.setAttribute('role', 'status');
-  const list = element('ol', '');
-  list.id = 'lookups';
-  list.setAttribute('aria-label', 'Lookups for this note');
+  const results = element('div', '');
+  results.id = 'lookups';
+  const latest = element('ol', '');
+  latest.setAttribute('aria-label', 'Latest lookup');
+  const earlier = element('details', '');
+  const summary = element('summary', '');
+  const history = element('ol', '');
+  earlier.hidden = true;
+  earlier.append(summary, history);
+  results.append(latest, earlier);
   const displayed = new Map();
   let pending = false;
+
+  function updateCount() {
+    earlier.hidden = history.childElementCount === 0;
+    summary.textContent = 'Earlier lookups (' + history.childElementCount + ')';
+  }
 
   function entry(row) {
     const item = element('li', '');
@@ -147,8 +159,11 @@ function savedText(text, path, active) {
         try {
           const updated = await request(path + '/' + row.lookupId + '/wrong', { requestId: crypto.randomUUID() });
           if (!active()) return;
-          item.replaceWith(entry(updated));
-          feedback.textContent = 'Marked ' + row.word + ' wrong.';
+          const replacement = entry(updated);
+          item.replaceWith(replacement);
+          replacement.tabIndex = -1;
+          replacement.focus({ preventScroll: true });
+          feedback.textContent = '';
         } catch {
           if (!active()) return;
           wrong.disabled = false;
@@ -173,7 +188,9 @@ function savedText(text, path, active) {
       if (!active()) return;
       // The initial history request may already include this decision.
       const item = displayed.get(row.lookupId) ?? entry(row);
-      list.prepend(item);
+      if (latest.firstChild && latest.firstChild !== item) history.prepend(latest.firstChild);
+      latest.replaceChildren(item);
+      updateCount();
       feedback.textContent = '';
       item.tabIndex = -1;
       item.focus({ preventScroll: true });
@@ -223,11 +240,15 @@ function savedText(text, path, active) {
   selection.onclick = () => lookup(selectedRange(paragraph));
 
   request(path).then(rows => {
-    if (active()) list.append(...rows.filter(row => !displayed.has(row.lookupId)).map(entry));
+    if (!active()) return;
+    for (const row of rows) {
+      if (!displayed.has(row.lookupId)) (latest.firstChild ? history : latest).append(entry(row));
+    }
+    updateCount();
   }).catch(() => {
     if (active()) feedback.textContent = 'Could not load past lookups. Reopen this note to retry.';
   });
-  return [paragraph, selection, feedback, list];
+  return [paragraph, selection, feedback, results];
 }
 
 let selection = 0;
