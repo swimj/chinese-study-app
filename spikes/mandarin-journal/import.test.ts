@@ -137,7 +137,7 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
   let journal = openJournal(file, backend);
   const other = openJournal(':memory:', backend);
   try {
-    const seed = journal.get().reading.documents[0];
+    const seed = journal.reconcileAndGet().reading.documents[0];
     const seedParagraphs = journal.readingParagraphs(seed.id)!;
     await journal.act({
       id: randomUUID(),
@@ -153,9 +153,9 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
       '$.reading.documentId', ?, '$.saved[0]', json(?))`).run(seed.id, JSON.stringify(oldPiece));
     db.close();
     journal = openJournal(file, backend);
-    assert.ok(!Object.hasOwn(journal.get().reading, 'documentId'));
-    assert.deepEqual(journal.get().reading.finished, { [seed.id]: true });
-    assert.equal(journal.get().reading.documents[0].progress?.sittingStartPercent, undefined);
+    assert.ok(!Object.hasOwn(journal.reconcileAndGet().reading, 'documentId'));
+    assert.deepEqual(journal.reconcileAndGet().reading.finished, { [seed.id]: true });
+    assert.equal(journal.reconcileAndGet().reading.documents[0].progress?.sittingStartPercent, undefined);
     await journal.act({ id: randomUUID(), type: 'readingPosition', documentId: seed.id, paragraphId: seedParagraphs[1].id, setBookmark: true });
     const request = { id: randomUUID(), type: 'importReading' as const, url: address.href };
     const added = await journal.act(request);
@@ -165,7 +165,7 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
     try {
       assert.equal(stored.prepare("SELECT json_type(body, '$.reading.documentId') legacy FROM journal").get()?.legacy, null);
     } finally { stored.close(); }
-    assert.equal(other.get().reading.documents.length, 2);
+    assert.equal(other.reconcileAndGet().reading.documents.length, 2);
     const where = { documentId: doc.id, paragraphId: 'p1' };
     await journal.act({ id: randomUUID(), type: 'readingPosition', ...where });
     const noteId = randomUUID();
@@ -212,12 +212,12 @@ test('owns article snapshots per journal, resuming, annotating and discussing th
     assert.deepEqual(context!.recentReadings, [
       doc.title + ' · ' + journal.readingParagraphs(doc.id)![0].text, seed.title + ' · ' + seedParagraphs[0].text,
     ]);
-    const beforeFailure = journal.get();
+    const beforeFailure = journal.reconcileAndGet();
     await assert.rejects(
       journal.act({ ...request, id: randomUUID(), url: 'https://example.org/unavailable' }),
       failsWith(502),
     );
-    assert.deepEqual(journal.get(), beforeFailure);
+    assert.deepEqual(journal.reconcileAndGet(), beforeFailure);
   } finally {
     journal.close();
     other.close();

@@ -120,9 +120,9 @@ test('the same writer retries the cited contrast and both attempts survive assig
   assert.equal(card.kind, 'reminder');
   assert.equal(card.prompt, 'When words can trade places');
   assert.equal(card.reminder?.meaning, repaired);
-  assert.deepEqual(j.get().practice.removalForms, calls[0].reminder?.forms);
+  assert.deepEqual(j.reconcileAndGet().practice.removalForms, calls[0].reminder?.forms);
   await j.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: card.id, form: '互换' });
-  assert.equal(j.get().practice.card, null);
+  assert.equal(j.reconcileAndGet().practice.card, null);
   const story = activity.trace(actions[0].id)!.preparation!;
   assert.equal(story.cards[0].result, 'ready');
   assert.equal(story.cards[0].exercises[0].servings[0].events[0].kind, 'admissionWithdrawn');
@@ -210,7 +210,7 @@ test('a cooling reminder repairs content once and waits without being discarded'
     await j.act({ type: 'next', id: randomUUID(), cardId: card.id });
   }
   await idle(j);
-  assert.equal(j.get().practice.session?.availability, 'later');
+  assert.equal(j.reconcileAndGet().practice.session?.availability, 'later');
   assert.equal((await start(j)).practice.session?.availability, 'later');
   await idle(j);
   assert.equal(calls.length, 2);
@@ -231,9 +231,9 @@ test('a queued card skipped today waits until midnight and can then be claimed',
   await j.act({ type: 'answer', id: randomUUID(), cardId: first.id, answer: first.answer });
   await j.act({ type: 'next', id: randomUUID(), cardId: first.id });
   await idle(j);
-  assert.equal(j.get().practice.session?.availability, 'later');
+  assert.equal(j.reconcileAndGet().practice.session?.availability, 'later');
   t.mock.timers.setTime(Date.now() + 120_000);
-  assert.equal(j.get().practice.session?.availability, 'ready');
+  assert.equal(j.reconcileAndGet().practice.session?.availability, 'ready');
   assert.equal((await start(j)).practice.card?.id, second.id);
   assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
 });
@@ -296,15 +296,15 @@ test('a grouped contrast keeps the teaching receipt and comparison out of the en
   assert.equal(card.kind, 'recall');
   await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '修理' });
   await idle(j);
-  assert.equal(j.get().attempts.at(-1)?.card.source, encounter);
+  assert.equal(j.reconcileAndGet().attempts.at(-1)?.card.source, encounter);
   const feedback = calls.find(ctx => ctx.trigger === 'miss')!;
   assert.equal(JSON.parse(feedback.source).source, encounter);
   assert.doesNotMatch(JSON.stringify(feedback), /Restore damaged files|common for appliances/);
-  assert.equal(j.get().tutor.find(m => m.kind === 'observation')?.source, encounter);
+  assert.equal(j.reconcileAndGet().tutor.find(m => m.kind === 'observation')?.source, encounter);
   const retry = (await j.act({ type: 'next', id: randomUUID(), cardId: card.id })).practice.card!;
   await j.act({ type: 'reveal', id: randomUUID(), cardId: retry.id });
   await idle(j);
-  assert.equal(j.get().attempts.at(-1)?.card.source, encounter);
+  assert.equal(j.reconcileAndGet().attempts.at(-1)?.card.source, encounter);
   const replay = (await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' })).practice.card!;
   await j.act({ type: 'reveal', id: randomUUID(), cardId: replay.id });
   await idle(j);
@@ -333,10 +333,10 @@ test('an older prepared recall grades and reopens without republishing its mixed
   await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '忘了' });
   await idle(j);
   assert.equal(JSON.parse(calls.find(c => c.trigger === 'miss')!.source).source, '');
-  assert.equal(j.get().tutor.find(m => m.kind === 'observation')?.source, '');
+  assert.equal(j.reconcileAndGet().tutor.find(m => m.kind === 'observation')?.source, '');
   const reopened = openJournal(path, demo);
   try {
-    const state = reopened.get();
+    const state = reopened.reconcileAndGet();
     assert.equal(state.practice.card?.prompt, card.prompt);
     assert.equal(state.practice.result?.correct, false);
     assert.equal(state.attempts.at(-1)?.card.source, mixed);
@@ -441,7 +441,7 @@ test('a rejected lesson goes only to its writer, then a clean first recall uses 
   assert.equal(card.kind, 'lesson');
   await j.act({ type: 'next', cardId: card.id, id: randomUUID() });
   await idle(j);
-  assert.doesNotMatch(JSON.stringify(j.get()), /Private draft/);
+  assert.doesNotMatch(JSON.stringify(j.reconcileAndGet()), /Private draft/);
   assert.doesNotMatch(JSON.stringify(db.prepare('SELECT excerpt FROM teaching_events').all()), /Private draft/);
 });
 
@@ -488,7 +488,7 @@ test('the original lesson survives a mismatched recall and a restart before its 
     using copy = new DatabaseSync(path + '.restart', { readOnly: true });
     assert.equal(verify(copy), id);
     assert.equal((await start(restarted)).practice.card?.id, id);
-    assert.doesNotMatch(JSON.stringify(restarted.get()), /Private draft/);
+    assert.doesNotMatch(JSON.stringify(restarted.reconcileAndGet()), /Private draft/);
   } finally { restarted.close(); }
 });
 
@@ -780,17 +780,17 @@ test('no top-up while practising, including restart and quiet time, then one bat
   assert.equal(calls, 1);
   for (let i = 0; i < 3; i++) {
     assert.equal(writer.count(), 3);
-    const cardId = j.get().practice.card!.id;
+    const cardId = j.reconcileAndGet().practice.card!.id;
     await j.act({ type: 'answer', cardId, id: randomUUID(), answer: '我想去散步。' });
     await j.act({ type: 'next', cardId, id: randomUUID() });
     await idle(j);
   }
-  assert.equal(j.get().practice.done, true);
+  assert.equal(j.reconcileAndGet().practice.done, true);
   assert.equal(calls, 2);
   assert.equal(writer.count(), 3 + 18);
   assert.match(traceReport(path, ['--pass', 'latest']), /Supply 0 · daily average 8.6 · target 18/);
-  assert.equal(j.get().practice.session?.availability, 'ready');
-  assert.equal(j.getPractice()!.practice.session?.availability, 'ready');
+  assert.equal(j.reconcileAndGet().practice.session?.availability, 'ready');
+  assert.equal(j.reconcileAndGetPractice()!.practice.session?.availability, 'ready');
   assert.ok((await start(j)).practice.card);
   assert.equal(calls, 2);
 });
@@ -813,13 +813,13 @@ test('checking during and after a failed refill never requests another batch', a
   assert.equal(end.practice.session?.availability, 'checking');
   await entered.promise;
   try {
-    assert.equal(j.get().practice.session?.availability, 'preparing');
+    assert.equal(j.reconcileAndGet().practice.session?.availability, 'preparing');
     assert.equal((await start(j)).practice.session?.availability, 'preparing');
   } finally { release.resolve(); }
   await idle(j);
   for (let i = 0; i < 2; i++) {
-    assert.equal(j.get().practice.session?.availability, 'failed');
-    assert.equal(j.getPractice()!.practice.session?.availability, 'failed');
+    assert.equal(j.reconcileAndGet().practice.session?.availability, 'failed');
+    assert.equal(j.reconcileAndGetPractice()!.practice.session?.availability, 'failed');
     assert.equal((await start(j)).practice.session?.availability, 'failed');
     await idle(j);
   }
@@ -940,7 +940,7 @@ test('the last usable preparation stays available during a slow addition and aft
   } finally { release.resolve(); }
   await work;
   assert.ok(db.prepare("SELECT 1 FROM curation_preparations WHERE status='deferred' AND detail LIKE '%Provider unavailable%'").get());
-  const cardId = j.get().practice.card!.id;
+  const cardId = j.reconcileAndGet().practice.card!.id;
   await j.act({ type: 'answer', cardId, id: randomUUID(), answer: '我想去散步。' });
   const next = await j.act({ type: 'next', id: randomUUID(), cardId });
   assert.equal(next.practice.card!.id, original[1].id);
@@ -1004,7 +1004,7 @@ test('first upgrade discards unseen mechanical picks while keeping the visible c
   try {
     await idle(j);
     assert.equal(db.prepare('SELECT count(*) AS n FROM events').get()!.n, 0);
-    const cardId = j.get().practice.card!.id;
+    const cardId = j.reconcileAndGet().practice.card!.id;
     assert.equal(cardId, catalogue[0].id);
     await j.act({ type: 'answer', id: randomUUID(), answer: catalogue[0].answer, cardId });
     const next = (await j.act({ type: 'next', id: randomUUID(), cardId })).practice.card!;
@@ -1285,7 +1285,7 @@ test('a request rejected twice names the failure once and never returns for anot
   const restarted = openJournal(path, demo);
   try {
     await idle(restarted);
-    assert.equal(restarted.get().activity.filter(a => /Couldn’t prepare.*级别.*档次/.test(a.text)).length, 1);
+    assert.equal(restarted.reconcileAndGet().activity.filter(a => /Couldn’t prepare.*级别.*档次/.test(a.text)).length, 1);
     assert.deepEqual(requestRows(db).map(r => r.status), ['failed']);
     assert.equal(db.prepare('SELECT count(*) n FROM curation_preparations').get()!.n, 1);
   } finally { restarted.close(); }
@@ -1650,7 +1650,7 @@ test('midnight with full supply prepares a bounded mix independently, survives r
   assert.equal(dailyOpenings(db, 'UTC'), 10);
   assert.equal(previewSupply(db, 'UTC', []).prepared.length, 20);
   for (const answer of [forms[0], '我想去散步。', forms[1], '我想去散步。']) {
-    const cardId = resumed.get().practice.card!.id;
+    const cardId = resumed.reconcileAndGet().practice.card!.id;
     const result = await resumed.act({ type: 'answer', cardId, id: randomUUID(), answer });
     if (forms.includes(answer)) assert.equal(result.practice.result?.correct, true);
     await resumed.act({ type: 'next', cardId, id: randomUUID() });
@@ -1692,7 +1692,7 @@ test('a due-only sitting stops at the limit and the comparison cannot nominate a
   await j.act({ type: 'answer', cardId: card.id, id: randomUUID(), answer: '窗台' });
   await j.act({ type: 'next', cardId: card.id, id: randomUUID() });
   await idle(j);
-  assert.ok(j.get().practice.done);
+  assert.ok(j.reconcileAndGet().practice.done);
   assert.equal(reviewRows(db).length, 1);
   assert.equal(previewSupply(db, 'UTC', []).vacancies, 20);
   assert.equal(dailyOpenings(db, 'UTC'), 10);
@@ -1799,17 +1799,17 @@ test('a failed schedule check cannot report a tutor failure or hide a real one',
   t.mock.timers.tick(15_000);
   await idle(j);
   assert.equal(reviewRows(db)[0].status, 'deferred');
-  assert.equal(j.get().practice.session?.availability, 'empty');
-  assert.equal(j.getPractice()!.practice.session?.availability, 'empty');
+  assert.equal(j.reconcileAndGet().practice.session?.availability, 'empty');
+  assert.equal(j.reconcileAndGetPractice()!.practice.session?.availability, 'empty');
   failComparison = true;
   await j.curate();
-  assert.equal(j.get().practice.session?.availability, 'failed');
+  assert.equal(j.reconcileAndGet().practice.session?.availability, 'failed');
   // Another local pass after a failed comparison must preserve that result.
   scheduledWord(db, '楼梯', 'stairs');
   await j.act({ type: 'timeZone', timeZone: 'Europe/Paris', id: randomUUID() });
   await idle(j);
   assert.equal(db.prepare('SELECT trigger FROM curation_passes ORDER BY seq DESC LIMIT 1').get()!.trigger, 'schedule');
-  assert.equal(j.get().practice.session?.availability, 'failed');
+  assert.equal(j.reconcileAndGet().practice.session?.availability, 'failed');
 });
 
 for (const status of ['held', 'writing', 'failed'] as const) {
@@ -1846,9 +1846,9 @@ for (const status of ['held', 'writing', 'failed'] as const) {
       await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '我想去散步。' });
       const end = await j.act({ type: 'next', id: randomUUID(), cardId });
       assert.equal(end.practice.session?.availability, 'checking');
-      for (let i = 0; i < 100 && j.get().practice.session?.availability !== 'ready'; i++) await turn();
+      for (let i = 0; i < 100 && j.reconcileAndGet().practice.session?.availability !== 'ready'; i++) await turn();
       assert.equal(comparisons, 2);
-      assert.equal(j.getPractice()!.practice.session?.availability, 'ready');
+      assert.equal(j.reconcileAndGetPractice()!.practice.session?.availability, 'ready');
       assert.equal((await start(j)).practice.card?.kind, 'open');
     } finally { release.resolve(); }
     await idle(j);
@@ -1881,20 +1881,20 @@ test('a review writer alone never advertises a tutor batch, even on another hand
   await j.act({ type: 'answer', id: randomUUID(), cardId: first.id, answer: first.answer });
   await j.act({ type: 'next', id: randomUUID(), cardId: first.id });
   await idle(j);
-  assert.equal(j.get().practice.session?.finished, 1);
+  assert.equal(j.reconcileAndGet().practice.session?.finished, 1);
   t.mock.timers.tick(15_000);
   try {
-    assert.equal(j.get().practice.session?.availability, 'empty');
+    assert.equal(j.reconcileAndGet().practice.session?.availability, 'empty');
     await entered.promise;
     for (const handle of [j, other]) {
-      assert.equal(handle.get().practice.session?.availability, 'empty');
-      assert.equal(handle.getPractice()!.practice.session?.availability, 'empty');
+      assert.equal(handle.reconcileAndGet().practice.session?.availability, 'empty');
+      assert.equal(handle.reconcileAndGetPractice()!.practice.session?.availability, 'empty');
     }
   } finally { release.resolve(); }
   await idle(j);
   await idle(other);
   assert.equal(writers, 1);
-  assert.equal(other.get().practice.session?.availability, 'ready');
+  assert.equal(other.reconcileAndGet().practice.session?.availability, 'ready');
   assert.equal((await start(other)).practice.card?.prompt, 'windowsill.');
 });
 

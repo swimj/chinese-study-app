@@ -246,7 +246,7 @@ test('practice actions and revision polls return only the displayed exercise and
   const { port } = await start(t, 'copy', tailscale, '');
   const host = '127.0.0.1:' + port;
   type Journal = ReturnType<typeof openJournal>;
-  type View = NonNullable<ReturnType<Journal['getPractice']>>;
+  type View = NonNullable<ReturnType<Journal['reconcileAndGetPractice']>>;
   const request = (path: string, payload?: unknown) => journalRequest(port, host, path, { payload });
   async function compact(path: string, payload?: unknown): Promise<View> {
     const response = await request(path, payload);
@@ -347,7 +347,7 @@ test('stdio saves distinct tutoring examples and keeps one note and activity ent
   assert.equal((await journalRequest(port, host, path, { payload: { ...payload, history: true } })).status, 400);
   assert.equal((await journalRequest(port, host, '/api/action', { payload: { ...payload, type: 'externalLearningMoment' } })).status, 403);
 
-  type JournalView = ReturnType<ReturnType<typeof openJournal>['get']>;
+  type JournalView = ReturnType<ReturnType<typeof openJournal>['reconcileAndGet']>;
   async function readState(): Promise<Pick<JournalView, 'activity' | 'saved' | 'wordIntakes'>> {
     const response = await journalRequest(port, host, '/api/state');
     assert.equal(response.status, 200);

@@ -45,7 +45,7 @@ function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demo
     if (mode === 'Daily mix') await j.curate();
     await j.act({ type: 'practice', id: randomUUID(), mode });
     await settle();
-    return j.get().practice.card;
+    return j.reconcileAndGet().practice.card;
   }
   return { j, db, ledger, calls, tap, settle, start };
 }
@@ -75,7 +75,7 @@ test('Daily mix teaches an admitted lookup and offers a declined lookup with its
     [['散场', 2, 2, true], ['氍毹', 2, 1, false]]);
   assert.match(reviews[0].body.decisions[0].reason, /2 readings/);
   assert.deepEqual(events(db), []);
-  assert.deepEqual(j.get().saved, []);
+  assert.deepEqual(j.reconcileAndGet().saved, []);
   const next = await j.act({ type: 'next', cardId: lesson.id, id: randomUUID() });
   const reminder = next.practice.card;
   assert.equal(reminder?.kind, 'reminder');
@@ -161,8 +161,8 @@ test('a flag arriving during judgment drops the stale candidate and leaves the p
   tap('值得', 'first');
   const last = tap('值得', 'second');
   assert.equal(await start(), null);
-  assert.equal(j.get().practice.done, true);
-  assert.equal(j.get().practice.session?.stopped, 'exhausted');
+  assert.equal(j.reconcileAndGet().practice.done, true);
+  assert.equal(j.reconcileAndGet().practice.session?.stopped, 'exhausted');
   assert.deepEqual(lookupReviews(db), []);
 });
 
@@ -174,7 +174,7 @@ test('teaching and recall keep the admitted reading sense when a homograph is a 
   });
   await j.act({ type: 'addWord', id: randomUUID(), text: '行', context: '我们改到周五见，行吗？' });
   await settle();
-  assert.match(j.get().saved[0].word!.meaning, /acceptable/);
+  assert.match(j.reconcileAndGet().saved[0].word!.meaning, /acceptable/);
   const sentence = '她在这行干了十年。';
   for (const doc of ['first', 'second']) tap('行', doc, sentence, 'line-of-work', 'A line of business.');
   const lesson = await start();
@@ -200,8 +200,8 @@ test('a later wrong flag withdraws a lookup grant and its unfinished lesson from
   assert.equal(j.priority().length, 0);
   await start('Past mistakes');
   assert.equal(await start(), null);
-  assert.equal(j.get().practice.done, true);
-  assert.equal(j.get().practice.session?.stopped, 'exhausted');
+  assert.equal(j.reconcileAndGet().practice.done, true);
+  assert.equal(j.reconcileAndGet().practice.session?.stopped, 'exhausted');
 });
 
 

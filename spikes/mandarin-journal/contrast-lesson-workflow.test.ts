@@ -21,10 +21,10 @@ async function idle(j: Journal) {
   assert.equal(j.busy(), false);
 }
 const start = (j: Journal) => j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-const next = (j: Journal) => j.act({ id: randomUUID(), type: 'next', cardId: j.get().practice.card!.id });
-const wrap = (j: Journal) => j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id });
+const next = (j: Journal) => j.act({ id: randomUUID(), type: 'next', cardId: j.reconcileAndGet().practice.card!.id });
+const wrap = (j: Journal) => j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: j.reconcileAndGet().practice.session!.id });
 const feedback = (j: Journal, response: 'known' | 'skip') =>
-  j.act({ id: randomUUID(), type: 'contrastFeedback', cardId: j.get().practice.card!.id, response });
+  j.act({ id: randomUUID(), type: 'contrastFeedback', cardId: j.reconcileAndGet().practice.card!.id, response });
 
 async function fixture(t: TestContext, options: {
   pair?: string[]; lookups?: string[]; retry?: boolean; seed?: (db: DatabaseSync) => void;
@@ -86,13 +86,13 @@ test('two lookups teach before a spaced choice, repair an ambiguous draft and ne
   await next(j);
   const resumed = await reopen();
   for (const answer of ['修复', 'Step out for some air.']) {
-    const card = resumed.get().practice.card!;
+    const card = resumed.reconcileAndGet().practice.card!;
     assert.ok(!card.canDismissContrast);
     assert.ok(card.choices.includes(answer), card.prompt);
     await resumed.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer });
     await next(resumed);
   }
-  const quiz = resumed.get().practice.card!;
+  const quiz = resumed.reconcileAndGet().practice.card!;
   assert.deepEqual(quiz.choices, ['只', '只是']);
   assert.match(quiz.prompt, /房租/);
   assert.equal(quiz.canDismissContrast, true);
@@ -124,7 +124,7 @@ for (const quiz of [false, true]) test('already known on ' + (quiz ? 'the quiz' 
   if (quiz) {
     seedCatalogue(db);
     await next(j);
-    assert.ok(!(j.get().practice.card?.canDismissContrast));
+    assert.ok(!(j.reconcileAndGet().practice.card?.canDismissContrast));
     assert.equal((await wrap(j)).practice.card!.kind, 'choice');
   }
   const end = await feedback(j, 'known');
@@ -190,8 +190,8 @@ for (const quiz of [false, true]) test('withdrawing one expression on the ' + (q
   const { j, db } = await fixture(t);
   await start(j);
   if (quiz) await next(j);
-  const cardId = j.get().practice.card!.id;
-  assert.deepEqual(j.get().practice.removalForms, ['只', '只是']);
+  const cardId = j.reconcileAndGet().practice.card!.id;
+  assert.deepEqual(j.reconcileAndGet().practice.removalForms, ['只', '只是']);
   const end = await j.act({ id: randomUUID(), type: 'withdrawAdmission', cardId, form: '只是' });
   assert.equal(end.practice.card, null);
   assert.equal(end.attempts.length, 0);
@@ -243,7 +243,7 @@ test('both words can be practised today after dismissing a one-sided contrast', 
   seedQueued(db, ['只', '只是'].map(form => ({ kind: 'recall', answer: form, choices: [], targets: [form],
     prompt: 'Cue for ' + form, explanation: 'Separate reason.' })));
   assert.equal((await start(j)).practice.card?.prompt, 'Cue for 只');
-  await j.act({ type: 'answer', id: randomUUID(), cardId: j.get().practice.card!.id, answer: '只' });
+  await j.act({ type: 'answer', id: randomUUID(), cardId: j.reconcileAndGet().practice.card!.id, answer: '只' });
   assert.equal((await next(j)).practice.card?.prompt, 'Cue for 只是');
 });
 

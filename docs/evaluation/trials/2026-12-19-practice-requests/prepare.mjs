@@ -40,7 +40,7 @@ try {
     await journal.act({ type: 'tutor', surface: 'home', source, id, message });
   while (journal.busy()) await turn();
   await journal.curate();
-  console.log(JSON.stringify({ activity: journal.get().activity.map(a => a.text) }));
+  console.log(JSON.stringify({ activity: journal.reconcileAndGet().activity.map(a => a.text) }));
 } finally {
   journal.close();
 }

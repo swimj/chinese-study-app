@@ -34,7 +34,7 @@ test('a real journal carries chat into practice and retains the served exercise 
       source: 'library',
     };
     await Promise.all([j.act(request), j.act(request)]);
-    assert.equal(j.get().chat.length, 2);
+    assert.equal(j.reconcileAndGet().chat.length, 2);
     await assert.rejects(j.act({ ...request, message: 'different' }), /different request/);
     await j.curate();
     const practice = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
@@ -44,7 +44,7 @@ test('a real journal carries chat into practice and retains the served exercise 
     await j.act({ id: randomUUID(), type: 'answer', cardId, answer: '我本来想整理照片，结果刷起视频来了。' });
     j.close();
     j = openJournal(path, demo);
-    assert.equal(j.get().practice.result?.correct, null);
+    assert.equal(j.reconcileAndGet().practice.result?.correct, null);
     await settle(j);
     const next = await j.act({ id: randomUUID(), type: 'next', cardId });
     assert.equal(next.practice.done, false, 'the session goes on with a card prepared in the background');
@@ -75,7 +75,7 @@ test('chat streams provisional text, commits once, and replays only the receipt'
     const parts: string[] = [];
     await assert.rejects(j.act(action, text => parts.push(text)), /stream interrupted/);
     assert.deepEqual(parts, ['先']);
-    assert.equal(j.get().chat.length, 0);
+    assert.equal(j.reconcileAndGet().chat.length, 0);
 
     parts.length = 0;
     let started!: () => void;
@@ -83,7 +83,7 @@ test('chat streams provisional text, commits once, and replays only the receipt'
     const retry = j.act(action, text => { parts.push(text); started(); });
     await firstText;
     assert.deepEqual(parts, ['先']);
-    assert.equal(j.get().chat.length, 0);
+    assert.equal(j.reconcileAndGet().chat.length, 0);
     const replay = j.act(action, () => assert.fail('receipt replay must not emit draft text'));
     release();
     const [completed, recovered] = await Promise.all([retry, replay]);
@@ -107,7 +107,7 @@ test('stash and past mistakes use this learner’s own actions', async () => {
       surface: 'read',
       source: src,
     });
-    assert.equal(j.get().saved[0].title, '分心');
+    assert.equal(j.reconcileAndGet().saved[0].title, '分心');
     await settle(j);
     await j.curate();
     let s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
@@ -119,12 +119,12 @@ test('stash and past mistakes use this learner’s own actions', async () => {
     // Its prepared recall follows any available spacers.
     for (let i = 0; i < 4; i++) {
       await settle(j);
-      const other = j.get().practice.card!;
+      const other = j.reconcileAndGet().practice.card!;
       if (other.kind === 'recall') break;
       await j.act({ id: randomUUID(), type: 'answer', cardId: other.id, answer: '好的。' });
       await j.act({ id: randomUUID(), type: 'next', cardId: other.id });
     }
-    const c = j.get().practice.card!;
+    const c = j.reconcileAndGet().practice.card!;
     assert.equal(c.kind, 'recall');
     await j.act({ id: randomUUID(), type: 'answer', cardId: c.id, answer: '放心' });
     s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
@@ -155,11 +155,11 @@ test('failed tutor turn can retry without a partial message', async () => {
       source: 'essay',
     };
     await assert.rejects(j.act(a), /offline/);
-    assert.equal(j.get().tutor.length, 0);
+    assert.equal(j.reconcileAndGet().tutor.length, 0);
     fails = false;
     await j.act(a);
     await j.act(a);
-    assert.equal(j.get().saved.length, 1);
+    assert.equal(j.reconcileAndGet().saved.length, 1);
   } finally {
     j.close();
   }
@@ -200,7 +200,7 @@ test('a reflection belongs to one stretch and one thread across reopening and di
       ['今天又去看鸟了。'],
     );
     await j.act({ id: randomUUID(), type: 'newThread', title: 'Films' });
-    assert.equal(j.get().chat.length, 0);
+    assert.equal(j.reconcileAndGet().chat.length, 0);
     await assert.rejects(send('stale tab'), /conversation changed/);
     await j.act({
       id: randomUUID(),
@@ -216,7 +216,7 @@ test('a reflection belongs to one stretch and one thread across reopening and di
       selected: '等着鸟来喂',
     });
     await j.act({ id: randomUUID(), type: 'selectThread', threadId });
-    assert.equal(j.get().chat.length, 4);
+    assert.equal(j.reconcileAndGet().chat.length, 4);
   } finally {
     j.close();
   }
@@ -265,13 +265,13 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
       j.act({ id: randomUUID(), type: 'tutor', surface: 'home', source: '只是在等', message, referenceId });
     seedQueued(db, [opener]);
     await ask('How does 只 work in 我只在门外等？');
-    const before = j.get();
+    const before = j.reconcileAndGet();
     await ask('Already queued?');
     assert.deepEqual(inputs.at(-1)?.lookupPractice?.().pending.map(({ title, prompt }) => ({ title, prompt })),
       [{ title: opener.title, prompt: opener.prompt }]);
-    assert.deepEqual(j.get().pending, before.pending);
-    assert.deepEqual(j.get().saved, before.saved);
-    assert.deepEqual(j.get().activity, before.activity);
+    assert.deepEqual(j.reconcileAndGet().pending, before.pending);
+    assert.deepEqual(j.reconcileAndGet().saved, before.saved);
+    assert.deepEqual(j.reconcileAndGet().activity, before.activity);
     const start = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const cardId = start.practice.card!.id;
     assert.equal(generated, 0, 'a queued card opens the session without a model call');
@@ -280,7 +280,7 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
     const prepared = db.prepare(`SELECT p.card FROM curation_preparations p
       JOIN curation_decisions d ON d.id=p.decision WHERE p.status='ready' ORDER BY d.rank`).all();
     assert.equal(prepared.length, 2, 'two cards are prepared ahead in the pool');
-    assert.equal(j.get().practice.card?.id, cardId, 'comparison leaves the queued opener alone');
+    assert.equal(j.reconcileAndGet().practice.card?.id, cardId, 'comparison leaves the queued opener alone');
     const finish = await j.act({ id: randomUUID(), type: 'answer', cardId, answer: '我只在咖啡店外面等。' });
     const attempt = finish.attempts.at(-1)!;
     assert.equal(finish.practice.result?.feedback, '只放在地点前，很清楚。');
@@ -336,7 +336,7 @@ test('opening or revisiting a reading supplies recent material to the tutor and 
     for (const doc of docs.slice(0, 4)) assert.ok(sources.includes(doc.full));
     assert.ok(!sources.some(source => source.startsWith(docs[4].full)), 'the unopened reading stays out');
     await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-    assert.deepEqual(journal.get().saved, []);
+    assert.deepEqual(journal.reconcileAndGet().saved, []);
   } finally {
     journal.close();
   }
@@ -369,7 +369,7 @@ test('reading annotations survive a restart with a validated quote, position and
     await j.act({ id: randomUUID(), type: 'readingPosition', ...where });
     j.close();
     j = openJournal(path, backend);
-    const state = j.get();
+    const state = j.reconcileAndGet();
     assert.equal(state.reading.positions['after-the-show'], 'street');
     assert.equal(state.reading.annotations.length, 1);
     await j.act({
@@ -382,7 +382,7 @@ test('reading annotations survive a restart with a validated quote, position and
     });
     assert.match(source, /我本来只想出去/);
     assert.match(source, /Is this also a change of scene/);
-    assert.equal(j.get().tutor.at(-1)?.reference?.kind, 'reading');
+    assert.equal(j.reconcileAndGet().tutor.at(-1)?.reference?.kind, 'reading');
   } finally {
     j.close();
     rmSync(folder, { recursive: true });
@@ -422,18 +422,18 @@ test('existing journals promote their original conversation and link prior feedb
   legacy.close();
   const j = openJournal(path, demo);
   try {
-    const before = j.get();
+    const before = j.reconcileAndGet();
     assert.equal(before.threads[0].title, 'Birdwatching');
     assert.equal(before.chat[0].id, 'legacy-turn-0');
     assert.equal(before.tutor[0].reference?.id, before.attempts[0].id);
     await j.act({ id: randomUUID(), type: 'newThread', title: 'Gardening' });
     await j.act({ id: randomUUID(), type: 'selectThread', threadId: 'first' });
-    assert.deepEqual(j.get().attempts, before.attempts);
+    assert.deepEqual(j.reconcileAndGet().attempts, before.attempts);
     // The answered card's feedback stays on its attempt; the sessionless deck itself is put away.
-    assert.equal(j.get().attempts[0].result.feedback, result.feedback);
-    assert.equal(j.get().attempts[0].card.format, undefined);
-    assert.equal(j.get().practice.card, null);
-    assert.equal(j.get().practice.result, null);
+    assert.equal(j.reconcileAndGet().attempts[0].result.feedback, result.feedback);
+    assert.equal(j.reconcileAndGet().attempts[0].card.format, undefined);
+    assert.equal(j.reconcileAndGet().practice.card, null);
+    assert.equal(j.reconcileAndGet().practice.result, null);
   } finally {
     j.close();
     rmSync(folder, { recursive: true });
@@ -498,7 +498,7 @@ test('the learner can annotate across verbatim chat turns and continue the same 
     await journal.act({ id: randomUUID(), type: 'newThread', title: 'Films' });
     assert.equal(inputs.length, 0);
     await assert.rejects(journal.act(ask), /offline/);
-    assert.equal(journal.get().annotationThreads[0].messages.length, 1);
+    assert.equal(journal.reconcileAndGet().annotationThreads[0].messages.length, 1);
     unavailable = false;
     await Promise.all([journal.act(ask), journal.act(ask)]);
     const ctx = inputs.findLast(input => input.trigger === 'ask')!;
@@ -507,7 +507,7 @@ test('the learner can annotate across verbatim chat turns and continue the same 
     assert.match(ctx.source, /Conversation partner: 鸟食在阳台上/);
     assert.match(ctx.source, /Both speakers used 鸟食/);
     assert.equal(ctx.annotations?.[0].quote, anchor.quote);
-    const state = journal.get();
+    const state = journal.reconcileAndGet();
     assert.deepEqual(
       state.annotationThreads.map((t) => t.anchor),
       [anchor],
@@ -535,7 +535,7 @@ test('the learner can annotate across verbatim chat turns and continue the same 
 test('reading ranges preserve paragraph boundaries and the source of a repeated occurrence', async () => {
   const journal = openJournal(':memory:', demo);
   try {
-    const doc = journal.get().reading.documents[0];
+    const doc = journal.reconcileAndGet().reading.documents[0];
     const [a, b, c] = journal.readingParagraphs(doc.id)!;
     const anchor = {
       surface: 'read' as const,
@@ -566,7 +566,7 @@ test('reading ranges preserve paragraph boundaries and the source of a repeated 
       quote: '我',
     };
     await journal.act({ ...post, id: randomUUID(), anchor: repeated });
-    assert.deepEqual(journal.get().annotationThreads[1].anchor, repeated);
+    assert.deepEqual(journal.reconcileAndGet().annotationThreads[1].anchor, repeated);
     await assert.rejects(
       journal.act({
         ...post,
@@ -610,7 +610,7 @@ test('reader captures save each exact occurrence once and reopen as a margin thr
     await journal.act({ ...capture, id: randomUUID(), anchor: second });
     journal.close();
     journal = openJournal(path, backend);
-    const state = journal.get();
+    const state = journal.reconcileAndGet();
     assert.deepEqual(state.annotationThreads.map(t => [t.id, t.anchor]), [[capture.id, anchor], [note.id, second]]);
     assert.ok(state.annotationThreads.every(t => t.capturedAt));
     assert.equal(state.activity.filter(entry => entry.reference?.id === capture.id).length, 1);
@@ -639,7 +639,7 @@ test('saving a passage with a freeform note retains its context for later practi
   };
   let journal = openJournal(path, backend);
   try {
-    const doc = journal.get().reading.documents.find(doc => doc.id === 'after-the-show')!;
+    const doc = journal.reconcileAndGet().reading.documents.find(doc => doc.id === 'after-the-show')!;
     const [opening, street] = journal.readingParagraphs(doc.id)!;
     const startOffset = opening.text.indexOf('旁边');
     const endOffset = street.text.indexOf('唱了起来') + '唱了起来'.length;
@@ -723,8 +723,8 @@ test('old reading notes and reflection takeaways become stable, replyable thread
     db.close();
 
     journal = openJournal(path, demo);
-    const loaded = journal.get();
-    assert.deepEqual(journal.get().annotationThreads, loaded.annotationThreads);
+    const loaded = journal.reconcileAndGet();
+    assert.deepEqual(journal.reconcileAndGet().annotationThreads, loaded.annotationThreads);
     assert.deepEqual(
       loaded.annotationThreads.find((t) => t.id === original.id),
       original,
@@ -746,7 +746,7 @@ test('old reading notes and reflection takeaways become stable, replyable thread
     }
     journal.close();
     journal = openJournal(path, demo);
-    const after = journal.get();
+    const after = journal.reconcileAndGet();
     assert.equal(after.reflections[0].takeaways[0].annotationId, original.id);
     assert.deepEqual(
       after.annotationThreads.map((t) => t.messages.length),
@@ -780,7 +780,7 @@ test('a reflection with an invalid takeaway leaves the previous stretch availabl
     await journal.act({ id: randomUUID(), type: 'chat', source: '', message: '图书馆' });
     const request = { id: randomUUID(), type: 'reflect' as const, source: '' };
     await assert.rejects(journal.act(request), /anchored/);
-    const initial = journal.get();
+    const initial = journal.reconcileAndGet();
     assert.deepEqual(
       [initial.annotationThreads, initial.reflections, initial.activity, initial.tutor],
       [[], [], [], []],
@@ -863,7 +863,7 @@ test('a tutor’s practice rationale stays with its card and never returns as le
         assert.match(JSON.stringify(preparationRetry.rejectedDraft), /Private everyday draft/);
       }
     }
-    assert.equal('learning' in j.get(), false);
+    assert.equal('learning' in j.reconcileAndGet(), false);
     j.close();
     const stored = body();
     assert.deepEqual(stored.learning, legacy.learning);

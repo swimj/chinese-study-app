@@ -33,7 +33,7 @@ test('Daily mix refills the lookahead from prepared personal cards before declar
       pending: JSON.parse(String(row.pending)) as { id: string }[],
     };
   }
-  const queue = journal.get().pending;
+  const queue = journal.reconcileAndGet().pending;
   assert.equal(queue.length, answers.length);
   assert.ok(queue.every(card => card.prompt && card.title && !('answer' in card)));
   const ids = savedDeck().pending.map(card => card.id);
@@ -43,7 +43,7 @@ test('Daily mix refills the lookahead from prepared personal cards before declar
   assert.equal(savedDeck().pending[0]?.id, ids[3]);
 
   for (const [i, answer] of answers.entries()) {
-    const card = journal.get().practice.card;
+    const card = journal.reconcileAndGet().practice.card;
     assert.equal(card?.id, ids[i], 'The original queued exercise should appear once, in order');
     assert.ok(card);
     await journal.act({ id: 'answer-' + i, type: 'answer', cardId: card.id, answer });
@@ -52,7 +52,7 @@ test('Daily mix refills the lookahead from prepared personal cards before declar
     assert.equal(journal.busy(), false);
   }
   assert.deepEqual(savedDeck().pending, []);
-  assert.equal(journal.get().practice.session?.stopped, 'exhausted');
+  assert.equal(journal.reconcileAndGet().practice.session?.stopped, 'exhausted');
 });
 
 test('a saved bilingual prompt still displays and earns demo credit before and after reopening', async t => {

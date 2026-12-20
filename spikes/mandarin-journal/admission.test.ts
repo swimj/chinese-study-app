@@ -34,7 +34,7 @@ function judgmentsIn(path: string) {
   }
 }
 const capture = (text: string, context?: string) => ({ type: 'capture' as const, id: randomUUID(), text, ...(context ? { context } : {}) });
-const lastReply = (j: Journal) => j.get().tutor.at(-1)!.text;
+const lastReply = (j: Journal) => j.reconcileAndGet().tutor.at(-1)!.text;
 const teachable = (j: Journal) => j.priority().filter((r) => r.purpose === 'teach').map((r) => r.target.form);
 
 test('a word asked about is explained first and goes through the admission judgment', async () => {
@@ -81,16 +81,16 @@ test('a word the judgment does not admit stays a piece and is never taught for r
     assert.equal(lastReply(j), '图书馆 (túshūguǎn): A library.\n我想去图书馆借本书。 I want to go to the library to borrow a book.');
     const judgment = judgmentsIn(box.path).find((x) => (x.body as AdmissionBody).request?.sent === '图书馆')!;
     assert.deepEqual((judgment.body as AdmissionBody).decisions.map((d) => [d.form, d.admit]), [['图书馆', false]]);
-    assert.ok(j.get().saved.some((item) => item.title === '图书馆'), 'it is a piece on the board');
+    assert.ok(j.reconcileAndGet().saved.some((item) => item.title === '图书馆'), 'it is a piece on the board');
     assert.deepEqual(teachable(j), ['报备']);
-    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
+    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.reconcileAndGet().tutor.at(-1)!.id! }]), 1);
     await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle(j);
-    const lesson = j.get().practice.card;
+    const lesson = j.reconcileAndGet().practice.card;
     assert.equal(lesson?.kind, 'lesson');
     await j.act({ id: randomUUID(), type: 'next', cardId: lesson!.id });
-    assert.equal(j.get().practice.card?.reminder?.form, '图书馆', 'the declined ask can fill the next slot');
+    assert.equal(j.reconcileAndGet().practice.card?.reminder?.form, '图书馆', 'the declined ask can fill the next slot');
     assert.ok(asked.some(ctx => ctx.trigger === 'teach'), 'the admitted word was taught');
     assert.ok(asked.every((ctx) => !JSON.stringify([ctx.source, ctx.teach ?? null]).includes('图书馆')), 'not material for exercises either');
   } finally {
@@ -112,12 +112,12 @@ test('Home, clarification and tutor saves weigh deliberate interest on the encou
     await j.act(useful);
     await settle(j);
     assert.match(lastReply(j), /I’ll also bring 值得 into practice/);
-    assert.ok(j.get().saved.some(item => item.title === '屠龙之技'));
+    assert.ok(j.reconcileAndGet().saved.some(item => item.title === '屠龙之技'));
     // A clarification reply that asks to save it.
     const part = capture('蜘');
     await j.act(part);
     await settle(j);
-    const intake = j.get().wordIntakes.find((w) => w.id === part.id)!;
+    const intake = j.reconcileAndGet().wordIntakes.find((w) => w.id === part.id)!;
     assert.equal(intake.status, 'clarify');
     await j.act({ id: randomUUID(), type: 'tutor', message: '蜘蛛, and save it', surface: 'home', source: '蜘', wordReplyTo: { intakeId: part.id, requestId: intake.requestId } });
     await settle(j);
@@ -219,7 +219,7 @@ test('provider failure or an incomplete decision keeps the saved piece without a
     await j.act(capture('save ' + form));
     await settle(j);
     assert.doesNotMatch(lastReply(j), /into practice/);
-    assert.ok(j.get().saved.some(item => item.title === form));
+    assert.ok(j.reconcileAndGet().saved.some(item => item.title === form));
   }
   const failures = judgmentsIn(box.path).map(j => j.body as AdmissionBody);
   assert.equal(failures.length, 2);
@@ -247,7 +247,7 @@ test('a quiet save cannot become a recall through another meaning question or an
   t.after(() => { j.close(); box.done(); });
   await j.act(capture('save ' + form));
   await settle(j);
-  assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
+  assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.reconcileAndGet().tutor.at(-1)!.id! }]), 1);
   await j.act({ type: 'chat', id: randomUUID(), message: '我在书上看过这个故事。', source: '' });
   await j.act({ type: 'tutor', id: randomUUID(), surface: 'home', source: form, message: 'What does that mean here?' });
   await settle(j);
@@ -256,15 +256,15 @@ test('a quiet save cannot become a recall through another meaning question or an
   await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   await settle(j);
   assert.ok(proposedRecalls > 0);
-  assert.equal(j.get().practice.card?.kind, 'reminder', 'the quiet form can resurface after the proposed recall is rejected');
-  assert.equal(j.get().practice.card?.reminder?.form, form);
+  assert.equal(j.reconcileAndGet().practice.card?.kind, 'reminder', 'the quiet form can resurface after the proposed recall is rejected');
+  assert.equal(j.reconcileAndGet().practice.card?.reminder?.form, form);
 });
 
 test('a new judgment can read a selection and a separately noticed reach in the learner’s conversation', async t => {
   const box = sandbox();
   const j = openJournal(box.path, demo);
   t.after(() => { j.close(); box.done(); });
-  const doc = j.get().reading.documents.find(d => d.id === 'riverside-kiosk')!;
+  const doc = j.reconcileAndGet().reading.documents.find(d => d.id === 'riverside-kiosk')!;
   const paragraph = j.readingParagraphs(doc.id)!.find(p => p.text.includes('报刊亭'))!;
   const start = paragraph.text.indexOf('报刊亭');
   await j.act({ type: 'captureReading', id: randomUUID(), anchor: { surface: 'read', ownerId: doc.id,
@@ -348,14 +348,14 @@ test('retrying an earlier failed save cannot reverse a later withdrawal', async 
   const form = '值得', intakeId = randomUUID();
   await j.act({ type: 'addWord', id: intakeId, text: form });
   await settle(j);
-  assert.equal(j.get().wordIntakes[0].status, 'failed');
+  assert.equal(j.reconcileAndGet().wordIntakes[0].status, 'failed');
   const id = randomUUID();
   appendEvent(db, { id, at: new Date().toISOString(), kind: 'admissionWithdrawn', surface: 'practice', text: '', targets: [form] });
   db.prepare('INSERT INTO receipts VALUES (?,?)').run(id, 'fixture withdrawal');
 
   await j.act({ type: 'retryWord', id: randomUUID(), intakeId });
   await settle(j);
-  assert.equal(j.get().wordIntakes[0].status, 'ready');
+  assert.equal(j.reconcileAndGet().wordIntakes[0].status, 'ready');
   assert.ok(judgments(db).some(j => (j.body as AdmissionBody).decisions?.some(d => d.form === form && d.admit)));
   assert.deepEqual(teachable(j), []);
   assert.ok(!events(db).some(e => e.kind === 'admissionWithdrawalUndone'));

@@ -16,14 +16,14 @@ test('Chrome returns the exact saved snapshot on concurrent imports, retries and
   const path = join(dir, 'journal.sqlite');
   let journal = openJournal(path);
   try {
-    const initial = journal.get().reading;
+    const initial = journal.reconcileAndGet().reading;
     const [first, duplicate] = await Promise.all([journal.importFromExtension(page), journal.importFromExtension(page)]);
     assert.deepEqual(duplicate, first);
     const changed = await journal.importFromExtension({ ...page, paragraphs: [{ text: '另一段。' }] });
     assert.notEqual(changed.documentId, first.documentId);
     const otherUrl = await journal.importFromExtension({ ...page, sourceUrl: 'https://example.org/another' });
     assert.notEqual(otherUrl.documentId, first.documentId);
-    const reading = journal.get().reading;
+    const reading = journal.reconcileAndGet().reading;
     assert.ok(!Object.hasOwn(reading, 'documentId'));
     assert.deepEqual(reading.positions, initial.positions);
     assert.equal(reading.documents.length, initial.documents.length + 3);
@@ -39,7 +39,7 @@ test('Chrome returns the exact saved snapshot on concurrent imports, retries and
     journal.close();
     journal = openJournal(path);
     assert.deepEqual(await journal.importFromExtension({ ...page, sourceUrl: 'https://example.org/river#end', title: '新标题' }), first);
-    const after = journal.get().reading;
+    const after = journal.reconcileAndGet().reading;
     assert.equal(after.positions[changed.documentId], 'p1');
     assert.equal(after.positions[first.documentId], 'p2');
     assert.deepEqual(after.documents.map(d => d.id), reading.documents.map(d => d.id));
@@ -66,7 +66,7 @@ test('Chrome reuses matching older imports and validates the source and body bef
     }
     await assert.rejects(journal.importFromExtension({ ...input, paragraphs: [{ text: '  ' }] }), { status: 422 });
     await assert.rejects(journal.importFromExtension({ ...input, paragraphs: Array(2001).fill({ text: '一' }) }), { status: 413 });
-    assert.deepEqual(journal.get().reading, reopened.reading);
+    assert.deepEqual(journal.reconcileAndGet().reading, reopened.reading);
   } finally {
     journal.close();
   }

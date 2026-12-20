@@ -20,7 +20,7 @@ type Journal = ReturnType<typeof openJournal>;
 async function idle(j: Journal) {
   const deadline = Date.now() + 3000;
   while (Date.now() < deadline) {
-    if (!j.busy()) return j.get();
+    if (!j.busy()) return j.reconcileAndGet();
     await delay(5);
   }
   throw new Error('Background work did not finish');
@@ -105,7 +105,7 @@ test('a saved word queues one consideration, and the demo provider attaches a la
 test('a reading note queues a consideration; abstract words are decided without attaching anything', async () => {
   const j = openJournal(':memory:', demo);
   try {
-    const doc = j.get().reading.documents.find((d: { title: string }) => d.title === '河边的报刊亭')!;
+    const doc = j.reconcileAndGet().reading.documents.find((d: { title: string }) => d.title === '河边的报刊亭')!;
     const p = j.readingParagraphs(doc.id)![0];
     const quote = '旧报刊亭';
     const start = p.text.indexOf(quote);
@@ -134,7 +134,7 @@ test('considerations stop at the daily limit', async () => {
   const j = openJournal(':memory:', backend);
   try {
     // A note with no tutor turn is the cheapest way to create anchor pieces.
-    const doc = j.get().reading.documents[0];
+    const doc = j.reconcileAndGet().reading.documents[0];
     const p = j.readingParagraphs(doc.id)![0];
     for (let i = 0; i < DAILY_LIMIT + 2; i++) {
       const quote = Array.from(p.text)[i];
@@ -146,7 +146,7 @@ test('considerations stop at the daily limit', async () => {
     }
     await idle(j);
     assert.equal(turns, DAILY_LIMIT);
-    assert.equal(j.get().media.length, 0);
+    assert.equal(j.reconcileAndGet().media.length, 0);
   } finally {
     j.close();
   }
@@ -166,11 +166,11 @@ test('reactions and the pictures setting persist, and pictures off skips conside
     const [item] = (await idle(j)).media;
     await j.act({ type: 'mediaReaction', id: randomUUID(), mediaId: item.id, reaction: 'keep' });
     await j.act({ type: 'mediaReaction', id: randomUUID(), mediaId: item.id, reaction: 'notForMe' });
-    const reacted = j.get().media[0].reactions;
+    const reacted = j.reconcileAndGet().media[0].reactions;
     assert.ok(reacted.kept && reacted.notForMe && reacted.notForMe >= reacted.kept);
     await assert.rejects(j.act({ type: 'mediaReaction', id: randomUUID(), mediaId: 'gone', reaction: 'keep' }), /no longer on the board/);
     await j.act({ type: 'settings', id: randomUUID(), pictures: 'off' });
-    assert.deepEqual(j.get().settings, { pictures: 'off' });
+    assert.deepEqual(j.reconcileAndGet().settings, { pictures: 'off' });
     await j.act({ type: 'addWord', id: randomUUID(), text: '分心' });
     await idle(j);
     assert.equal(turns, 1, 'no model turn while pictures are off');

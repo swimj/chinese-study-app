@@ -295,7 +295,10 @@ const server = createServer(async (req, res) => {
       const revision = params.get('revision');
       if (revision !== null && (!/^\d+$/.test(revision) || !Number.isSafeInteger(Number(revision))))
         throw new RequestError(400, 'Invalid practice revision.');
-      const view = journal.getPractice(revision === null ? undefined : Number(revision), params.get('attemptId') ?? undefined);
+      // This GET can change practice before comparing revisions.
+      const view = journal.reconcileAndGetPractice(
+        revision === null ? undefined : Number(revision), params.get('attemptId') ?? undefined
+      );
       if (view === null) res.writeHead(304, { 'Cache-Control': 'no-store', Vary: 'Accept-Encoding' }).end();
       else await json(200, view);
       return;
@@ -326,7 +329,8 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET' && (req.url === '/api/state' || req.url === '/api/state?view=attempt')) {
-      await json(200, req.url === '/api/state' ? journal.get() : journal.getForAttempt());
+      // This GET can change practice. The attempt view is read-only.
+      await json(200, req.url === '/api/state' ? journal.reconcileAndGet() : journal.getForAttempt());
       return;
     }
     if (req.method === 'POST' && ['/api/display','/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/capture-guide','/api/action'].includes(req.url ?? '')) {

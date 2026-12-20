@@ -225,7 +225,7 @@ for (const scenario of ['reference', 'listed alternative', 'typo fix', 'demo mis
       assert.equal((await answer('first', '濠')).recallPaused, true);
       assert.equal((await answer('corrected', '毫不相关')).practice.result?.correct, true);
     } else if (scenario === 'reveal') {
-      await journal.act({ type: 'reveal', id: 'reveal', cardId: journal.get().practice.card!.id });
+      await journal.act({ type: 'reveal', id: 'reveal', cardId: journal.reconcileAndGet().practice.card!.id });
     } else await answer('submission', scenario === 'reference' ? '毫不相关' :
       scenario === 'listed alternative' ? '不相干' : submitted);
     await until(() => !journal.busy());

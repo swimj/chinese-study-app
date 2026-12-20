@@ -35,7 +35,7 @@ test('board dispositions persist without changing their sources or learning evid
       await group(docKey, 'archived');
       await group(chatKey, 'archived');
       await group(docKey, 'archived');
-      assert.deepEqual(journal.get().board.archivedGroups, [docKey, chatKey]);
+      assert.deepEqual(journal.reconcileAndGet().board.archivedGroups, [docKey, chatKey]);
       await group(chatKey, 'visible');
       await group(chatKey, 'deleted');
       await assert.rejects(group(chatKey, 'visible'), /deleted/);
@@ -59,7 +59,7 @@ test('board dispositions persist without changing their sources or learning evid
       await assert.rejects(journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'saved', pieceId: note.id }), /unavailable/);
       journal.close();
       journal = openJournal(path, demo);
-      const view = journal.get();
+      const view = journal.reconcileAndGet();
       assert.deepEqual(view.board.archivedGroups, [docKey]);
       assert.deepEqual(view.board.deletedGroups, [chatKey]);
       assert.deepEqual(view.board.deletedPieces.map(({ kind, pieceId }) => ({ kind, pieceId })), pieces);
@@ -114,17 +114,17 @@ test('a slower explicit save can reuse a hidden word, but a subsequent deletion 
       const settle = async () => {
         for (let i = 0; i < 100 && journal.busy(); i++) await new Promise(resolve => setTimeout(resolve, 10));
         assert(!journal.busy());
-        assert.deepEqual(journal.get().wordIntakes.at(-1)?.savedIds, [word.id]);
+        assert.deepEqual(journal.reconcileAndGet().wordIntakes.at(-1)?.savedIds, [word.id]);
       };
       await save();
       await preparing;
       await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'saved', pieceId: word.id });
       release();
       await settle();
-      assert(journal.get().board.deletedPieces.some(p => p.pieceId === word.id));
+      assert(journal.reconcileAndGet().board.deletedPieces.some(p => p.pieceId === word.id));
       await save();
       await settle();
-      assert(!journal.get().board.deletedPieces.some(p => p.pieceId === word.id));
+      assert(!journal.reconcileAndGet().board.deletedPieces.some(p => p.pieceId === word.id));
     } finally {
       release();
       journal.close();
@@ -150,13 +150,13 @@ test('old journals keep distinct, stable IDs for duplicate observations and tuto
     }
     const journal = openJournal(path, demo);
     try {
-      const ids = journal.get().tutor.map(m => m.id!);
+      const ids = journal.reconcileAndGet().tutor.map(m => m.id!);
       assert(ids.every(Boolean));
       assert.equal(new Set(ids).size, 4);
-      assert.deepEqual(journal.get().board, { archivedGroups: [], deletedGroups: [], deletedPieces: [] });
+      assert.deepEqual(journal.reconcileAndGet().board, { archivedGroups: [], deletedGroups: [], deletedPieces: [] });
       await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'observation', pieceId: ids[0] });
-      assert.deepEqual(journal.get().tutor.map(m => m.id), ids);
-      assert.deepEqual(journal.get().board.deletedPieces.map(p => p.pieceId), [ids[0]]);
+      assert.deepEqual(journal.reconcileAndGet().tutor.map(m => m.id), ids);
+      assert.deepEqual(journal.reconcileAndGet().board.deletedPieces.map(p => p.pieceId), [ids[0]]);
     } finally {
       journal.close();
     }

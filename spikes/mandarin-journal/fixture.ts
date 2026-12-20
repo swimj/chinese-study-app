@@ -92,7 +92,7 @@ export async function buildFixture(path: string, compare?: Compare) {
     await j.curate();
     await act({ type: 'practice', mode: 'Daily mix' });
     for (const [, answer] of recalls) {
-      const card = j.get().practice.card;
+      const card = j.reconcileAndGet().practice.card;
       if (card?.kind !== 'recall') throw new Error('Expected a queued fixture recall for ' + answer);
       await act({ type: 'answer', cardId: card.id, answer });
       await act({ type: 'next', cardId: card.id });
@@ -110,7 +110,7 @@ export async function buildFixture(path: string, compare?: Compare) {
     await j.curate();
     await act({ type: 'practice', mode: 'Daily mix' });
     for (const [, answer] of writing) {
-      const card = j.get().practice.card;
+      const card = j.reconcileAndGet().practice.card;
       if (card?.kind !== 'open') throw new Error('Expected a queued writing card for ' + answer);
       await act({ type: 'answer', cardId: card.id, answer });
       await act({ type: 'next', cardId: card.id });
@@ -134,7 +134,7 @@ export async function buildFixture(path: string, compare?: Compare) {
       await settle(j);
     }
 
-    s = j.get();
+    s = j.reconcileAndGet();
     const doc = s.reading.documents[0];
     const paragraphs = j.readingParagraphs(doc.id)!;
     const first = paragraphs[0];
@@ -152,7 +152,7 @@ export async function buildFixture(path: string, compare?: Compare) {
     await act({ type: 'practice', mode: 'Daily mix' });
     // The session's next cards are prepared in the background.
     await settle(j);
-    return j.get();
+    return j.reconcileAndGet();
   } finally {
     j.close();
   }

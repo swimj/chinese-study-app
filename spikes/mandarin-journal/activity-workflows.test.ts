@@ -262,7 +262,7 @@ for (const [label, source] of [
   const flow = readerWorkflow(ledger, service, () => assert.fail('unexpected reading document request'),
     startReaderGrowth(ledger, catalog, activity), activity);
   const actionsBefore = events(activity.db);
-  const attemptsBefore = journal.get().attempts;
+  const attemptsBefore = journal.reconcileAndGet().attempts;
   const run = (payload: unknown) => {
     const lookup = flow.prepareLookup(payload);
     return activity.action(lookup.label, randomUUID(), lookup.run);
@@ -295,7 +295,7 @@ for (const [label, source] of [
   }
   assert.ok(actions.some(a => a.label === 'Flag ' + label.toLowerCase() + ' lookup'));
   assert.deepEqual(events(activity.db), actionsBefore);
-  assert.deepEqual(journal.get().attempts, attemptsBefore);
+  assert.deepEqual(journal.reconcileAndGet().attempts, attemptsBefore);
 });
 
 test('a pass counts its reading admission, comparison and card writers once', async t => {
@@ -379,9 +379,9 @@ test('curation and generation run as background jobs while notices follow their 
     await act({ type: 'practice', id: start, mode: 'Daily mix' });
     await settled(() => !journal.busy());
     assert.equal(trace(start).action.callCount, 0, 'the prepared exercise needs no foreground generation');
-    const card = journal.get().practice.card!;
+    const card = journal.reconcileAndGet().practice.card!;
     await assert.rejects(act({ type: 'reveal', id: randomUUID(), cardId: card.id }));
-    assert.equal(journal.get().attempts.length, 0);
+    assert.equal(journal.reconcileAndGet().attempts.length, 0);
     const answer = randomUUID();
     await act({ type: 'answer', id: answer, cardId: card.id, answer: '我想去散步。' });
     const next = randomUUID();
@@ -391,7 +391,7 @@ test('curation and generation run as background jobs while notices follow their 
     assert.ok(trace(answer).spans.some(s => s.label === 'Language notice' && s.phase === 'background'));
     assert.equal(trace(next).action.callCount, 0);
     for (let i = 2; i < 5; i++) {
-      const current = journal.get().practice.card!;
+      const current = journal.reconcileAndGet().practice.card!;
       await act({ type: 'answer', id: randomUUID(), cardId: current.id, answer: '我想去散步。' });
       await act({ type: 'next', id: randomUUID(), cardId: current.id });
       await settled(() => !journal.busy());
@@ -462,13 +462,13 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
     assert.deepEqual(second.practice.result?.hook, { status: 'pending' });
 
     releaseFirst();
-    await settled(() => journal.get().attempts[0]?.result.hook?.status === 'ready');
-    const duringReplay = journal.get();
+    await settled(() => journal.reconcileAndGet().attempts[0]?.result.hook?.status === 'ready');
+    const duringReplay = journal.reconcileAndGet();
     assert.deepEqual(duringReplay.attempts[0]?.result.hook, { status: 'ready', text: hookText });
     assert.deepEqual(duringReplay.practice.result?.hook, { status: 'pending' });
     releaseSecond();
     await settled(() => !journal.busy());
-    const failed = journal.get();
+    const failed = journal.reconcileAndGet();
     assert.deepEqual(failed.practice.result?.hook, { status: 'failed' });
     assert.equal(failed.practice.result?.feedback, first.practice.result?.feedback);
     assert.equal(failed.practice.canReviewMisses, true);

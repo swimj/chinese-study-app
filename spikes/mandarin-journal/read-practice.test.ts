@@ -69,7 +69,7 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
     if (mode === 'Daily mix') await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode });
     await settle();
-    return j.get().practice.card;
+    return j.reconcileAndGet().practice.card;
   }
   async function freshDailyMix() {
     const past = await start('Past mistakes');
@@ -82,7 +82,7 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
   async function next(cardId: string) {
     await j.act({ id: randomUUID(), type: 'next', cardId });
     await settle();
-    return j.get().practice.card;
+    return j.reconcileAndGet().practice.card;
   }
   function prepared() {
     return db.prepare("SELECT card FROM curation_preparations WHERE status='ready'").all()
@@ -113,7 +113,7 @@ test('a Read check needs distinct sources and records recognition only after rev
   assert.equal(card.readRevealed, undefined);
   const answer = { id: randomUUID(), type: 'answer' as const, cardId: card.id, answer: known };
   await assert.rejects(j.act(answer), /reveal the word/i);
-  assert.deepEqual(j.get().attempts, []);
+  assert.deepEqual(j.reconcileAndGet().attempts, []);
   assert.deepEqual(events(db), []);
 
   assert.deepEqual(evidenceOfTeaching(db, [form], []), [], 'a lookup and an assigned card teach nothing by themselves');
@@ -197,7 +197,7 @@ test('removing a read check also retires its reminder after new reading evidence
   for (const word of [form, '蜘蛛']) {
     await j.act({ id: randomUUID(), type: 'addWord', text: word });
     await settle();
-    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
+    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.reconcileAndGet().tutor.at(-1)!.id! }]), 1);
   }
   for (const source of ['first', 'second']) tap(form, source);
   const read = await start();
@@ -228,9 +228,9 @@ test('Read cards share forms with reminders and a resumed sitting keeps the same
   for (const form of [shared, ordinaryReminder]) {
     await j.act({ id: randomUUID(), type: 'addWord', text: form, context: '我看到了' + form + '。' });
     await settle();
-    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
+    assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.reconcileAndGet().tutor.at(-1)!.id! }]), 1);
   }
-  assert.ok(j.get().saved.some(item => item.title === ordinaryReminder && item.word?.meaning));
+  assert.ok(j.reconcileAndGet().saved.some(item => item.title === ordinaryReminder && item.word?.meaning));
   for (const form of reads) {
     tap(form, 'one');
     tap(form, 'two');
@@ -250,7 +250,7 @@ test('Read cards share forms with reminders and a resumed sitting keeps the same
   assert.ok(card?.kind === 'reminder');
   assert.equal(card.reminder?.form, ordinaryReminder, 'a Read form does not also appear as a reminder');
   await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: 'Good reminder' });
-  const wrapped = await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id });
+  const wrapped = await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: j.reconcileAndGet().practice.session!.id });
   assert.equal(wrapped.practice.done, true);
 
   const added = '砂锅';

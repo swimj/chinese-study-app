@@ -180,7 +180,7 @@ test('the fixture is a realistic week that opens like any journal', async () => 
     assert.deepEqual([...ledger.rows()], beforeRebuild);
     const reopened = openJournal(path);
     try {
-      assert.equal(reopened.get().threads.length, 2);
+      assert.equal(reopened.reconcileAndGet().threads.length, 2);
     } finally {
       reopened.close();
     }

@@ -97,11 +97,11 @@ test('streamed tutor text stays provisional until the validated decision arrives
     const turn = journal.act(action(), part => text.push(part));
     await started;
     assert.deepEqual(text, ['A partial reply.']);
-    assert.deepEqual(journal.get().tutor, []);
+    assert.deepEqual(journal.reconcileAndGet().tutor, []);
     finish();
     await assert.rejects(turn, /incomplete action/);
-    assert.deepEqual(journal.get().tutor, []);
-    assert.deepEqual(journal.get().pending, []);
+    assert.deepEqual(journal.reconcileAndGet().tutor, []);
+    assert.deepEqual(journal.reconcileAndGet().pending, []);
   } finally {
     journal.close();
   }
@@ -129,7 +129,7 @@ test('a later deletion wins over a delayed tutor save, and a new save restores t
     db.exec('DROP TRIGGER block_delivery');
     for (let i = 0; i < 200 && journal.busy(); i++) await delay(15);
     assert.ok(db.prepare('SELECT confirmed_at FROM tutor_action_confirmations WHERE id=?').get(delayed.id)?.confirmed_at);
-    assert.deepEqual(journal.get().board.deletedPieces, [{ kind: 'saved', pieceId: piece.id, actionId: deletion.id }]);
+    assert.deepEqual(journal.reconcileAndGet().board.deletedPieces, [{ kind: 'saved', pieceId: piece.id, actionId: deletion.id }]);
     const restored = await journal.act(action());
     assert.deepEqual(restored.saved, [piece]);
     assert.deepEqual(restored.board.deletedPieces, []);

@@ -73,7 +73,7 @@ test('a journal from before media opens with nothing attached and pictures on', 
     db.close();
     const j = openJournal(path, { mode: 'demo', tutor: async (ctx) => demoTutor(ctx), friend: async (ctx) => demoFriend(ctx) });
     try {
-      const state = j.get();
+      const state = j.reconcileAndGet();
       assert.deepEqual(state.media, []);
       assert.deepEqual(state.settings, { pictures: 'normal' });
     } finally {

@@ -71,7 +71,7 @@ test('rechecks an earlier gate snapshot without retargeting its notes or duplica
   const journal = openJournal(path,backend);
   try {
     await assert.rejects(journal.act(action()), /verification page/);
-    const old = journal.get().reading;
+    const old = journal.reconcileAndGet().reading;
     assert.equal(old.documents.length,3);
     const legacy = old.documents[2];
     assert.ok('importWarning' in legacy);
@@ -87,7 +87,7 @@ test('rechecks an earlier gate snapshot without retargeting its notes or duplica
     assert.equal(good.documentId, good.reading.documents.at(-1)?.id);
     assert.notEqual(good.documentId,gate.id);
     assert.equal((await journal.act(action())).documentId,good.documentId);
-    assert.equal(journal.get().annotationThreads[0].anchor.ownerId, gate.id);
+    assert.equal(journal.reconcileAndGet().annotationThreads[0].anchor.ownerId, gate.id);
     assert.equal(attempts,2);
   } finally { journal.close(); rmSync(folder, { recursive: true, force: true }); }
 });
@@ -99,7 +99,7 @@ test('previewing leaves the reader untouched and confirmation imports the review
     importReading: async () => (++downloads === 1 ? ambiguous : reading),
   });
   try {
-    const before = journal.get().reading;
+    const before = journal.reconcileAndGet().reading;
     const request = { type: 'importReading' as const, id: randomUUID(), url: url.href };
     let token = '';
     await assert.rejects(journal.act(request), err => {
@@ -107,7 +107,7 @@ test('previewing leaves the reader untouched and confirmation imports the review
       token = err.preview.token;
       return true;
     });
-    assert.deepEqual(journal.get().reading, before);
+    assert.deepEqual(journal.reconcileAndGet().reading, before);
     const accept = { ...request, id: randomUUID(), acceptPreview: token };
     const added = (await journal.act(accept)).reading;
     assert.equal(added.documents.at(-1)?.title, ambiguous.title);
@@ -125,14 +125,14 @@ test('a learner can paste plain text after verification and reuse that reading a
     importReading: async () => { downloads++; return gate; } };
   let journal = openJournal(path, backend);
   try {
-    const before = journal.get().reading;
+    const before = journal.reconcileAndGet().reading;
     await assert.rejects(journal.act(request()), e => e instanceof ImportError && e.canPaste === true);
     for (const [pastedText, status] of [['   ', 422], ['中'.repeat(120_001), 413], ['段落\n'.repeat(2001), 413]] as const) {
       await assert.rejects(journal.act({ ...request(), pastedText }), e => e instanceof ImportError && e.status === status);
     }
     await assert.rejects(journal.act({ ...request(), pastedText: '文章', acceptPreview: randomUUID() }),
       e => e instanceof ImportError && e.status === 400);
-    assert.deepEqual(journal.get().reading, before);
+    assert.deepEqual(journal.reconcileAndGet().reading, before);
     const paste = { ...request(), pastedText: '\r\n河岸\r\n\r\n春雨落下。\n<b>第二段</b>' };
     const added = await journal.act(paste);
     const doc = added.reading.documents.at(-1)!;
@@ -192,7 +192,7 @@ test('old import receipts recover a unique snapshot and leave ambiguous URL impo
     assert.equal((await journal.act(unique)).documentId, first);
     assert.equal((await journal.act(paste)).documentId, first);
     await assert.rejects(journal.act(ambiguous), /Open it from the Library/);
-    assert.deepEqual(journal.get().reading, second.reading);
+    assert.deepEqual(journal.reconcileAndGet().reading, second.reading);
   } finally { journal.close(); rmSync(folder, { recursive: true, force: true }); }
 });
 

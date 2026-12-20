@@ -521,13 +521,13 @@ test('demo and live results pass the same validation before the journal applies 
     const ask = { type: 'tutor' as const, surface: 'home', source: '', message: 'What does 只是 mean?' };
     // An empty reply no longer leaves an unanswered learner message.
     await assert.rejects(j.act({ ...ask, id: randomUUID() }), /no reply/);
-    assert.equal(j.get().tutor.length, 0);
+    assert.equal(j.reconcileAndGet().tutor.length, 0);
     reply = { reply: 'It frames the activity.', action: { ...practice, exercise: { ...open, prompt: ' ' } } };
     await assert.rejects(j.act({ ...ask, id: randomUUID() }), /cannot include an exercise/);
-    assert.deepEqual([j.get().tutor.length, j.get().activity.length], [0, 0]);
+    assert.deepEqual([j.reconcileAndGet().tutor.length, j.reconcileAndGet().activity.length], [0, 0]);
     reply = { reply: 'Noted.', action: { kind: 'practice', title: 'Waiting', detail: 'Explain waiting', forms: [] } };
     await j.act({ ...ask, id: randomUUID() });
-    assert.equal(j.get().tutor.length, 2);
+    assert.equal(j.reconcileAndGet().tutor.length, 2);
     await j.curate();
     // A feedback turn that tries to queue practice is refused; the attempt still records.
     reply = { reply: 'Nice.', action: { ...practice, exercise: { ...open, prompt: 'Another prompt' } } };
