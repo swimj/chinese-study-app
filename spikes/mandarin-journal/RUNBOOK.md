@@ -646,6 +646,30 @@ includes its reason and, when recorded, the model and prompt version. If a
 proposed contrast fails validation, the report shows that the retry was kept.
 Shadow results appear alongside the grade when available.
 
+## Read journal diagnostics through sm
+
+After merge, [restart the journal from main](#run-the-real-journal-from-main).
+In sm’s private config, approve the origin `http://127.0.0.1:4317` and
+[ops/diagnostics.toml](../../ops/diagnostics.toml) from `main`. Resume the agent
+and check each of these four diagnostics. Use direct loopback with no token,
+Origin or forwarding headers. The tailnet route is refused.
+
+| Diagnostic | What to check |
+| --- | --- |
+| `journal-activity` | Recent actions, outcomes, failed steps, durations and costs. Follow `nextBefore` with `before`. Window totals use call start times. Action costs include all recorded calls for each action. `unpriced` counts calls missing a cost. |
+| `journal-trace` | Pass an action’s `id` to see its steps, including background jobs and provider calls. |
+| `practice-supply` | Inspect the deck, ready and held openings, selections awaiting preparation and active workers. Compare kept, written, retried, rejected and retired counts for each recorded comparison. Scheduled reviews appear separately. Routine checks can leave no record. |
+| `practice-card` | Pass a known card or answer `id` to see the exercise, selection reason, source kind and any answer and feedback. Use the answer ID to distinguish attempts. |
+
+Each GET under `/api/diagnostics/` uses one read transaction on a read-only
+SQLite connection. Practice checks evaluate a detached deck. Lookups never
+save changes, deal cards, start background work, call models or record activity.
+SQLite may update its shared-memory read marks without changing journal data.
+
+Check `observedAt` and `truncated` in the reply. A missing ID
+returns an explanation with HTTP 200. Card text can reach model providers and
+remain in agent history. Request it only for the specific case being investigated.
+
 ## Inspect model activity
 
 Open **Model activity** in the scrapbook menu, or visit `/operator/activity` on the running journal. Choose the last hour, 24 hours, or seven days. The summary counts actions and individual provider attempts that started in that period. Use **Time zone** to display times in UTC (the default), this device’s zone or another zone supported by the browser. The browser remembers the selected zone when local storage is available. Changing it leaves the period and the learner’s practice days unchanged.

@@ -4,7 +4,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
-import { contentGap, curationWorker, finalGap, initializeCuration, invalidatePlans, recordServing, takeReady, waitingExercises,
+import { contentGap, curationWorker, finalGap, initializeCuration, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
   type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './curation-worker.ts';
 import { requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
@@ -3725,12 +3725,7 @@ type ActionResult<V> = V & {
   captureResult?: CaptureResult; documentId?: string; recallPaused?: true;
 };
 
-export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
-  practiceReadings?: () => ReadingFor) {
-  const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
-  const db = activity?.db ?? new DatabaseSync(path);
-  const recallShadow = process.env.JOURNAL_TYPED_RECALL_SHADOW === '0' ? undefined
-    : backend.recallShadow ?? (backend.mode === 'live' ? runRecallShadow : undefined);
+function practiceReaders(db: DatabaseSync, path: string, practiceReadings?: () => ReadingFor) {
   const readEvidence = readingEvidence(path);
   function practiceInputs(): PracticeInputs {
     // A single card selection can consult priority, reminders and admission.
@@ -3768,6 +3763,83 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       refreshSentences: form => recentRefreshSentences(db, form),
     };
   }
+
+  // Validate the original sources, independent of candidate ordering,
+  // newly appended evidence, changing prompt versions and temporary waits.
+  function retirement(inputs: PracticeInputs) {
+    const flags = new Set(db.prepare("SELECT ref FROM events WHERE kind='flag'").all().map(row => row.ref));
+    const flaggedTeaching = new Set(db.prepare(`SELECT t.id FROM teaching_events t JOIN events a
+      ON a.id=t.event_id OR (t.event_id IS NULL AND a.ref=t.card_id)
+      JOIN events f ON f.kind='flag' AND f.ref=a.id`).all().map(row => row.id));
+    const withdrawals = new Map(db.prepare(`SELECT f.value AS form, max(e.seq) AS seq
+      FROM events e, json_each(e.targets_json) f WHERE e.kind='admissionWithdrawn' GROUP BY f.value`)
+      .all().map(row => [row.form, Number(row.seq)]));
+    return (plan: Selection) => {
+      for (const form of plan.forms) {
+        if (inputs.retiredForms().has(form) || (withdrawals.get(form) ?? 0) > (plan.cutoff ?? Infinity))
+          return 'Withdrawn form or retired admission';
+        if (inputs.target(form)?.hosted?.dismissed) return 'Dismissed expression';
+      }
+      const review = scheduledTarget(plan);
+      if (review) {
+        const row = inputs.states().get(review.form);
+        if (row?.stage !== review.stage || row.life?.due !== review.due)
+          return 'Scheduled recall no longer due';
+      }
+      if (plan.events.some(id => flags.has(id)) || flaggedTeaching.has(plan.group.taughtAt)) return 'Flagged evidence';
+      if (!requested(plan) && plan.group.objectives.includes('contrast') &&
+          knowsPair(inputs.corrections().knownContrasts, plan.forms)) return 'Learner already knows this contrast';
+      for (const member of plan.members) {
+        if (member.lookups?.some(lookup => !readEvidence.supports(lookup))) return 'Lookup source flagged or sense changed';
+        const target = member.target;
+        if (!target) continue;
+        const current = inputs.states().get(target.form)?.target;
+        if (!current || current.gloss !== target.gloss || current.pinyin !== target.pinyin) return 'Target sense changed';
+        if (target.correction && !isDeepStrictEqual(current.correction, target.correction)) return 'Correction changed';
+      }
+    };
+  }
+
+  return { practiceInputs, retirement };
+}
+
+// Evaluate eligibility on a detached deck. Never deal, persist a repair, or wake a worker.
+export function inspectSupply(db: DatabaseSync, path: string, now: Date) {
+  const { practiceInputs, retirement } = practiceReaders(db, path);
+  const inputs = practiceInputs();
+  const { s } = readPracticeStorage(db, practiceContext(db));
+  const p = s.practice;
+  const zone = learnerZone(s.settings);
+  const rolledOver = rollPracticeDay(p, now, zone);
+  const retired = discardRetiredPractice(s, inputs, now);
+  const session = stale(p, now, zone) ? undefined : p.session;
+  const deck = {
+    mode: p.mode, rolledOver, retired, current: !!session && !!currentCard(p) && !p.result && !p.pendingRecall,
+    wrappingUp: wrappingUp(p), ended: !!session?.ended, stopped: session?.stopped, failures: session?.failures,
+    remaining: session?.ended || !session ? 0 : Math.max(0, p.cards.length - p.index - Number(!!p.result || !!p.pendingRecall)),
+    queued: s.pending.length, queueEligible: !!eligibleQueued(s, inputs),
+  };
+  const pool = { ready: 0, waiting: 0, preparing: 0, retryPending: 0, invalid: 0, holds: {} as Record<string, number> };
+  for (const { row, reason, wait } of inspectPool(db, retirement(inputs), planChecks(inputs, s))) {
+    if (reason) pool.invalid++;
+    else if (!row.card) {
+      pool.preparing++;
+      if (row.rejection) pool.retryPending++;
+    } else if (wait) {
+      pool.waiting++;
+      pool.holds[wait] = (pool.holds[wait] ?? 0) + 1;
+    } else pool.ready++;
+  }
+  return { day: practiceDay(now, zone), deck, pool };
+}
+
+export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
+  practiceReadings?: () => ReadingFor) {
+  const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
+  const db = activity?.db ?? new DatabaseSync(path);
+  const recallShadow = process.env.JOURNAL_TYPED_RECALL_SHADOW === '0' ? undefined
+    : backend.recallShadow ?? (backend.mode === 'live' ? runRecallShadow : undefined);
+  const { practiceInputs, retirement } = practiceReaders(db, path, practiceReadings);
   db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY CHECK (id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
@@ -4304,42 +4376,6 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         }
       }
     });
-  }
-
-  // Validate the original sources, independent of candidate ordering,
-  // newly appended evidence, changing prompt versions and temporary waits.
-  function retirement(inputs: PracticeInputs) {
-    const flags = new Set(db.prepare("SELECT ref FROM events WHERE kind='flag'").all().map(row => row.ref));
-    const flaggedTeaching = new Set(db.prepare(`SELECT t.id FROM teaching_events t JOIN events a
-      ON a.id=t.event_id OR (t.event_id IS NULL AND a.ref=t.card_id)
-      JOIN events f ON f.kind='flag' AND f.ref=a.id`).all().map(row => row.id));
-    const withdrawals = new Map(db.prepare(`SELECT f.value AS form, max(e.seq) AS seq
-      FROM events e, json_each(e.targets_json) f WHERE e.kind='admissionWithdrawn' GROUP BY f.value`)
-      .all().map(row => [row.form, Number(row.seq)]));
-    return (plan: Selection) => {
-      for (const form of plan.forms) {
-        if (inputs.retiredForms().has(form) || (withdrawals.get(form) ?? 0) > (plan.cutoff ?? Infinity))
-          return 'Withdrawn form or retired admission';
-        if (inputs.target(form)?.hosted?.dismissed) return 'Dismissed expression';
-      }
-      const review = scheduledTarget(plan);
-      if (review) {
-        const row = inputs.states().get(review.form);
-        if (row?.stage !== review.stage || row.life?.due !== review.due)
-          return 'Scheduled recall no longer due';
-      }
-      if (plan.events.some(id => flags.has(id)) || flaggedTeaching.has(plan.group.taughtAt)) return 'Flagged evidence';
-      if (!requested(plan) && plan.group.objectives.includes('contrast') &&
-          knowsPair(inputs.corrections().knownContrasts, plan.forms)) return 'Learner already knows this contrast';
-      for (const member of plan.members) {
-        if (member.lookups?.some(lookup => !readEvidence.supports(lookup))) return 'Lookup source flagged or sense changed';
-        const target = member.target;
-        if (!target) continue;
-        const current = inputs.states().get(target.form)?.target;
-        if (!current || current.gloss !== target.gloss || current.pinyin !== target.pinyin) return 'Target sense changed';
-        if (target.correction && !isDeepStrictEqual(current.correction, target.correction)) return 'Correction changed';
-      }
-    };
   }
 
   // Only the card in front is assigned from the pool.
