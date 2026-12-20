@@ -293,6 +293,7 @@ export type QueuedCard = Omit<Card, 'kind'> & {
   /** Older cards can have planning notes in source. */
   sourceIsEncounter?: true;
   everydayQuestion?: true;
+  readingOrigin?: { form: string; documentId: string };
   externalNoteId?: string;
   correction?: NoticedCorrection;
   correctionRecall?: PreparedCorrectionRecall;
@@ -638,6 +639,7 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
             kind: current.kind,
             ...(current.contrastPair && !p.result && { canDismissContrast: true }),
             externalNoteId: cards.externalNoteId(current),
+            ...(current.readingOrigin && { readingOrigin: current.readingOrigin }),
             ...(current.format && { format: current.format }),
             ...(current.kind === 'revision' && { instruction: current.instruction }),
             ...cueContext(current),
@@ -865,7 +867,7 @@ function exerciseCard(a: ExerciseAction | null, encounter: string): QueuedCard |
 type TargetInfo = Pick<Ranked['target'], 'form' | 'gloss' | 'pinyin'>;
 /** key is the session identity. Only encounter can become card text. */
 type PracticeSource = {
-  reading?: boolean; writingForm?: string;
+  passage?: boolean; savedExpression?: QueuedCard['readingOrigin'];
   key: string; encounter?: string; externalNoteId?: string; difficulty?: string; purpose: TutorPurpose;
   contrastLesson?: Omit<NonNullable<TurnContext['contrastLesson']>, 'previousPrompts'>;
   target?: TargetInfo; correction?: NoticedCorrection; readingSense?: ReadingSense; contrast?: boolean; openForms?: string[];
@@ -1185,14 +1187,15 @@ function recentPracticePrompts(s: State): string[] {
 const RECENT_OPEN_PROMPTS = 6;
 const RECENT_TOPIC_PREFERENCES = 3;
 
-function openWritingContext(s: State, key: string, reading: boolean): NonNullable<TurnContext['openWriting']> {
+type OpenWriting = NonNullable<TurnContext['openWriting']>;
+function openWritingContext(s: State, key: string, readingRole?: OpenWriting['readingRole']): OpenWriting {
   const prompts = [
     ...s.attempts.filter(a => a.card.kind === 'open').slice(-RECENT_OPEN_PROMPTS).map(a => a.card.prompt),
     ...s.practice.cards.slice(s.practice.index).filter(c => c.kind === 'open').map(c => c.prompt),
   ];
   return {
     material: !key ? 'none' : s.practice.session?.uses[key] ? 'revisited' : 'fresh',
-    reading,
+    readingRole,
     recentPrompts: [...new Set(prompts)].slice(-RECENT_OPEN_PROMPTS),
     preferences: (s.practice.topicPreferences ?? []).map(({ description, at }) => ({
       description, daysAgo: Math.max(0, Math.floor((Date.now() - Date.parse(at)) / 86_400_000)),
@@ -1345,7 +1348,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     if (!forms.includes(rejection.kind)) throw new Error('The attempted exercise form is no longer eligible');
     forms = [rejection.kind];
   }
-  const message = pick.writingForm
+  const message = pick.savedExpression
     ? 'Invite open writing on the supplied teaching intention. Give a concrete reason to use the expression and a natural example in the reference answer. Accept other natural ways to express the same idea.'
     : pick.externalNoteId
     ? 'Invite open writing about the broader difficulty in this exchange. Give the learner a clear reason to speak.'
@@ -1361,12 +1364,13 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   if (pick.taughtWith?.length) ctx.taughtWith = pick.taughtWith;
   ctx.difficulty = pick.difficulty;
   ctx.exerciseForms = forms;
-  if (pick.purpose === 'material') ctx.openWriting = openWritingContext(s, pick.key, pick.reading ?? false);
+  if (pick.purpose === 'material') ctx.openWriting = openWritingContext(s, pick.key,
+    pick.savedExpression ? 'savedExpression' : pick.passage ? 'passage' : undefined);
   if (forms.includes('choice') && target && pick.openForms?.length)
     ctx.choiceContrast = { target: target.form, confusedForms: pick.openForms };
   if (savedWord?.word) ctx.practiceWord = { title: savedWord.title, ...savedWord.word };
   else if (target) ctx.practiceWord = { title: target.form, pinyin: target.pinyin ?? '', meaning: target.gloss ?? '', example: '', translation: '' };
-  else if (pick.writingForm) ctx.practiceWord = { title: pick.writingForm, pinyin: '', meaning: '', example: '', translation: '' };
+  else if (pick.savedExpression) ctx.practiceWord = { title: pick.savedExpression.form, pinyin: '', meaning: '', example: '', translation: '' };
   ctx.previousPrompts = previousPrompts;
   const response = await render('practiceGen', ctx);
   const card = exerciseCard(response.action, encounter);
@@ -1383,6 +1387,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     card.everydayQuestion = true;
     card.source = '';
   } else if (pick.externalNoteId || wordNoteId) card.externalNoteId = pick.externalNoteId ?? wordNoteId;
+  if (pick.savedExpression) card.readingOrigin = pick.savedExpression;
   if (pick.stage) card.stage = pick.stage;
   if (target) card.targets = [target.form];
   if (sense) card.readingSense = sense;
@@ -1391,9 +1396,17 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
 }
 
 function writingMaterial(plan: Selection) {
-  const selection = plan.members.flatMap(c => c.readingSaves ?? []).find(save => save.source);
-  if (selection?.source && plan.forms.length <= 1 && plan.group.objectives.includes('production'))
-    return { source: selection.source.sentence, reading: true, writingForm: plan.forms[0] };
+  if (plan.forms.length <= 1 && plan.group.objectives.includes('production')) {
+    for (const member of plan.members) {
+      const source = member.readingSaves?.find(save => save.source)?.source;
+      if (!source) continue;
+      // The collector keys this member by the exact selection (anchor.quote),
+      // even if the selection runs past the end of the saved sentence.
+      const [form] = member.forms;
+      if (!form || member.forms.length !== 1) throw new Error('Expected one expression for a reading save');
+      return { source: source.sentence, savedExpression: { form, documentId: source.documentId } };
+    }
+  }
   return plan.members.find(c => c.material)?.material;
 }
 
@@ -1502,18 +1515,17 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
       stage: row.stage, taughtWith: row.taughtWith, contrast: row.contrast && openForms?.length !== 0, openForms };
   }
   if (contrast) return 'A direct contrast needs an eligible practice target in the group';
-  // A deliberately saved passage can support writing in context even when
-  // the expression has never entered the vocabulary lifecycle.
+  // A saved expression can support writing before it enters the vocabulary lifecycle.
   const material = writingMaterial(plan);
   if (!material) return 'No supported production target or writing source';
-  if ('writingForm' in material)
-    return { purpose: 'material', reading: true, writingForm: material.writingForm,
+  if ('savedExpression' in material)
+    return { purpose: 'material', savedExpression: material.savedExpression,
       key: material.source, encounter: material.source };
   if (refinement || forms.length) return 'No supported production target or writing source';
   // External material also carries a private triage review. Use the original capture.
   const external = material.externalNoteId && inputs.event(material.externalNoteId);
   if (material.externalNoteId && !external) return 'Missing external encounter';
-  return { purpose: 'material', reading: material.reading, externalNoteId: material.externalNoteId,
+  return { purpose: 'material', passage: material.reading, externalNoteId: material.externalNoteId,
     key: material.source, encounter: external ? external.text : material.source,
     difficulty: external ? recordedText(external.context.difficulty) : undefined };
 }
@@ -1548,7 +1560,8 @@ async function renderPlan(preparation: Preparation, state: State, backend: Backe
       return contentGap('No matching fresh first recall for the lesson');
     card.followUp = { ...recall, followUpTo: card.id };
   }
-  if ('writingForm' in source && source.writingForm && (card.kind !== 'open' || !citedSpan(card.answer, source.writingForm)))
+  if ('savedExpression' in source && source.savedExpression &&
+      (card.kind !== 'open' || !citedSpan(card.answer, source.savedExpression.form)))
     return contentGap('Writing task lost the selected expression in context');
   if (card.everydayQuestion && source.key) return contentGap('The exercise left the chosen material');
   return { card };

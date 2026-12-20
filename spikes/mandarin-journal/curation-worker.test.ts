@@ -939,8 +939,13 @@ test('a reading selection can support open writing without creating an admission
     assert.equal(ctx.source, '这个设计还没定型。');
     assert.equal(ctx.writer?.focus, 'A design taking shape');
     assert.equal(ctx.practiceWord?.title, '定型');
+    assert.equal(ctx.openWriting?.readingRole, 'savedExpression');
+    assert.deepEqual(situations.practiceGen.buildInput(ctx).openWriting, ctx.openWriting);
+    if (ctx.preparationRetry) assert.match(ctx.preparationRetry.reason, /Leave the saved sentence/);
+    const prompt = ctx.preparationRetry ? '新海报的版式定型了吗？'
+      : '“这个设计还没定型。” Tell a colleague if the layout has settled.';
     return { reply: '', action: { kind: 'practice', title: 'Design', detail: 'New plan', exercise: {
-      kind: 'open', format: 'express', prompt: '这个设计还没定型。 Tell a colleague if the layout has settled.',
+      kind: 'open', format: 'question', prompt,
       answer: '版式已经定型了。', accepted: [], choices: [], explanation: 'Give an update.' } } };
   } });
   const reading = { positions: { paper: 'p' }, imports: [{ id: 'paper', title: 'Plans',
@@ -952,7 +957,9 @@ test('a reading selection can support open writing without creating an admission
   await idle(j);
   const card = (await start(j)).practice.card!;
   assert.equal(card.kind, 'open');
-  assert.match(card.prompt, /这个设计还没定型/);
+  assert.match(card.prompt, /定型/);
+  assert.doesNotMatch(card.prompt, /这个设计还没定型/);
+  assert.deepEqual(card.readingOrigin, { form: '定型', documentId: 'paper' });
   assert.equal(db.prepare("SELECT card->>'source' AS source FROM curation_preparations WHERE card->>'id'=?").get(card.id)?.source,
     '这个设计还没定型。');
   for (const table of ['targets', 'events', 'judgments', 'teaching_events'])

@@ -30,6 +30,19 @@ const open = {
 const situationInput = (name: 'practiceGen', ctx: TurnContext) => situations[name].buildInput(ctx) as { allowedForms?: string[] };
 const practice = { kind: 'practice' as const, title: 'Just waiting', detail: 'Scope of 只.', exercise: open };
 
+test('saved-expression writing names the selection and leaves its sentence off the card', () => {
+  const ctx: TurnContext = { ...base, trigger: 'practice', source: '做网站以前，最好先了解目标受众的需求。',
+    practiceWord: { title: '受众', pinyin: '', meaning: '', example: '', translation: '' },
+    openWriting: { readingRole: 'savedExpression', material: 'fresh', recentPrompts: [], preferences: [] } };
+  const write = (prompt: string) => validateTurn('practiceGen', { reply: '', action: { ...practice,
+    exercise: { ...open, prompt, answer: '这张海报的目标受众是附近的居民。' } } }, ctx);
+  assert.throws(() => write('你想把海报给谁看？'), /Name the saved expression/);
+  const task = '想想你最近看到的一张海报。它的目标受众是谁？';
+  assert.throws(() => write('“' + ctx.source + '” ' + task), /Leave the saved sentence/);
+  assert.throws(() => write('“' + ctx.source.slice(0, -1) + '” ' + task), /Leave the saved sentence/);
+  assert.equal(write(task).action?.exercise.prompt, task);
+});
+
 test('ask requires a reply and a complete action, and owns no other effect', () => {
   const ask = { ...base };
   const request = { kind: 'practice' as const, title: '只是', detail: 'Explain scope', forms: ['只是'] };

@@ -300,7 +300,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   };
   replies = [structured({ reply: '', action: silentCard })];
   assert.deepEqual(validateTurn('practiceGen', await tutorTurn(practice), practice).action, silentCard);
-  const openWriting = { material: 'revisited', reading: false, recentPrompts: ['你常去哪里散步？'],
+  const openWriting = { material: 'revisited', recentPrompts: ['你常去哪里散步？'],
     preferences: [{ description: 'Walking routes around the neighborhood', daysAgo: 3 }] };
   const material = { ...practice, openWriting };
   replies = [structured({ reply: '', action: silentCard, everydayQuestion: true })];

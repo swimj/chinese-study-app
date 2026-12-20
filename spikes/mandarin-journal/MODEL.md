@@ -260,7 +260,12 @@ graduation.
   attempt. Neither changes admission, recall strength or graduation.
 - **Reminder.** A cited explanation can return on its own. The response
   sets a [return interval](reminders.ts) without recall credit or a follow-up.
-- **Open writing.** The card and answer record the format (`question`,
+- **Open writing.** A passage task quotes a short line and asks the learner
+  to respond to its meaning. A saved expression can inspire a new situation.
+  The task names the expression and usually invites one sentence of the
+  learner’s own. The saved sentence supplies context for the writer. The
+  card shows a [reading note](design/practice-curation.md#writing-from-a-reading)
+  in its place. The card and answer record the format (`question`,
   `express` or `revise`) and identify everyday questions. Feedback records
   whether the answer fit the situation in `landed`, without a correctness
   grade. Target use can inform priority independently. Omitting an intended

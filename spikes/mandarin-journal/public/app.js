@@ -1137,14 +1137,16 @@ function renderPractice() {
   schedulePracticePoll();
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
-  const originalNote = originalTutorNoteHref((historical ? attempt?.card : card)?.externalNoteId);
+  const displayed = historical ? attempt?.card : card;
+  const originalNote = originalTutorNoteHref(displayed?.externalNoteId);
+  const readingLink = readingOriginHref(displayed);
   const attemptError = attemptPage?.error;
   const canResume = Boolean(card || session?.waiting);
   const exhausted = exhaustedDailyMix(state.practice);
   const content = historical ? [target.id, attempt, originalNote, attemptPage?.olderId, attemptPage?.newerId, attemptError, canResume, exhausted]
     : [mode, card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, preferredFeedback, currentPracticeDraft(card).pausedAnswer,
       session && { ...session, ready: undefined, availability: undefined }];
-  const stamp = JSON.stringify(content, (key, value) => key === 'hook' ? undefined : value);
+  const stamp = JSON.stringify([content, readingLink], (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
     if (!historical && exhausted) updateDailyMixSummary(get('practice-body'), session);
     if (hook) renderRevealHook((historical ? record : get('practice-body')).querySelector('.reveal-hook'), hook, historical ? attempt.card : card, attempt?.id);
@@ -1325,8 +1327,23 @@ function renderRefresh(card, continueLabel) {
 get('undo-removal').onclick = () => submit({
   type: 'undoAdmissionWithdrawal', withdrawalId: state.practice.undoRemoval.withdrawalId,
 });
+function readingOriginHref(card) {
+  const origin = card?.kind === 'open' && card.readingOrigin;
+  if (origin && state.reading.documents.some(doc => doc.id === origin.documentId))
+    return href('read', 'source', origin.documentId);
+}
 function exercisePrompt(card, tag, answered) {
   const sentence = practiceText(card, 'prompt', tag, card.prompt, 'prompt');
+  if (card.kind === 'open' && card.readingOrigin) {
+    const prompt = document.createDocumentFragment();
+    const note = node('p', 'You met ', 'reading-origin');
+    const form = node('span', card.readingOrigin.form);
+    form.lang = 'zh';
+    const url = readingOriginHref(card);
+    note.append(form, ' in ', url ? link('this reading', url) : 'a reading', '.');
+    prompt.append(sentence, note);
+    return prompt;
+  }
   if (!card.hint) return sentence;
   sentence.lang = 'zh';
   const cue = node('div', undefined, 'cloze');
