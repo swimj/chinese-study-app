@@ -190,12 +190,12 @@ for (const origin of ['imported', 'reading', 'intake', 'external'] as const) {
       await box.act({ type: 'next', cardId: opening.id });
       for (let gap = 0; gap < 2; gap++) {
         for (let i = 0; i < 100 && box.j.busy(); i++) await new Promise(resolve => setTimeout(resolve, 10));
-        const filler = box.j.get().practice.card!;
+        const filler = box.j.reconcileAndGet().practice.card!;
         if (filler.prompt === pair.recall.prompt) break;
         await box.act({ type: 'answer', cardId: filler.id, answer: filler.choices[0] ?? form });
         await box.act({ type: 'next', cardId: filler.id });
       }
-      const recall = box.j.get().practice.card!;
+      const recall = box.j.reconcileAndGet().practice.card!;
       assert.equal(recall.prompt, pair.recall.prompt);
       const id = randomUUID();
       const answer = await box.j.act({ id, type: 'answer', cardId: recall.id, answer: form });

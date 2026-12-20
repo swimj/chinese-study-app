@@ -72,7 +72,7 @@ async function settle(journal: Journal) {
 }
 
 function outcome(journal: Journal, noteId: string) {
-  const note = journal.get().saved.find(piece => piece.id === noteId);
+  const note = journal.reconcileAndGet().saved.find(piece => piece.id === noteId);
   assert.equal(note?.kind, 'Note');
   return note.triage;
 }
@@ -83,7 +83,7 @@ function wordOutcome(journal: Journal, db: DatabaseSync, noteId: string, intent:
   assert.equal(result.words.length, 1);
   const [link] = result.words;
   assert.equal(link.form, word);
-  const intake = journal.get().wordIntakes.find(item => item.id === link.intakeId);
+  const intake = journal.reconcileAndGet().wordIntakes.find(item => item.id === link.intakeId);
   assert.equal(intake?.externalNoteId, noteId);
   assert.equal(eventById(db, noteId)?.context.explicitSave, intent === 'save');
   assert.equal(intake.intent, intent);
@@ -110,7 +110,7 @@ test('admission can teach a new word from an ask and keep a deliberate literary 
   await settle(journal);
   wordOutcome(journal, db, asked.id, 'ask');
   assert.deepEqual(journal.priority().map(row => row.target.form), [word]);
-  const quieter = journal.get().wordIntakes.find(intake => intake.externalNoteId === curiosity.id)!;
+  const quieter = journal.reconcileAndGet().wordIntakes.find(intake => intake.externalNoteId === curiosity.id)!;
   const judgment = judgments(db, 'admission').find(entry => entry.eventId === quieter.id)!.body as AdmissionBody;
   assert.equal(judgment.explicit, true);
   assert.equal(judgment.decisions[0].admit, false);
@@ -238,13 +238,13 @@ test('an external correction teaches the exact wording and schedules fresh recal
   f.reopen();
   for (let position = 0; position < RECALL_GAP; position++) {
     await settle(f.journal);
-    const card = f.journal.get().practice.card;
+    const card = f.journal.reconcileAndGet().practice.card;
     assert.equal(card?.kind, 'open');
     await f.journal.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '我下班以后才有空。' });
     await f.journal.act({ type: 'next', id: randomUUID(), cardId: card.id });
   }
   await settle(f.journal);
-  const recall = f.journal.get().practice.card;
+  const recall = f.journal.reconcileAndGet().practice.card;
   assert.equal(recall?.kind, 'recall');
   assert.match(recall.prompt, /坏了/);
   assert.doesNotMatch(recall.prompt, /下雨/);
@@ -276,12 +276,12 @@ for (const finish of ['wrap up', 'out of material'] as const) {
     await f.journal.act({ id: taught, type: 'next', cardId: lesson.id });
     await settle(f.journal);
     if (finish === 'wrap up') {
-      assert.equal(f.journal.get().practice.card?.kind, 'open', 'a spacer is already on screen');
+      assert.equal(f.journal.reconcileAndGet().practice.card?.kind, 'open', 'a spacer is already on screen');
       await f.journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId });
     } else {
-      assert.equal(f.journal.get().practice.session?.waiting, false, 'the prepared closer needs no further work');
+      assert.equal(f.journal.reconcileAndGet().practice.session?.waiting, false, 'the prepared closer needs no further work');
     }
-    const practice = f.journal.get().practice;
+    const practice = f.journal.reconcileAndGet().practice;
     assert.equal(practice.done, false);
     const cue = eventById(f.db, taught)!.context.recall as { id: string };
     assert.equal(practice.card?.id, cue.id, 'the next card is the recall prepared with the lesson');
@@ -310,7 +310,7 @@ test('a first attributed slip on an existing word and a separate writing difficu
   assert.equal(opened.practice.card?.kind, 'lesson');
   await journal.act({ id: randomUUID(), type: 'next', cardId: opened.practice.card.id });
   await settle(journal);
-  const writing = journal.get().practice.card;
+  const writing = journal.reconcileAndGet().practice.card;
   assert.equal(writing?.kind, 'open');
   assert.equal(writing.externalNoteId, mixed.id);
   assert.match(writing.prompt, /要是雨停了/);
@@ -326,10 +326,10 @@ test('a later external intake leaves the earlier local card attributed to its or
   const asked = capture(wordAsk, { forms: [word] });
   await journal.act(asked);
   await settle(journal);
-  const stillOpen = journal.get().practice.card!;
+  const stillOpen = journal.reconcileAndGet().practice.card!;
   assert.equal(stillOpen.id, local.id);
   assert.equal(stillOpen.externalNoteId, undefined);
-  assert.equal(journal.get().wordIntakes.at(-1)?.externalNoteId, asked.id);
+  assert.equal(journal.reconcileAndGet().wordIntakes.at(-1)?.externalNoteId, asked.id);
 });
 
 test('broad material supplies one linked open exercise and a plain note stays out of practice', async t => {
@@ -354,7 +354,7 @@ test('broad material supplies one linked open exercise and a plain note stays ou
     assert.deepEqual(route.corrections, []);
   }
   assert.deepEqual(targets(db), []);
-  assert.deepEqual(journal.get().wordIntakes, []);
+  assert.deepEqual(journal.reconcileAndGet().wordIntakes, []);
 
   await journal.curate();
   const started = await journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
@@ -368,7 +368,7 @@ test('broad material supplies one linked open exercise and a plain note stays ou
   assert.equal(calls[0].difficulty, exerciseSource.difficulty);
   assert.equal(calls[0].source, material);
   assert.equal(JSON.parse(calls.find(c => c.trigger === 'answer')!.source).source, material);
-  assert.equal(journal.get().attempts.at(-1)?.card.source, material);
+  assert.equal(journal.reconcileAndGet().attempts.at(-1)?.card.source, material);
   assert.deepEqual(eventById(db, answerId)?.targets, []);
   assert.equal(eventById(db, answerId)?.context.externalNoteId, exerciseSource.id);
 });
@@ -389,8 +389,8 @@ test('a failed triage can be retried after restart without duplicating its route
   await settle(f.journal);
   assert.equal(outcome(f.journal, moment.id)?.status, 'failed');
   assert.equal(eventById(f.db, moment.id)?.text, multi);
-  assert.equal(f.journal.get().saved.filter(note => note.kind === 'Note').length, 1);
-  assert.deepEqual(f.journal.get().wordIntakes, []);
+  assert.equal(f.journal.reconcileAndGet().saved.filter(note => note.kind === 'Note').length, 1);
+  assert.deepEqual(f.journal.reconcileAndGet().wordIntakes, []);
   assert.deepEqual(targets(f.db), []);
   assert.equal(calls, 1);
 
@@ -410,7 +410,7 @@ test('a failed triage can be retried after restart without duplicating its route
   await Promise.all([f.journal.act(moment), f.journal.act(repeat), f.journal.act(retry), f.journal.act({ ...retry, id: randomUUID() })]);
   await settle(f.journal);
   assert.deepEqual(outcome(f.journal, moment.id), result);
-  assert.deepEqual(f.journal.get().wordIntakes.map(item => item.id), [intake.id]);
+  assert.deepEqual(f.journal.reconcileAndGet().wordIntakes.map(item => item.id), [intake.id]);
   assert.equal(events(f.db).filter(event => event.kind === 'externalLearningMoment').length, 1);
   assert.equal(events(f.db).filter(event => event.kind === 'addWord').length, 1);
   assert.equal(calls, 2);

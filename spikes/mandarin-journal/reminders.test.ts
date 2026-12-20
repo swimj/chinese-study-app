@@ -48,9 +48,9 @@ async function saveQuietWord(j: Journal) {
   await settle(j); // Avoid preparing other material before intake finishes.
   await j.act({ id: randomUUID(), type: 'capture', text: quietForm, context: encounter });
   await settle(j);
-  const piece = j.get().saved.find(item => item.title === quietForm);
+  const piece = j.reconcileAndGet().saved.find(item => item.title === quietForm);
   assert.ok(piece?.word?.meaning, 'the intake kept a word with its meaning');
-  const reply = j.get().tutor.at(-1)!;
+  const reply = j.reconcileAndGet().tutor.at(-1)!;
   assert.equal(j.confirmDisplay([{ kind: 'tutor', id: reply.id! }]), 1);
   return { pieceId: piece.id, form: quietForm };
 }
@@ -59,7 +59,7 @@ async function dailyMix(j: Journal) {
   await j.curate();
   await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   await settle(j);
-  return j.get().practice.card;
+  return j.reconcileAndGet().practice.card;
 }
 
 async function freshDailyMix(j: Journal) {
@@ -73,10 +73,10 @@ test('a generated reply allows no reminder until its first confirmed display', a
   await settle(j);
   await j.act({ id: randomUUID(), type: 'capture', text: quietForm, context: encounter });
   await settle(j);
-  const reply = j.get().tutor.at(-1)!;
+  const reply = j.reconcileAndGet().tutor.at(-1)!;
   assert.ok(reply.id && reply.text.includes(quietForm));
   assert.equal(await dailyMix(j), null, 'the unseen explanation is not teaching');
-  assert.equal(j.get().practice.done, true);
+  assert.equal(j.reconcileAndGet().practice.done, true);
 
   const receipt = { kind: 'tutor' as const, id: reply.id };
   assert.equal(j.confirmDisplay([receipt]), 1);
@@ -101,7 +101,7 @@ for (const [response, eligibleAt] of [
     await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
     const reminder = await saveQuietWord(j);
     assert.deepEqual(j.priority(), [], 'looking up the quiet word did not admit it for recall');
-    const before = j.get();
+    const before = j.reconcileAndGet();
     const callsBefore = calls.length;
 
     await j.curate();
@@ -138,11 +138,11 @@ for (const [response, eligibleAt] of [
     assert.deepEqual(event.targets, []);
     assert.ok(!judgments(record).some(entry => entry.eventId === answer.id));
     assert.deepEqual(j.priority(), []);
-    assert.deepEqual(j.get().tutor, before.tutor, 'a reminder starts no tutor follow-up');
-    assert.equal(j.get().notice, before.notice);
+    assert.deepEqual(j.reconcileAndGet().tutor, before.tutor, 'a reminder starts no tutor follow-up');
+    assert.equal(j.reconcileAndGet().notice, before.notice);
     assert.equal(event.context.form, quietForm);
     assert.equal(event.context.headline, card.prompt);
-    assert.notEqual(j.get().practice.card?.kind, 'reminder', 'the session does not repeat its only reminder');
+    assert.notEqual(j.reconcileAndGet().practice.card?.kind, 'reminder', 'the session does not repeat its only reminder');
 
     t.mock.timers.setTime(Date.parse(eligibleAt) - 60_000);
     assert.notEqual((await freshDailyMix(j))?.kind, 'reminder', 'still cooling down a minute before local midnight');
@@ -188,7 +188,7 @@ test('a flagged reminder response has no effect on when its piece can return', a
   assert.ok(drafts > 1, 'another headline was prepared for the same word');
   await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
   await settle(j);
-  assert.notEqual(j.get().practice.card?.kind, 'reminder', 'flagging does not repeat the card in the same session');
+  assert.notEqual(j.reconcileAndGet().practice.card?.kind, 'reminder', 'flagging does not repeat the card in the same session');
   assert.equal((await freshDailyMix(j))?.reminder?.pieceId, piece.pieceId);
   assert.deepEqual(j.priority(), []);
 });
@@ -243,7 +243,7 @@ test('a saved margin passage informs the writer without appearing between headli
     if (ctx.trigger === 'practice') return { reply: '', action: null };
     return demoTutor(ctx);
   });
-  const doc = j.get().reading.documents.find(d => d.id === 'riverside-kiosk')!;
+  const doc = j.reconcileAndGet().reading.documents.find(d => d.id === 'riverside-kiosk')!;
   const block = j.readingParagraphs(doc.id)![0];
   const quote = '旧报刊亭';
   const start = block.text.indexOf(quote);
@@ -307,7 +307,7 @@ test('a due recall comes first and the newly taught word’s read check preserve
   await j.act({ id: randomUUID(), type: 'reveal', cardId: read.id });
   await j.act({ id: randomUUID(), type: 'answer', cardId: read.id, answer: "Didn't know" });
   await settle(j);
-  assert.equal(j.get().practice.canReviewMisses, false);
+  assert.equal(j.reconcileAndGet().practice.canReviewMisses, false);
   assert.equal(j.priority().find(row => row.target.form === form), undefined);
   assert.deepEqual(j.priority(nextDue), priority, 'recognition changes neither priority nor lifecycle when the recall is due');
   // A later session can offer a missed word, but a known word also rests from reminders.

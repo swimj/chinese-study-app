@@ -125,7 +125,9 @@ if (process.argv[2] === 'preparation') {
     ...demo, compare: lessonDeck('分心', '透透气', '屠龙之技', '报备', '一群', '我最近在阳台上放了一些鸟食。'),
   });
   try {
-    journal.confirmDisplay(journal.get().tutor.filter(m => m.role === 'assistant').map(m => ({ kind: 'tutor', id: m.id })));
+    journal.confirmDisplay(
+      journal.reconcileAndGet().tutor.filter(m => m.role === 'assistant').map(m => ({ kind: 'tutor', id: m.id }))
+    );
     await journal.curate();
   } finally {
     journal.close();

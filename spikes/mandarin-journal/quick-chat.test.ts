@@ -36,8 +36,8 @@ test('independent chats use their own partner history, receipts and practice eve
   const streamed: string[] = [];
   await Promise.all([journal.act(first, delta => streamed.push(delta)), journal.act(second)]);
   assert.deepEqual(streamed, ['Reply to ' + first.message]);
-  assert.equal(journal.get().activeThreadId, 'first');
-  assert.deepEqual(journal.get().chat, []);
+  assert.equal(journal.reconcileAndGet().activeThreadId, 'first');
+  assert.deepEqual(journal.reconcileAndGet().chat, []);
   assert.deepEqual(journal.getThread(trains.id)?.turns.map(m => m.text), [second.message, 'Reply to ' + second.message]);
 
   const birdsHead = journal.getThread(birds.id)!.lastTurnId;
@@ -50,8 +50,8 @@ test('independent chats use their own partner history, receipts and practice eve
   ]);
   journal.close();
   journal = openJournal(path, backend);
-  assert.equal(journal.get().quickChats[0].id, birds.id);
-  assert.equal(journal.get().activeThreadId, 'first');
+  assert.equal(journal.reconcileAndGet().quickChats[0].id, birds.id);
+  assert.equal(journal.reconcileAndGet().activeThreadId, 'first');
   const birdTurns = journal.getThread(birds.id)!.turns;
   assert.deepEqual((await journal.act({ type: 'selectThread', id: randomUUID(), threadId: birds.id })).chat, birdTurns);
   const db = new DatabaseSync(path, { readOnly: true });
@@ -78,7 +78,7 @@ test('a targeted send checks the displayed last turn before calling the partner'
   await assert.rejects(journal.act(send('missing', '你好。')), /unavailable/);
   assert.equal(calls, 1);
   assert.equal(journal.getThread(thread.id)!.turns.length, 2);
-  assert.equal(journal.get().activeThreadId, 'first');
+  assert.equal(journal.reconcileAndGet().activeThreadId, 'first');
   assert.equal(actionSchema.safeParse({ ...first, threadId: undefined }).success, false);
   assert.equal(actionSchema.safeParse({ ...first, expectedLastTurnId: undefined }).success, false);
   const focused = { ...stale, target: undefined };
@@ -93,7 +93,7 @@ test('the bar returns all quick chats by recency and deletes an empty chat even 
   t.after(() => journal.close());
   const chats = Array.from({ length: 8 }, newChat);
   for (const chat of chats) await journal.act(chat);
-  assert.deepEqual(journal.get().quickChats.map(t => t.id), chats.map(t => t.id).reverse());
+  assert.deepEqual(journal.reconcileAndGet().quickChats.map(t => t.id), chats.map(t => t.id).reverse());
   const oldest = chats[0];
   await journal.act({ type: 'selectThread', id: randomUUID(), threadId: oldest.id });
   const close = closeChat(oldest.id);

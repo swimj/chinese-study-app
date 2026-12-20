@@ -16,7 +16,7 @@ test('the media report lists decisions, ceilings, composed levels with reasons, 
   try {
     await buildFixture(path);
     const j = openJournal(path, { mode: 'demo', tutor: async (ctx: TurnContext) => demoTutor(ctx), friend: async (ctx: TurnContext) => demoFriend(ctx) });
-    const kiosk = j.get().media.find((m) => m.caption === '旧报刊亭')!;
+    const kiosk = j.reconcileAndGet().media.find((m) => m.caption === '旧报刊亭')!;
     await j.act({ type: 'mediaReaction', id: randomUUID(), mediaId: kiosk.id, reaction: 'notForMe' });
     j.close();
     const before = readFileSync(path);

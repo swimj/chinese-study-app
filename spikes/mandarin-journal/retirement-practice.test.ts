@@ -37,7 +37,7 @@ function fixture(t: TestContext, respond?: (ctx: TurnContext) => TutorResult | u
   async function start(mode: 'Daily mix' | 'Past mistakes' = 'Daily mix') {
     await journal.act({ id: randomUUID(), type: 'practice', mode });
     await settle();
-    return journal.get().practice.card;
+    return journal.reconcileAndGet().practice.card;
   }
   async function rejudge(admit: string[] = []) {
     return rejudgeAdmissions(path, { apply: true, backend: {
@@ -99,7 +99,7 @@ test('a rejudged lesson and miss stay in history, leave practice, and return whe
   const ended = await journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId: revealed.practice.session!.id });
   assert.ok(ended.practice.session?.ended, 'the original miss and its word lapse owe no more practice');
   await settle();
-  assert.equal(journal.get().practice.canReviewMisses, false);
+  assert.equal(journal.reconcileAndGet().practice.canReviewMisses, false);
   assert.equal(await start('Past mistakes'), null);
   await journal.curate();
   const read = await start();
@@ -109,21 +109,21 @@ test('a rejudged lesson and miss stay in history, leave practice, and return whe
   await journal.act({ id: randomUUID(), type: 'answer', cardId: read.id, answer: 'Knew it' });
   await journal.act({ id: randomUUID(), type: 'next', cardId: read.id });
   await settle();
-  assert.equal(journal.get().practice.card, null, 'the retired word supplies neither read check nor reminder');
-  assert.equal(journal.get().attempts.filter(a => a.card.answer === form).length, 1);
-  const previous = journal.getPractice()!.revision;
+  assert.equal(journal.reconcileAndGet().practice.card, null, 'the retired word supplies neither read check nor reminder');
+  assert.equal(journal.reconcileAndGet().attempts.filter(a => a.card.answer === form).length, 1);
+  const previous = journal.reconcileAndGetPractice()!.revision;
   assert.deepEqual((await rejudge([form])).gained.map(r => r.form), [form]);
-  assert.equal(journal.getPractice(previous)?.practice.canReviewMisses, true);
+  assert.equal(journal.reconcileAndGetPractice(previous)?.practice.canReviewMisses, true);
   assert.deepEqual(journal.priority(due).find(row => row.target.form === form)?.life, before.life);
-  assert.ok(journal.get().practice.canReviewMisses);
+  assert.ok(journal.reconcileAndGet().practice.canReviewMisses);
   assert.equal((await start('Past mistakes'))?.prompt, recall.prompt, 'the original missed exercise returns');
-  const removedAgain = await journal.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: journal.get().practice.card!.id, form });
+  const removedAgain = await journal.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: journal.reconcileAndGet().practice.card!.id, form });
   await settle();
-  const prior = journal.getPractice()!.revision;
+  const prior = journal.reconcileAndGetPractice()!.revision;
   assert.equal(removedAgain.practice.canReviewMisses, false);
   await journal.act({ id: randomUUID(), type: 'addWord', text: form });
   await settle();
-  const readmitted = journal.getPractice(prior);
+  const readmitted = journal.reconcileAndGetPractice(prior);
   assert.equal(readmitted?.practice.canReviewMisses, true);
   assert.equal(readmitted?.practice.undoRemoval, null);
 });
@@ -172,7 +172,7 @@ test('retiring a competitor drops a queued choice, its retry and missed replay, 
   assert.equal(choice?.id, 'restore-data');
   await journal.act({ id: randomUUID(), type: 'reveal', cardId: choice!.id });
   await settle();
-  assert.ok(journal.get().practice.canReviewMisses);
+  assert.ok(journal.reconcileAndGet().practice.canReviewMisses);
   const history = practiceHistoryByForm(events(db));
   assert.equal(history.get('修理')?.length, 1, 'the choice is part of both expressions’ history');
   const legacy = events(db).filter(e => e.kind === 'answer').map(e => ({ ...e, context: { ...e.context, choices: undefined } }));
@@ -187,7 +187,7 @@ test('retiring a competitor drops a queued choice, its retry and missed replay, 
   db.prepare("UPDATE practice_state SET pending=?, revision=revision+1 WHERE id=1")
     .run(JSON.stringify([catalogue[0], recall]));
   assert.equal((await start())?.id, recall.id);
-  assert.equal(journal.get().attempts.length, 1, 'only the original reveal was recorded');
+  assert.equal(journal.reconcileAndGet().attempts.length, 1, 'only the original reveal was recorded');
 });
 
 for (const timing of ['before feedback', 'after feedback'] as const) {
@@ -230,7 +230,7 @@ for (const timing of ['before feedback', 'after feedback'] as const) {
       assert.equal(journal.getForAttempt().practice.latestFeedbackId, 'miss');
       assert.equal(journal.getAttempt('miss')?.attempt.card.prompt, cue);
       assert.deepEqual(stored(), beforePaging);
-      journal.get(); // Present the retired set to the saved session.
+      journal.reconcileAndGet(); // Present the retired set to the saved session.
       assert.notDeepEqual(stored(), beforePaging);
       const row = db.prepare("SELECT practice FROM practice_state").get()!;
       const p: { cards: { prompt: string; followUp?: { prompt: string } }[]; wordLapses: { variants: { prompt: string }[] }[] } =
@@ -261,10 +261,10 @@ test('retiring a related form releases a correction group after its lesson and b
   const session = { ...newSession(new Date()), stopped: 'exhausted' };
   db.prepare("UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1")
     .run(JSON.stringify({ started: true, mode: 'Daily mix', cards: [group, solo], index: 0, result: null, session }));
-  assert.equal(journal.get().practice.card?.id, group.id);
+  assert.equal(journal.reconcileAndGet().practice.card?.id, group.id);
   earlierGrant(member);
   await rejudge();
-  assert.equal(journal.get().practice.card?.id, solo.id,
+  assert.equal(journal.reconcileAndGet().practice.card?.id, solo.id,
     'the queued group recall and its ledger reservation are both gone, and the partner is eligible');
   assert.deepEqual(practiceHistoryByForm(events(db)).get(member)?.map(e => e.id), ['lesson']);
 });
@@ -284,7 +284,7 @@ test('removing one starter choice skips it without grading and Undo expires afte
   seedCatalogue(db);
   const card = await start();
   assert.equal(card?.id, 'restore-data');
-  assert.deepEqual(journal.get().practice.removalForms, ['修理', '修复']);
+  assert.deepEqual(journal.reconcileAndGet().practice.removalForms, ['修理', '修复']);
   const remove = { id: randomUUID(), type: 'withdrawAdmission' as const, cardId: card.id, form: '修理' };
   await assert.rejects(journal.act({ ...remove, form: '理' }), /current card/);
   await assert.rejects(journal.act({ ...remove, form: undefined }), /current card/);
@@ -321,7 +321,7 @@ test('removal from feedback cancels the lapse and Undo restores the original les
   await start('Past mistakes');
   const recall = await start();
   assert.ok(recall?.kind === 'recall');
-  assert.deepEqual(journal.get().practice.removalForms, [null], 'the control withholds the recall answer');
+  assert.deepEqual(journal.reconcileAndGet().practice.removalForms, [null], 'the control withholds the recall answer');
   const attemptId = randomUUID();
   await journal.act({ id: attemptId, type: 'reveal', cardId: recall.id });
   await settle();
@@ -381,7 +381,7 @@ test('a queued recall and a new feedback callback cannot serve the retired form'
   await journal.act({ id: randomUUID(), type: 'answer', cardId: open.id, answer: '我想出去吸口空气。' });
   await journal.act({ id: randomUUID(), type: 'next', cardId: open.id });
   await settle();
-  assert.equal(journal.get().practice.card, null, 'no recall is owed for the retired callback');
+  assert.equal(journal.reconcileAndGet().practice.card, null, 'no recall is owed for the retired callback');
   assert.deepEqual(events(db).filter(e => e.kind === 'callback'), []);
 });
 
@@ -394,8 +394,8 @@ test('resuming a session withdraws its unattempted current card without spending
   await rejudge();
   const resumed = await start();
   assert.equal(resumed?.id, 'step-out', 'resume serves the next prepared card');
-  assert.equal(journal.get().practice.session?.finished, 0);
-  assert.deepEqual(journal.get().attempts, []);
+  assert.equal(journal.reconcileAndGet().practice.session?.finished, 0);
+  assert.deepEqual(journal.reconcileAndGet().attempts, []);
 });
 
 for (const fails of [false, true]) {
@@ -474,10 +474,10 @@ test('withdrawing a spacer preserves the gap and prepared recall for a still-adm
   db.prepare("UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1").run(
     JSON.stringify({ started: true, mode: 'Daily mix', cards, index: 1, result: null, session }));
   for (const [id, answer] of [['first spacer', '酱油'], ['second spacer', '醋']]) {
-    assert.equal(journal.get().practice.card?.id, id);
+    assert.equal(journal.reconcileAndGet().practice.card?.id, id);
     await journal.act({ id: randomUUID(), type: 'answer', cardId: id, answer });
     await journal.act({ id: randomUUID(), type: 'next', cardId: id });
   }
-  assert.equal(journal.get().practice.card?.id, recall.id);
+  assert.equal(journal.reconcileAndGet().practice.card?.id, recall.id);
   await settle();
 });

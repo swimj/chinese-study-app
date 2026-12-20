@@ -78,12 +78,12 @@ async function phoneRecall(t: TestContext, grade: (ctx: TurnContext) => TutorRes
   const advance = async () => {
     await next(card.id);
     for (const exercise of exercises.slice(1)) {
-      const filler = journal.get().practice.card;
+      const filler = journal.reconcileAndGet().practice.card;
       assert.equal(filler?.prompt, exercise.prompt);
       await journal.act({ type: 'answer', id: 'answer-' + filler.id, cardId: filler.id, answer: exercise.answer });
       await next(filler.id);
     }
-    return journal.get().practice.card;
+    return journal.reconcileAndGet().practice.card;
   };
   return { path, journal, card, db, calls, answer, next, signals, gradeState, advance };
 }
@@ -104,7 +104,7 @@ test('an unlisted rendering stays pending until the tutor accepts it and earns f
   let replay: typeof submission | undefined;
   try {
     await Promise.race([started.promise, submission.then(() => assert.fail('Submission finished before the tutor call.'))]);
-    const pending = journal.get();
+    const pending = journal.reconcileAndGet();
     assert.equal(pending.practice.card?.id, card.id);
     assert.deepEqual(pending.practice.pendingRecall, { id: action.id, answer: unlisted });
     assert.equal(pending.practice.result, null);
@@ -188,7 +188,7 @@ test('a second opener joins the first tutor verdict and preserves concurrent jou
   const replay = other.act(action);
   try {
     await other.act({ type: 'settings', id: 'pictures', pictures: 'off' });
-    assert.equal(journal.get().practice.result, null);
+    assert.equal(journal.reconcileAndGet().practice.result, null);
     held.resolve();
     const [graded, joined] = await Promise.all([first, replay]);
     assert.equal(calls.length, 1);
@@ -348,7 +348,7 @@ for (const decision of ['omit', 'keep', 'invalid contrast', 'flag contrast'] as 
       }
     } else {
       assert.equal(callbacks.length, 0);
-      assert.deepEqual(journal.get().practice.skipItems, [{ form, attemptId: 'miss' }]);
+      assert.deepEqual(journal.reconcileAndGet().practice.skipItems, [{ form, attemptId: 'miss' }]);
       const [judgment] = requested as { choice: string; effectiveChoice?: string }[];
       assert.equal(judgment.effectiveChoice ?? judgment.choice, 'keep');
     }

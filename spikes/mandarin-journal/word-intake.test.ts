@@ -28,7 +28,7 @@ function gate() {
 async function settled(journal: Journal, id: string) {
   const deadline = Date.now() + 2000;
   while (Date.now() < deadline) {
-    const item = journal.get().wordIntakes.find((item) => item.id === id);
+    const item = journal.reconcileAndGet().wordIntakes.find((item) => item.id === id);
     if (item && item.status !== 'pending') return item;
     await delay(5);
   }
@@ -77,9 +77,9 @@ test('word submission acknowledges durably, keeps user actions during generation
     await chat;
     const ready = await settled(j, action.id);
     assert.equal(ready.status, 'ready');
-    assert.equal(j.get().chat[1].text, '好。');
-    assert.equal(j.get().saved[0].source, action.context);
-    assert.match(j.get().saved[0].detail, /物业报备/);
+    assert.equal(j.reconcileAndGet().chat[1].text, '好。');
+    assert.equal(j.reconcileAndGet().saved[0].source, action.context);
+    assert.match(j.reconcileAndGet().saved[0].detail, /物业报备/);
     const duplicate = await j.act(action);
     assert.equal(duplicate.wordIntakes.length, 1);
     await assert.rejects(j.act({ ...action, text: '图书馆' }), /different request/);
@@ -107,15 +107,15 @@ test('a clarification survives reopen and its reply resolves the original durabl
     await j.act({ type: 'addWord', id, text: '蜘' });
     const ask = await settled(j, id);
     assert.deepEqual(ask.suggestions, ['蜘蛛']);
-    assert.equal(j.get().saved.length, 0);
-    assert.equal(j.get().tutor.at(-1)?.text, ask.question);
+    assert.equal(j.reconcileAndGet().saved.length, 0);
+    assert.equal(j.reconcileAndGet().tutor.at(-1)?.text, ask.question);
     j.close();
     // Existing journal files kept unanswered questions solely in the intake.
     const db = new DatabaseSync(path);
     db.exec("UPDATE journal SET body=json_set(body, '$.tutor', json('[]'))");
     db.close();
     j = openJournal(path, demo);
-    const question = j.get().tutor.at(-1);
+    const question = j.reconcileAndGet().tutor.at(-1);
     assert.equal(question?.text, ask.question);
     assert.equal(question?.wordRequestId, id);
     const second = randomUUID();
@@ -134,7 +134,7 @@ test('a clarification survives reopen and its reply resolves the original durabl
     assert.deepEqual(ready.history, [
       { question: ask.question, suggestions: ask.suggestions, reply: answer.message },
     ]);
-    const state = j.get();
+    const state = j.reconcileAndGet();
     assert.equal(state.saved[0].title, '蜘蛛');
     assert.equal(state.wordIntakes[1].status, 'clarify');
     assert.match(state.tutor.at(-1)?.text ?? '', /蜘蛛/);
@@ -159,18 +159,18 @@ test('reading disambiguation preserves both senses and sentence splitting waits 
     await j.act({ type: 'addWord', id: other, text: '行', context: '我们明天去，行吗？' });
     assert.equal((await settled(j, other)).status, 'ready');
     assert.deepEqual(
-      j.get().saved.map((s) => s.word?.pinyin),
+      j.reconcileAndGet().saved.map((s) => s.word?.pinyin),
       ['háng', 'xíng'],
     );
     const split = randomUUID();
     await j.act({ type: 'addWord', id: split, text: '散场以后去透透气' });
     assert.deepEqual((await settled(j, split)).suggestions, ['散场', '透透气', '散场 + 透透气']);
-    assert.equal(j.get().saved.length, 2);
+    assert.equal(j.reconcileAndGet().saved.length, 2);
     await j.act({ type: 'clarifyWord', id: randomUUID(), intakeId: split, reply: 'both please' });
     assert.equal((await settled(j, split)).savedIds?.length, 2);
     assert.deepEqual(
       j
-        .get()
+        .reconcileAndGet()
         .saved.slice(2)
         .map((s) => s.title),
       ['散场', '透透气'],
@@ -216,7 +216,7 @@ test('unfinished work resumes after restart, a failed turn retries, and an old w
     firstFinished.resolve();
     await delay(10);
     assert.equal(attempts, 2);
-    assert.equal(j.get().saved.length, 1);
+    assert.equal(j.reconcileAndGet().saved.length, 1);
   } finally {
     firstFinished.resolve();
     j.close();
@@ -244,7 +244,7 @@ test('a legacy freeform stash still requires semantic review; unknown offline ta
     const other = randomUUID();
     await j.act({ type: 'addWord', id: other, text: '超导体' });
     assert.match((await settled(j, other)).error ?? '', /offline/);
-    assert.equal(j.get().saved.length, 1);
+    assert.equal(j.reconcileAndGet().saved.length, 1);
   } finally {
     j.close();
   }
@@ -264,8 +264,8 @@ test('a meaningful legacy stash keeps its identity when semantic bootstrap suppl
     const id = randomUUID();
     await j.act({ id, type: 'addWord', text: '分心' });
     assert.deepEqual((await settled(j, id)).savedIds, [existing]);
-    assert.equal(j.get().saved.length, 1);
-    assert.match(j.get().saved[0].word?.example ?? '', /分心/);
+    assert.equal(j.reconcileAndGet().saved.length, 1);
+    assert.match(j.reconcileAndGet().saved[0].word?.example ?? '', /分心/);
   } finally {
     j.close();
   }

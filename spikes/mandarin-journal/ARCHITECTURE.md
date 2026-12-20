@@ -58,6 +58,14 @@ Learning events, judgments, [practice requests](practice-requests.ts), curation 
 
 `GET /api/state` assembles both slices. Its full `revision` is the sum of the two revisions. `GET /api/practice?revision=P` reconciles the deck, then returns 304 if the practice revision still equals P. A change such as a new admission can invalidate that view even when the stored cards stay put. The storage design note covers migration, snapshot reads, conflicts and writes across both owners. [Carving the journal by surface](design/practice-storage.md)
 
+`GET /api/state` and `GET /api/practice` can change practice through
+`reconcileAndGet` and `reconcileAndGetPractice`. On a new practice day or
+when a card's expression has been retired, reconciliation can save the deck,
+deal a new card, and wake background preparation that may call a model.
+The opened journal's `getForAttempt` (used by `GET /api/state?view=attempt`)
+and `getAttempt` are pure reads, as are `readPracticeStorage` for stored
+practice and `inspectSupply` for checking supply.
+
 ### Files beside the database
 
 | Owner | Data that travels together |

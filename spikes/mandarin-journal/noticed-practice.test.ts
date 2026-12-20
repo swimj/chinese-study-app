@@ -83,7 +83,7 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
     journal = openJournal(path, demo);
     for (let i = 0; i < RECALL_GAP; i++) {
       await settle(journal);
-      const other = journal.get().practice.card!;
+      const other = journal.reconcileAndGet().practice.card!;
       assert.equal(other.kind, 'open', 'unrelated journal material fills this slot');
       assert.doesNotMatch(other.prompt, /看待|绝对/);
       await journal.act({ id: randomUUID(), type: 'answer', cardId: other.id, answer: '我觉得这挺有意思的。' });
@@ -93,7 +93,7 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
       } else await journal.act({ id: randomUUID(), type: 'next', cardId: other.id });
     }
     await settle(journal);
-    const recall = journal.get().practice.card!;
+    const recall = journal.reconcileAndGet().practice.card!;
     assert.equal(recall.kind, 'recall');
     assert.match(recall.prompt, /孩子该不该用手机？我觉得不能____，还得看孩子多大。/);
     assert.doesNotMatch(recall.prompt, /下乡|看待|太绝对/);
@@ -203,7 +203,7 @@ test('a feedback callback for the same expression leaves the pending correction 
     await journal.act({ id: randomUUID(), type: 'next', cardId: dinner.id });
     for (let i = 0; i < 6; i++) {
       await settle(journal);
-      const card = journal.get().practice.card;
+      const card = journal.reconcileAndGet().practice.card;
       assert.ok(card, 'practice still owes the noticed correction its introduction');
       if (card.kind === 'lesson') {
         assert.ok(card.teaching?.some(beat => beat.parts.some(part => part.text.includes('看待得那么绝对'))));
@@ -231,17 +231,17 @@ test('an older miss on a filled-in construction waits for its noticed lesson', a
   await journal.curate();
   const original = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   await journal.act({ id: randomUUID(), type: 'reveal', cardId: original.practice.card!.id });
-  assert.ok(journal.get().practice.canReviewMisses);
+  assert.ok(journal.reconcileAndGet().practice.canReviewMisses);
 
   await journal.act({ id: randomUUID(), type: 'chat', message: '下乡这个事情并不能看待得那么绝对。', source: '' });
   await journal.act({ id: randomUUID(), type: 'reflect', source: '' });
   await settle(journal);
-  assert.equal(journal.get().practice.canReviewMisses, false);
+  assert.equal(journal.reconcileAndGet().practice.canReviewMisses, false);
   const replay = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
   assert.equal(replay.practice.card, null);
   await journal.curate();
   const reset = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.equal(reset.practice.card?.kind, 'lesson');
   await journal.act({ id: randomUUID(), type: 'next', cardId: reset.practice.card!.id });
-  assert.equal(journal.get().practice.canReviewMisses, false, 'the prepared first recall still owns the gap');
+  assert.equal(journal.reconcileAndGet().practice.canReviewMisses, false, 'the prepared first recall still owns the gap');
 });

@@ -122,7 +122,7 @@ test('Daily mix quotes one reading line, then records an everyday question when 
     [['passage', 'fresh'], ['passage', 'fresh'], [undefined, 'none']]);
   await answerAndNext(j, '窗台上的茶还没喝完。');
   await answerAndNext(j, '谢谢，明天我就还给你。');
-  const everyday = j.get().practice.card!;
+  const everyday = j.reconcileAndGet().practice.card!;
   assert.equal(everyday.format, 'question');
   assert.equal(everyday.readingOrigin, undefined);
   assert.match(everyday.prompt, /早上.*吃什么/);
@@ -150,12 +150,12 @@ test('a topic nudge survives reopen and reaches the next material call with its 
   await j.act({ id: attemptId, type: 'answer', cardId: selected.id, answer: '可能刚才有人在里面喝茶。' });
   await settle(j);
   // Saved decks without preferences keep their card and feedback when reopened.
-  const answered = j.get().practice;
+  const answered = j.reconcileAndGet().practice;
   j.close();
   j = openJournal(box.path, backend);
-  assert.deepEqual(j.get().practice.card, answered.card);
-  assert.deepEqual(j.get().practice.result, answered.result);
-  assert.equal(j.get().attempts.at(-1)?.topicPreference, undefined);
+  assert.deepEqual(j.reconcileAndGet().practice.card, answered.card);
+  assert.deepEqual(j.reconcileAndGet().practice.result, answered.result);
+  assert.equal(j.reconcileAndGet().attempts.at(-1)?.topicPreference, undefined);
   const nudge = { id: randomUUID(), type: 'lessOfThisTopic' as const, attemptId };
   const saved = await j.act(nudge);
   const preference = saved.attempts.at(-1)?.topicPreference;
@@ -204,7 +204,7 @@ test('Less of this topic on an earlier breakfast card keeps a mixed prompt histo
     await settle(j);
     await answerAndNext(j, answer);
   }
-  const [kiosk, umbrella, breakfast, afterWork] = j.get().attempts;
+  const [kiosk, umbrella, breakfast, afterWork] = j.reconcileAndGet().attempts;
   assert.match(kiosk.card.prompt, /半杯茶/);
   assert.match(umbrella.card.prompt, /借了一把伞/);
   assert.match(breakfast.card.prompt, /早上.*吃什么/);
@@ -236,7 +236,7 @@ test('a Talk reply and a practice answer on separate connections commit while th
   seedCatalogue(box.path);
   await practice.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
   await settle(practice);
-  const card = practice.get().practice.card!;
+  const card = practice.reconcileAndGet().practice.card!;
   const expected = catalogue.find(seed => seed.id === card.id)!.answer;
   db.exec("UPDATE practice_state SET notice='Skipped for today.',revision=revision+1 WHERE id=1");
   const chat = talk.act({ type: 'chat', id: randomUUID(), message: '我们聊聊周末吧。', source: '' });
@@ -251,7 +251,7 @@ test('a Talk reply and a practice answer on separate connections commit while th
   const state = await chat;
   assert.equal(state.chat.at(-1)?.text, '好啊！');
   assert.equal(state.attempts.at(-1)?.id, answerId);
-  assert.equal(practice.getPractice(answered.revision), null);
+  assert.equal(practice.reconcileAndGetPractice(answered.revision), null);
 });
 
 test('feedback follows the last seven learner days, with a one-hour offer for the session that produced it', async t => {
@@ -283,8 +283,8 @@ test('feedback follows the last seven learner days, with a one-hour offer for th
     const insert = db.prepare('INSERT INTO practice_attempts (id, body) VALUES (?, ?)');
     for (const attempt of attempts) insert.run(attempt.id, JSON.stringify(attempt));
     const until = Date.parse(finishedAt) + 60 * 60_000;
-    assert.equal(journal.get().practice.reviewFeedbackUntil, until);
-    assert.equal(journal.getPractice()!.practice.latestFeedbackId, 'latest', 'the last self-report has no feedback');
+    assert.equal(journal.reconcileAndGet().practice.reviewFeedbackUntil, until);
+    assert.equal(journal.reconcileAndGetPractice()!.practice.latestFeedbackId, 'latest', 'the last self-report has no feedback');
     const neighbors = (id: string) => {
       const page = journal.getAttempt(id)!;
       assert.equal(page.attempt.id, id);
@@ -296,24 +296,24 @@ test('feedback follows the last seven learner days, with a one-hour offer for th
     for (const id of ['outside', 'legacy', 'self-report']) assert.deepEqual(neighbors(id), [null, null]);
 
     t.mock.timers.setTime(until + 1);
-    assert.equal(journal.get().practice.session?.id, session.id, 'the wrapped session survives the feedback offer');
-    assert.equal(journal.get().practice.reviewFeedbackUntil, until, 'a cached ticket can recognize the same expiry');
+    assert.equal(journal.reconcileAndGet().practice.session?.id, session.id, 'the wrapped session survives the feedback offer');
+    assert.equal(journal.reconcileAndGet().practice.reviewFeedbackUntil, until, 'a cached ticket can recognize the same expiry');
     t.mock.timers.setTime(Date.parse('2026-11-03T09:00:00Z')); // 04:00 in New York
-    assert.equal(journal.get().practice.session, null, 'a new waking day clears the finished deck');
+    assert.equal(journal.reconcileAndGet().practice.session, null, 'a new waking day clears the finished deck');
     assert.deepEqual(neighbors('latest'), ['middle', null], 'a break from practice keeps the last week browsable');
 
     body(box.path, s => {
       s.practice.session.ended = false;
       s.practice.session.stopped = 'exhausted';
     });
-    assert.equal(journal.get().practice.reviewFeedbackUntil, until, 'finishing all prepared work also offers review');
+    assert.equal(journal.reconcileAndGet().practice.reviewFeedbackUntil, until, 'finishing all prepared work also offers review');
     body(box.path, s => { s.practice.session.stopped = 'failed'; });
-    assert.equal(journal.get().practice.reviewFeedbackUntil, null, 'a paused session takes precedence');
+    assert.equal(journal.reconcileAndGet().practice.reviewFeedbackUntil, null, 'a paused session takes precedence');
     body(box.path, s => { s.practice.session = { ...newSession(new Date(until)), ended: true }; });
-    assert.equal(journal.get().practice.reviewFeedbackUntil, null, 'a later session with no own feedback cannot recommend the previous one');
+    assert.equal(journal.reconcileAndGet().practice.reviewFeedbackUntil, null, 'a later session with no own feedback cannot recommend the previous one');
     db.prepare('DELETE FROM practice_attempts WHERE id<>?').run(attempts[0].id);
     db.exec('UPDATE practice_state SET revision=revision+1');
-    assert.equal(journal.get().practice.latestFeedbackId, 'legacy', 'an undated legacy journal can still open its latest attempt');
+    assert.equal(journal.reconcileAndGet().practice.latestFeedbackId, 'legacy', 'an undated legacy journal can still open its latest attempt');
     assert.deepEqual(neighbors('legacy'), [null, null]);
   } finally {
     db.close();
@@ -479,7 +479,7 @@ test('prior-day openers keep their targets in play until their closing cards are
 });
 
 function wrapPractice(j: Journal) {
-  const session = j.get().practice.session;
+  const session = j.reconcileAndGet().practice.session;
   assert.ok(session);
   return j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: session.id });
 }
@@ -544,7 +544,7 @@ test('a slow preparation cannot delay a ready card or overwrite an answer or cha
   gate.resolve();
   await background;
   assert.deepEqual(body(box.path).practice.cards, past);
-  assert.equal(j.get().attempts[0].answer, catalogue[0].answer);
+  assert.equal(j.reconcileAndGet().attempts[0].answer, catalogue[0].answer);
   using db = new DatabaseSync(box.path, { readOnly: true });
   assert.equal(events(db).filter(e => e.kind === 'answer').length, 1);
 });
@@ -648,7 +648,7 @@ test('reopened lessons mark the written target only where it is taught', async t
   }));
   function reopen() {
     const j = openJournal(box.path, demo);
-    try { return j.get().practice.card!.teaching; }
+    try { return j.reconcileAndGet().practice.card!.teaching; }
     finally { j.close(); }
   }
   const marked = { ...original, targetRanges: [{ start: 2, end: 3 }] };
@@ -694,7 +694,7 @@ test('only safe prompt and teaching text can be looked up until a practice answe
     }));
     const j = openJournal(box.path, demo);
     try {
-      const card = j.get().practice.card!;
+      const card = j.reconcileAndGet().practice.card!;
       assert.deepEqual(card.lookupParts, ['prompt', 'teaching-0-0']);
       assert.ok(!('answer' in card) && !('accepted' in card));
       const result = await j.act({ type: 'reveal', id: randomUUID(), cardId: card.id });
@@ -707,7 +707,7 @@ test('only safe prompt and teaching text can be looked up until a practice answe
       Object.assign(s.practice.cards[0], { prompt: '请他说「過來吃」。' });
     });
     const resumed = openJournal(box.path, demo);
-    try { assert.deepEqual(resumed.get().practice.card!.lookupParts, ['teaching-0-0']); }
+    try { assert.deepEqual(resumed.reconcileAndGet().practice.card!.lookupParts, ['teaching-0-0']); }
     finally { resumed.close(); }
   } finally { box.done(); }
 });
@@ -720,7 +720,7 @@ test('a Chinese comprehension cue opens for lookup after the learner chooses its
   body(box.path, s => Object.assign(s.practice.cards[0], exercise));
   const journal = openJournal(box.path, demo);
   try {
-    assert.deepEqual(journal.get().practice.card?.lookupParts, []);
+    assert.deepEqual(journal.reconcileAndGet().practice.card?.lookupParts, []);
     const answered = await journal.act({ type: 'answer', cardId: exercise.id, answer: exercise.answer, id: randomUUID() });
     assert.equal(answered.practice.result?.correct, true);
     assert.equal(answered.practice.card!.lookupParts, undefined);
@@ -741,7 +741,7 @@ test('revealed practice answer supplies the target reading, a catalog fallback, 
       });
       const j = openJournal(box.path, demo, undefined, undefined, () => word => catalog.get(word));
       try {
-        const card = j.get().practice.card!;
+        const card = j.reconcileAndGet().practice.card!;
         assert.equal(card.answerReading, undefined);
         const id = randomUUID();
         const state = await j.act({ type: 'reveal', id, cardId: card.id });
@@ -767,11 +767,11 @@ for (const [choice, outcome] of [
     const db = new DatabaseSync(box.path, { readOnly: true });
     try {
       // The fixture starts with the learner’s queued personal exercise.
-      const queued = j.get().practice.card!;
+      const queued = j.reconcileAndGet().practice.card!;
       await j.act({ id: randomUUID(), type: 'answer', cardId: queued.id, answer: queued.choices[0] });
       await j.act({ id: randomUUID(), type: 'next', cardId: queued.id });
       await settle(j);
-      const opening = j.get().practice.card!;
+      const opening = j.reconcileAndGet().practice.card!;
       assert.equal(opening.kind, 'refresh');
       assert.match(opening.prompt, /分心/);
       assert.deepEqual(opening.refreshTargetRanges?.map(({ start, end }) => opening.prompt.slice(start, end)), ['分心']);
@@ -803,21 +803,21 @@ for (const [choice, outcome] of [
       j.close();
       j = openJournal(box.path, demo);
       if (choice === 'refreshed') {
-        const note = j.get().practice.card!.refresher!;
+        const note = j.reconcileAndGet().practice.card!.refresher!;
         assert.match(note.note, /^分心/);
         assert.doesNotMatch(note.note, /fēn/i);
-        assert.deepEqual(j.get().practice.card!.answerReading, { form: '分心', pinyin: 'fēnxīn' });
+        assert.deepEqual(j.reconcileAndGet().practice.card!.answerReading, { form: '分心', pinyin: 'fēnxīn' });
         assert.match(note.callback, /在图书馆.*get distracted/);
       }
       if (choice === 'checked') {
-        const card = j.get().practice.card!;
+        const card = j.reconcileAndGet().practice.card!;
         assert.match(card.refreshMeaning!, /distract/i);
         assert.equal(card.answerReading, undefined);
         assert.equal(card.refresher, undefined);
       }
       assert.equal(j.getAttempt(action.id)!.attempt.answer, choice);
       if (choice !== 'remembered') {
-        const card = j.get().practice.card!;
+        const card = j.reconcileAndGet().practice.card!;
         assert.deepEqual(card.refreshTargetRanges, opening.refreshTargetRanges);
         assert.equal(card.lookupParts, undefined);
         await assert.rejects(j.act({ ...action, id: randomUUID() }), /not waiting/);
@@ -832,11 +832,11 @@ for (const [choice, outcome] of [
       assert.equal(saved.answer, choice);
       assert.equal(saved.checkOutcome, outcome);
       assert.equal(saved.result.correct, null);
-      assert.equal(j.get().attempts.filter(a => a.card.id === opening.id).length, 1);
+      assert.equal(j.reconcileAndGet().attempts.filter(a => a.card.id === opening.id).length, 1);
       assert.deepEqual(events(db).filter(e => e.kind === 'refresh'), openings);
       assert.deepEqual(j.priority(at).find(r => r.target.form === '分心'), before);
       for (let i = 0; i < 2; i++) await finishFixtureCard(j, box.path);
-      const recall = j.get().practice.card!;
+      const recall = j.reconcileAndGet().practice.card!;
       assert.equal(recall.kind, 'recall');
       assert.doesNotMatch(recall.prompt, /分心/);
       assert.notEqual(recall.prompt, opening.prompt);
@@ -859,10 +859,10 @@ for (const [choice, outcome] of [
       if (!correct) {
         await wrapPractice(j);
         // Other outstanding fixture work can also finish during wrap-up.
-        for (let i = 0; i < 8 && !j.get().practice.skipItems.some(item => item.attemptId === id); i++)
+        for (let i = 0; i < 8 && !j.reconcileAndGet().practice.skipItems.some(item => item.attemptId === id); i++)
           await finishFixtureCard(j, box.path);
-        const retry = j.get().practice.card!;
-        assert.deepEqual(j.get().practice.skipItems, [{ form: '分心', attemptId: id }]);
+        const retry = j.reconcileAndGet().practice.card!;
+        assert.deepEqual(j.reconcileAndGet().practice.skipItems, [{ form: '分心', attemptId: id }]);
         const done = randomUUID();
         assert.equal((await j.act({ id: done, type: 'answer', cardId: retry.id, answer: '分心' })).practice.result?.correct, true);
         assert.equal(eventById(db, done)?.context.sourceAnswerId, id);
@@ -891,9 +891,9 @@ test('a legacy refresh session resumes its help or checks the prepared meaning w
     });
     const j = openJournal(box.path, demo);
     try {
-      const card = j.get().practice.card!;
+      const card = j.reconcileAndGet().practice.card!;
       assert.ok(card.refreshTargetRanges?.length);
-      assert.ok(!j.get().attempts.some(a => a.card.id === card.id && a.card.kind === 'refresh'));
+      assert.ok(!j.reconcileAndGet().attempts.some(a => a.card.id === card.id && a.card.kind === 'refresh'));
       if (choice === 'refreshed') {
         assert.equal(card.refresher?.callback, 'You used it at the station.');
       } else if (choice === 'checked') {
@@ -919,7 +919,7 @@ test('a legacy refresh session resumes its help or checks the prepared meaning w
 
 /** Move through the fixture using the reference reply for incidental cards. */
 async function finishFixtureCard(j: Journal, path: string) {
-  const card = j.get().practice.card!;
+  const card = j.reconcileAndGet().practice.card!;
   if (card.kind === 'lesson') await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
   else if (card.kind === 'refresh') await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: card.id, choice: 'remembered' });
   else if (card.kind === 'reminder') await answerAndNext(j, "I've got this");
@@ -935,10 +935,10 @@ test('the offline week serves a read check in the sentence of its latest lookup'
   await buildFixture(box.path);
   const j = openJournal(box.path, demo);
   t.after(() => { j.close(); box.done(); });
-  let card = j.get().practice.card;
+  let card = j.reconcileAndGet().practice.card;
   for (let i = 0; i < 20 && card && card.kind !== 'read'; i++) {
     await finishFixtureCard(j, box.path);
-    card = j.get().practice.card;
+    card = j.reconcileAndGet().practice.card;
   }
   assert.ok(card?.kind === 'read');
   assert.equal(card.readCheck?.form, '一群');
@@ -965,11 +965,11 @@ test('a revealed fixture word rotates through fresh clozes, survives reopening, 
   try {
     // Reach the refresh recall for 分心 in the fixture's running Daily mix.
     for (let i = 0; i < 15; i++) {
-      const card = j.get().practice.card!;
+      const card = j.reconcileAndGet().practice.card!;
       if (card.kind === 'recall' && body(box.path).practice.cards.find(c => c.id === card.id)?.answer === '分心') break;
       await finishFixtureCard(j, box.path);
     }
-    const original = j.get().practice.card!;
+    const original = j.reconcileAndGet().practice.card!;
     assert.equal(original.kind, 'recall');
     const reveal = { type: 'reveal' as const, cardId: original.id, id: randomUUID() };
     const item = { form: '分心', attemptId: reveal.id };
@@ -980,15 +980,15 @@ test('a revealed fixture word rotates through fresh clozes, survives reopening, 
     assert.equal(calls, 1, 'replaying the submission prepares one alternative');
     j.close();
     j = openJournal(box.path, backend);
-    const served = new Set(j.get().attempts.map(a => a.card.prompt));
+    const served = new Set(j.reconcileAndGet().attempts.map(a => a.card.prompt));
     await j.act({ type: 'next', id: randomUUID(), cardId: original.id });
     for (let i = 0; i < 2; i++) {
-      assert.ok(!j.get().practice.skipItems.some(it => it.attemptId === reveal.id));
-      served.add(j.get().practice.card!.prompt);
+      assert.ok(!j.reconcileAndGet().practice.skipItems.some(it => it.attemptId === reveal.id));
+      served.add(j.reconcileAndGet().practice.card!.prompt);
       await finishFixtureCard(j, box.path);
     }
-    const variant = j.get().practice.card!;
-    assert.deepEqual(j.get().practice.skipItems, [item]);
+    const variant = j.reconcileAndGet().practice.card!;
+    assert.deepEqual(j.reconcileAndGet().practice.skipItems, [item]);
     assert.equal(variant.kind, 'recall');
     assert.match(variant.prompt, /[_＿]+/);
     assert.doesNotMatch(variant.prompt, /分心/);
@@ -998,10 +998,10 @@ test('a revealed fixture word rotates through fresh clozes, survives reopening, 
     const cues = new Set([original.prompt]);
     const answers = [['放心', false], ['分心', true], ['放心', false], ['分心', true], ['分心', true]] as const;
     for (const [index, [typed, correct]] of answers.entries()) {
-      for (let i = 0; i < 8 && !j.get().practice.skipItems.some(it => it.attemptId === reveal.id); i++)
+      for (let i = 0; i < 8 && !j.reconcileAndGet().practice.skipItems.some(it => it.attemptId === reveal.id); i++)
         await finishFixtureCard(j, box.path);
-      const card = j.get().practice.card!;
-      assert.deepEqual(j.get().practice.skipItems, [item], 'the same lapse stays open');
+      const card = j.reconcileAndGet().practice.card!;
+      assert.deepEqual(j.reconcileAndGet().practice.skipItems, [item], 'the same lapse stays open');
       assert.notEqual(card.prompt, previousCue, 'rotate when another cue is available');
       previousCue = card.prompt;
       cues.add(card.prompt);
@@ -1019,11 +1019,11 @@ test('a revealed fixture word rotates through fresh clozes, survives reopening, 
       if (index === answers.length - 1) await wrapPractice(j);
       else await j.act({ type: 'next', id: randomUUID(), cardId: card.id });
     }
-    for (let i = 0; i < 8 && !j.get().practice.session?.ended; i++) {
-      assert.ok(!j.get().practice.skipItems.some(it => it.attemptId === reveal.id));
+    for (let i = 0; i < 8 && !j.reconcileAndGet().practice.session?.ended; i++) {
+      assert.ok(!j.reconcileAndGet().practice.skipItems.some(it => it.attemptId === reveal.id));
       await finishFixtureCard(j, box.path);
     }
-    assert.ok(j.get().practice.session?.ended, 'the second success after the last miss closes the item');
+    assert.ok(j.reconcileAndGet().practice.session?.ended, 'the second success after the last miss closes the item');
     assert.ok(cues.size <= 3, 'the word has its original cue and at most two variants');
     assert.equal(calls, 2, 'extra misses reuse the two alternatives');
   } finally {
@@ -1185,7 +1185,7 @@ for (const unavailable of ['two variants already prepared', 'legacy retry alread
       assert.equal(shown?.prompt, cue);
       finish();
       await feedback;
-      assert.equal(j.get().practice.card?.id, shown.id);
+      assert.equal(j.reconcileAndGet().practice.card?.id, shown.id);
       assert.ok(judgments(db).some(j => j.eventId === miss && j.source === 'tutor' &&
         !!j.body && typeof j.body === 'object' && 'choice' in j.body && j.body.choice === 'contrast' &&
         'effectiveChoice' in j.body && j.body.effectiveChoice === 'keep'));
@@ -1233,7 +1233,7 @@ test('pending feedback from a legacy miss cannot release a retry the learner alr
     late = true;
     feedback = j.act(action);
     await Promise.race([preparing, feedback.then(() => assert.fail('Legacy feedback did not start.'))]);
-    const [item] = j.get().practice.skipItems;
+    const [item] = j.reconcileAndGet().practice.skipItems;
     assert.deepEqual(item, { attemptId: miss, form: '也' });
     await j.act({ type: 'skipForToday', id: randomUUID(), cardId: original.id, ...item });
     finish();
@@ -1286,7 +1286,7 @@ for (const ready of ['during the gap', 'after the retry appears'] as const) {
       assert.equal(eventById(db, id)?.context.correct, false, 'the miss is durable during generation');
       await j.act({ type: 'next', id: randomUUID(), cardId: original.id });
       for (let i = 0; i < 2; i++) {
-        const card = j.get().practice.card!;
+        const card = j.reconcileAndGet().practice.card!;
         await answerAndNext(j, body(box.path).practice.cards.find(c => c.id === card.id)!.answer);
         if (i === 0 && ready === 'during the gap') {
           held.release();
@@ -1294,14 +1294,14 @@ for (const ready of ['during the gap', 'after the retry appears'] as const) {
         }
       }
       if (ready === 'after the retry appears') {
-        const fallback = j.get().practice.card!;
+        const fallback = j.reconcileAndGet().practice.card!;
         assert.deepEqual([fallback.kind, fallback.prompt, fallback.choices], ['choice', original.prompt, original.choices]);
         held.release();
         await settle(j);
-        assert.deepEqual(j.get().practice.card, fallback, 'late preparation never swaps a visible exercise');
+        assert.deepEqual(j.reconcileAndGet().practice.card, fallback, 'late preparation never swaps a visible exercise');
         await answerAndNext(j, '修复');
       }
-      const variant = j.get().practice.card!;
+      const variant = j.reconcileAndGet().practice.card!;
       assert.equal(variant.kind, 'recall');
       assert.match(variant.prompt, /照片/);
       assert.doesNotMatch(variant.prompt, /修复|修復/);
@@ -1371,11 +1371,11 @@ for (const [kind, form, cue, successes] of [
       assert.equal(calls, kind === 'word' ? 1 : 0);
       await wrapPractice(j);
       for (let i = 0; i < successes; i++) {
-        assert.equal(j.get().practice.card?.prompt, cue);
-        assert.deepEqual(j.get().practice.skipItems, [{ form, attemptId }]);
+        assert.equal(j.reconcileAndGet().practice.card?.prompt, cue);
+        assert.deepEqual(j.reconcileAndGet().practice.skipItems, [{ form, attemptId }]);
         await answerAndNext(j, form);
       }
-      assert.ok(j.get().practice.session?.ended);
+      assert.ok(j.reconcileAndGet().practice.session?.ended);
       assert.equal(calls, kind === 'word' ? 1 : 0, 'a correct answer never starts a generation');
     } finally {
       db.close();
@@ -1393,17 +1393,17 @@ test('skipping an unanswered word variant withholds the original choice for the 
   const db = new DatabaseSync(box.path, { readOnly: true });
   try {
     await j.act({ type: 'timeZone', id: randomUUID(), timeZone: 'America/New_York' });
-    const original = j.get().practice.card!;
+    const original = j.reconcileAndGet().practice.card!;
     assert.equal(original.kind, 'choice');
     const id = randomUUID();
     await j.act({ type: 'reveal', id, cardId: original.id });
     await settle(j);
     await j.act({ type: 'next', id: randomUUID(), cardId: original.id });
     for (let i = 0; i < 2; i++) await finishFixtureCard(j, box.path);
-    const variant = j.get().practice.card!;
+    const variant = j.reconcileAndGet().practice.card!;
     assert.equal(variant.kind, 'recall');
     assert.notEqual(variant.prompt, original.prompt);
-    assert.deepEqual(j.get().practice.skipItems, [{ form: '只是', attemptId: id }]);
+    assert.deepEqual(j.reconcileAndGet().practice.skipItems, [{ form: '只是', attemptId: id }]);
     const skip = randomUUID();
     const response = await j.act({ type: 'skipForToday', id: skip, cardId: variant.id, attemptId: id, form: '只是' });
     assert.ok(response.attempts.every(a => a.card.id !== variant.id));
@@ -1501,12 +1501,12 @@ for (const answer of [marriageCard.answer, ...marriageCard.accepted]) {
         await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
         for (let i = 0; i < 2; i++) {
           await settle(j);
-          assert.notEqual(j.get().practice.card?.prompt, original.prompt);
+          assert.notEqual(j.reconcileAndGet().practice.card?.prompt, original.prompt);
           await finishFixtureCard(j, box.path);
         }
-        card = j.get().practice.card!;
+        card = j.reconcileAndGet().practice.card!;
         assert.equal(card.prompt, original.prompt);
-        assert.deepEqual(j.get().practice.skipItems, [{ form: marriageCard.answer, attemptId: origin }]);
+        assert.deepEqual(j.reconcileAndGet().practice.skipItems, [{ form: marriageCard.answer, attemptId: origin }]);
         const id = randomUUID();
         const response = await j.act({ id, type: 'answer', cardId: card.id, answer: typed });
         assert.equal(response.practice.result?.correct, correct);
@@ -1545,7 +1545,7 @@ test('skipping on a result preserves the reveal and suppresses the expression un
     await j.act({ id, type: 'reveal', cardId: card.id });
     await settle(j);
     const original = eventById(db, id);
-    const originalAttempt = j.get().attempts.at(-1);
+    const originalAttempt = j.reconcileAndGet().attempts.at(-1);
     const skip = { type: 'skipForToday' as const, id: randomUUID(), cardId: card.id, attemptId: id, form: '修复' };
     const after = await j.act(skip);
     assert.deepEqual(after.practice.skipItems, []);
@@ -1564,7 +1564,7 @@ test('skipping on a result preserves the reveal and suppresses the expression un
     assert.ok(next.practice.card);
     assert.notEqual(next.practice.card.prompt, otherCue, 'a different exercise on the skipped expression is also withheld');
     await wrapPractice(j);
-    assert.equal(j.get().practice.session?.ended, true, 'the skipped retry cannot hold the session open');
+    assert.equal(j.reconcileAndGet().practice.session?.ended, true, 'the skipped retry cannot hold the session open');
     const today = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
     assert.equal(today.practice.card, null, 'today’s skip also applies to replaying the choice');
     t.mock.timers.setTime(Date.parse('2026-11-28T05:00:00Z'));
@@ -1618,9 +1618,9 @@ test('an offline fixture correction returns in a new setting and its recall link
   let j = openJournal(box.path, backend);
   const db = new DatabaseSync(box.path, { readOnly: true });
   try {
-    for (let i = 0; i < 20 && !j.get().practice.card?.prompt.includes('一直盯着阳台'); i++)
+    for (let i = 0; i < 20 && !j.reconcileAndGet().practice.card?.prompt.includes('一直盯着阳台'); i++)
       await finishFixtureCard(j, box.path);
-    const opener = j.get().practice.card!;
+    const opener = j.reconcileAndGet().practice.card!;
     assert.equal(opener.kind, 'open');
     assert.match(opener.prompt, /一直盯着阳台/);
     assert.equal(j.priority().some(r => r.target.form === '过来吃'), false);
@@ -1641,13 +1641,13 @@ test('an offline fixture correction returns in a new setting and its recall link
     await settle(j);
     j.close();
     j = openJournal(box.path, backend);
-    assert.deepEqual(j.get().practice.result, first.practice.result);
+    assert.deepEqual(j.reconcileAndGet().practice.result, first.practice.result);
     await j.act({ id: randomUUID(), type: 'next', cardId: opener.id });
     for (let i = 0; i < 2; i++) {
-      assert.notEqual(j.get().practice.card?.id, reservation.context.cardId);
+      assert.notEqual(j.reconcileAndGet().practice.card?.id, reservation.context.cardId);
       await finishFixtureCard(j, box.path);
     }
-    const recall = j.get().practice.card!;
+    const recall = j.reconcileAndGet().practice.card!;
     assert.deepEqual([recall.kind, recall.id, recall.prompt], ['recall', reservation.context.cardId, reservation.context.prompt]);
     assert.match(recall.translation!, /Dinner/);
     assert.equal(recall.hint, 'come over and eat');
@@ -1670,10 +1670,10 @@ test('an offline fixture correction returns in a new setting and its recall link
     assert.ok(j.priority().find(r => r.target.form === '过来吃')?.reasons.some(reason => reason.includes('missed')));
     await j.act({ id: randomUUID(), type: 'next', cardId: recall.id });
     for (let i = 0; i < 2; i++) {
-      assert.notEqual(j.get().practice.card?.prompt, recall.prompt);
+      assert.notEqual(j.reconcileAndGet().practice.card?.prompt, recall.prompt);
       await finishFixtureCard(j, box.path);
     }
-    const repeated = j.get().practice.card!;
+    const repeated = j.reconcileAndGet().practice.card!;
     assert.equal(repeated.prompt, recall.prompt);
     const revealed = randomUUID();
     const reveal = await j.act({ id: revealed, type: 'reveal', cardId: repeated.id });
@@ -1683,9 +1683,9 @@ test('an offline fixture correction returns in a new setting and its recall link
     await settle(j);
     assert.deepEqual(calls, ['miss'], 'only the typed miss asks the tutor about its retry');
     await wrapPractice(j);
-    for (let i = 0; i < 8 && j.get().practice.card?.prompt !== recall.prompt; i++)
+    for (let i = 0; i < 8 && j.reconcileAndGet().practice.card?.prompt !== recall.prompt; i++)
       await finishFixtureCard(j, box.path);
-    const last = j.get().practice.card!;
+    const last = j.reconcileAndGet().practice.card!;
     assert.equal(last.prompt, recall.prompt, 'the revealed callback remains open during wrap-up');
     const correct = randomUUID();
     const completed = await j.act({ id: correct, type: 'answer', cardId: last.id, answer: '過來吃' });
@@ -1774,14 +1774,14 @@ for (const firstCloser of ['retry', 'callback'] as const) {
       await settle(j);
       j.close();
       j = openJournal(box.path, backend);
-      assert.deepEqual(j.get().practice.skipItems, result.practice.skipItems);
+      assert.deepEqual(j.reconcileAndGet().practice.skipItems, result.practice.skipItems);
       await settle(j);
       const prepared = [practiceCalls, refreshCalls];
       await wrapPractice(j);
       // Both missed words owe two correct answers. The refresh and unrelated correction owe one each.
       const owed = ['只是', '分心', '也', '又', '只是', '也'];
       while (owed.length) {
-        const card = j.get().practice.card!;
+        const card = j.reconcileAndGet().practice.card!;
         const form = body(box.path).practice.cards.find(c => c.id === card.id)!.answer;
         const index = owed.indexOf(form);
         assert.notEqual(index, -1, 'unexpected extra closer for ' + form);
@@ -1796,15 +1796,15 @@ for (const firstCloser of ['retry', 'callback'] as const) {
           assert.match(card.translation!, /just browsing/, 'the callback serves as the retry of the missed choice');
         if (form === '也') assert.equal(card.prompt, target.prompt, 'the other correction leaves the original retry open');
         if (form === '又') {
-          const before = j.get().attempts;
+          const before = j.reconcileAndGet().attempts;
           const skipped = await j.act({ id: randomUUID(), type: 'skipForToday', cardId: card.id, form, attemptId: secondMiss });
           assert.deepEqual(skipped.attempts, before, 'skipping an unanswered callback records no attempt');
           assert.equal(events(db).find(e => e.kind === 'skip')?.ref, secondMiss);
         } else await answerAndNext(j, form);
         if (owed.length) await settle(j);
       }
-      assert.equal(j.get().practice.session?.ended, true);
-      assert.equal(j.get().practice.card, null);
+      assert.equal(j.reconcileAndGet().practice.session?.ended, true);
+      assert.equal(j.reconcileAndGet().practice.card, null);
       assert.equal(events(db).filter(e => e.kind === 'refresh').length, 1);
       assert.deepEqual([practiceCalls, refreshCalls], prepared, 'finishing the open work required no more ordinary practice or refresh generation');
       assert.equal(result.attempts.find(a => a.id === firstMiss)?.card.followUp, undefined);
@@ -1918,7 +1918,7 @@ test('a second refresh opens while the first still needs its recall', async () =
     await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle(j);
-    const first = j.get().practice.card!;
+    const first = j.reconcileAndGet().practice.card!;
     assert.equal(first.kind, 'refresh');
     const second = (await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: first.id, choice: 'remembered' })).practice.card!;
     assert.equal(second.kind, 'refresh');
@@ -1927,7 +1927,7 @@ test('a second refresh opens while the first still needs its recall', async () =
     const owed = new Set(['分心', '透透气']);
     for (let i = 0; i < 2; i++) {
       await settle(j);
-      const card = j.get().practice.card!;
+      const card = j.reconcileAndGet().practice.card!;
       assert.equal(card.kind, 'recall');
       const form = body(box.path).practice.cards.find(c => c.id === card.id)!.answer;
       assert.ok(owed.delete(form), 'each recall closes its own refresh');
@@ -1953,9 +1953,9 @@ test('wrapping up delivers the reserved recall even when other card generation h
     await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle(j);
-    const opening = j.get().practice.card!;
+    const opening = j.reconcileAndGet().practice.card!;
     assert.equal(opening.kind, 'refresh');
-    assert.equal(j.get().practice.session?.stopped, null, 'a failed speculative opening leaves owed work untouched');
+    assert.equal(j.reconcileAndGet().practice.session?.stopped, null, 'a failed speculative opening leaves owed work untouched');
     await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: opening.id, choice: 'remembered' });
     const closing = await wrapPractice(j);
     assert.equal(closing.practice.done, false);
@@ -1986,9 +1986,9 @@ test('empty preparations leave no card ready', async () => {
     await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle(j);
-    const session = j.get().practice.session!;
+    const session = j.reconcileAndGet().practice.session!;
     assert.equal(session.stopped, 'exhausted');
-    assert.equal(j.get().practice.done, true);
+    assert.equal(j.reconcileAndGet().practice.done, true);
     assert.ok(practiceCalls >= 5, 'a few empty turns cannot suppress later selections');
   } finally {
     j.close();
@@ -2018,7 +2018,7 @@ test('Daily mix can ask an everyday question after every candidate gave an empty
   }
   assert.equal(calls[6].openWriting!.material, 'none');
   assert.equal(calls[6].preparationRetry, undefined);
-  assert.match(j.get().practice.card!.prompt, /早上.*吃什么/);
+  assert.match(j.reconcileAndGet().practice.card!.prompt, /早上.*吃什么/);
 });
 
 test('an answer and its tutor observation roll back together and can be retried', async t => {
@@ -2035,13 +2035,13 @@ test('an answer and its tutor observation roll back together and can be retried'
   const start = await j.act({ type: 'practice', id: 'start', mode: 'Daily mix' });
   assert.equal(start.practice.card?.kind, 'open');
   await settle(j);
-  const before = j.get();
+  const before = j.reconcileAndGet();
   const answer = { type: 'answer', id: 'submission', cardId: start.practice.card.id, answer: '我可不可以先用英文说吗？' } as const;
 
   db.exec(`CREATE TRIGGER interrupt_answer BEFORE INSERT ON receipts WHEN NEW.id='submission'
     BEGIN SELECT RAISE(ABORT, 'interrupted commit'); END`);
   await assert.rejects(j.actPractice(answer), /interrupted commit/);
-  assert.deepEqual(j.get(), before);
+  assert.deepEqual(j.reconcileAndGet(), before);
   assert.equal(eventById(db, answer.id), undefined);
   db.exec('DROP TRIGGER interrupt_answer');
 
@@ -2072,7 +2072,7 @@ test('practice migrates once with its in-flight deck, queued cards, daily credit
   assert.deepEqual(before.practice, original.practice);
   const migrated = openJournal(box.path, demo);
   try {
-    const full = migrated.get();
+    const full = migrated.reconcileAndGet();
     assert.deepEqual(full.practice, original.practice);
     assert.deepEqual(full.attempts, original.attempts);
     assert.deepEqual(full.tutor, original.tutor);
@@ -2110,7 +2110,7 @@ test('a deck saved before sessions existed is put away, and the next visit start
   });
   const j = openJournal(box.path, demo);
   try {
-    let s = j.get();
+    let s = j.reconcileAndGet();
     assert.equal(s.practice.card, null, 'the stale deck is not served as if current');
     assert.equal(s.practice.done, false, 'the practice page starts a session on its own');
     s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
@@ -2144,7 +2144,7 @@ test('a legacy session ended two hours ago keeps its prepared card for a later s
   });
   const j = openJournal(box.path, demo);
   try {
-    let s = j.get();
+    let s = j.reconcileAndGet();
     assert.equal(s.practice.card, null);
     assert.equal(s.practice.done, true, 'the finished session is still available later that day');
     s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
@@ -2176,7 +2176,7 @@ test('a stored Build vocabulary session is put away on open, and its cards that 
   });
   const j = openJournal(box.path, demo);
   try {
-    let s = j.get();
+    let s = j.reconcileAndGet();
     assert.deepEqual([s.practice.mode, s.practice.card], ['Daily mix', null], 'the old session is put away');
     s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(s.practice.card?.id, 'queued', 'an ordinary queued card still comes back');
@@ -2244,7 +2244,7 @@ async function startWithLesson(j: Journal) {
   return s.practice.card!;
 }
 async function answerAndNext(j: Journal, answer: string) {
-  const card = j.get().practice.card!;
+  const card = j.reconcileAndGet().practice.card!;
   await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer });
   return j.act({ id: randomUUID(), type: 'next', cardId: card.id });
 }
@@ -2256,12 +2256,12 @@ test('a taught word is never checked right after its lesson: it returns as typed
     const lesson = await startWithLesson(j);
     await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
     await settle(j);
-    let s = j.get();
+    let s = j.reconcileAndGet();
     assert.equal(s.practice.card?.purpose, 'material', 'the session moves on after the lesson');
     await finishFixtureCard(j, box.path);
-    assert.equal(j.get().practice.card?.purpose, 'material');
+    assert.equal(j.reconcileAndGet().practice.card?.purpose, 'material');
     await finishFixtureCard(j, box.path);
-    s = j.get();
+    s = j.reconcileAndGet();
     assert.equal(s.practice.card?.kind, 'recall');
     assert.equal(s.practice.card?.purpose, 'settle');
     s = await j.act({ id: randomUUID(), type: 'answer', cardId: s.practice.card!.id, answer: '透透气' });
@@ -2285,13 +2285,13 @@ test('returning to active feedback on a new waking day keeps the card and serves
   await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
   await settle(j);
   for (let i = 0; i < 2; i++) await finishFixtureCard(j, box.path);
-  assert.equal(j.get().practice.card?.purpose, 'settle');
+  assert.equal(j.reconcileAndGet().practice.card?.purpose, 'settle');
   await answerAndNext(j, '透透气');
   await settle(j);
 
   const later = j.priority(new Date('2026-12-30T16:00:00Z')).find(row => row.target.form === '透透气');
   assert.ok(later?.life);
-  const current = j.get().practice.card!;
+  const current = j.reconcileAndGet().practice.card!;
   const answered = await j.act({ type: 'answer', cardId: current.id, answer: '朋友帮我修复了。', id: randomUUID() });
   t.mock.timers.setTime(Date.parse(later.life.due + 'T16:00:00Z'));
   assert.equal(j.priority().find(row => row.target.form === '透透气')?.stage, 'scheduled');
@@ -2301,10 +2301,10 @@ test('returning to active feedback on a new waking day keeps the card and serves
   assert.deepEqual(resumed.practice.result, answered.practice.result);
   await j.act({ type: 'next', cardId: current.id, id: randomUUID() });
   await settle(j);
-  for (let i = 0; i < AHEAD && j.get().practice.card?.purpose === 'material'; i++) {
+  for (let i = 0; i < AHEAD && j.reconcileAndGet().practice.card?.purpose === 'material'; i++) {
     await finishFixtureCard(j, box.path);
   }
-  assert.equal(j.get().practice.card?.purpose, 'settle', 'the previous lesson and first recall no longer block its scheduled recall');
+  assert.equal(j.reconcileAndGet().practice.card?.purpose, 'settle', 'the previous lesson and first recall no longer block its scheduled recall');
 });
 
 test('yesterday’s exhausted search expires even when a prepared starter still awaits its answer', async t => {
@@ -2317,19 +2317,19 @@ test('yesterday’s exhausted search expires even when a prepared starter still 
   await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
   await finishFixtureCard(j, box.path);
   await finishFixtureCard(j, box.path);
-  const lastStarter = j.get().practice.card!;
+  const lastStarter = j.reconcileAndGet().practice.card!;
   body(box.path, ({ practice }) => { practice.session.stopped = 'exhausted'; });
   await j.act({ type: 'addWord', text: '透透气', id: randomUUID() });
   await settle(j);
 
   t.mock.timers.setTime(Date.parse('2026-12-10T09:00:00Z'));
   await j.curate();
-  const returned = j.get().practice;
+  const returned = j.reconcileAndGet().practice;
   assert.equal(returned.card?.id, lastStarter.id);
   assert.equal(returned.session?.stopped, null);
   await finishFixtureCard(j, box.path);
-  assert.equal(j.get().practice.card?.kind, 'lesson');
-  assert.equal(j.get().practice.card?.prompt, '透透气');
+  assert.equal(j.reconcileAndGet().practice.card?.kind, 'lesson');
+  assert.equal(j.reconcileAndGet().practice.card?.prompt, '透透气');
 });
 
 test('wrapping up serves the prebuilt first recall immediately and parks unrelated cards', async t => {
@@ -2338,7 +2338,7 @@ test('wrapping up serves the prebuilt first recall immediately and parks unrelat
   t.after(() => { j.close(); box.done(); });
   const lesson = await startWithLesson(j);
   await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
-  const parked = j.get().practice.card!;
+  const parked = j.reconcileAndGet().practice.card!;
   const wrap = await wrapPractice(j);
   assert.equal(wrap.practice.session?.waiting, false);
   assert.equal(wrap.practice.card?.purpose, 'settle');
@@ -2412,7 +2412,7 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
     const lesson = legacyLesson(box.path);
     await j.act({ type: 'next', id: randomUUID(), cardId: lesson.id });
     await preparing;
-    const opener = j.get().practice.card!;
+    const opener = j.reconcileAndGet().practice.card!;
     assert.equal(opener.kind, 'open');
     const original = randomUUID();
     const corrected = await j.act({ type: 'answer', id: original, cardId: opener.id, answer: '去外面拿空气。' });
@@ -2455,7 +2455,7 @@ test('Skip for today releases a lesson form before wrap-up', async t => {
   assert.equal(end.practice.session?.ended, true);
   assert.equal(end.practice.card, null);
   await settle(j);
-  assert.equal(j.get().practice.done, true);
+  assert.equal(j.reconcileAndGet().practice.done, true);
 });
 
 test('a learner who leaves before a taught word’s recall finds it first in line next session', async () => {
@@ -2487,11 +2487,11 @@ test('a flagged exercise is marked on its attempt and recorded, and leaves Past 
     await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
     await settle(j);
     for (let i = 0; i < 2; i++) await finishFixtureCard(j, box.path);
-    const card = j.get().practice.card!;
+    const card = j.reconcileAndGet().practice.card!;
     assert.equal(card.kind, 'recall');
     await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: '不知道' });
-    assert.equal(j.get().practice.canReviewMisses, true);
-    const attempt = j.get().attempts.at(-1)!;
+    assert.equal(j.reconcileAndGet().practice.canReviewMisses, true);
+    const attempt = j.reconcileAndGet().attempts.at(-1)!;
     const s = await j.act({ id: randomUUID(), type: 'flagExercise', attemptId: attempt.id });
     assert.ok(s.attempts.at(-1)!.flagged);
     assert.deepEqual(s.practice.skipItems, [], 'flagging the original miss withdraws its retry');
@@ -2518,7 +2518,7 @@ test('flagging a missed retry withdraws that exercise without skipping the expre
     await j.act({ type: 'reveal', id: first, cardId: original.id });
     await j.act({ type: 'next', id: randomUUID(), cardId: original.id });
     for (let i = 0; i < 2; i++) await finishFixtureCard(j, box.path);
-    const retry = j.get().practice.card!;
+    const retry = j.reconcileAndGet().practice.card!;
     assert.equal(retry.prompt, original.prompt);
     const miss = randomUUID();
     const result = await j.act({ type: 'answer', id: miss, cardId: retry.id, answer: '修理' });
@@ -2557,7 +2557,7 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
       await finishFixtureCard(j, box.path);
     }
     await settle(j);
-    assert.equal(j.get().practice.card?.purpose, 'settle');
+    assert.equal(j.reconcileAndGet().practice.card?.purpose, 'settle');
     assert.equal(priority()?.stage, 'first');
     t.mock.timers.setTime(Date.parse('2026-11-26T12:00:00Z'));
     await wrapPractice(j);
@@ -2575,11 +2575,11 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     for (let i = 0; i < 3; i++) {
       await settle(j);
-      if (j.get().practice.card?.purpose === 'settle') break;
+      if (j.reconcileAndGet().practice.card?.purpose === 'settle') break;
       await finishFixtureCard(j, box.path);
     }
     await settle(j);
-    const card = j.get().practice.card!;
+    const card = j.reconcileAndGet().practice.card!;
     assert.equal(card.purpose, 'settle');
     const id = randomUUID();
     const revealed = await j.act({ id, type: 'reveal', cardId: card.id });
@@ -2632,7 +2632,7 @@ test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waki
     const first = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
     setClock('2026-11-25T00:00:30Z');
     await j.act({ id: randomUUID(), type: 'answer', cardId: first.id, answer: catalogue[0].answer });
-    const wrap = { id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id } as const;
+    const wrap = { id: randomUUID(), type: 'wrapPractice', sessionId: j.reconcileAndGet().practice.session!.id } as const;
     assert.equal((await j.act(wrap)).practice.daily.spentSeconds, 30);
     assert.equal((await j.act(wrap)).practice.daily.spentSeconds, 30, 'replaying a receipt gives no extra time');
     j.close();
@@ -2649,16 +2649,16 @@ test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waki
     setClock('2026-11-25T06:00:35Z');
     await answerAndNext(j, catalogue[1].answer);
     setClock('2026-11-25T08:59:59Z');
-    assert.equal(j.get().practice.daily.spentSeconds, 65);
+    assert.equal(j.reconcileAndGet().practice.daily.spentSeconds, 65);
     setClock('2026-11-25T09:00:00Z');
-    assert.equal(j.get().practice.daily.spentSeconds, 0);
+    assert.equal(j.reconcileAndGet().practice.daily.spentSeconds, 0);
     seedCatalogue(box.path);
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     setClock('2026-11-25T09:00:12Z');
-    const card = j.get().practice.card!;
+    const card = j.reconcileAndGet().practice.card!;
     await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: body(box.path).practice.cards[0].answer });
     await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
-    assert.equal(j.get().practice.daily.spentSeconds, 12);
+    assert.equal(j.reconcileAndGet().practice.daily.spentSeconds, 12);
   } finally {
     j.close();
     box.done();
@@ -2680,8 +2680,8 @@ test('an in-flight timed session carries its saved total forward once and keeps 
       Object.assign(s.practice.session, { budget: 600, spent: 580, estimated: 570 });
     });
     j = openJournal(box.path, demo);
-    assert.equal(j.get().practice.daily.spentSeconds, 580);
-    assert.equal(j.get().practice.card?.id, first.id);
+    assert.equal(j.reconcileAndGet().practice.daily.spentSeconds, 580);
+    assert.equal(j.reconcileAndGet().practice.card?.id, first.id);
     t.mock.timers.tick(30_000);
     const next = await answerAndNext(j, catalogue[0].answer);
     assert.deepEqual(next.practice.daily, { spentSeconds: 610, targetSeconds: DAILY_TARGET_SECONDS });
@@ -2718,21 +2718,21 @@ test('a post-target fifth lesson drains its recall without vetoing a sixth word'
     await j.act({ id: randomUUID(), type: 'next', cardId: state.practice.card.id });
     assert.equal(j.priority().find(row => row.fresh)?.target.form, '鸟食', 'the fifth word leaves another available');
     await settle(j);
-    assert.equal(j.get().practice.card?.purpose, 'settle', 'even without a spacer the first recall is served');
+    assert.equal(j.reconcileAndGet().practice.card?.purpose, 'settle', 'even without a spacer the first recall is served');
     await answerAndNext(j, '透透气');
     await settle(j);
-    state = j.get();
+    state = j.reconcileAndGet();
     assert.equal(events(db).filter(event => event.kind === 'lesson').length, 5);
     assert.equal(state.practice.card?.kind, 'lesson');
     assert.equal(state.practice.card.prompt, '鸟食', 'the same waking day can include a sixth word');
     await j.act({ id: randomUUID(), type: 'next', cardId: state.practice.card.id });
     assert.equal(events(db).filter(event => event.kind === 'lesson').length, 6);
-    assert.equal(j.get().practice.card?.purpose, 'settle');
+    assert.equal(j.reconcileAndGet().practice.card?.purpose, 'settle');
     await answerAndNext(j, '鸟食');
     assert.deepEqual(events(db).filter(e => e.kind === 'answer' && e.context.stage === 'first')
       .map(e => [e.targets[0], e.context.correct]), [['透透气', true], ['鸟食', true]]);
-    assert.ok(j.get().practice.done);
-    assert.equal(j.get().practice.session?.stopped, 'exhausted');
+    assert.ok(j.reconcileAndGet().practice.done);
+    assert.equal(j.reconcileAndGet().practice.session?.stopped, 'exhausted');
     t.mock.timers.setTime(Date.parse('2026-11-25T09:00:00Z')); // 4 a.m.
     assert.ok(!j.priority().some(row => row.fresh));
   } finally {

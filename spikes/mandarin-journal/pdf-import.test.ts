@@ -94,7 +94,7 @@ test('PDF imports validate the fingerprint, title, text and paragraph limits bef
   for (const fields of invalid) assert.equal(actionSchema.safeParse({ ...request, ...fields }).success, false);
   const journal = openJournal(':memory:');
   try {
-    const before = journal.get();
+    const before = journal.reconcileAndGet();
     const invalidText: [string[], number][] = [
       [[], 422],
       [['  ', '——', '\uFFFD'], 422],
@@ -106,7 +106,7 @@ test('PDF imports validate the fingerprint, title, text and paragraph limits bef
         journal.act(pdf(paragraphs)),
         (error: unknown) => error instanceof ImportError && error.status === status,
       );
-      assert.deepEqual(journal.get(), before);
+      assert.deepEqual(journal.reconcileAndGet(), before);
     }
     const boundary = await journal.act(actionSchema.parse({
       ...request, title: ' 标题 ', paragraphs: Array<string>(2000).fill('字'.repeat(60)),

@@ -3915,9 +3915,12 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     if (changed) presentPracticeCard(snapshot.s, shown, inputs);
     return { snapshot: { ...snapshot, inputs }, changed, wasFinished };
   }
-  // Pure polls share a WAL snapshot with their projection. When the deck
-  // needs repair, acquire the writer lock and recheck against current inputs.
-  function reconciled<T>(scope: Scope, project: (snapshot: ReturnType<typeof inspectPractice>['snapshot']) => T): T {
+  // Unchanged polls share a WAL snapshot with their projection. If the practice day rolls
+  // over or a card's expression is retired, recheck under the writer lock and save any
+  // repair. This can deal a new card and wake background preparation.
+  function withReconciledPractice<T>(
+    scope: Scope, project: (snapshot: ReturnType<typeof inspectPractice>['snapshot']) => T
+  ): T {
     const probe = transaction(db, 'BEGIN', () => {
       const { snapshot, changed } = inspectPractice(scope);
       if (!changed) return { value: project(snapshot) };
@@ -3935,8 +3938,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       return project(snapshot);
     });
   }
-  function readPractice(scope: Scope = 'practice') {
-    return reconciled(scope, snapshot => snapshot);
+  function reconcilePractice(scope: Scope = 'practice') {
+    return withReconciledPractice(scope, snapshot => snapshot);
   }
   const eventTime = db.prepare('SELECT at FROM events WHERE id=?');
   function attemptTime(id: string) {
@@ -4458,14 +4461,14 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
 
   async function preparePractice() {
     while (!closed) {
-      const { s, inputs } = readPractice();
+      const { s, inputs } = reconcilePractice();
       const session = s.practice.session;
       if (!session) return;
       const pick = legacySlot(s, inputs);
       if (!pick) {
         if (!currentCard(s.practice) && needsCard(s.practice)) {
           transaction(db, 'BEGIN IMMEDIATE', () => {
-            const snapshot = readPractice();
+            const snapshot = reconcilePractice();
             deal(snapshot.s, snapshot.inputs);
             writePractice(db, snapshot);
             checkSessionEnd(snapshot.s);
@@ -4480,7 +4483,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         await enqueue(() => {
           if (closed) return;
           transaction(db, 'BEGIN IMMEDIATE', () => {
-            const snapshot = readPractice();
+            const snapshot = reconcilePractice();
             const { s: latest, inputs: current } = snapshot;
             if (latest.practice.session?.id !== session.id || legacySlot(latest, current)?.key !== pick.key ||
                 retiredSource(pick, current.retiredForms())) return;
@@ -4506,7 +4509,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     while (!closed) {
       const job = await enqueue(() => {
         if (closed) return;
-        const snapshot = readPractice();
+        const snapshot = reconcilePractice();
         const { s } = snapshot;
         const p = s.practice;
         // Feedback can provide this very variant, or release the lapse altogether.
@@ -4542,7 +4545,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
         }
         await enqueue(() => {
           if (closed) return;
-          const snapshot = readPractice();
+          const snapshot = reconcilePractice();
           const { s } = snapshot;
           const p = s.practice;
           const lapse = p.wordLapses?.find(l => l.firstMissId === job.firstMissId);
@@ -4643,7 +4646,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       let current: Attempt | undefined;
       db.exec('BEGIN IMMEDIATE');
       try {
-        const snapshot = readPractice();
+        const snapshot = reconcilePractice();
         const { s: latest, inputs } = snapshot;
         const outbox: PracticeOutbox = { ...inputs, events: [], judgments: [], observations: [], attemptChanges: snapshot.changes };
         current = applyGradedFeedback(latest, id, response, backend, outbox);
@@ -4874,10 +4877,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     const row = db.prepare('SELECT pending FROM tutor_action_confirmations WHERE id=? AND pending IS NOT NULL').get(id);
     if (!row) return;
     const delivery: TutorDelivery = JSON.parse(String(row.pending));
-    return perform(delivery.request, render, undefined, readPractice('journal'), delivery);
+    return perform(delivery.request, render, undefined, reconcilePractice('journal'), delivery);
   }
   async function perform<V extends PracticeView>(a: Action, render: () => V,
-    onChatText?: (text: string) => void, snapshot = readPractice(practiceActions.has(a.type) ? 'practice' : 'journal'),
+    onChatText?: (text: string) => void, snapshot = reconcilePractice(practiceActions.has(a.type) ? 'practice' : 'journal'),
     delivery?: TutorDelivery): Promise<ActionResult<V>> {
     let { s } = snapshot;
     const { inputs } = snapshot;
@@ -5082,7 +5085,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   }
 
   function answer<V extends PracticeView>(a: Answer, render: () => V): ActionResult<V> | Promise<ActionResult<V>> {
-    const snapshot = readPractice();
+    const snapshot = reconcilePractice();
     if (needsTypoPause(a, snapshot.s.practice)) return { ...render(), recallPaused: true };
     const grade = () => perform(a, render, undefined, snapshot);
     return activity ? activity.action('Answer practice card', a.id, grade) : grade();
@@ -5119,7 +5122,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     curate: () => curation.wake('manual'),
     lookupFlagged: () => curation.recheck(),
     confirmDisplay: (receipt: Parameters<typeof confirmDisplay>[1]) => confirmDisplay(db, receipt),
-    get: () => reconciled('journal', fullView),
+    reconcileAndGet: () => withReconciledPractice('journal', fullView),
     getThread(id: string) {
       const { s, journalRevision, practiceRevision } = read();
       const thread = s.threads.find(t => t.id === id);
@@ -5137,8 +5140,9 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       if (!attempt) return null;
       return { revision, attempt: cardView(s).publicAttempt(attempt), ...feedbackNeighbors(s, id, attemptTime) };
     }),
-    getPractice: (knownRevision?: number, attemptId?: string) => reconciled('practice', snapshot =>
-      knownRevision === snapshot.practiceRevision ? null : recentPracticeView(snapshot, attemptId)),
+    reconcileAndGetPractice: (knownRevision?: number, attemptId?: string) =>
+      withReconciledPractice('practice', snapshot =>
+        knownRevision === snapshot.practiceRevision ? null : recentPracticeView(snapshot, attemptId)),
     importFromExtension(input: ExtensionImport) {
       return enqueue(() => {
         const { s, journalRevision } = read();

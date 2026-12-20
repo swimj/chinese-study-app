@@ -129,10 +129,10 @@ test('ChatGPT capture preserves the original evidence once across concurrent cal
   const repeat = { ...capture, id: randomUUID(), title: 'Losing focus at the library',
     learnerQuote: '我在图书馆老是 get distractedd!', tutorFeedback: '分心 means to get distracted.' };
   try {
-    const before = journal.get();
+    const before = journal.reconcileAndGet();
     await Promise.all([journal.act(capture), journal.act(capture), journal.act(repeat)]);
     await settle(journal);
-    const after = journal.get();
+    const after = journal.reconcileAndGet();
     const notes = after.saved.filter(item => item.kind === 'Note');
     assert.equal(notes.length, 1);
     const [note] = notes;
@@ -167,14 +167,14 @@ test('ChatGPT capture preserves the original evidence once across concurrent cal
     journal = openJournal(box.path, demo);
     t.mock.timers.setTime(start + 10 * 60_000);
     await journal.act({ ...repeat, id: randomUUID() });
-    assert.equal(journal.get().saved.filter(item => item.kind === 'Note').length, 1);
+    assert.equal(journal.reconcileAndGet().saved.filter(item => item.kind === 'Note').length, 1);
     t.mock.timers.setTime(start + 10 * 60_000 + 1);
     await journal.act(capture);
     await journal.act(repeat); // A suppressed call also has a durable receipt.
-    assert.equal(journal.get().saved.filter(item => item.kind === 'Note').length, 1);
+    assert.equal(journal.reconcileAndGet().saved.filter(item => item.kind === 'Note').length, 1);
     await assert.rejects(journal.act({ ...capture, title: 'A different request' }), /already identifies a different request/);
     await journal.act({ ...capture, id: randomUUID() });
-    assert.equal(journal.get().saved.filter(item => item.kind === 'Note').length, 2);
+    assert.equal(journal.reconcileAndGet().saved.filter(item => item.kind === 'Note').length, 2);
     assert.equal(read(box.path, events).filter(event => event.kind === 'externalLearningMoment').length, 2);
   } finally {
     journal.close();
@@ -195,10 +195,10 @@ test('an explicit save can precede feedback, and different forms or short learne
     }
     const recorded = read(box.path, events);
     assert.equal(recorded.length, 3);
-    assert.equal(journal.get().saved.length, 3);
+    assert.equal(journal.reconcileAndGet().saved.length, 3);
     assert.equal(recorded[0].context.explicitSave, true);
     assert.ok(!('tutorSaid' in recorded[0].context));
-    assert.ok(!journal.get().saved[0].detail.includes('ChatGPT feedback'));
+    assert.ok(!journal.reconcileAndGet().saved[0].detail.includes('ChatGPT feedback'));
   } finally {
     journal.close();
     box.done();
@@ -296,7 +296,7 @@ test('daily mix teaches a saved word on a lesson card that asks nothing, and fin
     const ranked = j.priority().find((r) => r.target.form === '报备')!;
     assert.equal(ranked.purpose, 'settle');
     assert.equal(ranked.stage, 'first');
-    const first = j.get().practice.card!;
+    const first = j.reconcileAndGet().practice.card!;
     assert.equal(first.kind, 'recall');
     await j.act({ type: 'reveal', id: randomUUID(), cardId: first.id });
     await settle(j);
@@ -322,7 +322,7 @@ test('when teaching fails, no lesson is shown and the word stays new', async () 
     await j.curate();
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle(j);
-    const stored = j.get();
+    const stored = j.reconcileAndGet();
     assert.ok(!stored.practice.card || stored.practice.card.kind !== 'lesson');
     assert.equal(read(box.path, db => db.prepare("SELECT status FROM curation_preparations WHERE detail LIKE '%offline%'").get()?.status),
       'deferred', 'the failed preparation is retained for diagnosis');
@@ -777,7 +777,7 @@ test('an imported review accepts normalized forms immediately and sends an unlis
     assert.equal(s.practice.result?.correct, true);
     await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
     await settle(j);
-    s = j.get();
+    s = j.reconcileAndGet();
     card = s.practice.card!;
     assert.equal(card.kind, 'recall');
     s = await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: '不知道' });

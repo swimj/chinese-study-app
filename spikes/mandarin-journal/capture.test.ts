@@ -178,7 +178,7 @@ test('an image-only ask survives restart and its background notice reads the sto
 
   const reopened = box.reopen();
   assert.deepEqual(readAttachment(box.path, box.attachmentId), box.jpeg);
-  assert.equal(reopened.get().tutor.at(-2)?.attachmentId, box.attachmentId);
+  assert.equal(reopened.reconcileAndGet().tutor.at(-2)?.attachmentId, box.attachmentId);
   assert.deepEqual((await reopened.act(action)).captureResult, before.captureResult);
   await t.waitFor(() => assert.equal(reopened.busy(), false), { timeout: 5000 });
   const notice = box.calls.find(call => call.trigger === 'notice')!;
@@ -231,7 +231,7 @@ test('Home dispatches words, asks and reading drafts, and preserves the result o
   try {
     const url = capture('https://example.org/reading');
     assert.deepEqual((await j.act(url)).captureResult, { id: url.id, kind: 'reading', url: url.text });
-    assert.equal(j.get().reading.documents.some(doc => doc.sourceUrl === url.text), false);
+    assert.equal(j.reconcileAndGet().reading.documents.some(doc => doc.sourceUrl === url.text), false);
     const word = capture('值得', '听朋友说的');
     const result = await j.act(word);
     assert.equal(result.captureResult?.kind, 'word');
