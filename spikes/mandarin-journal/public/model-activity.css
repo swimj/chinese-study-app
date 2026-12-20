@@ -192,6 +192,13 @@
 .pick[aria-expanded="true"]::before { transform: rotate(45deg); }
 .ledger-item { cursor: pointer; }
 .ledger-item:has([aria-expanded="true"]), .current { background: var(--tint); }
+.session-actions { margin: 0; padding-inline-start: 1.8rem; }
+.session-actions > li + li { border-top: 1px solid var(--line); }
+.session-line {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem;
+  padding-block: .55rem; font-size: .9rem;
+}
+.session-line .pick { flex: 1 1 14rem; font-size: 1rem; }
 .activity-page #row-count { margin-block: .65rem; }
 .action-trace { padding: .65rem clamp(.6rem, 2vw, 1.25rem); border-inline-start: .2rem solid var(--line); }
 .lookup-result .action-trace { margin-top: .5rem; }
@@ -219,7 +226,7 @@
   #ledger thead { position: absolute; clip-path: inset(50%); width: 1px; height: 1px; overflow: hidden; }
   #ledger tr { display: flex; flex-wrap: wrap; align-items: baseline; gap: .3rem 1.1rem; padding: .7rem .4rem; border-bottom: 1px solid var(--line); }
   #ledger td { padding: 0; border: 0; }
-  #ledger td:first-child { flex-basis: 100%; }
+  #ledger td:first-child, .session-line .pick { flex-basis: 100%; min-width: 0; }
   #ledger td:not(:first-child)::before { content: attr(data-label) " "; color: var(--quiet); font-size: .85rem; }
   #ledger .numeric { text-align: left; }
   .trace-row { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: .3rem 1rem; }

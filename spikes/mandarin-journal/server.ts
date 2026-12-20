@@ -53,7 +53,8 @@ const fixturePracticeExamples = resolved.profile === 'fixture' ||
 const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot, fixturePracticeExamples });
 const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings);
 const ledger = readerLedger(storage);
-const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity), activity);
+const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity),
+  activity, journal.recordPracticeLookup);
 const defaultPorts = { live: 4317, copy: 4319, fixture: 4320, custom: 4320 } as const;
 const port = Number(process.env.JOURNAL_PORT || defaultPorts[resolved.profile]);
 if (!Number.isInteger(port) || port < 1 || port > 65535) throw new Error('JOURNAL_PORT must be between 1 and 65535.');
@@ -274,6 +275,12 @@ const server = createServer(async (req, res) => {
       const hours = Number(new URL(req.url, 'http://localhost').searchParams.get('hours') ?? 24);
       if (![1, 24, 168].includes(hours)) throw new RequestError(400, 'Choose a 1, 24 or 168 hour window.');
       await json(200, { ...activity.report(hours), catalog: { release: catalog.release, ...catalog.summary() } });
+      return;
+    }
+    if (req.method === 'GET' && req.url?.startsWith('/api/operator/activity/session/')) {
+      const actions = activity.sessionActions(req.url.slice('/api/operator/activity/session/'.length));
+      if (!actions.length) throw new RequestError(404, 'Practice session not found.');
+      await json(200, { actions });
       return;
     }
     if (req.method === 'GET' && req.url?.startsWith('/api/operator/activity/')) {

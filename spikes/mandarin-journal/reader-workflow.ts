@@ -45,7 +45,8 @@ function occurrence(request: LookupRequest, paragraphs: Paragraphs) {
 }
 
 export function readerWorkflow(ledger: ReturnType<typeof readerLedger>, service: ReturnType<typeof createLookupService>,
-  paragraphs: Paragraphs, enqueue: (id: string) => void, activity?: ActivityStore) {
+  paragraphs: Paragraphs, enqueue: (id: string) => void, activity?: ActivityStore,
+  recordPracticeLookup?: (cardId: string, attemptId?: string) => void) {
   function decision(id: string) {
     const row = ledger.get(id);
     if (!row) throw new ReaderRequestError(404, 'Lookup decision not found.');
@@ -56,6 +57,10 @@ export function readerWorkflow(ledger: ReturnType<typeof readerLedger>, service:
     const { input, lastBlockStart, source, location, target } = occurrence(request, paragraphs);
     if (parent && (input.text !== parent.input.text || input.end !== parent.input.end)) {
       throw new ReaderRequestError(409, 'This passage has changed. Look up the text again.');
+    }
+    if ('source' in request && request.source.kind === 'practice') {
+      if (parent) activity?.followPractice('decision', parent.id);
+      else recordPracticeLookup?.(request.source.cardId, request.attemptId);
     }
     const startedAt = new Date().toISOString();
     const { canCheckContext, ...result } = await service.lookup(input, source, parent ? {
@@ -93,6 +98,7 @@ export function readerWorkflow(ledger: ReturnType<typeof readerLedger>, service:
       const row = decision(id);
       if (row.result.route !== 'context' || !row.result.answer) throw new ReaderRequestError(409, 'Only a contextual answer can be marked wrong.');
       return { label: `Flag ${surfaceLabel(row).toLowerCase()} lookup`, run() {
+        if ('source' in row && row.source.kind === 'practice') activity?.followPractice('decision', id);
         // A flag may arrive while the original growth pass is running. Its
         // withdrawal has its own cause and must survive a worker restart.
         if (!row.feedback) activity?.link('Dictionary feedback', id);

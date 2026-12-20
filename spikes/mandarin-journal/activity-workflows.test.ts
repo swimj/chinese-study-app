@@ -63,6 +63,7 @@ test('word intake after restart and its media work belong to the original action
       ['wordIntake', word.id], ['admit', word.id], ['mediaConsider', media.id],
     ]);
     const replay = activity.report(24).actions.find(action => action.reference === add.id && action.id !== originalId)!;
+    assert.equal(replay.kind, 'action');
     assert.equal(replay.outcome, 'Receipt replay');
     assert.equal(replay.callCount, 0);
     assert.equal(JSON.stringify(activity.trace(originalId)).includes(add.text), false);
@@ -71,6 +72,7 @@ test('word intake after restart and its media work belong to the original action
     await activity.action('Add word', reused.id, () => journal.act(reused));
     const row = activity.report(24).actions.find(action => action.reference === reused.id)!;
     assert.equal(row.callCount, 1, 'a reused word still gets a fresh admission judgment');
+    assert.equal(row.kind, 'action');
     assert.equal(row.outcome, 'Reused');
   } finally {
     journal.close();
@@ -132,6 +134,7 @@ test('a checked catalog lookup and its separately scheduled growth retain the de
   startReaderGrowth(readerLedger(path), catalog, activity);
   await settled(() => Boolean(catalog.receipt(decision.id)));
   const action = activity.report(24).actions.find(row => row.reference === ref)!;
+  assert.equal(action.kind, 'action');
   assert.equal(action.outcome, 'catalog');
   assert.equal(action.callCount, 1);
   assert.equal(catalog.receipt(decision.id)!.instantMatch, undefined);
@@ -379,6 +382,8 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
     assert.equal(next.practice.result, null);
     const replay = await act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
     assert.equal(replay.practice.card?.id, card.id);
+    await activity.action('Practice lookup', 'old-feedback', async () => journal.recordPracticeLookup(card.id, reveal.id));
+    await activity.action('Practice lookup', 'replayed-card', async () => journal.recordPracticeLookup(card.id));
     const secondReveal = { ...reveal, id: randomUUID() };
     const second = await act(secondReveal);
     assert.deepEqual(second.practice.result?.hook, { status: 'pending' });
@@ -399,7 +404,13 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
       [reveal.id, secondReveal.id]);
     assert.equal(calls, 2);
 
-    const actions = activity.report(24).actions;
+    const sessions = activity.report(24).actions.filter(entry => entry.kind === 'session');
+    assert.deepEqual(sessions.map(entry => [entry.label, entry.id, entry.answered]), [
+      ['Past mistakes', replay.practice.session!.id, 0], ['Daily mix', started.practice.session!.id, 0],
+    ]);
+    assert.ok(activity.report(24).actions.some(entry => entry.reference === 'old-feedback'));
+    assert.ok(activity.sessionActions(replay.practice.session!.id).some(entry => entry.reference === 'replayed-card'));
+    const actions = activity.sessionActions(started.practice.session!.id);
     const original = actions.find((action) => action.reference === reveal.id && action.outcome !== 'Receipt replay')!;
     const receipt = actions.find((action) => action.reference === reveal.id && action.outcome === 'Receipt replay')!;
     assert.equal(receipt.callCount, 0);
@@ -414,4 +425,61 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
     journal.close();
     activity.db.close();
   }
+});
+
+test('practice follows the committed session through a wrap, resume, deck change and answered receipt replay', async t => {
+  const activity = createActivity(new DatabaseSync(':memory:'));
+  const journal = openJournal(':memory:', backend, activity);
+  t.after(() => { journal.close(); activity.db.close(); });
+  seedCatalogue(activity.db);
+  const act = (a: Parameters<typeof journal.act>[0]) => a.type === 'answer' ? journal.act(a)
+    : activity.action(a.type, a.id, () => journal.act(a));
+  const start = () => act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
+  const { practice: { card, session } } = await start();
+  assert.ok(card && session);
+  const reveal = await act({ type: 'reveal', id: randomUUID(), cardId: card.id });
+  await act({ type: 'skipForToday', id: randomUUID(), cardId: card.id, ...reveal.practice.skipItems[0] });
+  const next = await act({ type: 'next', id: randomUUID(), cardId: card.id });
+  const second = next.practice.card!;
+  const answer = { type: 'answer' as const, id: randomUUID(), cardId: second.id, answer: second.choices[0] };
+  await act(answer);
+  await act({ type: 'flagExercise', id: randomUUID(), attemptId: answer.id });
+  const third = await act({ type: 'next', id: randomUUID(), cardId: second.id });
+  const withdrawalId = randomUUID();
+  await act({ type: 'withdrawAdmission', id: withdrawalId, cardId: third.practice.card!.id });
+  await act({ type: 'undoAdmissionWithdrawal', id: randomUUID(), withdrawalId });
+  await activity.action('Practice lookup', 'gesture', async () => journal.recordPracticeLookup(second.id));
+  const wrapped = await act({ type: 'wrapPractice', id: randomUUID(), sessionId: session.id });
+  assert.ok(wrapped.practice.session?.ended);
+  assert.equal((await start()).practice.session?.id, session.id);
+  const past = await act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
+  await act(answer);
+  await activity.action('Practice lookup', 'older', async () => journal.recordPracticeLookup(second.id));
+  await settled(() => !journal.busy());
+  const { actions } = activity.report(1);
+  const sessions = actions.filter(entry => entry.kind === 'session');
+  assert.deepEqual(sessions.map(entry => [entry.label, entry.id, entry.answered, entry.lookups]),
+    [['Daily mix', session.id, 1, 1], ['Past mistakes', past.practice.session!.id, 0, 0]]);
+  assert.ok(actions.some(entry => entry.reference === 'older'));
+  const inside = activity.sessionActions(session.id);
+  assert.deepEqual(inside.map(row => row.label), ['practice', 'reveal', 'skipForToday', 'next', 'Answer practice card',
+    'flagExercise', 'next', 'withdrawAdmission', 'undoAdmissionWithdrawal', 'Practice lookup', 'wrapPractice', 'practice', 'Answer practice card']);
+  assert.equal(inside.at(-1)?.outcome, 'Receipt replay');
+  assert.equal(JSON.stringify(inside).includes(answer.answer), false);
+});
+
+test('a failed session activity write cannot roll back practice or its receipt', async t => {
+  const activity = createActivity(new DatabaseSync(':memory:'));
+  const journal = openJournal(':memory:', backend, activity);
+  t.after(() => { journal.close(); activity.db.close(); });
+  seedCatalogue(activity.db);
+  activity.db.exec(`CREATE TRIGGER reject_session BEFORE UPDATE OF practiceSessionId ON activity_spans
+    BEGIN SELECT RAISE(ROLLBACK,'no activity'); END`);
+  const start = await activity.action('Prepare practice', 'start', () =>
+    journal.act({ type: 'practice', id: 'start', mode: 'Daily mix' }));
+  const card = start.practice.card!;
+  const answer = { type: 'answer' as const, id: randomUUID(), cardId: card.id, answer: card.choices[1] };
+  assert.equal((await journal.act(answer)).practice.result?.correct, true);
+  assert.equal((await journal.act(answer)).attempts.length, 1);
+  await settled(() => !journal.busy());
 });

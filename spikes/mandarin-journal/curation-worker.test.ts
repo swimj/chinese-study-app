@@ -1397,6 +1397,7 @@ test('one manual check owns both reviews, their calls and spend, independently o
   await j.curate();
   assert.deepEqual(checks().map(a => a.label), ['Scheduled reviews · started manually']);
   const [check] = checks();
+  assert.equal(check.kind, 'action');
   assert.equal(check.phase, 'background');
   const trace = activity.trace(check.id)!;
   const jobs = trace.spans.filter(s => s.kind === 'job');

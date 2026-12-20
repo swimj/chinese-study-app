@@ -34,7 +34,7 @@ const preferredAnswer = `SELECT answerId FROM activity_reader_comparisons
   WHERE decisionId=json_extract(s.lookupLatency,'$.decisionId')
   ORDER BY ${answerOrder} LIMIT 1`;
 
-export function comparisonsForActions(db: DatabaseSync, filter: 's.startedAt>=?' | 's.id=?', value: string) {
+export function comparisonsForActions(db: DatabaseSync, filter: 's.startedAt>=?' | 's.id=?' | 's.practiceSessionId=?', value: string) {
   const rows = db.prepare(`SELECT s.id,c.comparison,c.answerId,c.decisionId FROM activity_spans s
     JOIN activity_reader_comparisons c ON c.answerId=(${preferredAnswer})
     WHERE s.kind='action' AND s.lookupLatency IS NOT NULL AND ${filter}

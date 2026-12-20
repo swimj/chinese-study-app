@@ -19,7 +19,7 @@ export type TextLookupSource = z.infer<typeof textSource>;
 
 const gesture = { kind: z.enum(['tap', 'selection']), start: offset, end: offset };
 const readingRequest = z.strictObject({ documentId: identifier, blockId: identifier, endBlockId: identifier.optional(), ...gesture });
-const textRequest = z.strictObject({ source: textSource, text: z.string().min(1), ...gesture });
+const textRequest = z.strictObject({ source: textSource, attemptId: identifier.optional(), text: z.string().min(1), ...gesture });
 export const lookupRequest = z.union([readingRequest, textRequest]);
 
 export function insideBounds(bounds: LookupBounds, span: LookupBounds) {

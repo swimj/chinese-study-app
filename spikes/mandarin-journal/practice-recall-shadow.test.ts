@@ -50,7 +50,7 @@ async function cardFixture(t: TestContext, options: {
   const { practice } = await journal.act({ id: 'start', type: 'practice', mode: 'Daily mix' });
   assert.equal(practice.card?.kind, options.kind ?? 'recall');
   const answer = (id: string, text: string, translationOpened = false) => journal.act({ id, type: 'answer', cardId: practice.card!.id, answer: text, translationOpened });
-  return { answer, activity, tutorInputs, journal, db };
+  return { answer, activity, tutorInputs, journal, db, sessionId: practice.session!.id };
 }
 
 function providerKeys(t: TestContext) {
@@ -83,7 +83,7 @@ test('a tutor-credited answer returns with feedback while both shadow requests a
       usage: { input_tokens: 169, input_tokens_details: { cached_tokens: 9 }, output_tokens: 2 } });
     return decisionResponse({ type: 'choice', choice: 'fits', probabilities: graded });
   });
-  const { answer, activity, tutorInputs, db } = await cardFixture(t, { mode: 'live' });
+  const { answer, activity, tutorInputs, db, sessionId } = await cardFixture(t, { mode: 'live' });
   const state = await answer('miss-1', submitted, true);
   assert.equal(state.practice.result?.correct, true);
   assert.ok(state.practice.result.feedback.endsWith(tutorReply));
@@ -97,7 +97,7 @@ test('a tutor-credited answer returns with feedback while both shadow requests a
   await until(() => states.length === 2);
   for (const state of states) assert.deepEqual(state, { passage: '两份报告**毫无关系**。',
     cue: hint, translation, accepted: ['毫不相关', '不相干'] });
-  const action = activity.report(1).actions.find(row => row.reference === 'miss-1')!;
+  const action = activity.sessionActions(sessionId).find(row => row.reference === 'miss-1')!;
   await answer('miss-1', submitted, true); // Lost response and a retry during shadow work.
   release();
   await until(() => !!activity.trace(action.id)?.typedRecallShadow?.fourWay);
@@ -130,10 +130,10 @@ test('an HTTP error and a held request timeout settle independently of a success
     if (url === openRouter) return new Response('private provider details', { status: 503 });
     return new Promise<Response>((_, reject) => init.signal!.addEventListener('abort', () => reject(init.signal!.reason), { once: true }));
   });
-  const { answer, activity } = await cardFixture(t, { recallShadow: runRecallShadow, prompt: 'Completely unrelated.' });
+  const { answer, activity, sessionId } = await cardFixture(t, { recallShadow: runRecallShadow, prompt: 'Completely unrelated.' });
   const state = await answer('provider-errors', submitted);
   assert.ok(state.practice.result?.feedback.endsWith(tutorReply));
-  const action = activity.report(1).actions.find(row => row.reference === 'provider-errors')!;
+  const action = activity.sessionActions(sessionId).find(row => row.reference === 'provider-errors')!;
   const shadow = () => activity.trace(action.id)!.typedRecallShadow;
   await until(() => !!shadow()?.fourWay);
   assert.equal(shadow()?.fourWay?.error, 'HTTP 503');
@@ -150,7 +150,7 @@ test('a missing OpenAI key records a binary error while the four-way call and tu
   setDecisionKey(t, 'OPENROUTER_API_KEY', 'test-openrouter');
   const http = t.mock.method(globalThis, 'fetch', async () =>
     decisionResponse({ type: 'choice', choice: 'fits', probabilities: graded }));
-  const { answer, activity, journal, db, tutorInputs } = await cardFixture(t, { mode: 'live' });
+  const { answer, activity, journal, db, tutorInputs, sessionId } = await cardFixture(t, { mode: 'live' });
   const state = await answer('missing-openai', submitted);
   assert.equal(state.practice.result?.correct, true);
   assert.ok(state.practice.result.feedback.endsWith(tutorReply));
@@ -163,7 +163,7 @@ test('a missing OpenAI key records a binary error while the four-way call and tu
   assert.ok(!hidden.includes('translationOpened'));
   assert.equal(state.attempts.at(-1)?.translationOpened, false);
   assert.equal(state.attempts.at(-1)?.card.translation, translation);
-  const action = activity.report(1).actions.find(row => row.reference === 'missing-openai')!;
+  const action = activity.sessionActions(sessionId).find(row => row.reference === 'missing-openai')!;
   const shadow = activity.trace(action.id)!.typedRecallShadow!;
   assert.equal(shadow.version, 'recall-shadow-v3');
   assert.equal(shadow.binary?.provider, 'openai');
