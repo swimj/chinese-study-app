@@ -4,7 +4,8 @@ import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
 import type { DatabaseSync } from 'node:sqlite';
 import type { ActivityStore } from './activity.ts';
-import { addPrior, appendPass, initializeHistory, type HistoricalDecision } from './curation-history.ts';
+import { addPrior, appendPass, initializeHistory, reviewTriggerLabel, tutorTriggers,
+  type HistoricalDecision, type ReviewTrigger } from './curation-history.ts';
 import { collectCuration, type Candidate } from './curation-pool.ts';
 import { curate, honorRequests, instructions, version, type Group } from './curation-report.ts';
 import { coverage, dailyOpenings, inventory, requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
@@ -48,6 +49,7 @@ type Options = {
   review: (passId: string) => Promise<void>;
   background: ActivityStore['background'];
   link?: ActivityStore['link'];
+  linkBatch?: ActivityStore['linkBatch'];
   sitting: () => boolean;
   reviews: (stock: Stock[], deferred: ReadonlySet<string>) => ReviewCandidate[];
   retirement: () => (plan: Selection) => string | undefined;
@@ -58,16 +60,14 @@ type Options = {
     hold: (plan: Plan, card: QueuedCard) => string | undefined;
   };
 };
-const triggers = {
-  restart: 'on restart',
-  rollover: 'at the start of a new learning day',
-  quiet: 'quiet after changes',
-  'session end': 'after a session',
-  manual: 'started manually',
-  request: 'learner request',
-};
-type Trigger = keyof typeof triggers;
+type Trigger = keyof typeof tutorTriggers;
+function wakesTutor(why: ReviewTrigger): why is Trigger {
+  return Object.hasOwn(tutorTriggers, why);
+}
 const preparationKind = 'Prepare curated practice';
+function reviewBatch(id: string, at: string, cause: unknown) {
+  return { id, at, label: 'Scheduled reviews · ' + reviewTriggerLabel(cause) };
+}
 const QUIET_MS = 10 * 60_000;
 const inFlight = new Set<string>();
 
@@ -244,7 +244,7 @@ export function curationWorker(options: Options) {
   let closed = false;
   type Work = 'tutor' | 'schedule';
   const running: Partial<Record<Work, Promise<void>>> = {};
-  let reviewsPending = false;
+  let reviewsPending: ReviewTrigger | undefined;
   let trigger: Trigger | undefined;
   let dirtyAt: number | undefined;
   let day = practiceDay(new Date(), options.zone());
@@ -366,7 +366,7 @@ export function curationWorker(options: Options) {
 
   // The same history and preparations own local decisions. Only snapshot
   // the due targets, under separate keys so these never become tutor priors.
-  function scheduleReviews() {
+  function scheduleReviews(reviewCause: ReviewTrigger) {
     const retired = options.retirement();
     const rows = pool(db).filter(({ plan, card }) => {
       if (!scheduled(plan, card)) return true;
@@ -389,12 +389,22 @@ export function curationWorker(options: Options) {
         objectives: ['production'], introduction: c.practice.refresh ? 'refresh' : 'direct',
         taughtAt: null, decision: 'selected', rank: i + 1 };
     });
+    const id = randomUUID();
     const history = appendPass(db, data, {
-      id: randomUUID(), at: input.asOf, day: practiceDay(now, zone), trigger: 'schedule',
+      id, at: input.asOf, day: practiceDay(now, zone), trigger: 'schedule', reviewCause,
       model: 'local rule', version: 'schedule-v1', effort: 'none', instructions: '',
       input: curationView(input, { vacancies: 0, prepared: [] }),
     }, groups);
-    publish(db, data, history, retired);
+    const selected = publish(db, data, history, retired);
+    return { batch: reviewBatch(id, input.asOf, reviewCause), decisions: selected.map(plan => plan.id) };
+  }
+
+  // The queue can contain unfinished selections from several checks, even
+  // when this wake selected nothing. Never infer ownership from the wake.
+  function selectingCheck(decision: string) {
+    const pass = db.prepare(`SELECT c.id,c.at,c.review_cause FROM curation_decisions d
+      JOIN curation_passes c ON c.id=d.pass WHERE d.id=? AND c.trigger='schedule'`).get(decision);
+    if (pass) return reviewBatch(String(pass.id), String(pass.at), pass.review_cause);
   }
 
   async function prepareBatch(kind: Work) {
@@ -413,9 +423,15 @@ export function curationWorker(options: Options) {
       const preparation: Preparation = { plan, rejection };
       let result: Prepared;
       let failedWriter: WriterAttempt | undefined;
+      let activitySpanId: string | undefined;
       try {
-        result = await background(preparationKind, plan.id, () => options.prepare(preparation),
-          { jobLabel: `${preparationKind} · ${plan.group.introduction}` });
+        result = await background(preparationKind, plan.id, span => {
+          activitySpanId = span?.id;
+          return options.prepare(preparation);
+        }, {
+          jobLabel: `${preparationKind} · ${plan.group.introduction}`,
+          recoverBatch: kind === 'schedule' ? () => selectingCheck(plan.id) : undefined,
+        });
       } catch (error) {
         if (preparation.attempt) failedWriter = { step: preparation.attempt.step };
         result = finalGap(error instanceof Error ? error.message.slice(0, 200) : 'Generation failed');
@@ -424,7 +440,7 @@ export function curationWorker(options: Options) {
       write(() => {
         function record(outcome: string, reason: string, attempt?: WriterAttempt) {
           db.prepare(`UPDATE curation_preparations SET attempts=json_insert(attempts,'$[#]',json(?)) WHERE decision=?`)
-            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, ...attempt }), plan.id);
+            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, ...attempt, activitySpanId }), plan.id);
         }
         const row = db.prepare('SELECT status,detail FROM curation_preparations WHERE decision=?').get(plan.id)!;
         if (row.status !== 'selected') return record(String(row.status), String(row.detail));
@@ -463,8 +479,10 @@ export function curationWorker(options: Options) {
     try {
       if (kind === 'schedule') {
         while (!closed && reviewsPending) {
-          reviewsPending = false;
-          write(scheduleReviews);
+          const cause = reviewsPending;
+          reviewsPending = undefined;
+          const check = write(() => scheduleReviews(cause));
+          if (check) options.linkBatch?.(check.batch, preparationKind, check.decisions);
           await prepareBatch(kind);
         }
         return;
@@ -476,7 +494,7 @@ export function curationWorker(options: Options) {
         const run = write(() => due(why));
         const id = randomUUID();
         if (run) await background('Curate practice', id, () => pass(why, id, run.review),
-          { actionLabel: 'Curate practice · ' + triggers[why] });
+          { actionLabel: 'Curate practice · ' + tutorTriggers[why] });
         if (!closed) await prepareBatch(kind);
         if (!closed && run) write(() => {
           // A source for a different card may have changed during a writer call.
@@ -501,10 +519,11 @@ export function curationWorker(options: Options) {
       .finally(() => { delete running[kind]; });
   }
 
-  async function wake(why: Trigger | 'schedule') {
+  async function wake(why: ReviewTrigger) {
     if (closed) return;
-    reviewsPending = true;
-    if (why === 'schedule') return start('schedule');
+    // The first wake queues the check. Later wakes share it until claim.
+    reviewsPending ??= why;
+    if (!wakesTutor(why)) return start('schedule');
     deferredReviews.clear();
     if (trigger !== 'manual') trigger = why;
     await Promise.all([start('schedule'), start('tutor')]);
@@ -535,7 +554,7 @@ export function curationWorker(options: Options) {
     if (calendar !== today) {
       calendar = today;
       deferredReviews.clear();
-      void wake('schedule');
+      void wake('calendar');
     }
     if (day !== current) {
       day = current;
@@ -543,6 +562,15 @@ export function curationWorker(options: Options) {
     } else if (!running.tutor && dirtyAt !== undefined && now.getTime() - dirtyAt >= QUIET_MS) void wake('quiet');
     else if (!running.tutor && trigger) void start('tutor');
     if (!running.schedule && reviewsPending) void start('schedule');
+  }
+  // A crash may have left a committed selection without its action. Repair
+  // it before the first check can retire the pick without calling a writer.
+  if (options.linkBatch) {
+    const pending = db.prepare(`SELECT c.id,c.at,c.review_cause,p.decision FROM curation_preparations p
+      JOIN curation_decisions d ON d.id=p.decision JOIN curation_passes c ON c.id=d.pass
+      WHERE p.status='selected' AND c.trigger='schedule' AND c.review_cause IS NOT NULL`).all();
+    for (const row of pending) options.linkBatch(reviewBatch(String(row.id), String(row.at), row.review_cause),
+      preparationKind, [String(row.decision)]);
   }
   const timer = setInterval(tick, 15_000);
   timer.unref();

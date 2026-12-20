@@ -16,7 +16,32 @@ type StockTrace = ReturnType<typeof inventory> & {
   kept: string[];
   held: { decision: string; reason: string }[];
 };
+
+export const tutorTriggers = {
+  restart: 'on restart',
+  rollover: 'at the start of a new learning day',
+  quiet: 'quiet after changes',
+  'session end': 'after a session',
+  manual: 'started manually',
+  request: 'learner request',
+};
+const reviewTriggers = {
+  ...tutorTriggers,
+  rollover: 'at the start of a new practice day',
+  quiet: 'after a quiet period',
+  calendar: 'at the start of a new calendar day',
+  zone: 'time zone changed',
+  start: 'starting practice',
+  progress: 'moving through practice',
+};
+export type ReviewTrigger = keyof typeof reviewTriggers;
+export function reviewTriggerLabel(cause: unknown) {
+  return typeof cause === 'string' && Object.hasOwn(reviewTriggers, cause)
+    ? reviewTriggers[cause as ReviewTrigger] : 'Trigger not recorded';
+}
+
 type Pass = {
+  reviewCause?: ReviewTrigger;
   stock?: StockTrace;
   id: string; at: string; day: string; trigger: string; model: string; version: string; instructions: string;
   input: CurationView; effort: string; usage?: unknown; raw?: unknown; failure?: string;
@@ -58,6 +83,8 @@ export function initializeHistory(db: DatabaseSync) {
     db.exec('ALTER TABLE curation_passes ADD COLUMN snapshot_json TEXT');
   if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_passes') WHERE name='stock_json'").get())
     db.exec('ALTER TABLE curation_passes ADD COLUMN stock_json TEXT');
+  if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_passes') WHERE name='review_cause'").get())
+    db.exec('ALTER TABLE curation_passes ADD COLUMN review_cause TEXT');
   for (const table of ['curation_passes', 'curation_opportunities', 'curation_revisions', 'curation_decisions', 'curation_members'])
     for (const verb of ['UPDATE', 'DELETE'])
       db.exec(`CREATE TRIGGER IF NOT EXISTS ${table}_no_${verb} BEFORE ${verb} ON ${table}
@@ -139,11 +166,12 @@ export function appendPass(db: DatabaseSync, snapshot: Snapshot, info: Pass, gro
     const { input, eventIds } = snapshot;
     const lookups = input.candidates.filter(c => c.lookups).map(c => [c.key, c.lookups]);
     db.prepare(`INSERT INTO curation_passes(id,at,day,trigger,previous,model,version,instructions,prompt_hash,effort,
-      usage_json,raw_json,failure,input_json,event_ids_json,lookup_hash,snapshot_json,stock_json)
-      VALUES (?,?,?,?,(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1),?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
+      usage_json,raw_json,failure,input_json,event_ids_json,lookup_hash,snapshot_json,stock_json,review_cause)
+      VALUES (?,?,?,?,(SELECT id FROM curation_passes ORDER BY seq DESC LIMIT 1),?,?,?,?,?,?,?,?,?,?,?,?,?,?)`).run(
       info.id, info.at, info.day, info.trigger, info.model, info.version, info.instructions, hash(info.instructions), info.effort,
       JSON.stringify(info.usage ?? null), JSON.stringify(info.raw ?? null), info.failure ?? null,
-      JSON.stringify(info.input), JSON.stringify(eventIds), hash(JSON.stringify(lookups)), JSON.stringify(input), info.stock ? JSON.stringify(info.stock) : null);
+      JSON.stringify(info.input), JSON.stringify(eventIds), hash(JSON.stringify(lookups)), JSON.stringify(input), info.stock ? JSON.stringify(info.stock) : null,
+      info.reviewCause ?? null);
     const record = db.prepare('INSERT INTO curation_members VALUES (?,?,?,?,?,?)');
     if (info.failure !== undefined) {
       if (groups.length) throw new Error('A failed pass cannot publish decisions');
@@ -199,7 +227,9 @@ function passTrace(db: DatabaseSync, id: string) {
       predecessors: JSON.parse(String(d.predecessors_json)), reason: d.reason, forms, group,
       evidence: JSON.parse(String(d.evidence_json)), teaching: links.all(d.decisionRevision),
       preparation: d.status === null ? null : { status: d.status, at: d.at, detail: d.detail,
-        attempts: JSON.parse(String(d.attempts ?? '[]')) as { at: string; outcome: string; reason: string; step?: string }[],
+        attempts: JSON.parse(String(d.attempts ?? '[]')) as {
+          at: string; outcome: string; reason: string; step?: string; activitySpanId?: string;
+        }[],
         card: JSON.parse(String(d.card)), plan: JSON.parse(String(d.plan)) },
     };
   });
@@ -215,6 +245,7 @@ function passTrace(db: DatabaseSync, id: string) {
   };
   return {
     summary, stock: stock && { ...stock, retired },
+    ...(row.trigger === 'schedule' && { reviewCause: reviewTriggerLabel(row.review_cause) }),
     id, at: row.at, day: row.day, trigger: row.trigger, previous: row.previous, failure: row.failure,
     status: row.failure === null ? 'complete' : 'failed', model: row.model, prompt: row.instructions, version: row.version, promptHash: row.prompt_hash,
     effort: row.effort, usage: JSON.parse(String(row.usage_json)), lookupHash: row.lookup_hash,
@@ -318,7 +349,8 @@ export function traceReport(path: string, args: string[]) {
       for (const t of card.teaching) lines.push(`    taught ${t.id} · ${t.objective}`);
     }
     for (const pass of report.passes) {
-      lines.push(`Pass ${pass.id} · ${pass.day} · ${pass.trigger} · ${pass.model} · ${count(pass.members.length, 'candidate')}`);
+      const trigger = pass.reviewCause ? 'schedule · ' + pass.reviewCause : pass.trigger;
+      lines.push(`Pass ${pass.id} · ${pass.day} · ${trigger} · ${pass.model} · ${count(pass.members.length, 'candidate')}`);
       if (pass.summary && pass.stock) {
         const s = pass.summary;
         lines.push(`  Supply ${s.supply} · daily average ${s.daily} · target ${s.target} · pending ${s.pending} · vacancies ${s.vacancies}`,
