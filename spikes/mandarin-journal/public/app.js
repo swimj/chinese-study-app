@@ -1018,7 +1018,7 @@ function readAttempt(id, signal) {
 }
 function displayedAttempt(id) {
   if (attemptPage?.attempt?.id !== id) return;
-  // A full action response (for example, Flag) may have updated this attempt since its page loaded.
+  // A full action response (for example, Less of this topic) may have updated this attempt since its page loaded.
   if (fullPracticeRevision > attemptPage.revision) return state.attempts.find(a => a.id === id);
   return attemptPage.attempt;
 }
@@ -1057,6 +1057,11 @@ function mergePracticeView({ revision, practice, attempts, notice, observations 
   // Activity and scrapbook links can still open an older attempt during this visit.
   if (revision < state.practiceRevision) return;
   state = { ...state, practiceRevision: revision, practice, notice, attempts: mergeAttempts(state.attempts, attempts) };
+  // A flag can edit a paged answer without changing the card or its neighbors.
+  if (attemptPage?.attempt && revision >= attemptPage.revision) {
+    const attempt = attempts.find(item => item.id === attemptPage.attempt.id);
+    if (attempt) attemptPage = { ...attemptPage, revision, attempt };
+  }
   renderPracticeTicket();
   const latest = observations.filter(note => !state.tutor.some(turn => turn.id === note.id));
   if (latest.length) {
@@ -1840,20 +1845,30 @@ function displayPendingError() {
   const message = inline ? '' : pendingError;
   if (get('error-message').textContent !== message) showError(message);
 }
+// Answer also has a compact reply, but grading may wait on a model.
+const quickPracticeTypes = new Set(['reveal', 'next', 'skipForToday', 'withdrawAdmission', 'undoAdmissionWithdrawal',
+  'contrastFeedback', 'refreshChoice', 'flagExercise', 'wrapPractice']);
+const practiceTimeoutMs = 10_000;
 async function sendAction(action, append = text => appendConversationText(action.type, text)) {
   actionRequests++;
   cancelPracticePoll();
+  const controller = quickPracticeTypes.has(action.type) ? new AbortController() : undefined;
+  const timeout = controller && setTimeout(() => controller.abort(), practiceTimeoutMs);
   try {
     const chat = action.type === 'chat' || action.type === 'tutor';
     const response = await fetch('/api/action', {
-      method: 'POST',
+      method: 'POST', signal: controller?.signal,
       headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}) },
       body: JSON.stringify(action),
     });
     if (chat && response.ok && response.headers.get('content-type')?.startsWith('application/x-ndjson'))
       return await readChatStream(response, append);
     return await responseJson(response);
+  } catch (err) {
+    if (controller?.signal.aborted) throw new Error('The journal hasn’t confirmed this yet.');
+    throw err;
   } finally {
+    clearTimeout(timeout);
     actionRequests--;
     schedulePracticePoll();
   }
@@ -1890,9 +1905,12 @@ async function runAction(action) {
     const { documentId, recallPaused, ...updated } = await sendAction(request);
     const follow = (action.type === 'chat' || action.type === 'tutor') && followsConversation(action.type);
     if (isImport && !documentId) throw new Error('The journal did not return a reading link.');
-    const practiceOnly = ['answer', 'reveal', 'next', 'skipForToday'].includes(action.type);
-    if (practiceOnly) mergePracticeView(updated);
-    else setFullState(updated);
+    const practiceOnly = action.type === 'answer' || quickPracticeTypes.has(action.type);
+    if (practiceOnly) {
+      mergePracticeView(updated);
+      // A retry can finish in another room after the original exit refresh.
+      if (route().page !== 'practice') refreshAfterPractice = true;
+    } else setFullState(updated);
     if (action.type === 'capture' && updated.captureResult?.id !== action.id) {
       throw new Error('The journal did not return a result for this input.');
     }
