@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import { fork } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
-import { lstatSync, mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { lstatSync, mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { get } from 'node:http';
 import { createServer } from 'node:net';
 import { tmpdir } from 'node:os';
@@ -42,7 +42,7 @@ function fixture(t: TestContext) {
     for (let i = 0; i < 500 && journal.busy(); i++) await turn();
     assert.equal(journal.busy(), false);
   }
-  return { db, dir, path, journal, activity, read, idle, calls: () => calls };
+  return { db, journal, activity, read, idle, calls: () => calls };
 }
 
 function decode(bytes: Buffer) {
@@ -55,11 +55,16 @@ function decode(bytes: Buffer) {
   return data;
 }
 
-test('read-only snapshot sees WAL commits but never repairs a rolled-over or retired deck', async t => {
-  const { db, dir, path, journal, read, idle, calls } = fixture(t);
+test('diagnostics see committed changes without saving, dealing cards or starting work on rollover or retirement', async t => {
+  const { db, journal, read, idle, calls } = fixture(t);
   await idle();
-  writeFileSync(path + '.catalog.json', '{}');
-  const files = () => readdirSync(dir).sort().map(name => [name, readFileSync(join(dir, name))]);
+  seedQueued(db, [catalogue[1]]);
+  // Cover writes on the journal connection and commits by any other connection,
+  // including activity and serving records. SQLite may update its WAL read marks.
+  const changes = () => ({
+    local: db.prepare('SELECT total_changes() AS n').get()!.n,
+    other: db.prepare('PRAGMA data_version').get()!.data_version,
+  });
   for (const retired of [false, true]) {
     const session = newSession(new Date(Date.now() - (retired ? 0 : 86400000 * 3)));
     if (retired) appendEvent(db, { id: randomUUID(), kind: 'admissionWithdrawn', at: new Date().toISOString(),
@@ -67,20 +72,20 @@ test('read-only snapshot sees WAL commits but never repairs a rolled-over or ret
     db.prepare('UPDATE practice_state SET practice=?').run(JSON.stringify({
       session, mode: 'Daily mix', cards: [catalogue[0]], index: 0, result: null,
     }));
-    const before = files();
+    const before = changes();
     const count = calls();
     const supply = read('supply');
     assert.equal(supply.deck.rolledOver, !retired);
     assert.equal(supply.deck.retired, retired);
     assert.equal(supply.deck.remaining, retired ? 0 : 1);
+    assert.equal(supply.deck.queued, 1);
     assert.equal(read('card?id=restore-data').card.prompt, catalogue[0].prompt);
     const summary = read('activity');
     assert.ok(read('trace?id=' + summary.actions[0].id).action);
     await turn();
     assert.equal(calls(), count);
-    assert.deepEqual(files(), before);
-    // busy() itself reads SQLite and may update a WAL read mark.
     assert.equal(journal.busy(), false);
+    assert.deepEqual(changes(), before);
   }
 });
 

@@ -1,40 +1,7 @@
-import { constants, copyFileSync, mkdtempSync, rmSync, statSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { preparationWorkers, type Plan } from './curation-worker.ts';
 import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from './journal.ts';
-
-// Even a read-only SQLite connection can update WAL read marks in the source
-// -shm. Clone the database and WAL into a private directory and let SQLite
-// rebuild its own index there. Retry if another process wrote during the copy.
-function snapshot<T>(path: string, read: (db: DatabaseSync) => T): T {
-  const files = [path, path + '-wal'];
-  const stamp = () => files.map(file => {
-    const s = statSync(file, { bigint: true, throwIfNoEntry: false });
-    return s && [s.ino, s.size, s.mtimeNs, s.ctimeNs].join('/');
-  });
-  for (let attempt = 0; attempt < 3; attempt++) {
-    const dir = mkdtempSync(join(tmpdir(), 'journal-diagnostics-'));
-    try {
-      const copy = join(dir, 'snapshot.sqlite');
-      const before = stamp();
-      copyFileSync(path, copy, constants.COPYFILE_FICLONE);
-      if (before[1]) {
-        try { copyFileSync(files[1], copy + '-wal', constants.COPYFILE_FICLONE); }
-        catch (error) {
-          if ((error as NodeJS.ErrnoException).code === 'ENOENT') continue;
-          throw error;
-        }
-      }
-      const after = stamp();
-      if (before.some((value, i) => value !== after[i])) continue;
-      const db = new DatabaseSync(copy, { readOnly: true });
-      try { return read(db); } finally { db.close(); }
-    } finally { rmSync(dir, { recursive: true, force: true }); }
-  }
-  throw new Error('Journal changed during snapshot');
-}
+import { transaction } from './practice-storage.ts';
 
 const maxBytes = 64 * 1024;
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -69,7 +36,8 @@ export function diagnostics(path: string, url: string) {
 
   const now = new Date();
   const output = responseBudget(now);
-  const body = snapshot(path, db => {
+  using db = new DatabaseSync(path, { readOnly: true });
+  const body = transaction(db, 'BEGIN', () => {
     switch (name) {
       case 'activity': return activity(db, output, now, hours, limit, query.get('before'));
       case 'trace': return trace(db, output, id!);

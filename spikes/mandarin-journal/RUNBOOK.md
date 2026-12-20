@@ -661,8 +661,12 @@ Origin or forwarding headers. The tailnet route is refused.
 | `practice-supply` | Inspect the deck, ready and held openings, selections awaiting preparation and active workers. Compare kept, written, retried, rejected and retired counts for each recorded comparison. Scheduled reviews appear separately. Routine checks can leave no record. |
 | `practice-card` | Pass a known card or answer `id` to see the exercise, selection reason, source kind and any answer and feedback. Use the answer ID to distinguish attempts. |
 
-Each GET under `/api/diagnostics/` reads a temporary private snapshot without
-repairing the deck. Check `observedAt` and `truncated` in the reply. A missing ID
+Each GET under `/api/diagnostics/` uses one read transaction on a read-only
+SQLite connection. Practice checks evaluate a detached deck. Lookups never
+save changes, deal cards, start background work, call models or record activity.
+SQLite may update its shared-memory read marks without changing journal data.
+
+Check `observedAt` and `truncated` in the reply. A missing ID
 returns an explanation with HTTP 200. Card text can reach model providers and
 remain in agent history. Request it only for the specific case being investigated.
 
