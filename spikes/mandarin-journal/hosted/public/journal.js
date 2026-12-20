@@ -5,10 +5,18 @@
 const byId = id => document.getElementById(id);
 const gate = byId('gate'), journal = byId('journal'), exit = byId('exit');
 const draftKey = 'journal.capture', activeKey = 'journal.activeSession';
-let initialSession;
 const controller = new AbortController();
 const signal = controller.signal;
 let session, view, imageUrl, recheck = 0;
+
+// Sample before the deferred Clerk scripts run. Another tab can change
+// accounts even while this document is still waiting for the sign-in UI.
+let initialSession;
+try {
+  initialSession = localStorage.getItem(activeKey);
+} catch {
+  closeView('Enable site storage to verify sign-in.');
+}
 
 function releaseImage() {
   if (imageUrl) URL.revokeObjectURL(imageUrl);
@@ -35,7 +43,14 @@ addEventListener('storage', event => {
 
 function current() {
   if (signal.aborted) return false;
-  if (Clerk.session?.id !== session.id || (view && localStorage.getItem(activeKey) !== session.id)) {
+  let active;
+  try {
+    active = localStorage.getItem(activeKey);
+  } catch {
+    closeView('Could not verify sign-in.');
+    return false;
+  }
+  if (Clerk.session?.id !== session.id || (active !== session.id && (view || active !== initialSession))) {
     closeView('Sign-in changed.');
     return false;
   }
@@ -43,6 +58,7 @@ function current() {
 }
 
 async function request(path, data, signingOut = false) {
+  if (!signingOut && !current()) throw new Error();
   const token = await session.getToken();
   if (!signingOut && !current()) throw new Error();
   const headers = { Authorization: 'Bearer ' + token };
@@ -91,6 +107,129 @@ function element(tag, text) {
   return node;
 }
 
+// Keep offsets in the original note's UTF-16 coordinates, including when
+// a selection crosses several word controls and plain punctuation.
+function selectedRange(paragraph) {
+  const selection = getSelection();
+  if (!selection.rangeCount || selection.isCollapsed) return;
+  const range = selection.getRangeAt(0);
+  if (!paragraph.contains(range.commonAncestorContainer)) return;
+  const before = document.createRange();
+  before.selectNodeContents(paragraph);
+  before.setEnd(range.startContainer, range.startOffset);
+  const start = before.toString().length;
+  return { kind: 'selection', start, end: start + range.toString().length };
+}
+
+function savedText(text, path, active) {
+  const paragraph = element('p', '');
+  const selection = element('button', 'Look up selection');
+  const feedback = element('div', '');
+  feedback.setAttribute('role', 'status');
+  const list = element('ol', '');
+  list.id = 'lookups';
+  list.setAttribute('aria-label', 'Lookups for this note');
+  const displayed = new Map();
+  let pending = false;
+
+  function entry(row) {
+    const item = element('li', '');
+    displayed.set(row.lookupId, item);
+    item.append(element('strong', row.word), ' · ' + row.pinyin + ' · ' + row.meaning);
+    if (row.learned) item.append(element('small', 'From your dictionary'));
+    if (row.flagId) {
+      item.append(element('small', 'Marked wrong'));
+    } else {
+      const wrong = element('button', 'Mark as wrong');
+      wrong.onclick = async () => {
+        if (!active() || wrong.disabled) return;
+        wrong.disabled = true;
+        try {
+          const updated = await request(path + '/' + row.lookupId + '/wrong', { requestId: crypto.randomUUID() });
+          if (!active()) return;
+          item.replaceWith(entry(updated));
+          feedback.textContent = 'Marked ' + row.word + ' wrong.';
+        } catch {
+          if (!active()) return;
+          wrong.disabled = false;
+          feedback.textContent = 'Could not confirm. Reopen this note to check.';
+        }
+      };
+      item.append(wrong);
+    }
+    return item;
+  }
+
+  async function lookup(range) {
+    if (!active() || pending) return;
+    if (!range) {
+      feedback.textContent = 'Select a word in the saved note first.';
+      return;
+    }
+    pending = true;
+    feedback.textContent = 'Looking up…';
+    try {
+      const row = await request(path, { ...range, requestId: crypto.randomUUID() });
+      if (!active()) return;
+      // The initial history request may already include this decision.
+      const item = displayed.get(row.lookupId) ?? entry(row);
+      list.prepend(item);
+      feedback.textContent = '';
+      item.tabIndex = -1;
+      item.focus({ preventScroll: true });
+      item.scrollIntoView({ block: 'nearest' });
+    } catch (error) {
+      if (!active()) return;
+      feedback.textContent = error.message === '400' ? 'Select up to 32 characters in the note.' :
+        error.message === '422' ? 'No dictionary entry found. Try a different selection.' :
+        'Lookup unconfirmed. Reopen this note to check.';
+    } finally {
+      pending = false;
+    }
+  }
+
+  // Segmentation supplies keyboard stops and tap targets. The server resolves the tap
+  // against its own copy of the text and the learner's dictionary.
+  const stops = [];
+  for (const { segment, index } of new Intl.Segmenter('zh', { granularity: 'word' }).segment(text)) {
+    if (!/\p{Script=Han}/u.test(segment)) {
+      paragraph.append(segment);
+      continue;
+    }
+    const word = element('span', segment);
+    const position = stops.length;
+    const first = String.fromCodePoint(segment.codePointAt(0));
+    const tap = () => lookup({ kind: 'tap', start: index, end: index + first.length });
+    word.setAttribute('role', 'button');
+    word.tabIndex = position ? -1 : 0;
+    word.onfocus = () => {
+      paragraph.querySelector('[tabindex="0"]').tabIndex = -1;
+      word.tabIndex = 0;
+    };
+    word.onclick = () => { if (!selectedRange(paragraph)) tap(); };
+    word.onkeydown = event => {
+      if (event.key === 'Enter' || event.key === ' ') {
+        event.preventDefault();
+        tap();
+      } else if (['ArrowLeft', 'ArrowRight'].includes(event.key)) {
+        event.preventDefault();
+        stops[position + (event.key === 'ArrowLeft' ? -1 : 1)]?.focus();
+      }
+    };
+    paragraph.append(word);
+    stops.push(word);
+  }
+  selection.onmousedown = event => event.preventDefault();
+  selection.onclick = () => lookup(selectedRange(paragraph));
+
+  request(path).then(rows => {
+    if (active()) list.append(...rows.filter(row => !displayed.has(row.lookupId)).map(entry));
+  }).catch(() => {
+    if (active()) feedback.textContent = 'Could not load past lookups. Reopen this note to retry.';
+  });
+  return [paragraph, selection, feedback, list];
+}
+
 let selection = 0;
 async function openNote(id) {
   const section = byId('original'), selected = ++selection;
@@ -105,7 +244,7 @@ async function openNote(id) {
     if (!active()) return;
     const status = element('p', '');
     status.setAttribute('role', 'status');
-    section.replaceChildren(element('h2', 'Saved note'), element('p', note.note), status);
+    section.replaceChildren(element('h2', 'Saved note'), ...savedText(note.note, path + '/lookups', active), status);
     if (note.image) {
       const blob = await request(path + '/image');
       if (!active()) return;
@@ -166,7 +305,9 @@ function storeDraft(draft) {
 
 function readDraft() {
   try {
-    const value = JSON.parse(sessionStorage.getItem(draftKey) || 'null');
+    // A new tab may inherit a copy of its opener's sessionStorage.
+    const reload = performance.getEntriesByType('navigation')[0]?.type === 'reload';
+    const value = reload && JSON.parse(sessionStorage.getItem(draftKey) || 'null');
     if (value?.view === view && typeof value.note === 'string' && typeof value.requestId === 'string') return value;
   } catch { /* Unavailable or corrupt storage. */ }
   storeDraft(null);
@@ -252,8 +393,6 @@ async function verify() {
     if (!current() || check !== recheck) return;
     if (result.sid !== session.id || (view && result.view !== view)) return closeView('Sign-in changed.');
     if (!view) {
-      const active = localStorage.getItem(activeKey);
-      if (active !== initialSession && active !== session.id) return closeView('Sign-in changed.');
       localStorage.setItem(activeKey, session.id);
       view = result.view;
       captureForm();
@@ -267,7 +406,7 @@ async function verify() {
 }
 
 async function boot() {
-  initialSession = localStorage.getItem(activeKey);
+  if (signal.aborted) return;
   await Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
   if (signal.aborted) return;
   session = Clerk.session;
@@ -281,12 +420,20 @@ async function boot() {
   exit.onclick = signOut;
   if (localStorage.getItem(activeKey) === 'signed-out:' + session.id) return signOut();
   Clerk.addListener(() => current());
-  addEventListener('visibilitychange', () => {
-    if (document.hidden) journal.hidden = true;
-    else if (current()) verify();
-  });
-  addEventListener('focus', () => { if (!document.hidden && current()) verify(); });
+  function mask() {
+    ++recheck;
+    journal.hidden = true;
+  }
+  function resume() {
+    if (current() && !document.hidden) verify();
+  }
+  document.addEventListener('freeze', mask);
+  document.addEventListener('resume', resume);
+  document.addEventListener('visibilitychange', () => document.hidden ? mask() : resume());
+  addEventListener('focus', resume);
   await verify();
 }
 
-boot().catch(() => closeView('Could not start sign-in. Reload to retry.', false));
+addEventListener('DOMContentLoaded', () => {
+  boot().catch(() => closeView('Could not start sign-in. Reload to retry.', false));
+});
