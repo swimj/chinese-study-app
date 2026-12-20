@@ -1,3 +1,4 @@
+import { openWritingEnabled } from './open-writing.ts';
 // The same evidence cutoff feeds background curation and the private preview.
 import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
@@ -419,7 +420,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     ? db.prepare("SELECT practice -> '$.topicPreferences' AS prefs FROM practice_state WHERE id=1").get()?.prefs
     : null;
   const topics: Candidate['topicPreferences'] = preferences ? JSON.parse(String(preferences)) : undefined;
-  if (topics?.length || candidates.some(c => c.material)) {
+  if (openWritingEnabled && (topics?.length || candidates.some(c => c.material))) {
     const item = create('everyday', 'Start a fresh everyday conversation with an open question');
     item.material = { source: '' };
     if (topics?.length) item.topicPreferences = topics;

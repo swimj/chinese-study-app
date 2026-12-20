@@ -6,6 +6,7 @@ import { demoCuration } from '../demo-curation.ts';
 import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
+import { upsertTarget } from '../record.ts';
 import { seedCatalogue, seedQueued } from '../test/queued.ts';
 import { createActivity } from '../activity.ts';
 import { preparePair, reviewWriter } from '../test/preparation-run.ts';
@@ -24,6 +25,14 @@ function lessonDeck(...picks) {
     const rest = input.candidates.filter(c => !candidates.includes(c));
     return demoCuration({ ...input, candidates: [...candidates, ...rest] });
   };
+}
+
+// A focused recall can fill the gap before a lesson's follow-up.
+function seedTicket() {
+  const db = new DatabaseSync(process.env.JOURNAL_DB);
+  try {
+    upsertTarget(db, { form: '车票', origin: 'noticed', gloss: 'Train ticket', at: new Date().toISOString() });
+  } finally { db.close(); }
 }
 
 const folder = mkdtempSync(join(tmpdir(), 'journal-composers-'));
@@ -74,8 +83,9 @@ if (process.argv[2] === 'preparation') {
   }
 } else if (process.argv[2] === 'correction-lesson') {
   const tea = '窗台上搁着半杯茶。';
-  const journal = openJournal(process.env.JOURNAL_DB, { ...demo, compare: lessonDeck('把…看得太绝对', tea) });
+  const journal = openJournal(process.env.JOURNAL_DB, { ...demo, compare: lessonDeck('把…看得太绝对', '车票') });
   try {
+    seedTicket();
     for (const message of [tea, '下乡这个事情并不能看待得那么绝对。']) {
       await journal.act({ id: crypto.randomUUID(), type: 'chat', source: '', message });
     }
@@ -122,9 +132,10 @@ if (process.argv[2] === 'preparation') {
   // who already read these replies, so viewport height cannot change which
   // previously taught points are eligible for the reminder shortcuts.
   const journal = openJournal(process.env.JOURNAL_DB, {
-    ...demo, compare: lessonDeck('分心', '透透气', '屠龙之技', '报备', '一群', '我最近在阳台上放了一些鸟食。'),
+    ...demo, compare: lessonDeck('分心', '透透气', '屠龙之技', '报备', '一群', '车票'),
   });
   try {
+    seedTicket();
     journal.confirmDisplay(journal.get().tutor.filter(m => m.role === 'assistant').map(m => ({ kind: 'tutor', id: m.id })));
     await journal.curate();
   } finally {

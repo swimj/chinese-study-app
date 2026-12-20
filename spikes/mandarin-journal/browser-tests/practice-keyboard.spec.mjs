@@ -137,11 +137,11 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await expect(feedback.locator('.practice-judgment')).toHaveText("Didn't know");
   await press('Space');
 
-  const reply = practice.getByRole('textbox', { name: 'Your reply' });
-  await expect(reply).toBeFocused();
-  await page.keyboard.insertText('我在等麻雀来吃鸟食。');
-  await press('ControlOrMeta+Enter');
-  await expect(feedback).toContainText('Tutor feedback');
+  await expect(answer).toBeFocused();
+  await expect(practice.locator('.prompt')).toContainText('Train ticket');
+  await page.keyboard.insertText('车票');
+  await press('Enter');
+  await expect(feedback).toContainText('Correct');
   await press('Space');
   await expect(answer).toBeFocused();
 

@@ -18,7 +18,7 @@ import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 // @ts-expect-error The browser's plain JavaScript module has no TypeScript declarations.
 import { traceLayout } from './public/model-activity.js';
-import { appendEvent } from './record.ts';
+import { appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
 import { seedQueued } from './test/queued.ts';
 
@@ -96,6 +96,7 @@ test('card follows a served opening to its rationale and the submitted answer af
   await idle();
   await journal.act({ id: randomUUID(), type: 'chat', message: '在家容易 get distracted。', source: secret });
   await idle();
+  upsertTarget(db, { form: '车票', gloss: 'Train ticket', origin: 'noticed', at: new Date().toISOString() });
   await journal.curate();
   await idle();
   const supply = read('supply');
@@ -108,10 +109,10 @@ test('card follows a served opening to its rationale and the submitted answer af
   assert.equal(before.card.prompt, shown.prompt);
   assert.equal(before.card.selection, 'Prepared opening');
   assert.ok(before.card.rationale);
-  assert.ok(before.card.sourceKinds.includes('material'));
+  assert.ok(before.card.sourceKinds.includes('target'));
   assert.equal(before.answer, null);
   const id = randomUUID();
-  const answer = '本来打算去图书馆，结果一直在刷手机。';
+  const answer = '车票';
   const end = await journal.act({ type: 'answer', id, cardId: shown.id, answer });
   await idle();
   db.exec("UPDATE practice_state SET practice=json_set(practice,'$.cards',json('[]'))");
@@ -333,6 +334,7 @@ test('supply distinguishes kept cards, pending retries, rejected writers and com
   await idle();
   await journal.act({ id: randomUUID(), type: 'chat', message: '在家容易 get distracted。', source: 'fixture' });
   await idle();
+  upsertTarget(db, { form: '车票', gloss: 'Train ticket', origin: 'noticed', at: new Date().toISOString() });
   await journal.curate();
   await idle();
   const first = read('supply').comparisons[0];

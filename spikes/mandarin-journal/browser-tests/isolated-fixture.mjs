@@ -16,7 +16,8 @@ export const fixtureTest = test.extend({
 
     const fixtureURL = 'http://127.0.0.1:' + port;
     const child = spawn(process.execPath, [fileURLToPath(new URL('./fixture.mjs', import.meta.url)), fixtureDeck], {
-      env: { ...process.env, JOURNAL_DEV_NOTES: devNotes ? '1' : '0', JOURNAL_DEMO: '1', JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_PORT: String(port) },
+      env: { ...process.env, JOURNAL_OPEN_WRITING: ['open-writing', 'saved-expression'].includes(fixtureDeck) ? '1' : '0',
+        JOURNAL_DEV_NOTES: devNotes ? '1' : '0', JOURNAL_DEMO: '1', JOURNAL_LANGUAGE_RELEASE: 'seed', JOURNAL_PORT: String(port) },
       cwd: fileURLToPath(new URL('../', import.meta.url)),
       stdio: ['ignore', 'pipe', 'inherit'],
     });

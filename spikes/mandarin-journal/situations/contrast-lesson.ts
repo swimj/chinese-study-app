@@ -33,7 +33,7 @@ In first and second, follow the order in forms. For each, show the exact express
 
 ${plainEnglish}
 
-For quiz.prompt, write a short Mandarin context with exactly one ____ for the whole missing expression. The learner sees just this context and the two options. Move to a genuinely different situation from the encounter, your examples and previousPrompts. A name change or a blanked-out example would test memory of the sentence. Choose a situation where the difference you just taught actually decides the answer.
+For quiz.prompt, keep the situation to about one line of Mandarin. Make it obvious what to supply. Use exactly one ____ for the whole missing expression. The learner sees just this context and the two options. Move to a genuinely different situation from the encounter, your examples and previousPrompts. A name change or a blanked-out example would test memory of the sentence. Choose a situation where the difference you just taught actually decides the answer.
 
 Read the examples and the completed quiz sentence aloud as an editor. Without a list of options, would a Mandarin speaker naturally say each of these sentences that way? If the intended answer only sounds good compared to the other option, change the situation. For example, use a genuine choice between alternatives to illustrate “or”. Listing two things that are both included invites “and”.
 

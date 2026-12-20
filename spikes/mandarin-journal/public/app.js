@@ -905,7 +905,7 @@ function attemptContent(attempt, card, result, next) {
         next.setAttribute('aria-describedby', [next.getAttribute('aria-describedby'), saved.id].filter(Boolean).join(' '));
       }
       actions.append(saved);
-    } else {
+    } else if (attempt.canDownplayTopic) {
       actions.append(button('Less of this topic', () => submit({ type: 'lessOfThisTopic', attemptId: attempt.id }),
         'text-button quiet', true));
     }

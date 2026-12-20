@@ -1,3 +1,4 @@
+import { openWritingEnabled } from '../open-writing.ts';
 import type { Tool } from '@openai/agents';
 import { z } from 'zod';
 import { clozeFields, recallCueError } from './recall.ts';
@@ -31,19 +32,20 @@ export const recallFraming = `For a standalone word, use only prompt with a conc
 
 export const exerciseDesign = `If the learner is just meeting a word, teach it first in reply, grounding it in the situation, and then make the exercise reinforce exactly that foothold. If they know 精神内耗 but hesitate about a company, a specific example of two departments exhausting each other can illuminate the organizational use. For a reading snag, simplify the actual construction and return to the source. Do not assume a contrast drill will help someone who has never met one of the options.
 
-Return a practice action for the exercise. Its title is a brief learner-facing label, its detail explains why the move fits this learner, and its exercise has one of three renderable forms. Each form measures something different, so choose by what the exercise is for:
-• recall tests whether a specific expression comes to mind when the learner needs it. Real production is set off by an intention or by the words already said, with nothing on the page to recognize, so producing from memory is the test that matters. It is the default whenever the exercise is about one expression: a word just taught, a word being reviewed, or something the learner reached for or got wrong in their own Chinese. If they wrote 这部电影很有感动 meaning the film was moving, the expression they lacked is 感人, and it comes back first as a recall of 感人, not as a choice among look-alikes or a free-writing prompt.
+Return a practice action for the exercise. Its title is a brief learner-facing label, its detail explains why the move fits this learner, and its exercise has one of the following forms. Each form measures something different, so choose by what the exercise is for:
+• recall tests whether a specific expression comes to mind when the learner needs it. Real production is set off by an intention or by the words already said, with nothing on the page to recognize, so producing from memory is the test that matters. It is the default whenever the exercise is about one expression: a word just taught, a word being reviewed, or something the learner reached for or got wrong in their own Chinese. If they wrote 这部电影很有感动 meaning the film was moving, the expression they lacked is 感人, and it comes back first as a recall of 感人.
 • choice tests recognition. Reading the options pages the answer into mind, which real speech never does, so a correct choice shows little. An explicit request to distinguish two expressions can itself warrant a choice. Otherwise use it only for a contrast the learner has demonstrably confused: their own slip, or the same form missed more than once. The options are then the forms actually confused, perhaps with one more plausible neighbor, as in 感人 / 感动 / 有感动 for the slip above, once the learner has had a recall of 感人. Never use a choice to check a word just taught; the learner would be recognizing the sentence they just read.
-• open lets the learner communicate something in their own conversational Chinese. Choose it for material that gives them something to say in their own words. When producing a whole structure is the point and open is allowed, choose express. Invite them to use the pattern across clauses and model it in the reference answer. Other natural ways to communicate the thought can still succeed.
+${openWritingEnabled ? `• open lets the learner communicate something in their own conversational Chinese. Choose it for material that gives them something to say in their own words. When producing a whole structure is the point and open is allowed, choose express. Invite them to use the pattern across clauses and model it in the reference answer. Other natural ways to communicate the thought can still succeed.
+` : ''}For recall and choice, keep the situation to about one line. Make it obvious at a glance what to supply, even when the answer is a whole phrase or sentence. Give the learner the thought so they can concentrate on the Mandarin.
 How to write each form:
 • choice: give ONE natural containing context with a clearly evoked slot, then 2–4 distinct short expressions that compete to fill it. The answer is an exact member. Never give one word and ask which of two situations exemplifies it. 修理 vs 修复 can work in 技术员正在___损坏的数据。 With 区别 and 区分 many contexts genuinely allow both: if the alternatives could both fit, choose a different intention or format. Never force a dubious near-synonym distinction.
 • recall: the learner types one expression from memory, as on a flashcard. A good recall cue is graspable before the answer is remembered: the learner understands what it is getting at even while searching for the word. ${recallFraming} Teach grammar explicitly when helpful. In an English-only cue, start with the meaning in plain English or a common equivalent. Keep the expressive character that makes the word useful, such as register, attitude or emotional force (“Go through the motions; do something perfunctorily.” for 敷衍). “Scarf.” already evokes 围巾; a scene of wrapping fabric adds reading without improving the association. Read the cue without supplying the answer: the expression itself must be the natural answer, not a consequence of it or a larger expression containing it (“Sharp — of a blade.” for 锋利, not “Cut something easily.”). Keep all answers and their pinyin out of the cue. Keep choices empty. The answer is the expression exactly as it should be typed.
-• open: choose the format that best fits a specific detail in the source. Set format to the one you chose. Put the whole task in the prompt, short enough to grasp at a glance. The learner sees just this card; name any earlier encounter you refer to.
+${openWritingEnabled ? `• open: choose the format that best fits a specific detail in the source. Set format to the one you chose. Put the whole task in the prompt, short enough to grasp at a glance. The learner sees just this card; name any earlier encounter you refer to.
   question — Ask a focused question in natural Mandarin. Include the detail that makes it answerable: “你昨晚说要早点睡，怎么两点还在线？” invites a concrete explanation.
   express — Give a thought or intention in plain English or simple framing. For a night spent browsing photos: “Tell your friend you meant to look at just one old photo and lost track of time.” Leave the wording to the learner.
   revise — Give a usable Chinese line and one short direction for changing how it comes across: “你把手机收起来。 Make the suggestion sound gentler to a friend who's trying to study.” Start with a line that needs that change. Keep its message and leave several ways to achieve the effect.
 Read the prompt alone and ask: "Can I tell right away what I'm trying to communicate, while still having real choices about how to say it?" Keep choices and accepted empty. Give one natural response in answer and explain how it works here. Judge other responses by what they communicate.
-A concise definition or circumstance can be a good prompt if it clearly crystallizes the intended meaning. A vivid scene can still leave it unclear whether to express the mood or a specific part. Read the exercise blind and fix that ambiguity before emitting it. An explanation cannot rescue an under-specified prompt. For recall and choice, write the explanation for a learner who missed this card. ${cardExplanation} Keep the exercise title, detail, and accompanying reply from giving away an answer.`;
+` : ''}A concise definition or circumstance can be a good prompt if it clearly crystallizes the intended meaning. A vivid scene can still leave it unclear whether to express the mood or a specific part. Read the exercise blind and fix that ambiguity before emitting it. An explanation cannot rescue an under-specified prompt. For recall and choice, write the explanation for a learner who missed this card. ${cardExplanation} Keep the exercise title, detail, and accompanying reply from giving away an answer.`;
 
 export const openFormat = z.enum(['question', 'express', 'revise']);
 export type OpenFormat = z.infer<typeof openFormat>;
@@ -57,9 +59,13 @@ const exerciseFields = z.object({
   explanation: z.string(),
 });
 
-export const exerciseSchema = z.union([
+const focusedExercises = [
   z.strictObject({ ...clozeFields, ...exerciseFields.shape, kind: z.literal('recall') }),
   exerciseFields.extend({ kind: z.enum(['choice', 'recall']) }),
+] as const;
+export const focusedExerciseSchema = z.union(focusedExercises);
+export const exerciseSchema = z.union([
+  ...focusedExercises,
   exerciseFields.extend({ kind: z.literal('open'), format: openFormat }),
 ]);
 

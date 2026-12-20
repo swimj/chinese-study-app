@@ -1,3 +1,4 @@
+import './test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -62,7 +63,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
     await tutorTurn({ ...practice, openWriting });
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['practiceGen-v10', 'practiceGen-material-v12']);
+    ['practiceGen-v11', 'practiceGen-material-v13']);
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {
@@ -85,7 +86,7 @@ test('Model activity labels the paired recall and word retry prompts', async t =
     for (const turn of turns) await tutorTurn(turn);
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['correctionLesson-v8', 'contrastLesson-v3', 'refresh-v7', 'wordVariant-v5']);
+    ['correctionLesson-v8', 'contrastLesson-v4', 'refresh-v7', 'wordVariant-v5']);
 });
 
 test('Model activity distinguishes screenshot routing, direct answers and guided answers without retaining pixels', async t => {
@@ -116,7 +117,7 @@ test('Model activity distinguishes screenshot routing, direct answers and guided
     assert.equal(content[1].detail, 'high');
   }
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => [row.label, row.inputTokens]),
-    [['capture-v2', 118], ['ask-v6', 118], ['guided-ask-v1', 118]]);
+    [['capture-v2', 118], ['ask-v7', 118], ['guided-ask-v1', 118]]);
   const recorded = JSON.stringify({ trace: trace(store), report: store.report(24) });
   assert.ok(!recorded.includes(image.toString('base64')));
   assert.doesNotMatch(recorded, /private|本月预算|data:image/i);

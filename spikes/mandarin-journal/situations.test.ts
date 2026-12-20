@@ -1,3 +1,4 @@
+import './test/enable-open-writing.ts';
 import { refreshTargetRanges } from './situations/refresh.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';

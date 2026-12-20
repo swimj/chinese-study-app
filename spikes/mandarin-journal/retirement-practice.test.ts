@@ -1,3 +1,4 @@
+import './test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -426,8 +427,7 @@ for (const fails of [false, true]) {
       kind: 'recall', title: 'Storage', rationale: 'Storage vocabulary.',
       prompt: 'A disk.', choices: [], accepted: [], answer: '磁盘', explanation: 'A disk.',
     }]);
-    await journal.act({ id: randomUUID(), type: 'chat', message: '数据损坏了，我要修复。', source: '' });
-    await settle();
+    upsertTarget(db, { form: '车票', gloss: 'Train ticket', origin: 'noticed', at: new Date().toISOString() });
     const preparing = journal.curate();
     try {
       await started;
@@ -443,10 +443,8 @@ for (const fails of [false, true]) {
     const lesson = db.prepare("SELECT status, card FROM curation_preparations WHERE plan ->> '$.forms[0]'='散场'").get()!;
     assert.equal(lesson.status, 'invalidated');
     assert.equal(lesson.card, null);
-    const ready = db.prepare(`SELECT card ->> '$.kind' AS kind, card ->> '$.everydayQuestion' AS everyday
-      FROM curation_preparations WHERE status='ready' ORDER BY everyday`).all();
-    assert.deepEqual(ready.map(r => [r.kind, !!r.everyday]), [['open', false], ['open', true]],
-      'the writing task and everyday question remain available');
+    const ready = db.prepare("SELECT card ->> '$.answer' AS answer FROM curation_preparations WHERE status='ready'").all();
+    assert.deepEqual(ready.map(r => r.answer), ['车票'], 'the unrelated recall remains available');
     const row = db.prepare("SELECT practice FROM practice_state WHERE id=1").get()!;
     const { cards, session }: { cards: { answer: string }[]; session: { attempts: number; errors?: unknown[]; skipped: string[] } } =
       JSON.parse(String(row.practice));

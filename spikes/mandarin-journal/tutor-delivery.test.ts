@@ -139,3 +139,32 @@ test('a later deletion wins over a delayed tutor save, and a new save restores t
     rmSync(folder, { recursive: true });
   }
 });
+
+test('Tutor suggests a focused exercise for free writing and only records a request for particular language', async t => {
+  const folder = mkdtempSync(join(tmpdir(), 'tutor-writing-'));
+  const path = join(folder, 'test.sqlite');
+  const journal = openJournal(path, {
+    mode: 'demo', friend: async ctx => demoFriend(ctx), tutor: async ctx => demoTutor(ctx),
+  });
+  const db = new DatabaseSync(path, { readOnly: true });
+  t.after(() => {
+    journal.close();
+    db.close();
+    rmSync(folder, { recursive: true });
+  });
+  const ask = async (message: string) => (await journal.act({ ...action(), message })).tutor.at(-1)!.text;
+  for (const message of ['Can I practise free writing?', 'Give me a writing prompt about this passage.',
+    'Can I have an open writing card?', '我想练习自由写作。',
+    'Queue an exercise where I write my own sentence using 挪.']) {
+    const reply = await ask(message);
+    assert.match(reply, /doesn’t offer free writing at the moment/);
+    assert.match(reply, /fill in a missing phrase/);
+  }
+  assert.match(await ask('Queue practice for this passage.'), /Which expression or pattern/);
+  assert.equal(db.prepare('SELECT count(*) n FROM practice_requests').get()?.n, 0);
+  assert.equal(db.prepare("SELECT count(*) n FROM tutor_action_confirmations WHERE kind='practice'").get()?.n, 0);
+
+  assert.match(await ask('Can I practise the sentence pattern 被认为是?'), /noted.*被认为是/);
+  assert.deepEqual(db.prepare('SELECT forms FROM practice_requests').all().map(row => JSON.parse(String(row.forms))),
+    [['被认为是']]);
+});

@@ -243,7 +243,7 @@ plugin. These learner quotations match the scripted journal tutor.
 | --- | --- |
 | “What does 报备 mean?” | **Word intake · 报备** on the note. Once prepared, the word links back to the note and admission can put it into Daily mix. |
 | “I wrote 昨天再下雨了 for ‘it rained again yesterday’. What does 报备 mean?” | **Noticed correction · 又** and a separate word intake on the same note. |
-| “I know the words but lose track of which branch of a conditional applies.” | **Practice material**. The scripted open card asks where to meet a friend if it’s still raining. |
+| “I know the words but lose track of which branch of a conditional applies.” | **Practice material**. With open writing enabled, the scripted card asks where to meet a friend if it’s still raining. |
 | “Please remember that my aunt sent me handwritten postcards.” | **Scrapbook note** with a reason. |
 
 If the learner asked to record the moment, its word intakes use `save`.
@@ -379,15 +379,15 @@ fixture_dir=$(mktemp -d)
 JOURNAL_DEMO=1 JOURNAL_LANGUAGE_RELEASE=seed JOURNAL_PORT=4388 JOURNAL_DB="$fixture_dir/fixture.sqlite" npm start
 ```
 
-1. Open the printed address. In **Talk**, send **窗台上搁着半杯茶。**, **门口挂着一桶伞，上面写着“没带伞就拿一把”。** and **下乡这个事情并不能看待得那么绝对。** as separate messages. Choose **Reflect with tutor**. After **Language notice** records the slip, wait for [background curation](#trace-practice-curation) or restart the same server with the same fixture path to trigger it. The first two lines supply other material for the gap.
+1. Open the printed address. In **Talk**, send **窗台上搁着半杯茶。**, **门口挂着一桶伞，上面写着“没带伞就拿一把”。** and **下乡这个事情并不能看待得那么绝对。** as separate messages. Choose **Reflect with tutor**. After **Language notice** records the slip, wait for [background curation](#trace-practice-curation) or restart the same server with the same fixture path to trigger it. The other lines provide context for identifying the slip.
 2. Open **Practice**. The first beat quotes your line and acknowledges the point you were making. Choose **Continue** to see **我觉得不能把下乡这件事看得太绝对。** alongside **你怎么看待下乡这件事？**
-3. Continue through two other cards. When asked about children using phones, type **把这件事看得太绝对** in the blank and choose **Check answer**. Reloading during the gap resumes the session.
+3. Continue through any intervening cards. In an empty journal the recall can come immediately. When asked about children using phones, type **把这件事看得太绝对** in the blank and choose **Check answer**. Reloading during the gap resumes the session.
 
 The automated fixture in `noticed-practice.test.ts` also checks that the lesson and graded answer identify the same source line. Run it with `node --test noticed-practice.test.ts`.
 
 ## Try a revision card
 
-Start an empty disposable journal with the [offline fixture command](#try-a-noticed-correction-in-practice). Before opening **Practice**, send the tutor three separate requests so two other cards are ready to fill the gap.
+For this example only, add `JOURNAL_OPEN_WRITING=1` to the [offline fixture command](#try-a-noticed-correction-in-practice) and start an empty disposable journal. Before opening **Practice**, send the tutor three separate requests so two other cards are ready to fill the gap.
 
 1. Send **Queue practice for asking permission**, then **Queue practice for 责任分配**, then **Queue practice for 毫无关系**.
 2. Open **Practice**. When asked for permission to explain in English, enter **我可不可以先用英文说吗？**. The feedback explains that 可不可以 already marks the question. Continue and answer the two recalls with **责任分配** and **毫无关系**.

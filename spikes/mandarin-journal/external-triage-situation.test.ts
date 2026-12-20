@@ -58,8 +58,7 @@ test('the offline tutor separates a word need, conditional practice and a person
   assert.ok(note.reason.trim());
   const ctx: TurnContext = { ...context(), trigger: 'practice', source: 'Following a conditional sentence.', exerciseForms: ['open'] };
   const card = validateTurn('practiceGen', demoTutor(ctx), ctx).action?.exercise;
-  assert.equal(card?.kind, 'open');
-  assert.match(card!.prompt, /要是雨停了/);
+  assert.equal(card, undefined, 'a stored material route cannot enable an exercise');
 });
 
 test('routing validates attributable forms, unambiguous evidence and the explanation before applying effects', () => {

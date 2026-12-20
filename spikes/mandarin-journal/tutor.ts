@@ -1,3 +1,4 @@
+import { openWritingEnabled } from './open-writing.ts';
 import { Agent, tool, user, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-activity.ts';
 import { z } from 'zod';
@@ -202,6 +203,8 @@ type AgentKey = SituationName | 'materialPractice' | 'gradedFeedback' | 'screens
 const agents = new Map<AgentKey, Agent<TurnContext, z.ZodObject>>();
 interface AgentVariant { key: AgentKey; outputType: z.ZodObject; extraInstructions?: string }
 function variantFor(name: SituationName, input: TurnContext): AgentVariant {
+  if (name === 'practiceGen' && !openWritingEnabled && (input.openWriting || input.requestedOpenFormat || input.exerciseForms?.includes('open')))
+    throw new Error('Open writing is disabled for practice');
   if (name === 'practiceGen' && input.openWriting)
     return { key: 'materialPractice', outputType: materialSchema, extraInstructions: materialInstructions };
   if (input.image) {

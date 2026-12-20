@@ -1,3 +1,4 @@
+import { openWritingEnabled } from './open-writing.ts';
 // Scripted judgments for the offline journal. Fixtures can inject a different
 // comparison, including an empty one, without changing preparation or serving.
 import type { CurationView } from './curation-view.ts';
@@ -34,5 +35,5 @@ function scripted(c: CurationView['candidates'][number], allRefreshes: boolean, 
   if (c.readCheck) return ['direct', 'recognition', 'Check the encountered sense.'];
   const receipt = c.teaching?.find(t => !t.objective.startsWith('Expected answer only'));
   if (receipt && c.forms.length) return ['reminder', 'recognition', 'Revisit the displayed meaning.', receipt.id];
-  if (c.material) return ['direct', 'production', 'Use this scene for open writing.'];
+  if (openWritingEnabled && c.material) return ['direct', 'production', 'Use this scene for open writing.'];
 }

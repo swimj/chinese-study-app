@@ -1,3 +1,4 @@
+import './test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
@@ -6,7 +7,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { openJournal } from './journal.ts';
-import { demoFriend, demoTutor } from './practice.ts';
+import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { addJudgment, appendEvent, eventById, events, targetByForm } from './record.ts';
 import { RECALL_GAP } from './session.ts';
 import type { TurnContext } from './tutor.ts';
@@ -37,7 +38,7 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
     await settle(journal); // Finish startup before building the comparison pool.
     const line = '下乡这个事情并不能看待得那么绝对。';
     const construction = '把…看得太绝对';
-    // Other lines provide journal material during the gap and test which line the lesson quotes.
+    // Other lines test which line the lesson quotes.
     for (const message of ['窗台上搁着半杯茶。', '门口挂着一桶伞，上面写着“没带伞就拿一把”。', line]) {
       await journal.act({ id: randomUUID(), type: 'chat', source: '《芳华》', message });
     }
@@ -71,6 +72,7 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
     assert.match(teaching, /what view someone takes/i);
     assert.match(teaching, /你怎么看待下乡这件事？/);
     assert.match(teaching, /我觉得不能把下乡这件事看得太绝对/);
+    seedQueued(path, catalogue.slice(0, RECALL_GAP));
     const lessonEventId = randomUUID();
     await journal.act({ id: lessonEventId, type: 'next', cardId: lesson.id });
     await settle(journal);
@@ -84,9 +86,9 @@ test('one correction in a Talk reflection teaches the learner’s line before a 
     for (let i = 0; i < RECALL_GAP; i++) {
       await settle(journal);
       const other = journal.get().practice.card!;
-      assert.equal(other.kind, 'open', 'unrelated journal material fills this slot');
+      assert.equal(other.kind, 'choice', 'an unrelated choice fills this slot');
       assert.doesNotMatch(other.prompt, /看待|绝对/);
-      await journal.act({ id: randomUUID(), type: 'answer', cardId: other.id, answer: '我觉得这挺有意思的。' });
+      await journal.act({ id: randomUUID(), type: 'answer', cardId: other.id, answer: catalogue[i].answer });
       if (i === RECALL_GAP - 1) {
         const wrap = await journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId: opened.practice.session!.id });
         assert.equal(wrap.practice.session?.wrappingUp, true, 'the newly due correction keeps its place in wrap-up');

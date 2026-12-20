@@ -1,3 +1,4 @@
+import { openWritingEnabled } from './open-writing.ts';
 import { demoConditional, demoExternalTriage } from './situations/external-triage.ts';
 import { demoCapture, requestsCaptureNote } from './situations/capture.ts';
 import type { NoticedCorrection, RecordedEvent } from './record.ts';
@@ -608,7 +609,8 @@ function practice(input: TurnContext): TutorResult {
   // Try another scripted cue without treating the draft as a served card.
   const rejected = input.preparationRetry && previousExercise.safeParse(input.preparationRetry.rejectedDraft).data;
   const avoid = new Set([...(input.previousPrompts ?? []), ...(rejected ? cueParts(rejected.action.exercise) : [])]);
-  const allowed = (kind: Exercise['kind']) => !input.exerciseForms || input.exerciseForms.includes(kind);
+  const allowed = (kind: Exercise['kind']) => (kind !== 'open' || openWritingEnabled) &&
+    (!input.exerciseForms || input.exerciseForms.includes(kind));
   // Use the same scripted cues for scheduled targets and direct requests.
   if (input.practiceWord && input.exerciseForms?.includes('recall') && input.practiceWord.meaning) {
     const w = input.practiceWord;
@@ -1034,6 +1036,15 @@ function demoTurn(input: TurnContext): TutorResult {
       ['Requested for later, still to prepare', status.requests.filter(matches)] as const,
     ].flatMap(([label, items]) => items.length ? [label + ' · ' + items.map(item => item.title).join(', ') + '.'] : []);
     return response(lines.join(' ') || 'I don’t see a matching exercise or practice request.');
+  }
+  if (!openWritingEnabled) {
+    const wantsExercise = queueRequest || /^(?:give me|ask me|I (?:want|would like)|let me|do |try |have |请|我想|给我)/i.test(command);
+    const freeWriting = /free[ -]?writ(?:e|ing)|open(?:[ -]ended)? (?:writing|questions?|prompts?)|writing prompts?|everyday questions?|in my own words|自由写作|开放式写作|造句/i;
+    const composition = /\b(?:writ(?:e|ing)|make up|invent) (?:freely|about|(?:a |my own )?(?:sentences?\b(?! pattern)|paragraph|response|story))/i;
+    if (wantsExercise && (freeWriting.test(command) || composition.test(command)))
+      return response('Practice doesn’t offer free writing at the moment. Would you like to fill in a missing phrase in a sentence instead?');
+    if (queueRequest && /practi[cs]e (?:for |on )?(?:this|the) (?:passage|reading)[.?!]?$/i.test(command))
+      return response('Which expression or pattern in the passage would you like to practise?');
   }
   if (queueRequest) {
     const forms: string[] = text.match(/[\p{Script=Han}]+/gu) ?? [];
