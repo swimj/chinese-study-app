@@ -81,6 +81,7 @@ From `spikes/mandarin-journal`, use a non-root account with PostgreSQL 17's
 ```sh
 npm ci
 npm run check
+python3 language-assets/tools/fetch_release.py v1
 npm run test:hosted
 ```
 
@@ -98,6 +99,41 @@ See [extending the suite](RUNBOOK.md#extend-the-isolation-suite) before
 adding another hosted feature.
 
 Run `npm test` separately for the local Journal. Those tests need no PostgreSQL.
+
+## Offline import boundary
+
+The [offline command](RUNBOOK.md#rehearse-the-offline-foundation-import)
+rechecks the sealed copy on every run. [One transaction](import/run.ts)
+locks the migration history and disabled learner, checks for an empty
+journal except the provisioned settings row, and publishes the ID map,
+data and receipt together. The receipt binds the learner, manifest digest,
+converter, ordered migrations, language release and counts. Comparison
+reads every owned row back, including the edges and hidden records, before
+commit and on repeat runs. A populated account with no matching receipt
+cannot be overlaid. The importer has a separate login under forced RLS.
+It cannot enable a learner, bind an identity or enqueue work.
+
+[Foundation](import/foundation.ts) preserves saved array order separately
+from receipt row order. Each saved item has a piece and encounter. Only a
+linked home capture or external moment supplies an immutable original.
+The event preserves exact text, even an empty string for an image. Display
+fields, source context, focus and references stay separate. Historical
+and derived pieces can lack originals. The current capture history shows
+visible originals and skips interpretation and lookup controls for imports.
+Deletion, pending review and word intake links identify other relevant
+requests. Missing receipts leave no invented action. Unlinked receipts
+wait for later areas. Local SHA-256 fingerprints over serialized actions
+retain their own format and cannot satisfy a hosted save retry.
+
+To extend the import, add an [area](import/area.ts) to the ordered list in
+[run.ts](import/run.ts) and bump the converter version. Resolve IDs and
+embedded references while projecting the checked source, including keys
+reserved for later records. Load in dependency order and query the
+destination independently for comparison. Include both endpoints in edge
+keys and store meaningful positions explicitly. Update waiting counts,
+destination table coverage, minimum grants, migration packaging and the
+[PostgreSQL tests](test/postgres.test.ts). Rehearse the combined converter
+in fresh databases.
 
 ## Storage and worker boundaries
 

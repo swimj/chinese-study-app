@@ -14,6 +14,7 @@ Python 3, Bash, Caddy 2 and PostgreSQL 17 server and client binaries on PATH. Fr
 export PATH=/usr/lib/postgresql/17/bin:$PATH
 npm ci
 npm run check
+python3 language-assets/tools/fetch_release.py v1
 npm run test:hosted
 npx playwright install --with-deps chromium
 bash hosted/test/postgres.sh browser
@@ -29,6 +30,56 @@ the cluster and package on exit. Synthetic screenshots go in `.local/hosted`.
 Only Playwright intercepts the two external Clerk scripts and supplies
 locally signed short-lived tokens. The package has no issuer fixture, private
 signing key, test login route or bypass flag. No Clerk account is needed.
+
+## Rehearse the offline foundation import
+
+Use synthetic data only. From the full Journal checkout with the dependencies
+and v1 assets above, `npm run test:hosted` creates a [sealed fixture](test/sealed.ts)
+and loads it into two empty PostgreSQL 17 databases. It tests interruption,
+comparison failure, retry and learner isolation. The offline importer stays
+out of the web and worker package.
+
+For a manual rehearsal use a fresh, dedicated test cluster and database
+`journal`. Follow [installation](#fresh-linux-installation) through bootstrap,
+role passwords and migration. On a disposable cluster bootstrapped before
+004, an administrator must first run `create role journal_importer login`
+and configure its SCRAM access. Keep the three other logins separate.
+Use the same checkout for the operator, migrations and importer. Keep web,
+workers and model egress off.
+
+1. [Seal and check](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import)
+   a stopped synthetic journal with release `v1`. Keep `SET` pointing to
+   that private directory. Use a fresh synthetic invitation. Verify its UUID
+   independently against the intended learner binding. The source contains
+   no sign-in identity that could verify this choice for you.
+2. Set `DEST` to the invited learner UUID and `CONFIRMED` to the UUID from
+   the independent check. Use lowercase UUIDs. Disable only this empty test
+   account. Disabling an in-use account cancels its active work. Run from
+   `spikes/mandarin-journal` as the offline operator with access to the
+   protected environment files.
+
+   ```sh
+   node --env-file=/etc/journal/migrator.env hosted/operator.ts disable "$DEST"
+   node --env-file=/etc/journal/importer.env hosted/import/cli.ts load \
+     "$SET/copy" "$SET/manifest.json" "$DEST" --confirm-learner "$CONFIRMED"
+   node --env-file=/etc/journal/importer.env hosted/import/cli.ts compare \
+     "$SET/copy" "$SET/manifest.json" "$DEST" --confirm-learner "$CONFIRMED"
+   ```
+
+3. Expect exit zero and the same counts twice. `foundation` covers the
+   [saved records](README.md#offline-import-boundary). `waiting` counts
+   the remaining logical categories and physical tables separately. The
+   journal blob still contains other settings and the event ledger still
+   awaits conversion even where it supplied original text. Counts overlap.
+   `held` reports unfinished work left in the sealed set. Nothing queues
+   or resumes it. Review `unknown`, `unreferenced` and `exclusions` too.
+   Keep the account disabled. This verifies a partial rehearsal only.
+4. If interrupted, repeat the identical load. A committed receipt changes
+   the command to verification only. On refusal, run the source checker
+   again, check the binding, maintenance state, role, migrations and v1 pin,
+   and investigate discrepancies privately. A different source or converter
+   needs a new empty destination. Never edit a seal or clear an existing
+   receipt to retry. Repeat with the same set in a second fresh test database.
 
 ## Extend the isolation suite
 
@@ -108,18 +159,18 @@ sudo -u postgres psql -X -v ON_ERROR_STOP=1 -1 -d journal -f hosted/storage/boot
 sudo -u postgres psql -X -d journal
 ```
 
-In psql use `\password journal_migrator`, `\password journal_web` and
+In psql use `\password journal_migrator`, `\password journal_importer`, `\password journal_web` and
 `\password journal_worker` with distinct long random passwords and SCRAM
 encryption. Quit with `\q`. Put this line before general peer rules in
 `pg_hba.conf` and reload PostgreSQL. Use the cluster on port 5432 with the
 socket directory below. Keep the administrator on local peer authentication.
 
 ```text
-local journal journal_migrator,journal_web,journal_worker scram-sha-256
+local journal journal_migrator,journal_importer,journal_web,journal_worker scram-sha-256
 ```
 
 Create root-owned mode 0600 files under `/etc/journal`. In each of
-`migrator.env`, `web.env` and `run-worker.env` set
+`migrator.env`, `importer.env`, `web.env` and `run-worker.env` set
 `JOURNAL_SOCKET=/var/run/postgresql` and `JOURNAL_DB_PASSWORD` for that role.
 Use single-line `NAME=value` settings. Add `CLERK_ISSUER` to migrator and web.
 Only web needs the remaining settings shown here. Replace all examples.

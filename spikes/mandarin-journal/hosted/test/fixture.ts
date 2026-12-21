@@ -25,10 +25,10 @@ export function example(marker: number) {
   };
 }
 
-export function connect(user: string, max = 4) {
+export function connect(user: string, max = 4, database = 'postgres') {
   const host = process.env.JOURNAL_TEST_SOCKET;
   if (!host?.match(/^\/tmp\/journal\.[a-zA-Z0-9]{8}$/)) throw new Error('Run npm run test:hosted');
-  return new Pool({ user, host, max, port: 5432, database: 'postgres', connectionTimeoutMillis: 5000, statement_timeout: 10000 });
+  return new Pool({ user, host, max, port: 5432, database, connectionTimeoutMillis: 5000, statement_timeout: 10000 });
 }
 
 // Synthetic local ledger + catalog pair. Map the source message to the

@@ -111,7 +111,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { 'Content-Type': 'image/jpeg' });
     return res.end(jpeg);
   }
-  return json({ note, image: !!jpeg, result, status: status === 'done' ? 'ready' :
+  return json({ note, image: !!jpeg, result, status: status === 'unrequested' ? status : status === 'done' ? 'ready' :
     ['cancelled', 'failed'].includes(status) ? 'failed' : 'pending' });
 }
 

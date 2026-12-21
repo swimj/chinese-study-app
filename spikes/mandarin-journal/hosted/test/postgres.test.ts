@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { fork } from 'node:child_process';
+import { fork, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
@@ -8,10 +8,15 @@ import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
 import { history, save, reopen } from '../storage/captures.ts';
 import { checkSession, signOut } from '../storage/sessions.ts';
 import { claim, finish, loadInput } from '../storage/jobs.ts';
-import { AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
+import { bind, transaction, AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { runWorker, stub, workOnce } from '../worker.ts';
+import { hostedId } from '../import/area.ts';
+import { destinationTables, runImport } from '../import/run.ts';
+import { readSource } from '../source/reader.ts';
+import { sealedJournal } from './sealed.ts';
 import { connect, example, image } from './fixture.ts';
 
+const importer = connect('journal_importer', 1);
 const admin = connect('postgres');
 const migrator = connect('journal_migrator');
 const web = connect('journal_web');
@@ -21,11 +26,17 @@ const worker = connect('journal_worker');
 before(async () => {
   assert.match((await admin.query('show server_version')).rows[0].server_version, /^17\./);
   await bootstrap(admin);
-  await migrate(migrator);
-  await migrate(migrator);
+  const setup = connect('journal_migrator');
+  try {
+    await migrate(setup);
+    await migrate(setup);
+  } finally { await setup.end(); }
+  // Copy the pristine schema before provisioning any learners. The roles
+  // are cluster-wide. The second database also exercises the actual CLI.
+  await admin.query('create database journal template postgres');
 });
 after(async () => {
-  await Promise.all([admin, migrator, web, single, worker].map(pool => pool.end()));
+  await Promise.all([admin, migrator, web, single, worker, importer].map(pool => pool.end()));
 });
 
 async function learner() {
@@ -38,7 +49,7 @@ async function workerFor(scope: RequestScope) {
   return found;
 }
 
-const tables = ['action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'interpretations',
+const tables = ['action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
   'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'];
 
 test('all learner relations have forced RLS, a primary key and learner-first indexes and references', async () => {
@@ -63,6 +74,7 @@ test('all learner relations have forced RLS, a primary key and learner-first ind
   const inventory = await admin.query(`
     select relname from pg_class where relnamespace = 'journal'::regnamespace and relkind in ('r','v','m','p','f')`);
   assert.deepEqual(inventory.rows.map(row => row.relname).sort(), tables);
+  assert.deepEqual([...destinationTables].sort(), tables);
 });
 
 test('runtime roles cannot administer, assume the owner, see control data or change schema', async () => {
@@ -76,6 +88,8 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
       from pg_roles r where rolname = current_user`);
     assert.equal(rows[0].elevated, false);
     for (const query of ['select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
+      'set role journal_importer', 'select journal.lock_import()', 'select * from journal.imports',
+      'select * from journal.import_ids',
       'truncate journal.jobs', 'alter table journal.pieces disable row level security']) {
       await assert.rejects(pool.query(query), { code: '42501' });
     }
@@ -199,7 +213,7 @@ test('late save failure rolls back every row. Concurrent replay has one effect a
   await assert.rejects(save(web, a, { ...capture, jpeg: image(6) }), RequestConflict);
   await assert.rejects(save(web, a, { ...capture, note: 'different' }), RequestConflict);
   const saved = await counts();
-  for (const name of tables) assert.equal(saved[name], ['interpretations','trace','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
+  for (const name of tables) assert.equal(saved[name], ['import_ids','imports','interpretations','trace','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
 });
 
 test('strict body, existing JPEG structure and size checks plus bounds on both dimensions', () => {
@@ -519,4 +533,159 @@ test('lookup, flag and learned records remain bound on a reused connection, incl
   const { text, ...focus } = samples[0].decision.input;
   const next = await lookup(single, a, release, one.pieceId, { ...focus, requestId: randomUUID() });
   assert.equal(next?.learned, false, 'late flag retires the published sense');
+});
+
+async function snapshot(owner: string) {
+  return Promise.all(tables.map(async table => (await admin.query(
+    `select xmin::text, * from journal.${table} where learner_id=$1 order by ctid`, [owner])).rows));
+}
+
+test('offline foundation rehearsal, two databases, no partial writes or replay writes', async t => {
+  const f = await sealedJournal(), other = await sealedJournal(), wrong = await sealedJournal('seed');
+  t.after(() => { f.cleanup(); other.cleanup(); wrong.cleanup(); });
+  const source = readSource(f.copy, f.manifest);
+  const a = await learner(), b = await learner();
+  const owner = a.learnerId;
+  const options = { copy: f.copy, manifest: f.manifest, mode: 'load' as const, learner: owner, confirm: owner };
+  const load = () => runImport(importer, options);
+  const compare = () => runImport(importer, { ...options, mode: 'compare' });
+  await assert.rejects(load, /disabled learner/);
+  await assert.rejects(transaction(importer, async db => {
+    await bind(db, owner);
+    await db.query("update journal.settings set time_zone='UTC'");
+  }), /disabled learner/);
+  for (const sql of ['set role journal_owner','select * from control.learners','select lease_token from journal.jobs',
+    'delete from journal.imports','update journal.pieces set hidden_order=null']) {
+    await assert.rejects(importer.query(sql), { code: '42501' });
+  }
+  await setEnabled(migrator, owner, false);
+  await assert.rejects(compare, /No completed/);
+  await assert.rejects(runImport(importer, { ...options, confirm: '' }), /Unconfirmed/);
+  await assert.rejects(runImport(importer, { ...options, learner: b.learnerId }), /Unconfirmed/);
+  const absent = randomUUID();
+  await assert.rejects(runImport(importer, { ...options, learner: absent, confirm: absent }), /disabled learner/);
+  await assert.rejects(runImport(importer, { ...options, ...wrong }), /language release/);
+  await admin.query("insert into control.migrations(version) values ('005_unknown')");
+  try { await assert.rejects(load, /migrations/); }
+  finally { await admin.query("delete from control.migrations where version='005_unknown'"); }
+
+  await setEnabled(migrator, b.learnerId, false);
+  await runImport(importer, { ...options, learner: b.learnerId, confirm: b.learnerId });
+  await assert.rejects(transaction(importer, async db => {
+    await bind(db, owner);
+    await db.query("insert into journal.import_ids values ($1,'piece','foreign',gen_random_uuid())", [b.learnerId]);
+  }), { code: '42501' });
+  const bBefore = await snapshot(b.learnerId);
+  const empty = await snapshot(owner);
+  for (const table of ['originals','encounters','imports']) {
+    await admin.query('revoke insert on journal.' + table + ' from journal_importer');
+    try { await assert.rejects(load, { code: '42501' }); }
+    finally { await admin.query('grant insert on journal.' + table + ' to journal_importer'); }
+    assert.deepEqual(await snapshot(owner), empty);
+  }
+  // A successful INSERT is insufficient. Damage introduced by the database
+  // must abort publication before an import receipt becomes visible.
+  await admin.query(`
+    create function journal.damage_note() returns trigger language plpgsql as $$
+    begin new.note := 'altered'; return new; end $$;
+    create trigger damage_note before insert on journal.originals for each row execute function journal.damage_note()`);
+  try { await assert.rejects(load, /Comparison failed/); }
+  finally { await admin.query('drop function journal.damage_note() cascade'); }
+  assert.deepEqual(await snapshot(owner), empty);
+  const counts = await load();
+  assert.deepEqual(counts.foundation, { settings: 1, attachments: 1, originals: 2, saved: 3,
+    hiddenPieces: 1, encounters: 3, actions: 3, receipts: 3, actionEncounters: 3 });
+  assert.equal(counts.held.externalReviews, 1);
+  assert.equal(counts.waiting.journal.threads, 1);
+  assert.equal(counts.unknown.missingOriginals, 1);
+  assert.equal(counts.unknown.actionTimes, 2);
+  assert.equal(counts.unknown.missingReceipts, 1);
+  const historical = await admin.query(`
+    select p.original_id,p.saved_at,p.saved->'triage'->>'requestId' as request,e.occurred_at
+    from journal.pieces p join journal.encounters e using(learner_id,piece_id)
+    where learner_id=$1 and piece_id=$2`, [owner, hostedId(owner,'piece',f.legacy)]);
+  assert.deepEqual(historical.rows, [{ original_id: null, saved_at: null, occurred_at: null,
+    request: hostedId(owner,'request',f.pending) }]);
+  const before = await snapshot(owner);
+  assert.deepEqual(await load(), counts);
+  assert.deepEqual(await compare(), counts);
+  await assert.rejects(runImport(importer, { ...options, ...other }), /Different import/);
+  assert.deepEqual(await snapshot(owner), before);
+  assert.deepEqual(await snapshot(b.learnerId), bBefore);
+
+  const second = connect('journal_migrator', 1, 'journal');
+  try {
+    await provision(second, owner, 'UTC');
+    await setEnabled(second, owner, false);
+  } finally { await second.end(); }
+  for (const args of [[], ['--confirm-learner', b.learnerId], ['--confirm-learner', owner]]) {
+    const cli = spawnSync(process.execPath, ['hosted/import/cli.ts', 'load', f.copy, f.manifest, owner, ...args],
+      { encoding: 'utf8', env: { JOURNAL_SOCKET: process.env.JOURNAL_TEST_SOCKET, JOURNAL_DB_PASSWORD: 'fixture' } });
+    assert.doesNotMatch(cli.stdout + cli.stderr, /PRIVATE_SYNTHETIC|sealed-|[0-9a-f]{32}/);
+    if (args[1] !== owner) {
+      assert.equal(cli.status, 1);
+      assert.deepEqual(JSON.parse(cli.stderr), { refused: 1 });
+    } else {
+      assert.equal(cli.status, 0, cli.stderr);
+      assert.deepEqual(JSON.parse(cli.stdout), counts);
+    }
+  }
+  const verifier = connect('journal_importer', 1, 'journal');
+  try { assert.deepEqual(await runImport(verifier, { ...options, mode: 'compare' }), counts); }
+  finally { await verifier.end(); }
+  assert.equal(readSource(f.copy, f.manifest).manifestDigest, source.manifestDigest);
+
+  const piece = (learner: string) => hostedId(learner, 'piece', f.visible);
+  assert.notEqual(piece(owner), piece(b.learnerId));
+  for (const [own, foreign] of [[owner,b.learnerId],[b.learnerId,owner]]) {
+    await transaction(importer, async db => {
+      await bind(db, own);
+      for (const table of tables) {
+        const result = await db.query('select distinct learner_id from journal.' + table);
+        assert.deepEqual(result.rows, ['jobs','growth','interpretations','trace','wrong_flags','lookups'].includes(table)
+          ? [] : [{ learner_id: own }]);
+      }
+    });
+    const active = verifiedRequest(await setEnabled(migrator, own, true));
+    assert.deepEqual((await history(web, active)).map(r => r.pieceId), [piece(own)]);
+    const reopened = await reopen(web, active, piece(own));
+    assert.equal(reopened?.note, f.text);
+    assert.deepEqual(reopened.jpeg, f.jpeg);
+    assert.equal(reopened.status, 'unrequested');
+    assert.equal(await reopen(web, active, piece(foreign)), null);
+    assert.equal(await reopen(web, active, hostedId(own,'piece',f.hidden)), null);
+    await assert.rejects(save(web, active, { requestId: hostedId(own,'request',f.visible), note: f.text, jpeg: f.jpeg }),
+      RequestConflict);
+    assert.equal(await claim(worker, await workerFor(active)), null);
+    await setEnabled(migrator, own, false);
+  }
+  const original = source.rows.receipts.find(r => r.id === f.visible)!;
+  const receipt = await admin.query(`select encode(fingerprint,'hex') as fingerprint, fingerprint_format
+    from journal.receipts where learner_id=$1 and request_id=$2`, [owner, hostedId(owner,'request',f.visible)]);
+  assert.deepEqual(receipt.rows, [{ fingerprint: original.fingerprint, fingerprint_format: 'local-action-json-v1' }]);
+
+  // Each mutation is committed and visible from a separate importer connection.
+  for (const [table, column, key, value, replacement] of [
+    ['originals','note','original_id',hostedId(owner,'original',f.visible),'different'],
+    ['attachments','bytes','attachment_id',hostedId(owner,'attachment',source.state.saved[0].attachmentId!),image(3)],
+    ['pieces','original_id','piece_id',piece(owner),hostedId(owner,'original',f.hidden)],
+    ['pieces','saved_order','piece_id',piece(owner),99],
+    ['pieces','hidden_order','piece_id',hostedId(owner,'piece',f.hidden),null],
+    ['actions','recorded_order','action_id',hostedId(owner,'action',f.visible),999],
+    ['import_ids','source_id','hosted_id',piece(owner),'another'],
+  ] as const) {
+    const where = ' where learner_id=$1 and ' + key + '=$2';
+    const prior = await admin.query('select ' + column + ' as previous from journal.' + table + where, [owner,value]);
+    const change = (next: unknown) => admin.query('update journal.' + table + ' set ' + column + '=$3' + where,
+      [owner,value,next]);
+    await change(replacement);
+    try { await assert.rejects(compare, /Comparison failed/); }
+    finally { await change(prior.rows[0].previous); }
+  }
+  await compare();
+  const populated = await learner();
+  await save(web, populated, example(22).capture);
+  await setEnabled(migrator, populated.learnerId, false);
+  await assert.rejects(runImport(importer, { ...options, learner: populated.learnerId, confirm: populated.learnerId }),
+    /Populated/);
 });
