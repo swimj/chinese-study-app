@@ -1,10 +1,12 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRailwayContext, project, RAILWAY_GRAPH_VERSION, validateGraph, type Edge } from 'railway/iac';
-import railway from '../../.railway/railway.ts';
+import railway, { postgresImage } from '../../.railway/railway.ts';
 
 test('Singapore service graph, private database and per-service secrets', async () => {
   const definition = await railway(createRailwayContext({ command: 'plan' }), project);
+  assert.match(postgresImage, /postgres-ssl:17$/);
+  assert.deepEqual(definition.variables?.ignore, ['postgres/WAL_ARCHIVE_*']);
   const resources = definition.resources!.flat();
   const edges: Edge[] = [];
   const services = resources.filter(resource => resource.type === 'service');

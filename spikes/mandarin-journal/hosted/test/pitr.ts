@@ -41,12 +41,12 @@ pg1-path=${dir}/db
 pg1-socket-path=${dir}
 pg1-user=postgres
 `);
-writeFileSync(dir + '/push', `while test -f ${dir}/hold; do sleep 0.1; done
+writeFileSync(dir + '/pgbackrest-push', `while test -f ${dir}/hold; do sleep 0.1; done
 exec pgbackrest ${args.join(' ')} archive-push "$1"
 `);
 writeFileSync(dir + '/db/postgresql.conf', `
 archive_mode = on
-archive_command = 'sh ${dir}/push %p'
+archive_command = 'sh ${dir}/pgbackrest-push %p'
 `, { flag: 'a' });
 start(dir + '/db');
 await bootstrap(admin);

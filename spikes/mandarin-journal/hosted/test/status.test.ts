@@ -1,0 +1,46 @@
+import assert from 'node:assert/strict';
+import { test } from 'node:test';
+import { assess } from '../recovery/status.ts';
+
+const now = Date.UTC(2026, 11, 20);
+const segment = '000000010000000000000015';
+const repo = [{
+  name: 'main', status: { code: 0 }, archive: [{ max: segment }],
+  backup: ['full','diff'].map((type, i) => ({
+    type, timestamp: { stop: now/1000 - (i ? 900 : 86400) }, error: false,
+  })),
+}];
+const sample = ['disk 10000000 4000000', 'worker 12.34', 'job empty', 'full ok', 'gap no',
+  'wal ' + segment + ' 62.1 ok', 'repo ' + JSON.stringify(repo)].join('\n');
+
+test('only a recent backed-up repository with matching WAL and fresh service checks passes', () => {
+  const report = assess(sample, 'ok', now);
+  assert.equal(report.healthy, true);
+  assert.equal(report.archiveDelaySeconds, 63);
+  assert.equal(report.lastGoodBackup, '2026-12-19T23:45:00.000Z');
+  assert.equal(report.oldestWaitingSeconds, null);
+  for (const [before, after, field] of [
+    ['full ok', 'full failed', 'backup'], ['"error":false', '"error":true', 'backup'],
+    ['62.1 ok', '301 ok', 'archive'], ['62.1 ok', '62.1 failed', 'archive'],
+    ['gap no', 'gap yes', 'archive'], [segment, segment.slice(0,-1) + '6', 'archive'],
+    ['4000000','1500000','storage'], ['worker 12.34','worker 61','worker'],
+    ['job empty','job 303','jobs'],
+  ] as const) {
+    const failed = assess(sample.replace(before, after), 'ok', now);
+    assert.equal(failed.healthy, false);
+    assert.equal(failed.checks[field], 'attention');
+  }
+  assert.equal(assess(sample, 'attention', now).healthy, false);
+  assert.equal(assess(sample, 'ok', now + 27*3600_000).checks.backup, 'attention');
+});
+
+test('missing and malformed provider readings are unknown, raw errors never escape', () => {
+  const unknown = assess('token SECRET\nrepo {secret}\nworker private-note', 'unknown', now);
+  assert.ok(!unknown.healthy && Object.values(unknown.checks).every(s => s === 'unknown'));
+  assert.doesNotMatch(JSON.stringify(unknown), /token|secret|private-note/i);
+  const partial = assess(sample.replace('repo ', 'unavailable '), 'ok', now);
+  assert.equal(partial.checks.archive, 'unknown');
+  assert.equal(partial.checks.worker, 'ok');
+  assert.equal(partial.checks.backup, 'unknown');
+  assert.equal(partial.archiveDelaySeconds, 'unknown');
+});
