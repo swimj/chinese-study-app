@@ -19,7 +19,7 @@ import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
 import { sealedJournal } from './sealed.ts';
-import { schema } from '../recovery/catalog.ts';
+import { integrity } from '../recovery/integrity.ts';
 import { releases } from './releases.ts';
 import { connect, example, image, storageDatabase } from './fixture.ts';
 
@@ -38,7 +38,7 @@ before(async () => {
     await migrate(setup);
     await migrate(setup);
   } finally { await setup.end(); }
-  console.log('Journal catalog', JSON.stringify(await transaction(admin, schema)));
+  assert.deepEqual(await transaction(admin, integrity), []);
   // Copy the pristine schema before provisioning any learners. The roles
   // are cluster-wide. The second database also exercises the actual CLI.
   await admin.query('create database journal template ' + storageDatabase);

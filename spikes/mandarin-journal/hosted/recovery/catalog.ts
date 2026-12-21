@@ -11,7 +11,16 @@ export async function schema(db: PoolClient) {
 }
 
 // Regenerate only from a reviewed, freshly bootstrapped fixture.
-const expected: Record<string, string> = {};
+const expected: Record<string, string> = {
+  columns: 'fb71b35eeae2f8701b3ec8e2cd27bc42504c4f69f06180ed2fe07da247ba1dc4',
+  constraints: '20806564ebddeea068b7816f260a3e2153ff40b527f87c0f03cde25999853b28',
+  functions: 'a3f86d493412a8b9c7983253af95b4c9a81488f9c164c5f9dc6274af6e28e677',
+  indexes: 'ba5b4b7de62a60d35e784c7c82b35bee48200acf87102cb3ace8c28c549bf2cf',
+  policies: '1664af46b1bb3e7cd07aadcc056f75ea499cd6355ad5f119f36b7dd1d097d417',
+  relations: '06cf228ef910c9921c2d75635eeeae9d3a8e757a9a20af5d29ce37ba1d22f0b0',
+  schemas: '7b40e4b4e94a8bd2b4cf82d3bc03a04c3cd97ef88d3d47e83ee992d73e2a34f0',
+  triggers: '2cf23f6e920f888c923e23159718f4f25fd8952682f286cd2930ddc39ceac500',
+};
 
 export async function checkCatalog(db: PoolClient) {
   const actual = await schema(db);
