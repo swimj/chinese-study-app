@@ -66,6 +66,7 @@ test('gather, hand review and API share verdicts, with a limit on new work and n
   setDecisionKey(t, 'OPENAI_API_KEY', 'gloss-test-key');
   const http = t.mock.method(globalThis, 'fetch', async (_url: Parameters<typeof fetch>[0], init?: RequestInit) => {
     const request = JSON.parse(String(init?.body));
+    assert.equal(request.model, 'gpt-6.2-sol');
     assert.deepEqual(JSON.parse(request.input), [{ senseId: 'stand', gloss: 'newsstand' }]);
     const text = JSON.stringify({ results: [{ senseId: 'stand', verdict: 'ok' }] });
     return Response.json({ status: 'completed', output: [{ type: 'message', content: [{ type: 'output_text', text }] }] });

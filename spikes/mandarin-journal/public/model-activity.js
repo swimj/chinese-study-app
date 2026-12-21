@@ -114,8 +114,8 @@ const growthOutcomes = {
 };
 function comparisonNote(comparison) {
   if (!comparison) return;
-  const { category, probability } = comparison;
-  return probability == null ? category : category + ' · probability ' + probability;
+  const { category, probability, contextModel } = comparison;
+  return [category, contextModel, probability == null ? null : 'probability ' + probability].filter(Boolean).join(' · ');
 }
 function receiptLink(label, decisionId) {
   const link = node('a', label);
@@ -133,6 +133,7 @@ function lookupComparison(comparison, recheckId) {
     ['Selected sense ID', comparison.selectedSenseId],
     ['Winning probability', comparison.probability],
     ['Threshold', comparison.threshold],
+    ['Context model', comparison.contextModel],
     ['Growth outcome', growthOutcomes[comparison.growth]],
     ['Linked sense ID', comparison.linkedSenseId],
   ]) {
@@ -540,6 +541,7 @@ function startPage() {
       const values = [
         'Version ' + group.policyVersion,
         decisionOutcomes[group.outcome] ?? group.outcome,
+        group.contextModel ?? '—',
         group.category,
         count(group.count),
       ];
@@ -552,7 +554,8 @@ function startPage() {
       if (group.matchedProbabilities.length) {
         matchedCount += group.count;
         const scores = node('li');
-        scores.append(node('strong', 'Policy version ' + group.policyVersion), ' · ' + group.matchedProbabilities.join(', '));
+        scores.append(node('strong', 'Policy version ' + group.policyVersion + ' · ' + group.contextModel),
+          ' · ' + count(group.count) + ' matched · ' + group.matchedProbabilities.join(', '));
         matches.append(scores);
       }
     }

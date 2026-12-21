@@ -202,21 +202,30 @@ test('a failed usage write cannot cause the SDK to retry a completed billable re
 
 test('streamed chat displays deltas and meters its terminal response once', async t => {
   const store = fixture(t);
-  const terminal = completed([message('你好。')], 50);
+  const terminal = { ...completed([message('你好。')], 50), model: 'gpt-6.1-terra' };
   const events = [
     { type: 'response.output_text.delta', delta: '你好。', item_id: 'm1', output_index: 0 },
     { type: 'response.completed', response: terminal },
   ];
-  t.mock.method(globalThis, 'fetch', async () => new Response(
-    events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''), { headers: { 'content-type': 'text/event-stream' } },
-  ));
+  const image = Buffer.from('chat picture');
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const request = JSON.parse(init.body);
+    assert.equal(request.model, terminal.model);
+    assert.equal(request.stream, true);
+    const content = request.input.find(item => item.role === 'user').content;
+    assert.equal(content[1].image_url, 'data:image/jpeg;base64,' + image.toString('base64'));
+    return new Response(events.map(event => 'data: ' + JSON.stringify(event) + '\n\n').join(''),
+      { headers: { 'content-type': 'text/event-stream' } });
+  });
   const deltas = [];
-  const answer = await store.action('Chat', 'chat-1', () => friendTurn(input, delta => deltas.push(delta)));
+  const answer = await store.action('Chat', 'chat-1', () => friendTurn({ ...input, image }, delta => deltas.push(delta)));
   assert.equal(answer, '你好。');
   assert.deepEqual(deltas, ['你好。']);
   const calls = store.report(24).calls;
   assert.equal(calls.length, 1);
   assert.equal(calls[0].inputTokens, 50);
+  assert.equal(calls[0].costSource, 'estimated');
+  assert.equal(calls[0].model, terminal.model);
   assert.equal(calls[0].outcome, 'ok');
 });
 
@@ -305,6 +314,39 @@ for (const failure of ['schema-invalid', 'unreadable', 'incomplete']) {
   });
 }
 
+test('context and chat overrides are independent of each other and the shared model settings', async t => {
+  const terra = 'gpt-6.1-terra';
+  const sol = 'gpt-6.2-sol';
+  const original = process.env;
+  t.after(() => { process.env = original; });
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const { model } = JSON.parse(init.body);
+    return Response.json({ ...completed([message('好。')], 10), model });
+  });
+  for (const [settings, context, chat] of [
+    [{}, terra, terra],
+    [{ LOOKUP_CONTEXT_MODEL: sol }, sol, terra],
+    [{ JOURNAL_CHAT_MODEL: sol }, terra, sol],
+  ]) {
+    process.env = { ...original, LOOKUP_CONTEXT_MODEL: '', JOURNAL_CHAT_MODEL: '',
+      LOOKUP_STRONG_MODEL: 'growth-model', JOURNAL_MODEL: 'tutor-model', ...settings };
+    // A fresh module instance reads the settings as it would after a restart.
+    const key = context + '-' + chat;
+    const reader = await import('./reader-model.ts?' + key);
+    const tutor = await import('./tutor.ts?' + key);
+    assert.equal(reader.modelIds.strong, 'growth-model');
+    const lookup = await reader.runReaderModel('context', {
+      prompt: 'test', message: 'test', format: { name: 'reading_lookup', strict: true, schema: {} },
+      parse: text => text, maxTokens: 10,
+    });
+    assert.equal(lookup.request.model, context);
+    assert.equal(tutor.TUTOR_MODEL, 'tutor-model');
+    const store = fixture(t);
+    await store.action('Talk', key, () => tutor.friendTurn(input));
+    assert.equal(trace(store).find(span => span.kind === 'model').model, chat);
+  }
+});
+
 test('Talk and Tutor receive labelled earlier images without putting images or replies in Model activity', async t => {
   const store = fixture(t);
   const image = Buffer.from('private current picture');
@@ -326,6 +368,7 @@ test('Talk and Tutor receive labelled earlier images without putting images or r
   assert.equal(requests.length, 4);
   for (const [i, request] of requests.entries()) {
     assert.equal(request.store, false);
+    assert.equal(request.model, i < 2 ? 'gpt-6.1-terra' : 'gpt-6.2-sol');
     const parts = request.input.find(item => item.role === 'user').content;
     assert.equal(JSON.parse(parts[0].text).message, input.message);
     assert.equal(parts[1].text, earlierImage.label);

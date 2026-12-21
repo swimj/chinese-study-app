@@ -16,7 +16,7 @@ The journal uses **`liquid/d1-ultra` on OpenRouter (`OPENROUTER_API_KEY`) at ≥
 | One | Ask whether the stored pronunciation and meaning fit those exact characters here. Show the card if P(yes) ≥0.85. |
 | Several | Ask which sense fits, offering each pronunciation and meaning plus **None fits**. Show the winning catalog card if its probability is ≥0.85. |
 
-On acceptance, return the stored pronunciation and definition. For a lookup without a candidate, **No**, **None fits**, a below-threshold choice or a failed decision, use the contextual Sol explanation. A broken word boundary is a reason to answer **No** or **None fits** in the same call. This also covers a valid word whose meaning is absent from the catalog.
+On acceptance, return the stored pronunciation and definition. For a lookup without a candidate, **No**, **None fits**, a below-threshold choice or a failed decision, use [Explain in context](../RUNBOOK.md#switch-contextual-lookups-or-casual-chat) (Terra at medium effort by default). A broken word boundary is a reason to answer **No** or **None fits** in the same call. This also covers a valid word whose meaning is absent from the catalog.
 
 The diagnostic unit question uses the same model and 0.85 cutoff in evaluation. On the four passages in the November 30 missing-sense study, the selector alone deferred on all 20 incomplete menus and showed all 20 restored cards. Requiring a separate unit score of ≥0.90 would have withheld 15 of those correct cards. On the original catalog-matched fixtures, the one-call policy showed 75/135 cards (55.6%), all correct. Check wrong cards and unnecessary deferrals on fresh reader passages before broad rollout.
 
