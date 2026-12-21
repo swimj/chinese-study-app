@@ -268,11 +268,17 @@ practice time, teaching, grade or schedule credit. A prior reveal stays
 on record. Skipping a lesson opens no first recall, and the tutor can
 select the lesson again later.
 
-The skipped card leaves the deck. Work already owed, including a first
-recall after a completed lesson, can return with a fresh cue. Past mistakes
-keeps the original miss for another review. On answer feedback, **Skip for
-today** still sets aside the chosen retry until local midnight and keeps
-the earlier grade.
+Past mistakes permanently excludes the skipped exercise, even if a retry
+uses the same prompt under a different card ID. The original miss remains
+evidence for the tutor. After the rest, a different missed exercise on the
+same expression can return, including the original when the learner skipped
+a differently worded retry. Review is offered only when an eligible miss
+remains.
+
+Daily mix can return to owed work, including a first recall after a
+completed lesson, with a fresh cue. On answer feedback, **Skip for today**
+sets aside the chosen retry until local midnight. The original grade stays
+on record and the exercise can return in Past mistakes the next day.
 
 ### Retries and corrections
 

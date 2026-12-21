@@ -613,7 +613,7 @@ function practiceCardView(s: State, readingFor?: (form: string, targeted: boolea
   return { answerReading, externalNoteId, publicAttempt };
 }
 
-function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>, unavailableMiss: (card: QueuedCard) => boolean,
+function publicPractice(s: State, attempts: Attempt[], skips: PracticeSkips, unavailableMiss: (card: QueuedCard) => boolean,
   withdrawals: () => ReadonlyMap<string, string>, attemptTime: AttemptTime, cards = practiceCardView(s),
   availability?: () => Availability) {
   const now = new Date();
@@ -640,7 +640,7 @@ function publicPractice(s: State, attempts: Attempt[], skippedForms: Set<string>
       daily: { targetSeconds: DAILY_TARGET_SECONDS, spentSeconds },
       ...feedbackOffer(s, attemptTime),
       ...(p.pendingRecall && { pendingRecall: { id: p.pendingRecall.id, answer: p.pendingRecall.answer } }),
-      canReviewMisses: missedExercises(s.attempts, skippedForms, unavailableMiss).length > 0,
+      canReviewMisses: missedExercises(s.attempts, skips, unavailableMiss).length > 0,
       skipItems,
       // A single control can identify its target by the current card alone.
       removalForms: !p.result && forms.length === 1 ? [null] : forms,
@@ -1788,23 +1788,29 @@ function retiredChoices(history: () => Contrasts, lessons: () => CorrectionPract
   };
 }
 
-/** Graded cards whose latest attempt was wrong or revealed and unflagged. */
-function missedExercises(attempts: Attempt[], skippedForms: Set<string>, unavailable: (card: QueuedCard) => boolean): QueuedCard[] {
+type PracticeSkips = Pick<PracticeInputs, 'skippedForms' | 'exerciseSkips'>;
+
+function skippedExercise(card: QueuedCard, { ids, prompts }: ReturnType<typeof exerciseSkipHistory>) {
+  return ids.has(card.id) || prompts.has(card.prompt);
+}
+
+/** Resolve grades by retry group, then check the actual exercise that would be replayed. */
+function missedExercises(attempts: Attempt[], skips: PracticeSkips, unavailable: (card: QueuedCard) => boolean): QueuedCard[] {
   const latest = new Map(attempts.map(a => [a.card.retryOf ?? a.card.id, a]));
-  return [...latest.values()].reverse().filter(a => (openWritingEnabled || a.card.kind !== 'open') && a.card.kind !== 'revision' && a.result.correct === false && !a.flagged && !restsToday(a.card, skippedForms) && !unavailable(a.card)).map(a => a.card);
+  const resting = skips.skippedForms();
+  return [...latest.values()].reverse().filter(({ card, result, flagged }) =>
+    (openWritingEnabled || card.kind !== 'open') && card.kind !== 'revision' && result.correct === false && !flagged &&
+    !restsToday(card, resting) && !skippedExercise(card, skips.exerciseSkips()) && !unavailable(card)
+  ).map(a => a.card);
 }
 function unavailableCard(inputs: Pick<PracticeInputs, 'corrections' | 'retiredChoice'> & Retirement) {
   return (card: QueuedCard) => retiredCard(card, inputs) || inputs.retiredChoice(card) || blockedByCorrection(card, inputs.corrections());
 }
 
 function missedCards(s: State, budget: number, inputs: PracticeInputs): QueuedCard[] {
-  const missed = missedExercises(s.attempts, inputs.skippedForms(), unavailableCard(inputs));
+  const missed = missedExercises(s.attempts, inputs, unavailableCard(inputs));
   let total = 0;
-  // Past mistakes replays the original task. Give a skipped presentation a
-  // new identity while keeping the same miss for grading and deduplication.
-  return missed.filter((c, i) => (total += cardSeconds(c)) <= budget || i === 0)
-    .map(card => inputs.exerciseSkips().ids.has(card.id)
-      ? { ...card, id: randomUUID(), retryOf: card.retryOf ?? card.id } : card);
+  return missed.filter((c, i) => (total += cardSeconds(c)) <= budget || i === 0);
 }
 const firstRecall = (c: QueuedCard) => c.purpose === 'settle' && c.stage === 'first';
 
@@ -2474,7 +2480,8 @@ function variantCount(p: Practice, form: string) {
 
 /** Withdraw unattempted cards and their reservations from the working deck. The
  * played prefix stays in place for timing, and a submitted answer can finish grading. */
-function discardRetiredPractice(s: State, inputs: Retirement & Pick<PracticeInputs, 'states'>, now = new Date(), removedWriting?: Set<string>): boolean {
+function discardRetiredPractice(s: State, inputs: Retirement & Pick<PracticeInputs, 'states' | 'exerciseSkips'>,
+  now = new Date(), removedWriting?: Set<string>): boolean {
   const p = s.practice;
   const shown = currentCard(p)?.id;
   const firstUnattempted = p.index + Number(!!p.result || !!p.pendingRecall);
@@ -2486,7 +2493,10 @@ function discardRetiredPractice(s: State, inputs: Retirement & Pick<PracticeInpu
   const waitingComparison = p.cards.some((c, i) => i >= firstUnattempted && comparison(c));
   if (removedWriting && !waitingWriting && !waitingComparison) return false;
   const retired = inputs.retiredForms();
-  if (!retired.size && !waitingWriting && !waitingComparison) return false;
+  // Older versions could save an unplayed batch with new IDs for skipped exercises.
+  const skippedReplay = p.mode === 'Past mistakes' && p.cards.some((card, i) =>
+    i >= firstUnattempted && skippedExercise(card, inputs.exerciseSkips()));
+  if (!retired.size && !waitingWriting && !waitingComparison && !skippedReplay) return false;
   function discard(card: QueuedCard) {
     if (comparison(card)) {
       const recall = inputs.states().get(exerciseForm(card))?.comparisonRecall;
@@ -2531,7 +2541,8 @@ function discardRetiredPractice(s: State, inputs: Retirement & Pick<PracticeInpu
     changed ||= opener !== card;
     return opener;
   });
-  const discarded = discardUnattempted(p, firstUnattempted, discard);
+  const discarded = discardUnattempted(p, firstUnattempted, card =>
+    (skippedReplay && skippedExercise(card, inputs.exerciseSkips())) || discard(card));
   if (!changed && !discarded) return false;
   if (p.session && firstUnattempted > p.index && !currentCard(p)) {
     // A submitted closer may have lost its reservation during wrap-up.
@@ -3886,21 +3897,25 @@ export function readJournal(path: string) {
     const s = hasPracticeSlice(db)
       ? upgradeJournalFields(readPracticeStorage(db, JSON.parse(String(row.body))).s)
       : upgrade(String(row.body));
-    const skipped = hasRecord(db) ? skippedPracticeForms(db, new Date(), learnerZone(s.settings)) : new Set<string>();
+    const recorded = hasRecord(db);
     let history: ReturnType<typeof practicePriorities> | undefined;
     const priorities = () => history ??= practicePriorities(db);
+    const skips = {
+      skippedForms: () => recorded ? skippedPracticeForms(db, new Date(), learnerZone(s.settings)) : new Set<string>(),
+      exerciseSkips: () => recorded ? priorities().exerciseSkips() : exerciseSkipHistory([]),
+    };
     let progress: CorrectionPractice | undefined;
     const corrections = () => progress ??= priorities().corrections();
     const retirement = practiceRetirement(db, () => priorities().retired);
-    if (hasRecord(db)) discardRetiredPractice(s, { ...retirement,
+    if (recorded) discardRetiredPractice(s, { ...retirement, ...skips,
       states: () => new Map(priorities().states().map(row => [row.target.form, row])) });
-    const unavailable = hasRecord(db) ? unavailableCard({
+    const unavailable = recorded ? unavailableCard({
       ...retirement,
       retiredChoice: retiredChoices(() => priorities().contrasts, corrections),
       corrections,
     }) : () => false;
-    const practice = publicPractice(s, s.attempts, skipped, unavailable, () => priorities().learnerWithdrawals,
-      id => hasRecord(db) ? eventById(db, id)?.at ?? null : null);
+    const practice = publicPractice(s, s.attempts, skips, unavailable, () => priorities().learnerWithdrawals,
+      id => recorded ? eventById(db, id)?.at ?? null : null);
     return { view: publicState(s, engine.mode, practice), mediaDecisions: s.mediaDecisions, mediaJobs: s.mediaJobs };
   } finally {
     db.close();
@@ -4151,7 +4166,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     });
   }
   function practiceView({ s, practiceRevision, inputs = practiceInputs() }: Snapshot, attempts: Attempt[]): PracticeView {
-    const practice = publicPractice(s, attempts, inputs.skippedForms(), unavailableCard(inputs), inputs.learnerWithdrawals,
+    const practice = publicPractice(s, attempts, inputs, unavailableCard(inputs), inputs.learnerWithdrawals,
       attemptTime, cardView(s), () => eligibleQueued(s, inputs) ? 'ready' : curation.availability(hasValidQueued(s, inputs)));
     return { revision: practiceRevision, ...practice };
   }
@@ -4234,7 +4249,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   // A language notice can change the historical misses eligible for replay.
   // Only invalidate practice for that background write if the control changes.
   function trackMissAvailability<T>(work: () => T): T {
-    const candidates = missedExercises(readAttempts(db), practiceInputs().skippedForms(), () => false);
+    const candidates = missedExercises(readAttempts(db), practiceInputs(), () => false);
     if (!candidates.length) return work();
     const available = () => {
       const unavailable = unavailableCard(practiceInputs());
