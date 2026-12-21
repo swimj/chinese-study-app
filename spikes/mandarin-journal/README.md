@@ -205,7 +205,9 @@ Feedback on an answered open card can still reserve a revision card. After two i
 
 For an expression recall, a `callback` event links to the original answer by `ref` and records the expression, the tutor’s reason, the session and the reserved card. The original exercise keeps its intended targets. Each retry or callback attempt records an ordinary graded `answer` with `sourceAnswerId` linking to the original attempt. **Skip for today** records a separate `skip` linked to that attempt and keeps the expression out of practice until the next learner day. The original grade stays in the record.
 
-Use **Skip exercise** to move on without answering. The card goes away and its expressions rest until 4 a.m. local time. Skipping gives no grade or schedule credit. Owed work can return in a fresh exercise. In Past mistakes the original miss stays available for another review.
+Use **Skip exercise** to move on without answering. Past mistakes won’t show that prompt again, even if you skipped it on a retry. The tutor still sees any earlier miss. Skipping adds no attempt, practice time or schedule credit.
+
+The expressions rest until 4 a.m. local time. After that, Daily mix can bring back owed work in a fresh exercise, and Past mistakes can replay a different missed prompt for the same expression. If you skip a reworded retry, the original prompt can still return.
 
 Use **Not worth studying** on a practice card to remove its word or expression from all future practice. On a card with several forms, choose the one to remove. Practice advances immediately and records no new answer or miss. **Undo** is available through the next card, including while its feedback is showing. Moving past that card closes the Undo window.
 
