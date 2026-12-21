@@ -246,6 +246,8 @@ captures or resumes interrupted deliveries from before import.
   once as administrator. The migrator assumes the non-login owner role for
   versioned migrations, provisioning and enablement changes. Add migrations
   in order to the version list. Keep the schema inventory test in sync.
+- Only the [offsite copy](OFFSITE.md) uses `journal_dump`. Its read grants
+  span all learners and BYPASSRLS is confined to that Journal role.
 - The web process uses a `journal_web` pool. Only a trusted server
   binding may supply the learner UUID and generation to
   [verifiedRequest](storage/transaction.ts). That adapter assumes identity

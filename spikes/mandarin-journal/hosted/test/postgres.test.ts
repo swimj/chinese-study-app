@@ -78,6 +78,8 @@ test('restore checks reject excess grants, unclassified data and drifted receipt
   assert.ok(await workOnce(worker,owner));
   assert.deepEqual(await transaction(admin, integrity), []);
   for (const [statement, reason] of [
+    ['alter role journal_web bypassrls', /Unsafe Journal/],
+    ['grant update on control.restore to journal_dump', /schema or grants/],
     ['grant update on control.restore to journal_web', /schema or grants/],
     ['grant update (held) on journal.jobs to journal_worker', /schema or grants/],
     ['create table public.unclassified (x int)', /Unexpected relation/],

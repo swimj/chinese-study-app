@@ -207,7 +207,9 @@ sudo -u postgres psql -X -d journal
 
 In psql use `\password journal_migrator`, `\password journal_importer`, `\password journal_web` and
 `\password journal_worker` with distinct long random passwords and SCRAM
-encryption. Quit with `\q`. Put this line before general peer rules in
+encryption. Leave the [daily copy](OFFSITE.md) login without a password
+unless configured. Deny trust or peer access for `journal_dump` and require
+SCRAM for any use. Quit with `\q`. Put this line before general peer rules in
 `pg_hba.conf` and reload PostgreSQL. Use the cluster on port 5432 with the
 socket directory below. Keep the administrator on local peer authentication.
 

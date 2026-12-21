@@ -16,13 +16,15 @@ import { save } from '../storage/captures.ts';
 import { sendQuick, startQuick } from '../storage/replies.ts';
 import { claim } from '../storage/jobs.ts';
 import { signOut } from '../storage/sessions.ts';
-import { queue, transaction, verifiedRequest } from '../storage/transaction.ts';
+import { bind, queue, transaction, verifiedRequest } from '../storage/transaction.ts';
 import { workOnce } from '../worker.ts';
 import { connect, example } from './fixture.ts';
+import { copy, load } from './offsite.ts';
 import { fixture } from './releases.ts';
 import { archive, backup, final, recover, sibling, snapshot, source, stop, until, writer } from './restore-cluster.ts';
 
 const dir = process.env.JOURNAL_TEST_SOCKET!;
+const offsite = process.argv[2] === 'offsite';
 const root = dir + '/releases', images = dir + '/images';
 const issuer = 'https://clerk.fixture.test', origin = 'https://' + domain;
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
@@ -92,6 +94,14 @@ const pool = (role = 'postgres') => connect(role, 4, 'journal');
 async function now(db: Pool) {
   return (await db.query('select clock_timestamp() as t')).rows[0].t as Date;
 }
+// Pool.end() can resolve before its idle sockets finish closing. Wait for
+// removal before pg_ctl stops the cluster and terminates remaining clients.
+async function drain(db: Pool) {
+  let remaining = db.totalCount;
+  db.on('remove', () => { remaining--; });
+  await db.end();
+  await until(async () => remaining === 0);
+}
 let phase = 'source';
 async function rehearse() {
   mkdirSync(root); mkdirSync(dir + '/logs');
@@ -104,7 +114,7 @@ async function rehearse() {
   const build = { ...fixture(images,1,revision()), language: hostedRelease, domain };
   await prepare(root,migrator,images,build);
   await migrate(migrator);
-  await activate(root,migrator,build);
+  const { deployment } = await activate(root,migrator,build);
   const [a,b] = await Promise.all(['A','B'].map(async who =>
     verifiedRequest(await provision(migrator,randomUUID(),'UTC',{ issuer, subject: 'user_' + who }))));
   const before = (await now(admin)).getTime();
@@ -120,6 +130,16 @@ async function rehearse() {
   const required = await archive(admin,source);
   await delay(10);
   const target = await now(admin);
+  phase = 'copy';
+  const counts = async (db: Pool) => {
+    const { rows: [tables] } = await db.query(`
+      select string_agg(format('select %L as name,count(*) from %I.%I',
+        schemaname || '.' || tablename,schemaname,tablename),' union all ') as counts
+      from pg_tables where schemaname in ('journal','control')`);
+    return (await db.query(tables.counts + ' order by name')).rows;
+  };
+  const expected = await counts(admin);
+  const input = offsite ? await copy(admin,deployment) : undefined;
   await delay(10);
   assert.ok(await workOnce(worker,scopes.find(s => s.learnerId === a.learnerId)!));
   const later = await save(web,a,{ ...example(3).capture, requestId: randomUUID() });
@@ -127,18 +147,22 @@ async function rehearse() {
   const through = await now(admin);
   await setEnabled(migrator,b.learnerId,false);
   await provision(migrator,randomUUID(),'UTC',{ issuer, subject:'user_new' });
-  const plan = { target: target.toISOString(), from: from.toISOString(), through: through.toISOString(),
+  const physical = { target: target.toISOString(), from: from.toISOString(), through: through.toISOString(),
     web: build.appImage, worker: build.appImage, postgres: build.postgresImage };
+  const logical = { copy: deployment, web: build.appImage, worker: build.appImage, postgres: build.postgresImage };
+  const plan = offsite ? logical : physical;
   await archive(admin,source);
   const size = Number((await admin.query('select pg_database_size(current_database()) as bytes')).rows[0].bytes);
   const outage = await now(admin);
   const started = performance.now();
-  await Promise.all([admin,web,worker,migrator].map(db => db.end()));
+  await Promise.all([admin,web,worker,migrator].map(drain));
   stop(source);
   const original = snapshot(source);
-  phase = 'time recovery';
-  assert.ok(await recover(source,sibling,base,plan.target));
+  phase = input ? 'load' : 'time recovery';
+  if (input) load(input);
+  else assert.ok(await recover(source,sibling,base,physical.target));
   let db = pool();
+  assert.deepEqual(await counts(db),expected);
   const sql = async (query: string, args: string[] = []) => (await db.query(query,args)).rows;
   assert.equal((await sql('show archive_mode'))[0].archive_mode,'off');
   assert.equal((await sql('show archive_command'))[0].archive_command,'(disabled)');
@@ -166,7 +190,10 @@ async function rehearse() {
   command('open',plan,confirmations,/Run check/);
   command('check',{ ...plan, web:'wrong', worker:'wrong' },[],/Application build/);
   command('check',plan,[],/language data/,'seed');
-  command('check',{ ...plan, target:through.toISOString() },[],/Replay position/);
+  if (!offsite) {
+    command('check',{ ...physical, target:through.toISOString() },[],/Replay position/);
+    command('check',logical,[],/closed offsite/);
+  }
   const damage = async (change: string, repair: string, reason: RegExp) => {
     await sql(change);
     try { command('check',plan,[],reason); }
@@ -193,7 +220,7 @@ async function rehearse() {
   const checked = command('check',plan);
   assert.deepEqual(checked.pending,[{ kind:'interpret',count:2 },{ kind:'reply',count:1 }]);
   command('open',plan,confirmations,/WAL handoff/);
-  await db.end(); stop(sibling);
+  await drain(db); stop(sibling);
   phase = 'independent archive';
   writer(sibling);
   backup(sibling);
@@ -239,6 +266,18 @@ async function rehearse() {
   await until(async () => (await sql('select from journal.turns where reply_to=$1',[sent.messageId])).length === 1);
   command('review',{action:'cancel',learner:b.learnerId,job:two.jobId});
   confirm(b.learnerId,'B');
+  // A query without an application filter must still see only the bound
+  // learner's bytes after restoring policies and grants.
+  const runtime = pool('journal_web');
+  try {
+    for (const [index, learner] of [a,b].entries()) {
+      await transaction(runtime,async client => {
+        await bind(client,learner.learnerId);
+        const images = await client.query("select learner_id, encode(sha256(bytes),'hex') as digest from journal.attachments");
+        assert.deepEqual(images.rows,[{ learner_id: learner.learnerId, digest: example(index+1).expected.digest }]);
+      });
+    }
+  } finally { await drain(runtime); }
   const secondView = await view(second);
   assert.equal((await api(second,'/api/saves/' + one.pieceId,secondView)).status,404);
   assert.ok((await api(second,'/api/saves/' + two.pieceId + '/image',secondView)).bytes.equals(example(2).source.screenshot));
@@ -249,6 +288,11 @@ async function rehearse() {
   assert.equal((await sql('select from journal.lookups')).length,0);
   assert.equal((await sql("select from journal.trace where event='published'")).length,2);
   await shutdown();
+  if (offsite) {
+    await drain(db); stop(sibling);
+    console.log('Offsite copy, closed load, verification, opening and isolated access passed');
+    return;
+  }
   phase = 'fresh backup';
   const next = backup(sibling);
   const newFrom = await now(db);
@@ -259,7 +303,7 @@ async function rehearse() {
   const newThrough = await now(db);
   await sql('delete from journal.interpretations');
   await archive(db,sibling);
-  await db.end(); stop(sibling);
+  await drain(db); stop(sibling);
   assert.ok(await recover(sibling,final,next,again.toISOString()));
   db = pool();
   assert.equal((await sql('select journal.is_open() as open'))[0].open,false);
@@ -267,9 +311,9 @@ async function rehearse() {
   const verified = command('check',{ ...plan, from:newFrom.toISOString(), target:again.toISOString(),
     through:newThrough.toISOString() });
   assert.deepEqual(verified.pending,[]);
-  await db.end(); stop(final);
+  await drain(db); stop(final);
   phase = 'missing WAL';
-  assert.equal(await recover(source,dir+'/gap',base,plan.target,required),false);
+  assert.equal(await recover(source,dir+'/gap',base,physical.target,required),false);
   phase = 'unreachable target';
   assert.equal(await recover(source,dir+'/unreachable',base,new Date(through.getTime()+86400000).toISOString()),false);
   assert.equal(snapshot(source),original);
@@ -279,8 +323,8 @@ async function rehearse() {
 }
 try { await rehearse(); }
 catch (error) {
-  const message = error instanceof Error && /^[A-Za-z .,]+$/.test(error.message) ? error.message : '';
-  console.error('Restore rehearsal failed during ' + phase, message, (error as Error).stack?.match(/restore\.ts:\d+:\d+/)?.[0]);
+  const message = error instanceof Error && /^[A-Za-z .,\/]+$/.test(error.message) ? error.message : '';
+  console.error('Restore rehearsal failed during ' + phase, message, (error as Error).stack?.match(/(?:restore|offsite)\.ts:\d+:\d+/)?.[0]);
   await shutdown();
   process.exit(1);
 }

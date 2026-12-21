@@ -5,6 +5,7 @@ grant journal_owner to journal_migrator;
 create role journal_importer login;
 create role journal_web login;
 create role journal_worker login;
+create role journal_dump login noinherit bypassrls;
 do $$
 begin
   execute format('revoke create, temporary on database %I from public', current_database());

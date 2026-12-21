@@ -4,6 +4,10 @@ import { test } from 'node:test';
 import { assess } from '../recovery/status.ts';
 
 const now = Date.UTC(2026, 11, 20);
+const key = 'daily/' + (now/1000 - 123) + '-22222222-2222-4222-8222-222222222222-' + 'a'.repeat(32);
+const data = { Key: key + '.age', Size: 4321 };
+const marker = { Key: key + '.ok', Size: 0 };
+const listed = JSON.stringify({ Contents: [marker, data] });
 const segment = '000000010000000000000015';
 const repo = [{
   name: 'main', status: { code: 0 }, archive: [{ max: segment }],
@@ -15,7 +19,9 @@ const sample = ['disk 10000000 4000000', 'worker 12.34', 'job empty', 'full ok',
   'wal ' + segment + ' 62.1 ok', 'repo ' + JSON.stringify(repo)].join('\n');
 
 test('only a recent backed-up repository with matching WAL and fresh service checks passes', () => {
-  const report = assess(sample, 'ok', now);
+  const report = assess(sample, 'ok', now, listed);
+  assert.equal(report.offsiteAgeSeconds, 123);
+  assert.equal(report.offsiteBytes, 4321);
   assert.equal(report.healthy, true);
   assert.equal(report.archiveDelaySeconds, 63);
   assert.equal(report.lastGoodBackup, '2026-12-19T23:45:00.000Z');
@@ -54,4 +60,20 @@ test('status CLI fails closed without Railway or a configured public origin', ()
   assert.equal(result.status, 1);
   assert.doesNotMatch(result.stdout + result.stderr, /SECRET_TEST_TOKEN/);
   assert.deepEqual(JSON.parse(result.stdout), assess('', 'unknown'));
+});
+
+test('status requires a recent completed daily upload and suppresses names and errors', () => {
+  for (const objects of ['', 'SECRET', '{}', JSON.stringify({ Contents: [data] }),
+    JSON.stringify({ Contents: [marker] }), listed.replace('4321','0'), listed.replaceAll('daily/','SECRET/'),
+    listed.replaceAll(String(now/1000-123),String(now/1000+5))]) {
+    const report = assess(sample,'ok',now,objects);
+    assert.equal(report.healthy, false);
+    assert.equal(report.checks.offsite, 'unknown');
+    assert.doesNotMatch(JSON.stringify(report), /SECRET|daily/);
+  }
+  const stale = assess(sample,'ok',now,listed.replaceAll(String(now/1000-123),String(now/1000-27*3600)));
+  assert.equal(stale.healthy, false);
+  assert.equal(stale.checks.offsite, 'attention');
+  assert.equal(stale.offsiteBytes, 4321);
+  assert.equal(stale.offsiteAgeSeconds, 27*3600);
 });

@@ -6,10 +6,11 @@ import { type Metadata, RecoveryError, restoredRelease } from './archive.ts';
 import { integrity } from './integrity.ts';
 
 const instant = z.iso.datetime({ precision: 3 });
-export const point = z.strictObject({
-  target: instant, from: instant, through: instant,
-  web: z.string(), worker: z.string(), postgres: z.string(),
-});
+const images = { web: z.string(), worker: z.string(), postgres: z.string() };
+export const point = z.union([
+  z.strictObject({ ...images, target: instant, from: instant, through: instant }),
+  z.strictObject({ ...images, copy: z.uuid() }),
+]);
 type Point = z.infer<typeof point>;
 const current = 'left(pg_walfile_name(pg_current_wal_insert_lsn()),8)';
 
@@ -46,6 +47,19 @@ async function replay(db: PoolClient, target: string, opening: boolean) {
   return { timeline: state.timeline, replayLsn: proof.lsn, lastReplayed: proof.last };
 }
 
+// Only load.sh installs the non-WAL sentinel. Neither a promoted sibling
+// nor an ordinary writer may opt out of replay checks by changing the plan.
+async function logical(db: PoolClient, opening: boolean) {
+  const { rows: [state] } = await db.query(`
+    select ${current} as timeline, checked_timeline from control.restore
+    where opened_timeline='offsite' and target is null and replay_lsn is null and replay_time is null
+    for update`);
+  if (!state) throw new RecoveryError('Expected a closed offsite load');
+  if (opening && state.timeline !== state.checked_timeline) throw new RecoveryError('Run check before opening');
+  if (!opening) await db.query('update control.restore set checked_timeline=$1', [state.timeline]);
+  return { timeline: state.timeline };
+}
+
 export const confirmations = ['--old-writer-fenced','--new-backup-verified','--new-wal-verified'] as const;
 
 export async function restore(pool: Pool, root: string, plan: Point, build: Metadata, open?: string[]) {
@@ -60,9 +74,9 @@ export async function restore(pool: Pool, root: string, plan: Point, build: Meta
     if ((await db.query('select pg_is_in_recovery() as recovering')).rows[0].recovering) {
       throw new RecoveryError('Recovery still in progress');
     }
-    const deployment = await restoredRelease(root, db, plan.target, plan.from, plan.through, build);
+    const deployment = await restoredRelease(root, db, plan, build);
     const pending = await integrity(db);
-    const proof = await replay(db, plan.target, !!open);
+    const proof = 'copy' in plan ? await logical(db, !!open) : await replay(db, plan.target, !!open);
     if (open) {
       const { rows: [archive] } = await db.query(`
         select current_setting('archive_mode') = 'on' and last_archived_wal ~ ('^' || $1 || '[0-9A-F]{16}$')

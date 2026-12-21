@@ -225,12 +225,19 @@ export async function lookup(root: string, target: string, from?: string, throug
 
 // The sibling may predate later deployments. Only the complete prefix through
 // its release belongs in the restored database.
-export async function restoredRelease(root: string, db: PoolClient, target: string, from: string, through: string,
-                                      input: Metadata) {
-  const result = await lookup(root, target, from, through);
-  if (result.error || !result.deployment) throw new RecoveryError(result.error ?? 'No release');
-  if (result.window !== 'inside') throw new RecoveryError('Restore target outside verified continuous WAL range');
+export async function restoredRelease(root: string, db: PoolClient,
+    plan: { target: string; from: string; through: string } | { copy: string }, input: Metadata) {
   const entries = await readTimeline(root);
+  // Logical dumps identify the active release by its receipt, independently
+  // of any continuous WAL history. Both paths verify the entire receipt prefix.
+  const active = 'copy' in plan ? entries.find(e => e.deployment === plan.copy)?.active : undefined;
+  const result = 'copy' in plan
+    ? await lookup(root, active ?? '')
+    : await lookup(root, plan.target, plan.from, plan.through);
+  if (result.error || !result.deployment) throw new RecoveryError(result.error ?? 'No release');
+  if ('copy' in plan ? result.deployment !== plan.copy : result.window !== 'inside') {
+    throw new RecoveryError('Restore outside verified release or continuous WAL range');
+  }
   const prefix = entries.slice(0, entries.findIndex(e => e.deployment === result.deployment) + 1);
   const entry = prefix.at(-1);
   if (!entry || entry.sha256 !== result.manifestSha256) throw new RecoveryError('Release timeline changed');
