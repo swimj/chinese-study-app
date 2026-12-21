@@ -8,17 +8,17 @@ const network = process.env.JOURNAL_TEST_NETWORK;
 const image = network + ':fixture';
 const docker = (...args) => execFileSync('docker', args, { encoding: 'utf8' });
 
-function args(env) {
+function args(env, net = network) {
   // Pass names only on argv, and never forward the test administrator environment.
-  return ['run', '--rm', '--network', network, '--log-driver', 'none',
+  return ['run', '--rm', '--network', net, '--log-driver', 'none',
     ...Object.keys(env).flatMap(key => ['-e', key])];
 }
 
 export function run(name, env) {
   const container = network + '-' + randomUUID();
   const observer = fileURLToPath(new URL('./observe.mjs', import.meta.url));
-  const child = spawn('docker', [...args(env), '--name', container, '-i', '-v', observer + ':/observe.mjs:ro',
-    ...(name === 'web' ? ['-p', '127.0.0.1:8787:8080'] : []),
+  const child = spawn('docker', [...args(env, 'container:' + network + '-' + name),
+    '--label', 'journal-test=' + network, '--name', container, '-i', '-v', observer + ':/observe.mjs:ro',
     image, './node', '--import', '/observe.mjs', 'hosted/' + name + '.ts'], { env: { ...process.env, ...env } });
   // Bridge the existing test-only stage protocol over the attached streams.
   createInterface({ input: child.stdout }).on('line', line => {

@@ -7,6 +7,38 @@ import { dispatches, hold, until } from './signals.mjs';
 const sha = bytes => createHash('sha256').update(bytes).digest('hex');
 const pair = (people, run) => Promise.all(people.map(run));
 
+async function openLookups(page, person) {
+  const requests = new Map();
+  function track(request) {
+    const path = new URL(request.url()).pathname;
+    const match = /^\/api\/saves\/[^/]+(?:\/(lookups|image))?$/.exec(path);
+    if (match) requests.set(match[1] ?? 'note', request);
+  }
+  function report(kind) {
+    const request = requests.get(kind);
+    if (!request) return 'not requested';
+    return {
+      path: new URL(request.url()).pathname,
+      status: request.failure()?.errorText ?? request.existingResponse()?.status() ?? 'pending',
+    };
+  }
+  page.on('request', track);
+  try {
+    await page.locator('#list button').filter({ hasText: person.text }).last().click();
+    await page.locator('#lookups li').first().waitFor();
+  } catch (error) {
+    const messages = await page.locator('#gate, #original, #list:not(:has(button))').allInnerTexts()
+      .catch(() => ['Page unavailable']);
+    console.error('Opening past lookups', JSON.stringify({
+      learner: person.who, expected: person.path,
+      note: report('note'), lookups: report('lookups'), image: report('image'), messages,
+    }));
+    throw error;
+  } finally {
+    page.off('request', track);
+  }
+}
+
 async function ok(request) {
   const response = await request;
   assert.equal(response.status(), 200, new URL(response.url()).pathname);
@@ -207,8 +239,7 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
 
   for (const p of people) {
     const page = await visit(360, p.who);
-    await page.locator('#list button').filter({ hasText: p.text }).last().click();
-    await page.locator('#lookups li').first().waitFor();
+    await openLookups(page, p);
     const earlier = page.locator('#lookups summary');
     await earlier.press('Enter');
     await page.locator('#lookups li').last().waitFor();

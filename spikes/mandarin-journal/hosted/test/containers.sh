@@ -9,6 +9,7 @@ export JOURNAL_TEST_NETWORK=$net
 cleanup() {
   docker stop "$net-db" >/dev/null 2>&1 || true
   docker rm -fv "$net-db" >/dev/null 2>&1 || true
+  docker ps -aq --filter "label=journal-test=$net" | xargs -r docker rm -fv >/dev/null
   docker ps -aq --filter "network=$net" | xargs -r docker rm -fv >/dev/null
   docker network rm "$net" >/dev/null
   docker image rm "$net:fixture" >/dev/null || true
@@ -55,6 +56,12 @@ if JOURNAL_DB_PASSWORD="$worker_password" docker run --rm --network "$net" \
     "$net:fixture" ./node hosted/run-worker.ts >"$dir/refusal" 2>&1; then exit 1; fi
 grep -q 'Error: Expected PostgreSQL 17 and the designated login' "$dir/refusal"
 docker rm -fv "$net-db" >/dev/null
+
+# Give each role a stable network namespace. Replacing Docker interfaces while
+# Chromium is active can abort even loopback HTTPS with ERR_NETWORK_CHANGED.
+# The actual web and worker containers still start and die independently.
+docker run -d --name "$net-web" --network "$net" -p 127.0.0.1:8787:8080 "$net:fixture" sleep infinity >/dev/null
+docker run -d --name "$net-run-worker" --network "$net" "$net:fixture" sleep infinity >/dev/null
 
 # Operator connects on loopback like the SSH tunnel. Apps get only private DNS.
 start_db -p 127.0.0.1::5432 -e POSTGRES_DB=journal "$pg"
