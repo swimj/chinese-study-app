@@ -15,6 +15,7 @@ import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
 import { sealedJournal } from './sealed.ts';
+import { releases } from './releases.ts';
 import { connect, example, image, storageDatabase } from './fixture.ts';
 
 const importer = connect('journal_importer', 1);
@@ -90,7 +91,8 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
       from pg_roles r where rolname = current_user`);
     assert.equal(rows[0].elevated, false);
     await assert.rejects(pool.query('set row_security=off; select * from journal.originals'), { code: '42501' });
-    for (const query of ['select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
+    for (const query of ['select * from control.activations', 'select * from control.worker_health',
+      'select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
       ...importedTables.map(table => 'select * from journal.' + table),
       'select pictures from journal.settings', 'set role journal_importer', 'select journal.lock_import()', 'select * from journal.imports',
       'select * from journal.import_ids',
@@ -104,6 +106,7 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
     await assert.rejects(worker.query('select learner_id from journal.' + table), { code: '42501' });
     await assert.rejects(web.query('delete from journal.' + table), { code: '42501' });
   }
+  await assert.rejects(web.query('select journal.worker_polled()'), { code: '42501' });
   await assert.rejects(web.query('select * from journal.work_queue()'), { code: '42501' });
   await assert.rejects(web.query('select lease_token from journal.jobs'), { code: '42501' });
   await assert.rejects(web.query('select * from journal.trace'), { code: '42501' });
@@ -778,3 +781,5 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
   await assert.rejects(runImport(importer, { ...options, learner: populated.learnerId, confirm: populated.learnerId }),
     /Populated/);
 });
+
+test('offline activations, verified time lookup and unknown coverage', () => releases(migrator, admin));

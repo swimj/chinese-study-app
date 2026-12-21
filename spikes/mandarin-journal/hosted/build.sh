@@ -11,7 +11,7 @@ cp hosted/deploy/{package.json,package-lock.json,Caddyfile,journal@.service} "$o
 cp attachments.ts reader-match.ts reader-lookup-input.ts reader-language-release.ts "$out/"
 cp hosted/{auth,capture,config,operator,reader,run-worker,stages,web,worker}.ts "$out/hosted/"
 cp hosted/storage/{admin,captures,jobs,lookups,sessions,transaction}.ts hosted/storage/bootstrap.sql "$out/hosted/storage/"
-cp hosted/storage/migrations/{001_capture,002_browser,003_lookup,004_import,005_board}.sql "$out/hosted/storage/migrations/"
+cp hosted/storage/migrations/{001_capture,002_browser,003_lookup,004_import,005_board,006_recovery}.sql "$out/hosted/storage/migrations/"
 cp hosted/public/{index.html,journal.js,journal.css} "$out/hosted/public/"
 for file in lookup-experiment/sense-catalog.sample.json language-assets/{releases/{seed/manifest.json,v1/{manifest.json,LICENSE.txt,NOTICE.md}},registry/{v1.json,transitions/seed-to-v1.jsonl},.cache/v1/releases/v1/{lex,catalog}.sqlite}; do
   cp "$file" "$out/$file"

@@ -32,6 +32,12 @@ jobs:
             sudo apt-get install -y postgresql-17
           fi
           PATH=/usr/lib/postgresql/17/bin:$PATH npm run test:hosted
+      - name: Verify physical recovery on disposable PostgreSQL 17
+        run: |
+          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
+          sudo apt-get install -y pgbackrest
+          pgbackrest version
+          PATH=/usr/lib/postgresql/17/bin:$PATH bash hosted/test/postgres.sh pitr
       - name: Exercise two-account isolation and worker recovery over HTTPS
         run: |
           sudo apt-get install -y caddy

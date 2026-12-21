@@ -1,0 +1,249 @@
+# Back up and check the hosted Journal
+
+Use this with the [Singapore checklist](RAILWAY.md) from
+`spikes/mandarin-journal`. Keep the project synthetic. **Do not rely on
+hosted writes until a separate timed full restore passes.** Five minutes of
+possible loss and four hours to restore are unmeasured goals. The database
+holds all learner data including screenshots. The operator separately keeps
+the runnable images, language files and activation timeline.
+
+## Enable PITR
+
+Railway's [PITR documentation](https://docs.railway.com/volumes/point-in-time-recovery)
+and [Postgres CLI](https://docs.railway.com/cli/postgres) describe continuous
+WAL upload via pgBackRest, weekly fulls and daily differentials. Four fulls
+are retained, roughly four weeks at maturity. Coverage starts at the first
+usable base and can have gaps. Storage and upload egress cost money. Ordinary
+[volume schedules](https://docs.railway.com/volumes/backups) have different
+retention and cannot supply this coverage.
+
+1. Confirm the linked project, environment, operator SSH access, single
+   private postgres service, mounted volume, SCRAM and role checks in the
+   checklist. Keep web and worker down. Use the official `postgres-ssl:17`
+   major tag with its own entrypoint. No minor pin, frozen database digest
+   or custom start command. Review image changes manually, including patches.
+2. The [IaC reference](https://docs.railway.com/infrastructure-as-code/reference)
+   and pinned SDK have no PITR switch. [The definition](../.railway/railway.ts)
+   leaves only `postgres/WAL_ARCHIVE_*` to Railway. In postgres → Backups →
+   **Enable PITR**, confirm. Inspect the staged bucket and variables and
+   deploy the changes, allowing for a database restart. Alternatively use
+   `railway postgres pitr enable --service postgres` once. Check that only
+   postgres references the private Postgres-PITR bucket. Inspect its region,
+   cost, permissions and absence of lifecycle rules. Never share its variables.
+3. Wait for the initial full, run `railway postgres pitr status --service postgres`
+   privately and inspect the Backups picker for the right WAL history.
+   Check for an advancing range and compare it with the [checks below](#routine-checks).
+   Before the first app deployment, worker, job and web checks can be missing.
+   Run `railway config plan` before subsequent applies. Stop if it changes
+   the bucket, WAL references, volume, network exposure or unrelated secrets.
+
+## Protect the archive
+
+Treat the bucket writer as able to read, overwrite and delete every backup.
+This includes postgres, anyone with the credentials, and anyone who can
+extract them through variables, SSH or changing deployed code. Restrict
+project, deployment, bucket and shell access to the owner. Keep recovery
+access and operator secrets separately protected. No bucket access belongs
+in shared variables, web, worker, app builds, Git or release metadata.
+
+Railway restores alongside the source, leaving the original running. The
+sibling normally reads only and has archiving off, **but its recovery variables
+reference the source writer**. The PITR page describes no read-only choice.
+[General buckets](https://docs.railway.com/storage-buckets#read-only-credentials)
+now offer an optional second, read-only key. Verify support on the actual
+PITR bucket. Do not assume the restore uses it.
+
+- Keep the sibling private, operators only, without apps, public endpoints
+  or `WAL_ARCHIVE_*`. Before first boot inspect staged variables. If supported,
+  use Credentials → Add read-only credentials, then replace
+  `WAL_RECOVER_FROM_KEY` and `WAL_RECOVER_FROM_SECRET` with references to
+  that bucket's `READ_ONLY_ACCESS_KEY_ID` and `READ_ONLY_SECRET_ACCESS_KEY`.
+  Check for any other writer references. If substitution is unavailable,
+  assume full write capability throughout replay. For a drill requiring a
+  read-only credential from boot, stop until that isolation is available.
+- After confirmed promotion, remove all source bucket references,
+  `WAL_RECOVER_FROM_*` and `POSTGRES_RECOVERY_TARGET_*` from the sibling.
+  Redeploy it. Verify `show archive_mode` is off, no active restore or
+  archive command targets the source and no source credentials remain in
+  variables or generated files. See the [image wrapper](https://github.com/railwayapp-templates/postgres-ssl/blob/e6c59ff6007a536bc45cee44e5b108e95cfa7173/wrapper.sh#L1409-L1455).
+  If exposed, rotate the writer on the **source** with maintenance planned
+  and recheck delivery. Give any continuing sibling its own PITR bucket.
+
+### Loss of resources or access
+
+- Dropping the SQL database loses current rows. Earlier archived points may
+  still work. Losing the service or volume stops delivery and risks all
+  undelivered WAL. The bucket is a separate resource. Railway makes no
+  promise here that deleting the source preserves a usable picker or
+  reattaches the archive. Preserve the bucket and contact support promptly.
+  [Volume deletion](https://docs.railway.com/volumes/reference) has an email
+  restoration link during a deletion period of up to 48 hours.
+- **Disabling standalone PITR stages deletion of its bucket.** Deploying
+  removes PITR access. [Bucket deletion](https://docs.railway.com/storage-buckets#deleting-a-bucket)
+  has a documented 52-hour undo through project history. This does not
+  guarantee PITR reconnection. Deleted individual objects are unrecoverable.
+- [Project deletion](https://docs.railway.com/projects#deleting-a-project)
+  removes services and environments. [Account deletion](https://docs.railway.com/access/accounts#deleting-an-account)
+  removes associated project data. Treat both as loss of all hosted copies.
+  Account lockout, billing suspension or a Railway outage can make every
+  point inaccessible until access returns. Escalate immediately to Railway.
+  There is no independent database copy. Release files cannot replace one.
+
+## Record a deployment
+
+Use one operator, one dedicated archive per database history and one
+maintenance window per deployment, including repeat deployments. Use a
+private encrypted filesystem on the operator machine or a durable mount
+outside all services and checkouts, with atomic rename and protected
+snapshots. Keep the whole timeline and files, including the last activation
+before the oldest recoverable time. No automatic pruning. Keep credentials,
+live files and dumps out. Run commands with tracing off and `umask 077`.
+
+Use an existing approved registry reachable from Railway, Docker Buildx and
+Skopeo. [Private registry pulls](https://docs.railway.com/services) require
+Pro. Configure pull access through Railway, never in the app environment.
+Verify support for digest references and private pulls before proceeding.
+The default GitHub source is for unarchived synthetic development only.
+Independent Railway builds from one commit cannot establish byte identity.
+
+1. From a clean reviewed checkout with `npm ci`, type check and verified
+   v1 assets, build once without credentials. Set `REPO` to the authorized
+   registry path without tag. Use a fresh staging directory. The source
+   for the PostgreSQL copy must be the **observed running linux/amd64
+   manifest digest**, not a tag lookup after the fact. Set `PG_DIGEST` to
+   that `sha256:…` value. If only an index digest is known, inspect that
+   exact index with `skopeo inspect --raw` and confirm the platform child.
+   Stop if identity cannot be verified.
+
+   ```sh
+   export JOURNAL_RELEASE_ARCHIVE=/mnt/operator/journal-releases
+   IMAGES=$(mktemp -d)
+   REV=$(git rev-parse HEAD)
+   docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+     --label "org.opencontainers.image.revision=$REV" --push -t "$REPO:$REV" .
+   skopeo copy --preserve-digests "docker://$REPO:$REV" "dir:$IMAGES/app"
+   APP_DIGEST=$(skopeo manifest-digest "$IMAGES/app/manifest.json")
+   printf '%s@%s\n' "$REPO" "$APP_DIGEST"
+   skopeo copy --preserve-digests \
+     "docker://ghcr.io/railwayapp-templates/postgres-ssl@$PG_DIGEST" "dir:$IMAGES/postgres"
+   ```
+
+   Compare the pushed digest with `APP_DIGEST`. Put the printed reference
+   in `appImage` and set the public hostname in [target.ts](../.railway/target.ts)
+   locally. Make no other changes. Both services must use that image.
+2. Stop both processes, close ingress and open the [operator tunnel](RAILWAY.md#owner-checklist-for-a-new-project).
+   Confirm the target and mounted archive directory. Prepare before changing
+   schema. The operator checks the image manifests, revision label and blobs,
+   records the live server version, and copies only named inputs. Inspect
+   `<deployment>/release.json` and confirm durable storage before migration.
+
+   ```sh
+   node --env-file=/etc/journal/migrator.env hosted/recovery/cli.ts prepare "$PG_DIGEST" "$IMAGES"
+   node --env-file=/etc/journal/migrator.env hosted/operator.ts migrate
+   node --env-file=/etc/journal/migrator.env hosted/recovery/cli.ts activate "$PG_DIGEST"
+   ```
+
+3. Activation verifies archived bytes, migrations, server and prior receipts,
+   commits the ID and manifest hash to `control.activations`, then publishes
+   the first safe millisecond after commit in `timeline.json`. Keep writes
+   closed until this succeeds. On interruption inspect the latest receipt
+   privately and retry the same pending activation. Never edit a receipt
+   to force a match. If publishing already succeeded, check the timeline
+   before retrying. A failed deployment leaves maintenance in force until
+   reconciled. Preserve all evidence.
+4. Resume the checklist. Confirm running image digests and public settings
+   match the record before allowing requests. Keep automatic updates off.
+   A changed PostgreSQL build or service configuration needs a new record.
+   Exclude any interval of uncertain deployment identity from lookup bounds.
+   Retain the rendered public settings via the archived IaC plus the recorded
+   domain and image. Recreate secrets separately. Protect the archive against
+   modification. SHA-256 detects corruption but cannot authenticate a
+   malicious replacement of the entire timeline.
+
+### Find a matching release
+
+Read the current Backups range on the correct history. Supply one known
+continuous interval containing no gaps, converting all times to UTC with
+milliseconds. Never extrapolate from retention, latest commit or timeout.
+For example, with the mounted archive and no database credentials, run
+
+```sh
+node hosted/recovery/cli.ts lookup 2026-12-18T10:30:00.000Z \
+  2026-12-01T09:00:00.000Z 2026-12-20T14:00:00.000Z
+```
+
+Bounds are inclusive. Without bounds the command can identify a candidate
+but reports unknown coverage. Outside, unknown, no activation, maintenance
+and missing or mismatched files all exit nonzero. Compare the chosen ID and
+manifest SHA with the restored receipt before use. This offline check trusts
+the supplied interval and does not test WAL continuity or start a restore.
+
+## Routine checks
+
+Run from the linked operator checkout with the Railway CLI, SSH access and
+public HTTPS origin. Use a dedicated linked environment and synchronized
+clock. Schedule this command externally if desired and watch its exit status.
+
+```sh
+JOURNAL_ORIGIN=https://journal.example.com node hosted/recovery/cli.ts status
+```
+
+Exit zero requires every check to pass. Any `unknown` or `attention` exits
+nonzero. The [probe](recovery/probe.sh) uses private SSH, the database
+service's local socket and its existing pgBackRest configuration. It
+returns only aggregate measurements to the [status command](recovery/status.ts).
+Keep raw shell output and service logs private. Do not log environment
+variables, HTTP requests, authentication data, job IDs or payloads.
+
+| Signal | Investigate when |
+| --- | --- |
+| Completed backups | pgBackRest reports an error, the image records a failed full, latest good backup exceeds 26 hours or latest full exceeds eight days. Differential failures without a failure marker may surface only through age. |
+| WAL | Latest handoff or oldest pending .ready marker exceeds five minutes, the last attempt failed, a gap is pending, or the bucket maximum differs from the last handed-off segment. Delay uses the older of those measurements when the segment matches. It cannot bound loss. |
+| Volume | Less than 20% or 1 GiB free on the PGDATA filesystem. Compare with the actual Railway volume limit separately. |
+| Web and worker | Public GET /health fails to return exactly 200 and `ok`, or the worker has no successful queue poll within 60 seconds. It records a heartbeat about every 15 seconds. |
+| Waiting jobs | Oldest available queued or running job exceeds five minutes. A null age means none are ready. |
+
+Also check the picker, recent backup attempts, volume growth, SSH permissions
+and release lookup regularly and after changes. A quiet source can trip the
+delay threshold. Check for real activity and repeat after a synthetic write.
+Neither a recent handoff nor a matching maximum excludes an earlier hole.
+The [archive wrapper](https://github.com/railwayapp-templates/postgres-ssl/blob/e6c59ff6007a536bc45cee44e5b108e95cfa7173/pgbackrest-archive-push-wrapper.sh#L1-L24)
+can acknowledge dropped segments under pressure or with invalid credentials.
+The [watcher state](https://github.com/railwayapp-templates/postgres-ssl/blob/e6c59ff6007a536bc45cee44e5b108e95cfa7173/pgbackrest-backup-watcher.sh#L249-L259)
+and repository path are image details. Recheck after updates.
+
+### When a check fails
+
+- **Backup or archive** — confirm the target, SSH, bucket existence, writer
+  references, service connectivity, database version, pgBackRest history and
+  gap reports. Preserve surviving WAL and evidence. Stop web and worker if
+  coverage is in doubt. Repair access, check a new successful backup and
+  follow advancing bucket segments and picker bounds. After a gap require
+  a fresh full and verified continuous coverage from it. Never join ranges
+  across a hole or toggle PITR to restart it.
+- **Storage** — stop new writes and workers before exhaustion. Check Railway
+  capacity, billing, PGDATA, WAL and spool growth. Expand the volume with
+  authorization, fix archiving and verify catch-up and headroom. **Never
+  delete unarchived WAL**, clear the spool, reset WAL or prune the bucket
+  to free database space. Escalate to Railway if space cannot be recovered.
+- **Service or unknown** — check linking, SSH, health origin, database
+  connections, release and migration match, restart state and worker polls.
+  Confirm job age falls after service resumes. Leave unknowns unresolved
+  until independently measured. Keep learners out if durability is uncertain.
+
+## Evidence and limits
+
+- [Linux CI](../../../.github/workflows/journal-postgres.yml) runs
+  `bash hosted/test/postgres.sh pitr` with PostgreSQL 17 and a recent
+  pgBackRest from PGDG. The [disposable test](test/pitr.ts) uses private
+  sockets, synthetic data and a local repository. It holds WAL delivery
+  while saving and reopening a note, then checks a full, differential and
+  later WAL against before/after markers and restored access boundaries.
+  [Release tests](test/releases.ts) use fixture image blobs and two synthetic
+  language versions. [Status tests](test/status.test.ts) simulate failures.
+- Railway documents the service behavior above. No Railway project, real
+  bucket, registry publication, credential operation or cutover is exercised
+  by these checks. On an authorized synthetic project verify provider plans,
+  placement, permissions, rendered configuration, image identity, schedule,
+  actual range, delivery under load, restart behavior and every probe.
+  Confirm sibling credential isolation and measure recovery in stage 3d.

@@ -65,10 +65,15 @@ export async function workOnce(pool: Pool, scope: WorkerScope, interpret: Interp
 
 export async function runWorker(pool: Pool, signal: AbortSignal, interpret: Interpret = stub) {
   let backoff = 250;
+  let nextHeartbeat = 0;
   while (!signal.aborted) {
     let scopes: WorkerScope[];
     try {
       scopes = await queue(pool);
+      if (performance.now() >= nextHeartbeat) {
+        await pool.query('select journal.worker_polled()');
+        nextHeartbeat = performance.now() + 15_000;
+      }
       backoff = 250;
     } catch {
       console.warn('Journal worker queue unavailable. Retrying.');
