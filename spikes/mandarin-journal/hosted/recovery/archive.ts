@@ -3,7 +3,7 @@ import { createHash, randomUUID } from 'node:crypto';
 import { createReadStream } from 'node:fs';
 import { copyFile, lstat, mkdir, readFile, readdir, rename, writeFile } from 'node:fs/promises';
 import { dirname, join } from 'node:path';
-import type { Pool } from 'pg';
+import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
 import { versions } from '../storage/admin.ts';
 import { transaction } from '../storage/transaction.ts';
@@ -49,11 +49,12 @@ async function sha256(path: string) {
 }
 
 async function readTimeline(root: string) {
-  if (!(await readdir(root)).length) return [];
   try {
+    if (!(await readdir(root)).length) return [];
     const entries = history.parse(JSON.parse(await readFile(join(root, 'timeline.json'), 'utf8')));
     for (const [i, entry] of entries.entries()) {
-      if ((i && (!entries[i-1].active || entries[i-1].active! >= entry.maintenance)) ||
+      const previous = entries[i-1]?.active;
+      if ((i && (!previous || previous >= entry.maintenance)) ||
           (entry.active && entry.active <= entry.maintenance)) throw new Error();
     }
     return entries;
@@ -72,6 +73,18 @@ async function databaseTime(pool: Pool) {
   return row;
 }
 
+// Before migration the control table can legitimately be absent. During
+// activation a lost commit response can leave the last receipt already present.
+async function checkReceipts(client: PoolClient, entries: Timeline, activating: boolean) {
+  const { rows } = await client.query<{ deployment: string; manifest_sha256: string }>(
+    'select deployment, manifest_sha256 from control.activations order by sequence');
+  if (rows.length < entries.length - Number(activating) || rows.length > entries.length ||
+      rows.some((row, i) => row.deployment !== entries[i].deployment || row.manifest_sha256 !== entries[i].sha256)) {
+    throw new RecoveryError('Database activation history differs from archive');
+  }
+  return rows.length;
+}
+
 // Copy only objects referenced from the single-platform image and the
 // allowlisted package inputs. Never archive a checkout or an environment dump.
 export async function prepare(root: string, pool: Pool, images: string, input: Metadata, checkout = '.') {
@@ -79,6 +92,15 @@ export async function prepare(root: string, pool: Pool, images: string, input: M
   const entries = await readTimeline(root);
   const prior = entries.at(-1);
   if (prior && !prior.active) throw new RecoveryError('An activation is already pending');
+  await transaction(pool, async client => {
+    await client.query('set local role journal_owner');
+    const { rows: [row] } = await client.query("select to_regclass('control.activations') is not null as present");
+    if (row.present) await checkReceipts(client, entries, false);
+    else if (prior) throw new RecoveryError('Missing database activation history');
+  });
+  // A failed first copy may leave a partial directory. Keep an explicit empty
+  // timeline so the operator can retry without deleting any evidence.
+  if (!prior) await publish(root, []);
   const deployment = randomUUID();
   const directory = join(root, deployment);
   await mkdir(directory, { mode: 0o700 });
@@ -105,7 +127,9 @@ export async function prepare(root: string, pool: Pool, images: string, input: M
         (service === 'app' && info.config?.Labels?.['org.opencontainers.image.revision'] !== data.git)) {
       throw new RecoveryError('Wrong image platform or Git revision');
     }
-    await keep(service + '/version', images);
+    if (await readFile(await keep(service + '/version', images), 'utf8') !== 'Directory Transport Version: 1.1\n') {
+      throw new RecoveryError('Expected Skopeo directory transport');
+    }
   }
   const docker = await readFile(await keep('Dockerfile'), 'utf8');
   const baseImages = [...docker.matchAll(/^FROM \S+@(sha256:\w+)/gm)].map(m => m[1]);
@@ -169,12 +193,7 @@ export async function activate(root: string, pool: Pool, input: Metadata) {
     if (db.version !== record.postgresVersion || JSON.stringify(db.migrations) !== JSON.stringify(record.migrations)) {
       throw new RecoveryError('PostgreSQL or migration mismatch');
     }
-    const { rows } = await client.query('select deployment, manifest_sha256 from control.activations order by sequence');
-    if (rows.length < entries.length-1 || rows.length > entries.length ||
-        rows.some((row, i) => row.deployment !== entries[i].deployment || row.manifest_sha256 !== entries[i].sha256)) {
-      throw new RecoveryError('Database activation history differs from archive');
-    }
-    if (rows.length < entries.length) {
+    if (await checkReceipts(client, entries, true) < entries.length) {
       await client.query('insert into control.activations(deployment,manifest_sha256) values ($1,$2)',
         [entry.deployment, entry.sha256]);
     }

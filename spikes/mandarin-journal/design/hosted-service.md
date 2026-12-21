@@ -417,17 +417,23 @@ including the registry, manifests, ID and transition maps and notices. Pin
 the expected digest outside the bundle. Require [openLanguageRelease](../reader-language-release.ts)
 to open that exact lex set and word catalog read-only on both processes.
 Fail readiness on mismatch, missing schema migrations, missing secrets or
-unsupported configuration. No seed fallback. Keep an off-machine release
-record keyed by deployment and database migration version with Git SHA,
-image and dependency digests, migration checksums, PostgreSQL major and
-packages, service configuration, release identity and archived artifacts.
-Record activation in the database for point-in-time matching.
+unsupported configuration. No seed fallback.
+
+For each deployment, [archive](../hosted/RECOVERY.md#record-a-deployment)
+the actual app and PostgreSQL images by digest off the services, together
+with the matching Git revision, base image pins, runtime dependency lock,
+checksummed migrations, PostgreSQL version, public service settings and
+verified language files. Both processes run the same app image. Keep secrets
+separate. During offline maintenance, mark the transition in the external
+timeline before migrating. Commit the deployment ID and record hash in
+PostgreSQL before publishing the new active interval. Refuse to guess across
+maintenance, missing files, digest failures or unknown recovery coverage.
 
 ### Railway service boundary
 
 The [TypeScript configuration](../.railway/railway.ts) and
 [owner procedure](../hosted/RAILWAY.md) target synthetic accounts only.
-The database uses Railway's PostgreSQL image as a pinned service so the
+The database tracks Railway's PostgreSQL 17 major tag for PITR so the
 major version, volume and private exposure are explicit. The owner maintains
 the database and custom roles, including security updates. PostgreSQL
 authenticates each login with SCRAM over the
@@ -457,51 +463,35 @@ learners and model access require separate authorization.
 
 ### Back up and notice failures
 
-**Under revision for Railway.** The backup and restore procedures below
-still assume the previous host and cannot establish Railway readiness.
+Use [Railway point-in-time recovery](https://docs.railway.com/volumes/point-in-time-recovery)
+on the private standalone database. pgBackRest archives WAL to a Railway
+bucket, takes weekly full and daily differential backups and keeps four
+full backups. History grows from the first usable backup and can have gaps.
+An archive timeout or a local success counter cannot prove remote delivery.
+A restore creates a separate service with its own volume. Its recovery
+credential can modify the source archive. Restrict it as described in the
+[operator runbook](../hosted/RECOVERY.md#protect-the-archive).
 
-**Before relying on hosted writes**, take encrypted off-machine backups,
-archive WAL continuously and preserve matching builds and language assets.
-Make backup failures, archive gaps, disk pressure and service or worker
-failures visible to the operator. Verify one [full restore](#full-restore)
-on an isolated host. Build this alongside import. Defer elaborate automation
-and recurring drills.
+The bucket survives a host failure only to the extent Railway and our
+account remain available. Accept that dependency for routine recovery.
+An independent database copy is a separate decision. Preserve access to
+the release archive separately. Verify encryption in transit and at rest
+before personal use. Encrypt and restrict temporary exports, then remove
+them after verification. Keep a restricted append-only off-service record of
+binding, disablement, erasure and provider permission changes. Keep affected
+accounts closed if its currency is uncertain.
 
-**Phase in the recovery targets.** Aim for at most five minutes of lost
-writes, 30 days of point-in-time history and a best-effort four-hour restore.
-These are unmeasured targets, with no high-availability or on-call commitment.
-History accumulates from the first recoverable backup. An archive outage
-can extend the loss window. Report actual coverage, lag and drill times
-separately from the targets.
-
-Use [pgBackRest](https://pgbackrest.org/user-guide.html) to an encrypted
-repository on an independently administered second machine. Weekly full,
-daily differential, continuous [WAL archiving](https://www.postgresql.org/docs/17/continuous-archiving.html)
-with a one-minute archive timeout for quiet periods. Confirm success only on
-durable off-host delivery. Keep a recoverable base plus uninterrupted WAL
-and timeline history as the window grows. Use
-[time-based retention](https://pgbackrest.org/configuration.html) and test
-the oldest retained point as coverage builds. Protect repository snapshots
-against deletion by VPS credentials. Escrow decryption keys, configuration
-and recovery access separately. Keep a restricted, append-only off-host
-operator log of binding, disablement, erasure and provider permission
-changes. If its currency is uncertain, keep affected accounts closed until
-reconciled. WAL does not preserve host config. Encrypt temporary exports,
-restrict access and remove them after verification.
-
-Start with operator checks. As monitoring develops, observe from outside
-the VPS. Write a periodic synthetic heartbeat and track
-its archived WAL position, queue of unarchived bytes, last successful backup
-and verification, disk and WAL headroom, restore drill age and TLS expiry.
-Proposed alerts include missing heartbeat or archive lag over five minutes,
-backup age over 26 hours, low space, failed checks or a missing release.
-Also watch authenticated synthetic save/reopen and worker latency, oldest
-ready job, lease expiries, discarded completions, stuck pending answers,
-ownership violations and error rates. Use counts and opaque correlation IDs.
-Exclude content, tokens, URLs and model inputs. On archive failure investigate
-before pruning anything, pause writes if space or recoverability is at risk
-and verify catch-up. Store drill dates, targets, actual loss window,
-elapsed recovery, checks and operator sign-off off-machine.
+[Check from the operator machine](../hosted/RECOVERY.md#routine-checks)
+for backup failure, archive delay or divergence, low volume space, web
+failure, stale worker polls and old available jobs. Missing readings require
+attention. Keep diagnostics free of learner content and credentials. Pause
+writes if recovery or storage is in doubt. Record measured loss, elapsed
+time, checks and operator sign-off separately from the unmeasured
+[targets](#owner-decisions). **Before relying on hosted writes**, prove
+one isolated full restore. A local WAL rehearsal cannot establish that
+Railway recovery works. Later monitoring should cover authenticated
+save/reopen, job latency, lease expiry, discarded results, ownership errors,
+TLS expiry and restore drill age.
 
 ### Full restore
 
@@ -509,7 +499,7 @@ elapsed recovery, checks and operator sign-off off-machine.
    provider egress and scheduled maintenance. Preserve current disks, logs
    and surviving WAL. Choose the latest verified point or a UTC target on
    the right timeline before damage. Record expected lost work.
-2. On a clean isolated host restore matching PostgreSQL, config and keys,
+2. Use an isolated sibling database with matching PostgreSQL, configuration,
    an eligible physical backup and WAL through the target. Prevent the drill
    from writing into the live archive. Verify recovery reached the requested
    point using replay position and known before/after markers. Stop on gaps.
@@ -729,7 +719,7 @@ These eight decisions govern implementation and acceptance.
    text. Clear on sign-out or account switch. Never replay across sessions.
    Unsent images can stay in memory.
 3. **Phase in recovery targets.** Aim for five minutes of possible loss,
-   30 days of point-in-time history and a best-effort four-hour restore.
+   roughly four weeks of point-in-time history and a best-effort four-hour restore.
    These are unmeasured targets with no high-availability or on-call promise.
 4. **Keep useful private diagnostics.** Support model activity, comparisons
    and developer notes. Exact retention and historical import are open.

@@ -8,6 +8,8 @@ select 'worker ' || coalesce(extract(epoch from now()-max(polled_at))::text,'mis
 from control.worker_health;
 select 'job ' || coalesce(extract(epoch from now()-min(available_at))::text,'empty')
 from journal.jobs where status in ('queued','running') and available_at <= now();
+select 'pending ' || coalesce(extract(epoch from now()-min(modification)), 0)
+from pg_ls_archive_statusdir() where name like '%.ready';
 select 'wal ' || last_archived_wal || ' ' || extract(epoch from now()-last_archived_time)
        || ' ' || case when last_failed_time > last_archived_time then 'failed' else 'ok' end
 from pg_stat_archiver where current_setting('archive_mode')='on' and not pg_is_in_recovery();

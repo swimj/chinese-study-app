@@ -2,8 +2,8 @@
 
 Use [the service definition](../.railway/railway.ts) from
 `spikes/mandarin-journal`. This procedure is for a **new, empty environment**
-and synthetic accounts only. Recovery is under revision. Keep personal
-journals, model keys, Clerk secret keys and provider calls out.
+and synthetic accounts only. Follow the [backup runbook](RECOVERY.md) alongside
+this checklist. Keep personal journals, model keys, Clerk secret keys and provider calls out.
 
 ## What the evidence covers
 
@@ -22,7 +22,7 @@ journals, model keys, Clerk secret keys and provider calls out.
   owner membership and revoking public privileges. Railway supplies the platform
   and publishes images. Under its [support boundary](https://docs.railway.com/databases#database-support-scope)
   custom SQL roles alone make the database owner-managed. The Journal owner
-  handles role grants and rotation, patches and digest updates, upgrades,
+  handles role grants and rotation, image updates, upgrades,
   storage capacity and database monitoring.
 - The [workflow](../../../.github/workflows/journal-postgres.yml) runs the SDK
   graph check, storage tests and packaged synthetic browser cases. To repeat
@@ -58,7 +58,7 @@ journals, model keys, Clerk secret keys and provider calls out.
    recording and secret previews off.
 3. **Only on first creation in the empty environment**, temporarily change
    the returned resource list locally to `[postgres, data]`. Run
-   `railway config plan`. Expect only the pinned 17 image, one replica and
+   `railway config plan`. Expect only the official postgres-ssl:17 major tag, one replica and
    its Singapore volume. Check the required mount at
    `/var/lib/postgresql/data`, PGDATA subdirectory, sealed generated
    administrator password, SCRAM host authentication and absence of all
@@ -96,9 +96,10 @@ journals, model keys, Clerk secret keys and provider calls out.
    journal_owner, with no inherited membership. Runtime users must have no
    memberships, superuser, BYPASSRLS, replication, role or database creation.
    Quit. Never put passwords in SQL files, URLs, shell arguments or logs.
-5. Choose the web hostname and follow the Clerk steps in
+5. [Enable and verify PITR](RECOVERY.md#enable-pitr) on postgres before
+   proceeding. Choose the web hostname and follow the Clerk steps in
    [owner setup](RUNBOOK.md#owner-setup) for two synthetic users. Substitute
-   that hostname for `journal.invalid` in the operator checkout. Use the same
+   that hostname for `journal.invalid` in [.railway/target.ts](../.railway/target.ts). Use the same
    HTTPS origin in Clerk. Prepare private mode 0600 migrator and importer
    files outside the checkout as in [Linux setup](RUNBOOK.md#fresh-linux-installation).
    Replace JOURNAL_SOCKET with `JOURNAL_TUNNEL_PORT=15432` in both. Keep
@@ -113,11 +114,12 @@ journals, model keys, Clerk secret keys and provider calls out.
    railway connect postgres --tunnel-only --port 15432
    ```
 
-   In another terminal, with web and worker stopped, migrate and invite each
+   In another terminal, with web and worker stopped, [prepare a release](RECOVERY.md#record-a-deployment)
+   and run its migrate and activate commands while the tunnel is open and
+   access is still closed. Invite each
    verified synthetic Clerk subject with its confirmed learning time zone.
 
    ```sh
-   node --env-file=/etc/journal/migrator.env hosted/operator.ts migrate
    node --env-file=/etc/journal/migrator.env hosted/operator.ts invite user_REPLACE Asia/Shanghai
    ```
 
@@ -137,10 +139,10 @@ journals, model keys, Clerk secret keys and provider calls out.
    deployments for maintenance and never echo the environment.
 8. Plan the full configuration. Expect existing services and volume to stay
    in place, one replica each in [Singapore](https://docs.railway.com/deployments/regions),
-   a [Journal-only build root](https://docs.railway.com/deployments/monorepo),
-   both app services on the same reviewed main commit, independent ceilings,
+   both app services on the same archived image digest, independent ceilings,
    private hostname references and the single web domain targeting 8080.
-   Stop on deletes, new credentials, volume changes or unplanned exposure.
+   Check that the PITR bucket and postgres-only WAL references survive
+   unchanged. Stop on deletes, new credentials, volume changes or unplanned exposure.
    Apply after reviewing. Check generated domains and TCP proxies separately
    in Settings, since generated domains are outside the IaC file. Configure
    Railway's DNS records and verify TLS, HTTP redirect and no edge caching.
@@ -151,7 +153,8 @@ journals, model keys, Clerk secret keys and provider calls out.
    and check one result per request. Confirm the volume survives a database
    restart, and check logs privately for leaks. Compare [metrics](https://docs.railway.com/observability/metrics)
    with the ceilings. Health alone proves neither worker progress nor database
-   durability. Keep this environment synthetic.
+   durability. Run the [operator checks](RECOVERY.md#routine-checks) and
+   verify image digests and the activation receipt. Keep this environment synthetic.
 
 ## Limits of the deployment
 

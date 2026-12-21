@@ -39,11 +39,12 @@ export function assess(output: string, web: State, now = Date.now()) {
     : !last || !full || !/^full ok$/m.test(output) || last > now/1000 ? 'unknown' : 'ok';
 
   const wal = /^wal ([0-9A-F]{24}) (\d+(?:\.\d+)?) (failed|ok)$/m.exec(output);
-  const delay = Number(wal?.[2]);
+  const handoff = Number(wal?.[2]);
+  const pending = Number(/^pending (\d+(?:\.\d+)?)$/m.exec(output)?.[1]);
   const latest = repo?.archive.length === 1 ? repo.archive[0].max : null;
-  const archive: State = /^gap yes$/m.test(output) || wal?.[3] === 'failed' || delay > 300 ||
+  const archive: State = /^gap yes$/m.test(output) || wal?.[3] === 'failed' || handoff > 300 || pending > 300 ||
     (wal && latest && latest !== wal[1]) ? 'attention'
-    : !wal || !latest || repo?.status.code !== 0 || !/^gap no$/m.test(output) ? 'unknown' : 'ok';
+    : !wal || !Number.isFinite(pending) || !latest || repo?.status.code !== 0 || !/^gap no$/m.test(output) ? 'unknown' : 'ok';
 
   const disk = /^disk (\d+) (\d+)$/m.exec(output);
   const total = Number(disk?.[1]), free = Number(disk?.[2]);
@@ -58,8 +59,10 @@ export function assess(output: string, web: State, now = Date.now()) {
   return {
     healthy: Object.values(checks).every(s => s === 'ok'), checks,
     lastGoodBackup: last ? new Date(last * 1000).toISOString() : 'unknown',
-    archiveDelaySeconds: latest && latest === wal?.[1] ? Math.ceil(delay) : 'unknown',
-    lastHandoffSeconds: wal ? Math.ceil(delay) : 'unknown',
+    archiveDelaySeconds: latest && latest === wal?.[1] && Number.isFinite(pending)
+      ? Math.ceil(Math.max(handoff, pending)) : 'unknown',
+    lastHandoffSeconds: wal ? Math.ceil(handoff) : 'unknown',
+    oldestPendingWalSeconds: Number.isFinite(pending) ? Math.ceil(pending) : 'unknown',
     freeMiB: storage === 'unknown' ? 'unknown' : Math.floor(free/1024),
     totalMiB: storage === 'unknown' ? 'unknown' : Math.floor(total/1024),
     workerPollSeconds: worker === 'unknown' || !Number.isFinite(heartbeat) ? 'unknown' : Math.ceil(heartbeat),

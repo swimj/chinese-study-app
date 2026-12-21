@@ -1,4 +1,5 @@
 import assert from 'node:assert/strict';
+import { spawnSync } from 'node:child_process';
 import { test } from 'node:test';
 import { assess } from '../recovery/status.ts';
 
@@ -10,7 +11,7 @@ const repo = [{
     type, timestamp: { stop: now/1000 - (i ? 900 : 86400) }, error: false,
   })),
 }];
-const sample = ['disk 10000000 4000000', 'worker 12.34', 'job empty', 'full ok', 'gap no',
+const sample = ['disk 10000000 4000000', 'worker 12.34', 'job empty', 'full ok', 'gap no', 'pending 0',
   'wal ' + segment + ' 62.1 ok', 'repo ' + JSON.stringify(repo)].join('\n');
 
 test('only a recent backed-up repository with matching WAL and fresh service checks passes', () => {
@@ -22,6 +23,7 @@ test('only a recent backed-up repository with matching WAL and fresh service che
   for (const [before, after, field] of [
     ['full ok', 'full failed', 'backup'], ['"error":false', '"error":true', 'backup'],
     ['62.1 ok', '301 ok', 'archive'], ['62.1 ok', '62.1 failed', 'archive'],
+    ['pending 0', 'pending 301.5', 'archive'],
     ['gap no', 'gap yes', 'archive'], [segment, segment.slice(0,-1) + '6', 'archive'],
     ['4000000','1500000','storage'], ['worker 12.34','worker 61','worker'],
     ['job empty','job 303','jobs'],
@@ -43,4 +45,13 @@ test('missing and malformed provider readings are unknown, raw errors never esca
   assert.equal(partial.checks.worker, 'ok');
   assert.equal(partial.checks.backup, 'unknown');
   assert.equal(partial.archiveDelaySeconds, 'unknown');
+});
+
+test('status CLI fails closed without Railway or a configured public origin', () => {
+  const result = spawnSync(process.execPath, ['hosted/recovery/cli.ts','status'], {
+    encoding: 'utf8', env: { PATH: '', RAILWAY_TOKEN: 'SECRET_TEST_TOKEN' },
+  });
+  assert.equal(result.status, 1);
+  assert.doesNotMatch(result.stdout + result.stderr, /SECRET_TEST_TOKEN/);
+  assert.deepEqual(JSON.parse(result.stdout), assess('', 'unknown'));
 });

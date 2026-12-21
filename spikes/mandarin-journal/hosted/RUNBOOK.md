@@ -2,11 +2,12 @@
 
 Use a clean checkout, a new origin and an empty dedicated PostgreSQL 17 cluster.
 This slice stores notes, optional JPEGs and private lookup history. All models are stubs. Keep
-personal material out. It has no backup or recovery procedure yet.
+personal material out until a separate full restore proof passes.
 
 For Railway use the [Singapore checklist](RAILWAY.md) for the container
 rehearsal, role checks, private operator tunnel and ordered owner setup.
-Backup and restore guidance is being revised. The Linux procedures below
+Follow the [backup runbook](RECOVERY.md) for PITR, release records, checks
+and failure response. The Linux procedures below
 remain available for socket-based rehearsal.
 
 ## Local HTTPS rehearsal

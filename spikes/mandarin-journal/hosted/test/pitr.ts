@@ -123,6 +123,7 @@ const report = assess(metrics, 'unknown');
 assert.equal(report.checks.worker, 'ok');
 assert.equal(typeof report.oldestWaitingSeconds, 'number');
 assert.equal(typeof report.totalMiB, 'number');
+assert.equal(typeof report.oldestPendingWalSeconds, 'number');
 assert.equal(report.checks.archive, 'unknown');
 await Promise.all([owner.end(), reader.end(), worker.end()]);
 console.log('PostgreSQL 17 full + differential + WAL, concurrent capture and restored isolation passed');

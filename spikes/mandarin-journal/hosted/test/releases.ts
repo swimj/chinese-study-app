@@ -21,7 +21,7 @@ function fixture(dir: string, version: number) {
     const config = blob(JSON.stringify({
       architecture: 'amd64', os: 'linux', config: { Labels: { 'org.opencontainers.image.revision': git } },
     }));
-    store(service + '/version', 'fixture');
+    store(service + '/version', 'Directory Transport Version: 1.1\n');
     return 'sha256:' + store(service + '/manifest.json',
       JSON.stringify({ schemaVersion: 2, config, layers: [blob(service + id)] }));
   };
@@ -44,8 +44,11 @@ export async function releases(pool: Pool, admin: Pool) {
   const root = mkdtempSync(process.env.JOURNAL_TEST_SOCKET + '/archive-');
   const dir = mkdtempSync(process.env.JOURNAL_TEST_SOCKET + '/build-');
   const one = fixture(dir, 1);
+  await assert.rejects(prepare(root, pool, dir, { ...one, git: 'a'.repeat(40) }, dir), /revision/);
   await prepare(root, pool, dir, one, dir);
   const a = await activate(root, pool, one);
+  const wrongRoot = mkdtempSync(process.env.JOURNAL_TEST_SOCKET + '/unmounted-');
+  await assert.rejects(prepare(wrongRoot, pool, dir, one, dir), /history/);
   const two = fixture(dir, 2);
   const pending = await prepare(root, pool, dir, two, dir);
   assert.match((await lookup(root, pending.maintenance)).error!, /pending/);

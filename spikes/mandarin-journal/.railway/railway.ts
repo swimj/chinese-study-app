@@ -1,5 +1,4 @@
 import { defineRailway, github, image, preserve, project, service, volume } from 'railway/iac';
-
 import { appImage, domain } from './target.ts';
 
 const region = 'asia-southeast1-eqsg3a';
@@ -17,11 +16,11 @@ function placement(cpu: number, memoryMiB: number, requiredMountPath?: string) {
   };
 }
 
-export default defineRailway(() => {
+export const definitionFor = (releaseImage: string) => defineRailway(() => {
   const mount = '/var/lib/postgresql/data';
   const data = volume('journal-data', { region });
   const postgres = service('postgres', {
-    source: image(postgresImage),
+    source: image(postgresImage, { autoUpdates: { type: 'disabled' } }),
     ...placement(1, 1024, mount),
     volumeMounts: { [mount]: data },
     env: {
@@ -35,7 +34,7 @@ export default defineRailway(() => {
     },
   });
 
-  const app = appImage ? { source: image(appImage) } : {
+  const app = releaseImage ? { source: image(releaseImage) } : {
     source: github('swimj/chinese-study-app', { branch: 'main', rootDirectory: '/spikes/mandarin-journal' }),
     build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' } as const,
   };
@@ -61,3 +60,5 @@ export default defineRailway(() => {
     resources: [postgres, data, worker, web],
   });
 });
+
+export default definitionFor(appImage);

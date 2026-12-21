@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import { createRailwayContext, project, RAILWAY_GRAPH_VERSION, validateGraph, type Edge } from 'railway/iac';
-import railway, { postgresImage } from '../../.railway/railway.ts';
+import railway, { definitionFor, postgresImage } from '../../.railway/railway.ts';
 
 test('Singapore service graph, private database and per-service secrets', async () => {
   const definition = await railway(createRailwayContext({ command: 'plan' }), project);
@@ -44,4 +44,14 @@ test('Singapore service graph, private database and per-service secrets', async 
   }
   assert.deepEqual(validateGraph({ version: RAILWAY_GRAPH_VERSION, project: { name: definition.name },
     environments: [], resources, edges }), []);
+});
+
+test('the archived deployment runs exactly one digest for both processes', async () => {
+  const image = 'ghcr.io/example/journal@sha256:' + 'a'.repeat(64);
+  const definition = await definitionFor(image)(createRailwayContext({ command: 'plan' }), project);
+  const services = definition.resources!.flat().filter(resource => resource.type === 'service');
+  for (const service of services) {
+    assert.equal(service.source?.image, service.name === 'postgres' ? postgresImage : image);
+    assert.equal(service.source?.repo, undefined);
+  }
 });
