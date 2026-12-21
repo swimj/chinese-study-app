@@ -136,7 +136,7 @@ Keep personal journals, model keys, Clerk secret keys and provider calls out.
    without sources or domains. Set and [seal](https://docs.railway.com/variables#sealed-variables)
    each service's **own** JOURNAL_DB_PASSWORD. Only web gets CLERK_ISSUER,
    CLERK_PUBLISHABLE_KEY, CLERK_PUBLIC_DER and CLERK_KEY_SHA256 from owner
-   setup. Only copy gets [the writer settings](OFFSITE.md#set-up-once).
+   setup. Set `JOURNAL_URL_IMPORT=off` on web initially. Only copy gets [the writer settings](OFFSITE.md#set-up-once).
    Commit these settings first. The configuration preserves existing
    values. Keep model keys and shared credentials absent. Sealed variables
    can reach builds. Trust only reviewed sources, disable automatic branch
@@ -173,6 +173,13 @@ has **no documented general outbound deny rule**. [Static IPs and disabling
 outbound IPv6](https://docs.railway.com/networking/outbound-networking)
 still allow IPv4. The test observer detects unexpected Node connections
 during rehearsal only. Never rely on a network block to prevent model calls.
+
+For [web imports](RUNBOOK.md#enable-or-stop-web-imports), web alone needs
+DNS and public HTTP(S) egress in addition to the private database. The
+[application checks](../design/hosted-service.md#web-reading-imports) guard
+every destination. Keep the switch off during restore or if routing can
+send a public address to a private service. Keep the worker and backup
+service out of the reading path.
 
 Railway terminates HTTPS. The [web entry](web.ts) strips cookies inside Node
 before routing, so unlike Caddy the edge and HTTP parser can still see them.

@@ -2,7 +2,7 @@
 
 Use the [runbook](RUNBOOK.md) to build and rehearse the two-account HTTPS
 service. Save a note with an optional JPEG, reopen it from History and look
-up a word. Start a quick chat or ask the Tutor about a saved piece. All
+up a word. Open the Library to read or [add a web page](#web-addresses). Start a quick chat or ask the Tutor about a saved piece. All
 model calls use deterministic stubs.
 The local Journal keeps its own entry point and data. The
 [hosting design](../design/hosted-service.md) also covers later stages.
@@ -218,6 +218,42 @@ null sitting start means before the first paragraph. An absent historical
 start stays unknown until the next visit. The [local rules](../reading.ts)
 start a new sitting after three hours, count characters through the bookmark
 and keep completion even after a deliberate rewind.
+
+### Web addresses
+
+With [URL import enabled](RUNBOOK.md#enable-or-stop-web-imports), POST
+`/api/readings/import` with a random UUID `requestId` and `url`. The response
+contains `documentId` or a `preview` with the title, complete ordered text
+and `previewId`. Confirm by repeating the original input with that ID.
+The browser renders text nodes and keeps the address for retry. No site
+HTML, images or links are embedded. No model judges the page.
+
+[Migration 012](storage/migrations/012_url_import.sql) extends the inventory.
+
+- Learner data includes new URL snapshots and their SHA-256 `snapshot_digest`
+  over the title, source, kind and ordered blocks with fresh UUIDs, heading
+  flags and cumulative character counts. Local copies retain null digests and
+  their original ID maps. The [restore check](recovery/integrity.ts) verifies
+  both paths and counts only historical rows against sealed import reports.
+- The `importReading` action, `hosted-url-v1` receipt with canonical URL
+  fingerprint, `reading_imports` link and optional confirmation ID commit
+  together with any new document, paragraphs and progress. A lost response
+  can be retried without fetching again. Another address conflicts. A new
+  request for the same address can link to the same snapshot, including a
+  pasted article. Browser selections are skipped. An earlier notice stays
+  intact when the learner imports a replacement.
+- `reading_previews` is transient private learner data. One pending article
+  per session survives web restarts for 15 minutes. A newer preview in that
+  session replaces it. Confirmation checks learner, access generation,
+  session, request, URL, token and expiry under the learner lock. Saving
+  removes pending copies of that address for this learner. A matching
+  committed retry returns the receipt. Web sweeps expired rows on startup
+  and every minute, including abandoned sessions. Backups can contain
+  previews until the backup expires.
+- `control.learners.reading_token` and `reading_until` are transient
+  admission state. The reservation expires after 30 seconds if web dies.
+  Opening a restored database clears reservations and all previews.
+  The offline importer can check for preview rows but cannot read their text.
 
 ## Sending and retrying
 

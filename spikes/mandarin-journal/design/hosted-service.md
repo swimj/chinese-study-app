@@ -132,8 +132,8 @@ destination (composer and thread, annotation, or practice session and card).
 Restore only the text after verifying the scope and current destination on
 reload. Discard mismatches, completed or skipped exercises and submitted
 drafts. Never auto-submit. Use memory alone if storage is unavailable or
-scope cannot be established safely. Keep unsent images, previews and pending
-requests in memory. Never read legacy keys or start the local developer
+scope cannot be established safely. In the browser keep unsent images, previews and pending
+requests in memory. The server retains a session-bound copy for URL confirmation. Never read legacy keys or start the local developer
 outbox. Put opaque server-generated IDs only in links. Keep private responses
 and HTML `private, no-store`, disable proxy caching, use no-referrer and
 fetch image blobs through the same client as JSON. Revoke object URLs on
@@ -481,10 +481,35 @@ They lack the unit's explicit filesystem, address-family and privilege
 restrictions and loopback-only outbound firewall. Railway's documented
 [outbound controls](https://docs.railway.com/networking/outbound-networking)
 leave outbound IPv4 available. Ship only deterministic stubs without model
-keys. Revisit egress policy before enabling providers, importing URLs or
-relying on a network fence during recovery. Any future URL importer must
-prevent access to internal services through redirects or DNS changes. Real
-learners and model access require separate authorization.
+keys. Real learners and model access require separate authorization.
+
+### Web reading imports
+
+The [web switch](../hosted/RUNBOOK.md#enable-or-stop-web-imports) defaults
+off. With it on, only web needs DNS and outbound HTTP(S) to public sites
+for readings. Keep provider credentials out of web. The application enforces
+this boundary on Railway. Keep the loopback-only Linux unit closed by default.
+
+The [shared fetcher](../import-reading.ts) validates the original URL and
+each redirect, rejects credentials, private literals and internal names
+including Railway hosts, checks all DNS answers and connects only to one
+checked address with the original HTTP and TLS hostname. Each hop gets
+fresh fixed headers without learner context. The [web download](../hosted/download.ts)
+also excludes the Azure platform address and isolates decompression and
+parsing in a time-limited thread without inherited environment variables.
+The destination sees the supplied path and query and the service IP.
+Treat URLs as private data. Never put addresses, page text or response
+details into logs, diagnostics or model requests for import.
+
+The [import transaction](../hosted/storage/url-import.ts) verifies access
+before admission and again before publication. PostgreSQL limits concurrent
+downloads to one per learner and two across web processes. Release the
+connection while fetching. A disabled learner, signed-out session, expired
+lease or closed restore cannot publish. The local extraction and notice
+rules apply. The learner decides unclear cases from the full stored text.
+A fresh reading opens at the beginning. Reuse the latest non-extension
+copy unless the local rules flag a historical notice. Preserve its place,
+text and citations. See [storage and replay](../hosted/README.md#web-addresses).
 
 ### Back up and notice failures
 
@@ -777,7 +802,7 @@ These eight decisions govern implementation and acceptance.
 
 ### Still open
 
-- Which reading imports does Justin use daily (paste, URL, PDF, extension)?
+- Which imports beyond web addresses belong in daily use?
   Which Talk interactions, if any, must accompany access to past turns?
 - How should Justin reach the private tools? Which historical diagnostics
   justify conversion, and how long should each class be retained?
@@ -843,7 +868,7 @@ on independent modules can overlap once their shared interfaces are stable.
 | 4b | Tutor context and conversation history · M | 4a | Resolve ordered Talk turns, reflections, takeaways and Tutor messages from imported sources. Build context for only the verified learner. |
 | 4c part 1 | Quick chats and Tutor replies | 4b | Continue an imported quick chat and follow up on a saved screenshot. Restart mid-delivery and recover one reply. |
 | 4c part 2 | Tutor actions and intake routing | 4c part 1 | Recover the reply and its actions together. Preserve external note destinations with new external intake closed. |
-| 4d | Reading documents, daily import methods and progress · M | 4c, daily import choice | Compare immutable blocks, bookmarks and finishes. Import and resume on another device. Check ownership and expiry of any previews. |
+| 4d | Reading documents, [web addresses](#web-reading-imports) and progress · M | 4c | Compare immutable blocks, bookmarks and finishes. Import and resume on another device. Check outbound limits, preview isolation, expiry and replay. |
 | 4e | Annotations, selections and reading discussions · M | 4d | Reopen a linked exchange at the same passage. Restore text only to the correct annotation. |
 | 4f | Dictionary lookup, recheck, ledger and private catalog growth · L | 4d and 2b, parallel with 4e | Resolve imported senses against the pinned release. Compare decision chains and flags. Replay growth in order without duplicate or shared effects. |
 | 4g | Private model activity and comparison tools · M | 4e–f, private access choice | Inspect a call and run isolated comparisons with stubs. Deny public access and preserve learning evidence when a trace expires. |

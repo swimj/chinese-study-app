@@ -85,7 +85,13 @@ async function request(path, data, signingOut = false) {
     exit.hidden = false;
     throw new Error();
   }
-  if (!response.ok) throw new Error(String(response.status));
+  if (!response.ok) {
+    if (path === 'readings/import' && response.headers.get('content-type') === 'application/json') {
+      const { message } = await response.json();
+      throw new ImportFailure(message, { cause: response.status });
+    }
+    throw new Error(String(response.status));
+  }
   const value = await (path.endsWith('/image') ? response.blob() : response.json());
   if (!current()) throw new Error();
   return value;
@@ -673,6 +679,7 @@ async function verify() {
       view = result.view;
       captureForm();
       setupChats();
+      if (result.urlImport) readingForm();
       byId('library').onclick = () => showLibrary();
       byId('notes').onclick = () => showNotes(byId('library'));
       historyList();
@@ -733,6 +740,66 @@ function showNotes(control) {
 
 function place({ finished, progress }) {
   return finished ? 'Finished' : progress ? 'In progress · ' + progress.percent + '%' : 'Not started';
+}
+
+class ImportFailure extends Error {}
+
+function readingForm() {
+  const form = byId('add-reading'), field = byId('address'), review = byId('review');
+  const save = form.querySelector('[type=submit]'), cancel = form.querySelector('button[type=button]');
+  const status = form.querySelector('[role=status]'), article = review.querySelector('article');
+  let draft;
+  form.hidden = false;
+
+  function reset() {
+    draft = undefined;
+    field.readOnly = false;
+    cancel.hidden = review.hidden = true;
+    save.textContent = 'Add reading';
+    status.textContent = '';
+    article.replaceChildren();
+  }
+  field.oninput = reset;
+  cancel.onclick = () => {
+    reset();
+    field.focus();
+  };
+  form.onsubmit = async event => {
+    event.preventDefault();
+    if (save.disabled || !current()) return;
+    draft ??= { requestId: crypto.randomUUID(), url: field.value };
+    const version = readingView;
+    save.disabled = cancel.disabled = field.readOnly = true;
+    status.textContent = draft.previewId ? 'Saving…' : 'Checking page…';
+    try {
+      const { preview, documentId } = await request('readings/import', draft);
+      if (!current()) return;
+      if (preview) {
+        draft.previewId = preview.previewId;
+        article.replaceChildren(element('h2', preview.title),
+          ...preview.paragraphs.map(p => element(p.kind === 'heading' ? 'h3' : 'p', p.text)));
+        status.textContent = '';
+        save.textContent = 'Save and read';
+        cancel.hidden = review.hidden = false;
+        article.scrollTop = 0;
+        if (version === readingView) article.focus();
+      } else {
+        reset();
+        field.value = '';
+        if (version === readingView) openReading(documentId, null, () => showLibrary(documentId));
+        else if (!byId('books').hidden) showLibrary(documentId);
+      }
+    } catch (error) {
+      if (!current()) return;
+      if (error instanceof ImportFailure && error.cause === 422) reset();
+      status.textContent = error instanceof ImportFailure ? error.message :
+        'Could not confirm the import. Try again with the same address.';
+      if (version === readingView) (draft?.previewId ? article : field).focus();
+    } finally {
+      save.disabled = cancel.disabled = false;
+      field.readOnly = !!draft?.previewId;
+    }
+  };
 }
 
 async function showLibrary(selected) {

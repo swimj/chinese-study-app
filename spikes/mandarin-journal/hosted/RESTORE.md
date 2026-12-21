@@ -240,6 +240,10 @@ Keep them disconnected, including from older builds.
    node --env-file=/etc/journal/restore.env hosted/recovery/cli.ts review /private/decision.json
    ```
 
+   Keep `JOURNAL_URL_IMPORT=off` during recovery. While closed, even a
+   web process with imports enabled cannot admit a download. Opening
+   clears temporary reading reservations and previews. Verify existing
+   readings before [re-enabling imports](RUNBOOK.md#enable-or-stop-web-imports).
    Confirm only known-current accounts. Start private web and worker and
    test denied old sessions, fresh sign-in, isolation and absence of replay.
    For the rehearsal leave B closed first, then deliberately authorize B

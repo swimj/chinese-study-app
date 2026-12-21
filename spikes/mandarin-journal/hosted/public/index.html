@@ -33,6 +33,17 @@
     <div id="books" hidden>
       <button id="notes">Back to notes</button>
       <h2>Library</h2>
+      <form id="add-reading" autocomplete="off" hidden>
+        <label for="address">Web address</label>
+        <input id="address" type="url" placeholder="https://…" required maxlength="4096" autocomplete="off" spellcheck="false">
+        <div id="review" hidden>
+          <strong>Is this the text you wanted?</strong>
+          <article tabindex="0" aria-label="Reading preview" lang="zh"></article>
+        </div>
+        <button type="submit">Add reading</button>
+        <button type="button" hidden>Cancel</button>
+        <div role="status"></div>
+      </form>
       <div id="shelf"></div>
     </div>
     <div id="reading" hidden></div>

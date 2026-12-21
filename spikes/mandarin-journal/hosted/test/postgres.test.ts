@@ -11,6 +11,8 @@ import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { bind, transaction, AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { loadConversation, loadReflection, loadTutorContext, recentTutorMessages } from '../storage/conversations.ts';
 import { documentsFor, readingSummary, recentReadingSources, readingSource } from '../../reading.ts';
+import { extractArticle } from '../../article.ts';
+import { importUrl } from '../storage/url-import.ts';
 import { library, openReading, savePosition } from '../storage/readings.ts';
 import { conversationContext } from '../../conversation-context.ts';
 import * as chat from '../storage/replies.ts';
@@ -281,7 +283,7 @@ test('late save failure rolls back every row. Concurrent replay has one effect a
   await assert.rejects(save(web, a, { ...capture, jpeg: image(6) }), RequestConflict);
   await assert.rejects(save(web, a, { ...capture, note: 'different' }), RequestConflict);
   const saved = await counts();
-  for (const name of tables) assert.equal(saved[name], [...importedTables,'import_ids','imports','interpretations','trace','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
+  for (const name of tables) assert.equal(saved[name], [...importedTables,'reading_previews','import_ids','imports','interpretations','trace','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
 });
 
 test('strict body, existing JPEG structure and size checks plus bounds on both dimensions', () => {
@@ -761,6 +763,23 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
         await integrity(db);
       }), reason);
     }
+    const runtime = connect('journal_web', 1, 'journal');
+    const maintenance = connect('journal_migrator', 1, 'journal');
+    try {
+      const active = verifiedRequest(await setEnabled(maintenance, owner, true));
+      const prior = await importUrl(runtime,active,'session',
+        { requestId: randomUUID(), url: 'https://example.test/article#new' }, async () => assert.fail('Fetched a known URL'));
+      assert.deepEqual(prior, { documentId: hostedId(owner,'reading','paste') });
+      await importUrl(runtime,active,'session',urlInput(),page);
+      assert.deepEqual(await transaction(restored, integrity), []);
+      for (const sql of [
+        "update journal.reading_paragraphs set heading=not heading where document_id in (select document_id from journal.readings where snapshot_digest is not null)",
+        "update journal.receipts set fingerprint=sha256('wrong') where fingerprint_format='hosted-url-v1'",
+      ]) await assert.rejects(transaction(restored, async db => {
+        await db.query(sql);
+        await integrity(db);
+      }), /reading snapshot|action receipt/);
+    } finally { await runtime.end(); await maintenance.end(); }
   } finally { await restored.end(); }
   assert.equal(readSource(f.copy, f.manifest).manifestDigest, source.manifestDigest);
 
@@ -1282,4 +1301,97 @@ test('a legacy positions-only snapshot keeps unknown visits and derives finishes
   assert.ok(books.every(b => b.progress?.sittingStartPercent === undefined));
   const ctx = await loadTutorContext(web, scope);
   assert.deepEqual(ctx?.recentReadings?.map(r => r.split(' · ')[0]), ['来自浏览器','雨后的街道','Article']);
+});
+
+function urlInput() {
+  return { requestId: randomUUID(), url: 'https://reading.fixture.test/story' };
+}
+async function page(url: URL) {
+  return { article: extractArticle('<h1>晨报</h1><p>早上好。</p><h2>天气</h2><p>下雨了。</p>', 'text/html', url), review: false };
+}
+const unexpectedDownload = async () => assert.fail('Unexpected download');
+
+test('preview is private to its learner, generation and session, expires, and commits exactly once', async () => {
+  const a = await learner(), b = await learner(), input = urlInput();
+  const uncertain = async (url: URL) => ({ article: extractArticle('阅览提示\n旧内容', 'text/plain', url), review: true });
+  const pending = await importUrl(single,a,'phone',input,uncertain);
+  assert.ok('preview' in pending);
+  assert.deepEqual(await importUrl(web,a,'phone',input,unexpectedDownload), pending);
+  assert.deepEqual(await library(web,a), []);
+  const confirm = { ...input, previewId: pending.preview.previewId };
+  const accept = (scope = a, sid = 'phone', data = confirm) => importUrl(single,scope,sid,data,unexpectedDownload);
+  await assert.rejects(accept(b), /no longer available/);
+  await assert.rejects(accept(a,'desktop'), /no longer available/);
+  await assert.rejects(accept(a,'phone',{ ...confirm, url: input.url + '2' }), /no longer available/);
+  assert.equal((await scoped(web,b,db => db.query('select * from journal.reading_previews'))).rowCount, 0);
+  await assert.rejects(worker.query('select * from journal.reading_previews'), { code: '42501' });
+  await assert.rejects(importer.query('select article from journal.reading_previews'), { code: '42501' });
+  const first = await accept();
+  assert.ok('documentId' in first);
+  assert.deepEqual(await accept(), first);
+  assert.deepEqual(await importUrl(web,a,'phone',input,unexpectedDownload), first);
+  await assert.rejects(accept(a,'phone',{ ...confirm, requestId: randomUUID() }), /no longer available/);
+  const book = await openReading(web,a,first.documentId);
+  assert.deepEqual(book?.paragraphs.map(p => p.text), pending.preview.paragraphs.map(p => p.text));
+  assert.equal(book?.bookmark, null);
+  assert.equal(await openReading(web,b,first.documentId), null);
+  assert.equal((await library(web,a)).length, 1);
+  assert.equal((await scoped(web,a,db => db.query('select * from journal.reading_previews'))).rowCount, 0);
+  assert.equal((await scoped(web,a,db => db.query('select * from journal.reading_imports'))).rowCount, 1);
+
+  // A different learner with an identical request still sees their own fetch.
+  assert.ok('preview' in await importUrl(web,b,'phone',input,uncertain));
+  await admin.query("update journal.reading_previews set expires_at=now() where learner_id=$1", [b.learnerId]);
+  await assert.rejects(accept(b), /no longer available/);
+  await web.query('select journal.expire_reading_previews()');
+  assert.equal((await scoped(web,b,db => db.query('select * from journal.reading_previews'))).rowCount, 0);
+  const second = await importUrl(web,b,'phone',input,page);
+  assert.ok('documentId' in second);
+  assert.notEqual(first.documentId,second.documentId);
+  await assert.rejects(importUrl(web,b,'phone',{ ...input, url: input.url + '2' },unexpectedDownload), /another import/);
+});
+
+test('URL import limits span pools, free the only connection, and fence logout, disablement and closed restores', async () => {
+  const [a,b,c] = await Promise.all([learner(),learner(),learner()]);
+  const input = urlInput();
+  await admin.query("update control.restore set opened_timeline='closed'");
+  try {
+    await assert.rejects(importUrl(web,a,'phone',input,unexpectedDownload), AccessDenied);
+  } finally {
+    await admin.query("update control.restore set opened_timeline=left(pg_walfile_name(pg_current_wal_insert_lsn()),8)");
+  }
+  let resume!: () => void;
+  const stopped = new Promise<void>(resolve => { resume = resolve; });
+  async function hold(scope: RequestScope) {
+    let entered!: () => void;
+    const downloading = new Promise<void>(resolve => { entered = resolve; });
+    const result = importUrl(single,scope,'phone',input,async url => {
+      entered();
+      await stopped;
+      return page(url);
+    });
+    await Promise.race([downloading,result]);
+    return { result };
+  }
+  const first = await hold(a);
+  await assert.rejects(importUrl(web,a,'desktop',urlInput(),unexpectedDownload), { status: 429 });
+  const second = await hold(b);
+  await assert.rejects(importUrl(web,c,'phone',input,unexpectedDownload), { status: 429 });
+  assert.deepEqual(await library(single,c), []);
+  await signOut(single,a,'phone');
+  await setEnabled(migrator,b.learnerId,false);
+  resume();
+  await Promise.all([first,second].map(request => assert.rejects(request.result,AccessDenied)));
+  assert.deepEqual(await library(single,a), []);
+  assert.deepEqual(await library(single,verifiedRequest(await setEnabled(migrator,b.learnerId,true))), []);
+  await assert.rejects(importUrl(web,c,'phone',input,async () => { throw new Error('Offline'); }), /Offline/);
+  const before = await snapshot(c.learnerId);
+  await admin.query('revoke insert on journal.reading_imports from journal_web');
+  try { await assert.rejects(importUrl(web,c,'phone',input,page), { code: '42501' }); }
+  finally { await admin.query('grant insert on journal.reading_imports to journal_web'); }
+  assert.deepEqual(await snapshot(c.learnerId), before);
+  const saved = await importUrl(web,c,'phone',input,page);
+  assert.deepEqual(await importUrl(single,c,'desktop',input,unexpectedDownload), saved);
+  assert.deepEqual(await importUrl(single,c,'desktop',urlInput(),unexpectedDownload), saved);
+  assert.equal((await library(web,c)).length, 1);
 });

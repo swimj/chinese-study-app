@@ -43,7 +43,7 @@ export function library(pool: Pool, scope: RequestScope) {
   });
 }
 
-async function paragraphs(db: PoolClient, owner: string, documentId: string) {
+export async function paragraphs(db: PoolClient, owner: string, documentId: string) {
   const blocks = await db.query<{ id: string; text: string; heading: boolean }>(`
     select paragraph_id as id,body as text,heading from journal.reading_paragraphs
     where learner_id=$1 and document_id=$2 order by position`, [owner, documentId]);

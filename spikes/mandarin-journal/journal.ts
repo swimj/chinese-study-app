@@ -17,7 +17,7 @@ import type { PracticeVisit } from './reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
 import { AttachmentError, attachmentIdSchema, readAttachment } from './attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './situations/capture.ts';
-import { checkReadingSize, createImportReviewer, legacyImportWarning } from './import-validation.ts';
+import { checkReadingSize, createImportReviewer, legacyImportWarning, previousArticle } from './import-validation.ts';
 import { extractArticle, ImportError } from './article.ts';
 import { judgeImport } from './import-judge.ts';
 import { articleUrl, importArticle } from './import-reading.ts';
@@ -3143,8 +3143,7 @@ async function mutate(
     }
     case 'importReading': {
       const url = articleUrl(a.url);
-      // A browser capture can be a selection. URL-only imports must still open the full article.
-      const previous = s.reading.imports.findLast(entry => entry.sourceUrl === url.href && entry.importMethod !== 'extension');
+      const previous = previousArticle(s.reading.imports, url);
       let document = previous;
       if (a.pastedText !== undefined) {
         if (a.acceptPreview) throw new ImportError(400, 'Choose either the fetched preview or pasted article text.');

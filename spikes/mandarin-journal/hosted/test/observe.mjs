@@ -4,6 +4,8 @@ import { channel } from 'node:diagnostics_channel';
 import { createHash } from 'node:crypto';
 import { createRequire } from 'node:module';
 import { createInterface } from 'node:readline';
+import http, { IncomingMessage } from 'node:http';
+import { isMainThread } from 'node:worker_threads';
 import { Socket } from 'node:net';
 
 const send = process.send ? event => process.send(event) : event => process.stdout.write(JSON.stringify(event) + '\n');
@@ -39,7 +41,26 @@ function resume(id) {
   pending.get(id)();
   pending.delete(id);
 }
-if (process.channel) {
+if (!isMainThread) {
+  // Substitute the HTTP connection in the web download thread. The socket
+  // prohibition above still applies there, including to unexpected hops.
+  http.get = (url, options, respond) => {
+    if (url.hostname !== 'article.fixture.test' || options.agent !== false ||
+        Object.keys(options.headers).sort().join() !== 'Accept,Accept-Encoding,User-Agent') {
+      throw new Error('Unexpected reading request');
+    }
+    const page = new IncomingMessage(new Socket());
+    page.statusCode = url.pathname === '/blocked' ? 403 : 200;
+    page.headers = { 'content-type': 'text/html' };
+    const body = url.pathname === '/preview'
+      ? '<title>阅览提示</title><main><p>PRIVATE_READING_MARKER</p><p>&lt;img src=x onerror=alert(1)&gt;</p></main>'
+      : '<article><h1>河边散步</h1><p>第一段。</p><h2>第二天</h2><p>最后一段。</p><script>alert(1)</script></article>';
+    page.push(Buffer.from(body));
+    page.push(null);
+    respond(page);
+    return page;
+  };
+} else if (process.channel) {
   process.on('message', resume);
   process.channel.unref();
 } else {
