@@ -201,6 +201,9 @@ async function visit(width, account) {
   visitNumber++;
   browser = await chromium.launch();
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 800 } });
+  context.on('requestfailed', request => {
+    console.log(request.failure()?.errorText, request.method(), new URL(request.url()).pathname);
+  });
   await context.route('**/*', route => {
     assert.equal(new URL(route.request().url()).origin, origin);
     return route.continue();
