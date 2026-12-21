@@ -451,3 +451,43 @@ body[data-view="saved"] .journal { padding-bottom: calc(var(--rail-foot) + 1.5re
   #layout.with-tutor #tutor-messages { min-height: min(3.15rem, 20dvh); padding-block: .3rem; }
   #layout.with-tutor #tutor-form { margin-bottom: .25rem; }
 }
+
+/* The preview occupies its own line, keeping the typing area usable on phones. */
+.quick-composer, #tutor-form { flex-wrap: wrap; }
+/* A zero flex basis lets the field join the full-width preview line at zero width. */
+#tutor-draft { flex-basis: 3rem; }
+.quick-composer textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+#chat-form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
+#chat-form textarea { flex: 1; min-width: 0; }
+#chat-form .tools { flex-basis: 100%; flex-wrap: wrap; }
+.draft-image {
+  display: flex;
+  align-items: center;
+  flex: 0 0 100%;
+  min-width: 0;
+  gap: .35rem;
+  overflow-wrap: anywhere;
+  font: .9rem/1.2 var(--serif);
+}
+.draft-image img { width: 3rem; height: 2.5rem; object-fit: contain; background: white; }
+#tutor-form .draft-image button { width: auto; padding-inline: .45rem; font-size: 1rem; }
+#tutor-form .draft-image { margin-bottom: .3rem; }
+#tutor-form .add-image { margin-right: .4rem; }
+#chat-form .add-image, #tutor #tutor-form .add-image, .quick-composer .add-image {
+  display: grid;
+  place-items: center;
+  flex: none;
+  padding: .25rem;
+  min-width: 2rem;
+  min-height: 2rem;
+  background: transparent;
+  color: var(--chat-ink, var(--ink));
+}
+.add-image .icon { width: 1.3rem; height: 1.3rem; margin: 0; }
+@media (max-width: 760px) {
+  #chat-form .add-image, #tutor #tutor-form .add-image, .quick-composer .add-image {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .draft-image button { min-width: 44px; min-height: 44px; }
+}

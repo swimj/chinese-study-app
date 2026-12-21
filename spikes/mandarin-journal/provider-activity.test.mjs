@@ -117,7 +117,7 @@ test('Model activity distinguishes screenshot routing, direct answers and guided
     assert.equal(content[1].detail, 'high');
   }
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => [row.label, row.inputTokens]),
-    [['capture-v2', 118], ['ask-v7', 118], ['guided-ask-v1', 118]]);
+    [['capture-v2', 118], ['ask-v8', 118], ['guided-ask-v1', 118]]);
   const recorded = JSON.stringify({ trace: trace(store), report: store.report(24) });
   assert.ok(!recorded.includes(image.toString('base64')));
   assert.doesNotMatch(recorded, /private|本月预算|data:image/i);
@@ -304,3 +304,40 @@ for (const failure of ['schema-invalid', 'unreadable', 'incomplete']) {
     assert.equal(row.status, 'ready');
   });
 }
+
+test('Talk and Tutor receive labelled earlier images without putting images or replies in Model activity', async t => {
+  const store = fixture(t);
+  const image = Buffer.from('private current picture');
+  const earlierImage = { label: 'Earlier image from turn 1 of 2', bytes: Buffer.from('private earlier picture') };
+  const requests = [];
+  t.mock.method(globalThis, 'fetch', async (_url, init) => {
+    const request = JSON.parse(init.body);
+    requests.push(request);
+    const reply = '还剩五十元。';
+    const text = request.text?.format?.type === 'json_schema' ? JSON.stringify({ reply, action: null }) : reply;
+    return Response.json(completed([message(text)], 118));
+  });
+  await store.action('Conversation', 'picture-2', async () => {
+    for (const answer of [friendTurn, tutorTurn]) {
+      await answer({ ...input, earlierImage, image });
+      await answer({ ...input, earlierImage });
+    }
+  });
+  assert.equal(requests.length, 4);
+  for (const [i, request] of requests.entries()) {
+    assert.equal(request.store, false);
+    const parts = request.input.find(item => item.role === 'user').content;
+    assert.equal(JSON.parse(parts[0].text).message, input.message);
+    assert.equal(parts[1].text, earlierImage.label);
+    assert.equal(parts[2].image_url, 'data:image/jpeg;base64,' + earlierImage.bytes.toString('base64'));
+    assert.equal(parts.length, i % 2 === 0 ? 5 : 3);
+    if (i % 2 === 0) {
+      assert.match(parts[3].text, /latest message/);
+      assert.equal(parts[4].image_url, 'data:image/jpeg;base64,' + image.toString('base64'));
+    }
+  }
+  const recorded = JSON.stringify({ trace: trace(store), report: store.report(24) });
+  assert.doesNotMatch(recorded, /private|还剩五十元|data:image/i);
+  for (const bytes of [image, earlierImage.bytes]) assert.ok(!recorded.includes(bytes.toString('base64')));
+  await assert.rejects(tutorTurn({ ...input, earlierImage, trigger: 'notice' }), /Unexpected earlier image/);
+});

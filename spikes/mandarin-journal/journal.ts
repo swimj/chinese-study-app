@@ -15,7 +15,7 @@ import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, tea
 import { z } from 'zod';
 import type { PracticeVisit } from './reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
-import { attachmentIdSchema, readAttachment } from './attachments.ts';
+import { AttachmentError, attachmentIdSchema, readAttachment } from './attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './situations/capture.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './import-validation.ts';
 import { extractArticle, ImportError } from './article.ts';
@@ -60,6 +60,7 @@ import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
 import { conversationContext, quickChatTitle } from './conversation-context.ts';
+import { partnerTurnLimit, tutorTurnLimit } from './history-view.ts';
 import { friendTurn, RejectedDraft, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
 import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
@@ -98,6 +99,13 @@ import {
 } from './session.ts';
 
 const text = z.string().trim().min(1).max(8000);
+const conversationFields = {
+  message: z.string().trim().max(8000).default(''),
+  attachmentId: attachmentIdSchema.optional(),
+};
+function hasMessage(a: { message: string; attachmentId?: string }) {
+  return Boolean(a.message || a.attachmentId);
+}
 const source = z.string().max(12000);
 const id = z.string().uuid();
 const pieceKind = z.enum(['annotation', 'saved', 'line', 'observation', 'media']);
@@ -137,18 +145,20 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({
     id,
     type: z.literal('tutor'),
-    message: text,
+    ...conversationFields,
     surface: text,
     source,
     sourceLabel: text.optional(),
     referenceId: text.optional(),
     wordReplyTo: z.object({ intakeId: id, requestId: id }).optional(),
     captureQuestionId: id.optional(),
-  }),
-  z.object({ id, type: z.literal('chat'), message: text, source, threadId: text.optional(),
+    expectedLastTurnId: text.nullable().optional(),
+  }).refine(hasMessage, 'Write a message or attach an image.'),
+  z.object({ id, type: z.literal('chat'), ...conversationFields, source, threadId: text.optional(),
     target: z.literal('thread').optional(), expectedLastTurnId: text.nullable().optional(),
-  }).refine(a => !a.target || (a.threadId !== undefined && a.expectedLastTurnId !== undefined),
-    'An independent send needs a conversation and its displayed last turn.'),
+  }).refine(hasMessage, 'Write a message or attach an image.')
+    .refine(a => !a.target || (a.threadId !== undefined && a.expectedLastTurnId !== undefined),
+      'An independent send needs a conversation and its displayed last turn.'),
   z.object({ id, type: z.literal('reflect'), source, threadId: text.optional() }),
   z.object({
     id,
@@ -2118,6 +2128,24 @@ async function routeCapture(backend: Backend, ctx: TurnContext, a: HomeCapture):
   return route;
 }
 
+// Only the answering model gets pixels. Reuse at most one earlier picture,
+// from the same inline history as the text, or from an explicitly selected capture.
+function conversationImages(outbox: Outbox, attachmentId: string | undefined, recent: Message[], origin?: Message, referenceId?: string) {
+  const image = attachmentId ? outbox.readAttachment(attachmentId) : undefined;
+  const index = recent.findLastIndex(turn => turn.role === 'user' && turn.attachmentId !== undefined
+    && (!referenceId || turn.reference?.id === referenceId));
+  const earlierId = origin ? origin.attachmentId : recent[index]?.attachmentId;
+  if (!earlierId) return { image };
+  const label = origin ? 'Original capture' : 'Earlier image from turn ' + (index + 1) + ' of ' + recent.length;
+  try {
+    return { image, earlierImage: { label, bytes: outbox.readAttachment(earlierId) } };
+  } catch (error) {
+    // A database restored without its sidecar must still accept new turns.
+    if (error instanceof AttachmentError && error.status === 404) return { image };
+    throw error;
+  }
+}
+
 async function handleHomeCapture(
   s: State, backend: Backend, a: HomeCapture, outbox: Outbox, followUpTo?: Message, onReplyText?: (text: string) => void,
 ) {
@@ -3193,7 +3221,7 @@ async function mutate(
       if (a.type === 'chat' && a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (thread.turns.at(-1)?.id ?? null))
         throw new JournalConflict('This conversation has a new turn. Read it before sending.');
       if (a.type === 'chat' && thread.quickChatAt) {
-        if (!thread.turns.length) thread.title = quickChatTitle(a.message);
+        if (!thread.turns.length) thread.title = quickChatTitle(a.message) || 'Shared image';
         thread.quickChatAt = now;
       }
       const messageSource = thread.quickChatAt ? thread.title : a.source;
@@ -3201,13 +3229,16 @@ async function mutate(
       const imported = s.reading.imports.find(entry => entry.id === source);
       const discussion = imported ? readingSource(s.reading, imported.id) : undefined;
       if (a.type === 'reflect') return reflect(s, backend, discussion ?? a.source, outbox);
-      const reply = await backend.friend(context(s, 'ask', a.message, 'chat', discussion ?? source, thread), onChatText);
+      const reply = await backend.friend({
+        ...context(s, 'ask', a.message, 'chat', discussion ?? source, thread),
+        ...conversationImages(outbox, a.attachmentId, thread.turns.slice(-partnerTurnLimit)),
+      }, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'chat', surface: 'chat', ref: thread.id, text: a.message,
-        context: { topic: thread.title, respondingTo: thread.turns.findLast((m) => m.role === 'assistant')?.text },
+        context: { attachmentId: a.attachmentId, topic: thread.title, respondingTo: thread.turns.findLast((m) => m.role === 'assistant')?.text },
       });
       thread.turns.push(
-        { id: a.id, role: 'user', text: a.message, source: messageSource },
+        { id: a.id, role: 'user', text: a.message, attachmentId: a.attachmentId, source: messageSource },
         { id: randomUUID(), role: 'assistant', text: reply, source: messageSource },
       );
       return;
@@ -3215,34 +3246,53 @@ async function mutate(
     case 'tutor': {
       if ([a.referenceId, a.captureQuestionId, a.wordReplyTo].filter(Boolean).length > 1)
         throw new JournalConflict('Choose one item to reply to.');
+      if (a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (s.tutor.at(-1)?.id ?? null))
+        throw new JournalConflict('The Tutor conversation has a new turn. Read it before sending.');
+      let origin: Message | undefined;
+      let clarification: TurnContext['captureFollowUp'];
       if (a.wordReplyTo) {
         const { intakeId, requestId } = a.wordReplyTo;
         const intake = s.wordIntakes.find(item => item.id === intakeId);
         if (!intake || intake.requestId !== requestId)
           throw new JournalConflict('This word question has changed.');
-        resumeWord(s.wordIntakes, { type: 'clarifyWord', id: a.id, intakeId, reply: a.message });
-        s.tutor.push({ id: a.id, role: 'user', text: a.message, source: intake.text, sourceLabel: intake.text, wordIntakeId: intakeId, wordRequestId: requestId });
-        return;
+        if (!a.attachmentId) {
+          resumeWord(s.wordIntakes, { type: 'clarifyWord', id: a.id, intakeId, reply: a.message });
+          s.tutor.push({ id: a.id, role: 'user', text: a.message, source: intake.text, sourceLabel: intake.text, wordIntakeId: intakeId, wordRequestId: requestId });
+          return;
+        }
+        // Discuss the picture without treating it as a choice that commits a word.
+        if (intake.status !== 'clarify' || !intake.question) throw new JournalConflict('This word no longer needs a reply.');
+        clarification = { text: intake.text, question: intake.question };
       }
       if (a.captureQuestionId) {
         const question = s.tutor.find(m => m.role === 'assistant' && m.captureQuestionId === a.captureQuestionId);
         const original = s.tutor.find(m => m.role === 'user' && m.id === a.captureQuestionId);
         if (!question || question.captureResolved || !original)
           throw new JournalConflict('This tutor question is no longer waiting for a reply.');
-        await handleHomeCapture(s, backend, { id: a.id, text: a.message }, outbox, original);
+        if (!a.attachmentId) {
+          await handleHomeCapture(s, backend, { id: a.id, text: a.message }, outbox, original);
+          question.captureResolved = true;
+          return;
+        }
+        origin = original.captureOriginId ? s.tutor.find(m => m.role === 'user' && m.id === original.captureOriginId) : original;
+        if (!origin) throw new Error('Missing original capture');
+        clarification = { text: origin.text, question: question.text, previousReply: origin === original ? undefined : original.text };
         question.captureResolved = true;
-        return;
       }
       const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
-      const ctx = context(s, 'ask', a.message, a.surface, anchor?.source ?? a.source);
-      ctx.lookupPractice = outbox.lookupPractice;
+      const ctx: TurnContext = {
+        ...context(s, 'ask', a.message, a.surface, anchor?.source ?? origin?.source ?? a.source),
+        ...conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : s.tutor.slice(-tutorTurnLimit), origin, a.referenceId),
+        captureFollowUp: clarification, lookupPractice: outbox.lookupPractice,
+      };
       const response = await consult(backend, 'ask', ctx, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'ask', surface: a.surface, ref: a.referenceId, text: a.message,
-        context: { respondingTo: ctx.source.slice(0, 600) || undefined, tutorSaid: response.reply },
+        context: { attachmentId: a.attachmentId, respondingTo: ctx.source.slice(0, 600) || undefined, tutorSaid: response.reply },
       });
       s.tutor.push(
-        { id: a.id, role: 'user', text: a.message, source: ctx.source, sourceLabel: a.sourceLabel, reference: anchor?.reference },
+        { id: a.id, role: 'user', text: a.message, attachmentId: a.attachmentId, source: ctx.source,
+          sourceLabel: a.sourceLabel ?? (clarification ? a.source : undefined), captureOriginId: origin?.id, reference: anchor?.reference },
         { role: 'assistant', text: response.reply, source: ctx.source, reference: anchor?.reference },
       );
       if (response.action) {

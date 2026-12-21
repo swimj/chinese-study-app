@@ -3,7 +3,7 @@ import { trackDisplay } from './display.js';
 // Everything here is derived from journal state; nothing is invented or stored.
 
 import { importedDocument, readingPreviewUrl } from './reading.js';
-import { attachmentUrl } from './capture.js';
+import { attachmentUrl } from './images.js';
 import { createPhotoFocus } from './photo-focus.js';
 
 const hanzi = /[㐀-鿿]/;

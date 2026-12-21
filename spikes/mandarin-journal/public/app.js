@@ -7,7 +7,9 @@ import { createPhotoFocus } from './photo-focus.js';
 import { readChatStream } from './chat-stream.js';
 import { createTurnProgress, practiceWait } from './turn-progress.js';
 import { appendPracticeFormActions } from './practice-form-actions.js';
-import { attachmentUrl, createCapture, replyTarget, wordForTurn } from './capture.js';
+import { attachmentUrl } from './images.js';
+import { createChatImages, thumbnail } from './chat-images.js';
+import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
 import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
@@ -179,19 +181,28 @@ const annotations = createAnnotations({
   getState: () => state,
   canSubmit: () => Boolean(state && !busy && !ui.pending),
 });
+async function uploadScreenshot(blob) {
+  const response = await fetch('/api/attachments', {
+    method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob,
+  }).catch(() => { throw new Error('Could not upload the screenshot. Try sending again.'); });
+  const { attachmentId } = await responseJson(response);
+  if (!attachmentUrl(attachmentId)) throw new Error('Could not upload the screenshot. Try sending again.');
+  return attachmentId;
+}
+const images = createChatImages({ ui, persist, uploadScreenshot });
+images.bind(chatDraft, () => state?.activeThreadId);
+images.bind(tutorDraft, () => 'tutor', {
+  onAttach() {
+    if (!ui.tutorDraft && !ui.tutorContext && !ui.tutorReply) ui.tutorReply = defaultReply();
+    renderTutorContext();
+  },
+});
 const capture = createCapture({
   get, submit, ui, persist,
   guide: body => postJson('/api/capture-guide', body),
   savedPieceHref,
   openReading(url) { importUrl = url; location.hash = 'home/import'; },
-  async uploadScreenshot(blob) {
-    const response = await fetch('/api/attachments', {
-      method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob,
-    }).catch(() => { throw new Error('Could not upload the screenshot. Try sending again.'); });
-    const { attachmentId } = await responseJson(response);
-    if (!attachmentUrl(attachmentId)) throw new Error('Could not upload the screenshot. Try sending again.');
-    return attachmentId;
-  },
+  uploadScreenshot,
   canSubmit: () => Boolean(state && !busy && !ui.pending),
   refresh: refreshScrapbookProgress,
 });
@@ -395,7 +406,7 @@ async function justTalk() {
 }
 
 const rail = createChatRail({
-  get, node, ui, persist, setTutor, sendAction, writeDraft: writeChatDraft, acceptState: acceptRailState,
+  get, node, ui, images, persist, setTutor, sendAction, writeDraft: writeChatDraft, acceptState: acceptRailState,
   async readThread(id) {
     const response = await fetch('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' });
     if (response.status === 404) {
@@ -450,7 +461,7 @@ function openExchange(id) {
   const turn = state.tutor[index];
   const reply = replyTarget(state, turn);
   const origin = captureForReply(state.tutor, index);
-  if (!tutorDraft.value.trim()) {
+  if (!tutorDraft.value.trim() && !images.attached('tutor')) {
     if (reply) chooseReply(reply);
     else if (origin) primeTutor(captureContext(origin, turn));
     else setTutor(true, true);
@@ -548,8 +559,9 @@ function markBusy(value) {
   get('pending').textContent = chatting ? 'Waiting for a reply…' : '';
   renderPending();
   for (const el of document.querySelectorAll(
-    '#chat-form button, #tutor-form button[type="submit"], #thread-form button[type="submit"], #thread-form button:not([type]), #practice-body form button, [data-mutation]',
+    '#chat-form .primary, #tutor-form button[type="submit"], #thread-form button[type="submit"], #thread-form button:not([type]), #practice-body form button, [data-mutation]',
   )) el.disabled = waiting;
+  images.refresh();
   get('wrap-practice').disabled = waiting || Boolean(state?.practice.pendingRecall);
   const lastSnapshot = state && threadReflections().at(-1);
   get('reflect').disabled = waiting || !state?.chat.length;
@@ -573,16 +585,8 @@ function messageNode(message, casual = false) {
     if (ref.quote) a.append(node('span', ref.quote, 'source-quote'));
     el.append(a);
   } else if (message.sourceLabel) el.append(node('span', message.sourceLabel, 'message-source'));
-  const screenshot = attachmentUrl(message.attachmentId);
-  if (screenshot && message.role === 'user' && !casual) {
-    const open = link(undefined, screenshot, 'message-attachment');
-    open.target = '_blank';
-    open.rel = 'noopener';
-    open.ariaLabel = 'Open screenshot in a new tab';
-    const image = node('img');
-    image.src = screenshot;
-    image.alt = 'Screenshot';
-    open.append(image);
+  const open = message.role === 'user' && thumbnail(message.attachmentId);
+  if (open) {
     if (message.focus) createPhotoFocus(open).set(message.focus);
     el.append(open);
   }
@@ -618,7 +622,7 @@ function renderConversationTurn() {
     if (box.dataset.action !== action.id) {
       box.dataset.action = action.id;
       const sourceLabel = action.wordReplyTo || action.captureQuestionId ? action.source : action.sourceLabel;
-      const outgoing = messageNode({ role: 'user', text: action.message, sourceLabel });
+      const outgoing = messageNode({ role: 'user', text: action.message, attachmentId: action.attachmentId, sourceLabel });
       const incoming = node('div', 'Replying…', 'message turn-status');
       incoming.dataset.preview = '';
       const failure = node('p', undefined, 'turn-error');
@@ -1679,7 +1683,7 @@ async function navigate(initial = false) {
   if (previous === 'read' && page !== 'read') reader.leave();
   const leftTutorAttempt = previousAttempt && ui.tutorContext?.surface === 'practice' &&
     ui.tutorContext.referenceId === previousAttempt && (target.kind !== 'attempt' || target.id !== previousAttempt);
-  if (previous && (previous !== page || leftTutorAttempt) && ui.tutorContext && !tutorDraft.value.trim()) {
+  if (previous && (previous !== page || leftTutorAttempt) && ui.tutorContext && !tutorDraft.value.trim() && !images.attached('tutor')) {
     delete ui.tutorContext;
     renderTutorContext();
   }
@@ -1954,6 +1958,8 @@ async function runAction(action) {
     if (action.wordReplyTo || action.captureQuestionId) delete ui.tutorReply;
   }
   ui.pending = action;
+  if (action.attachmentId && !isRetry && (action.type === 'tutor' || action.type === 'chat'))
+    images.clear(action.type === 'tutor' ? 'tutor' : action.threadId);
   if (action.type === 'tutor') renderTutorContext();
   pendingError = '';
   // A retry may follow a partially streamed answer.
@@ -2028,21 +2034,33 @@ async function runAction(action) {
       }
       return false;
     }
-    if (err.status === 400 || err.status === 409) {
+    if (err.status === 400 || err.status === 409 || (err.status === 404 && action.attachmentId)) {
       if (action.type === 'annotationPost' && action.askTutor) annotations.restore(action);
       if (action.type === 'capture') capture.restore(action);
       // Restore a rejected message beside the next draft in its original conversation.
       if (action.type === 'chat') {
         const id = action.threadId || state.activeThreadId;
+        images.restore(id, action.attachmentId);
         writeChatDraft(id, [action.message, ui.chatDrafts?.[id]].filter(Boolean).join('\n'));
       }
       if (action.type === 'tutor') {
+        images.restore('tutor', action.attachmentId);
+        if (action.captureQuestionId || action.wordReplyTo)
+          ui.tutorReply = { label: action.source, captureQuestionId: action.captureQuestionId, wordReplyTo: action.wordReplyTo };
         tutorDraft.value = [action.message, tutorDraft.value].filter(Boolean).join('\n');
         tutorDraft.dispatchEvent(new Event('input'));
       }
       delete ui.pending;
       persist();
       await load();
+      // A stale send can still point to an open question. Only release the
+      // restored target if the refreshed journal no longer offers that reply.
+      const targetId = action.captureQuestionId || action.wordReplyTo?.requestId;
+      if (targetId && targetId === (ui.tutorReply?.captureQuestionId || ui.tutorReply?.wordReplyTo?.requestId)
+          && !state.tutor.some(turn => {
+            const target = replyTarget(state, turn);
+            return targetId === (target?.captureQuestionId || target?.wordReplyTo?.requestId);
+          })) clearTutorTarget();
       showError(err.message);
     } else showPendingError(err.message || 'Could not complete this action.');
     return false;
@@ -2180,10 +2198,14 @@ async function chatAboutReading({ title, source }) {
 get('chat-form').onsubmit = (e) => {
   e.preventDefault();
   const message = chatDraft.value.trim();
-  if (!message || busy || ui.pending) return;
+  if (!state || busy || ui.pending) return;
   chatDraft.focus({ preventScroll: true });
-  submit({ type: 'chat', message, threadId: state.activeThreadId, expectedLastTurnId: state.chat.at(-1)?.id ?? null,
-    source: thread().source || thread().title });
+  const threadId = state.activeThreadId;
+  const action = { type: 'chat', message, threadId, expectedLastTurnId: state.chat.at(-1)?.id ?? null,
+    source: thread().source || thread().title };
+  images.send(threadId, message, attachmentId => {
+    if (threadId === state.activeThreadId && chatDraft.value.trim() === message) submit({ ...action, attachmentId });
+  });
 };
 get('reflect').onclick = async () => {
   const latest = threadReflections().at(-1);
@@ -2201,11 +2223,7 @@ get('reflect').onclick = async () => {
     }
   }
 };
-get('tutor-form').onsubmit = (e) => {
-  e.preventDefault();
-  const message = tutorDraft.value.trim();
-  if (!message || busy) return;
-  tutorDraft.focus({ preventScroll: true });
+function tutorDestination() {
   const target = route();
   const reading = page === 'read' ? reader.tutorContext(readingReference(target, routeAnnotation(target))) : undefined;
   let source = reading?.source ?? labels[page];
@@ -2220,12 +2238,23 @@ get('tutor-form').onsubmit = (e) => {
   const reply = activeReply();
   if (reply && !ui.tutorContext) {
     const { label, ...target } = reply;
-    submit({ type: 'tutor', message, surface: 'home', source: label, ...target });
-    return;
+    return { surface: 'home', source: label, ...target };
   }
   const context = ui.tutorContext || { surface: page === 'scrapbook' || page === 'library' ? 'home' : page, source, referenceId };
   const sourceLabel = context.label || (page === 'chat' ? thread().title : reading?.title);
-  submit({ type: 'tutor', message, source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel });
+  return { source: context.source, surface: context.surface, referenceId: context.referenceId, sourceLabel };
+}
+get('tutor-form').onsubmit = (e) => {
+  e.preventDefault();
+  if (!state || busy || ui.pending) return;
+  tutorDraft.focus({ preventScroll: true });
+  const message = tutorDraft.value.trim();
+  const expectedLastTurnId = state.tutor.at(-1)?.id ?? null;
+  const destination = tutorDestination();
+  images.send('tutor', message, attachmentId => {
+    if (tutorDraft.value.trim() !== message || JSON.stringify(destination) !== JSON.stringify(tutorDestination())) return;
+    submit({ type: 'tutor', message, ...destination, attachmentId, expectedLastTurnId });
+  });
 };
 document.querySelector('.capture').style.visibility = '';
 navigate(true);

@@ -1112,6 +1112,7 @@ function demoTurn(input: TurnContext): TutorResult {
 }
 
 export function demoFriend(input: TurnContext): string {
+  if (input.image) return '图片收到了！离线时我看不到里面的细节。';
   const text = input.message;
   const previous = input.chatHistory.filter((turn) => turn.role === 'assistant').map((turn) => turn.text);
   const topic =

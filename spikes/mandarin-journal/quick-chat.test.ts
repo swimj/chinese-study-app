@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
+import { mkdtempSync, readFileSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { actionSchema, openJournal } from './journal.ts';
+import { saveAttachment } from './attachments.ts';
 import { demoTutor } from './practice.ts';
 import { events } from './record.ts';
 import type { TurnContext } from './tutor.ts';
@@ -129,5 +130,57 @@ test('closing after a send keeps its Talk history and practice evidence across r
   const db = new DatabaseSync(path, { readOnly: true });
   try {
     assert.deepEqual(events(db).filter(e => e.kind === 'chat' && e.ref === chat.id).map(e => e.text), [first.message, '挺好。']);
+  } finally { db.close(); }
+});
+
+test('images follow just their Talk thread, including image-only receipt replays and follow-ups after reopen', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'quick-images-'));
+  const path = join(dir, 'journal.sqlite');
+  const jpeg = readFileSync(new URL('./test/river-postcard.jpg', import.meta.url));
+  const attachmentId = saveAttachment(path, jpeg);
+  const calls: TurnContext[] = [];
+  const backend = { mode: 'demo' as const, tutor: async (ctx: TurnContext) => demoTutor(ctx),
+    friend: async (ctx: TurnContext) => { calls.push(ctx); return '好看！'; } };
+  let journal = openJournal(path, backend);
+  t.after(() => { journal.close(); rmSync(dir, { recursive: true, force: true }); });
+  const thread = newChat();
+  await journal.act(thread);
+  const empty = send(thread.id, ' ');
+  assert.equal(actionSchema.safeParse(empty).success, false);
+  const action = actionSchema.parse({ ...empty, attachmentId });
+  await assert.rejects(journal.act({ ...empty, attachmentId: '0'.repeat(64) }), /unavailable/);
+  const state = await journal.act(action);
+  assert.deepEqual(state.tutor, []);
+  assert.deepEqual(state.saved, []);
+  assert.equal(state.quickChats[0].title, 'Shared image');
+  assert.ok(calls[0].image?.equals(jpeg));
+  assert.equal(calls[0].message, '');
+  await journal.act(closeChat(thread.id));
+  journal.close();
+  journal = openJournal(path, backend);
+  await journal.act(action);
+  assert.equal(calls.length, 1);
+  const other = newChat();
+  await journal.act(other);
+  // A text action serialized before images were supported still has the same fingerprint.
+  const legacy = { id: randomUUID(), type: 'chat' as const, message: '你好', source: 'New chat',
+    threadId: other.id, target: 'thread' as const, expectedLastTurnId: null };
+  await journal.act(legacy);
+  await journal.act(actionSchema.parse(legacy));
+  assert.equal(calls.length, 2);
+  assert.equal(calls[1].earlierImage, undefined);
+  const selected = await journal.act({ type: 'selectThread', id: randomUUID(), threadId: thread.id });
+  assert.equal(selected.chat[0].attachmentId, attachmentId);
+  assert.equal(selected.chat[0].text, '');
+  for (let i = 0; i < 7; i++) {
+    await journal.act({ id: randomUUID(), type: 'chat', threadId: thread.id, source: '', message: '第二行呢？' });
+    assert.equal(!!calls.at(-1)?.earlierImage?.bytes.equals(jpeg), i < 6);
+    assert.equal(calls.at(-1)?.image, undefined);
+  }
+  const db = new DatabaseSync(path, { readOnly: true });
+  try {
+    const event = events(db).find(e => e.id === action.id)!;
+    assert.equal(event.text, '');
+    assert.equal(event.context.attachmentId, attachmentId);
   } finally { db.close(); }
 });

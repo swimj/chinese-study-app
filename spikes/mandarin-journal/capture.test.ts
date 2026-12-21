@@ -319,3 +319,74 @@ test('an inferred target absent from the evidence produces a tutor question', as
     assert.equal(actionSchema.safeParse(capture('   ')).success, false);
   } finally { j.close(); }
 });
+
+test('Tutor answers the selected capture with a picture, keeps the exchange, and bounds image reuse', async t => {
+  const { journal, calls, attachmentId, db, jpeg } = imageFixture(t);
+  const sentence = capture('我昨天看了一部电影。', 'From a friend');
+  const initial = await journal.act(sentence);
+  const question = initial.tutor.at(-1)!;
+  const tutor = { type: 'tutor' as const, surface: 'home', source: '' };
+  const image = { ...tutor, id: randomUUID(), attachmentId, captureQuestionId: sentence.id };
+  assert.equal(actionSchema.safeParse({ ...image, attachmentId: undefined, message: ' ' }).success, false);
+  assert.equal(actionSchema.safeParse({ ...image, attachmentId: 'bad' }).success, false);
+  const sent = actionSchema.parse(image);
+  const result = await journal.act(sent);
+  const answer = calls.findLast(call => call.trigger === 'ask')!;
+  assert.ok(answer.image?.equals(jpeg));
+  assert.equal(answer.message, '');
+  assert.equal(answer.source, sentence.context);
+  assert.deepEqual(answer.captureFollowUp, { text: sentence.text, question: question.text, previousReply: undefined });
+  const recent = situations.ask.buildInput(answer).recentTutorTurns;
+  assert.ok(Array.isArray(recent));
+  assert.equal(recent.at(-1)?.text, question.text);
+  assert.equal(result.tutor.at(-3)?.captureResolved, true);
+  assert.equal(result.tutor.at(-2)?.attachmentId, attachmentId);
+  assert.equal(result.tutor.at(-2)?.text, '');
+  assert.equal(eventById(db, sent.id)?.text, '');
+  assert.deepEqual(result.saved, initial.saved);
+  assert.deepEqual(result.wordIntakes, initial.wordIntakes);
+  assert.deepEqual((await journal.act(sent)).tutor, result.tutor);
+  await assert.rejects(journal.act({ ...sent, id: randomUUID() }), /no longer waiting/);
+  await assert.rejects(journal.act({ ...tutor, message: 'a', id: randomUUID(), expectedLastTurnId: question.id }), /new turn/);
+  await t.waitFor(() => assert.equal(journal.busy(), false));
+  assert.deepEqual(calls.filter(call => call.image).map(call => call.trigger), ['ask']);
+  assert.equal(judgments(db).some(item => item.eventId === sent.id), false);
+
+  for (let i = 0; i < 5; i++) {
+    await journal.act({ ...tutor, id: randomUUID(), message: 'What about the second line?' });
+    const follow = calls.findLast(call => call.trigger === 'ask')!;
+    assert.equal(follow.image, undefined);
+    assert.equal(!!follow.earlierImage?.bytes.equals(jpeg), i < 4);
+  }
+  assert.ok(calls.filter(call => call.trigger !== 'ask').every(call => !call.earlierImage && !call.image));
+});
+
+test('an image can discuss a pending word without choosing it or authorizing a save', async t => {
+  const { journal, calls, attachmentId } = imageFixture(t);
+  const id = randomUUID();
+  await journal.act({ type: 'addWord', id, text: '蜘' });
+  await t.waitFor(() => assert.equal(journal.get().wordIntakes[0].status, 'clarify'));
+  const result = await journal.act({
+    type: 'tutor', id: randomUUID(), message: '', surface: 'home', source: '蜘', attachmentId,
+    wordReplyTo: { intakeId: id, requestId: id },
+  });
+  assert.equal(result.wordIntakes[0].status, 'clarify');
+  assert.deepEqual(result.saved, []);
+  assert.equal(result.tutor.at(-2)?.attachmentId, attachmentId);
+  const answer = calls.findLast(call => call.trigger === 'ask')!;
+  assert.ok(answer.image);
+  assert.equal(answer.captureFollowUp?.question, result.wordIntakes[0].question);
+});
+
+test('a pointed Tutor picture uses its reading reference, and a missing earlier image cannot block text', async t => {
+  const { journal, path, attachmentId, calls } = imageFixture(t);
+  const ask = { type: 'tutor' as const, surface: 'read', referenceId: 'after-the-show', source: 'Reading' };
+  const result = await journal.act({ ...ask, id: randomUUID(), message: 'What is this?', attachmentId });
+  assert.equal(result.tutor.at(-2)?.reference?.id, ask.referenceId);
+  assert.equal(result.tutor.at(-2)?.attachmentId, attachmentId);
+  await journal.act({ ...ask, id: randomUUID(), message: 'Second line?' });
+  assert.ok(calls.findLast(call => call.trigger === 'ask')?.earlierImage);
+  rmSync(join(path + '.attachments', attachmentId + '.jpg'));
+  await journal.act({ ...ask, id: randomUUID(), message: 'What does 散场 mean?' });
+  assert.equal(calls.findLast(call => call.trigger === 'ask')?.earlierImage, undefined);
+});

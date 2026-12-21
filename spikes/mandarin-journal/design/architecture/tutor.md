@@ -26,11 +26,19 @@ flowchart TD
     A["Tutor · POST /api/action · tutor"] --> U
 ```
 
+### Images in a conversation
+
+Quick chat, Talk and Tutor accept one image per turn, with or without typed text. The [composers](../../public/chat-images.js) share [image preparation](../../public/images.js) with Home. Selecting or pasting a file keeps the preview in memory until Send. After upload, the tab can replay the pending action with its original ID and attachment ID. The turn stores the attachment ID beside the learner’s exact text. A picture alone leaves that text empty and supplies no language for a notice. The first such message titles a quick chat “Shared image”.
+
+Only the answering call receives the pixels. The [conversation partner](../../tutor.ts) can see the latest earlier image among its last 12 turns in this thread. The [Tutor](../../situations/ask.ts) uses the last 8 Tutor turns, matching the selected reference when present. Both receive at most one earlier image plus the new one. A picture answering a capture question goes directly to the Tutor with that question and its original capture, which takes the earlier image slot. A picture in a word clarification opens a discussion of the word and leaves the intake choice open. A picture alone authorizes no save or practice request.
+
+### Home capture
+
 Home uploads images via `POST /api/attachments`. For a line or photo, **Tutor options** calls the [guide](../../capture-guide.ts) at `POST /api/capture-guide`. This can suggest actions without submitting the capture. **Just keep it** writes a note and capture event with the same ID and any selected region. An explicit word save starts or reuses intake. A direct question goes to `ask`. Choosing a question about a line or photo creates a `captureTask`. For a guided photo the capture situation first records image evidence.
 
 [Guided answers](../../situations/guided-ask.ts) appear as `guided-ask-v1` in Model activity. A guided answer cannot request a journal action. The journal records the same `ask` event and Tutor exchange as before. [Before and after examples](../../../../docs/evaluation/trials/2026-12-19-guided-questions/README.md)
 
-Free input hands a bare web URL to the reading importer. The later `importReading` action saves the reading. Other free submissions use the capture situation to select word intake, a tutor exchange or clarification. A clarification waits in Tutor, where the response resumes the original capture. Capture and a direct answer can see the image, and the extracted wording can then accompany a word intake. [Capture composer](../../public/capture.js) · [Capture situation](../../situations/capture.ts) · [Tutor input](../../situations/ask.ts)
+Free input hands a bare web URL to the reading importer. The later `importReading` action saves the reading. Other free submissions use the capture situation to select word intake, a tutor exchange or clarification. A clarification waits in Tutor, where a text reply resumes the original capture. Capture and a direct answer can see the image, and the extracted wording can then accompany a word intake. [Capture composer](../../public/capture.js) · [Capture situation](../../situations/capture.ts) · [Tutor input](../../situations/ask.ts)
 
 Home captures are classified and answered without a recent Tutor message window. A clarification reply carries the original submission and its clarification question. The exchange appears in Tutor and counts toward the last eight turns supplied on an ordinary Tutor ask.
 
@@ -90,7 +98,7 @@ On restart, the journal resumes grading an unfinished submission by its answer I
 
 ## Delivering an action the tutor agreed to
 
-An ordinary [ask](../../situations/ask.ts) uses `ask-v7`. It can return a reply and one save or practice request. For “Give me something on 级别 vs 档次”, it names the subject, the learner’s aim and the two expressions. The reply acknowledges later practice. While open writing is paused, a request to compose an original response gets an explanation and a suggested focused exercise with no action. There is no card in this schema. An explanation alone has no action.
+An ordinary [ask](../../situations/ask.ts) uses `ask-v8`. It can return a reply and one save or practice request. For “Give me something on 级别 vs 档次”, it names the subject, the learner’s aim and the two expressions. The reply acknowledges later practice. While open writing is paused, a request to compose an original response gets an explanation and a suggested focused exercise with no action. There is no card in this schema. An explanation alone has no action.
 
 For “Is there already one?”, the [runner](../../tutor.ts) offers `lookup_practice` alongside journal recall. Only the tool reads waiting cues (including older pending cards and ready curated openings), remaining session cues and requests still awaiting preparation. Its result distinguishes those states without sending grades or reference answers. See the [synthetic trial](../../../../docs/evaluation/trials/2026-12-19-practice-requests/README.md).
 

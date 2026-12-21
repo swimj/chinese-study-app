@@ -200,6 +200,8 @@ export function nextUnjudged(db: DatabaseSync, sources: [string, ...string[]], s
     .prepare(
       `SELECT * FROM events e WHERE kind IN (${marks}) AND at >= ?
          AND NOT EXISTS (SELECT 1 FROM judgments j WHERE j.event_id = e.id AND j.source IN (${sourceMarks}))
+         AND NOT (kind = 'ask' AND text = '' AND json_extract(context_json, '$.attachmentId') IS NOT NULL
+                  AND json_extract(context_json, '$.imageEvidence') IS NULL)
          AND NOT (kind = 'answer' AND json_extract(context_json, '$.kind') IN ('choice', 'recall', 'read', 'revision'))
        ORDER BY seq DESC LIMIT 1`,
     )
