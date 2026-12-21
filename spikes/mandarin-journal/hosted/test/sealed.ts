@@ -64,8 +64,30 @@ export async function sealedJournal(release = 'v1', marker = 80) {
     state.threads[0].turns.push(
       { id: 'line', role: 'user', text: line, attachmentId, source: 'Original', reference },
       { id: 'answer', role: 'assistant', text: '来得正好！', source: 'Original' });
-    state.reading.imports.push({ id: 'doc', title: 'Article', kind: 'PDF', importMethod: 'pdf',
-      paragraphs: [{ id: 'p1', text: '今天下雨。' }] });
+    const sourceUrl = 'https://example.test/article';
+    state.reading.imports.push(
+      { id: 'doc', title: 'Article', kind: 'PDF', importMethod: 'pdf', paragraphs: [
+        { id: 'p1', text: '今天下雨。' }, { id: 'p2', text: '窗外的雨。'.repeat(1400) }, { id: 'p3', text: '雨停了。' },
+      ] },
+      { id: 'web', title: '雨后的街道', kind: 'Article', sourceUrl, paragraphs: [
+        { id: 'p1', text: '  雨后  ', kind: 'heading' },
+        ...Array.from({ length: 12 }, (_, i) => ({ id: 'body' + i, text: i + ' ·  𠮷\n' + '石板路上，一把蓝伞。'.repeat(8) })),
+      ] },
+      { id: 'paste', title: '街角', kind: 'Article', sourceUrl, importMethod: 'paste',
+        paragraphs: [{ id: 'p1', text: '街角的灯。' }] },
+      { id: 'extension', title: '来自浏览器', kind: 'Article', sourceUrl, importMethod: 'extension',
+        paragraphs: [{ id: 'p1', text: '窗台' + marker + '𠮷'.repeat(230) }, { id: 'p2', text: '完' }] });
+    state.reading.positions = { 'riverside-kiosk': 'key', doc: 'p3', web: 'body2', extension: 'p1' };
+    state.reading.bookmarkedAt = { doc: at, extension: at };
+    state.reading.sittingStarts = { doc: 'p1', extension: null };
+    state.reading.finished = { doc: true };
+    const importId = randomUUID();
+    db.prepare('insert into receipts values (?,?)').run(importId, sha256(Buffer.from(importId)));
+    db.prepare('insert into reading_import_receipts values (?,?)').run(importId, 'web');
+    state.reading.annotations.push({ id: 'margin', documentId: 'doc', paragraphId: 'p1', quote: '下雨', text: 'Rain' });
+    state.annotationThreads.push({ id: 'passage', capturedAt: at,
+      anchor: { surface: 'read', ownerId: 'doc', startId: 'p1', endId: 'p1', startOffset: 2, endOffset: 4, quote: '下雨' },
+      messages: [{ role: 'user', text: 'Rain?' }] });
     state.threads.push({ id: 'quick', title: 'Aside', quickChatAt: at, hiddenFromBar: true,
       turns: [{ id: 'aside', role: 'user', text: '好久不见！', source: 'Before rename' }] },
       { id: 'empty', title: 'Empty', turns: [] },

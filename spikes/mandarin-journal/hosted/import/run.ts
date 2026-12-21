@@ -9,11 +9,12 @@ import { compareRows, mappings, type Area, type Counts } from './area.ts';
 import { foundation } from './foundation.ts';
 import { conversations, conversationTables } from './conversations.ts';
 import { board, boardTables } from './board.ts';
+import { readings, readingTables } from './readings.ts';
 
-const converter = 'conversations-v3';
-const areas: Area[] = [foundation, board, conversations];
+const converter = 'readings-v4';
+const areas: Area[] = [foundation, board, readings, conversations];
 const deferredTables = ['jobs','interpretations','trace','lookups','wrong_flags','growth'];
-const loadedTables = [...conversationTables, ...boardTables, 'attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
+const loadedTables = [...readingTables, ...conversationTables, ...boardTables, 'attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
 
 export const destinationTables = [...loadedTables, ...deferredTables, 'imports', 'settings'];
 
@@ -32,9 +33,10 @@ function report(source: Source, plans: ReturnType<Area>[]) {
     Object.assign(unknown, plan.unknown);
   }
   // Physical table counts overlap the logical collections in the journal blob.
+  const physical: Counts = { receipts: loaded.receipts, reading_import_receipts: loaded.readingReceipts };
   const waitingTables = Object.fromEntries(Object.entries(tables)
     .filter(([, t]) => t.category !== 'rebuildable')
-    .map(([name, t]) => [name, t.rows - (name === 'receipts' ? loaded.receipts : 0)]));
+    .map(([name, t]) => [name, t.rows - (physical[name] ?? 0)]));
   const remaining = Object.fromEntries(Object.entries(journal).filter(([name, total]) => {
     const converted = name === 'hiddenPieces' ? loaded.hiddenPieces + loaded.hiddenItems : loaded[name];
     if (converted === undefined) return true;
@@ -42,7 +44,7 @@ function report(source: Source, plans: ReturnType<Area>[]) {
     return false;
   }));
   return {
-    foundation: plans[0].loaded, board: plans[1].loaded, conversations: plans[2].loaded,
+    foundation: plans[0].loaded, board: plans[1].loaded, readings: plans[2].loaded, conversations: plans[3].loaded,
     held: outstanding, unknown, exclusions, unreferenced,
     waiting: {
       tables: waitingTables,

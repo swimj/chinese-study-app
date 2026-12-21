@@ -26,8 +26,9 @@ export const conversations: Area = ({ state }, id) => {
       capture_origin_id: captureOriginId ? id('tutor', captureOriginId) : null,
       capture_question_id: captureQuestionId ? id('tutor', captureQuestionId) : null,
       reference_thread_id: threadId ?? null,
-      reflection_id: mapped?.available ? target : null,
-      deferred_id: mapped && !mapped.available ? target : null,
+      reflection_id: mapped?.kind === 'reflection' ? target : null,
+      deferred_id: mapped && mapped.kind !== 'reflection' ? target : null,
+      reading_id: mapped?.documentId ?? null, paragraph_id: mapped?.paragraphId ?? null,
       content: { ...details, ...(mapped && { reference: excerpt }) },
     };
   }

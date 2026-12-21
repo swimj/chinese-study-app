@@ -12,21 +12,30 @@
   <div id="gate" role="status">Checking sign-in…</div>
   <button hidden id="reload">Return to sign-in</button>
   <div id="journal" hidden>
-    <form autocomplete="off">
-      <label for="note">New note</label>
-      <textarea id="note" rows="4" required maxlength="20000" autocomplete="off"></textarea>
-      <label for="file">Screenshot <small>Optional · JPEG up to 1 MiB</small></label>
-      <input type="file" accept="image/jpeg" id="file">
-      <button id="save">Save note</button>
-      <span id="feedback" role="status"></span>
-    </form>
-    <h2>Quick chats</h2>
-    <button id="start-chat">New quick chat</button>
-    <div id="chats"></div>
-    <section id="original" hidden tabindex="-1" aria-label="Saved note"></section>
-    <section id="conversation" hidden tabindex="-1" aria-label="Conversation"></section>
-    <h2>History</h2>
-    <div id="list"></div>
+    <div id="notebook">
+      <button id="library">Library</button>
+      <form autocomplete="off">
+        <label for="note">New note</label>
+        <textarea id="note" rows="4" required maxlength="20000" autocomplete="off"></textarea>
+        <label for="file">Screenshot <small>Optional · JPEG up to 1 MiB</small></label>
+        <input type="file" accept="image/jpeg" id="file">
+        <button id="save">Save note</button>
+        <span id="feedback" role="status"></span>
+      </form>
+      <h2>Quick chats</h2>
+      <button id="start-chat">New quick chat</button>
+      <div id="chats"></div>
+      <section id="original" hidden tabindex="-1" aria-label="Saved note"></section>
+      <section id="conversation" hidden tabindex="-1" aria-label="Conversation"></section>
+      <h2>History</h2>
+      <div id="list"></div>
+    </div>
+    <div id="books" hidden>
+      <button id="notes">Back to notes</button>
+      <h2>Library</h2>
+      <div id="shelf"></div>
+    </div>
+    <div id="reading" hidden></div>
   </div>
 </main>
 </html>

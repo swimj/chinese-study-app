@@ -81,6 +81,8 @@ export function inventory(source: Source) {
       readingImports: s.reading.imports.length, readingBlocks: s.reading.imports.reduce((n, d) => n + d.paragraphs.length, 0),
       bookmarks: Object.keys(s.reading.bookmarkedAt).length, positions: Object.keys(s.reading.positions).length,
       sittingStarts: Object.keys(s.reading.sittingStarts ?? {}).length, finishes: Object.keys(s.reading.finished).length,
+      savedPassages: s.annotationThreads.filter(t => t.anchor.surface === 'read' && t.capturedAt).length,
+      passageDiscussions: s.annotationThreads.filter(t => t.anchor.surface === 'read' && t.messages.length).length,
       readingNotes: s.reading.annotations.length, legacyLearning: s.learning?.length ?? 0, activity: s.activity.length,
       media: s.media.length, mediaDecisions: s.mediaDecisions.length, mediaJobs: s.mediaJobs.length,
       sessionCards: practice.cards.length, practiceTimes: s.practiceTime.length, attempts: s.attempts.length,

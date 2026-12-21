@@ -266,8 +266,13 @@ function importedPiece({ piece, note }) {
   if (source) content.push(element('strong', 'Source'), element('p', source));
   if (reference) {
     const label = { reflection: 'Conversation', annotation: 'Annotation', reading: 'Reading', attempt: 'Practice attempt' };
-    content.push(element('p', [reference.label, reference.quote, label[reference.kind] + ' not available yet.']
-      .filter(Boolean).join('\n')));
+    const unavailable = !reference.documentId && label[reference.kind] + ' not available yet.';
+    content.push(element('p', [reference.label, reference.quote, unavailable].filter(Boolean).join('\n')));
+    if (reference.documentId) {
+      const open = element('button', 'Open reading');
+      open.onclick = () => openReading(reference.documentId, reference.paragraphId, () => showNotes(open));
+      content.push(open);
+    }
   }
   for (const item of media) {
     const link = element('a', 'Media source · ' + item.caption);
@@ -668,6 +673,8 @@ async function verify() {
       view = result.view;
       captureForm();
       setupChats();
+      byId('library').onclick = () => showLibrary();
+      byId('notes').onclick = () => showNotes(byId('library'));
       historyList();
     }
     gate.textContent = '';
@@ -710,3 +717,149 @@ async function boot() {
 addEventListener('DOMContentLoaded', () => {
   boot().catch(() => closeView('Could not start sign-in. Reload to retry.', false));
 });
+
+let readingView = 0;
+function showPage(id) {
+  for (const name of ['notebook', 'books', 'reading']) byId(name).hidden = name !== id;
+  byId('reading').replaceChildren();
+  window.scrollTo(0, 0);
+  return ++readingView;
+}
+
+function showNotes(control) {
+  showPage('notebook');
+  control.focus();
+}
+
+function place({ finished, progress }) {
+  return finished ? 'Finished' : progress ? 'In progress · ' + progress.percent + '%' : 'Not started';
+}
+
+async function showLibrary(selected) {
+  const version = showPage('books');
+  const shelf = byId('shelf');
+  byId('notes').focus();
+  shelf.textContent = 'Loading readings…';
+  try {
+    const books = await request('readings');
+    if (!current() || version !== readingView) return;
+    shelf.textContent = books.length ? '' : 'No readings yet.';
+    for (const book of books) {
+      const button = element('button', book.title);
+      button.append(element('small', place(book)));
+      button.onclick = () => openReading(book.id, null, () => showLibrary(book.id));
+      shelf.append(button);
+      if (book.id === selected) button.focus();
+    }
+  } catch {
+    if (current() && version === readingView) shelf.textContent = 'Could not load readings. Reopen Library to retry.';
+  }
+}
+
+async function openReading(id, paragraphId, goBack) {
+  const version = showPage('reading');
+  const active = () => current() && version === readingView;
+  const back = element('button', 'Back');
+  back.onclick = goBack;
+  const status = element('span', 'Opening…');
+  status.setAttribute('role', 'status');
+  const toolbar = element('div', '');
+  toolbar.append(back, status);
+  const host = byId('reading');
+  host.append(toolbar);
+  back.focus();
+  const path = 'readings/' + id;
+  try {
+    const book = await request(path);
+    if (!active()) return;
+    const article = element('article', '');
+    article.setAttribute('aria-label', book.title);
+    article.tabIndex = 0;
+    article.append(element('h2', book.title));
+    const blocks = book.paragraphs.map(({ text, kind }, index) => {
+      const block = element('div', '');
+      const prose = element(kind === 'heading' ? 'h3' : 'p', text);
+      prose.lang = 'zh';
+      const mark = element('button', 'Bookmark here');
+      mark.setAttribute('aria-label', 'Bookmark paragraph ' + (index + 1));
+      mark.onclick = () => queue(index, true);
+      block.append(prose, mark);
+      article.append(block);
+      return block;
+    });
+    host.append(article);
+    const indexOf = key => book.paragraphs.findIndex(p => p.id === key);
+    let saved = indexOf(book.bookmark), planned = saved, revision = book.revision;
+    function display(result) {
+      blocks[saved]?.removeAttribute('data-bookmark');
+      saved = indexOf(result.bookmark);
+      blocks[saved]?.setAttribute('data-bookmark', '');
+      status.textContent = place(result);
+    }
+    display(book);
+    article.focus({ preventScroll: true });
+    const target = blocks[indexOf(paragraphId ?? book.bookmark)];
+    if (target) article.scrollTop = target.getBoundingClientRect().top - article.getBoundingClientRect().top;
+
+    // Serialize this tab's gestures. Preserve completion before a manual
+    // rewind, but coalesce intermediate automatic advances during a save.
+    const pending = [];
+    let sending = false, stopped = false;
+    async function queue(index, setBookmark) {
+      if (!active() || stopped || (!setBookmark && index <= planned)) return;
+      planned = index;
+      if (!setBookmark && pending.at(-1)?.setBookmark === false) pending.pop();
+      pending.push({ paragraphId: book.paragraphs[index].id, setBookmark });
+      if (sending) return;
+      sending = back.disabled = true;
+      status.textContent = 'Saving…';
+      try {
+        while (pending.length && active()) {
+          const result = await request(path + '/position', { ...pending.shift(), revision });
+          if (!active()) return;
+          revision = result.revision;
+          display(result);
+        }
+      } catch (error) {
+        if (!active()) return;
+        stopped = true;
+        status.textContent = error.message === '412' ? 'Bookmark changed elsewhere.' : 'Bookmark unconfirmed.';
+        const reload = element('button', 'Reopen reading');
+        reload.onclick = () => openReading(id, null, goBack);
+        toolbar.append(reload);
+        for (const button of article.querySelectorAll('button')) button.disabled = true;
+      } finally {
+        sending = back.disabled = false;
+      }
+    }
+
+    // Ignore initial placement, focus and layout changes. As in the local
+    // reader, follow the upper third, and count the last block at the end.
+    let intent = 0;
+    function gesture(forward) {
+      intent = performance.now() + 1500;
+      if (forward && article.scrollTop + article.clientHeight >= article.scrollHeight - 1) queue(blocks.length - 1, false);
+    }
+    article.onwheel = event => gesture(event.deltaY > 0);
+    article.ontouchmove = () => gesture(false);
+    article.onpointerdown = event => { if (event.target === article) gesture(false); };
+    article.onkeydown = event => {
+      if (event.target !== article) return;
+      if (['ArrowDown', 'End', 'PageDown', ' '].includes(event.key)) gesture(!event.shiftKey);
+      if (['ArrowUp', 'Home', 'PageUp'].includes(event.key)) gesture(false);
+    };
+    article.onscroll = () => {
+      if (performance.now() > intent || !active() || document.hidden) return;
+      const end = article.scrollTop + article.clientHeight >= article.scrollHeight - 1;
+      const line = article.getBoundingClientRect().top + article.clientHeight / 3;
+      let index = blocks.length - 1;
+      if (!end) {
+        const below = blocks.findIndex(block => block.getBoundingClientRect().top > line);
+        if (below >= 0) index = Math.max(0, below - 1);
+      }
+      queue(index, false);
+    };
+  } catch {
+    if (active()) status.textContent = 'Could not open reading. Go back and try again.';
+  }
+}

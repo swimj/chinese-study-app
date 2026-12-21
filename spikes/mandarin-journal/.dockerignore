@@ -1,6 +1,7 @@
 **
 !attachments.ts
 !conversation-context.ts
+!reading.ts
 !reader-match.ts
 !reader-lookup-input.ts
 !reader-language-release.ts

@@ -46,3 +46,29 @@ img { display: block; max-width: 100%; max-height: 60vh; }
 #conversation button { margin: 0 .5rem .5rem 0; }
 #conversation button[type=submit] { color: #fafff7; background: #2b6458; }
 #conversation button:disabled { opacity: .65; cursor: default; }
+
+#library { margin-bottom: 1.5rem; }
+#shelf button {
+  display: flex; align-items: baseline; justify-content: space-between; flex-wrap: wrap;
+  gap: .35rem 1rem; width: 100%; padding: 1rem 0; border: 0; border-radius: 0;
+  border-top: 1px solid #aebfb2; text-align: left; font-size: 1.12rem;
+}
+main:has(#reading:not([hidden])) { height: 100dvh; display: flex; flex-direction: column; }
+main:has(#reading:not([hidden])) header { margin-bottom: .75rem; }
+#journal:not([hidden]):has(#reading:not([hidden])), #reading:not([hidden]) {
+  display: flex; flex-direction: column; min-height: 0; flex: 1;
+}
+#reading > div { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-bottom: .75rem; }
+#reading article {
+  overflow-y: auto; overscroll-behavior: contain; background: #fffef8; border-radius: .5rem;
+  padding: 1rem; scrollbar-gutter: stable; flex: 1; min-height: 8rem;
+}
+#reading h2 { margin-top: 0; }
+#reading article > div { padding: .4rem 0 1rem .65rem; border-left: .2rem solid transparent; }
+#reading article > [data-bookmark] { border-color: #2b6458; }
+#reading :is(p, h3) {
+  font: 1.25rem/1.9 "Songti SC", serif; white-space: pre-wrap; margin: 0 0 .4rem;
+}
+#reading h3 { font-weight: bold; }
+#reading article button { font-size: .85rem; padding: .35rem .6rem; }
+#reading [data-bookmark] button { color: #fffef8; background: #2b6458; }

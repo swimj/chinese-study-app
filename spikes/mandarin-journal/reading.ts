@@ -92,6 +92,20 @@ export function documentsFor(reading: ReadingState) {
   return [...readingDocuments, ...reading.imports];
 }
 
+export function readingCharacters(text: string) {
+  let count = 0;
+  for (const character of text) if (/\S/u.test(character)) count++;
+  return count;
+}
+
+export function readingProgress(at: number, of: number, through: number, total: number, start?: number) {
+  // The label rounds to a whole percent. The bar also needs advances smaller than 1%.
+  const exactPercent = total ? 100 * through / total : 0;
+  const percent = Math.max(1, Math.min(99, Math.round(exactPercent)));
+  const sittingStartPercent = start !== undefined && total ? 100 * start / total : undefined;
+  return { at, of, percent, exactPercent, sittingStartPercent };
+}
+
 /** The library and scrapbook can render a reading without downloading its paragraphs. */
 export function readingSummary(doc: ReadingDocument, reading: ReadingState, saved: { id: string; title: string }[]) {
   const { paragraphs, ...metadata } = doc;
@@ -103,15 +117,11 @@ export function readingSummary(doc: ReadingDocument, reading: ReadingState, save
     let throughStart = start === null ? 0 : undefined;
     let throughBookmark = 0, total = 0;
     for (const [i, paragraph] of paragraphs.entries()) {
-      for (const character of paragraph.text) if (/\S/u.test(character)) total++;
+      total += readingCharacters(paragraph.text);
       if (i === index) throughBookmark = total;
       if (paragraph.id === start) throughStart = total;
     }
-    // The label rounds to a whole percent. The bar also needs advances smaller than 1%.
-    const exactPercent = total ? 100 * throughBookmark / total : 0;
-    const percent = Math.max(1, Math.min(99, Math.round(exactPercent)));
-    const sittingStartPercent = throughStart !== undefined && total ? 100 * throughStart / total : undefined;
-    progress = { at: index + 1, of: paragraphs.length, percent, exactPercent, sittingStartPercent };
+    progress = readingProgress(index + 1, paragraphs.length, throughBookmark, total, throughStart);
   }
   // The scrapbook groups a saved piece with the readings in which its title occurs.
   const text = paragraphs.map(p => p.text).join('\n');
@@ -140,25 +150,38 @@ export function resolveReadingReference(referenceId: string, state: ReadingState
   return { document, paragraph, annotation };
 }
 
+// Both stores resolve and validate the paragraph IDs in their own snapshot.
+export function nextReadingPosition(
+  current: { bookmark?: string; lastVisit?: string; sittingStart?: string | null; finished: boolean },
+  visit: { paragraphId: string; forward: boolean; last: boolean; at: string; setBookmark: boolean },
+) {
+  // On the first tracked visit, bank any bookmark the learner already had.
+  const newSitting = current.sittingStart === undefined || !current.lastVisit ||
+    Date.parse(visit.at) - Date.parse(current.lastVisit) >= 3 * 60 * 60 * 1000;
+  return {
+    sittingStart: newSitting ? current.bookmark ?? null : current.sittingStart,
+    bookmark: visit.setBookmark || visit.forward ? visit.paragraphId : current.bookmark,
+    finished: current.finished || visit.last,
+  };
+}
+
 export function applyReadingPosition(state: ReadingState, documentId: string, paragraphId: string, at: string, setBookmark = false) {
   const { document, paragraph } = resolveReadingReference(documentId + '/' + paragraphId, state);
   if (!paragraph || document.id !== documentId || paragraph.id !== paragraphId) {
     throw new ReadingConflict('This passage is unavailable.');
   }
-  // Three hours without a bookmark visit on this document starts a new sitting.
-  // On the first tracked visit, bank any bookmark the learner already had.
-  const starts = state.sittingStarts ??= {};
-  const lastVisit = state.bookmarkedAt[documentId];
-  if (starts[documentId] === undefined || !lastVisit || Date.parse(at) - Date.parse(lastVisit) >= 3 * 60 * 60 * 1000) {
-    starts[documentId] = state.positions[documentId] ?? null;
-  }
+  const previous = document.paragraphs.findIndex(p => p.id === state.positions[document.id]);
+  const reached = document.paragraphs.indexOf(paragraph);
+  const next = nextReadingPosition({
+    bookmark: state.positions[documentId], lastVisit: state.bookmarkedAt[documentId],
+    sittingStart: state.sittingStarts?.[documentId], finished: !!state.finished[documentId],
+  }, { paragraphId, at, setBookmark, forward: reached > previous, last: reached === document.paragraphs.length - 1 });
+  (state.sittingStarts ??= {})[documentId] = next.sittingStart ?? null;
   // Preserve save order for bookmarks written in the same millisecond.
   delete state.bookmarkedAt[document.id];
   state.bookmarkedAt[document.id] = at;
-  const previous = document.paragraphs.findIndex(p => p.id === state.positions[document.id]);
-  const reached = document.paragraphs.indexOf(paragraph);
-  if (setBookmark || reached > previous) state.positions[document.id] = paragraph.id;
-  if (reached === document.paragraphs.length - 1) state.finished[document.id] = true;
+  if (next.bookmark) state.positions[document.id] = next.bookmark;
+  if (next.finished) state.finished[document.id] = true;
 }
 
 // Older bookmarks have no timestamp. Keep their original reverse key order after the dated visits.
@@ -170,15 +193,17 @@ export function recentReadingIds(state: ReadingState): string[] {
 export function recentReadingSources(state: ReadingState, source: string): string[] {
   const documents = new Map(documentsFor(state).map(doc => [doc.id, doc]));
   const recent = recentReadingIds(state).map(id => documents.get(id)).filter(doc => doc !== undefined);
-  return recent.slice(0, 3).map(doc => {
-    // Keep the visit in order without repeating an opening already in the question.
-    if (source.startsWith(doc.title + '\n') && source.includes(doc.paragraphs[0].text)) return doc.title;
-    const limit = 220;
-    // At most two UTF-16 code units per character, plus one to detect truncation.
-    const opening = Array.from(doc.paragraphs[0].text.slice(0, 2 * limit + 1));
-    const excerpt = opening.length > limit ? opening.slice(0, limit).join('') + '…' : opening.join('');
-    return doc.title + ' · ' + excerpt;
-  });
+  return recent.slice(0, 3).map(doc => readingOpening(doc.title, doc.paragraphs[0].text, source));
+}
+
+export function readingOpening(title: string, text: string, source: string) {
+  // Keep the visit in order without repeating an opening already in the question.
+  if (source.startsWith(title + '\n') && source.includes(text)) return title;
+  const limit = 220;
+  // At most two UTF-16 code units per character, plus one to detect truncation.
+  const opening = Array.from(text.slice(0, 2 * limit + 1));
+  const excerpt = opening.length > limit ? opening.slice(0, limit).join('') + '…' : opening.join('');
+  return title + ' · ' + excerpt;
 }
 
 export function addAnnotation(
@@ -198,7 +223,7 @@ export function addAnnotation(
 }
 
 // Whole-article discussions use the learner’s saved place, including when it is near the end of a long work.
-function discussionSource(document: ReadingDocument, position?: string) {
+export function discussionSource(document: Pick<ReadingDocument, 'title' | 'paragraphs'>, position?: string) {
   const paragraphs = document.paragraphs.map(p => p.text);
   const body = paragraphs.join('\n');
   const budget = 6000;

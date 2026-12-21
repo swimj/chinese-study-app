@@ -10,6 +10,8 @@ import { checkSession, signOut } from '../storage/sessions.ts';
 import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { bind, transaction, AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { loadConversation, loadReflection, loadTutorContext, recentTutorMessages } from '../storage/conversations.ts';
+import { documentsFor, readingSummary, recentReadingSources, readingSource } from '../../reading.ts';
+import { library, openReading, savePosition } from '../storage/readings.ts';
 import { conversationContext } from '../../conversation-context.ts';
 import * as chat from '../storage/replies.ts';
 import type { ReplyInput } from '../storage/reply-worker.ts';
@@ -61,7 +63,8 @@ async function workerFor(scope: RequestScope) {
 
 const conversationTables = ['threads','active_thread','reflections','takeaways','tutor_messages','turns'];
 const boardTables = ['board_groups','hidden_items','intake_pieces','media','media_decisions','media_work','word_intakes'];
-const importedTables = [...boardTables, ...conversationTables];
+const readingTables = ['readings','reading_paragraphs','reading_progress','reading_imports'];
+const importedTables = [...boardTables, ...conversationTables, ...readingTables];
 const tables = [...importedTables, 'action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
   'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'].sort();
 
@@ -80,6 +83,8 @@ test('restore checks reject excess grants, unclassified data and drifted receipt
   for (const [statement, reason] of [
     ['alter role journal_web bypassrls', /Unsafe Journal/],
     ['grant update on control.restore to journal_dump', /schema or grants/],
+    ['revoke select on journal.reading_paragraphs from journal_dump', /schema or grants/],
+    ['grant update on journal.reading_progress to journal_dump', /schema or grants/],
     ['grant update on control.restore to journal_web', /schema or grants/],
     ['grant update (held) on journal.jobs to journal_worker', /schema or grants/],
     ['create table public.unclassified (x int)', /Unexpected relation/],
@@ -637,9 +642,9 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
   const absent = randomUUID();
   await assert.rejects(runImport(importer, { ...options, learner: absent, confirm: absent }), /disabled learner/);
   await assert.rejects(runImport(importer, { ...options, ...wrong }), /language release/);
-  await admin.query("insert into control.migrations(version) values ('010_unknown')");
+  await admin.query("insert into control.migrations(version) values ('012_unknown')");
   try { await assert.rejects(load, /migrations/); }
-  finally { await admin.query("delete from control.migrations where version='010_unknown'"); }
+  finally { await admin.query("delete from control.migrations where version='012_unknown'"); }
 
   await setEnabled(migrator, b.learnerId, false);
   await runImport(importer, { ...options, learner: b.learnerId, confirm: b.learnerId });
@@ -649,7 +654,7 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
   }), { code: '42501' });
   const bBefore = await snapshot(b.learnerId);
   const empty = await snapshot(owner);
-  for (const table of ['originals','encounters','intake_pieces','media_work','tutor_messages','takeaways','imports']) {
+  for (const table of ['originals','encounters','intake_pieces','media_work','tutor_messages','takeaways',...readingTables,'imports']) {
     await admin.query('revoke insert on journal.' + table + ' from journal_importer');
     try { await assert.rejects(load, { code: '42501' }); }
     finally { await admin.query('grant insert on journal.' + table + ' to journal_importer'); }
@@ -666,11 +671,17 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
   assert.deepEqual(await snapshot(owner), empty);
   const counts = await load();
   assert.deepEqual(counts.foundation, { settings: 1, attachments: 2, originals: 3, saved: 6,
-    hiddenPieces: 1, hiddenByGroup: 1, encounters: 6, actions: 4, receipts: 4, actionEncounters: 3 });
+    hiddenPieces: 1, hiddenByGroup: 1, encounters: 6, actions: 5, receipts: 5, actionEncounters: 3 });
   assert.deepEqual(counts.board, { archivedGroups: 1, deletedGroups: 1, hiddenItems: 3, intakes: 3, intakePieces: 2,
     media: 2, mediaDecisions: 2, mediaJobs: 1, pictures: 1 });
   assert.deepEqual(counts.conversations, { threads: 5, activeThread: 1, hiddenThreads: 1, quickChats: 2, turns: 6,
     hiddenTurns: 1, reflections: 1, takeaways: 1, tutorMessages: 8, hiddenObservations: 1 });
+  assert.deepEqual(counts.readings, { readingImports: 4, readingBlocks: 19, builtins: 2, readingReceipts: 1,
+    bookmarks: 2, positions: 4, sittingStarts: 2, finishes: 1 });
+  assert.equal(counts.unknown.visitTimes, 2);
+  assert.equal(counts.unknown.sittingStarts, 2);
+  assert.equal(counts.waiting.tables.reading_import_receipts, 0);
+  for (const key of ['readingNotes','savedPassages','passageDiscussions']) assert.equal(counts.waiting.journal[key], 1);
   assert.equal(counts.held.tutorDeliveries, 1);
   assert.equal(counts.unknown.tutorMessageIds, 1);
   assert.equal(counts.waiting.sidecars.attachments, 0);
@@ -679,15 +690,16 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
   assert.equal(counts.held.clarifications, 1);
   assert.equal(counts.held.media, 1);
   for (const name of ['saved','hiddenPieces','archivedGroups','deletedGroups','settings','intakes','media','mediaDecisions','mediaJobs',
+    'readingImports','readingBlocks','bookmarks','positions','sittingStarts','finishes',
     'tutorMessages','threads','turns','hiddenThreads','reflections','takeaways']) {
     assert.ok(!(name in counts.waiting.journal), name);
   }
-  for (const name of ['activity','attempts','readingImports','annotations','withdrawnWords']) {
+  for (const name of ['activity','attempts','annotations','withdrawnWords']) {
     assert.ok(name in counts.waiting.journal, name);
   }
   assert.ok('dev_notes' in counts.waiting.tables && 'decisions' in counts.waiting.sidecars);
   assert.equal(counts.unknown.missingOriginals, 3);
-  assert.equal(counts.unknown.actionTimes, 3);
+  assert.equal(counts.unknown.actionTimes, 4);
   assert.equal(counts.unknown.missingReceipts, 5);
   const historical = await admin.query(`
     select p.original_id,p.saved_at,p.saved->'triage'->>'requestId' as request,e.occurred_at
@@ -731,19 +743,24 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
   try { assert.deepEqual(await runImport(verifier, { ...options, mode: 'compare' }), counts); }
   finally { await verifier.end(); }
 
-  // This copy contains a conversations-v3 import, including an intake with a
+  // This copy contains a readings-v4 import, including an intake with a
   // receipt but no saved result. Historical work must stay out of the queue.
   const restored = connect('postgres', 1, 'journal');
   try {
     assert.deepEqual(await transaction(restored, integrity), []);
-    await assert.rejects(transaction(restored, async db => {
-      await db.query('delete from journal.intake_pieces');
-      await integrity(db);
-    }), /Invalid import receipt/);
-    await assert.rejects(transaction(restored, async db => {
-      await db.query('delete from journal.takeaways');
-      await integrity(db);
-    }), /Invalid import receipt/);
+    for (const [sql, reason] of [
+      ['delete from journal.intake_pieces', /Invalid import receipt/],
+      ['delete from journal.takeaways', /Invalid import receipt/],
+      ['delete from journal.reading_imports', /action receipt/],
+      ['delete from journal.reading_progress', /reading snapshot/],
+      ['update journal.reading_paragraphs set position=99 where position=0', /reading snapshot/],
+      ["update journal.imports set report=jsonb_set(report,'{readings,readingBlocks}','0')", /Invalid import receipt/],
+    ] as const) {
+      await assert.rejects(transaction(restored, async db => {
+        await db.query(sql);
+        await integrity(db);
+      }), reason);
+    }
   } finally { await restored.end(); }
   assert.equal(readSource(f.copy, f.manifest).manifestDigest, source.manifestDigest);
 
@@ -780,7 +797,7 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
     // The passage citation remains queryable even though the document
     // group is gone. The local board filed this note in Loose ends.
     assert.deepEqual(legacy.saved?.reference, {
-      kind: 'reading', available: false, label: 'Concert', quote: '演唱会', id: hostedId(own,'reading','after-the-show/opening'),
+      kind: 'reading', available: true, label: 'Concert', quote: '演唱会', id: hostedId(own,'reading','after-the-show/opening'),
       documentId: hostedId(own,'reading','after-the-show'), paragraphId: hostedId(own,'paragraph','after-the-show/opening'),
     });
     assert.equal(await reopen(web, active, hostedId(own,'piece',f.deleted)), null);
@@ -824,6 +841,15 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
     ['media_decisions','media_id','position',0,null],
     ['media_decisions','content','position',1,{}],
     ['media_work','status','work_id',hostedId(owner,'mediaJob',f.work),'done'],
+    ['readings','title','document_id',hostedId(owner,'reading','doc'),'different'],
+    ['reading_paragraphs','body','paragraph_id',hostedId(owner,'paragraph','web/p1'),'changed'],
+    ['reading_paragraphs','position','paragraph_id',hostedId(owner,'paragraph','web/p1'),99],
+    ['reading_paragraphs','heading','paragraph_id',hostedId(owner,'paragraph','web/p1'),false],
+    ['reading_progress','bookmark','document_id',hostedId(owner,'reading','web'),hostedId(owner,'paragraph','web/p1')],
+    ['reading_progress','sitting_known','document_id',hostedId(owner,'reading','extension'),false],
+    ['reading_progress','finished','document_id',hostedId(owner,'reading','doc'),false],
+    ['reading_imports','document_id','learner_id',owner,hostedId(owner,'reading','paste')],
+    ['threads','reading_id','thread_id',hostedId(owner,'thread','discussion'),hostedId(owner,'reading','web')],
     ['threads','hidden_from_bar','thread_id',hostedId(owner,'thread','quick'),false],
     ['active_thread','thread_id','learner_id',owner,hostedId(owner,'thread','quick')],
     ['turns','body','message_id',hostedId(owner,'turn','line'),'different'],
@@ -898,13 +924,13 @@ test('Talk, reflections and Tutor reads stay with the verified learner and match
     assert.equal(conversation.turns[0].hidden, true);
     assert.equal(conversation.turns[1].hidden, false);
     assert.deepEqual(conversation.turns[0].jpeg, f.jpeg);
-    assert.equal(conversation.turns[0].reference?.available, false);
+    assert.equal(conversation.turns[0].reference?.available, true);
     assert.equal(conversation.turns[0].reference?.paragraphId, id('paragraph','after-the-show/opening'));
     const quick = await loadConversation(single, scope, id('thread','quick'));
     assert.ok(quick?.hiddenFromBar);
     assert.equal(quick.quickChatAt, state.threads[1].quickChatAt);
     const discussion = await loadConversation(single, scope, id('thread','discussion'));
-    assert.deepEqual(discussion?.reading, { id: id('reading','doc'), available: false });
+    assert.deepEqual(discussion?.reading, { id: id('reading','doc'), available: true });
     assert.equal(discussion.turns[0].source, discussion.reading.id);
     const word = await reopen(single, scope, id('piece',f.word));
     assert.ok(word?.saved?.reference?.available);
@@ -946,8 +972,15 @@ test('Talk, reflections and Tutor reads stay with the verified learner and match
       const ctx = await loadTutorContext(single, scope, threadId);
       assert.ok(ctx);
       if (thread.id === state.activeThreadId) assert.deepEqual(await loadTutorContext(worker, workerScope), ctx);
-      assert.deepEqual(JSON.parse(JSON.stringify(ctx, (_, v) => keys.get(v) ?? v)), conversationContext(state, thread));
+      const source = thread.source === 'doc' ? readingSource(state.reading, 'doc') : '';
+      assert.deepEqual(JSON.parse(JSON.stringify(ctx, (_, v) => keys.get(v) ?? v)), {
+        ...conversationContext(state, thread), source, recentReadings: recentReadingSources(state.reading, source),
+      });
     }
+    const source = readingSource(state.reading, 'extension');
+    assert.deepEqual((await loadTutorContext(worker, workerScope, first, { trigger: 'ask', source }))?.recentReadings,
+      recentReadingSources(state.reading, source));
+    assert.equal((await loadTutorContext(worker, workerScope, first, { trigger: 'reflect', source }))?.recentReadings, undefined);
     await setEnabled(migrator, owner, false);
     await assert.rejects(loadTutorContext(worker, workerScope), AccessDenied);
     await assert.rejects(loadConversation(single, scope, first), AccessDenied);
@@ -1125,4 +1158,104 @@ test('disablement fences a dispatched reply, and runtime grants protect role, so
   assert.equal(stopped?.status,'cancelled');
   assert.equal(stopped.messages.length,1);
   assert.equal(await workOnce(worker,await workerFor(fresh)),false);
+});
+
+test('immutable reading snapshots, exact progress and revision fencing across devices', async t => {
+  const f = await sealedJournal();
+  t.after(f.cleanup);
+  const { reading } = readSource(f.copy, f.manifest).state;
+  const scopes = [];
+  for (const { learnerId } of [await learner(), await learner()]) {
+    await setEnabled(migrator, learnerId, false);
+    await runImport(importer, { ...f, mode: 'load', learner: learnerId, confirm: learnerId });
+    scopes.push(verifiedRequest(await setEnabled(migrator, learnerId, true)));
+  }
+  const [a, b] = scopes;
+  const doc = (key: string) => hostedId(a.learnerId, 'reading', key);
+  const block = (key: string) => hostedId(a.learnerId, 'paragraph', key);
+  const before = await snapshot(a.learnerId);
+  const books = await library(single, a);
+  assert.deepEqual(books.map(d => d.id), ['extension','web','riverside-kiosk','paste','doc'].map(doc));
+  assert.doesNotMatch(JSON.stringify(books), /paragraphs|石板路/);
+  for (const source of documentsFor(reading)) {
+    const stored = await openReading(single, a, doc(source.id));
+    assert.ok(stored);
+    assert.deepEqual(stored.paragraphs, source.paragraphs.map(p => ({ ...p, id: block(source.id + '/' + p.id) })));
+    assert.equal(stored.title, source.title);
+    assert.equal(stored.kind, source.kind);
+    assert.equal(stored.importMethod, source.importMethod ?? (source.sourceUrl ? 'url' : 'builtin'));
+    assert.equal(stored.sourceUrl, source.sourceUrl ?? null);
+    assert.equal(stored.finished, !!reading.finished[source.id]);
+    assert.deepEqual(stored.progress, readingSummary(source, reading, []).progress ?? null);
+    const position = reading.positions[source.id];
+    assert.equal(stored.bookmark, position ? block(source.id + '/' + position) : null);
+    assert.equal(await openReading(single, b, stored.id), null);
+  }
+  assert.deepEqual(await snapshot(a.learnerId), before);
+  for (const table of ['readings','reading_paragraphs','reading_progress']) {
+    for (const scope of [a,b]) {
+      const all = await scoped(single, scope, db => db.query('select distinct learner_id from journal.' + table));
+      assert.deepEqual(all.rows, [{ learner_id: scope.learnerId }]);
+    }
+  }
+  for (const pool of [web, worker, importer]) {
+    await assert.rejects(pool.query("update journal.reading_paragraphs set body='edit'"), { code: '42501' });
+    await assert.rejects(pool.query("update journal.readings set title='edit'"), { code: '42501' });
+  }
+  // Even direct reads with the correct learner binding must stay closed
+  // until the operator has reviewed the restored account.
+  await admin.query('update control.learners set reviewed=false where learner_id=$1', [a.learnerId]);
+  try {
+    for (const pool of [web, worker]) {
+      await transaction(pool, async db => {
+        await bind(db, a.learnerId);
+        for (const table of ['readings','reading_paragraphs','reading_progress']) {
+          assert.equal((await db.query('select learner_id from journal.' + table)).rowCount, 0);
+        }
+      });
+    }
+  } finally {
+    await admin.query('update control.learners set reviewed=true where learner_id=$1', [a.learnerId]);
+  }
+  const id = doc('web');
+  const move = (i: number, revision: number, setBookmark = false) =>
+    ({ paragraphId: block('web/body' + i), revision, setBookmark });
+  const foreignDoc = hostedId(b.learnerId, 'reading', 'web');
+  assert.equal(await savePosition(web, b, 'other', id, move(4, 0)), null);
+  assert.equal(await savePosition(web, b, 'other', foreignDoc, move(4, 0)), null);
+  assert.equal(await savePosition(web, a, 'phone', id, { ...move(4, 0), paragraphId: block('doc/p1') }), null);
+  await assert.rejects(scoped(single, a, db => db.query(
+    'update journal.reading_progress set bookmark=$2 where document_id=$1', [id, block('doc/p1')])), { code: '23503' });
+  assert.equal((await openReading(single, b, foreignDoc))?.revision, 0);
+  const load = () => openReading(single, a, id);
+  const save = (i: number, revision: number, manual = false) => savePosition(web, a, 'phone', id, move(i, revision, manual));
+  const prior = await load();
+  await save(5, 0);
+  const advanced = await load();
+  assert.equal(advanced?.bookmark, move(5, 0).paragraphId);
+  assert.equal(advanced?.progress?.sittingStartPercent, prior?.progress?.exactPercent);
+  assert.deepEqual(await save(5, 0), { stale: true });
+  assert.deepEqual(await savePosition(single, a, 'desktop', id, move(1, 0, true)), { stale: true });
+  assert.deepEqual(await load(), advanced);
+  await save(1, 1);
+  assert.equal((await load())?.bookmark, advanced?.bookmark);
+  await save(1, 2, true);
+  assert.equal((await load())?.bookmark, move(1, 2).paragraphId);
+  assert.deepEqual(await save(9, 1), { stale: true });
+  await admin.query("update journal.reading_progress set visited_at=now()-interval '3 hours' where learner_id=$1 and document_id=$2",
+    [a.learnerId,id]);
+  const rewind = await load();
+  await save(11, 3);
+  assert.equal((await load())?.progress?.sittingStartPercent, rewind?.progress?.exactPercent);
+  assert.equal((await load())?.finished, true);
+  await save(2, 4, true);
+  assert.equal((await load())?.finished, true);
+  assert.equal((await load())?.bookmark, move(2, 4).paragraphId);
+  const simultaneous = await Promise.all([save(4, 5), save(6, 5)]);
+  assert.equal(simultaneous.filter(r => r && 'stale' in r).length, 1);
+  assert.equal((await load())?.revision, 6);
+  await signOut(web, a, 'phone');
+  await assert.rejects(save(1, 6, true), AccessDenied);
+  assert.equal((await load())?.revision, 6);
+  assert.equal((await openReading(single, b, foreignDoc))?.revision, 0);
 });

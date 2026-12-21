@@ -528,7 +528,91 @@ async function conversations(page, owner, f, own, other) {
   await stop(worker);
 }
 
-async function reopenImport() {
+async function readAcrossDevices(owner, phone, own, other, restartWeb) {
+  const path = '/api/readings/' + hostedId(owner, 'reading', 'web');
+  const read = async headers => (await api.get(path, { headers })).json();
+  const list = await api.get('/api/readings', { headers: own });
+  assert.match(list.headers()['cache-control'], /no-store/);
+  assert.doesNotMatch(await list.text(), /石板路|paragraphs/);
+  const book = await read(own);
+  const move = { revision: book.revision, paragraphId: book.paragraphs[1].id, setBookmark: true };
+  for (const headers of [other, own]) {
+    const target = headers === other ? path : '/api/readings/' + randomUUID();
+    for (const response of [await api.get(target, { headers }),
+      await api.post(target + '/position', { headers, data: move })]) {
+      assert.equal(response.status(), 404);
+      assert.equal(await response.text(), '');
+      assert.match(response.headers()['cache-control'], /no-store/);
+    }
+  }
+  assert.equal((await api.post(path + '/position', { headers: { ...own, Authorization: other.Authorization },
+    data: move })).status(), 409);
+  const fit = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
+    [...document.querySelectorAll('#reading article, #shelf')].every(el => el.scrollWidth <= el.clientWidth));
+  async function open(page) {
+    await page.locator('#library').press('Enter');
+    const entry = page.locator('#shelf button').filter({ hasText: book.title });
+    await entry.waitFor();
+    assert.ok(await fit(page));
+    if (page === phone) await page.screenshot({ path: '.local/hosted/library-phone.png' });
+    await entry.press('Enter');
+    const article = page.locator('#reading article');
+    await article.waitFor();
+    assert.ok(await fit(page));
+    assert.equal(await article.locator('h3').textContent(), '  雨后  ');
+    assert.deepEqual(await article.locator('h3,p').allTextContents(), book.paragraphs.map(p => p.text));
+    return article;
+  }
+  const article = await open(phone);
+  const atBookmark = article => article.evaluate(node =>
+    Math.abs(node.querySelector('[data-bookmark]').getBoundingClientRect().top - node.getBoundingClientRect().top) < 2);
+  assert.ok(await atBookmark(article));
+  assert.equal((await read(own)).revision, 0);
+  await phone.screenshot({ path: '.local/hosted/reading-phone.png' });
+  const advanced = phone.waitForResponse(r => r.url().endsWith('/position') && r.ok());
+  await article.press('End');
+  await advanced;
+  await phone.locator('#reading [role=status]').filter({ hasText: 'Finished' }).waitFor();
+  assert.equal((await api.post(path + '/position', { headers: own, data: move })).status(), 412);
+  assert.equal((await read(own)).finished, true);
+  await browser.close();
+  await restartWeb();
+
+  const desktop = await visit(1000, 'C');
+  const fresh = await headers('C');
+  const second = await open(desktop);
+  assert.ok(await second.locator('div:last-child[data-bookmark]').count());
+  await desktop.locator('#reading [role=status]').filter({ hasText: 'Finished' }).waitFor();
+  const saved = desktop.waitForResponse(r => r.url().endsWith('/position') && r.ok());
+  await second.getByRole('button', { name: 'Bookmark paragraph 4', exact: true }).press('Enter');
+  await saved;
+  const rewound = await read(fresh);
+  assert.equal(rewound.bookmark, book.paragraphs[3].id);
+  assert.equal(rewound.finished, true);
+  await desktop.reload();
+  const resumed = await open(desktop);
+  assert.ok(await atBookmark(resumed));
+  assert.equal((await read(fresh)).revision, rewound.revision);
+  await desktop.screenshot({ path: '.local/hosted/reading-desktop.png' });
+
+  const race = hold('reading.accepted', owner);
+  const delayed = api.post(path + '/position', { headers: fresh, data: { ...move, revision: rewound.revision } });
+  const held = await race;
+  await desktop.locator('#exit').click();
+  await desktop.getByText('Sign in B').waitFor();
+  held.release();
+  assert.equal((await delayed).status(), 403);
+  assert.equal(await desktop.locator('#reading').textContent(), '');
+  await desktop.getByText('Sign in B').click();
+  await desktop.locator('#library').click();
+  await desktop.getByText('No readings yet.').waitFor();
+  assert.doesNotMatch(await desktop.locator('body').textContent(), /石板路|雨后的街道/);
+  const stored = await db.query('select revision from journal.reading_progress where learner_id=$1 and document_id=$2',
+    [owner,book.id]);
+  assert.equal(stored.rows[0].revision, rewound.revision);
+}
+
+async function reopenImport(restartWeb) {
   const owner = operator('invite', 'user_C', 'UTC');
   operator('disable', owner);
   const f = await sealedJournal();
@@ -556,9 +640,12 @@ async function reopenImport() {
     assert.equal(await detail.locator('strong + p').last().textContent(), f.quote);
     await entries.nth(2).press('Enter');
     await detail.getByText('No original was recorded.').waitFor();
-    assert.match(await detail.innerText(), /Reading not available yet/);
+    await detail.getByText('Open reading').waitFor();
     assert.equal(await detail.locator('a').count(), 0);
     await detail.locator('img').evaluate(img => img.decode());
+    await detail.getByText('Open reading').press('Enter');
+    await page.locator('#reading article').getByText(/演唱会散场了/).waitFor();
+    await page.locator('#reading').getByText('Back', { exact: true }).click();
     await entries.last().press('Enter');
     await detail.locator('img').evaluate(img => img.decode());
     assert.equal(await detail.locator('strong + p').last().textContent(), f.text);
@@ -578,6 +665,13 @@ async function reopenImport() {
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(!dispatches.some(d => d.learnerId === owner));
     await conversations(page,owner,f,own,other);
+    await browser.close();
+
+    const priorDispatches = dispatches.length;
+    const phone = await visit(360, 'C');
+    await phone.addStyleTag({ content: ':root { font-size: 150% }' });
+    await readAcrossDevices(owner, phone, await headers('C'), await headers('B'), restartWeb);
+    assert.equal(dispatches.length, priorDispatches);
     await browser.close();
     operator('disable', owner);
   } finally { f.cleanup(); }
@@ -604,7 +698,7 @@ async function exercise() {
   };
   const owner = await isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit,
     closeBrowser: () => browser.close(), screenshots, note });
-  await reopenImport();
+  await reopenImport(restartWeb);
   return { worker: await launch('run-worker'), owner };
 }
 
