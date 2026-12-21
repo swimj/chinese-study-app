@@ -19,6 +19,7 @@ import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
 import { sealedJournal } from './sealed.ts';
+import { schema } from '../recovery/catalog.ts';
 import { releases } from './releases.ts';
 import { connect, example, image, storageDatabase } from './fixture.ts';
 
@@ -37,6 +38,7 @@ before(async () => {
     await migrate(setup);
     await migrate(setup);
   } finally { await setup.end(); }
+  console.log('Journal catalog', JSON.stringify(await transaction(admin, schema)));
   // Copy the pristine schema before provisioning any learners. The roles
   // are cluster-wide. The second database also exercises the actual CLI.
   await admin.query('create database journal template ' + storageDatabase);
@@ -599,9 +601,9 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
   const absent = randomUUID();
   await assert.rejects(runImport(importer, { ...options, learner: absent, confirm: absent }), /disabled learner/);
   await assert.rejects(runImport(importer, { ...options, ...wrong }), /language release/);
-  await admin.query("insert into control.migrations(version) values ('005_unknown')");
+  await admin.query("insert into control.migrations(version) values ('007_unknown')");
   try { await assert.rejects(load, /migrations/); }
-  finally { await admin.query("delete from control.migrations where version='005_unknown'"); }
+  finally { await admin.query("delete from control.migrations where version='007_unknown'"); }
 
   await setEnabled(migrator, b.learnerId, false);
   await runImport(importer, { ...options, learner: b.learnerId, confirm: b.learnerId });

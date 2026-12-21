@@ -15,7 +15,7 @@ select to_regclass('control.worker_health') is not null as migrated \gset
 select 'worker ' || coalesce(extract(epoch from now()-max(polled_at))::text,'missing')
 from control.worker_health;
 select 'job ' || coalesce(extract(epoch from now()-min(available_at))::text,'empty')
-from journal.jobs where status in ('queued','running') and available_at <= now();
+from journal.jobs where status in ('queued','running') and not held and available_at <= now();
 \endif
 SQL
 if test -f "$PGDATA/.pgbackrest_gap_pending"; then echo 'gap yes'; else echo 'gap no'; fi

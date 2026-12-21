@@ -5,7 +5,7 @@ import type { GrowthInput } from '../reader.ts';
 import { publishReply, replyInput, type Reply } from './reply-worker.ts';
 
 type Claim = Readonly<{ kind: 'grow' | 'interpret' | 'reply'; scope: WorkerScope; jobId: string; token: string }>;
-const maxAttempts = 3;
+export const maxAttempts = 3;
 
 async function trace(client: PoolClient, owner: string, job: string, attempt: number, event: string) {
   await client.query('insert into journal.trace(learner_id, job_id, attempt, event) values ($1,$2,$3,$4)',
@@ -19,7 +19,7 @@ export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
       with exhausted as (
         update journal.jobs set status = 'failed', lease_token = null, lease_until = null
         where learner_id = $1 and generation = $2 and status = 'running'
-          and attempts - retry_base >= $3 and lease_until <= clock_timestamp()
+          and not held and attempts - retry_base >= $3 and lease_until <= clock_timestamp()
         returning learner_id, job_id, attempts
       )
       insert into journal.trace(learner_id, job_id, attempt, event)
@@ -28,7 +28,7 @@ export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
     const { rows } = await client.query<{ jobId: string; token: string; attempts: number; kind: Claim['kind'] }>(`
       with due as (
         select job_id from journal.jobs
-        where learner_id = $1 and generation = $2 and attempts - retry_base < $3
+        where learner_id = $1 and generation = $2 and not held and attempts - retry_base < $3
           and (kind <> 'grow' or version = (
             select min(version) from journal.jobs
             where learner_id = $1 and kind = 'grow' and status in ('queued','running')
