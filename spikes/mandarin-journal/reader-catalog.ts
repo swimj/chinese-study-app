@@ -64,7 +64,7 @@ export function readGrowthReceipts(databasePath: string) {
   const path = databasePath + '.catalog.json';
   if (!statSync(path, { throwIfNoEntry: false })) return undefined;
   const recorded = receiptSchema.strip().pick({
-    decisionId: true, outcome: true, senseId: true, model: true, flagged: true, instantMatch: true,
+    decisionId: true, previousDecisionId: true, outcome: true, senseId: true, model: true, flagged: true, instantMatch: true,
   }).partial({ outcome: true, senseId: true, model: true, flagged: true });
   return z.object({ version: fileSchema.shape.version, receipts: z.array(recorded) })
     .parse(JSON.parse(readFileSync(path, 'utf8'))).receipts;

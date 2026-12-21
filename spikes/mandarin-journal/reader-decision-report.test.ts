@@ -1,11 +1,12 @@
 import assert from 'node:assert/strict';
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+import { spawnSync } from 'node:child_process';
+import { mkdtempSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import test, { type TestContext } from 'node:test';
 import type { GrowthReceipt } from './reader-catalog.ts';
 import { readerDecisionComparison } from './reader-decision-comparison.ts';
-import { readerDecisionReport } from './reader-decision-report.ts';
+import { readerDecisionOutcomes, readerDecisionReport } from './reader-decision-report.ts';
 import { readerLedger } from './reader-ledger.ts';
 
 const release = { id: 'v1', digest: 'a'.repeat(64) };
@@ -33,15 +34,16 @@ function journal(t: TestContext) {
   const receipts: GrowthReceipt[] = [];
   const candidates = [{ senseId: 'still', label: 'still remaining' }, { senseId: 'return', pinyin: 'huán', label: 'give back' }];
   function lookup(calls: object[], options: {
-    route?: string; previousDecisionId?: string; evidence?: object; gloss?: string;
+    route?: string; previousDecisionId?: string; evidence?: object; gloss?: string; span?: string;
   } = {}) {
     const route = options.route ?? 'context';
-    const answer = route === 'unavailable' ? null : { span: '还', pinyin: 'hái', gloss: options.gloss ?? 'still' };
+    const span = options.span ?? '还';
+    const answer = route === 'unavailable' ? null : { span, pinyin: 'hái', gloss: options.gloss ?? 'still' };
     return ledger.record({
       documentId: 'doc', blockId: 'one', endBlockId: 'one', sourceEnd: 2,
       previousDecisionId: options.previousDecisionId, startedAt: new Date().toISOString(),
       input: { kind: 'tap', text: '我还在。', start: 1, end: 2 },
-      result: { route, start: 1, end: 2, answer, evidence: {
+      result: { route, start: 1, end: 1 + span.length, answer, evidence: {
         release, policyVersion: 4, localSpan: { start: 1, end: 2 }, candidates, calls, ...options.evidence,
       } },
     });
@@ -217,5 +219,144 @@ test('rejects incomplete versioned catalog evidence and skips unsupported decisi
   const noDecision = ledger.get(lookup([sol]))!;
   for (const row of [dictionary, seed, unversioned, noDecision]) {
     assert.equal(readerDecisionComparison(row, row, growth(row.id, 'linked', 'still')), null);
+  }
+});
+
+const band = ['--band', '0.85-0.90'];
+
+test('lists every recorded accept in the half-open band, rechecked first and newest first in each group', t => {
+  const { db, lookup, growth } = journal(t);
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-01T23:59:59Z') });
+  function accept(p: number) {
+    const id = lookup([{ ...call('accepted', p), threshold: .85 }], { route: 'catalog', evidence: { policyVersion: 5 } });
+    t.mock.timers.tick(1000);
+    return id;
+  }
+  const old = accept(.88);
+  const lower = accept(.85);
+  const unchecked = accept(.86);
+  const newestChecked = accept(.899999);
+  const newest = accept(.87);
+  accept(.90);
+  accept(.8499);
+  lookup([call('below-threshold', .87), sol]);
+  lookup([call('no', .87), sol]);
+  lookup([call('error', .87), sol]);
+  lookup([sol], { previousDecisionId: lower });
+  lookup([sol], { previousDecisionId: old });
+  lookup([{ ...sol, outcome: 'error' }], { previousDecisionId: newestChecked, route: 'unavailable' });
+  growth(unchecked, 'linked', 'still', { model: null });
+
+  const ids = (text: string) => Array.from(text.matchAll(/\[([\da-f-]{36})\]/gu), m => m[1]);
+  const report = readerDecisionOutcomes(db, band);
+  assert.deepEqual(ids(report), [newestChecked, lower, old, newest, unchecked]);
+  assert.match(report, /5 · rechecked: 3/);
+  assert.match(report, /2026-12-02T00:00:00.000Z .*Policy 5 · cutoff=0.85/);
+  assert.match(report, /我【还】在。/);
+  assert.match(report, /Accepted  yes still p=0.85/);
+  assert.equal(report.match(/No recheck/g)?.length, 2);
+  assert.match(report, /linked same sense: 0/);
+  assert.match(report, /missing growth result: 3/);
+  const recent = readerDecisionOutcomes(db, [...band, '--since', '2026-12-02']);
+  assert.deepEqual(ids(recent), [newestChecked, lower, newest, unchecked]);
+  assert.match(recent, /4 · rechecked: 2/);
+});
+
+test('keeps each flagged, failed and successful retry with its own answer, span and growth result', t => {
+  const { db, lookup, ledger, growth } = journal(t);
+  const id = lookup([{ ...call('accepted', .88, true), threshold: .85 }], {
+    route: 'catalog', gloss: 'give back', evidence: { localSpan: { start: 1, end: 3 } },
+  });
+  const retry = (gloss: string, span?: string) => lookup([sol], { previousDecisionId: id, gloss, span });
+  const flagged = retry('still here', '还在');
+  growth(flagged, 'added', 'new');
+  ledger.flag(flagged);
+  growth(retry('return it'), 'linked', 'return');
+  growth(retry('as yet'), 'linked', 'still', { flagged: true });
+  growth(retry('only here'), 'occurrence', null);
+  const failed = lookup([{ ...sol, outcome: 'error' }], { previousDecisionId: id, route: 'unavailable' });
+  growth(failed, 'occurrence', null, { model: null });
+  retry('awaiting growth');
+  growth(retry('incomplete link'), 'linked', null);
+
+  const report = readerDecisionOutcomes(db, band);
+  assert.match(report, /1 · rechecked: 1\nGrowth per recheck \(7 attempts\)/);
+  assert.equal(report.match(/  Recheck  /g)?.length, 7);
+  assert.match(report, /我【还】在。/);
+  assert.match(report, /Offered  A still still remaining p=.+ \| B return huán give back p=0.88 \| C p=/);
+  assert.match(report, /Accepted  B return p=0.88/);
+  assert.match(report, /\(flagged\) · 还在 · hái · still here · span changed\n    Growth  added a sense · new/);
+  assert.match(report, /return it · span unchanged\n    Growth  linked same sense · return/);
+  assert.match(report, /\(flagged\) .*as yet · span unchanged\n    Growth  linked different sense · still/);
+  assert.match(report, /only here .*\n    Growth  kept with the passage/);
+  assert.match(report, /failed · no answer · span unavailable\n    Growth  no growth judgment · occurrence/);
+  assert.match(report, /awaiting growth .*\n    Growth  missing growth result/);
+  assert.match(report, /incomplete link .*\n    Growth  link not comparable/);
+  const counts = readerDecisionOutcomes(db, [...band, '--counts-only']);
+  assert.equal(counts, report.split('\n\n')[0]);
+  assert.equal(counts, readerDecisionOutcomes(db, [...band, '--samples', '0']));
+  for (const label of ['linked same sense', 'linked different sense', 'added a sense', 'kept with the passage',
+    'link not comparable', 'no growth judgment', 'missing growth result']) assert.ok(counts.includes(label + ': 1'));
+  assert.doesNotMatch(counts, /我|还|return|still|here|awaiting|huán|2026|[a-f0-9]{8}-/);
+});
+
+test('reports absent catalog evidence without writing files and preserves the original report by default', t => {
+  const { db, dir, lookup, ledger } = journal(t);
+  const id = lookup([call('accepted', .88)], { route: 'catalog' });
+  lookup([sol], { previousDecisionId: id });
+  const snapshot = () => [readdirSync(dir), readFileSync(db),
+    ...readdirSync(ledger.directory).map(file => readFileSync(join(ledger.directory, file)))];
+  const before = snapshot();
+  const report = readerDecisionOutcomes(db, band);
+  assert.match(report, /Missing catalog file/);
+  assert.match(report, /linked same sense: 0/);
+  assert.match(report, /missing growth result: 1/);
+  assert.match(report, /Growth  missing growth result/);
+  assert.equal(readerDecisionOutcomes(db, []), readerDecisionReport(db));
+  assert.equal(readerDecisionOutcomes(db, ['--samples', '0']), readerDecisionReport(db, 0));
+  assert.deepEqual(snapshot(), before);
+});
+
+test('rejects invalid probability intervals, invalid dates and sampling the full list', () => {
+  for (const value of ['0.90-0.85', '0.85-0.85', '0-1.01', '0.85-', '0.8-0.9-1', 'abc', '']) {
+    assert.throws(() => readerDecisionOutcomes('', ['--band', value]), /--band needs/);
+  }
+  for (const date of ['2026-02-29', '2026-04-31', '2026-00-02', 'yesterday', '']) {
+    assert.throws(() => readerDecisionOutcomes('', [...band, '--since', date]), /--since needs/);
+  }
+  assert.throws(() => readerDecisionOutcomes('', ['--since', '2026-12-02']), /--since requires --band/);
+  assert.throws(() => readerDecisionOutcomes('', [...band, '--samples', '1']), /--band lists all/);
+});
+
+test('distinguishes suppression during growth from flagging an existing passage judgment', t => {
+  const { db, lookup, growth } = journal(t);
+  const original = lookup([call('accepted', .88)], { route: 'catalog' });
+  const retry = (gloss: string) => lookup([sol], { previousDecisionId: original, gloss });
+  growth(retry('flagged during growth'), 'occurrence', null, { flagged: true, reason: 'Reader flagged this answer.' });
+  growth(retry('flagged later'), 'occurrence', null, { flagged: true, previousDecisionId: original });
+  const report = readerDecisionOutcomes(db, band);
+  assert.match(report, /flagged during growth .*\n    Growth  no growth judgment · occurrence/);
+  assert.match(report, /flagged later .*\n    Growth  kept with the passage/);
+  assert.match(report, /kept with the passage: 1/);
+});
+
+test('decision-outcomes CLI refuses the live profile and aliases to either live sidecar', t => {
+  const { dir, db, lookup, growth } = journal(t);
+  growth(lookup([call('accepted', .88)], { route: 'catalog' }), 'linked', 'still');
+  const live = join(dir, 'live.sqlite');
+  const lookupAlias = join(dir, 'linked-ledger.sqlite');
+  const catalogAlias = join(dir, 'linked-catalog.sqlite');
+  symlinkSync(db + '.lookups', live + '.lookups');
+  symlinkSync(db + '.catalog.json', live + '.catalog.json');
+  symlinkSync(live + '.lookups', lookupAlias + '.lookups');
+  symlinkSync(live + '.catalog.json', catalogAlias + '.catalog.json');
+  for (const path of ['', lookupAlias, catalogAlias]) {
+    const result = spawnSync(process.execPath, ['journal-cli.ts', 'decision-outcomes', ...band, '--counts-only'], {
+      cwd: import.meta.dirname, encoding: 'utf8',
+      env: { ...process.env, JOURNAL_HOME: dir, JOURNAL_PROFILE: 'live', JOURNAL_DB: path },
+    });
+    assert.equal(result.status, 1);
+    assert.match(result.stderr, /Use a copy of the live journal/);
+    assert.equal(result.stdout, '');
   }
 });

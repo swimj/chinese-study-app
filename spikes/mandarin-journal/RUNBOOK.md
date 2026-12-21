@@ -829,6 +829,57 @@ The headline counts below-threshold decisions for which Sol answered and growth 
 
 Growth can also link a different sense, add a sense, or keep the answer with the passage. An accepted card normally has no stronger-model comparison answer. If the learner checked again, the report pairs the latest unflagged successful answer with the original menu, counting the fast decision once. An eligible Sol answer awaiting a receipt in the copied catalog appears as pending. Seed and pre-release lookups, dictionary cards, flagged answers and missing evidence are outside the comparable count. Each category shows up to three private lookup samples. Use `--samples 0` for counts you can share.
 
+### Review borderline reader accepts
+
+From `spikes/mandarin-journal/`, review the fixture with
+`npm run --silent journal:decision-outcomes -- --band 0.85-0.90`.
+This lists every recorded accept with winning probability at least 0.85
+and below 0.90. The command refuses the live journal, writes nothing and
+makes no model calls. Keep the detailed output private.
+
+For real evidence, the operator should stop the server and all other journal
+writers before copying. Keep them stopped until both copies finish.
+`journal:copy-live` copies SQLite alone. This report needs only the matching
+lookup directory (including wrong flags) and catalog from the same stop.
+On the Mac mini, run this in the primary checkout's Journal directory to
+make a fresh private copy outside the checkout.
+
+```sh
+review_db=$(
+  set -e
+  umask 077
+  journal_dir="${JOURNAL_HOME:-$HOME/Library/Application Support/Mandarin Journal}"
+  review_dir=$(mktemp -d "$HOME/mandarin-review.XXXXXXXX")
+  cp -R "$journal_dir/live.sqlite.lookups" "$review_dir/review.sqlite.lookups"
+  cp "$journal_dir/live.sqlite.catalog.json" "$review_dir/review.sqlite.catalog.json"
+  echo "$review_dir/review.sqlite"
+)
+```
+
+After both copies succeed, resume normal use. In the same shell, use
+`review_db` as the shared filename prefix. No SQLite file is needed.
+Start with counts, then drop `--counts-only` for the passages and answers.
+
+```sh
+JOURNAL_DB="$review_db" npm run --silent journal:decision-outcomes -- --band 0.85-0.90 --counts-only
+JOURNAL_DB="$review_db" npm run --silent journal:decision-outcomes -- --band 0.85-0.90
+JOURNAL_DB="$review_db" npm run --silent journal:decision-outcomes -- --band 0.85-0.90 --since 2026-12-01
+```
+
+For later batches, take a fresh copy and set `--since YYYY-MM-DD` to the
+first UTC date to include. This filters by the original lookup's completion
+time. A later recheck of an older accept won't bring it into the batch.
+Rechecked accepts come first, newest first within each group. The brackets
+【】 mark the gesture. Span changes compare each answer with the accepted
+answer, which can already cover more than the tapped character.
+
+The headline counts each accept once. Growth counts cover **every recheck**
+including flagged retries, so one lookup can contribute several results.
+A failed or flagged check can leave an occurrence receipt without a growth
+judgment. Missing receipts and missing catalogs provide no evidence of
+agreement. Read the answers together before judging the cutoff. A different
+span, wording or linked sense alone doesn't establish a mistake.
+
 ### Review the English in encountered glosses
 
 From the journal directory, use the fixture or a private copy with matching

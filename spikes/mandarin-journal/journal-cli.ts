@@ -1,5 +1,5 @@
 // Journal housekeeping: where things are, snapshots, copies and the fixture.
-import { existsSync, realpathSync } from 'node:fs';
+import { existsSync, statSync } from 'node:fs';
 import { dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
@@ -8,7 +8,7 @@ import { traceReport } from './curation-history.ts';
 import { curationReport } from './curation-report.ts';
 import { dictionaryReport } from './reader-catalog-report.ts';
 import { glossReport } from './reader-gloss-report.ts';
-import { readerDecisionReport } from './reader-decision-report.ts';
+import { readerDecisionOutcomes } from './reader-decision-report.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
 import { openLanguageRelease } from './reader-language-release.ts';
 import { readerLedger } from './reader-ledger.ts';
@@ -18,6 +18,21 @@ import { backupDir, copyDatabase, copyPath, fixturePath, isPrimaryCheckout, jour
 const checkout = dirname(fileURLToPath(import.meta.url));
 const [command, ...args] = process.argv.slice(2);
 const force = args.includes('--force');
+
+// Decision reports can use a sidecar-only copy. Check each input independently.
+function usesLiveEvidence(db: string) {
+  const live = new Set([livePath(), livePath({})]);
+  if (live.has(db)) return true;
+  for (const suffix of ['', '.lookups', '.catalog.json']) {
+    const input = statSync(db + suffix, { throwIfNoEntry: false });
+    if (!input) continue;
+    for (const path of live) {
+      const source = statSync(path + suffix, { throwIfNoEntry: false });
+      if (source && input.dev === source.dev && input.ino === source.ino) return true;
+    }
+  }
+  return false;
+}
 
 async function main() {
   if (['trace', 'curate', 'glosses', 'lookups', 'dictionary', 'answer-evidence', 'decision-outcomes'].includes(command)) {
@@ -38,13 +53,10 @@ async function main() {
       return;
     }
     if (command === 'decision-outcomes') {
-      if (db === livePath() || (existsSync(db) && existsSync(livePath()) && realpathSync(db) === realpathSync(livePath()))) {
+      if (usesLiveEvidence(db)) {
         throw new Error('Use a copy of the live journal with its lookup and catalog sidecars.');
       }
-      const { values } = parseArgs({ args, options: { samples: { type: 'string', default: '3' } } });
-      const samples = Number(values.samples);
-      if (!/^\d+$/u.test(values.samples!) || !Number.isSafeInteger(samples)) throw new Error('--samples needs a nonnegative integer.');
-      console.log(readerDecisionReport(db, samples));
+      console.log(readerDecisionOutcomes(db, args));
       return;
     }
     if (db === livePath() && !isPrimaryCheckout(checkout)) throw new Error('Read live journal evidence from the primary checkout.');
@@ -87,7 +99,7 @@ Live copy        ${copyPath(checkout)}${existsSync(copyPath(checkout)) ? '' : ' 
     console.log('Rebuilt ' + fixturePath(checkout));
     return;
   }
-  throw new Error('Usage: journal-cli.ts where | lookups | trace (--session ID | --pass ID | --form FORM | --report FILE) [--json] | curate --dry-run [--api] [--details] [--out FILE] | glosses [--api] [--limit N] [--out FILE] | decision-outcomes [--samples N] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
+  throw new Error('Usage: journal-cli.ts where | lookups | trace (--session ID | --pass ID | --form FORM | --report FILE) [--json] | curate --dry-run [--api] [--details] [--out FILE] | glosses [--api] [--limit N] [--out FILE] | decision-outcomes [--samples N | --band LOW-HIGH [--since YYYY-MM-DD] [--counts-only]] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
 }
 main().catch((err) => {
   console.error(err.message);
