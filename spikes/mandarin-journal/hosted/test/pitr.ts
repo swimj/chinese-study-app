@@ -1,10 +1,10 @@
 // Only postgres.sh creates and tears down the two private clusters.
 import assert from 'node:assert/strict';
-import { execFile, execFileSync } from 'node:child_process';
+import { execFileSync, spawn } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
-import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { existsSync, mkdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { setTimeout as delay } from 'node:timers/promises';
-import { promisify } from 'node:util';
+import { once } from 'node:events';
 import { bootstrap, migrate, provision } from '../storage/admin.ts';
 import { save, reopen } from '../storage/captures.ts';
 import { verifiedRequest } from '../storage/transaction.ts';
@@ -29,6 +29,7 @@ async function until(check: () => boolean) {
   }
 }
 
+mkdirSync(dir + '/logs');
 writeFileSync(config, `[global]
 repo1-path=${dir}/repo
 repo1-retention-full=4
@@ -59,16 +60,20 @@ backrest('check');
 // Hold an actual WAL segment so backup cannot finish the archive check.
 writeFileSync(dir + '/hold', '');
 await admin.query('create table public.marker(id integer); select pg_switch_wal()');
-const full = promisify(execFile)('pgbackrest', [...args, '--type=full', 'backup'], { timeout: 60_000 });
-const log = dir + '/logs/journal-backup.log';
+const full = spawn('pgbackrest', [...args, '--log-level-console=info', '--type=full', 'backup'], { timeout: 60_000 });
+const closed = once(full, 'close');
+let progress = '';
+full.stdout.on('data', chunk => { progress += chunk; });
+full.stderr.pipe(process.stderr);
 try {
-  await until(() => existsSync(log) && readFileSync(log, 'utf8').includes('backup start archive'));
+  await until(() => progress.includes('backup start archive') || full.exitCode !== null);
+  assert.equal(full.exitCode, null);
   const saved = await save(web, a, example(1).capture);
   assert.deepEqual((await reopen(web, a, saved.pieceId))?.jpeg, example(1).source.screenshot);
-  assert.ok(!readFileSync(log, 'utf8').includes('backup command end'));
+  assert.equal(full.exitCode, null);
 } finally {
   unlinkSync(dir + '/hold');
-  await full;
+  assert.equal((await closed)[0], 0, progress);
 }
 backrest('--type=diff', 'backup');
 const backups = JSON.parse(backrest('info', '--output=json'))[0].backup;
@@ -78,6 +83,7 @@ await admin.query('select pg_switch_wal()');
 const target: string = (await admin.query("select clock_timestamp()::text as t"))
   .rows[0].t;
 const later = await save(web, a, { ...example(3).capture, requestId: 'too-late' });
+assert.ok(await reopen(web, a, later.pieceId));
 const segment = (await admin.query('select pg_walfile_name(pg_switch_wal()) as wal')).rows[0].wal;
 await until(() => existsSync(dir + '/db/pg_wal/archive_status/' + segment + '.done'));
 await Promise.all([admin.end(), web.end(), migrator.end()]);

@@ -15,6 +15,7 @@ import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
 import { sealedJournal } from './sealed.ts';
+import { releases } from './releases.ts';
 import { connect, example, image, storageDatabase } from './fixture.ts';
 
 const importer = connect('journal_importer', 1);
@@ -780,3 +781,5 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
   await assert.rejects(runImport(importer, { ...options, learner: populated.learnerId, confirm: populated.learnerId }),
     /Populated/);
 });
+
+test('offline activations, verified time lookup and unknown coverage', () => releases(migrator, admin));
