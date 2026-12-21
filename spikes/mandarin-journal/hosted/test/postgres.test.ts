@@ -65,7 +65,7 @@ const conversationTables = ['threads','active_thread','reflections','takeaways',
 const boardTables = ['board_groups','hidden_items','intake_pieces','media','media_decisions','media_work','word_intakes'];
 const readingTables = ['readings','reading_paragraphs','reading_progress','reading_imports'];
 const importedTables = [...boardTables, ...conversationTables, ...readingTables];
-const tables = [...importedTables, 'action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
+const tables = [...importedTables, 'reading_previews', 'action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
   'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'].sort();
 
 test('restore checks reject excess grants, unclassified data and drifted receipts', async () => {
@@ -771,7 +771,7 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
       await bind(db, own);
       for (const table of tables) {
         const result = await db.query('select distinct learner_id from journal.' + table);
-        assert.deepEqual(result.rows, ['jobs','growth','interpretations','trace','wrong_flags','lookups'].includes(table)
+        assert.deepEqual(result.rows, ['reading_previews','jobs','growth','interpretations','trace','wrong_flags','lookups'].includes(table)
           ? [] : [{ learner_id: own }]);
       }
     });

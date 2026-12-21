@@ -49,7 +49,7 @@ test('Singapore service graph, private database and per-service secrets', async 
       ...(name === 'copy' ? ['AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY','COPY_BUCKET','COPY_DEPLOYMENT','COPY_REGION',
         'COPY_ENDPOINT','COPY_RECIPIENT'] : []),
       ...(name === 'web' ? ['CLERK_ISSUER', 'CLERK_KEY_SHA256', 'CLERK_PUBLIC_DER',
-        'CLERK_PUBLISHABLE_KEY', 'JOURNAL_ORIGIN', 'PORT'] : []),
+        'CLERK_PUBLISHABLE_KEY', 'JOURNAL_ORIGIN', 'JOURNAL_URL_IMPORT', 'PORT'] : []),
       'JOURNAL_DB_HOST', 'JOURNAL_DB_PASSWORD',
     ].sort());
   }

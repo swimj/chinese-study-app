@@ -63,7 +63,7 @@ export const definitionFor = (releaseImage: string) => defineRailway(() => {
     domains: [{ domain, port: 8080 }],
     env: {
       JOURNAL_DB_HOST: postgres.env.RAILWAY_PRIVATE_DOMAIN, JOURNAL_DB_PASSWORD: preserve(),
-      PORT: '8080', JOURNAL_ORIGIN: 'https://' + domain,
+      JOURNAL_URL_IMPORT: preserve(), PORT: '8080', JOURNAL_ORIGIN: 'https://' + domain,
       CLERK_ISSUER: preserve(), CLERK_PUBLISHABLE_KEY: preserve(),
       CLERK_PUBLIC_DER: preserve(), CLERK_KEY_SHA256: preserve(),
     },

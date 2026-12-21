@@ -33,7 +33,7 @@ export const readings: Area = ({ state, rows }, id) => {
     document_id: id('reading', doc.id), position, title: doc.title, kind: doc.kind,
     source_url: 'sourceUrl' in doc ? doc.sourceUrl ?? null : null,
     import_method: position < readingDocuments.length ? 'builtin' : doc.importMethod ?? 'url',
-    builtin_version: position < readingDocuments.length ? builtins : null,
+    snapshot_digest: null, builtin_version: position < readingDocuments.length ? builtins : null,
   }));
   const paragraphs = docs.flatMap((doc, i) => {
     let through = 0;
@@ -57,7 +57,7 @@ export const readings: Area = ({ state, rows }, id) => {
     };
   });
   const receipts = rows.reading_import_receipts.map(r => ({
-    action_id: id('action', r.action_id), document_id: id('reading', r.document_id),
+    preview_id: null, action_id: id('action', r.action_id), document_id: id('reading', r.document_id),
   }));
   const tables = [
     relation('readings', documents, r => r.document_id),
