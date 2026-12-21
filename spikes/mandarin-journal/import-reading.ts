@@ -57,7 +57,8 @@ export function articleUrl(raw: string, base?: URL) {
 
 // Keep the URL hostname for Host and TLS certificate verification. The socket connects using only
 // the address chosen by this lookup, even if DNS changes immediately after it returns.
-function openPage(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
+export function openPage(url: URL, signal: AbortSignal, checkAddress?: (address: string) => void): Promise<IncomingMessage> {
+  checkAddress?.(url.hostname);
   const client = url.protocol === 'https:' ? https : http;
   return new Promise((resolve, reject) => {
     client
@@ -76,6 +77,7 @@ function openPage(url: URL, signal: AbortSignal): Promise<IncomingMessage> {
             lookup(hostname, { all: true })
               .then((addresses) => {
                 const address = publicDestination(addresses);
+                if (checkAddress) for (const answer of addresses) checkAddress(answer.address);
                 if (options.all) callback(null, [address]);
                 else callback(null, address.address, address.family);
               })

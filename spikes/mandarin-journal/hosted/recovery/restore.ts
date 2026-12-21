@@ -84,7 +84,8 @@ export async function restore(pool: Pool, root: string, plan: Point, build: Meta
         [proof.timeline]);
       if (!archive.ok) throw new RecoveryError('No healthy WAL handoff from restored timeline');
       await db.query(`
-        update control.learners set reviewed=false, generation=generation+1;
+        update control.learners set reviewed=false, generation=generation+1, reading_token=null, reading_until=null;
+        delete from journal.reading_previews;
         -- Keep held replies pending in the conversation until review.
         update journal.jobs j set status='queued', held=true, lease_token=null, lease_until=null,
           generation=l.generation from control.learners l

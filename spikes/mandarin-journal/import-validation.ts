@@ -73,6 +73,11 @@ export function rejectedImport(verdict: Verdict) {
   return new ImportError(422, reasons[verdict] + ' No reading was imported.', verdict === 'verification' ? true : undefined);
 }
 
+// A browser capture can be a selection. URL-only imports should open the full article.
+export function previousArticle<T extends { sourceUrl?: string; importMethod?: string }>(imports: T[], url: URL) {
+  return imports.findLast(entry => entry.sourceUrl === url.href && entry.importMethod !== 'extension');
+}
+
 export function legacyImportWarning(doc: ReadingDocument) {
   if (!doc.sourceUrl || doc.importMethod === 'paste' || doc.importMethod === 'extension') return undefined;
   const verdict = inspectReading(doc);

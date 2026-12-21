@@ -12,8 +12,11 @@ import { gesture, InvalidFocus, NoEntry } from './reader.ts';
 import * as chat from './storage/replies.ts';
 import * as reader from './storage/lookups.ts';
 import { library, openReading, savePosition } from './storage/readings.ts';
+import { ImportError } from '../import-validation.ts';
+import { importUrl, urlRequest } from './storage/url-import.ts';
 import { stage } from './stages.ts';
 
+const urlImport = process.env.JOURNAL_URL_IMPORT === 'on';
 const config = browserConfig();
 const address = webAddress();
 const maxBody = 1536 * 1024;
@@ -96,7 +99,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     const read = req.method === 'GET' && (!wrong || flag);
     const write = post && (list || (wrong && !flag));
     if (!read && !write) return send(404);
-  } else if (post ? !['/api/saves', '/api/sign-out'].includes(path) :
+  } else if (post ? !['/api/saves', '/api/sign-out', '/api/readings/import'].includes(path) :
     req.method !== 'GET' || (!piece && !['/api/view', '/api/saves'].includes(path))) return send(404);
   if (post && req.headers.origin !== config.origin) return send(403);
   const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
@@ -107,7 +110,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     return send(204);
   }
   await checkSession(pool, scope, sid);
-  if (path === '/api/view') return json({ view, sid });
+  if (path === '/api/view') return json({ view, sid, urlImport });
   if (req.headers['x-journal-view'] !== view) return send(409);
   if (path === '/api/quick') {
     const result = post ? await chat.startQuick(pool, scope, requestKey.parse(await body(req)).requestId)
@@ -134,6 +137,20 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     }
     await checkSession(pool, scope, sid);
     return result ? json(result) : send(404);
+  }
+  if (path === '/api/readings/import') {
+    const failure = (status: number, message: string) => send(status, JSON.stringify({ message }), 'application/json');
+    if (!urlImport) return failure(503, 'Adding readings from the web is turned off.');
+    const input = urlRequest.parse(await body(req));
+    try {
+      const result = await importUrl(pool, scope, sid, input);
+      await checkSession(pool, scope, sid);
+      return json(result);
+    } catch (error) {
+      if (!(error instanceof ImportError)) throw error;
+      await checkSession(pool, scope, sid);
+      return failure(error.status, error.message);
+    }
   }
   if (reading) {
     const id = reading[1];
@@ -209,7 +226,14 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, conn
     res.end();
   });
 });
+function expirePreviews() {
+  pool.query('select journal.expire_reading_previews()')
+    .catch(() => console.warn('Reading preview cleanup unavailable.'));
+}
+expirePreviews();
+const cleanup = setInterval(expirePreviews, 60_000).unref();
 server.listen(address, () => console.log('Journal web ready'));
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
+  clearInterval(cleanup);
   server.close(async () => { await pool.end(); release.close(); });
 });

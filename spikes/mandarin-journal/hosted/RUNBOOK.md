@@ -71,7 +71,7 @@ and loads it into two empty PostgreSQL 17 databases. It tests interruption,
 comparison failure, retry and learner isolation. The offline importer stays
 out of the web and worker package.
 
-Use migrations through `011_readings` and converter `readings-v4` together.
+Use migrations through `012_url_import` and converter `readings-v4` together.
 Import receipts pin the full migration list.
 A rehearsal loaded by any earlier converter cannot be upgraded in place. Start again in an
 empty database. Preserve the previous database and sealed input.
@@ -147,6 +147,36 @@ Use **Bookmark here** at an earlier paragraph and reopen. Completion should pers
 place. A stale update must fail, as must an update held across sign-out.
 The offline comparison checks the original import, so run it before changing
 progress. A changed bookmark is a comparison failure.
+
+## Enable or stop web imports
+
+Set `JOURNAL_URL_IMPORT=on` on **web only** and restart web to enable the
+Library field. An absent value or any other value disables imports. Set
+`off` and restart all web instances to stop new requests. Drain or stop old
+processes too, since a running request can finish. Reload a tab and check
+that the field is gone and saved readings and bookmarks still open.
+The [Railway settings](RAILWAY.md#limits-of-the-deployment) preserve the switch.
+
+Keep the supplied Linux units loopback-only with the switch off. Enabling
+real downloads there requires a separately reviewed web-only network policy
+allowing DNS and outbound public HTTP(S), including redirects. The worker
+needs no new access. Keep web free of model keys, proxy credentials and
+request or response logging. Never use a private or signed URL as a probe.
+
+Use the disposable rehearsal above to exercise the feature offline. The
+[network tests](test/download.test.ts) substitute a loopback connection after
+checking synthetic DNS answers. The packaged browser test replaces HTTP
+in the [test preload](test/observe.mjs) while retaining the socket prohibition.
+Check **Library**, **Web address**, then **Add reading**. A blocked page
+should leave the field intact. A good page opens at the title. An unclear
+page shows the full text. Restart web and use **Save and read** within 15
+minutes. Check the same text on another device and an empty shelf for B.
+
+Limits are four redirects, 12 seconds across hops, 2 MiB each before and
+after decompression, 2,000 paragraphs and 120,000 UTF-16 units. Web also
+stops the download thread after 14 seconds including extraction. A 429 means
+the learner or service is busy. Wait for completion or lease expiry and retry.
+The operator needs no manual cleanup after an interrupted import.
 
 ## Extend the isolation suite
 
@@ -250,6 +280,7 @@ JOURNAL_ORIGIN=https://journal.example.com
 CLERK_PUBLISHABLE_KEY=pk_live_REPLACE
 CLERK_PUBLIC_DER=REPLACE
 CLERK_KEY_SHA256=REPLACE
+JOURNAL_URL_IMPORT=off
 ```
 
 Leave model keys and Clerk secret keys out. The browser obtains tokens

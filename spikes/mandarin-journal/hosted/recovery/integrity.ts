@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { snapshotDigest } from '../storage/url-import.ts';
 import { messageFingerprint } from '../storage/replies.ts';
 import { fingerprint } from '../capture.ts';
 import { hostedId } from '../import/area.ts';
@@ -46,11 +47,15 @@ export async function integrity(db: PoolClient) {
   await reject(`select from journal.actions a left join journal.receipts r using (learner_id, action_id)
     left join journal.reading_imports ri using (learner_id, action_id)
     left join journal.action_encounters e using (learner_id, action_id)
+    left join journal.readings rd on rd.learner_id=a.learner_id and rd.document_id=ri.document_id
     left join journal.jobs j on j.learner_id=a.learner_id and j.action_id=a.action_id
       and j.encounter_id=e.encounter_id and j.kind='interpret'
     where r.request_id is null or octet_length(r.fingerprint) <> 32
       or (r.fingerprint_format='hosted-chat-v1') <> (a.kind in ('quickStart','quickSend','tutorAsk'))
       or (a.kind='importReading') <> (ri.document_id is not null)
+      or (r.fingerprint_format='hosted-url-v1' and (a.kind<>'importReading'
+        or rd.import_method not in ('url','paste') or r.fingerprint<>sha256(convert_to(rd.source_url,'UTF8'))))
+      or (r.fingerprint_format='local-action-json-v1' and ri.preview_id is not null)
       or ((r.fingerprint_format='hosted-chat-v1' or a.kind='importReading') and e.encounter_id is not null)
       or (a.kind='quickStart' and r.fingerprint <> sha256(convert_to('quickStart','UTF8')))
       or (a.kind in ('quickSend','tutorAsk') and not exists (select from journal.jobs q
@@ -148,25 +153,47 @@ export async function integrity(db: PoolClient) {
   await reject(`select from journal.readings d
     left join journal.reading_progress p using (learner_id,document_id)
     left join journal.import_ids m on m.learner_id=d.learner_id and m.hosted_id=d.document_id and m.kind='reading'
-    where p.document_id is null or m.hosted_id is null or not exists (
+    where p.document_id is null or (m.hosted_id is null) <> (d.snapshot_digest is not null)
+      or (d.snapshot_digest is not null and not exists (
+        select from journal.reading_imports i join journal.receipts using (learner_id,action_id)
+        where i.learner_id=d.learner_id and i.document_id=d.document_id and fingerprint_format='hosted-url-v1'))
+      or not exists (
       select from journal.reading_paragraphs b where b.learner_id=d.learner_id and b.document_id=d.document_id
       having count(*)=max(b.position)+1)
-    union all select from journal.reading_paragraphs b where not exists (
+    union all select from journal.reading_paragraphs b join journal.readings d using (learner_id,document_id)
+    where d.snapshot_digest is null and not exists (
       select from journal.import_ids m where m.learner_id=b.learner_id and m.hosted_id=b.paragraph_id
         and m.kind='paragraph')`, 'Broken reading snapshot or progress');
+  await db.query(`declare snapshots no scroll cursor for
+    select d.title,d.source_url,d.kind,d.snapshot_digest,
+      (select json_agg(json_build_object('id',paragraph_id,'text',body,'heading',heading,'through',through_chars)
+        order by position) from journal.reading_paragraphs b
+        where b.learner_id=d.learner_id and b.document_id=d.document_id) as blocks
+    from journal.readings d where d.snapshot_digest is not null`);
+  for (;;) {
+    const { rows } = await db.query('fetch 16 from snapshots');
+    if (!rows.length) break;
+    for (const row of rows) {
+      if (!snapshotDigest(row.title,row.source_url,row.kind,row.blocks).equals(row.snapshot_digest)) {
+        throw new RecoveryError('Broken reading snapshot digest');
+      }
+    }
+  }
+  await db.query('close snapshots');
   await reject(`select from journal.import_ids m left join journal.imports i using (learner_id)
     where i.manifest_digest is null or i.manifest_digest !~ '^[0-9a-f]{64}$'
     union all select from journal.imports i where converter not in ('board-v2','conversations-v3','readings-v4')
       or (converter='readings-v4' and (
         (report #>> '{readings,readingImports}')::int is distinct from
-          (select count(*) from journal.readings where learner_id=i.learner_id and import_method<>'builtin')
+          (select count(*) from journal.readings where learner_id=i.learner_id and import_method<>'builtin' and snapshot_digest is null)
         or (report #>> '{readings,builtins}')::int is distinct from
           (select count(*) from journal.readings where learner_id=i.learner_id and import_method='builtin')
         or (report #>> '{readings,readingBlocks}')::int is distinct from
           (select count(*) from journal.reading_paragraphs join journal.readings using (learner_id,document_id)
-            where learner_id=i.learner_id and import_method<>'builtin')
+            where learner_id=i.learner_id and import_method<>'builtin' and snapshot_digest is null)
         or (report #>> '{readings,readingReceipts}')::int is distinct from
-          (select count(*) from journal.reading_imports where learner_id=i.learner_id)))
+          (select count(*) from journal.reading_imports join journal.receipts using (learner_id,action_id)
+            where learner_id=i.learner_id and fingerprint_format='local-action-json-v1')))
       or (converter in ('conversations-v3','readings-v4') and (
         (report #>> '{conversations,reflections}')::int is distinct from
           (select count(*) from journal.reflections where learner_id=i.learner_id)

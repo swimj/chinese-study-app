@@ -53,7 +53,7 @@ async function launch(name) {
   child.retries = 0;
   for (const stream of [child.stdout, child.stderr]) {
     stream.on('data', chunk => {
-      if (/PRIVATE_CHAT_MARKER|PRIVATE_TUTOR_MARKER/.test(chunk.toString())) throw new Error('Logged private message');
+      if (/PRIVATE_CHAT_MARKER|PRIVATE_TUTOR_MARKER|PRIVATE_READING_MARKER|PRIVATE_URL_MARKER|article\.fixture\.test/.test(chunk.toString())) throw new Error('Logged private message');
     });
   }
   child.stderr.on('data', chunk => {
@@ -710,6 +710,7 @@ async function exercise() {
   const owner = await isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit,
     closeBrowser: () => browser.close(), screenshots, note });
   await reopenImport(restartWeb);
+  await importFromWeb(first, restartWeb);
   return { worker: await launch('run-worker'), owner };
 }
 
@@ -723,4 +724,83 @@ try {
   await browser?.close();
   await api.dispose();
   await Promise.all([...children].map(child => stop(child, 'SIGKILL')));
+}
+
+async function importFromWeb(owner, restartWeb) {
+  const address = 'http://article.fixture.test/';
+  const path = '/api/readings/import';
+  const data = { requestId: randomUUID(), url: address + 'story?PRIVATE_URL_MARKER' };
+  const post = async (who, input) => api.post(path, { headers: await headers(who), data: input });
+  assert.equal((await post('A', data)).status(), 503);
+  webEnv.JOURNAL_URL_IMPORT = 'on';
+  await restartWeb();
+  assert.equal((await post('A', { ...data, learnerId: owner })).status(), 400);
+  assert.equal((await post('A', { ...data, url: 'http://postgres.railway.internal' })).status(), 422);
+  const phone = await visit(340, 'A');
+  await phone.addStyleTag({ content: ':root {font-size: 150%}' });
+  await phone.locator('#library').press('Enter');
+  const field = phone.getByLabel('Web address');
+  await field.fill(address + 'blocked');
+  await field.press('Enter');
+  await phone.getByText(/site blocked access/).waitFor();
+  assert.equal(await field.inputValue(), address + 'blocked');
+  await field.fill(data.url);
+  const request = phone.waitForRequest(r => r.url().endsWith(path));
+  await field.press('Enter');
+  const sent = (await request).postDataJSON();
+  const article = phone.locator('#reading article');
+  await article.getByText('最后一段。').waitFor();
+  assert.deepEqual(await article.locator('h2,p,h3').allTextContents(), ['河边散步','第一段。','第二天','最后一段。']);
+  assert.equal(await article.evaluate(node => node.scrollTop), 0);
+  assert.equal(await article.locator('script').count(), 0);
+  const again = await (await post('A', sent)).json();
+  assert.deepEqual(await (await post('A', data)).json(), again);
+  assert.equal((await post('A', { ...sent, url: address + 'changed' })).status(), 422);
+  await phone.getByRole('button', { name: 'Back', exact: true }).press('Enter');
+  await field.fill(address + 'preview');
+  await field.press('Enter');
+  const preview = phone.getByRole('article', { name: 'Reading preview' });
+  await preview.getByText('PRIVATE_READING_MARKER').waitFor();
+  assert.equal(await preview.locator('img').count(), 0);
+  assert.ok(await preview.evaluate(node => document.activeElement === node));
+  const reviewed = await preview.locator('h2,p,h3').allTextContents();
+  assert.ok(await phone.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await phone.screenshot({ path: '.local/hosted/url-preview.png', fullPage: true });
+  await restartWeb();
+  await preview.press('Tab');
+  assert.equal(await phone.evaluate(() => document.activeElement.textContent), 'Save and read');
+  await phone.keyboard.press('Enter');
+  await article.getByText('PRIVATE_READING_MARKER').waitFor();
+  assert.deepEqual(await article.locator('h2,p,h3').allTextContents(), reviewed);
+  assert.equal(await article.locator('img').count(), 0);
+  await browser.close();
+
+  const desktop = await visit(950, 'A');
+  await desktop.locator('#library').click();
+  await desktop.locator('#shelf button').filter({ hasText: '河边散步' }).click();
+  await desktop.locator('#reading h3').filter({ hasText: '第二天' }).waitFor();
+  await desktop.getByRole('button', { name: 'Back', exact: true }).click();
+  const pause = hold('import.downloaded', owner);
+  await desktop.locator('#address').fill(address + 'late');
+  await desktop.locator('#address').press('Enter');
+  const held = await pause;
+  await desktop.locator('#exit').click();
+  await desktop.getByText('Sign in B').click();
+  await desktop.locator('#library').click();
+  held.release();
+  await desktop.getByText('No readings yet.').waitFor();
+  assert.equal(await desktop.locator('#address').inputValue(), '');
+  assert.doesNotMatch(await desktop.locator('body').innerText(), /PRIVATE_READING_MARKER|河边散步/);
+  await browser.close();
+
+  webEnv.JOURNAL_URL_IMPORT = 'off';
+  await restartWeb();
+  const disabled = await visit(720, 'A');
+  await disabled.locator('#library').click();
+  assert.ok(await disabled.locator('#add-reading').isHidden());
+  await browser.close();
+  assert.equal((await post('A', { ...data, requestId: randomUUID(), url: address + 'off' })).status(), 503);
+  const h = await headers('A');
+  assert.equal((await api.get('/api/readings/' + again.documentId, { headers: h })).status(), 200);
+  assert.equal((await (await api.get('/api/readings', { headers: h })).json()).length, 2);
 }
