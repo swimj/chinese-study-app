@@ -1,3 +1,4 @@
+import { judgmentSchema } from '../../media/judgment.ts';
 import { z } from 'zod';
 import { captureFocusSchema } from '../../situations/capture.ts';
 
@@ -23,4 +24,40 @@ export const originalContext = z.strictObject({
   attachmentId: key.optional(), focus, context: text.optional(), intent: text.optional(),
   source: text.optional(), forms: z.array(text).optional(), difficulty: text.optional(),
   explicitSave: z.boolean().optional(), tutorSaid: text.optional(),
+});
+
+export const boardState = z.strictObject({
+  archivedGroups: z.array(key), deletedGroups: z.array(key),
+  deletedPieces: z.array(z.strictObject({ kind: z.enum(['saved','annotation','line','observation','media']),
+    pieceId: key, actionId: key.optional() })),
+});
+export const settings = z.strictObject({ timeZone: text.optional(), pictures: z.enum(['off','quiet','normal']) });
+
+export const wordIntake = z.strictObject({
+  id: key, text, context: text.optional(), externalNoteId: key.optional(),
+  status: z.enum(['pending','ready','clarify','failed']), intent: z.enum(['ask','save']).optional(),
+  history: z.array(z.strictObject({ question: text, suggestions: z.array(text), reply: text })),
+  firstClarificationId: key.optional(), question: text.optional(), suggestions: z.array(text).optional(),
+  savedIds: z.array(key).optional(), error: text.optional(), requestId: key,
+});
+
+const anchor = z.strictObject({ kind: z.enum(['word','reading','annotation']), id: key });
+const judgment = judgmentSchema.extend({ reasons: judgmentSchema.shape.reasons.strict() }).strict();
+const timestamp = z.iso.datetime({ offset: true });
+export const mediaItem = z.strictObject({
+  id: key, kind: z.enum(['image','link']), origin: z.enum(['system','learner']), anchor, caption: text,
+  source: z.strictObject({ provider: z.literal('wikidata-commons'), entityId: text.optional(),
+    pageUrl: text, thumbUrl: text.optional(), width: z.number().optional(), height: z.number().optional(),
+    title: text.optional(), year: text.optional() }),
+  license: z.strictObject({ code: z.enum(['PD','CC0','CC-BY','CC-BY-SA']), url: text }).optional(),
+  credit: z.strictObject({ author: text, text }).optional(), judgment: judgment.optional(),
+  ceiling: z.enum(['latent','placed']), createdAt: timestamp,
+  reactions: z.strictObject({ kept: timestamp.optional(), notForMe: timestamp.optional() }),
+});
+export const mediaDecision = z.strictObject({
+  at: timestamp, anchor, judgment, ceiling: z.enum(['none','latent','placed']), mediaId: key.optional(),
+});
+export const mediaJob = z.strictObject({
+  id: key, anchor, status: z.enum(['pending','done','failed','skipped']), queuedAt: timestamp,
+  finishedAt: timestamp.optional(), outcome: text.optional(),
 });

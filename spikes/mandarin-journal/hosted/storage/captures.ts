@@ -1,9 +1,19 @@
 import { randomUUID } from 'node:crypto';
 import type { Pool } from 'pg';
-import { prepare, RequestConflict, type Capture, type Original } from '../capture.ts';
+import { prepare, RequestConflict, type Capture } from '../capture.ts';
 import { scoped, type RequestScope } from './transaction.ts';
 
-export type OpenedCapture = Original & {
+type SavedPiece = {
+  title: string; detail: string; source: string;
+  word?: { pinyin: string; meaning: string; example: string; translation: string };
+  reference?: { kind: string; label: string; quote: string };
+};
+
+export type OpenedCapture = {
+  note: string | null;
+  jpeg: Buffer | null;
+  saved: SavedPiece | null;
+  media: { caption: string; url: string; credit: string | null; license: string | null }[];
   attachmentId: string | null;
   status: string;
   author: string | null;
@@ -52,18 +62,32 @@ export async function save(pool: Pool, scope: RequestScope, input: Capture): Pro
   });
 }
 
+// Only explicit source links establish group membership here. Never
+// infer a conversation or reading by matching the title of a saved piece.
+const visible = `p.hidden_order is null and not exists (
+  select from journal.board_groups g where g.learner_id = p.learner_id
+    and g.group_id in ((p.saved->'reference'->>'threadId')::uuid, (p.saved->'reference'->>'documentId')::uuid)
+)`;
+
 export function reopen(pool: Pool, scope: RequestScope, pieceId: string): Promise<OpenedCapture | null> {
   return scoped(pool, scope, async (client, owner) => {
     const { rows } = await client.query<OpenedCapture>(`
-      select o.note, a.bytes as jpeg, a.attachment_id as "attachmentId", coalesce(j.status, 'unrequested') as status, i.author, i.result
-      from journal.pieces p join journal.originals o using (learner_id, original_id)
+      select o.note, p.saved, a.bytes as jpeg,
+        coalesce((select jsonb_agg(jsonb_build_object('caption', m.caption, 'url', m.page_url,
+          'credit', m.credit->>'text', 'license', m.license->>'code') order by m.position)
+          from journal.media m
+          where m.learner_id = p.learner_id and m.anchor_kind = 'word' and m.anchor_id = p.piece_id
+            and not exists (select from journal.hidden_items h
+              where h.learner_id = m.learner_id and h.target_id = m.media_id)), '[]') as media,
+        a.attachment_id as "attachmentId", coalesce(j.status, 'unrequested') as status, i.author, i.result
+      from journal.pieces p left join journal.originals o using (learner_id, original_id)
       join journal.encounters e using (learner_id, piece_id)
-      left join journal.attachments a on a.learner_id = o.learner_id
+      left join journal.attachments a on a.learner_id = p.learner_id
         and a.attachment_id = coalesce(o.attachment_id, p.saved_attachment)
       left join journal.jobs j on j.learner_id = e.learner_id and j.encounter_id = e.encounter_id
         and j.kind = 'interpret' and j.version = 1
       left join journal.interpretations i on i.learner_id = j.learner_id and i.job_id = j.job_id
-      where p.learner_id = $1 and p.piece_id = $2 and p.hidden_order is null`, [owner, pieceId]);
+      where p.learner_id = $1 and p.piece_id = $2 and ${visible}`, [owner, pieceId]);
     return rows[0] ?? null;
   });
 }
@@ -71,14 +95,15 @@ export function reopen(pool: Pool, scope: RequestScope, pieceId: string): Promis
 export function history(pool: Pool, scope: RequestScope) {
   return scoped(pool, scope, async (client, owner) => {
     const { rows } = await client.query<{ pieceId: string; preview: string; saved: Date | null }>(`
-      select p.piece_id as "pieceId", left(o.note, 100) as preview,
+      select p.piece_id as "pieceId", left(coalesce(nullif(p.saved->>'title',''), nullif(o.note,''),
+             nullif(p.saved->>'detail',''), nullif(p.saved->>'source',''), 'Saved piece'), 100) as preview,
              case when p.saved_order is null then a.recorded_at else p.saved_at end as saved
-      from journal.pieces p join journal.originals o using (learner_id, original_id)
+      from journal.pieces p left join journal.originals o using (learner_id, original_id)
       join journal.encounters e using (learner_id, piece_id)
       left join journal.action_encounters l on l.learner_id = e.learner_id and l.encounter_id = e.encounter_id
         and p.saved_order is null
       left join journal.actions a on a.learner_id = l.learner_id and a.action_id = l.action_id
-      where p.learner_id = $1 and p.hidden_order is null
+      where p.learner_id = $1 and ${visible}
       order by a.recorded_order desc nulls last, p.saved_order desc`, [owner]);
     return rows;
   });

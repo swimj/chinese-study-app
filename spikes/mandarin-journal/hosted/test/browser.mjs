@@ -12,6 +12,7 @@ import { chromium, request } from 'playwright';
 import { dispatches, observe, hold, until } from './signals.mjs';
 import { suspend, watchSwitch } from './switch.mjs';
 import { isolation } from './isolation.mjs';
+import { hostedId } from '../import/area.ts';
 import { sealedJournal } from './sealed.ts';
 import { connect } from './fixture.ts';
 
@@ -364,10 +365,39 @@ async function reopenImport() {
     const page = await visit(360, 'C');
     await page.addStyleTag({ content: ':root { font-size: 150% }' });
     const entries = page.locator('#list button');
+    const detail = page.locator('#original');
     await entries.first().press('Enter');
-    assert.equal(await entries.count(), 1);
-    await page.locator('#original img').evaluate(img => img.decode());
-    assert.equal(await page.locator('#original p').first().textContent(), f.text);
+    assert.equal(await entries.count(), 4);
+    await detail.getByText(/Take an umbrella/).waitFor();
+    assert.match(await detail.innerText(), /sǎn/);
+    assert.match(await detail.innerText(), /Example photographer/);
+    assert.equal(await detail.locator('a').getAttribute('href'), 'https://example.test/source');
+    assert.equal(await detail.locator('img').count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    await page.screenshot({ path: '.local/hosted/import-word.png', fullPage: true });
+    await entries.nth(1).press('Enter');
+    await detail.getByText('Later explanation').waitFor();
+    assert.equal(await detail.locator('h2').textContent(), 'Where the umbrella went');
+    assert.equal(await detail.locator('strong + p').last().textContent(), f.quote);
+    await entries.nth(2).press('Enter');
+    await detail.getByText('No original was recorded.').waitFor();
+    assert.match(await detail.innerText(), /Reading not available yet/);
+    assert.equal(await detail.locator('a').count(), 0);
+    await detail.locator('img').evaluate(img => img.decode());
+    await entries.last().press('Enter');
+    await detail.locator('img').evaluate(img => img.decode());
+    assert.equal(await detail.locator('strong + p').last().textContent(), f.text);
+    const own = await headers('C'), other = await headers('B');
+    const path = key => '/api/saves/' + hostedId(owner, 'piece', key);
+    assert.deepEqual(await (await api.get(path(f.legacy) + '/image', { headers: own })).body(), f.jpeg);
+    for (const ending of ['', '/image']) {
+      const missing = await api.get('/api/saves/' + randomUUID() + ending, { headers: own });
+      for (const [key, hdr] of [[f.hidden,own],[f.deleted,own],[f.word,other],[f.legacy,other],[f.external,other]]) {
+        const denied = await api.get(path(key) + ending, { headers: hdr });
+        assert.equal(denied.status(), 404);
+        assert.deepEqual(await denied.body(), await missing.body());
+      }
+    }
     assert.equal(await page.locator('#original [role=status]').textContent(), '');
     assert.equal(await page.locator('#lookups').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));

@@ -41,14 +41,14 @@ export const foundation: Area = (source, id) => {
   type Action = { kind: string; recorded_at: Date | null; pieces: Set<string> };
   const linked = new Map<string, Action>();
   const missing = new Set<string>();
-  function link(request: string, kind: string, piece: string, at?: string | null) {
+  function link(request: string, kind: string, piece?: string, at?: string | null) {
     if (!receipts.has(request)) {
       missing.add(request);
       return null;
     }
     const action = linked.get(request) ?? { kind, recorded_at: instant(at), pieces: new Set<string>() };
     if (action.kind !== kind) throw new Error('Conflicting action types');
-    action.pieces.add(piece);
+    if (piece) action.pieces.add(piece);
     linked.set(request, action);
     return id('action', request);
   }
@@ -56,7 +56,10 @@ export const foundation: Area = (source, id) => {
   const missingDeletion = new Map<string, string>();
   const hidden = new Map<string, { hidden_order: number; hidden_by: string | null }>();
   for (const [i, entry] of state.board.deletedPieces.entries()) {
-    if (entry.kind !== 'saved') continue;
+    if (entry.kind !== 'saved') {
+      if (entry.actionId) link(entry.actionId, 'deletePiece');
+      continue;
+    }
     if (hidden.has(entry.pieceId)) throw new Error('Duplicate hidden piece');
     const hidden_by = entry.actionId ? link(entry.actionId, 'deletePiece', entry.pieceId) : null;
     if (!hidden_by && entry.actionId) missingDeletion.set(entry.pieceId, id('action', entry.actionId));
@@ -64,11 +67,12 @@ export const foundation: Area = (source, id) => {
   }
   const wordTimes = new Map(events.filter(e => e.kind === 'addWord').map(e => [e.id, e.at]));
   for (const intake of state.wordIntakes) {
-    for (const piece of intake.savedIds ?? []) {
-      // An external review can create an intake without a learner request.
-      for (const key of new Set([intake.id, intake.requestId, intake.firstClarificationId])) {
-        if (key && receipts.has(key)) link(key, 'wordIntake', piece, wordTimes.get(key));
-      }
+    // Preserve actual receipts even before a result exists. An external
+    // review can also create an intake without a learner request.
+    for (const key of new Set([intake.id, intake.requestId, intake.firstClarificationId])) {
+      if (!key || !receipts.has(key)) continue;
+      link(key, 'wordIntake', undefined, wordTimes.get(key));
+      for (const piece of intake.savedIds ?? []) link(key, 'wordIntake', piece);
     }
   }
 
@@ -78,6 +82,13 @@ export const foundation: Area = (source, id) => {
     return { original_id: id('original', event.id), note: event.text, attachment_id: attachment(attachmentId),
       capture: { kind: event.kind, surface: event.surface, context, seq: event.seq } };
   });
+  // A local reading key may address a passage or note within a document.
+  function readingLinks(key: string) {
+    const [document, paragraph, annotation] = key.split('/');
+    return { documentId: id('reading', document),
+      ...(paragraph && { paragraphId: id('paragraph', document + '/' + paragraph) }),
+      ...(annotation && { annotationId: id('annotation', annotation) }) };
+  }
   const pieces = items.map((item, saved_order) => {
     const { id: key, savedAt, attachmentId, reference, triage, ...display } = item;
     const event = captures.get(key);
@@ -85,6 +96,7 @@ export const foundation: Area = (source, id) => {
       ...display,
       ...(missingDeletion.has(key) && { missingDeletion: missingDeletion.get(key) }),
       ...(reference && { reference: { ...reference, id: id(reference.kind, reference.id),
+        ...(reference.kind === 'reading' && readingLinks(reference.id)),
         ...(reference.threadId && { threadId: id('thread', reference.threadId) }) } }),
       ...(triage && { triage: triage.status === 'done' ? { ...triage, words: triage.words.map(word =>
         ({ ...word, intakeId: id('intake', word.intakeId) })) } : triage.status === 'pending'

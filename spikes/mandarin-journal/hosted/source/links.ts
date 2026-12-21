@@ -66,6 +66,13 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
     }
   }
   link('activeThread', threads.has(s.activeThreadId));
+  const intakes = new Set(s.wordIntakes.map(item => item.id));
+  for (const item of s.saved) {
+    if (item.reference?.threadId) link('savedThread', threads.has(item.reference.threadId));
+    if (item.triage?.status === 'done') {
+      for (const word of item.triage.words) link('triageIntake', intakes.has(word.intakeId));
+    }
+  }
   for (const intake of s.wordIntakes) {
     for (const id of intake.savedIds ?? []) link('intakePiece', saved.has(id));
     if (intake.externalNoteId) link('externalNote', saved.has(intake.externalNoteId));
