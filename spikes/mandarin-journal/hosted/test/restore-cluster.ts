@@ -67,8 +67,13 @@ export function backup(cluster: string) {
 }
 
 export async function archive(db: Pool, cluster: string) {
+  // After a backup the segment may be empty. Force a real record so
+  // pg_switch_wal can't return without handing off a new segment.
+  await db.query("select pg_create_restore_point('synthetic')");
   const wal = (await db.query('select pg_walfile_name(pg_switch_wal()) as wal')).rows[0].wal as string;
-  await until(async () => existsSync(cluster + '/pg_wal/archive_status/' + wal + '.done'));
+  await until(async () => (await db.query('select last_archived_wal from pg_stat_archiver')).rows[0].last_archived_wal === wal);
+  if (!readdirSync(cluster + '-repo/archive', { recursive: true, encoding: 'utf8' })
+    .some(file => file.includes('/' + wal + '-'))) throw new Error('Missing archived segment');
   return wal;
 }
 

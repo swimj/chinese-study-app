@@ -53,15 +53,15 @@ async function token(user: string, sid: string, created?: number) {
   return new SignJWT({ iss: issuer, azp: origin, sub: 'user_' + user, sid, session_created_at: created,
     nbf: now - 1, iat: now, exp: now + 60, v: 2 }).setProtectedHeader({ alg: 'RS256', typ: 'JWT' }).sign(privateKey);
 }
-function get(jwt: string, path = '/api/view', view = '') {
+function api(jwt: string, path = '/api/view', view = '', post?: object) {
   return new Promise<{ status: number; bytes: Buffer }>((resolve, reject) => {
-    request({ host: '127.0.0.1', port: 8787, path, headers: {
-      Host: domain, Authorization: 'Bearer ' + jwt, 'X-Journal-View': view,
+    request({ method: post ? 'POST' : 'GET', host: '127.0.0.1', port: 8787, path, headers: {
+      Host: domain, Origin: origin, 'Content-Type':'application/json', Authorization: 'Bearer ' + jwt, 'X-Journal-View': view,
     } }, res => {
       const parts: Buffer[] = [];
       res.on('data', chunk => parts.push(chunk));
       res.on('end', () => resolve({ status: res.statusCode!, bytes: Buffer.concat(parts) }));
-    }).on('error', reject).end();
+    }).on('error', reject).end(post && JSON.stringify(post));
   });
 }
 
@@ -139,7 +139,7 @@ async function rehearse() {
   assert.equal((await sql('show archive_command'))[0].archive_command,'(disabled)');
   phase = 'closed services';
   await launch('web'); await launch('run-worker');
-  assert.equal((await get(old)).status,403);
+  assert.equal((await api(old)).status,403);
   await delay(550);
   await shutdown();
   const rows = await sql(`select learner_id,action_id,job_id,encounter_id,piece_id,note,bytes,attempts
@@ -206,17 +206,17 @@ async function rehearse() {
   await launch('web'); await launch('run-worker');
   phase = 'sessions';
   for (const jwt of [old,other,await token('A','sess_old',before),await token('A','sess_other')]) {
-    assert.equal((await get(jwt)).status,403);
+    assert.equal((await api(jwt)).status,403);
   }
   const fresh = await token('A','sess_fresh',Date.now()), second = await token('B','sess_second',Date.now());
-  assert.equal((await get(second)).status,403);
+  assert.equal((await api(second)).status,403);
   const view = async (jwt: string) => {
-    const response = await get(jwt);
+    const response = await api(jwt);
     assert.equal(response.status,200);
     return JSON.parse(response.bytes.toString()).view as string;
   };
   const firstView = await view(fresh);
-  const read = async (id: string) => get(fresh,'/api/saves/' + id,firstView);
+  const read = async (id: string) => api(fresh,'/api/saves/' + id,firstView);
   assert.equal((await read(two.pieceId)).status,404);
   assert.equal((await read(later.pieceId)).status,404);
   assert.ok((await read(one.pieceId + '/image')).bytes.equals(example(1).source.screenshot));
@@ -231,8 +231,14 @@ async function rehearse() {
   command('review',{action:'cancel',learner:b.learnerId,job:two.jobId});
   confirm(b.learnerId,'B');
   const secondView = await view(second);
-  assert.equal((await get(second,'/api/saves/' + one.pieceId,secondView)).status,404);
-  assert.ok((await get(second,'/api/saves/' + two.pieceId + '/image',secondView)).bytes.equals(example(2).source.screenshot));
+  assert.equal((await api(second,'/api/saves/' + one.pieceId,secondView)).status,404);
+  assert.ok((await api(second,'/api/saves/' + two.pieceId + '/image',secondView)).bytes.equals(example(2).source.screenshot));
+  const gesture = { kind:'tap', start:0, end:1, requestId:randomUUID() };
+  for (const [jwt, ownView, foreign] of [[fresh,firstView,two],[second,secondView,one]] as const) {
+    assert.equal((await api(jwt,'/api/saves/' + foreign.pieceId + '/lookups',ownView,gesture)).status,404);
+  }
+  assert.equal((await sql('select from journal.lookups')).length,0);
+  assert.equal((await sql("select from journal.trace where event='published'")).length,1);
   await shutdown();
   phase = 'fresh backup';
   const next = backup(sibling);

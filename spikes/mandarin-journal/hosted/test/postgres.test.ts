@@ -64,10 +64,18 @@ const tables = [...importedTables, 'action_encounters', 'actions', 'attachments'
   'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'].sort();
 
 test('restore checks reject excess grants, unclassified data and drifted receipts', async () => {
+  const scope = await learner();
+  await save(web,scope,example(81).capture);
+  assert.ok(await workOnce(worker,await workerFor(scope)));
+  assert.deepEqual(await transaction(admin, integrity), []);
   for (const [statement, reason] of [
     ['grant update on control.restore to journal_web', /schema or grants/],
     ['grant update (held) on journal.jobs to journal_worker', /schema or grants/],
     ['create table public.unclassified (x int)', /Unexpected relation/],
+    ["update journal.originals set note='altered'", /fingerprint/],
+    ["update journal.attachments set bytes=bytes || decode('00','hex')", /fingerprint/],
+    ['delete from journal.interpretations', /publication receipt/],
+    ["delete from journal.trace where event='published'", /publication receipt/],
   ] as const) {
     await assert.rejects(transaction(admin, async db => {
       await db.query(statement);
@@ -113,6 +121,8 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
     assert.equal(rows[0].elevated, false);
     await assert.rejects(pool.query('set row_security=off; select * from journal.originals'), { code: '42501' });
     for (const query of ['select * from control.activations', 'select * from control.worker_health',
+      'update control.restore set opened_timeline=null', 'update control.learners set reviewed=true',
+      'update journal.jobs set held=false',
       'select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
       ...boardTables.filter(table => table !== 'intake_pieces' || pool === worker).map(table => 'select * from journal.' + table),
       'select * from journal.reflections', 'select * from journal.takeaways',
