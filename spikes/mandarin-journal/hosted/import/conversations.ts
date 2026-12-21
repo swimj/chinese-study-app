@@ -12,8 +12,8 @@ export const conversations: Area = ({ state }, id) => {
     return { thread_id: id('thread', t.id), position, title: t.title, source: reading ? null : t.source ?? null,
       reading_id: reading, quick_chat_at: instant(t.quickChatAt), hidden_from_bar: !!t.hiddenFromBar };
   });
-  function message(m: typeof tutor[number], position: number) {
-    const { id: localId, role, text, kind, attachmentId, wordIntakeId, wordRequestId, lookingInto,
+  function message(m: Omit<typeof tutor[number], 'id'>, position: number) {
+    const { role, text, kind, attachmentId, wordIntakeId, wordRequestId, lookingInto,
       captureOriginId, captureQuestionId, reference, ...details } = m;
     const mapped = reference && mapReference(reference, id);
     const { id: target, threadId, ...excerpt } = mapped ?? {};
@@ -31,10 +31,16 @@ export const conversations: Area = ({ state }, id) => {
       content: { ...details, ...(mapped && { reference: excerpt }) },
     };
   }
-  const messages = tutor.map((m, i) => ({ message_id: m.id ? id('tutor', m.id) : null, ...message(m, i) }));
-  const turns = threads.flatMap(t => t.turns.map((m, i) => ({
-    thread_id: id('thread', t.id), message_id: id('turn', m.id), ...message(m, i),
-  })));
+  const messages = tutor.map(({ id: key, ...m }, i) => ({
+    message_id: key ? id('tutor', key) : null, ...message(m, i),
+  }));
+  const turns = threads.flatMap((t, index) => t.turns.map(({ id: key, ...m }, i) => {
+    const chat = chats[index];
+    // Chat about an imported document can repeat its key as the turn
+    // source. Leave free-form sources and built-in excerpts alone.
+    if (chat.reading_id && m.source === t.source) m.source = chat.reading_id;
+    return { thread_id: chat.thread_id, message_id: id('turn', key), ...message(m, i) };
+  }));
   const summaries = reflections.map((r, position) => ({
     reflection_id: id('reflection', r.id), thread_id: id('thread', r.threadId), position,
     overview: r.overview, end_position: r.end,

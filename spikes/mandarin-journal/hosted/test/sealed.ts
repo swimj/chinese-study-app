@@ -64,9 +64,13 @@ export async function sealedJournal(release = 'v1', marker = 80) {
     state.threads[0].turns.push(
       { id: 'line', role: 'user', text: line, attachmentId, source: 'Original', reference },
       { id: 'answer', role: 'assistant', text: '来得正好！', source: 'Original' });
+    state.reading.imports.push({ id: 'doc', title: 'Article', kind: 'PDF', importMethod: 'pdf',
+      paragraphs: [{ id: 'p1', text: '今天下雨。' }] });
     state.threads.push({ id: 'quick', title: 'Aside', quickChatAt: at, hiddenFromBar: true,
       turns: [{ id: 'aside', role: 'user', text: '好久不见！', source: 'Before rename' }] },
-      { id: 'empty', title: 'Empty', turns: [] });
+      { id: 'empty', title: 'Empty', turns: [] },
+      { id: 'discussion', title: 'Article', source: 'doc',
+        turns: [{ id: 'read', role: 'user', text: '下雨了吗？', source: 'doc' }] });
     const reflection = { kind: 'reflection' as const, id: 'reflection', threadId, label: 'Conversation', quote: '刚到' };
     state.reflections.push({ id: reflection.id, threadId, end: 2, overview: 'Arrival',
       takeaways: [{ annotationId: 'note', messageId: 'line', quote: reflection.quote, text: 'Just arrived' }] });

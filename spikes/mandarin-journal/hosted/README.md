@@ -170,7 +170,8 @@ unavailable. The attachment store includes screenshots found only in history.
 turn visibility separately. `loadReflection` includes the conversation and
 quoted turns. `recentTutorMessages` returns the requested tail in original
 order. These reads include linked screenshot bytes and ordered saved results
-through word intakes. A capture question or follow-up points back to its
+for assistant messages matching the current word request. Earlier requests
+retain their own IDs. A capture question or follow-up points back to its
 recorded Tutor message. The reads have no new HTTP routes.
 
 `loadTutorContext` accepts a request or worker scope and an optional hosted

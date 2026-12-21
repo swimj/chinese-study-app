@@ -625,7 +625,7 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
     hiddenPieces: 1, hiddenByGroup: 1, encounters: 6, actions: 4, receipts: 4, actionEncounters: 3 });
   assert.deepEqual(counts.board, { archivedGroups: 1, deletedGroups: 1, hiddenItems: 3, intakes: 3, intakePieces: 2,
     media: 2, mediaDecisions: 2, mediaJobs: 1, pictures: 1 });
-  assert.deepEqual(counts.conversations, { threads: 3, activeThread: 1, hiddenThreads: 1, quickChats: 1, turns: 3,
+  assert.deepEqual(counts.conversations, { threads: 4, activeThread: 1, hiddenThreads: 1, quickChats: 1, turns: 4,
     hiddenTurns: 1, reflections: 1, takeaways: 1, tutorMessages: 8, hiddenObservations: 1 });
   assert.equal(counts.held.tutorDeliveries, 1);
   assert.equal(counts.unknown.tutorMessageIds, 1);
@@ -844,6 +844,9 @@ test('Talk, reflections and Tutor reads stay with the verified learner and match
     const quick = await loadConversation(single, scope, id('thread','quick'));
     assert.ok(quick?.hiddenFromBar);
     assert.equal(quick.quickChatAt, state.threads[1].quickChatAt);
+    const discussion = await loadConversation(single, scope, id('thread','discussion'));
+    assert.deepEqual(discussion?.reading, { id: id('reading','doc'), available: false });
+    assert.equal(discussion.turns[0].source, discussion.reading.id);
     const word = await reopen(single, scope, id('piece',f.word));
     assert.ok(word?.saved?.reference?.available);
     assert.equal(word.saved.reference.id, reflectionId);

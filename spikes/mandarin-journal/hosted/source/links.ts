@@ -28,7 +28,7 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
     if (!present) broken[category] = (broken[category] ?? 0) + 1;
   }
   const saved = new Set(s.saved.map(item => item.id));
-  const notes = new Set(s.annotationThreads.map(thread => thread.id));
+  const notes = new Map(s.annotationThreads.map(thread => [thread.id, thread.anchor]));
   const threads = new Map(s.threads.map(thread => [thread.id, thread]));
   const documents = new Map(documentsFor(s.reading).map(doc => [doc.id, doc.paragraphs]));
   const media = new Map(s.media.map(item => [item.id, item.anchor]));
@@ -41,7 +41,8 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
     if (typeof id === 'string') shots.add(id);
   }
   const reading = { ...s.reading, annotations: [...s.reading.annotations, ...readingNotes(s.annotationThreads)] };
-  for (const item of [...s.saved, ...s.tutor, ...s.threads.flatMap(thread => thread.turns)]) {
+  const messages = [...s.tutor, ...s.threads.flatMap(thread => thread.turns)];
+  for (const item of [...s.saved, ...messages]) {
     screenshot(item.attachmentId);
     const ref = item.reference;
     if (!ref) continue;
@@ -67,6 +68,15 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
   }
   link('activeThread', threads.has(s.activeThreadId));
   const intakes = new Map(s.wordIntakes.map(item => [item.id, item]));
+  const submissions = new Set(s.tutor.filter(m => m.role === 'user' && m.id).map(m => m.id));
+  for (const m of messages) {
+    if (m.captureOriginId) link('captureOrigin', submissions.has(m.captureOriginId));
+    if (m.captureQuestionId) link('captureQuestion', submissions.has(m.captureQuestionId));
+    // Earlier generations can outlive their intake's current request ID.
+    if (m.wordIntakeId) link('messageIntake', intakes.has(m.wordIntakeId));
+    if (m.lookingInto) link('messageIntake', intakes.has(m.lookingInto));
+    if (m.reference?.threadId) link('messageThread', threads.has(m.reference.threadId));
+  }
   for (const item of s.saved) {
     if (item.reference?.threadId) link('savedThread', threads.has(item.reference.threadId));
     if (item.triage?.status === 'done') {
@@ -87,7 +97,10 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
     const thread = threads.get(reflection.threadId);
     link('reflectionThread', thread);
     for (const item of reflection.takeaways) {
-      link('takeaway', notes.has(item.annotationId) && thread?.turns.some(turn => turn.id === item.messageId));
+      const anchor = notes.get(item.annotationId);
+      const turn = thread?.turns.find(t => t.id === item.messageId);
+      link('takeaway', turn && anchor?.surface === 'chat' && anchor.ownerId === reflection.threadId &&
+        anchor.startId === turn.id && anchor.endId === turn.id && anchor.quote === (item.quote || turn.text));
     }
   }
   for (const key of [...s.board.archivedGroups, ...s.board.deletedGroups]) {
