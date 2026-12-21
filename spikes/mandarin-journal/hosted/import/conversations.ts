@@ -18,7 +18,7 @@ export const conversations: Area = ({ state }, id) => {
     const mapped = reference && mapReference(reference, id);
     const { id: target, threadId, ...excerpt } = mapped ?? {};
     return {
-      position, role, body: text, kind: kind ?? null,
+      position, reply_to: null, role, body: text, kind: kind ?? null,
       attachment_id: attachmentId ? id('attachment', attachmentId) : null,
       intake_id: wordIntakeId ? id('intake', wordIntakeId) : null,
       request_id: wordRequestId ? id('request', wordRequestId) : null,
@@ -32,7 +32,7 @@ export const conversations: Area = ({ state }, id) => {
     };
   }
   const messages = tutor.map(({ id: key, ...m }, i) => ({
-    message_id: key ? id('tutor', key) : null, ...message(m, i),
+    piece_id: null, message_id: key ? id('tutor', key) : null, ...message(m, i),
   }));
   const turns = threads.flatMap((t, index) => t.turns.map(({ id: key, ...m }, i) => {
     const chat = chats[index];

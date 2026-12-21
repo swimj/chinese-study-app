@@ -410,6 +410,105 @@ async function restartDatabase({ worker, owner }) {
   assert.fail('Worker did not recover after PostgreSQL restart');
 }
 
+// Start without a worker. Reopen both a draft and an accepted message,
+// then exercise the packaged worker under the same access races as saves.
+async function conversations(page, owner, f, own, other) {
+  const section = page.locator('#conversation'), field = page.locator('#message');
+  const start = page.locator('#start-chat'), list = page.locator('#chats');
+  const send = section.getByRole('button', { name: 'Send', exact: true });
+  const imported = '/api/quick/' + hostedId(owner,'thread','open');
+  const tutor = '/api/saves/' + hostedId(owner,'piece',f.visible) + '/tutor';
+  for (const path of [imported,tutor]) {
+    const absent = path.replace(/[a-f0-9-]{36}/,randomUUID());
+    for (const [suffix, data] of [['',null],['',{ requestId: randomUUID(), revision: 0, text: 'foreign' }],
+      ['/retry',{ jobId: randomUUID() }], ...(path === imported ? [['/close',{}]] : [])]) {
+      const probe = base => api.fetch(base + suffix, { headers: other, method: data ? 'POST' : 'GET', ...(data && { data }) });
+      const [foreign, missing] = await Promise.all([probe(path),probe(absent)]);
+      assert.equal(foreign.status(),404);
+      assert.equal(missing.status(),404);
+      assert.deepEqual(await foreign.body(),await missing.body());
+      assert.match(foreign.headers()['cache-control'], /no-store/);
+    }
+  }
+  assert.deepEqual(await (await api.get('/api/quick',{ headers: other })).json(),[]);
+  await field.fill('question draft');
+  await list.getByText('Train').press('Enter');
+  await field.waitFor();
+  assert.equal(await field.inputValue(),'');
+  assert.deepEqual(await section.locator('p').allTextContents(),['我到车站了。80','赶上了吗？']);
+  await field.fill('赶上了。');
+  await page.reload();
+  await list.getByText('Train').click();
+  await field.waitFor();
+  assert.equal(await field.inputValue(),'赶上了。');
+  const newer = await api.post(imported,{ headers: own, data: { requestId: randomUUID(), revision: 2, text: '另一台设备' } });
+  assert.equal(newer.status(),200);
+  await send.press('Enter');
+  await section.getByText(/conversation changed/).waitFor();
+  await section.getByText('另一台设备').waitFor();
+  assert.equal(await field.inputValue(),'赶上了。');
+  // Simulate an exhausted lease before allowing any dispatch.
+  assert.equal((await db.query(`update journal.jobs set status='failed',attempts=3
+    where learner_id=$1 and kind='reply' and status='queued'`,[owner])).rowCount,1);
+  await section.getByText('Retry reply').click();
+  await section.getByText(/Reply pending/).waitFor();
+  const worker = await launch('run-worker');
+  await section.getByText(/Reply ready/).waitFor();
+  assert.equal(await field.inputValue(),'赶上了。');
+  await send.click();
+  await section.getByText('赶上了。').waitFor();
+  await section.getByText(/Reply ready/).waitFor();
+  await start.click();
+  await section.getByRole('heading',{ name:'Quick chat' }).waitFor();
+  await field.waitFor();
+  assert.equal(await field.inputValue(),'');
+  const long = '今天天气真好。' + '好'.repeat(55);
+  await field.fill(long);
+  const paused = hold('reply.replied',owner);
+  await send.press('Enter');
+  const pending = await paused;
+  await section.getByText(/Reply pending/).waitFor();
+  await browser.close();
+  pending.release();
+  const returned = await visit(360,'C');
+  await returned.addStyleTag({ content: ':root { font-size: 150% }' });
+  await returned.locator('#chats').getByText(/今天天气/).click();
+  const reopened = returned.locator('#conversation');
+  await reopened.getByText(/Reply ready/).waitFor();
+  assert.deepEqual(await reopened.locator('p').allTextContents(),[long,'嗯，我在听。你接着说。']);
+  assert.ok(await returned.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+  await returned.screenshot({ path: '.local/hosted/quick.png', fullPage: true });
+  await reopened.getByText('Close quick chat').click();
+  await returned.locator('#chats').getByText(/今天天气/).waitFor({ state:'detached' });
+  await returned.locator('#list button').last().click();
+  const question = returned.locator('#message');
+  await question.waitFor();
+  // A different sign-in session cannot inherit the earlier Tutor draft.
+  assert.equal(await question.inputValue(),'');
+  await question.fill('How do I read this?');
+  const thinking = hold('reply.replied',owner);
+  await reopened.getByText('Ask Tutor',{ exact:true }).click();
+  const delayed = await thinking;
+  await reopened.getByText(/Reply pending/).waitFor();
+  await question.fill('private unsent follow-up');
+  await returned.locator('#exit').click();
+  await returned.getByText('Sign in C').waitFor();
+  delayed.release();
+  await until('one Tutor answer after sign-out', async () =>
+    (await db.query('select from journal.tutor_messages where learner_id=$1 and reply_to is not null',[owner])).rowCount === 1);
+  assert.equal(await returned.locator('#message').count(),0);
+  assert.equal(await returned.evaluate(() => sessionStorage.getItem('journal.chats')),null);
+  assert.doesNotMatch(await returned.locator('body').innerText(),/Test reply|private unsent/);
+  await browser.close();
+  const fresh = await visit(1000,'C');
+  await fresh.locator('#list button').last().click();
+  await fresh.locator('#conversation').getByText(/Reply ready/).waitFor();
+  assert.equal(await fresh.locator('#message').inputValue(),'');
+  assert.equal(await fresh.locator('#conversation p').count(),2);
+  await fresh.screenshot({ path: '.local/hosted/tutor.png', fullPage: true });
+  await stop(worker);
+}
+
 async function reopenImport() {
   const owner = operator('invite', 'user_C', 'UTC');
   operator('disable', owner);
@@ -459,6 +558,7 @@ async function reopenImport() {
     assert.equal(await page.locator('#lookups').count(), 0);
     assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
     assert.ok(!dispatches.some(d => d.learnerId === owner));
+    await conversations(page,owner,f,own,other);
     await browser.close();
     operator('disable', owner);
   } finally { f.cleanup(); }

@@ -7,6 +7,7 @@ const gate = byId('gate'), journal = byId('journal'), exit = byId('exit');
 const draftKey = 'journal.capture', activeKey = 'journal.activeSession';
 const controller = new AbortController();
 const signal = controller.signal;
+let chatDrafts = new Map();
 let session, view, imageUrl, recheck = 0;
 
 // Sample before the deferred Clerk scripts run. Another tab can change
@@ -28,7 +29,11 @@ function closeView(message, clear = true) {
   controller.abort();
   releaseImage();
   journal.replaceChildren();
-  if (clear) storeDraft(null);
+  if (clear) {
+    storeDraft(null);
+    chatDrafts.clear();
+    storeChatDraft('', null);
+  }
   gate.textContent = message;
   exit.hidden = true;
   byId('reload').hidden = false;
@@ -280,11 +285,223 @@ function importedPiece({ piece, note }) {
   return content;
 }
 
+// The tab may inherit sessionStorage from its opener. Only a reload of
+// the verified view can restore its drafts. Paths include the parent ID.
+function loadChatDrafts() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem('journal.chats') || 'null');
+    if (performance.getEntriesByType('navigation')[0]?.type === 'reload' && saved?.view === view) {
+      chatDrafts = new Map(saved.entries);
+    } else sessionStorage.removeItem('journal.chats');
+  } catch { /* Keep drafts in memory if storage is unavailable. */ }
+}
+
+function storeChatDraft(path, draft) {
+  if (draft) chatDrafts.set(path, draft);
+  else chatDrafts.delete(path);
+  try {
+    sessionStorage.removeItem('journal.chats');
+    if (chatDrafts.size) sessionStorage.setItem('journal.chats', JSON.stringify({ view, entries: [...chatDrafts] }));
+  } catch { /* Never put drafts in shared storage. */ }
+}
+
+let chatListVersion = 0;
+async function quickList() {
+  const list = byId('chats'), version = ++chatListVersion;
+  try {
+    const rows = await request('quick');
+    if (!current() || version !== chatListVersion) return;
+    list.replaceChildren();
+    for (const { threadId, title } of rows) {
+      const button = element('button', title);
+      button.onclick = () => { if (current()) openQuick(threadId); };
+      list.append(button);
+    }
+  } catch {
+    if (current() && version === chatListVersion) list.textContent = 'Could not load chats. Reload to retry.';
+  }
+}
+
+function setupChats() {
+  loadChatDrafts();
+  quickList();
+  const start = byId('start-chat');
+  let requestId;
+  start.onclick = async () => {
+    if (!current() || start.disabled) return;
+    start.disabled = true;
+    requestId ??= crypto.randomUUID();
+    const selected = selection;
+    try {
+      const { threadId } = await request('quick', { requestId });
+      if (!current()) return;
+      requestId = undefined;
+      start.textContent = 'New quick chat';
+      quickList();
+      if (selected === selection) openQuick(threadId);
+    } catch {
+      if (current()) start.textContent = 'Retry starting chat';
+    } finally {
+      if (current()) start.disabled = false;
+    }
+  };
+}
+
+function hideConversation() {
+  const section = byId('conversation');
+  section.hidden = true;
+  section.replaceChildren();
+}
+
+function openQuick(id) {
+  const selected = ++selection;
+  releaseImage();
+  byId('original').hidden = true;
+  byId('original').replaceChildren();
+  showConversation('quick/' + id, () => current() && selection === selected, true);
+}
+
+function showConversation(path, active, quick = false) {
+  const section = byId('conversation');
+  const title = element('h2', quick ? 'Quick chat' : 'Tutor follow-up');
+  const turns = element('div', '');
+  const status = element('div', 'Opening…');
+  status.setAttribute('role', 'status');
+  const feedback = element('div', '');
+  feedback.setAttribute('role', 'alert');
+  const form = element('form', '');
+  const label = element('label', quick ? 'Message' : 'Ask about this piece');
+  const field = element('textarea', '');
+  label.htmlFor = field.id = 'message';
+  field.rows = 3;
+  field.maxLength = 20000;
+  field.required = true;
+  field.autocomplete = 'off';
+  const send = element('button', quick ? 'Send' : 'Ask Tutor');
+  send.type = 'submit';
+  const retry = element('button', 'Retry reply');
+  const close = element('button', 'Close quick chat');
+  const reload = element('button', 'Refresh conversation');
+  form.append(label, field, send);
+  form.hidden = retry.hidden = reload.hidden = true;
+  section.hidden = false;
+  section.replaceChildren(title, turns, status, feedback, retry, form, reload);
+  if (quick) {
+    section.append(close);
+    section.focus();
+  }
+
+  let data, timer, busy = false;
+  let draft = chatDrafts.get(path);
+  field.value = draft?.text ?? '';
+  field.oninput = () => {
+    if (!active()) return;
+    draft = field.value && { text: field.value, requestId: crypto.randomUUID() };
+    storeChatDraft(path, draft);
+    feedback.textContent = '';
+  };
+
+  function controls() {
+    close.disabled = retry.disabled = reload.disabled = busy;
+    send.disabled = busy || !data || ['pending','failed'].includes(data.status);
+  }
+
+  function render(next) {
+    data = next;
+    if (draft && data.messages.some(m => m.requestId === draft.requestId)) {
+      storeChatDraft(path, null);
+      draft = null;
+      field.value = '';
+    }
+    if (quick) title.textContent = data.title;
+    turns.replaceChildren();
+    for (const { role, text } of data.messages) {
+      const who = role === 'user' ? 'You' : quick ? 'Conversation partner' : 'Tutor';
+      turns.append(element('strong', who), element('p', text));
+    }
+    status.textContent = {
+      pending: 'Reply pending…', ready: 'Reply ready · Test result',
+      failed: 'Reply failed. Your message is saved.', cancelled: 'Reply cancelled.',
+    }[data.status] ?? '';
+    form.hidden = false;
+    retry.hidden = !data.retryId;
+    reload.hidden = true;
+    if (data.status === 'pending') timer = setTimeout(() => update(), 1000);
+  }
+
+  async function update(action) {
+    if (!active() || busy) return;
+    busy = true;
+    clearTimeout(timer);
+    controls();
+    try {
+      if (action === 'close') {
+        await request(path + '/close', {});
+        if (!current()) return;
+        storeChatDraft(path, null);
+        quickList();
+        if (!active()) return;
+        ++selection;
+        hideConversation();
+        byId('start-chat').focus();
+        return;
+      }
+      if (action === 'send' || action === 'retry') {
+        feedback.textContent = '';
+        try {
+          if (action === 'send') {
+            // Retry an ambiguous response with the original request and
+            // revision, even when a reload already shows the accepted turn.
+            field.readOnly = true;
+            draft.revision ??= data.revision;
+            storeChatDraft(path, draft);
+            await request(path, draft);
+            if (!current()) return;
+            if (chatDrafts.get(path) === draft) storeChatDraft(path, null);
+            if (!active()) return;
+            draft = null;
+            field.value = '';
+            if (quick) quickList();
+          } else await request(path + '/retry', { jobId: data.retryId });
+        } catch (error) {
+          if (!active() || error.message !== '412') throw error;
+          if (action === 'send') {
+            draft = { text: field.value, requestId: crypto.randomUUID() };
+            storeChatDraft(path, draft);
+          }
+          feedback.textContent = 'This conversation changed. Read the latest messages before sending.';
+        }
+      }
+      if (!active()) return;
+      const next = await request(path);
+      if (active()) render(next);
+    } catch (error) {
+      if (!active()) return;
+      status.textContent = error.message === '404' ? 'Conversation unavailable.' :
+        'Could not confirm the latest messages. Refresh to check.';
+      reload.hidden = false;
+      if (quick) quickList();
+    } finally {
+      busy = field.readOnly = false;
+      if (active()) controls();
+    }
+  }
+  form.onsubmit = event => {
+    event.preventDefault();
+    if (draft && field.value.trim() && !send.disabled) update('send');
+  };
+  retry.onclick = () => update('retry');
+  close.onclick = () => update('close');
+  reload.onclick = () => update();
+  update();
+}
+
 let selection = 0;
 async function openNote(id) {
   const section = byId('original'), selected = ++selection;
   const active = () => current() && selected === selection;
   const path = 'saves/' + id;
+  hideConversation();
   releaseImage();
   section.hidden = false;
   section.textContent = 'Opening…';
@@ -305,6 +522,7 @@ async function openNote(id) {
       image.src = imageUrl = URL.createObjectURL(blob);
       section.insertBefore(image, status);
     }
+    showConversation(path + '/tutor', active);
     if (note.status === 'unrequested') return;
     let data = note;
     while (active() && data.status === 'pending') {
@@ -449,6 +667,7 @@ async function verify() {
       localStorage.setItem(activeKey, session.id);
       view = result.view;
       captureForm();
+      setupChats();
       historyList();
     }
     gate.textContent = '';
@@ -465,6 +684,7 @@ async function boot() {
   session = Clerk.session;
   if (!session) {
     storeDraft(null);
+    storeChatDraft('', null);
     gate.textContent = '';
     Clerk.mountSignIn(gate, { routing: 'hash', forceRedirectUrl: location.origin });
     return;

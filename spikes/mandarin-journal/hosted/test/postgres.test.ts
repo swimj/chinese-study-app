@@ -11,7 +11,9 @@ import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { bind, transaction, AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { loadConversation, loadReflection, loadTutorContext, recentTutorMessages } from '../storage/conversations.ts';
 import { conversationContext } from '../../conversation-context.ts';
-import { runWorker, stub, workOnce } from '../worker.ts';
+import * as chat from '../storage/replies.ts';
+import type { ReplyInput } from '../storage/reply-worker.ts';
+import { runWorker, stub, workOnce, replyStub } from '../worker.ts';
 import { settings } from '../import/records.ts';
 import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
@@ -270,19 +272,23 @@ async function state(scope: RequestScope) {
 
 const done = (attempts: number) => ({ status: 'done', attempts, released: true, effects: 1, published: 1 });
 
+async function killAt(scope: RequestScope, phase: string) {
+  const child = fork(new URL('crash-worker.ts', import.meta.url), [scope.learnerId, phase]);
+  const exit = once(child, 'exit');
+  try {
+    const message = await Promise.race([once(child, 'message'), exit]);
+    assert.equal(message[0], phase);
+  } finally {
+    child.kill('SIGKILL');
+    assert.equal((await exit)[1], 'SIGKILL');
+  }
+}
+
 for (const phase of ['claimed', 'replied', 'committed']) {
   test('SIGKILL after ' + phase + ' leaves one effect after restart', { timeout: 15000 }, async () => {
     const scope = await learner();
     await save(web, scope, example(5).capture);
-    const child = fork(new URL('crash-worker.ts', import.meta.url), [scope.learnerId, phase]);
-    const exit = once(child, 'exit');
-    try {
-      const message = await Promise.race([once(child, 'message'), exit]);
-      assert.equal(message[0], phase);
-    } finally {
-      child.kill('SIGKILL');
-      assert.equal((await exit)[1], 'SIGKILL');
-    }
+    await killAt(scope, phase);
     if (phase !== 'committed') await expire(scope);
     const next = await workerFor(scope);
     assert.equal(await workOnce(worker, next), phase !== 'committed');
@@ -625,7 +631,7 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
     hiddenPieces: 1, hiddenByGroup: 1, encounters: 6, actions: 4, receipts: 4, actionEncounters: 3 });
   assert.deepEqual(counts.board, { archivedGroups: 1, deletedGroups: 1, hiddenItems: 3, intakes: 3, intakePieces: 2,
     media: 2, mediaDecisions: 2, mediaJobs: 1, pictures: 1 });
-  assert.deepEqual(counts.conversations, { threads: 4, activeThread: 1, hiddenThreads: 1, quickChats: 1, turns: 4,
+  assert.deepEqual(counts.conversations, { threads: 5, activeThread: 1, hiddenThreads: 1, quickChats: 2, turns: 6,
     hiddenTurns: 1, reflections: 1, takeaways: 1, tutorMessages: 8, hiddenObservations: 1 });
   assert.equal(counts.held.tutorDeliveries, 1);
   assert.equal(counts.unknown.tutorMessageIds, 1);
@@ -893,4 +899,168 @@ test('Talk, reflections and Tutor reads stay with the verified learner and match
     await assert.rejects(loadTutorContext(worker, workerScope), AccessDenied);
     await assert.rejects(loadConversation(single, scope, first), AccessDenied);
   }
+});
+
+const sendText = (text: string, revision = 0) => ({ requestId: randomUUID(), revision, text });
+
+for (const phase of ['claimed','replied','committed']) {
+  test('reply worker killed after ' + phase + ' recovers exactly once', { timeout: 15000 }, async () => {
+    const scope = await learner();
+    const { threadId } = await chat.startQuick(web, scope, randomUUID());
+    const request = sendText('我们走吧。');
+    const receipt = await chat.sendQuick(web, scope, threadId, request);
+    await killAt(scope, 'reply.' + phase);
+    if (phase !== 'committed') await expire(scope);
+    const next = await workerFor(scope);
+    assert.equal(await workOnce(worker, next), phase !== 'committed');
+    assert.equal(await workOnce(worker, next), false);
+    assert.deepEqual(await chat.sendQuick(web, scope, threadId, request), receipt);
+    const result = await chat.readMessages(web, scope, { kind: 'quick', threadId });
+    assert.equal(result?.status, 'ready');
+    assert.deepEqual(result.messages.map(m => m.role), ['user','assistant']);
+    assert.equal(result.messages[0].id, receipt?.messageId);
+    assert.equal((await state(scope))[0].published, 1);
+  });
+}
+
+test('quick send rolls back, replays, rejects stale edits and finishes after close', async () => {
+  const a = await learner(), b = await learner();
+  const start = randomUUID();
+  const { threadId } = await chat.startQuick(web, a, start);
+  assert.deepEqual(await chat.startQuick(web, a, start), { threadId });
+  const empty = await chat.startQuick(web, a, randomUUID());
+  const target = { kind: 'quick' as const, threadId };
+  const input = sendText('  好  久\n' + '🌱'.repeat(37));
+  const send = () => chat.sendQuick(web, a, threadId, input);
+  await admin.query('revoke insert (quick_turn) on journal.jobs from journal_web');
+  try { await assert.rejects(send, { code: '42501' }); }
+  finally { await admin.query('grant insert (quick_turn) on journal.jobs to journal_web'); }
+  assert.equal((await chat.readMessages(web, a, target))?.revision, 0);
+  const [one, two] = await Promise.all([send(),send()]);
+  assert.ok(one);
+  assert.deepEqual(one,two);
+  await assert.rejects(chat.sendQuick(web, a, threadId, { ...input, text: 'different' }), RequestConflict);
+  await assert.rejects(chat.sendQuick(web, a, empty.threadId, input), RequestConflict);
+  await assert.rejects(chat.sendQuick(web, a, threadId, sendText('stale')), chat.ConversationChanged);
+  await assert.rejects(chat.sendQuick(web, a, threadId, sendText('busy',1)), chat.ConversationChanged);
+  assert.deepEqual((await chat.listQuick(web,a))[0], { threadId, title: '好 久 ' + '🌱'.repeat(31) + '…' });
+  assert.deepEqual(await chat.listQuick(web,b), []);
+  assert.equal(await chat.sendQuick(web,b,threadId,input), null);
+  assert.equal(await chat.closeQuick(web,b,threadId), false);
+  assert.ok(await chat.closeQuick(web,a,empty.threadId));
+  assert.equal(await loadConversation(web,a,empty.threadId), null);
+  assert.ok(await chat.closeQuick(web,a,threadId));
+  assert.deepEqual(await send(),one);
+  assert.deepEqual(await chat.listQuick(web,a), []);
+  assert.equal(await chat.readMessages(web,a,target), null);
+  assert.ok(await workOnce(worker, await workerFor(a)));
+  const kept = await loadConversation(web,a,threadId);
+  assert.ok(kept?.hiddenFromBar);
+  assert.equal(kept.turns.length, 2);
+  assert.equal(kept.turns[0].text, input.text);
+});
+
+test('failed question keeps the user message and retries the same job with distinct attempts', async () => {
+  const a = await learner(), b = await learner(), owner = await workerFor(a);
+  const { pieceId } = await save(web,a,example(43).capture);
+  await workOnce(worker,owner);
+  const target = { kind: 'tutor' as const, pieceId };
+  const input = sendText('Can you save this and give me practice?');
+  const first = await chat.askTutor(web,a,pieceId,input);
+  assert.ok(first);
+  for (let i = 0; i < 3; i++) {
+    assert.ok(await workOnce(worker,owner,stub,async () => { throw new Error('synthetic failure'); }));
+    await admin.query('update journal.jobs set available_at=now() where learner_id=$1', [a.learnerId]);
+  }
+  const failed = await chat.readMessages(web,a,target);
+  assert.equal(failed?.status, 'failed');
+  assert.ok(failed.retryId);
+  assert.equal(failed.messages.length, 1);
+  assert.equal(failed.messages[0].text, input.text);
+  assert.equal(await chat.retryReply(web,b,target,failed.retryId), null);
+  assert.ok(await chat.retryReply(web,a,target,failed.retryId));
+  assert.ok(await workOnce(worker,owner));
+  assert.deepEqual(await chat.askTutor(web,a,pieceId,input), first);
+  await assert.rejects(chat.askTutor(web,a,pieceId,{ ...input, text: 'changed' }), RequestConflict);
+  const messages = await recentTutorMessages(web,a,10);
+  assert.deepEqual(messages.map(m => m.role), ['user','assistant']);
+  assert.match(messages[1].text, /unavailable/);
+  assert.equal((await chat.readMessages(web,a,target))?.status, 'ready');
+  assert.deepEqual((await admin.query(`
+    select attempts,status from journal.jobs where learner_id=$1 and kind='reply'`, [a.learnerId])).rows,
+  [{ attempts: 4, status: 'done' }]);
+});
+
+test('two learners continue imported chats and ask about screenshots with isolated, bounded model inputs', async t => {
+  const request = sendText('你好', 2), question = sendText('Which line?');
+  const pair = await Promise.all([81,82].map(async marker => {
+    const f = await sealedJournal('v1',marker);
+    t.after(f.cleanup);
+    const { learnerId: owner } = await learner();
+    await setEnabled(migrator,owner,false);
+    await runImport(importer,{ ...f, mode:'load', learner:owner, confirm:owner });
+    const scope = verifiedRequest(await setEnabled(migrator,owner,true));
+    const threadId = hostedId(owner,'thread','open'), pieceId = hostedId(owner,'piece',f.visible);
+    assert.deepEqual(await chat.listQuick(web,scope), [{ threadId, title: 'Train' }]);
+    for (const key of ['first','quick','discussion']) {
+      assert.equal(await chat.sendQuick(web,scope,hostedId(owner,'thread',key),request),null);
+    }
+    assert.equal(await chat.askTutor(web,scope,hostedId(owner,'piece',f.hidden),question),null);
+    return { scope, threadId, pieceId, f, marker };
+  }));
+  await Promise.all(pair.map(async ({ scope, threadId, pieceId, f, marker }, i) => {
+    const other = pair[1-i];
+    const who = await workerFor(scope);
+    assert.equal(await chat.readMessages(web,scope,{kind:'quick',threadId:other.threadId}),null);
+    assert.equal(await chat.askTutor(web,scope,other.pieceId,question),null);
+    assert.ok(await chat.sendQuick(web,scope,threadId,request));
+    assert.ok(await chat.askTutor(web,scope,pieceId,question));
+    const calls: ReplyInput[] = [];
+    const respond = async (input: ReplyInput) => { calls.push(input); return replyStub(input); };
+    assert.ok(await workOnce(worker,who,stub,respond));
+    assert.ok(await workOnce(worker,who,stub,respond));
+    assert.equal(await workOnce(worker,who,stub,respond),false);
+    assert.deepEqual(calls[0], { kind:'quick', topic:'Train', source:'Train', message:request.text,
+      recentChatTurns: [{ role:'user', text:'我到车站了。'+marker, source:'Train' },
+        { role:'assistant', text:'赶上了吗？', source:'Train' }] });
+    const tutor = calls[1];
+    assert.equal(tutor.kind,'tutor');
+    assert.equal(tutor.message,question.text);
+    assert.deepEqual(tutor.jpeg,f.jpeg);
+    assert.equal(tutor.note,f.text);
+    assert.equal(tutor.piece?.title,(await reopen(web,scope,pieceId))?.saved?.title);
+    assert.equal(tutor.recentTutorTurns.length,8);
+    assert.equal(tutor.recentTutorTurns[1].text,'哪儿？'+marker);
+    assert.ok(!JSON.stringify(calls).includes('哪儿？'+other.marker));
+    assert.deepEqual((await loadConversation(web,scope,threadId))?.turns.map(m => m.role),
+      ['user','assistant','user','assistant']);
+    assert.equal((await recentTutorMessages(web,scope,2))[0].text, question.text);
+  }));
+});
+
+test('disablement fences a dispatched reply, and runtime grants protect role, source and lease', async () => {
+  const scope = await learner(), other = await learner(), who = await workerFor(scope);
+  const { threadId } = await chat.startQuick(web,scope,randomUUID());
+  const input = sendText('晚安');
+  const receipt = await chat.sendQuick(web,scope,threadId,input);
+  assert.ok(receipt);
+  await assert.rejects(scoped(web,scope,db => db.query("update journal.jobs set status='done'")), { code:'42501' });
+  await assert.rejects(scoped(web,scope,db => db.query("update journal.turns set body='changed'")), { code:'42501' });
+  await assert.rejects(scoped(worker,who,db => db.query(`
+    insert into journal.turns(learner_id,thread_id,position,message_id,role,body,content,reply_to)
+    values ($1,$2,1,gen_random_uuid(),'user','wrong','{}',$3)`,[scope.learnerId,threadId,receipt.messageId])), { code:'42501' });
+  const foreign = await chat.startQuick(web,other,randomUUID());
+  await assert.rejects(scoped(worker,who,db => db.query(`
+    insert into journal.turns(learner_id,thread_id,position,message_id,role,body,content,reply_to)
+    values ($1,$2,1,gen_random_uuid(),'assistant','wrong','{}',$3)`,[scope.learnerId,foreign.threadId,receipt.messageId])), { code:'23503' });
+  const published = await workOnce(worker,who,stub,async input => {
+    await setEnabled(migrator,scope.learnerId,false);
+    return replyStub(input);
+  });
+  assert.equal(published,false);
+  const fresh = verifiedRequest(await setEnabled(migrator,scope.learnerId,true));
+  const stopped = await chat.readMessages(web,fresh,{kind:'quick',threadId});
+  assert.equal(stopped?.status,'cancelled');
+  assert.equal(stopped.messages.length,1);
+  assert.equal(await workOnce(worker,await workerFor(fresh)),false);
 });

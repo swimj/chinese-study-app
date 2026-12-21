@@ -69,6 +69,10 @@ export async function sealedJournal(release = 'v1', marker = 80) {
     state.threads.push({ id: 'quick', title: 'Aside', quickChatAt: at, hiddenFromBar: true,
       turns: [{ id: 'aside', role: 'user', text: '好久不见！', source: 'Before rename' }] },
       { id: 'empty', title: 'Empty', turns: [] },
+      { id: 'open', title: 'Train', quickChatAt: at, turns: [
+        { id: 'station', role: 'user', text: '我到车站了。' + marker, source: 'Train' },
+        { id: 'train', role: 'assistant', text: '赶上了吗？', source: 'Train' },
+      ] },
       { id: 'discussion', title: 'Article', source: 'doc',
         turns: [{ id: 'read', role: 'user', text: '下雨了吗？', source: 'doc' }] });
     const reflection = { kind: 'reflection' as const, id: 'reflection', threadId, label: 'Conversation', quote: '刚到' };

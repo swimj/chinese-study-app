@@ -25,3 +25,4 @@
 !language-assets/registry/v1.json
 !language-assets/registry/transitions/seed-to-v1.jsonl
 !language-assets/briefs/catalog-v1.md
+!history-view.ts
