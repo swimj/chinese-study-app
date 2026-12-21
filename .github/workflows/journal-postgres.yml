@@ -38,6 +38,8 @@ jobs:
           sudo apt-get install -y pgbackrest
           pgbackrest version
           PATH=/usr/lib/postgresql/17/bin:$PATH bash hosted/test/postgres.sh pitr
+      - name: Rehearse a closed full restore and restore its new backup
+        run: PATH=/usr/lib/postgresql/17/bin:$PATH bash hosted/test/postgres.sh restore
       - name: Exercise two-account isolation and worker recovery over HTTPS
         run: |
           sudo apt-get install -y caddy

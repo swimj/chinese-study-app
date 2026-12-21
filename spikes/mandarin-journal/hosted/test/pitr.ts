@@ -7,7 +7,7 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { once } from 'node:events';
 import { bootstrap, migrate, provision } from '../storage/admin.ts';
 import { save, reopen } from '../storage/captures.ts';
-import { verifiedRequest } from '../storage/transaction.ts';
+import { AccessDenied, verifiedRequest } from '../storage/transaction.ts';
 import { assess } from '../recovery/status.ts';
 import { connect, example } from './fixture.ts';
 
@@ -116,9 +116,11 @@ const worker = connect('journal_worker', 4, 'journal');
 // pg_ctl -w also accepts a server open for read-only hot standby queries.
 await until(async () => !(await owner.query('select pg_is_in_recovery() as recovering')).rows[0].recovering);
 assert.equal((await owner.query('show archive_mode')).rows[0].archive_mode, 'off');
-assert.deepEqual((await reopen(reader, b, earlier.pieceId))?.jpeg, example(2).source.screenshot);
-assert.equal(await reopen(reader, a, earlier.pieceId), null);
-assert.equal(await reopen(reader, a, later.pieceId), null);
+await assert.rejects(reopen(reader, b, earlier.pieceId), AccessDenied);
+const recovered = await owner.query(`select learner_id, piece_id, bytes from journal.pieces
+  join journal.originals using (learner_id, original_id) join journal.attachments using (learner_id, attachment_id)
+  where piece_id in ($1,$2)`, [earlier.pieceId, later.pieceId]);
+assert.deepEqual(recovered.rows, [{ learner_id: b.learnerId, piece_id: earlier.pieceId, bytes: example(2).source.screenshot }]);
 for (const role of [reader, worker]) {
   assert.equal((await role.query('select count(*) from journal.originals')).rows[0].count, '0');
   await assert.rejects(role.query('set role journal_owner'), { code: '42501' });
@@ -128,7 +130,7 @@ assert.equal((await owner.query(`select bool_and(relrowsecurity and relforcerows
   from pg_class where relnamespace='journal'::regnamespace and relkind='r'`)).rows[0].forced, true);
 await worker.query('select journal.worker_polled()');
 const report = assess(probe(restored), 'unknown');
-assert.equal(report.checks.worker, 'ok');
+assert.equal(report.checks.worker, 'attention');
 assert.equal(typeof report.oldestWaitingSeconds, 'number');
 assert.equal(typeof report.totalMiB, 'number');
 assert.equal(typeof report.oldestPendingWalSeconds, 'number');

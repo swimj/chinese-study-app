@@ -19,6 +19,7 @@ import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
 import { sealedJournal } from './sealed.ts';
+import { integrity } from '../recovery/integrity.ts';
 import { releases } from './releases.ts';
 import { connect, example, image, storageDatabase } from './fixture.ts';
 
@@ -37,9 +38,12 @@ before(async () => {
     await migrate(setup);
     await migrate(setup);
   } finally { await setup.end(); }
+  assert.deepEqual(await transaction(admin, integrity), []);
   // Copy the pristine schema before provisioning any learners. The roles
   // are cluster-wide. The second database also exercises the actual CLI.
   await admin.query('create database journal template ' + storageDatabase);
+  // CREATE DATABASE copies the schema but leaves database grants at defaults.
+  await admin.query('revoke create, temporary on database journal from public');
 });
 after(async () => {
   await Promise.all([admin, migrator, web, single, worker, importer].map(pool => pool.end()));
@@ -60,6 +64,36 @@ const boardTables = ['board_groups','hidden_items','intake_pieces','media','medi
 const importedTables = [...boardTables, ...conversationTables];
 const tables = [...importedTables, 'action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
   'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'].sort();
+
+test('restore checks reject excess grants, unclassified data and drifted receipts', async () => {
+  const scope = await learner();
+  const { pieceId } = await save(web,scope,example(81).capture);
+  const owner = await workerFor(scope);
+  assert.ok(await workOnce(worker,owner));
+  const { threadId } = await chat.startQuick(web,scope,randomUUID());
+  assert.ok(await chat.sendQuick(web,scope,threadId,{ requestId:randomUUID(),revision:0,text:'Question' }));
+  assert.ok(await chat.askTutor(web,scope,pieceId,{ requestId:randomUUID(),revision:0,text:'Follow-up' }));
+  assert.deepEqual(await transaction(admin,integrity), [{ kind:'reply',count:2 }]);
+  assert.ok(await workOnce(worker,owner));
+  assert.ok(await workOnce(worker,owner));
+  assert.deepEqual(await transaction(admin, integrity), []);
+  for (const [statement, reason] of [
+    ['grant update on control.restore to journal_web', /schema or grants/],
+    ['grant update (held) on journal.jobs to journal_worker', /schema or grants/],
+    ['create table public.unclassified (x int)', /Unexpected relation/],
+    ["update journal.originals set note='altered'", /fingerprint/],
+    ["update journal.attachments set bytes=bytes || decode('00','hex')", /fingerprint/],
+    ["update journal.turns set body='altered' where role='user'", /reply link or fingerprint/],
+    ["delete from journal.tutor_messages where role='assistant'", /reply link or fingerprint/],
+    ['delete from journal.interpretations', /publication receipt/],
+    ["delete from journal.trace where event='published'", /publication receipt/],
+  ] as const) {
+    await assert.rejects(transaction(admin, async db => {
+      await db.query(statement);
+      await integrity(db);
+    }), reason);
+  }
+});
 
 test('all learner relations have forced RLS, a primary key and learner-first indexes and references', async () => {
   const { rows } = await admin.query(`
@@ -98,6 +132,8 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
     assert.equal(rows[0].elevated, false);
     await assert.rejects(pool.query('set row_security=off; select * from journal.originals'), { code: '42501' });
     for (const query of ['select * from control.activations', 'select * from control.worker_health',
+      'update control.restore set opened_timeline=null', 'update control.learners set reviewed=true',
+      'update journal.jobs set held=false',
       'select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
       ...boardTables.filter(table => table !== 'intake_pieces' || pool === worker).map(table => 'select * from journal.' + table),
       'select * from journal.reflections', 'select * from journal.takeaways',
@@ -599,9 +635,9 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
   const absent = randomUUID();
   await assert.rejects(runImport(importer, { ...options, learner: absent, confirm: absent }), /disabled learner/);
   await assert.rejects(runImport(importer, { ...options, ...wrong }), /language release/);
-  await admin.query("insert into control.migrations(version) values ('005_unknown')");
+  await admin.query("insert into control.migrations(version) values ('010_unknown')");
   try { await assert.rejects(load, /migrations/); }
-  finally { await admin.query("delete from control.migrations where version='005_unknown'"); }
+  finally { await admin.query("delete from control.migrations where version='010_unknown'"); }
 
   await setEnabled(migrator, b.learnerId, false);
   await runImport(importer, { ...options, learner: b.learnerId, confirm: b.learnerId });
@@ -692,6 +728,21 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
   const verifier = connect('journal_importer', 1, 'journal');
   try { assert.deepEqual(await runImport(verifier, { ...options, mode: 'compare' }), counts); }
   finally { await verifier.end(); }
+
+  // This copy contains a conversations-v3 import, including an intake with a
+  // receipt but no saved result. Historical work must stay out of the queue.
+  const restored = connect('postgres', 1, 'journal');
+  try {
+    assert.deepEqual(await transaction(restored, integrity), []);
+    await assert.rejects(transaction(restored, async db => {
+      await db.query('delete from journal.intake_pieces');
+      await integrity(db);
+    }), /Invalid import receipt/);
+    await assert.rejects(transaction(restored, async db => {
+      await db.query('delete from journal.takeaways');
+      await integrity(db);
+    }), /Invalid import receipt/);
+  } finally { await restored.end(); }
   assert.equal(readSource(f.copy, f.manifest).manifestDigest, source.manifestDigest);
 
   const piece = (learner: string) => hostedId(learner, 'piece', f.visible);

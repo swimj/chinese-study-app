@@ -8,14 +8,13 @@ import { activate, prepare, lookup } from '../recovery/archive.ts';
 import { versions } from '../storage/admin.ts';
 
 const hash = (text: string) => createHash('sha256').update(text).digest('hex');
-function fixture(dir: string, version: number) {
+export function fixture(dir: string, version: number, git = hash('v' + version).slice(0,40)) {
   const store = (path: string, value: string) => {
     mkdirSync(dirname(join(dir,path)), { recursive: true });
     writeFileSync(join(dir,path), value);
     return hash(value);
   };
   const id = 'v' + version;
-  const git = hash(id).slice(0,40);
   const image = (service: string) => {
     const blob = (value: string) => ({ digest: 'sha256:' + store(service + '/' + hash(value), value) });
     const config = blob(JSON.stringify({

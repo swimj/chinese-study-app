@@ -20,7 +20,7 @@ const metadata = z.strictObject({
   postgresImage: imageDigest,
   language: z.strictObject({ id: z.string().regex(/^v[1-9]\d*$/), digest }),
 });
-type Metadata = z.infer<typeof metadata>;
+export type Metadata = z.infer<typeof metadata>;
 const manifest = metadata.extend({
   postgresVersion: z.int().min(170000).max(179999),
   migrations: z.array(z.string().regex(/^\d{3}_[a-z_]+$/)).min(1),
@@ -215,10 +215,39 @@ export async function lookup(root: string, target: string, from?: string, throug
     return { window, error: entry ? 'Maintenance or activation pending' : 'No recorded activation' };
   }
   try {
-    const { git, language, appImage, postgresImage, postgresVersion, migrations } = await verify(root, entry);
+    const { git, domain, language, appImage, postgresImage, postgresVersion, migrations } = await verify(root, entry);
     return { window, deployment: entry.deployment, manifestSha256: entry.sha256, git, language,
-      appImage, postgresImage, postgresVersion, migration: migrations.at(-1) };
+      domain, appImage, postgresImage, postgresVersion, migrations, migration: migrations.at(-1) };
   } catch (error) {
     return { window, error: error instanceof RecoveryError ? error.message : 'Invalid release record' };
   }
+}
+
+// The sibling may predate later deployments. Only the complete prefix through
+// its release belongs in the restored database.
+export async function restoredRelease(root: string, db: PoolClient, target: string, from: string, through: string,
+                                      input: Metadata) {
+  const result = await lookup(root, target, from, through);
+  if (result.error || !result.deployment) throw new RecoveryError(result.error ?? 'No release');
+  if (result.window !== 'inside') throw new RecoveryError('Restore target outside verified continuous WAL range');
+  const entries = await readTimeline(root);
+  const prefix = entries.slice(0, entries.findIndex(e => e.deployment === result.deployment) + 1);
+  const entry = prefix.at(-1);
+  if (!entry || entry.sha256 !== result.manifestSha256) throw new RecoveryError('Release timeline changed');
+  await checkReceipts(db, prefix, false);
+  const { rows: [server] } = await db.query(`select current_setting('server_version_num')::int as version,
+    (select array_agg(version order by version) from control.migrations) as migrations`);
+  if (result.postgresVersion !== server.version || result.postgresImage !== input.postgresImage) {
+    throw new RecoveryError('Restored PostgreSQL build mismatch');
+  }
+  if (result.appImage !== input.appImage || result.git !== input.git || result.domain !== input.domain) {
+    throw new RecoveryError('Application build, revision or domain mismatch');
+  }
+  if (result.language.id !== input.language.id || result.language.digest !== input.language.digest) {
+    throw new RecoveryError('Language release mismatch');
+  }
+  if ([result.migrations, server.migrations].some(v => JSON.stringify(v) !== JSON.stringify(versions))) {
+    throw new RecoveryError('Migration history mismatch');
+  }
+  return entry.deployment;
 }

@@ -45,7 +45,7 @@ export function webAddress() {
     : { host: '::', port: portNumber(required('PORT')) };
 }
 
-export async function database(role: 'web' | 'worker' | 'migrator' | 'importer') {
+export async function database(role: 'web' | 'worker' | 'migrator' | 'importer' | 'restore') {
   const { JOURNAL_SOCKET: socket, JOURNAL_DB_HOST: tcp, JOURNAL_TUNNEL_PORT: tunnel } = process.env;
   if ([socket, tcp, tunnel].filter(value => value !== undefined).length !== 1) {
     throw new Error('Choose one database transport');
@@ -57,7 +57,8 @@ export async function database(role: 'web' | 'worker' | 'migrator' | 'importer')
   if (tunnel !== undefined && (role === 'web' || role === 'worker')) throw new Error('Operator tunnel only');
   const host = socket ?? tcp ?? '127.0.0.1';
   const port = tunnel === undefined ? 5432 : portNumber(tunnel);
-  const user = 'journal_' + role;
+  if (role === 'restore' && tcp !== undefined) throw new Error('Use the offline operator tunnel');
+  const user = role === 'restore' ? 'postgres' : 'journal_' + role;
   const pool = new Pool({ user, host, port, database: 'journal',
     password: required('JOURNAL_DB_PASSWORD'), connectionTimeoutMillis: 5000, statement_timeout: 10000 });
   // pg removes broken idle clients and reports them on the pool. Without
