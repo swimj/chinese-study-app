@@ -74,7 +74,10 @@ function command(action: string, input: object, flags: readonly string[] = [], f
   });
   if (failure) {
     assert.equal(result.status, 1);
-    assert.match(result.stderr, failure);
+    if (!failure.test(result.stderr)) {
+      console.error('Unexpected refusal for', failure.source);
+      throw new Error(result.stderr.trim());
+    }
     return;
   }
   if (result.status !== 0) {
@@ -129,7 +132,7 @@ async function rehearse() {
   stop(source);
   const original = snapshot(source);
   phase = 'time recovery';
-  assert.ok(recover(source,sibling,base,plan.target));
+  assert.ok(await recover(source,sibling,base,plan.target));
   let db = pool();
   const sql = async (query: string, args: string[] = []) => (await db.query(query,args)).rows;
   assert.equal((await sql('show archive_mode'))[0].archive_mode,'off');
@@ -240,15 +243,15 @@ async function rehearse() {
   await sql('delete from journal.interpretations');
   await archive(db,sibling);
   await db.end(); stop(sibling);
-  assert.ok(recover(sibling,final,next,again.toISOString()));
+  assert.ok(await recover(sibling,final,next,again.toISOString()));
   db = pool();
   assert.equal((await sql('select journal.is_open() as open'))[0].open,false);
   assert.equal((await sql('select from journal.interpretations where job_id=$1',[one.jobId])).length,1);
   await db.end(); stop(final);
   phase = 'missing WAL';
-  assert.equal(recover(source,dir+'/gap',base,plan.target,required),false);
+  assert.equal(await recover(source,dir+'/gap',base,plan.target,required),false);
   phase = 'unreachable target';
-  assert.equal(recover(source,dir+'/unreachable',base,new Date(through.getTime()+86400000).toISOString()),false);
+  assert.equal(await recover(source,dir+'/unreachable',base,new Date(through.getTime()+86400000).toISOString()),false);
   assert.equal(snapshot(source),original);
   console.log(JSON.stringify({ rehearsal: 'local Linux PostgreSQL 17, synthetic, not Railway', databaseBytes:size,
     excludedCaptures:1, lossMs:outage.getTime()-new Date(checked.lastReplayed).getTime(), lossTargetMs:300000,

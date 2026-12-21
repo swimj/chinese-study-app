@@ -81,7 +81,7 @@ export function snapshot(cluster: string) {
   return hash.digest('hex');
 }
 
-export function recover(from: string, into: string, label: string, time: string, missing?: string) {
+export async function recover(from: string, into: string, label: string, time: string, missing?: string) {
   const replica = into + '-input';
   cpSync(from + '-repo', replica, { recursive: true });
   if (missing) {
@@ -95,7 +95,18 @@ export function recover(from: string, into: string, label: string, time: string,
   backrest(into, 'restore', '--set=' + label, '--archive-mode=off', '--type=time',
     '--target=' + time.replace('T',' ').replace('Z','+00'), '--target-action=promote');
   writeFileSync(into + '/postgresql.auto.conf', "\narchive_command = ''\n", { flag: 'a' });
-  if (start(into)) return true;
+  // pg_ctl -w can report a standby before promotion, even while it
+  // refuses SQL. Wait for a writable server or a definitive replay failure.
+  if (start(into)) {
+    let promoted = false;
+    await until(async () => {
+      const result = spawnSync('psql', ['-XAtw','-h',dir,'-p','5432','-U','postgres','-d','journal',
+        '-c','select not pg_is_in_recovery()'], { encoding: 'utf8', timeout: 3000 });
+      promoted = result.status === 0 && result.stdout.trim() === 't';
+      return promoted || !existsSync(into + '/postmaster.pid');
+    });
+    if (promoted) return true;
+  }
   if (!readFileSync(into + '.log','utf8').includes('before configured recovery target was reached')) {
     // Fresh disposable service, no client has ever connected. Report
     // startup failures only, never SQL statements or environment.
