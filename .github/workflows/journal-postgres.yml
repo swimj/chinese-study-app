@@ -25,6 +25,7 @@ jobs:
           cache-dependency-path: spikes/mandarin-journal/package-lock.json
       - run: npm ci
       - run: npm run check
+      - run: python3 language-assets/tools/fetch_release.py v1
       - run: |
           if ! test -x /usr/lib/postgresql/17/bin/initdb; then
             sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y

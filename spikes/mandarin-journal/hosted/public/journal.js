@@ -265,7 +265,8 @@ async function openNote(id) {
     if (!active()) return;
     const status = element('p', '');
     status.setAttribute('role', 'status');
-    section.replaceChildren(element('h2', 'Saved note'), ...savedText(note.note, path + '/lookups', active), status);
+    const content = note.status === 'unrequested' ? [element('p', note.note)] : savedText(note.note, path + '/lookups', active);
+    section.replaceChildren(element('h2', 'Saved note'), ...content, status);
     if (note.image) {
       const blob = await request(path + '/image');
       if (!active()) return;
@@ -274,6 +275,7 @@ async function openNote(id) {
       image.src = imageUrl = URL.createObjectURL(blob);
       section.insertBefore(image, status);
     }
+    if (note.status === 'unrequested') return;
     let data = note;
     while (active() && data.status === 'pending') {
       status.textContent = 'Interpretation pending…';
@@ -304,7 +306,7 @@ async function historyList() {
     if (!rows.length) list.textContent = 'No saved notes yet.';
     for (const { pieceId, preview, saved } of rows) {
       const button = element('button', preview);
-      button.append(element('time', new Date(saved).toLocaleString()));
+      if (saved) button.append(element('time', new Date(saved).toLocaleString()));
       button.onclick = () => { if (current()) openNote(pieceId); };
       list.append(button);
     }

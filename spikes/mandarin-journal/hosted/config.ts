@@ -34,7 +34,7 @@ export function browserConfig() {
   return { issuer, publishable, key, origin: origin('JOURNAL_ORIGIN') };
 }
 
-export async function database(role: 'web' | 'worker' | 'migrator') {
+export async function database(role: 'web' | 'worker' | 'migrator' | 'importer') {
   const host = required('JOURNAL_SOCKET');
   if (!host.startsWith('/')) throw new Error('Expected a PostgreSQL socket directory');
   const user = 'journal_' + role;
@@ -55,13 +55,21 @@ export async function database(role: 'web' | 'worker' | 'migrator') {
   return pool;
 }
 
-export async function start(role: 'web' | 'worker') {
-  if (process.versions.node !== '24.24.0') throw new Error('Use Node 24.24.0');
-  if (process.env.JOURNAL_LANGUAGE_RELEASE && process.env.JOURNAL_LANGUAGE_RELEASE !== 'v1') {
+export const hostedRelease = {
+  id: 'v1', digest: '0a562e35c65f1bb8bd265d5cff41d3b9d5d741b3fe07b19f4b6f970bb863ef31',
+} as const;
+
+export function checkLanguageRelease() {
+  if (process.env.JOURNAL_LANGUAGE_RELEASE && process.env.JOURNAL_LANGUAGE_RELEASE !== hostedRelease.id) {
     throw new Error('Expected language release v1');
   }
-  const release = openLanguageRelease('v1');
-  if (release.identity.digest !== '0a562e35c65f1bb8bd265d5cff41d3b9d5d741b3fe07b19f4b6f970bb863ef31') {
+}
+
+export async function start(role: 'web' | 'worker') {
+  if (process.versions.node !== '24.24.0') throw new Error('Use Node 24.24.0');
+  checkLanguageRelease();
+  const release = openLanguageRelease(hostedRelease.id);
+  if (release.identity.digest !== hostedRelease.digest) {
     throw new Error('Unexpected v1 language manifest');
   }
   const pool = await database(role);

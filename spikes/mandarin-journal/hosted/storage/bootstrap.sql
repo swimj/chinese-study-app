@@ -2,6 +2,7 @@
 create role journal_owner nologin;
 create role journal_migrator login noinherit;
 grant journal_owner to journal_migrator;
+create role journal_importer login;
 create role journal_web login;
 create role journal_worker login;
 do $$
