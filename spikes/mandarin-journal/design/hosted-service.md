@@ -21,9 +21,10 @@ authorize that operation separately and explicitly. After personal deployment,
 deliver chronological History and prove a single-learner restore before
 inviting beta learners.
 
-Run one service on one Linux VPS with PostgreSQL 17, an HTTPS reverse proxy,
-one Node web process and a shared worker process. Use one database, shared
-tables and learner keys throughout. Put **all durable private bytes in
+Run three services in Railway's Singapore region, each with one replica.
+Only the web process has public HTTPS ingress. It and the shared worker use
+separate logins on one private PostgreSQL 17 node with persistent storage.
+Use one database, shared tables and learner keys throughout. Put **all durable private bytes in
 PostgreSQL**. Share only application resources and the verified read-only
 language release. Two learners tapping the same word get independent evidence,
 model requests, receipts and learned senses.
@@ -194,8 +195,8 @@ extension import, developer notes and a loopback endpoint used by the
 [ChatGPT bridge](../tutor-mcp.ts). Omit these handlers, static tools,
 development switches and any general action dispatcher from the public build.
 Allow individual learner operations as each passes isolation tests. Drop
-unknown routes at proxy and app. Expose only a content-free health result
-publicly.
+unknown routes in the app and at Caddy where present. Expose only a
+content-free health result publicly.
 
 Provide audited, learner-scoped private access to model activity, comparison
 runs and [developer notes](../dev-notes.ts) with screenshots. Decide how
@@ -399,8 +400,10 @@ content leaves the service before beta invitations.
 Build a dedicated allowlisted context from a clean checkout. The
 [Fly image](../../../deploy/fly/Dockerfile) uses Node 22 and the root
 [ignore file](../../../.dockerignore) excludes spikes. Pin an exact supported
-Node 24 patch at least 24.13 and base image digest, install from the journal
-[package](../package.json) and lockfile with `npm ci`, and include the
+Node 24 patch at least 24.13 and base image digest. The Journal
+[Dockerfile](../Dockerfile) runs the [allowlisted build](../hosted/build.sh)
+with its own [runtime package](../hosted/deploy/package.json) and lockfile.
+When porting the remaining features, include the
 transitive root modules used by [recall](../recall-typo.ts) and
 [the dictionary](../reader-dictionary.ts), static resources and required
 PDF assets from [server.ts](../server.ts) if PDF import ships. Supply
@@ -417,21 +420,45 @@ Fail readiness on mismatch, missing schema migrations, missing secrets or
 unsupported configuration. No seed fallback. Keep an off-machine release
 record keyed by deployment and database migration version with Git SHA,
 image and dependency digests, migration checksums, PostgreSQL major and
-packages, proxy and systemd configuration, release identity and archived
-artifacts. Record activation in the database for point-in-time matching.
+packages, service configuration, release identity and archived artifacts.
+Record activation in the database for point-in-time matching.
 
-Use Caddy for TLS and redirect HTTP. Expose only HTTPS, certificate setup
-and restricted SSH. Bind Node and PostgreSQL privately. Run as separate
-unprivileged users under systemd. Limit bodies and timeouts, validate trusted
-proxy headers, restrict outbound destinations and prevent URL imports from
-reaching internal services through redirects or DNS changes. Keep Clerk
-secret, database credentials, model keys and backup credentials in separate
-service-readable secrets outside image and logs. Only Clerk's publishable
-configuration goes to the client. Synthetic accounts always resolve to
-deterministic stubs. Start without model keys and block provider egress in
-the synthetic environment. Require explicit enablement for real learners.
+### Railway service boundary
+
+The [TypeScript configuration](../.railway/railway.ts) and
+[owner procedure](../hosted/RAILWAY.md) target synthetic accounts only.
+The database uses Railway's PostgreSQL image as a pinned service so the
+major version, volume and private exposure are explicit. The owner maintains
+the database and custom roles, including security updates. PostgreSQL
+authenticates each login with SCRAM over the
+[encrypted private network](https://docs.railway.com/networking/private-networking).
+Trust the project and environment administrators, private DNS and Railway's
+network. The app does not separately verify a database TLS certificate.
+No app receives administrator, migration or import credentials. Keep
+secrets separate per service and out of images, logs and client responses.
+Preserve forced row security and the learner binding on each transaction.
+
+The Railway edge terminates TLS. Node listens on the service port, drops
+cookies before routing, checks the exact Host and any Origin, requires Origin
+for writes, and limits routes, body size and request duration. The sole extra
+Host is Railway's [probe](https://docs.railway.com/deployments/healthchecks)
+for GET /health. Never use forwarded headers as authority. Disable edge
+caching. The Linux rehearsal retains Caddy and systemd.
+
+Both containers run unprivileged with root-owned application files.
+They lack the unit's explicit filesystem, address-family and privilege
+restrictions and loopback-only outbound firewall. Railway's documented
+[outbound controls](https://docs.railway.com/networking/outbound-networking)
+leave outbound IPv4 available. Ship only deterministic stubs without model
+keys. Revisit egress policy before enabling providers, importing URLs or
+relying on a network fence during recovery. Any future URL importer must
+prevent access to internal services through redirects or DNS changes. Real
+learners and model access require separate authorization.
 
 ### Back up and notice failures
+
+**Under revision for Railway.** The backup and restore procedures below
+still assume the previous host and cannot establish Railway readiness.
 
 **Before relying on hosted writes**, take encrypted off-machine backups,
 archive WAL continuously and preserve matching builds and language assets.

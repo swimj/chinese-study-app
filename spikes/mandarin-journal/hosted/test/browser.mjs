@@ -15,32 +15,40 @@ import { isolation } from './isolation.mjs';
 import { hostedId } from '../import/area.ts';
 import { sealedJournal } from './sealed.ts';
 import { connect } from './fixture.ts';
+import * as containers from './containers.mjs';
+import { request as http } from 'node:http';
 
+const container = !!process.env.JOURNAL_TEST_NETWORK;
 const admin = connect('postgres');
 const dir = process.env.JOURNAL_TEST_SOCKET;
 const cwd = dir + '/package';
 const origin = 'https://127.0.0.1:9443', issuer = 'https://clerk.fixture.test';
 const { privateKey, publicKey } = generateKeyPairSync('rsa', { modulusLength: 2048 });
 const der = publicKey.export({ format: 'der', type: 'spki' });
-const password = randomUUID();
-const env = {
-  JOURNAL_SOCKET: dir, JOURNAL_ORIGIN: origin, JOURNAL_DB_PASSWORD: password,
+const passwords = { web: randomUUID(), worker: randomUUID(), migrator: randomUUID(), importer: randomUUID() };
+const offline = container ? { JOURNAL_TUNNEL_PORT: process.env.JOURNAL_TUNNEL_PORT } : { JOURNAL_SOCKET: dir };
+const online = container ? { JOURNAL_DB_HOST: 'postgres.railway.internal' } : { JOURNAL_SOCKET: dir };
+const webEnv = {
+  ...online, ...(container ? { PORT: '8080' } : {}), JOURNAL_ORIGIN: origin, JOURNAL_DB_PASSWORD: passwords.web,
   CLERK_ISSUER: issuer, CLERK_PUBLISHABLE_KEY: 'pk_live_' + Buffer.from('clerk.fixture.test$').toString('base64url'),
   CLERK_PUBLIC_DER: der.toString('base64'), CLERK_KEY_SHA256: createHash('sha256').update(der).digest('hex'),
 };
-const args = { cwd, env, timeout: 8000, stdio: 'pipe' };
+const runtime = name => name === 'web' ? webEnv : { ...online, JOURNAL_DB_PASSWORD: passwords.worker };
+const args = { cwd, env: { ...offline, JOURNAL_DB_PASSWORD: passwords.migrator, CLERK_ISSUER: issuer }, timeout: 8000, stdio: 'pipe' };
 const operator = (...params) => execFileSync('./node', ['hosted/operator.ts', ...params], args).toString().trim();
 const children = new Set();
 async function stop(child, signal = 'SIGTERM') {
   if (child.exitCode === null && child.signalCode === null) {
     const done = once(child, 'exit');
-    child.kill(signal);
+    if (child.stopContainer) child.stopContainer(signal);
+    else child.kill(signal);
     await done;
   }
   children.delete(child);
 }
 async function launch(name) {
-  const child = spawn('./node', ['--import', new URL('./observe.mjs', import.meta.url).href, 'hosted/' + name + '.ts'],
+  const env = runtime(name);
+  const child = container ? containers.run(name, env) : spawn('./node', ['--import', new URL('./observe.mjs', import.meta.url).href, 'hosted/' + name + '.ts'],
     { cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   child.retries = 0;
   child.stderr.on('data', chunk => {
@@ -53,8 +61,10 @@ async function launch(name) {
   return child;
 }
 function fails(pattern, overrides = {}, name = 'web') {
-  assert.throws(() => execFileSync('./node', ['hosted/' + name + '.ts'], { ...args, env: { ...env, ...overrides } }),
-    error => pattern.test(error.stderr.toString()));
+  const env = { ...runtime(name), ...overrides };
+  assert.throws(() => container ? containers.attempt(name, env) :
+    execFileSync('./node', ['hosted/' + name + '.ts'], { ...args, env }),
+    error => pattern.test(error.stderr.toString()) && !Object.values(passwords).some(p => error.stderr.includes(p)));
 }
 let visitNumber = 0;
 function token(who, overrides = {}) {
@@ -64,19 +74,33 @@ function token(who, overrides = {}) {
     .setProtectedHeader({ alg: 'RS256', typ: 'JWT' }).sign(privateKey);
 }
 
-const db = new Pool({ user: 'postgres', database: 'journal', port: 5432, host: dir });
+const db = container ? new Pool({ user: 'postgres', database: 'journal', password: process.env.POSTGRES_PASSWORD,
+  host: '127.0.0.1', port: Number(offline.JOURNAL_TUNNEL_PORT) }) : connect('postgres', 4, 'journal');
 async function setup() {
-  await admin.query('create database journal');
-  execFileSync('psql', ['-h', dir, '-p', '5432', '-U', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1',
-    '-1', '-d', 'journal', '-f', 'hosted/storage/bootstrap.sql'], { cwd, env: { PATH: process.env.PATH } });
-  for (const role of ['web', 'worker', 'migrator', 'importer']) {
+  if (!container) await admin.query('create database journal');
+  await db.query('begin;\n' + readFileSync(cwd + '/hosted/storage/bootstrap.sql', 'utf8') + '\ncommit;');
+  for (const [role, password] of Object.entries(passwords)) {
     await db.query("alter role journal_" + role + " password '" + password + "'");
   }
-  writeFileSync(dir + '/db/pg_hba.conf', 'local all postgres trust\nlocal all all scram-sha-256\n');
-  await admin.query('select pg_reload_conf()');
+  if (!container) {
+    writeFileSync(dir + '/db/pg_hba.conf', 'local all postgres trust\nlocal all all scram-sha-256\n');
+    await admin.query('select pg_reload_conf()');
+  }
+  if (container) {
+    fails(/private Railway hostname/, { JOURNAL_DB_HOST: 'db.example.org' });
+    fails(/one database transport/, { JOURNAL_SOCKET: dir });
+    fails(/Invalid port/, { PORT: '0' });
+  }
   fails(/migrations/);
-  fails(/credentials/, { JOURNAL_DB_PASSWORD: 'wrong' });
+  fails(/credentials/, { JOURNAL_DB_PASSWORD: passwords.worker });
+  fails(/credentials/, { JOURNAL_DB_PASSWORD: passwords.web }, 'run-worker');
   operator('migrate');
+  await db.query("insert into control.migrations values ('unknown')");
+  fails(/incompatible Journal migrations/, {}, 'run-worker');
+  await db.query("delete from control.migrations where version='unknown'");
+  await db.query('create role unexpected_login; grant unexpected_login to journal_worker; alter role journal_worker set role = unexpected_login');
+  fails(/designated login/, {}, 'run-worker');
+  await db.query('alter role journal_worker reset role; drop role unexpected_login');
   const first = operator('invite', 'user_A', 'Asia/Shanghai');
   operator('invite', 'user_B', 'America/New_York');
   assert.throws(() => operator('invite', 'user_A', 'UTC'), /Already bound/);
@@ -84,14 +108,20 @@ async function setup() {
   fails(/fingerprint/, { CLERK_KEY_SHA256: 'wrong' });
   fails(/CLERK_PUBLISHABLE_KEY/, { CLERK_PUBLISHABLE_KEY: 'pk_test_example' });
   const asset = cwd + '/language-assets/.cache/v1/releases/v1/lex.sqlite';
-  renameSync(asset, asset + '.absent');
-  fails(/language release/, {}, 'run-worker');
-  renameSync(asset + '.absent', asset);
+  if (container) {
+    fails(/language release/, { JOURNAL_LANGUAGE_RELEASE: 'seed' }, 'run-worker');
+  } else {
+    renameSync(asset, asset + '.absent');
+    fails(/language release/, {}, 'run-worker');
+    renameSync(asset + '.absent', asset);
+  }
 
   const file = cwd + '/Caddyfile';
-  writeFileSync(file, readFileSync(file, 'utf8').replace('admin off',
-    'admin off\n skip_install_trust\n auto_https disable_redirects'));
-  children.add(spawn('caddy', ['run', '--config', file], { cwd, env: { ...env, HOME: dir }, stdio: 'inherit' }));
+  // In container mode terminate test TLS only. No proxy route, cookie or size filters.
+  const caddy = container ? '{\n admin off\n}\n{$JOURNAL_ORIGIN} {\n reverse_proxy 127.0.0.1:8787\n}\n'
+    : readFileSync(file, 'utf8');
+  writeFileSync(file, caddy.replace('admin off', 'admin off\n skip_install_trust\n auto_https disable_redirects'));
+  children.add(spawn('caddy', ['run', '--config', file], { cwd, env: { PATH: process.env.PATH, JOURNAL_ORIGIN: origin, HOME: dir }, stdio: 'inherit' }));
   return first;
 }
 
@@ -104,7 +134,29 @@ async function headers(id) {
   return { ...h, 'X-Journal-View': (await response.json()).view, Origin: origin };
 }
 
+function direct(path, headers, method = 'GET', data) {
+  return new Promise((resolve, reject) => {
+    const req = http({ host: '127.0.0.1', port: 8787, path, method, headers }, res => {
+      res.resume();
+      resolve(res.statusCode);
+    });
+    req.on('error', reject);
+    req.end(data);
+  });
+}
+
 async function boundaries() {
+  const probe = { Host: 'healthcheck.railway.app' }, expected = { Host: new URL(origin).host };
+  assert.equal(await direct('/health', probe), container ? 200 : 403);
+  assert.equal(await direct('/health', { Host: 'other.test' }), 403);
+  assert.equal(await direct('/health', probe, 'POST'), 403);
+  assert.equal(await direct('/health', { ...probe, Origin: 'https://other.test' }), 403);
+  assert.equal(await direct('/', probe), 403);
+  assert.equal(await direct('/', { ...expected, Origin: 'https://other.test' }), 403);
+  assert.equal(await direct('/api/view', probe), 403);
+  assert.equal(await direct('/', { ...expected, Cookie: 'fixture=discard' }), 200);
+  assert.equal(await direct('/unknown', expected), 404);
+  assert.equal(await direct('/api/saves', { ...expected, Origin: origin }, 'POST', Buffer.alloc(1572865)), 413);
   const health = await api.get('/health', { maxRetries: 3 });
   assert.equal(await health.text(), 'ok');
   for (const path of ['/mcp', '/api/tutor/mcp', '/%2e%2e%2fhosted%2fweb.ts', '/api/state', '/api/intake', '/api/extension/import', '/api/dev-notes', '/api/operator',
@@ -122,6 +174,8 @@ async function boundaries() {
   assert.equal((await api.get('/api/view')).status(), 401);
   assert.equal((await api.get('/api/view', { headers: await bearer('unknown') })).status(), 403);
   const a = await headers('A'), b = await headers('B');
+  assert.equal(await direct('/api/saves', { ...expected, ...a,
+    'Transfer-Encoding': 'chunked', 'Content-Type': 'application/json' }, 'POST', Buffer.alloc(1572865)), 413);
   const data = { requestId: randomUUID(), note: 'forbidden' };
   assert.equal((await api.post('/api/sign-out', {
     headers: { ...a, 'X-Journal-Session': 'sess_A' + visitNumber }, data: { learnerId: 'B' },
@@ -324,12 +378,15 @@ async function restartDatabase({ worker, owner }) {
   // Keep both packaged processes running. Leave the socket absent through
   // multiple poll intervals so the worker also sees connection refusals.
   const outage = until('worker retry after socket closed', () => worker.retries >= 2);
-  execFileSync('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop']);
-  await outage;
-  assert.equal(worker.exitCode, null);
-  assert.equal(worker.signalCode, null);
-  execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log',
-    '-o', `-c listen_addresses='' -k ${dir} -p 5432`, '-w', 'start']);
+  if (container) await containers.restart(outage);
+  else {
+    execFileSync('pg_ctl', ['-D', cluster, '-m', 'fast', '-w', 'stop']);
+    await outage;
+    assert.equal(worker.exitCode, null);
+    assert.equal(worker.signalCode, null);
+    execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log',
+      '-o', `-c listen_addresses='' -k ${dir} -p 5432`, '-w', 'start']);
+  }
   const h = await headers('B');
   const data = { requestId: randomUUID(), note: 'BLUE after PostgreSQL restart' };
   const saved = await api.post('/api/saves', { headers: h, data });
@@ -360,7 +417,7 @@ async function reopenImport() {
   try {
     // The operator uses the checkout. Only the packaged server reads the result.
     execFileSync(process.execPath, ['hosted/import/cli.ts', 'load', f.copy, f.manifest, owner,
-      '--confirm-learner', owner], { env, timeout: 15000 });
+      '--confirm-learner', owner], { env: { ...offline, JOURNAL_DB_PASSWORD: passwords.importer }, timeout: 15000 });
     operator('enable', owner);
     const page = await visit(360, 'C');
     await page.addStyleTag({ content: ':root { font-size: 150% }' });

@@ -4,6 +4,11 @@ Use a clean checkout, a new origin and an empty dedicated PostgreSQL 17 cluster.
 This slice stores notes, optional JPEGs and private lookup history. All models are stubs. Keep
 personal material out. It has no backup or recovery procedure yet.
 
+For Railway use the [Singapore checklist](RAILWAY.md) for the container
+rehearsal, role checks, private operator tunnel and ordered owner setup.
+Backup and restore guidance is being revised. The Linux procedures below
+remain available for socket-based rehearsal.
+
 ## Local HTTPS rehearsal
 
 Use an ordinary user with the official Node **24.24.0** distribution, npm,
@@ -90,7 +95,7 @@ workers and model egress off.
 
 ## Extend the isolation suite
 
-The [CI job](../../../.github/workflows/journal-postgres.yml) runs both
+The [CI workflow](../../../.github/workflows/journal-postgres.yml) runs both
 commands above with separate disposable clusters. Run both after a change.
 
 1. Add a pair of synthetic inputs and expected outputs in
@@ -116,7 +121,7 @@ commands above with separate disposable clusters. Run both after a change.
    completion. Never use elapsed time as evidence that work started.
 5. The [test preload](test/observe.mjs) limits each packaged pool to one
    connection and rejects Node socket connections outside the temporary
-   database socket. Playwright intercepts Clerk scripts and checks other
+   database socket or the container database endpoint. Playwright intercepts Clerk scripts and checks other
    requests. Dispatch events carry the exact stub input, with image bytes
    reduced to a digest before crossing processes. Assert ownership of all
    fields. Never attach an input observer to real data or log these events.
