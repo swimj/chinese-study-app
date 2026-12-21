@@ -45,8 +45,8 @@ and loads it into two empty PostgreSQL 17 databases. It tests interruption,
 comparison failure, retry and learner isolation. The offline importer stays
 out of the web and worker package.
 
-Use migration `005_board` and converter `board-v2` together. A rehearsal
-loaded by `foundation-v1` cannot be upgraded in place. Start again in an
+Use migration `007_conversations` and converter `conversations-v3` together.
+A rehearsal loaded by any earlier converter cannot be upgraded in place. Start again in an
 empty database. Preserve the previous database and sealed input.
 
 For a manual rehearsal use a fresh, dedicated test cluster and database
@@ -81,8 +81,14 @@ workers and model egress off.
    hidden saves and those hidden by group placement. `board` covers the
    other hidden pieces, archived and deleted groups, word requests and
    results, media, decisions, work and the pictures setting.
-   `held` includes pending word preparation, clarifications, external
-   reviews and media jobs. No worker resumes them. `waiting` lists remaining
+   [Conversations](README.md#conversation-history-and-tutor-context) appear
+   under `conversations`. Check thread, quick chat, turn, reflection,
+   takeaway and Tutor message counts, including the hidden subsets.
+   `unknown.tutorMessageIds` counts messages preserved by position alone.
+   `held.tutorDeliveries` counts interrupted deliveries. Their confirmation
+   records await delivery work. The importer also holds pending word
+   preparation, clarifications, external reviews and media jobs. No worker
+   resumes them. `waiting` lists remaining
    journal collections, physical tables and sidecars separately. Counts overlap.
    The event ledger still awaits conversion even where it supplied original text.
    Review `unknown`, `unreferenced` and `exclusions` too.
