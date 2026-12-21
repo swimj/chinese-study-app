@@ -71,7 +71,7 @@ test('a real local site through a substituted connection, with the production re
   const get = http.get;
   t.mock.method(http, 'get', (url: URL, options: http.RequestOptions, respond: (r: IncomingMessage) => void) =>
     get(url, {
-      ...options, port: address.port, headers: { ...options.headers, Host: url.host },
+      ...options, hostname: source.hostname, port: address.port, headers: { ...options.headers, Host: url.host },
       family: 4,
       lookup(hostname, settings, callback) {
         options.lookup!(hostname, settings, (error, ip, family) => {

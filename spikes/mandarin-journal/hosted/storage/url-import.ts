@@ -109,17 +109,31 @@ export async function importUrl(pool: Pool, scope: RequestScope, sid: string, in
     await requireSession(db, sid);
     const prior = await replay(db);
     if (prior) return prior;
-    const { rows: [pending] } = await db.query<{ preview_id: string; article: Article; session_id: string }>(`
-      select preview_id,article,session_id from journal.reading_previews
-      where learner_id=$1 and request_id=$2 and generation=$3 and expires_at > clock_timestamp()`,
-    [owner,requestId,scope.generation]);
-    if (pending && (pending.session_id !== sid || pending.article.sourceUrl !== url.href)) throw unavailable();
-    if (previewId && pending?.preview_id !== previewId) throw unavailable();
-    if (pending && !previewId) return preview(pending.preview_id, pending.article);
-
+    if (!previewId) {
+      const { rows: [pending] } = await db.query<{ preview_id: string; article: Article; session_id: string }>(`
+        select preview_id,article,session_id from journal.reading_previews
+        where learner_id=$1 and request_id=$2 and generation=$3 and expires_at > clock_timestamp()`,
+      [owner,requestId,scope.generation]);
+      if (pending) {
+        if (pending.session_id !== sid || pending.article.sourceUrl !== url.href) throw unavailable();
+        return preview(pending.preview_id, pending.article);
+      }
+    }
     const { rows } = await db.query('select journal.reserve_reading($1) as admitted', [token]);
     if (!rows[0].admitted) throw busy();
-    const document = pending ? await append(db, owner, pending.article) : await existing(db, owner, url);
+    let document;
+    if (previewId) {
+      // Check expiry at consumption, even if admission had to wait. Rollback
+      // restores the preview if any of the subsequent writes fails.
+      const { rows: [claimed] } = await db.query<{ article: Article }>(`
+        delete from journal.reading_previews where learner_id=$1 and session_id=$2 and generation=$3
+          and request_id=$4 and preview_id=$5 and source_url=$6 and expires_at > clock_timestamp()
+        returning article`, [owner,sid,scope.generation,requestId,previewId,url.href]);
+      if (!claimed) throw unavailable();
+      document = await append(db, owner, claimed.article);
+    } else {
+      document = await existing(db, owner, url);
+    }
     if (!document) return;
     await release(db, token);
     return record(db, document);

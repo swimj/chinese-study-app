@@ -1331,6 +1331,9 @@ test('preview is private to its learner, generation and session, expires, and co
   assert.deepEqual(await accept(), first);
   assert.deepEqual(await importUrl(web,a,'phone',input,unexpectedDownload), first);
   await assert.rejects(accept(a,'phone',{ ...confirm, requestId: randomUUID() }), /no longer available/);
+  await assert.rejects(scoped(web,a,(db,owner) => db.query(
+    "insert into journal.reading_paragraphs values ($1,$2,gen_random_uuid(),9,'extra',false,99)",
+    [owner,first.documentId])), { code: '42501' });
   const book = await openReading(web,a,first.documentId);
   assert.deepEqual(book?.paragraphs.map(p => p.text), pending.preview.paragraphs.map(p => p.text));
   assert.equal(book?.bookmark, null);
@@ -1340,15 +1343,22 @@ test('preview is private to its learner, generation and session, expires, and co
   assert.equal((await scoped(web,a,db => db.query('select * from journal.reading_imports'))).rowCount, 1);
 
   // A different learner with an identical request still sees their own fetch.
-  assert.ok('preview' in await importUrl(web,b,'phone',input,uncertain));
+  const other = await importUrl(web,b,'phone',input,uncertain);
+  assert.ok('preview' in other);
+  const otherInput = { ...input, previewId: other.preview.previewId };
   await admin.query("update journal.reading_previews set expires_at=now() where learner_id=$1", [b.learnerId]);
-  await assert.rejects(accept(b), /no longer available/);
+  await assert.rejects(accept(b,'phone',otherInput), /no longer available/);
   await web.query('select journal.expire_reading_previews()');
   assert.equal((await scoped(web,b,db => db.query('select * from journal.reading_previews'))).rowCount, 0);
-  const second = await importUrl(web,b,'phone',input,page);
+  const next = await importUrl(web,b,'phone',input,uncertain);
+  assert.ok('preview' in next);
+  await setEnabled(migrator,b.learnerId,false);
+  const fresh = verifiedRequest(await setEnabled(migrator,b.learnerId,true));
+  await assert.rejects(accept(fresh,'phone',{ ...input, previewId: next.preview.previewId }), /no longer available/);
+  const second = await importUrl(web,fresh,'phone',input,page);
   assert.ok('documentId' in second);
   assert.notEqual(first.documentId,second.documentId);
-  await assert.rejects(importUrl(web,b,'phone',{ ...input, url: input.url + '2' },unexpectedDownload), /another import/);
+  await assert.rejects(importUrl(web,fresh,'phone',{ ...input, url: input.url + '2' },unexpectedDownload), /another import/);
 });
 
 test('URL import limits span pools, free the only connection, and fence logout, disablement and closed restores', async () => {

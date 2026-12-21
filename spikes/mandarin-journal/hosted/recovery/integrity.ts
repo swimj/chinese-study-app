@@ -46,8 +46,8 @@ export async function integrity(db: PoolClient) {
   // or a deletion whose target is not a saved piece.
   await reject(`select from journal.actions a left join journal.receipts r using (learner_id, action_id)
     left join journal.reading_imports ri using (learner_id, action_id)
-    left join journal.readings rd on rd.learner_id=a.learner_id and rd.document_id=ri.document_id
     left join journal.action_encounters e using (learner_id, action_id)
+    left join journal.readings rd on rd.learner_id=a.learner_id and rd.document_id=ri.document_id
     left join journal.jobs j on j.learner_id=a.learner_id and j.action_id=a.action_id
       and j.encounter_id=e.encounter_id and j.kind='interpret'
     where r.request_id is null or octet_length(r.fingerprint) <> 32

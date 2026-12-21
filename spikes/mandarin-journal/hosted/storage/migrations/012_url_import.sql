@@ -13,6 +13,13 @@ grant insert (learner_id,document_id,position,title,kind,source_url,import_metho
 create policy new_url on journal.readings as restrictive for insert to journal_web
   with check (snapshot_digest is not null);
 grant insert on journal.reading_paragraphs to journal_web;
+-- Initial progress seals the document, including against later appends.
+create policy new_blocks on journal.reading_paragraphs as restrictive for insert to journal_web
+  with check (exists (select from journal.readings d
+      where d.learner_id=reading_paragraphs.learner_id and d.document_id=reading_paragraphs.document_id
+        and d.snapshot_digest is not null)
+    and not exists (select from journal.reading_progress p
+      where p.learner_id=reading_paragraphs.learner_id and p.document_id=reading_paragraphs.document_id));
 grant insert (learner_id,document_id,sitting_known,finished) on journal.reading_progress to journal_web;
 grant select,insert on journal.reading_imports to journal_web;
 
