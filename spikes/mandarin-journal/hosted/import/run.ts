@@ -13,7 +13,7 @@ import { readings, readingTables } from './readings.ts';
 
 const converter = 'readings-v4';
 const areas: Area[] = [foundation, board, readings, conversations];
-const deferredTables = ['jobs','interpretations','trace','lookups','wrong_flags','growth'];
+const deferredTables = ['jobs','interpretations','trace','reply_usage','lookups','wrong_flags','growth'];
 const loadedTables = [...readingTables, ...conversationTables, ...boardTables, 'attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
 
 export const destinationTables = [...loadedTables, ...deferredTables, 'imports', 'settings'];

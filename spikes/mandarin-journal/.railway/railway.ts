@@ -69,7 +69,7 @@ export const definitionFor = (releaseImage: string) => defineRailway(() => {
     },
   });
   return project('mandarin-journal', {
-    variables: { ignore: ['postgres/WAL_ARCHIVE_*'] },
+    variables: { ignore: ['postgres/WAL_ARCHIVE_*', 'worker/JOURNAL_REPLIES', 'worker/OPENAI_API_KEY'] },
     resources: [postgres, data, worker, web, copy],
   });
 });

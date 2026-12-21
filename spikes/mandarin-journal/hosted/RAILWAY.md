@@ -5,6 +5,18 @@ Use [the service definition](../.railway/railway.ts) from
 and synthetic accounts only. Follow the [backup runbook](RECOVERY.md) alongside
 this checklist and prepare the [independent daily copy](OFFSITE.md#set-up-once).
 Keep personal journals, model keys, Clerk secret keys and provider calls out.
+For synthetic reply testing set `JOURNAL_REPLIES=synthetic` on worker only.
+
+## Worker settings after rehearsal
+
+For a separately authorized personal environment, follow
+[Operate real replies](RUNBOOK.md#operate-real-replies). The Railway graph
+leaves two optional variables under operator control on **worker only**.
+`JOURNAL_REPLIES` defaults to off and `OPENAI_API_KEY` must be absent
+while off. Neither belongs in shared variables, web, copy, postgres, the release
+archive, Docker build arguments or Git. Use the archived image deployment
+path for personal use. Verify the plan preserves only the intended worker
+values. The synthetic setup below never needs a provider key.
 
 ## What the evidence covers
 

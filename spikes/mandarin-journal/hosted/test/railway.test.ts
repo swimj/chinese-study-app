@@ -6,7 +6,7 @@ import railway, { definitionFor, postgresImage } from '../../.railway/railway.ts
 test('Singapore service graph, private database and per-service secrets', async () => {
   const definition = await railway(createRailwayContext({ command: 'plan' }), project);
   assert.match(postgresImage, /postgres-ssl:17$/);
-  assert.deepEqual(definition.variables?.ignore, ['postgres/WAL_ARCHIVE_*']);
+  assert.deepEqual(definition.variables?.ignore, ['postgres/WAL_ARCHIVE_*', 'worker/JOURNAL_REPLIES', 'worker/OPENAI_API_KEY']);
   const resources = definition.resources!.flat();
   const edges: Edge[] = [];
   const services = resources.filter(resource => resource.type === 'service');

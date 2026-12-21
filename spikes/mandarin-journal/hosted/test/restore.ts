@@ -35,7 +35,7 @@ async function launch(name: 'web' | 'run-worker') {
   const env = name === 'web' ? { ...environment, JOURNAL_ORIGIN: origin, CLERK_ISSUER: issuer,
     CLERK_PUBLISHABLE_KEY: 'pk_live_' + Buffer.from('clerk.fixture.test$').toString('base64url'),
     CLERK_PUBLIC_DER: der.toString('base64'), CLERK_KEY_SHA256: createHash('sha256').update(der).digest('hex'),
-  } : environment;
+  } : { ...environment, JOURNAL_REPLIES: 'synthetic' };
   const child = spawn(process.execPath, ['hosted/' + name + '.ts'], { env });
   children.add(child);
   await Promise.race([once(child.stdout, 'data'), once(child, 'exit').then(() => { throw new Error('startup'); })]);

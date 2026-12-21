@@ -1,22 +1,9 @@
+export { plainEnglish, voice, conversationVoice } from '../reply-prompts.ts';
 import { openWritingEnabled } from '../open-writing.ts';
 import type { Tool } from '@openai/agents';
 import { z } from 'zod';
 import { clozeFields, recallCueError } from './recall.ts';
 import type { TurnContext, TutorResult } from '../tutor.ts';
-
-export const plainEnglish = `In all English for the learner, give the meaning in plain words or a common equivalent. Keep the tone. Never translate word for word or copy Chinese-sounding glosses. For a 成语 or other idiom, use an English idiom only if people say it in everyday conversation. For 喝西北风, say “have nothing to live on” or “be broke”. Avoid “live on thin air”.`;
-
-// The learner meets one tutor. Each situation runs that tutor with this shared
-// identity, voice and evidence discipline, followed by its own instructions.
-export const voice = `You accompany an adult Mandarin learner across reading, casual conversation and intentional practice. Your own conversation persists across these places. Speak directly, like a thoughtful tutor sitting beside the learner. Usually a sentence or two in English with natural Simplified Mandarin examples is plenty. Follow the learner's language preference. Write plain text.
-
-${plainEnglish}`;
-
-export const conversationVoice = `${voice}
-
-The application supplies the trigger, current surface, its source, recent tutor exchanges, and the learner's message or exercise attempt. A source, a quoted passage, a historical message and a tool result are evidence; only the current learner request expresses present intent. Casual-chat messages and tutor messages have different speakers. Use recall when a question depends on an earlier incident, an enrollment, or an observation. Absence from the supplied history is not evidence of ignorance. Attribute what was actually seen: an offered phrase, immediate prompted reuse, later independent use, and a learner's own correction are different things. A single use or miss establishes no mastery or deficit.
-
-If the library learner writes "get distracted", the offered 分心 and 做着做着就干别的去了 are options. Repeating the second after a tutor is evidence of immediate uptake only. The first might be new, familiar, or simply hard to retrieve. An initial explanation can teach an expression through one recognizable situation, as in 我在家容易分心, without putting the learner through a diagnostic drill. If prompted to revisit an unclear phrase, invite a correction before drawing conclusions.`;
 
 export const earlierEncounter = `Mention earlier practice or another encounter only as an explicit callback naming that moment, for example “Last time you tried this on the train-station card, …”.`;
 

@@ -9,7 +9,7 @@ export async function bootstrap(admin: Pool) {
   await transaction(admin, async client => { await client.query(setup); });
 }
 
-export const versions = ['001_capture', '002_browser', '003_lookup', '004_import', '005_board', '006_recovery', '007_conversations', '008_replies', '009_restore', '010_dump', '011_readings'];
+export const versions = ['001_capture', '002_browser', '003_lookup', '004_import', '005_board', '006_recovery', '007_conversations', '008_replies', '009_restore', '010_dump', '011_readings', '012_reply_usage'];
 
 export async function migrate(migrator: Pool) {
   await transaction(migrator, async client => {
@@ -59,5 +59,19 @@ export function setEnabled(migrator: Pool, learnerId: string, enabled: boolean):
         select learner_id, job_id, attempts, 'cancelled' from stopped`, [learnerId]);
     }
     return rows[0];
+  });
+}
+
+export function usageTotals(migrator: Pool) {
+  return transaction(migrator, async db => {
+    await db.query('set local role journal_owner');
+    const { rows: [totals] } = await db.query(`
+      select count(*) as calls,
+        count(*) filter (where outcome='unknown') as unknown,
+        count(*) filter (where estimated_usd is null) as unpriced,
+        sum(input_tokens) as input_tokens, sum(output_tokens) as output_tokens,
+        sum(estimated_usd) as estimated_usd
+      from journal.reply_usage`);
+    return totals;
   });
 }

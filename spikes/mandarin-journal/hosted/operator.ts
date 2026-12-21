@@ -1,17 +1,18 @@
 import { randomUUID } from 'node:crypto';
 import { database, origin } from './config.ts';
-import { migrate, provision, setEnabled } from './storage/admin.ts';
+import { migrate, provision, setEnabled, usageTotals } from './storage/admin.ts';
 
 const [command, id, zone, ...extra] = process.argv.slice(2);
 const pool = await database('migrator');
 try {
   if (command === 'migrate' && !id) await migrate(pool);
+  else if (command === 'usage' && !id) console.log(JSON.stringify(await usageTotals(pool)));
   else if (command === 'invite' && /^user_[A-Za-z0-9]+$/.test(id) && zone && !extra.length) {
     const account = { issuer: origin('CLERK_ISSUER'), subject: id };
     console.log((await provision(pool, randomUUID(), zone, account)).learnerId);
   } else if ((command === 'disable' || command === 'enable') && id && !zone) {
     await setEnabled(pool, id, command === 'enable');
-  } else throw new Error('Expected migrate | invite user_ID timeZone | disable UUID | enable UUID');
+  } else throw new Error('Expected migrate | usage | invite user_ID timeZone | disable UUID | enable UUID');
 } catch (error) {
   if (error instanceof Error && 'code' in error && error.code === '23505') throw new Error('Already bound');
   throw error;

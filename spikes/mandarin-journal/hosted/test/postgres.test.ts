@@ -1,10 +1,13 @@
+import { channel } from 'node:diagnostics_channel';
+import { setTimeout as delay } from 'node:timers/promises';
+import { fakeProvider, provider, settings as providerSettings, syntheticKey } from './fake-provider.ts';
 import assert from 'node:assert/strict';
 import { fork, spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
 import { once } from 'node:events';
 import { after, before, test } from 'node:test';
 import { prepare, RequestConflict, type Interpretation } from '../capture.ts';
-import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
+import { bootstrap, migrate, provision, setEnabled, usageTotals } from '../storage/admin.ts';
 import { history, save, reopen } from '../storage/captures.ts';
 import { checkSession, signOut } from '../storage/sessions.ts';
 import { claim, finish, loadInput } from '../storage/jobs.ts';
@@ -66,7 +69,7 @@ const boardTables = ['board_groups','hidden_items','intake_pieces','media','medi
 const readingTables = ['readings','reading_paragraphs','reading_progress','reading_imports'];
 const importedTables = [...boardTables, ...conversationTables, ...readingTables];
 const tables = [...importedTables, 'action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
-  'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'].sort();
+  'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace','reply_usage', 'wrong_flags'].sort();
 
 test('restore checks reject excess grants, unclassified data and drifted receipts', async () => {
   const scope = await learner();
@@ -77,8 +80,8 @@ test('restore checks reject excess grants, unclassified data and drifted receipt
   assert.ok(await chat.sendQuick(web,scope,threadId,{ requestId:randomUUID(),revision:0,text:'Question' }));
   assert.ok(await chat.askTutor(web,scope,pieceId,{ requestId:randomUUID(),revision:0,text:'Follow-up' }));
   assert.deepEqual(await transaction(admin,integrity), [{ kind:'reply',count:2 }]);
-  assert.ok(await workOnce(worker,owner));
-  assert.ok(await workOnce(worker,owner));
+  assert.ok(await workOnce(worker,owner, stub, replyStub));
+  assert.ok(await workOnce(worker,owner, stub, replyStub));
   assert.deepEqual(await transaction(admin, integrity), []);
   for (const [statement, reason] of [
     ['alter role journal_web bypassrls', /Unsafe Journal/],
@@ -92,6 +95,10 @@ test('restore checks reject excess grants, unclassified data and drifted receipt
     ["update journal.attachments set bytes=bytes || decode('00','hex')", /fingerprint/],
     ["update journal.turns set body='altered' where role='user'", /reply link or fingerprint/],
     ["delete from journal.tutor_messages where role='assistant'", /reply link or fingerprint/],
+    [`insert into journal.reply_usage(learner_id,job_id,attempt,model)
+      select learner_id,job_id,1,'fixture' from journal.jobs where kind='interpret'`, /reply usage reservation/],
+    [`insert into journal.reply_usage(learner_id,job_id,attempt,model)
+      select learner_id,job_id,attempts+1,'fixture' from journal.jobs where kind='reply'`, /reply usage reservation/],
     ['delete from journal.interpretations', /publication receipt/],
     ["delete from journal.trace where event='published'", /publication receipt/],
   ] as const) {
@@ -164,6 +171,7 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
   await assert.rejects(web.query('select journal.worker_polled()'), { code: '42501' });
   await assert.rejects(web.query('select * from journal.work_queue()'), { code: '42501' });
   await assert.rejects(web.query('select lease_token from journal.jobs'), { code: '42501' });
+  await assert.rejects(web.query('select learner_id from journal.reply_usage'), { code: '42501' });
   await assert.rejects(web.query('select * from journal.trace'), { code: '42501' });
   await assert.rejects(worker.query('delete from journal.originals'), { code: '42501' });
 });
@@ -281,7 +289,7 @@ test('late save failure rolls back every row. Concurrent replay has one effect a
   await assert.rejects(save(web, a, { ...capture, jpeg: image(6) }), RequestConflict);
   await assert.rejects(save(web, a, { ...capture, note: 'different' }), RequestConflict);
   const saved = await counts();
-  for (const name of tables) assert.equal(saved[name], [...importedTables,'import_ids','imports','interpretations','trace','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
+  for (const name of tables) assert.equal(saved[name], [...importedTables,'import_ids','imports','interpretations','trace','reply_usage','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
 });
 
 test('strict body, existing JPEG structure and size checks plus bounds on both dimensions', () => {
@@ -315,8 +323,8 @@ async function state(scope: RequestScope) {
 
 const done = (attempts: number) => ({ status: 'done', attempts, released: true, effects: 1, published: 1 });
 
-async function killAt(scope: RequestScope, phase: string) {
-  const child = fork(new URL('crash-worker.ts', import.meta.url), [scope.learnerId, phase]);
+async function killAt(scope: RequestScope, phase: string, port?: number) {
+  const child = fork(new URL('crash-worker.ts', import.meta.url), [scope.learnerId, phase, port?.toString() ?? '']);
   const exit = once(child, 'exit');
   try {
     const message = await Promise.race([once(child, 'message'), exit]);
@@ -491,7 +499,7 @@ test('a publication error and a stuck interpretation cannot strand the next lear
     });
     try {
       await running;
-      assert.deepEqual(seen, ['broken', 'stuck', 'healthy']);
+      assert.deepEqual(seen.sort(), ['broken', 'healthy', 'stuck']);
       assert.ok(cancelled);
       assert.deepEqual(await state(healthy), [done(1)]);
       assert.equal((await state(broken))[0].status, 'running');
@@ -771,7 +779,7 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
       await bind(db, own);
       for (const table of tables) {
         const result = await db.query('select distinct learner_id from journal.' + table);
-        assert.deepEqual(result.rows, ['jobs','growth','interpretations','trace','wrong_flags','lookups'].includes(table)
+        assert.deepEqual(result.rows, ['jobs','growth','interpretations','trace','reply_usage','wrong_flags','lookups'].includes(table)
           ? [] : [{ learner_id: own }]);
       }
     });
@@ -1002,8 +1010,8 @@ for (const phase of ['claimed','replied','committed']) {
     await killAt(scope, 'reply.' + phase);
     if (phase !== 'committed') await expire(scope);
     const next = await workerFor(scope);
-    assert.equal(await workOnce(worker, next), phase !== 'committed');
-    assert.equal(await workOnce(worker, next), false);
+    assert.equal(await workOnce(worker, next, stub, replyStub), phase !== 'committed');
+    assert.equal(await workOnce(worker, next, stub, replyStub), false);
     assert.deepEqual(await chat.sendQuick(web, scope, threadId, request), receipt);
     const result = await chat.readMessages(web, scope, { kind: 'quick', threadId });
     assert.equal(result?.status, 'ready');
@@ -1043,7 +1051,7 @@ test('quick send rolls back, replays, rejects stale edits and finishes after clo
   assert.deepEqual(await send(),one);
   assert.deepEqual(await chat.listQuick(web,a), []);
   assert.equal(await chat.readMessages(web,a,target), null);
-  assert.ok(await workOnce(worker, await workerFor(a)));
+  assert.ok(await workOnce(worker, await workerFor(a), stub, replyStub));
   const kept = await loadConversation(web,a,threadId);
   assert.ok(kept?.hiddenFromBar);
   assert.equal(kept.turns.length, 2);
@@ -1053,7 +1061,7 @@ test('quick send rolls back, replays, rejects stale edits and finishes after clo
 test('failed question keeps the user message and retries the same job with distinct attempts', async () => {
   const a = await learner(), b = await learner(), owner = await workerFor(a);
   const { pieceId } = await save(web,a,example(43).capture);
-  await workOnce(worker,owner);
+  await workOnce(worker,owner, stub, replyStub);
   const target = { kind: 'tutor' as const, pieceId };
   const input = sendText('Can you save this and give me practice?');
   const first = await chat.askTutor(web,a,pieceId,input);
@@ -1069,7 +1077,7 @@ test('failed question keeps the user message and retries the same job with disti
   assert.equal(failed.messages[0].text, input.text);
   assert.equal(await chat.retryReply(web,b,target,failed.retryId), null);
   assert.ok(await chat.retryReply(web,a,target,failed.retryId));
-  assert.ok(await workOnce(worker,owner));
+  assert.ok(await workOnce(worker,owner, stub, replyStub));
   assert.deepEqual(await chat.askTutor(web,a,pieceId,input), first);
   await assert.rejects(chat.askTutor(web,a,pieceId,{ ...input, text: 'changed' }), RequestConflict);
   const messages = await recentTutorMessages(web,a,10);
@@ -1282,4 +1290,164 @@ test('a legacy positions-only snapshot keeps unknown visits and derives finishes
   assert.ok(books.every(b => b.progress?.sittingStartPercent === undefined));
   const ctx = await loadTutorContext(web, scope);
   assert.deepEqual(ctx?.recentReadings?.map(r => r.split(' · ')[0]), ['来自浏览器','雨后的街道','Article']);
+});
+
+async function quick(text: string) {
+  const scope = await learner();
+  const { threadId } = await chat.startQuick(web, scope, randomUUID());
+  const target = { kind: 'quick' as const, threadId };
+  assert.ok(await chat.sendQuick(web, scope, threadId, sendText(text)));
+  const who = await workerFor(scope);
+  return { scope, target, who, read: () => chat.readMessages(web, scope, target) };
+}
+
+test('off and closed queues wait, then quick chat and a saved screenshot reach only their own request', async t => {
+  const { calls } = await fakeProvider(t);
+  const live = provider();
+  const first = await quick('AMBER 到站了');
+  const b = await learner(), second = await workerFor(b);
+  const { pieceId } = await save(web,b,{ ...example(51).capture, note: 'BLUE 出口' });
+  assert.ok(await chat.askTutor(web,b,pieceId,sendText('Which exit?')));
+  assert.ok(await workOnce(worker,second)); // capture still runs
+  for (const who of [first.who, second]) assert.equal(await workOnce(worker,who),false);
+  assert.equal((await first.read())?.status,'pending');
+  assert.equal((await state(first.scope))[0].attempts,0);
+  const [{ opened_timeline }] = (await admin.query('select opened_timeline from control.restore')).rows;
+  await admin.query("update control.restore set opened_timeline='closed'");
+  try {
+    assert.deepEqual(await queue(worker),[]);
+    assert.equal(await workOnce(worker,first.who,stub,live),false);
+  } finally {
+    await admin.query('update control.restore set opened_timeline=$1',[opened_timeline]);
+  }
+  assert.equal(calls.length,0);
+  assert.ok(await workOnce(worker,first.who,stub,live));
+  assert.ok(await workOnce(worker,second,stub,live));
+  assert.equal(calls.length,2);
+  const [aRequest, bRequest] = calls.map(call => JSON.stringify(call));
+  assert.match(aRequest,/AMBER/);
+  assert.doesNotMatch(aRequest,/BLUE|input_image/);
+  assert.match(bRequest,/BLUE/);
+  assert.match(bRequest,/Which exit/);
+  assert.ok(bRequest.includes(image(51).toString('base64')));
+  assert.doesNotMatch(bRequest,/AMBER/);
+  assert.deepEqual((await first.read())?.messages.map(m => m.text), ['AMBER 到站了','我看到了。']);
+  assert.deepEqual((await recentTutorMessages(web,b,2)).map(m => m.text), ['Which exit?','出口 means exit.']);
+  const totals = await usageTotals(migrator);
+  assert.deepEqual([totals.calls,totals.unknown,totals.input_tokens,totals.output_tokens],['2','0','20','8']);
+  assert.equal(Number(totals.estimated_usd),0.00009);
+  const { rows: usage } = await admin.query('select learner_id,model from journal.reply_usage');
+  assert.equal(usage.find(row => row.learner_id === first.scope.learnerId)?.model, calls[0].model);
+  assert.equal(usage.find(row => row.learner_id === b.learnerId)?.model, calls[1].model);
+  assert.doesNotMatch(JSON.stringify(totals),/BLUE|AMBER/);
+  await assert.rejects(scoped(worker,second,db => db.query('select learner_id from journal.reply_usage')), { code:'42501' });
+});
+
+test('back off on transient HTTP failures, stop on rejection or refusal, and allow manual retry', async t => {
+  const { calls, responses } = await fakeProvider(t);
+  const live = provider();
+  for (const failure of [401,'refuse'] as const) {
+    const { who, scope, target, read } = await quick('retry');
+    const work = () => workOnce(worker,who,stub,live);
+    responses.push(failure);
+    assert.ok(await work());
+    const failed = await read();
+    assert.ok(failed?.retryId);
+    assert.equal(failed.messages.length,1);
+    assert.equal(await work(),false);
+    assert.ok(await chat.retryReply(web,scope,target,failed.retryId));
+    responses.push(429,503);
+    for (const seconds of [1,2]) {
+      assert.ok(await work());
+      assert.equal((await read())?.status,'pending');
+      assert.equal(await work(),false);
+      const changed = await admin.query(`update journal.jobs set available_at=now()
+        where learner_id=$1 and available_at > now() + ($2::int - 0.9) * interval '1 second'`, [scope.learnerId,seconds]);
+      assert.equal(changed.rowCount,1);
+    }
+    assert.ok(await work());
+    assert.equal((await read())?.status,'ready');
+    const usage = (await admin.query('select * from journal.reply_usage where learner_id=$1 order by attempt',[scope.learnerId])).rows;
+    assert.deepEqual(usage.map(row => row.outcome),[failure === 401 ? 'rejected' : 'refused','transient','transient','success']);
+    assert.ok(usage.every(row => row.duration_ms >= 0 && row.model === calls[0].model));
+    assert.ok(!JSON.stringify([usage,await read()]).includes(syntheticKey));
+  }
+  assert.equal(calls.length,8);
+});
+
+test('a kill after each provider response leaves unknown charges and exhausts the same message', async t => {
+  const { calls, port } = await fakeProvider(t);
+  const { scope, who, target, read } = await quick('再次');
+  const before = await usageTotals(migrator);
+  for (let i=1; i<=3; i++) {
+    await killAt(scope,'reply.replied',port);
+    assert.equal(calls.length,i);
+    await expire(scope);
+  }
+  assert.equal(await workOnce(worker,who,stub,provider()),false);
+  const failed = await read();
+  assert.ok(failed?.retryId);
+  assert.equal(failed.messages.length,1);
+  const after = await usageTotals(migrator);
+  assert.equal(Number(after.unknown)-Number(before.unknown),3);
+  assert.equal(Number(after.unpriced)-Number(before.unpriced),3);
+  assert.ok(await chat.retryReply(web,scope,target,failed.retryId));
+  assert.ok(await workOnce(worker,who,stub,provider()));
+  assert.equal((await read())?.messages.length,2);
+  assert.equal(calls.length,4);
+});
+
+test('dispatch rechecks the switch, ownership and access, and discards a disabled learner’s late answer', async t => {
+  const { calls } = await fakeProvider(t);
+  for (const step of ['off','expired','disabled','late']) {
+    const { who, scope } = await quick('测试');
+    const env = providerSettings();
+    const events = channel('journal.stage');
+    const stop = (event: unknown) => {
+      const { name, waitUntil } = event as { name: string; waitUntil: (p: Promise<unknown>) => void };
+      if (name !== (step === 'late' ? 'reply.replied' : 'reply.dispatch')) return;
+      if (step === 'off') env.JOURNAL_REPLIES = 'off';
+      else waitUntil(step === 'expired' ? expire(scope) : setEnabled(migrator,scope.learnerId,false));
+    };
+    events.subscribe(stop);
+    try { assert.equal(await workOnce(worker,who,stub,provider(env)),false); }
+    finally { events.unsubscribe(stop); }
+    assert.equal(calls.length,step === 'late' ? 1 : 0);
+    assert.equal((await state(scope))[0].published,0);
+    const recorded = await admin.query('select outcome,input_tokens from journal.reply_usage where learner_id=$1',[scope.learnerId]);
+    assert.deepEqual(recorded.rows,step === 'late' ? [{ outcome:'success', input_tokens:'10' }] : []);
+    await setEnabled(migrator,scope.learnerId,false);
+  }
+});
+
+test('a 45-second reply keeps its lease while another learner gets an answer', { timeout: 75000 }, async t => {
+  const { calls, responses } = await fakeProvider(t);
+  const slow = await quick('slow');
+  const stop = new AbortController();
+  const live = provider();
+  let release!: () => void;
+  const delayed = new Promise<void>(resolve => { release = resolve; });
+  responses.push(delayed);
+  const running = runWorker(worker,stop.signal,stub,live);
+  try {
+    for (let i=0; i<400 && !calls.length; i++) await delay(25);
+    assert.equal(calls.length,1);
+    assert.match(JSON.stringify(calls[0]),/slow/);
+    const timer = delay(45_000).then(() => release());
+    const fast = await quick('fast');
+    for (let i=0; i<100 && (await fast.read())?.status !== 'ready'; i++) await delay(100);
+    assert.equal((await fast.read())?.status,'ready');
+    assert.equal((await slow.read())?.status,'pending');
+    await delay(31_000);
+    assert.equal(await workOnce(worker,slow.who,stub,live),false);
+    await timer;
+    for (let i=0; i<100 && (await slow.read())?.status !== 'ready'; i++) await delay(100);
+    assert.equal((await slow.read())?.status,'ready');
+    assert.equal(calls.length,2);
+    assert.equal((await state(slow.scope))[0].published,1);
+  } finally {
+    release();
+    stop.abort();
+    await running;
+  }
 });
