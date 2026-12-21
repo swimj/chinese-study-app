@@ -100,6 +100,10 @@ test('Tutor keeps a pasted image and note across upload failure and lost receipt
   await expect(form).toContainText('Upload failed');
   await expect(field).toHaveValue('第二行呢？');
   await expect(form.locator('img')).toBeVisible();
+  const draft = await field.boundingBox();
+  const preview = await form.locator('img').boundingBox();
+  expect(draft.width).toBeGreaterThan(150);
+  expect(draft.y).toBeGreaterThanOrEqual(preview.y + preview.height);
   await form.screenshot({ path: info.outputPath('tutor-retry.png') });
   const sends = [];
   await page.route('**/api/action', async route => {

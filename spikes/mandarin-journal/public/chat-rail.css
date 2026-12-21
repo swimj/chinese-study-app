@@ -454,6 +454,9 @@ body[data-view="saved"] .journal { padding-bottom: calc(var(--rail-foot) + 1.5re
 
 /* The preview occupies its own line, keeping the typing area usable on phones. */
 .quick-composer, #tutor-form { flex-wrap: wrap; }
+/* A zero flex basis lets the field join the full-width preview line at zero width. */
+#tutor-draft { flex-basis: 3rem; }
+.quick-composer textarea:placeholder-shown { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
 #chat-form { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem; }
 #chat-form textarea { flex: 1; min-width: 0; }
 #chat-form .tools { flex-basis: 100%; flex-wrap: wrap; }

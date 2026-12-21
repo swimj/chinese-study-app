@@ -709,14 +709,6 @@ function renderTutor() {
     }
   });
   for (const extra of existing.slice(state.tutor.length)) extra.remove();
-  if (ui.tutorReply && !state.tutor.some(turn => {
-    const target = replyTarget(state, turn);
-    return target && (target.captureQuestionId || target.wordReplyTo.requestId)
-      === (ui.tutorReply.captureQuestionId || ui.tutorReply.wordReplyTo.requestId);
-  })) {
-    delete ui.tutorReply;
-    persist();
-  }
   tutorPreviews.render(state);
   labelTutorToggle();
   if (!state.tutor.length && ui.pending?.type !== 'tutor') log.replaceChildren(node('p', 'What’s on your mind?', 'sub'));
@@ -2061,6 +2053,14 @@ async function runAction(action) {
       delete ui.pending;
       persist();
       await load();
+      // A stale send can still point to an open question. Only release the
+      // restored target if the refreshed journal no longer offers that reply.
+      const targetId = action.captureQuestionId || action.wordReplyTo?.requestId;
+      if (targetId && targetId === (ui.tutorReply?.captureQuestionId || ui.tutorReply?.wordReplyTo?.requestId)
+          && !state.tutor.some(turn => {
+            const target = replyTarget(state, turn);
+            return targetId === (target?.captureQuestionId || target?.wordReplyTo?.requestId);
+          })) clearTutorTarget();
       showError(err.message);
     } else showPendingError(err.message || 'Could not complete this action.');
     return false;
