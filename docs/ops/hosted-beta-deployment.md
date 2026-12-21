@@ -115,8 +115,9 @@ approval before acting. Report any such step in the handoff.
   would remove an environment setting the running Machine has, apart from names
   Fly manages. Update the generated config, or confirm an intended removal with
   `--allow-dropped-env=<NAME>[,<NAME>]`.
-- **Reopen only after identity and smoke pass.** A failed stage leaves controls
-  as they were and never reopens.
+- **Reopen only after identity and smoke pass.** If the reopen stage itself
+  fails, verify the live maintenance and provider-work controls before choosing
+  a recovery action.
 - **Run one release process at a time.** A lost terminal session is unknown
   state; reconcile before acting (see the [terminal procedure](#agent-or-automated-terminal-driver-procedure)).
 - **Recovery before reopening:** for a code-only release, redeploy the image
@@ -276,8 +277,9 @@ does not become a fire-and-forget Fly job after it starts.
    means the runner is still active. It is not a failure and it is not evidence
    that Fly has finished deploying.
 4. Poll or stream that exact session until it returns a terminal exit status.
-   Only its final `upgrade-result` or `migration-release-result` says whether
-   the runner completed, failed, and reopened controls.
+   The final `upgrade-result` or `migration-release-result` reports the runner's
+   outcome. If the reopen stage fails, `reopened: false` means the runner did not
+   verify reopening, not that writes stayed closed.
 5. Do not start a second upgrade merely because output is quiet, an outer tool
    invocation has yielded, or a remote build is taking longer than expected.
    Deploy, health, and smoke stages can legitimately take minutes.
