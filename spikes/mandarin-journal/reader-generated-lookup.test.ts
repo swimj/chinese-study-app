@@ -24,7 +24,7 @@ test('v1 lookup segments both compounds, checks catalog cards and sends a lex-on
   const reader = createLookupService({
     release, catalogSnapshot: catalog.snapshot, dictionaryPath: join(dir, 'nonexistent-cedict'),
     decisionEnabled: true, contextEnabled: true, async context(arm, input, suggestion) {
-      assert.equal(arm, 'strong');
+      assert.equal(arm, 'context');
       assert.equal(suggestion, '写完');
       assert.equal(input.text, '写完');
       return { provider: 'openai', model: 'gpt-6.2-sol', request: { instructions: 'test' }, raw: {}, elapsedMs: 0,

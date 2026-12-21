@@ -42,7 +42,8 @@ function modelEvidence(trace: Trace, outcome: 'answered' | 'error') {
 
 export type LookupSource = { documentId: string; blockId: string } | TextLookupSource;
 type Route = 'catalog' | 'dictionary' | 'context' | 'authored' | 'unavailable';
-const contextModelLabel = (model: string) => model === 'gpt-6.2-sol' ? 'Sol' : model;
+const contextModelLabel = (model: string) =>
+  model === 'gpt-6.1-terra' ? 'Terra' : model === 'gpt-6.2-sol' ? 'Sol' : model;
 
 function authoredFallback(input: LookupInput, source?: LookupSource) {
   if (!source || !('documentId' in source)) return;
@@ -194,7 +195,7 @@ export function createLookupService(options: ServiceOptions = {}) {
     let contextFailure: string;
     if (contextEnabled) {
       try {
-        const trace = await activityStep('run', 'Explain in context', () => context('strong', input, contextSuggestion?.form),
+        const trace = await activityStep('run', 'Explain in context', () => context('context', input, contextSuggestion?.form),
           { dependsOn: decisionStep ? [decisionStep] : [] });
         const start = input.text.lastIndexOf(trace.answer.span, input.start);
         const end = start + trace.answer.span.length;

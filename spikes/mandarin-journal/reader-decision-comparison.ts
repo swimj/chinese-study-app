@@ -32,7 +32,8 @@ export function inspectReaderDecision(row: ReaderDecisionRow) {
   const decision = calls.find(call => call.stage === 'decision' && call.model === decisionModel);
   const context = calls.find(call => call.stage === 'context');
   const answered = row.result.route === 'context' && !!row.result.answer && context?.outcome === 'answered';
-  return { row, evidence, decision, context, answered };
+  const contextModel = answered ? context.model?.trim() || null : null;
+  return { row, evidence, decision, context, answered, contextModel };
 }
 type Lookup = ReturnType<typeof inspectReaderDecision>;
 type Decision = NonNullable<Lookup['decision']>;
@@ -100,7 +101,7 @@ function classifyGrowth(call: Decision, answer: Lookup, receipt: Receipt | undef
     if (call.outcome === 'accepted' && !answer.context) return 'no stronger-model comparison answer';
     return 'not comparable (no stronger-model comparison answer)';
   }
-  if (answer.context?.model !== 'gpt-6.2-sol') return 'not comparable (context model differs or is unknown)';
+  if (!answer.contextModel) return 'not comparable (unknown context model)';
   if (answer.row.feedback || receipt?.flagged) return flagged;
   if (!receipt) return hasCatalog ? 'pending growth' : 'not comparable (missing catalog sidecar)';
   if (!receipt.outcome || receipt.flagged === undefined) return 'not comparable (incomplete growth receipt)';
@@ -134,6 +135,7 @@ export type ReaderDecisionComparison = {
   selectedSenseId: string | null;
   probability: number | null;
   threshold: number;
+  contextModel: string | null;
   growth: GrowthReceipt['outcome'] | null;
   linkedSenseId: string | null;
   category: string;
@@ -162,7 +164,8 @@ export function readerDecisionComparison(
     : historicalRelease(answerLookup) ? historical : classifyGrowth(call, answerLookup, receipt, true);
   const growth = comparedReaderDecisionCategories.has(category) ? receipt.outcome : null;
   return {
-    comparison: { ...evidence, growth, linkedSenseId: growth === 'linked' ? receipt.senseId : null, category },
+    comparison: { ...evidence, contextModel: answerLookup.contextModel, growth,
+      linkedSenseId: growth === 'linked' ? receipt.senseId : null, category },
     answerPriority: readerComparisonAnswerPriority(answerLookup, receipt.flagged),
   };
 }

@@ -104,6 +104,24 @@ test('counts confident negative options at the recorded threshold, soft negative
   assert.match(report, /Winner  none  p=n\/a/);
 });
 
+test('counts comparable answers by recorded context model independently of the growth judge', t => {
+  const { db, lookup, ledger, growth } = journal(t);
+  for (const model of ['gpt-6.1-terra', sol.model, 'another-model', undefined, '  ']) {
+    const id = lookup([call('below-threshold', .8), { ...sol, model }]);
+    const row = ledger.get(id)!;
+    const receipt = growth(id, 'linked', 'still');
+    const result = readerDecisionComparison(row, row, receipt)!.comparison;
+    assert.equal(result.contextModel, model?.trim() || null);
+    assert.equal(result.growth, model?.trim() ? 'linked' : null);
+  }
+  const counts = readerDecisionReport(db, 0);
+  assert.match(counts, /3 matched · 3 comparable · 5 below-threshold/);
+  assert.match(counts, /across all outcomes by context model: another-model=1 · gpt-6.1-terra=1 · gpt-6.2-sol=1/);
+  assert.match(counts, /comparable by context model: another-model=1 · gpt-6.1-terra=1 · gpt-6.2-sol=1/);
+  assert.match(counts, /not comparable \(unknown context model\): 2/);
+  assert.match(readerDecisionReport(db), /Lookup  gpt-6.1-terra 还 · still/);
+});
+
 test('accepted cards require a separate context answer and compare its receipt with the original menu once', t => {
   const { db, lookup, growth } = journal(t);
   const accepted = () => lookup([call('accepted', .99, true)], { route: 'catalog', evidence: { policyVersion: 3 } });
@@ -173,7 +191,7 @@ test('records the original menu and preserves the answer priority for completed 
     answerPriority: 2,
     comparison: {
       policyVersion: 4, outcome: 'no', questionType: 'singleton', selectedSenseId: null,
-      probability: .9, threshold: .9, growth: 'linked', linkedSenseId: 'still',
+      probability: .9, threshold: .9, contextModel: sol.model, growth: 'linked', linkedSenseId: 'still',
       category: 'confident negative linked to an offered card',
     },
   });
@@ -201,7 +219,7 @@ test('records the original menu and preserves the answer priority for completed 
     answerPriority: 0,
     comparison: {
       policyVersion: 4, outcome: 'accepted', questionType: 'singleton', selectedSenseId: 'still',
-      probability: .99, threshold: .9, growth: null, linkedSenseId: null, category: 'no stronger-model comparison answer',
+      probability: .99, threshold: .9, contextModel: null, growth: null, linkedSenseId: null, category: 'no stronger-model comparison answer',
     },
   });
 });
@@ -242,7 +260,7 @@ test('lists every recorded accept in the half-open band, rechecked first and new
   lookup([call('below-threshold', .87), sol]);
   lookup([call('no', .87), sol]);
   lookup([call('error', .87), sol]);
-  lookup([sol], { previousDecisionId: lower });
+  lookup([{ ...sol, model: 'gpt-6.1-terra' }], { previousDecisionId: lower });
   lookup([sol], { previousDecisionId: old });
   lookup([{ ...sol, outcome: 'error' }], { previousDecisionId: newestChecked, route: 'unavailable' });
   growth(unchecked, 'linked', 'still', { model: null });
@@ -251,6 +269,8 @@ test('lists every recorded accept in the half-open band, rechecked first and new
   const report = readerDecisionOutcomes(db, band);
   assert.deepEqual(ids(report), [newestChecked, lower, old, newest, unchecked]);
   assert.match(report, /5 · rechecked: 3/);
+  assert.match(report, /Context answers: gpt-6.1-terra=1 · gpt-6.2-sol=1/);
+  assert.match(report, /Recheck  .*gpt-6.1-terra · 还/);
   assert.match(report, /2026-12-02T00:00:00.000Z .*Policy 5 · cutoff=0.85/);
   assert.match(report, /我【还】在。/);
   assert.match(report, /Accepted  yes still p=0.85/);

@@ -36,6 +36,18 @@ test('prices model usage once, preserving reported, estimated, unknown and genui
   assert.equal(meterUsage('openai','gpt-6.2-sol',{ ...counts, input_tokens: 20 }).cost,null);
 });
 
+test('Terra pricing applies the full long-context rates above 272k including cached input', () => {
+  const estimate = (input_tokens: number) => meterUsage('openai', 'gpt-6.1-terra', {
+    input_tokens, output_tokens: 200, input_tokens_details: { cached_tokens: 300, cache_write_tokens: 50,
+      cache_write_tokens_details: { ttl_12h_tokens: 20, ttl_30m_tokens: 30 } },
+  });
+  const standard = estimate(272_000);
+  assert.equal(standard.source, 'estimated');
+  assert.equal(JSON.parse(standard.basis!).asOf, '2026-12-21');
+  assert.equal(standard.cost, (271650 + 300*.05 + 30*1.25 + 20*2.5 + 200*5) / 1e6);
+  assert.equal(estimate(272_001).cost, (271651*2 + 300*.1 + 30*2.5 + 20*5 + 200*7.5) / 1e6);
+});
+
 test('period totals count individual attempts by start time and trace preserves complete action history', async () => {
   const db = new DatabaseSync(':memory:');
   try {

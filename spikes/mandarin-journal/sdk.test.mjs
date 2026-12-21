@@ -75,6 +75,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
     structured({ reply: 'One reply.', action: null }),
   ];
   assert.deepEqual(await tutorTurn(input), { reply: 'One reply.', action: null });
+  assert.equal(requests[0].model, 'gpt-6.2-sol');
   assert.equal(requests[0].text.format.type, 'json_schema');
   assert.deepEqual(required(requests[0]), ['action', 'reply']);
   // Every situation speaks as the same tutor and carries only its own instructions.
@@ -361,6 +362,8 @@ test('real SDK runs each situation with its own schema and instructions, uses re
   const deltas = [];
   assert.equal(await friendTurn(input, text => deltas.push(text)), '嗯。');
   assert.deepEqual(deltas, ['嗯', '。']);
+  assert.equal(requests.at(-1).model, 'gpt-6.1-terra');
+  assert.equal(requests.at(-1).reasoning?.effort, undefined);
   assert.deepEqual(userPayload(requests.at(-1)), chat);
   assert.equal(requests.at(-1).stream, true);
 });

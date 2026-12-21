@@ -36,7 +36,7 @@ function sample(original: Lookup, answer: Lookup, receipt?: Receipt) {
   const { text } = row.input;
   const snippet = (text.slice(Math.max(0, start - 22), start) + '【' + text.slice(start, end) + '】' +
     text.slice(end, end + 22)).replaceAll(/\s+/gu, ' ');
-  const stronger = answer.answered ? answer.context?.model + ' ' + answer.row.result.answer!.span + ' · ' +
+  const stronger = answer.answered ? (answer.contextModel ?? 'unknown model') + ' ' + answer.row.result.answer!.span + ' · ' +
     answer.row.result.answer!.gloss : [answer.context?.model, answer.context?.outcome, 'no stronger-model comparison answer'].filter(Boolean).join(' · ');
   return [
     '    ' + snippet + '  [' + row.id + ']',
@@ -59,13 +59,24 @@ function groupBy<T, K>(items: T[], keyOf: (item: T) => K) {
   }
   return groups;
 }
+function modelCounts(answers: Lookup[]) {
+  const counts = new Map<string, number>();
+  for (const { contextModel } of answers) {
+    if (contextModel) counts.set(contextModel, (counts.get(contextModel) ?? 0) + 1);
+  }
+  return [...counts].sort(([a], [b]) => a.localeCompare(b)).map(([model, n]) => model + '=' + n).join(' · ');
+}
+
 const cutoffBands = [0, 0.5, 0.6, 0.7, 0.8, 0.85, 0.9, 1];
 function headline(cases: Case[]) {
   const below = cases.filter(item => item.lookup.decision?.outcome === 'below-threshold');
   const matches = below.filter(item => item.category === readerDecisionMatchedCategory);
-  const denominator = below.filter(item => comparedReaderDecisionCategories.has(item.category)).length;
+  const comparable = below.filter(item => comparedReaderDecisionCategories.has(item.category));
+  const denominator = comparable.length;
   const rate = denominator ? (100 * matches.length / denominator).toFixed(1) + '% of comparable decisions' : 'rate unavailable';
-  return { matches, text: matches.length + ' matched · ' + denominator + ' comparable · ' + below.length + ' below-threshold in total · ' + rate };
+  const text = matches.length + ' matched · ' + denominator + ' comparable · ' + below.length + ' below-threshold in total · ' + rate;
+  const models = modelCounts(comparable.map(item => item.answer));
+  return { matches, text: models ? text + ' · comparable by context model: ' + models : text };
 }
 
 function readDecisions(databasePath: string) {
@@ -92,10 +103,12 @@ export function readerDecisionReport(databasePath: string, sampleLimit = 3) {
     return { lookup, answer, receipt, category };
   });
   const decisions = cases.filter(item => item.lookup.decision);
+  const comparable = decisions.filter(item => comparedReaderDecisionCategories.has(item.category));
   const accepted = decisions.filter(item => item.lookup.decision?.outcome === 'accepted');
   const lines = [
     'Below-threshold decisions where growth linked the selected card',
     headline(decisions).text,
+    'Comparable decisions across all outcomes by context model: ' + (modelCounts(comparable.map(item => item.answer)) || 'none'),
     'Ledger rows: ' + cases.length + ' · d1-ultra decisions: ' + decisions.length +
       ' · rows without a d1-ultra decision: ' + (cases.length - decisions.length) + ' (includes rechecks)',
     'Accepted: ' + accepted.length + ' · no stronger-model comparison answer: ' +
@@ -131,6 +144,8 @@ export function readerDecisionReport(databasePath: string, sampleLimit = 3) {
     for (const label of [...categories.keys()].sort()) {
       const members = categories.get(label)!;
       lines.push('  ' + label + ': ' + members.length);
+      const models = modelCounts(members.map(item => item.answer));
+      if (members[0].lookup.decision && models) lines.push('    Context answers: ' + models);
       for (const item of members.slice(0, sampleLimit)) lines.push(sample(item.lookup, item.answer, item.receipt));
     }
   }
@@ -179,11 +194,13 @@ function acceptedBandReport(databasePath: string, { lower, upper, since, countsO
   const unchecked = accepts.filter(item => !item.attempts.length);
   const allAttempts = checked.flatMap(item => item.attempts);
   const byGrowth = groupBy(allAttempts, item => item.growth);
+  const models = modelCounts(allAttempts.map(item => item.attempt));
   const lines = [
     `Accepts in [${lower}, ${upper})${since ? ' since ' + since + ' UTC' : ''}: ${accepts.length} · rechecked: ${checked.length}`,
     `Growth per recheck (${allAttempts.length} attempts)`,
     ...growthLabels.map(label => `  ${label}: ${byGrowth.get(label)?.length ?? 0}`),
   ];
+  if (models) lines.push('Context answers: ' + models);
   if (!existsSync(ledger.directory)) lines.push('Lookup ledger absent. Copy the matching .lookups directory.');
   if (!receipts) lines.push('Missing catalog file (.catalog.json). Growth results are unavailable.');
   if (countsOnly) return lines.join('\n');
@@ -207,7 +224,7 @@ function acceptedBandReport(databasePath: string, { lower, upper, since, countsO
       }
       const status = result.answer ? answerText(attempt) : 'failed · no answer';
       lines.push(
-        `  Recheck  ${completedAt}${flagged} · ${status} · ${span}`,
+        `  Recheck  ${completedAt} · ${attempt.context?.model?.trim() || 'unknown model'}${flagged} · ${status} · ${span}`,
         '    Growth  ' + [growth, receipt?.senseId, growth === 'no growth judgment' && receipt?.outcome].filter(Boolean).join(' · '),
       );
     }

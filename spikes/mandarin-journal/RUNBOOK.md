@@ -57,6 +57,24 @@ the database backup.
 The live journal refuses to open from a worktree. `JOURNAL_ALLOW_LIVE=1`
 overrides that refusal. Use it only on purpose, and never from an agent.
 
+## Switch contextual lookups or casual chat
+
+Both calls default to `gpt-6.1-terra` with `OPENAI_API_KEY`. To switch one
+back to Sol, put just its line in the ignored `spikes/mandarin-journal/.env`
+and restart the server. Remove the line and restart to return to Terra.
+
+| Call | Sol override | Reasoning |
+| --- | --- | --- |
+| Explain in context, including **Check in context** | `LOOKUP_CONTEXT_MODEL=gpt-6.2-sol` | Medium |
+| Quick chats and Talk, including pictures | `JOURNAL_CHAT_MODEL=gpt-6.2-sol` | Model default |
+
+`JOURNAL_MODEL` still selects the Tutor, including reflections.
+`LOOKUP_STRONG_MODEL` selects catalog growth and the API gloss review.
+Both default to `gpt-6.2-sol` and leave the two settings above alone.
+Growth judges the contextual answer independently and records its own model.
+To verify a switch, open [Model activity](#inspect-model-activity) and
+check the model on a new **Contextual lookup** or **Conversation partner** call.
+
 ## Back up screenshots
 
 Screenshot captures reference JPEGs in a directory beside the database.
@@ -760,7 +778,7 @@ Opening the row reads the saved records. It runs no writers and assigns no cards
 
 The [curation trace](#trace-practice-curation) and practice supply diagnostic keep `trigger` set to `schedule` and report the cause separately as `reviewCause`. Older checks show **Trigger not recorded** there. Existing ledger rows keep their original grouping. In the private JSON trace, each new preparation attempt’s `activitySpanId` identifies its **Prepare curated practice** job, including a separate job for each retry. Older attempts and attempts made while recording was unavailable can lack this link.
 
-**Reader decision comparisons** counts each fast decision once, by policy version, outcome and comparison category, using the original lookup’s start time. **Below-threshold decisions that matched** shows the winning probabilities for cards that d1-ultra deferred and growth later linked. Open a lookup’s trace for its selected sense ID, threshold and growth outcome. An accepted card shows **no stronger-model comparison answer** until a recheck supplies one. For lookups settled before live recording began, use the [historical decision report](#compare-reader-decisions-with-sol-and-catalog-growth).
+**Reader decision comparisons** counts each fast decision once, by policy version, outcome, context model and comparison category, using the original lookup’s start time. **Below-threshold decisions that matched** shows the winning probabilities for cards that d1-ultra deferred and growth later linked. Open a lookup’s trace for its selected sense ID, threshold, answering model and growth outcome. Older comparable rows show Sol because only Sol qualified when those rows were saved. An accepted card shows **no stronger-model comparison answer** until a recheck supplies one. For lookups settled before live recording began, use the [historical decision report](#compare-reader-decisions-with-context-answers-and-catalog-growth).
 
 **Typed recall shadow** groups submitted rule nonmatches by shadow policy version and answer time, including answers credited by the feedback tutor. For each version, the report compares binary P(yes) against the same 0.85 cutoff. The disagreement counts show P(yes) ≥ 0.85 without a `valid_alternative` and `valid_alternative` with P(yes) < 0.85. Both counts require a recorded binary decision and available tutor feedback. The binary table breaks out 0.85–<0.90. The four-way table counts every returned winning label. **No annotation** means the tutor returned feedback without tagging the answer. Expand **Disagreement examples** or open an answer’s trace for the cue, submission, reference and recorded calls.
 
@@ -768,7 +786,7 @@ The shadow judges only whether the submission conveys the intended meaning in co
 
 In `recall-shadow-v3`, the binary fit question uses `gpt-6-luna` on OpenAI Decisions (`OPENAI_API_KEY`). The four-way question uses `liquid/d1-ultra` on OpenRouter (`OPENROUTER_API_KEY`) to distinguish fit, typo, cue mismatch and another miss. Each background call gets the cue, accepted forms and submission. On new clozes the cue includes the short hint, the sentence and any translation seen before submission. The foreground tutor gets the same cue. A scheduled call with a missing key records an error for that arm. Starting without an OpenAI key selects the offline tutor, which skips shadow calls. The feedback tutor grades the submission independently. To stop future shadow calls, set `JOURNAL_TYPED_RECALL_SHADOW=0` in the journal’s `.env` and restart.
 
-**Lookup latency** groups measured reader requests by route. Choose a route under **Stage timings** to compare the count, median and p90 for its dictionary stage (segmentation and local entry lookup), catalog load, decision and contextual call. Historical selector timings appear separately when present. Catalog time includes reading the journal overlay and fetching the exact spelling’s menu from the active catalog. A decision that defers to Sol contributes to both call stages and their sum. The median averages the middle two samples for an even count. The p90 is the observed sample at the 90th percentile by nearest rank. Each stage counts only requests that measured it.
+**Lookup latency** groups measured reader requests by route. Choose a route under **Stage timings** to compare the count, median and p90 for its dictionary stage (segmentation and local entry lookup), catalog load, decision and contextual call. Historical selector timings appear separately when present. Catalog time includes reading the journal overlay and fetching the exact spelling’s menu from the active catalog. A decision that defers to Explain in context contributes to both call stages and their sum. The median averages the middle two samples for an even count. The p90 is the observed sample at the 90th percentile by nearest rank. Each stage counts only requests that measured it.
 
 **Server reply** covers request handling through the answer, including the decision ledger write. **Gesture to answer** measures from activation in the reader to a browser paint opportunity with the answer still visible. Dismissed answers and missing browser receipts still contribute their server measurements. Expand **Slowest lookups by server time** to inspect up to ten requests from the whole period or open their action traces. Any measured lookup in the action ledger also opens its stage breakdown. OpenRouter can report the upstream provider and its generation time, measured from dispatch to the end of the upstream response body. Where available, compare that duration with the full model call to see how much time fell outside the upstream request. [OpenRouter chat completion metadata](https://openrouter.ai/docs/api/api-reference/chat/create-a-chat-completion)
 
@@ -778,7 +796,7 @@ Practice lookup traces identify the card and its visible text. Tutor and Talk lo
 
 Open **Context sent** on a decision or contextual lookup call to read its passage with the focus highlighted. For a decision, the disclosure names the recorded window and format and shows the inline `**` markers around the matched word or selection. For a contextual call, it shows the full passage around the original gesture and any suggested span. **Check in context** shows the contextual call directly. Each trace excerpt keeps up to 512 UTF-16 units per field (before, focus, after and suggested span). An ellipsis marks each cut. Earlier traces show the fields they recorded.
 
-**Model calls** lists retries and tool-loop turns individually. Provider-reported OpenRouter charges appear as **reported**. For the journal’s standard OpenAI models, **estimated** uses the returned token counts and a dated list-price snapshot, including cached input and, for Sol and Luna, cache-write retention and the long-context rate. Reasoning tokens are included in output. Open the call’s accounting details for the basis of an estimate. An unpriced call contributes to frequency and the unknown count. A local lookup can show zero model spend and still lead to a later dictionary job. OpenAI estimates use the default global Standard tier. The binary recall Decisions estimate charges for input and cache usage with zero output charge. Cache writes use the default retention unless the response reports a 12-hour write. [Luna rates](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Sol rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [Mini rates](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [Nano rates](https://developers.openai.com/api/docs/models/gpt-5.4-nano)
+**Model calls** lists retries and tool-loop turns individually. Provider-reported OpenRouter charges appear as **reported**. For the journal’s standard OpenAI models, **estimated** uses the returned token counts and a dated list-price snapshot, including cached input and, for Terra, Sol and Luna, cache-write retention and the long-context rate. Reasoning tokens are included in output. Open the call’s accounting details for the basis of an estimate. An unpriced call contributes to frequency and the unknown count. A local lookup can show zero model spend and still lead to a later dictionary job. OpenAI estimates use the default global Standard tier. The binary recall Decisions estimate charges for input and cache usage with zero output charge. Cache writes use the default retention unless the response reports a 12-hour write. [Terra rates](https://developers.openai.com/api/docs/models/gpt-6.1-terra) · [Luna rates](https://developers.openai.com/api/docs/models/gpt-6-luna) · [Sol rates](https://developers.openai.com/api/docs/models/gpt-6.2-sol) · [Mini rates](https://developers.openai.com/api/docs/models/gpt-5.4-mini) · [Nano rates](https://developers.openai.com/api/docs/models/gpt-5.4-nano)
 
 The activity tables live in the journal’s SQLite database and travel with its backups. They retain timings, operation names and IDs, relationships, outcomes, accounting and the reader lookup inputs described above. Full prompts, provider responses, tool arguments and tool results stay out of the activity ledger. For earlier reader decisions, use the lookup export below.
 
@@ -792,11 +810,11 @@ In Talk messages and tutor sidebar replies, tap a Han character or focus **Look 
 
 To try the whole flow offline, open **Practice** in a fresh fixture and tap 这 in the opening cloze 我＿＿在这儿等人。 Choose **Check in context**, then **Something seems off**. The button reads **Flagged as off** once the journal records the feedback. These two glosses for 这儿 are scripted fixture examples. In **Model activity**, open the practice lookup to inspect its gesture and context. The cloze stays open for your answer. Choose **Show me** and tap the revealed 只是 for another offline example.
 
-The journal defaults to v1. Its lex set covers 30,000 spellings, of which 29,490 have catalog senses. It segments taps with the generated lex set and catalog spellings, including active learned spellings in this journal. The reader queries the base catalog by exact spelling in menu order, then considers the journal's learned senses. A lex-set spelling can establish a span even when it has no card. In that case the span goes directly to Sol.
+The journal defaults to v1. Its lex set covers 30,000 spellings, of which 29,490 have catalog senses. It segments taps with the generated lex set and catalog spellings, including active learned spellings in this journal. The reader queries the base catalog by exact spelling in menu order, then considers the journal's learned senses. A lex-set spelling can establish a span even when it has no card. In that case the span goes directly to Explain in context.
 
 A tap proposes a span when dictionary segmentation agrees. A deliberate selection supplies its exact characters. With `OPENROUTER_API_KEY`, one OpenRouter `liquid/d1-ultra` decision checks the proposed card using the sentence containing the matched span, with that occurrence marked inline, for example `**报刊亭**`. If a sentence break falls inside the span, the decision uses the full passage. A single catalog sense needs P(yes) ≥ 0.85. Seed mode also checks a clear CC-CEDICT gloss for a spelling with no catalog sense. A menu offers every catalog sense and **None fits**. A winning sense needs probability ≥ 0.85. The standalone diagnostic unit question uses the same model, provider and cutoff in the evaluation harness.
 
-With `OPENAI_API_KEY`, Sol receives the full passage and original gesture to explain a lookup that has no candidate, defers, or encounters a decision error. A missing OpenRouter key also sends the lookup to Sol. A candidate lookup is unavailable if neither stage can answer. `JOURNAL_DEMO=1` disables both models and retains the built-in passage examples.
+With `OPENAI_API_KEY`, [Explain in context](#switch-contextual-lookups-or-casual-chat) receives the full passage and original gesture to explain a lookup that has no candidate, defers, or encounters a decision error. A missing OpenRouter key also sends the lookup directly to this stage. A candidate lookup is unavailable if neither stage can answer. `JOURNAL_DEMO=1` disables both models and retains the built-in passage examples.
 
 From the journal directory, a separate fixture server can load provider keys explicitly:
 
@@ -816,7 +834,7 @@ Export one JSON object per decision from the fixture with the command below. Set
 npm run --silent journal:lookups > .local/lookup-decisions.jsonl
 ```
 
-### Compare reader decisions with Sol and catalog growth
+### Compare reader decisions with context answers and catalog growth
 
 Run the report on an existing fixture or a private copy that includes its matching `*.lookups/` and `*.catalog.json`. The command only reads the recorded evidence. A SQLite-only copy lacks the lookup history. Set `JOURNAL_DB` to use a snapshot at a different path.
 
@@ -825,9 +843,9 @@ npm run --silent journal:decision-outcomes
 JOURNAL_PROFILE=copy npm run --silent journal:decision-outcomes -- --samples 0
 ```
 
-The headline counts below-threshold decisions for which Sol answered and growth linked the exact sense ID d1-ultra selected. The percentage uses only decisions with comparable growth. Each policy and question type has its own counts and winning-probability bands. For example, an older below-threshold match in `[0.85, 0.90)` clears the policy 5 cutoff. A confident rejection means the winning `no` or `none-fits` probability reached that call's recorded threshold.
+The headline counts below-threshold decisions for which Explain in context answered and growth linked the exact sense ID d1-ultra selected. The percentage uses only decisions with comparable growth. Any recorded context model qualifies. The report breaks down those decisions by answering model and excludes answers with no recorded model. Each policy and question type has its own counts and winning-probability bands. For example, an older below-threshold match in `[0.85, 0.90)` clears the policy 5 cutoff. A confident rejection means the winning `no` or `none-fits` probability reached that call's recorded threshold.
 
-Growth can also link a different sense, add a sense, or keep the answer with the passage. An accepted card normally has no stronger-model comparison answer. If the learner checked again, the report pairs the latest unflagged successful answer with the original menu, counting the fast decision once. An eligible Sol answer awaiting a receipt in the copied catalog appears as pending. Seed and pre-release lookups, dictionary cards, flagged answers and missing evidence are outside the comparable count. Each category shows up to three private lookup samples. Use `--samples 0` for counts you can share.
+Growth can also link a different sense, add a sense, or keep the answer with the passage. An accepted card normally has no stronger-model comparison answer. If the learner checked again, the report pairs the latest unflagged successful answer with the original menu, counting the fast decision once. An eligible context answer awaiting a receipt in the copied catalog appears as pending. Seed and pre-release lookups, dictionary cards, flagged answers and missing evidence are outside the comparable count. Each category shows up to three private lookup samples. Use `--samples 0` for counts you can share.
 
 ### Review borderline reader accepts
 
@@ -875,6 +893,9 @@ answer, which can already cover more than the tapped character.
 
 The headline counts each accept once. Growth counts cover **every recheck**
 including flagged retries, so one lookup can contribute several results.
+**Context answers** counts only answered rechecks with a recorded model.
+Use the [decision report](#compare-reader-decisions-with-context-answers-and-catalog-growth)
+for the subset eligible as cutoff evidence.
 A failed or flagged check can leave an occurrence receipt without a growth
 judgment. Missing receipts and missing catalogs provide no evidence of
 agreement. Read the answers together before judging the cutoff. A different

@@ -71,12 +71,15 @@ function fixture(t: TestContext) {
     assert.equal(url, 'https://api.openai.com/v1/responses');
     switch (request.text.format.name) {
       case 'reading_lookup': {
+        assert.equal(request.model, 'gpt-6.1-terra');
+        assert.deepEqual(request.reasoning, { effort: 'medium' });
         assert.ok(explanation);
         if (explanation === 'error') return Response.json({}, { status: 503 });
         const { focus } = JSON.parse(request.input);
         return openAIResponse({ span: focus, gloss: explanation, pinyin: focus === '泡沫' ? 'pàomò' : 'bàokāntíng', chunks: [] });
       }
       case 'reader_catalog_growth': {
+        assert.equal(request.model, 'gpt-6.2-sol');
         const input: GrowthInput = JSON.parse(request.input);
         const judgment = judgments.get(input.displayedAnswer.gloss);
         assert.ok(judgment, 'Missing scripted judgment for ' + input.displayedAnswer.gloss);
@@ -164,6 +167,8 @@ test('records settled growth on the original lookup and agrees with the offline 
   }
   await settled(() => journal.catalog.receipt(outside.id));
   assert.equal(journal.catalog.receipt(adding.id)?.outcome, 'added');
+  assert.equal(journal.catalog.receipt(adding.id)?.model, 'gpt-6.2-sol');
+  assert.equal(journal.activity.trace(journal.action('added').id)?.lookup?.route, 'Decision below threshold → Terra');
   assert.equal(journal.catalog.receipt(outside.id)?.senseId, journal.catalog.receipt(adding.id)?.senseId);
 
   const cases: { name: string; decision: Decision; growth: GrowthChoice; outcome: string; category: string; form?: string }[] = [
@@ -200,7 +205,7 @@ test('records settled growth on the original lookup and agrees with the offline 
   }
   assert.deepEqual(journal.comparison('duplicate'), {
     policyVersion: 5, outcome: 'below-threshold', questionType: 'menu', selectedSenseId: first, probability: 0.84,
-    threshold: 0.85, growth: 'linked', linkedSenseId: first, category: matched,
+    threshold: 0.85, contextModel: 'gpt-6.1-terra', growth: 'linked', linkedSenseId: first, category: matched,
   });
 
   const buckets = journal.activity.report(24).readerComparisons;
@@ -227,7 +232,7 @@ test('accepted cards use the latest unflagged recheck and failed growth produces
   await settled(() => journal.catalog.receipt(original.id));
   assert.deepEqual(journal.comparison('accepted'), {
     policyVersion: 5, outcome: 'accepted', questionType: 'menu', selectedSenseId: first, probability: 0.99,
-    threshold: 0.85, growth: null, linkedSenseId: null, category: 'no stronger-model comparison answer',
+    threshold: 0.85, contextModel: null, growth: null, linkedSenseId: null, category: 'no stronger-model comparison answer',
   });
 
   const earlier = await journal.recheck('earlier', original.id, link(first));
@@ -263,7 +268,7 @@ test('accepted cards use the latest unflagged recheck and failed growth produces
   const offline = offlineCategories(journal.path);
   assert.equal(offline.get(original.id), 'accepted · ' + flagged);
   assert.deepEqual(journal.activity.report(24).readerComparisons, [
-    { policyVersion: 5, outcome: 'accepted', category: flagged, count: 1, matchedProbabilities: [] },
+    { policyVersion: 5, outcome: 'accepted', contextModel: 'gpt-6.1-terra', category: flagged, count: 1, matchedProbabilities: [] },
   ]);
   const recent = journal.activity.report(1);
   assert.ok(recent.actions.some(row => row.reference === 'later'));
@@ -288,6 +293,21 @@ test('a failed comparison write leaves the catalog receipt committed and skips h
   assert.deepEqual(journal.activity.report(1).readerComparisons, []);
 });
 
+test('legacy comparisons count as Sol only when comparable and stay distinct from Terra matches', async t => {
+  const journal = fixture(t);
+  const old = await journal.lookup('old match', { probability: 0.7 }, link('泡沫/0'));
+  const unchecked = await journal.lookup('unchecked', { probability: 0.96 });
+  await settled(() => journal.catalog.receipt(old.id) && journal.catalog.receipt(unchecked.id));
+  journal.activity.db.exec("UPDATE activity_reader_comparisons SET comparison=json_remove(comparison, '$.contextModel')");
+  const current = await journal.lookup('new match', { probability: 0.8 }, link('泡沫/0'));
+  await settled(() => journal.catalog.receipt(current.id));
+  assert.equal(journal.comparison('unchecked')?.contextModel, null);
+  assert.equal(journal.comparison('old match')?.contextModel, 'gpt-6.2-sol');
+  const matches = journal.activity.report(24).readerComparisons.filter(group => group.matchedProbabilities.length);
+  assert.deepEqual(matches.map(group => [group.contextModel, group.count, group.matchedProbabilities]),
+    [['gpt-6.1-terra', 1, [0.8]], ['gpt-6.2-sol', 1, [0.7]]]);
+});
+
 test('the full-window summary keeps identical outcomes under their original policies after reopening', async t => {
   const journal = fixture(t);
   const current = await journal.lookup('current policy', { probability: 0.8 }, link('泡沫/0'));
@@ -299,7 +319,7 @@ test('the full-window summary keeps identical outcomes under their original poli
   const older = await journal.activity.action('Reader lookup', 'older policy', async () => {
     const id = ledger.record({ documentId: 'doc', blockId: 'p', endBlockId: 'p', sourceEnd: 2,
       input, startedAt: new Date().toISOString(), result: { ...result, evidence: { ...result.evidence, policyVersion: 4,
-        calls: calls.map(call => call.stage === 'decision' ? { ...call, threshold: 0.90 } : call) } } });
+        calls: calls.map(call => call.stage === 'decision' ? { ...call, threshold: 0.90 } : { ...call, model: 'gpt-6.2-sol' }) } } });
     journal.activity.lookupDecision(id, { latency: { route: 'Decision below threshold → Sol', dictionaryMs: 0, catalogMs: 0 }, calls: [] });
     return id;
   });
@@ -315,7 +335,8 @@ test('the full-window summary keeps identical outcomes under their original poli
     assert.equal(report.truncatedActions, true);
     assert.ok(report.actions.every(row => !row.comparison));
     assert.deepEqual(report.readerComparisons, [5, 4].map(policyVersion => ({
-      policyVersion, outcome: 'below-threshold', category: 'linked to the selected card', count: 1, matchedProbabilities: [0.8],
+      policyVersion, contextModel: policyVersion === 5 ? 'gpt-6.1-terra' : 'gpt-6.2-sol',
+      outcome: 'below-threshold', category: 'linked to the selected card', count: 1, matchedProbabilities: [0.8],
     })));
   } finally { reopened.db.close(); }
 });

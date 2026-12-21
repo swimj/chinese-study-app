@@ -156,7 +156,7 @@ test('a deferred menu leads to one Sol call depending on the recorded decision a
       throw new DOMException('private transport error', 'TimeoutError');
     });
     const reader = createLookupService({ dictionaryPath, contextEnabled: true, async context(arm, received, suggestion) {
-      assert.equal(arm, 'strong');
+      assert.equal(arm, 'context');
       assert.deepEqual(received, input);
       assert.equal(suggestion, '还');
       return { ...contextTrace, answer: { span: '还', pinyin: 'hái', gloss: 'still (remaining)', chunks: [] } };

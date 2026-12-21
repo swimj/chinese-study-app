@@ -1,7 +1,7 @@
 import { activityStep, recordProviderUsage } from './activity.ts';
 import { traceContext, type LookupPassage } from './lookup-trace.ts';
 import { z } from 'zod';
-export type Arm = 'fast' | 'strong';
+export type Arm = 'fast' | 'strong' | 'context';
 export const reasoningEfforts = ['none', 'minimal', 'low', 'medium', 'high', 'xhigh', 'max'] as const;
 export type OpenRouterArm = { model: string; effort: typeof reasoningEfforts[number] };
 type Provider = 'openai' | 'openrouter';
@@ -10,10 +10,12 @@ const fastProvider = process.env.LOOKUP_FAST_PROVIDER || 'openrouter';
 if (fastProvider !== 'openrouter' && fastProvider !== 'openai') throw new Error('Unknown LOOKUP_FAST_PROVIDER');
 export const modelIds = {
   fast: process.env.LOOKUP_FAST_MODEL || (fastProvider === 'openai' ? 'gpt-5.4-nano' : 'google/gemini-3.5-flash-lite'),
+  context: process.env.LOOKUP_CONTEXT_MODEL || 'gpt-6.1-terra',
   strong: process.env.LOOKUP_STRONG_MODEL || 'gpt-6.2-sol',
 };
 const defaultTargets = {
   fast: { model: modelIds.fast, provider: fastProvider, effort: fastProvider === 'openrouter' ? 'minimal' : 'low' },
+  context: { model: modelIds.context, provider: 'openai', effort: 'medium' },
   strong: { model: modelIds.strong, provider: 'openai', effort: 'medium' },
 } as const;
 

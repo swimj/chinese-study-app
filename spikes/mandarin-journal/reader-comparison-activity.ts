@@ -1,7 +1,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { GrowthReceipt } from './reader-catalog.ts';
 import {
-  readerDecisionComparison, readerDecisionMatchedCategory, type ReaderDecisionComparison,
+  comparedReaderDecisionCategories, readerDecisionComparison, readerDecisionMatchedCategory, type ReaderDecisionComparison,
 } from './reader-decision-comparison.ts';
 import type { ReaderDecisionRow } from './reader-ledger.ts';
 
@@ -34,29 +34,39 @@ const preferredAnswer = `SELECT answerId FROM activity_reader_comparisons
   WHERE decisionId=json_extract(s.lookupLatency,'$.decisionId')
   ORDER BY ${answerOrder} LIMIT 1`;
 
+function readComparison(json: string): ReaderDecisionComparison {
+  const comparison = JSON.parse(json) as ReaderDecisionComparison;
+  // Only comparable rows had to pass the old Sol check. An unchecked card also
+  // has a row, but has no contextual answer to attribute.
+  if (comparison.contextModel === undefined) {
+    comparison.contextModel = comparedReaderDecisionCategories.has(comparison.category) ? 'gpt-6.2-sol' : null;
+  }
+  return comparison;
+}
+
 export function comparisonsForActions(db: DatabaseSync, filter: 's.startedAt>=?' | 's.id=?' | 's.practiceSessionId=?', value: string) {
   const rows = db.prepare(`SELECT s.id,c.comparison,c.answerId,c.decisionId FROM activity_spans s
     JOIN activity_reader_comparisons c ON c.answerId=(${preferredAnswer})
     WHERE s.kind='action' AND s.lookupLatency IS NOT NULL AND ${filter}
     ORDER BY s.startedAt DESC,s.rowid DESC`).all(value);
   return new Map(rows.map(row => [String(row.id), {
-    comparison: JSON.parse(String(row.comparison)) as ReaderDecisionComparison,
+    comparison: readComparison(String(row.comparison)),
     ...(row.answerId !== row.decisionId && { comparisonRecheckId: String(row.answerId) }),
   }]));
 }
 
-type ComparisonGroup = Pick<ReaderDecisionComparison, 'policyVersion' | 'outcome' | 'category'> & {
+type ComparisonGroup = Pick<ReaderDecisionComparison, 'policyVersion' | 'outcome' | 'category' | 'contextModel'> & {
   count: number; matchedProbabilities: number[];
 };
 
 export function summarizeReaderComparisons(records: Iterable<{ comparison: ReaderDecisionComparison }>) {
   const groups = new Map<string, ComparisonGroup>();
   for (const { comparison } of records) {
-    const { policyVersion, outcome, category, probability } = comparison;
-    const key = JSON.stringify([policyVersion, outcome, category]);
+    const { policyVersion, outcome, category, contextModel, probability } = comparison;
+    const key = JSON.stringify([policyVersion, outcome, category, contextModel]);
     let group = groups.get(key);
     if (!group) {
-      group = { policyVersion, outcome, category, count: 0, matchedProbabilities: [] };
+      group = { policyVersion, outcome, category, contextModel, count: 0, matchedProbabilities: [] };
       groups.set(key, group);
     }
     group.count++;
@@ -65,5 +75,6 @@ export function summarizeReaderComparisons(records: Iterable<{ comparison: Reade
     }
   }
   return [...groups.values()].sort((a, b) => b.policyVersion - a.policyVersion ||
-    a.outcome.localeCompare(b.outcome) || a.category.localeCompare(b.category));
+    a.outcome.localeCompare(b.outcome) || a.category.localeCompare(b.category) ||
+    (a.contextModel ?? '').localeCompare(b.contextModel ?? ''));
 }
