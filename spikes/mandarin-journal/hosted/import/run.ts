@@ -13,9 +13,11 @@ const areas: Area[] = [foundation];
 const deferredTables = ['jobs','interpretations','trace','lookups','wrong_flags','growth'];
 const loadedTables = ['attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
 
+export const destinationTables = [...loadedTables, ...deferredTables, 'imports', 'settings'];
+
 async function requireEmpty(db: PoolClient, owner: string, tables: string[]) {
   for (const table of tables) {
-    const result = await db.query(`select from journal.${table} where learner_id=$1 limit 1`, [owner]);
+    const result = await db.query(`select learner_id from journal.${table} where learner_id=$1 limit 1`, [owner]);
     if (result.rowCount) throw new Error('Populated destination');
   }
 }

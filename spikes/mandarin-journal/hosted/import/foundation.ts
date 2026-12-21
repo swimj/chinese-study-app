@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RecordedEvent } from '../../record.ts';
+import { originalContext, savedItem } from './records.ts';
 import { sha256 } from '../source/manifest.ts';
 import { compareRows, type Area } from './area.ts';
 
@@ -15,10 +16,10 @@ export const foundation: Area = (source, id) => {
   const { state, rows, events } = source;
   const zone = source.manifest.timeZone;
   const images = new Map<string, Buffer>();
-  function attachment(key: unknown) {
+  function attachment(key?: string) {
     if (key === undefined) return null;
-    const bytes = typeof key === 'string' && source.sidecars.attachments.get(key);
-    if (!bytes || typeof key !== 'string') throw new Error('Missing image');
+    const bytes = source.sidecars.attachments.get(key);
+    if (!bytes) throw new Error('Missing image');
     const mapped = id('attachment', key);
     images.set(mapped, bytes);
     return mapped;
@@ -27,7 +28,8 @@ export const foundation: Area = (source, id) => {
   // Only explicit saved-piece links establish an original. In particular
   // neither a Tutor-generated title nor "Photo" is the learner's input.
   const captures = new Map<string, RecordedEvent>();
-  const saved = new Set(state.saved.map(item => item.id));
+  const items = state.saved.map(item => savedItem.parse(item));
+  const saved = new Set(items.map(item => item.id));
   for (const event of events) {
     if (!(event.kind === 'capture' && event.surface === 'home' || event.kind === 'externalLearningMoment')) continue;
     if (!event.ref || !saved.has(event.ref)) continue;
@@ -51,32 +53,37 @@ export const foundation: Area = (source, id) => {
     return id('action', request);
   }
 
+  const missingDeletion = new Map<string, string>();
   const hidden = new Map<string, { hidden_order: number; hidden_by: string | null }>();
   for (const [i, entry] of state.board.deletedPieces.entries()) {
     if (entry.kind !== 'saved') continue;
     if (hidden.has(entry.pieceId)) throw new Error('Duplicate hidden piece');
-    hidden.set(entry.pieceId, { hidden_order: i, hidden_by: link(entry.actionId, 'deletePiece', entry.pieceId) });
+    const hidden_by = entry.actionId ? link(entry.actionId, 'deletePiece', entry.pieceId) : null;
+    if (!hidden_by && entry.actionId) missingDeletion.set(entry.pieceId, id('action', entry.actionId));
+    hidden.set(entry.pieceId, { hidden_order: i, hidden_by });
   }
+  const wordTimes = new Map(events.filter(e => e.kind === 'addWord').map(e => [e.id, e.at]));
   for (const intake of state.wordIntakes) {
     for (const piece of intake.savedIds ?? []) {
       // An external review can create an intake without a learner request.
       for (const key of new Set([intake.id, intake.requestId, intake.firstClarificationId])) {
-        if (key && receipts.has(key)) link(key, 'wordIntake', piece);
+        if (key && receipts.has(key)) link(key, 'wordIntake', piece, wordTimes.get(key));
       }
     }
   }
 
   const originals = [...captures].map(([piece, event]) => {
     link(event.id, event.kind, piece, event.at);
-    const { attachmentId, ...context } = event.context;
+    const { attachmentId, ...context } = originalContext.parse(event.context);
     return { original_id: id('original', event.id), note: event.text, attachment_id: attachment(attachmentId),
       capture: { kind: event.kind, surface: event.surface, context, seq: event.seq } };
   });
-  const pieces = state.saved.map((item, saved_order) => {
+  const pieces = items.map((item, saved_order) => {
     const { id: key, savedAt, attachmentId, reference, triage, ...display } = item;
     const event = captures.get(key);
     const saved = {
       ...display,
+      ...(missingDeletion.has(key) && { missingDeletion: missingDeletion.get(key) }),
       ...(reference && { reference: { ...reference, id: id(reference.kind, reference.id),
         ...(reference.threadId && { threadId: id('thread', reference.threadId) }) } }),
       ...(triage && { triage: triage.status === 'done' ? { ...triage, words: triage.words.map(word =>
@@ -86,9 +93,9 @@ export const foundation: Area = (source, id) => {
     if (triage?.status === 'pending' && triage.requestId !== event?.id) link(triage.requestId, 'externalReview', key);
     return { piece_id: id('piece', key), original_id: event ? id('original', event.id) : null,
       saved, saved_order, saved_at: instant(savedAt), saved_attachment: attachment(attachmentId),
-      ...hidden.get(key) ?? { hidden_order: null, hidden_by: null } };
+      ...(hidden.get(key) ?? { hidden_order: null, hidden_by: null }) };
   });
-  const encounters = state.saved.map(item => ({
+  const encounters = items.map(item => ({
     encounter_id: id('encounter', item.id), piece_id: id('piece', item.id),
     occurred_at: instant(captures.get(item.id)?.at),
   }));
@@ -109,7 +116,8 @@ export const foundation: Area = (source, id) => {
     loaded: { settings: 1, attachments: images.size, originals: originals.length, saved: pieces.length,
       hiddenPieces: hidden.size, encounters: encounters.length, actions: requests.length,
       receipts: requests.length, actionEncounters: edges.length },
-    unknown: { missingOriginals: pieces.length - originals.length, missingReceipts: missing.size,
+    unknown: { missingDeletionActions: [...hidden.values()].filter(h => !h.hidden_by).length,
+      missingOriginals: pieces.length - originals.length, missingReceipts: missing.size,
       unlinkedEncounters: encounters.filter(e => !linkedEncounters.has(e.encounter_id)).length,
       savedTimes: pieces.filter(p => !p.saved_at).length, encounterTimes: encounters.filter(e => !e.occurred_at).length,
       actionTimes: requests.filter(r => !r.action.recorded_at).length },
@@ -141,6 +149,14 @@ export const foundation: Area = (source, id) => {
       }
     },
     async compare(db, owner) {
+      // The driver rounds timestamps to milliseconds. Reject finer values
+      // before comparing Date objects so even a one-microsecond edit fails.
+      const precision = await db.query(`
+        select from journal.actions where learner_id=$1 and recorded_at <> date_trunc('milliseconds', recorded_at)
+        union all select from journal.pieces where learner_id=$1 and saved_at <> date_trunc('milliseconds', saved_at)
+        union all select from journal.encounters where learner_id=$1 and occurred_at <> date_trunc('milliseconds', occurred_at)
+        limit 1`, [owner]);
+      if (precision.rowCount) throw new Error('Comparison failed');
       const read = async (columns: string, table: string) =>
         (await db.query(`select ${columns} from journal.${table} where learner_id=$1`, [owner])).rows;
       compareRows([{ time_zone: zone }], await read('time_zone', 'settings'), r => r.time_zone);

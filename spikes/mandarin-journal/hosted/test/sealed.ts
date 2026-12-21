@@ -16,6 +16,7 @@ export async function sealedJournal(release = 'v1') {
   const path = join(copy, 'journal.sqlite');
   const jpeg = image(79), attachmentId = saveAttachment(path, jpeg);
   const visible = randomUUID(), hidden = randomUUID(), legacy = randomUUID(), deletion = randomUUID();
+  const pending = randomUUID();
   const text = '这是什么？\n第二行 · PRIVATE_SYNTHETIC';
   const unexpected = async (): Promise<never> => { throw new Error('Unexpected model call'); };
   const journal = openJournal(path, { mode: 'demo', tutor: unexpected, friend: unexpected });
@@ -28,13 +29,13 @@ export async function sealedJournal(release = 'v1') {
   try {
     db.prepare("update journal set body=json_insert(body,'$.saved[#]',json(?))")
       .run(JSON.stringify({ id: legacy, kind: 'Note', title: 'Earlier', detail: '', source: '',
-        triage: { status: 'pending', requestId: randomUUID() } }));
+        triage: { status: 'pending', requestId: pending } }));
     db.prepare('update events set at=null where id=?').run(hidden);
   } finally { db.close(); }
   const language = openLanguageRelease(release);
   try {
     seal(copy, manifest, { revision: '1'.repeat(40), timeZone: 'America/New_York', release: language.identity });
   } finally { language.close(); }
-  return { copy, manifest, text, jpeg, visible, hidden, legacy, deletion,
+  return { copy, manifest, text, jpeg, visible, hidden, legacy, pending,
     cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }

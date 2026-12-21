@@ -78,7 +78,25 @@ end $$;
 
 grant usage on schema journal to journal_importer;
 grant execute on function journal.lock_import() to journal_importer;
-grant select on all tables in schema journal to journal_importer;
+grant select on journal.settings, journal.imports, journal.import_ids, journal.attachments, journal.originals,
+  journal.pieces, journal.encounters, journal.actions, journal.action_encounters, journal.receipts to journal_importer;
+grant select (learner_id) on journal.jobs, journal.interpretations, journal.trace,
+  journal.lookups, journal.wrong_flags, journal.growth to journal_importer;
 grant update (time_zone) on journal.settings to journal_importer;
 grant insert on journal.imports, journal.import_ids, journal.attachments, journal.originals,
   journal.pieces, journal.encounters, journal.actions, journal.action_encounters, journal.receipts to journal_importer;
+
+-- Enforce maintenance even if an offline caller forgets the initial lock.
+-- An uncorrelated subquery takes the lock once per statement.
+do $$
+declare relation regclass;
+begin
+  for relation in select oid::regclass from pg_class
+    where relnamespace = 'journal'::regnamespace and relkind = 'r'
+  loop
+    execute format($policy$
+      create policy maintenance on %s as restrictive to journal_importer
+        using (true) with check ((select journal.lock_import() is not null))
+    $policy$, relation);
+  end loop;
+end $$;

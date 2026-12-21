@@ -11,7 +11,7 @@ import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { bind, transaction, AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { runWorker, stub, workOnce } from '../worker.ts';
 import { hostedId } from '../import/area.ts';
-import { runImport } from '../import/run.ts';
+import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
 import { sealedJournal } from './sealed.ts';
 import { connect, example, image } from './fixture.ts';
@@ -74,6 +74,7 @@ test('all learner relations have forced RLS, a primary key and learner-first ind
   const inventory = await admin.query(`
     select relname from pg_class where relnamespace = 'journal'::regnamespace and relkind in ('r','v','m','p','f')`);
   assert.deepEqual(inventory.rows.map(row => row.relname).sort(), tables);
+  assert.deepEqual([...destinationTables].sort(), tables);
 });
 
 test('runtime roles cannot administer, assume the owner, see control data or change schema', async () => {
@@ -549,6 +550,14 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
   const load = () => runImport(importer, options);
   const compare = () => runImport(importer, { ...options, mode: 'compare' });
   await assert.rejects(load, /disabled learner/);
+  await assert.rejects(transaction(importer, async db => {
+    await bind(db, owner);
+    await db.query("update journal.settings set time_zone='UTC'");
+  }), /disabled learner/);
+  for (const sql of ['set role journal_owner','select * from control.learners','select lease_token from journal.jobs',
+    'delete from journal.imports','update journal.pieces set hidden_order=null']) {
+    await assert.rejects(importer.query(sql), { code: '42501' });
+  }
   await setEnabled(migrator, owner, false);
   await assert.rejects(compare, /No completed/);
   await assert.rejects(runImport(importer, { ...options, confirm: '' }), /Unconfirmed/);
@@ -560,9 +569,13 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
   try { await assert.rejects(load, /migrations/); }
   finally { await admin.query("delete from control.migrations where version='005_unknown'"); }
 
-  const scopeB = verifiedRequest(await setEnabled(migrator, b.learnerId, false));
-  await runImport(importer, { ...options, learner: scopeB.learnerId, confirm: scopeB.learnerId });
-  const bBefore = await snapshot(scopeB.learnerId);
+  await setEnabled(migrator, b.learnerId, false);
+  await runImport(importer, { ...options, learner: b.learnerId, confirm: b.learnerId });
+  await assert.rejects(transaction(importer, async db => {
+    await bind(db, owner);
+    await db.query("insert into journal.import_ids values ($1,'piece','foreign',gen_random_uuid())", [b.learnerId]);
+  }), { code: '42501' });
+  const bBefore = await snapshot(b.learnerId);
   const empty = await snapshot(owner);
   for (const table of ['originals','encounters','imports']) {
     await admin.query('revoke insert on journal.' + table + ' from journal_importer');
@@ -570,6 +583,15 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
     finally { await admin.query('grant insert on journal.' + table + ' to journal_importer'); }
     assert.deepEqual(await snapshot(owner), empty);
   }
+  // A successful INSERT is insufficient. Damage introduced by the database
+  // must abort publication before an import receipt becomes visible.
+  await admin.query(`
+    create function journal.damage_note() returns trigger language plpgsql as $$
+    begin new.note := 'altered'; return new; end $$;
+    create trigger damage_note before insert on journal.originals for each row execute function journal.damage_note()`);
+  try { await assert.rejects(load, /Comparison failed/); }
+  finally { await admin.query('drop function journal.damage_note() cascade'); }
+  assert.deepEqual(await snapshot(owner), empty);
   const counts = await load();
   assert.deepEqual(counts.foundation, { settings: 1, attachments: 1, originals: 2, saved: 3,
     hiddenPieces: 1, encounters: 3, actions: 3, receipts: 3, actionEncounters: 3 });
@@ -578,12 +600,18 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
   assert.equal(counts.unknown.missingOriginals, 1);
   assert.equal(counts.unknown.actionTimes, 2);
   assert.equal(counts.unknown.missingReceipts, 1);
+  const historical = await admin.query(`
+    select p.original_id,p.saved_at,p.saved->'triage'->>'requestId' as request,e.occurred_at
+    from journal.pieces p join journal.encounters e using(learner_id,piece_id)
+    where learner_id=$1 and piece_id=$2`, [owner, hostedId(owner,'piece',f.legacy)]);
+  assert.deepEqual(historical.rows, [{ original_id: null, saved_at: null, occurred_at: null,
+    request: hostedId(owner,'request',f.pending) }]);
   const before = await snapshot(owner);
   assert.deepEqual(await load(), counts);
   assert.deepEqual(await compare(), counts);
   await assert.rejects(runImport(importer, { ...options, ...other }), /Different import/);
   assert.deepEqual(await snapshot(owner), before);
-  assert.deepEqual(await snapshot(scopeB.learnerId), bBefore);
+  assert.deepEqual(await snapshot(b.learnerId), bBefore);
 
   const second = connect('journal_migrator', 1, 'journal');
   try {

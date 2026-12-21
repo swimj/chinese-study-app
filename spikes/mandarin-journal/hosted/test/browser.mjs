@@ -12,6 +12,7 @@ import { chromium, request } from 'playwright';
 import { dispatches, observe, hold, until } from './signals.mjs';
 import { suspend, watchSwitch } from './switch.mjs';
 import { isolation } from './isolation.mjs';
+import { sealedJournal } from './sealed.ts';
 import { connect } from './fixture.ts';
 
 const admin = connect('postgres');
@@ -67,7 +68,7 @@ async function setup() {
   await admin.query('create database journal');
   execFileSync('psql', ['-h', dir, '-p', '5432', '-U', 'postgres', '-X', '-v', 'ON_ERROR_STOP=1',
     '-1', '-d', 'journal', '-f', 'hosted/storage/bootstrap.sql'], { cwd, env: { PATH: process.env.PATH } });
-  for (const role of ['web', 'worker', 'migrator']) {
+  for (const role of ['web', 'worker', 'migrator', 'importer']) {
     await db.query("alter role journal_" + role + " password '" + password + "'");
   }
   writeFileSync(dir + '/db/pg_hba.conf', 'local all postgres trust\nlocal all all scram-sha-256\n');
@@ -145,7 +146,7 @@ async function visit(width, account) {
     return route.continue();
   });
   await context.route(issuer + '/**', async route => {
-    const jwt = { A: await token('A'), B: await token('B') };
+    const jwt = { A: await token('A'), B: await token('B'), C: await token('C') };
     const body = route.request().url().endsWith('/clerk.browser.js') ? `
       const who = localStorage.getItem('testAccount');
       window.Clerk = {
@@ -153,7 +154,7 @@ async function visit(width, account) {
         session: who && { id: 'sess_' + who + ${visitNumber}, getToken: async () => (${JSON.stringify(jwt)})[who] },
         signOut: async () => localStorage.removeItem('testAccount'),
         mountSignIn: node => {
-          for (const name of ['A','B']) {
+          for (const name of ['A','B','C']) {
             const button = document.createElement('button');
             button.textContent = 'Sign in ' + name;
             button.onclick = () => { localStorage.setItem('testAccount', name); location.reload(); };
@@ -351,6 +352,31 @@ async function restartDatabase({ worker, owner }) {
   assert.fail('Worker did not recover after PostgreSQL restart');
 }
 
+async function reopenImport() {
+  const owner = operator('invite', 'user_C', 'UTC');
+  operator('disable', owner);
+  const f = await sealedJournal();
+  try {
+    // The operator uses the checkout. Only the packaged server reads the result.
+    execFileSync(process.execPath, ['hosted/import/cli.ts', 'load', f.copy, f.manifest, owner,
+      '--confirm-learner', owner], { env, timeout: 15000 });
+    operator('enable', owner);
+    const page = await visit(360, 'C');
+    await page.addStyleTag({ content: ':root { font-size: 150% }' });
+    const entries = page.locator('#list button');
+    await entries.first().press('Enter');
+    assert.equal(await entries.count(), 1);
+    await page.locator('#original img').evaluate(img => img.decode());
+    assert.equal(await page.locator('#original p').first().textContent(), f.text);
+    assert.equal(await page.locator('#original [role=status]').textContent(), '');
+    assert.equal(await page.locator('#lookups').count(), 0);
+    assert.ok(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth));
+    assert.ok(!dispatches.some(d => d.learnerId === owner));
+    await browser.close();
+    operator('disable', owner);
+  } finally { f.cleanup(); }
+}
+
 async function exercise() {
   const first = await setup();
   let web = await launch('web');
@@ -372,6 +398,7 @@ async function exercise() {
   };
   const owner = await isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit,
     closeBrowser: () => browser.close(), screenshots, note });
+  await reopenImport();
   return { worker: await launch('run-worker'), owner };
 }
 
