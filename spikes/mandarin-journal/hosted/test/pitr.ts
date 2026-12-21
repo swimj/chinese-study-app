@@ -1,0 +1,107 @@
+// Only postgres.sh creates and tears down the two private clusters.
+import assert from 'node:assert/strict';
+import { execFile, execFileSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { existsSync, mkdirSync, readFileSync, unlinkSync, writeFileSync } from 'node:fs';
+import { setTimeout as delay } from 'node:timers/promises';
+import { promisify } from 'node:util';
+import { bootstrap, migrate, provision } from '../storage/admin.ts';
+import { save, reopen } from '../storage/captures.ts';
+import { verifiedRequest } from '../storage/transaction.ts';
+import { connect, example } from './fixture.ts';
+
+const dir = process.env.JOURNAL_TEST_SOCKET!;
+const admin = connect('postgres'), migrator = connect('journal_migrator'), web = connect('journal_web');
+const config = dir + '/pgbackrest.conf';
+const args = ['--config=' + config, '--stanza=journal'];
+function backrest(...options: string[]) {
+  return execFileSync('pgbackrest', [...args, ...options], { encoding: 'utf8', timeout: 90_000 });
+}
+function start(cluster: string) {
+  execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log', '-o',
+    "-c listen_addresses='' -k " + dir + ' -p 5432', '-w', 'start']);
+}
+async function until(check: () => boolean) {
+  const deadline = Date.now() + 30_000;
+  while (!check()) {
+    assert.ok(Date.now() < deadline, 'Timed out waiting for backup or archive');
+    await delay(50);
+  }
+}
+
+writeFileSync(config, `[global]
+repo1-path=${dir}/repo
+repo1-retention-full=4
+lock-path=${dir}/lock
+log-path=${dir}/logs
+spool-path=${dir}/spool
+start-fast=y
+[journal]
+pg1-path=${dir}/db
+pg1-socket-path=${dir}
+pg1-user=postgres
+`);
+writeFileSync(dir + '/push', `while test -f ${dir}/hold; do sleep 0.1; done
+exec pgbackrest ${args.join(' ')} archive-push "$1"
+`);
+writeFileSync(dir + '/db/postgresql.conf', `
+archive_mode = on
+archive_command = 'sh ${dir}/push %p'
+`, { flag: 'a' });
+start(dir + '/db');
+await bootstrap(admin);
+await migrate(migrator);
+const [a,b] = await Promise.all([1,2].map(async () =>
+  verifiedRequest(await provision(migrator, randomUUID(), 'Asia/Shanghai'))));
+backrest('stanza-create');
+backrest('check');
+
+// Hold an actual WAL segment so backup cannot finish the archive check.
+writeFileSync(dir + '/hold', '');
+await admin.query('create table public.marker(id integer); select pg_switch_wal()');
+const full = promisify(execFile)('pgbackrest', [...args, '--type=full', 'backup'], { timeout: 60_000 });
+const log = dir + '/logs/journal-backup.log';
+try {
+  await until(() => existsSync(log) && readFileSync(log, 'utf8').includes('backup start archive'));
+  const saved = await save(web, a, example(1).capture);
+  assert.deepEqual((await reopen(web, a, saved.pieceId))?.jpeg, example(1).source.screenshot);
+  assert.ok(!readFileSync(log, 'utf8').includes('backup command end'));
+} finally {
+  unlinkSync(dir + '/hold');
+  await full;
+}
+backrest('--type=diff', 'backup');
+const backups = JSON.parse(backrest('info', '--output=json'))[0].backup;
+assert.deepEqual(backups.map((item: {type: string}) => item.type), ['full', 'diff']);
+const earlier = await save(web, b, example(2).capture);
+await admin.query('select pg_switch_wal()');
+const target: string = (await admin.query("select clock_timestamp()::text as t"))
+  .rows[0].t;
+const later = await save(web, a, { ...example(3).capture, requestId: 'too-late' });
+const segment = (await admin.query('select pg_walfile_name(pg_switch_wal()) as wal')).rows[0].wal;
+await until(() => existsSync(dir + '/db/pg_wal/archive_status/' + segment + '.done'));
+await Promise.all([admin.end(), web.end(), migrator.end()]);
+execFileSync('pg_ctl', ['-D', dir + '/db', '-m', 'fast', '-w', 'stop']);
+
+// Restore into a new directory without an archive writer. Require promotion
+// through the requested target, including the save *after* the differential.
+const restored = dir + '/restored';
+mkdirSync(restored, { mode: 0o700 });
+backrest('restore', '--pg1-path=' + restored, '--set=' + backups[1].label,
+  '--archive-mode=off', '--type=time', '--target=' + target, '--target-action=promote');
+start(restored);
+const owner = connect('postgres'), reader = connect('journal_web'), worker = connect('journal_worker');
+assert.equal((await owner.query('select pg_is_in_recovery() as recovering')).rows[0].recovering, false);
+assert.equal((await owner.query('show archive_mode')).rows[0].archive_mode, 'off');
+assert.deepEqual((await reopen(reader, b, earlier.pieceId))?.jpeg, example(2).source.screenshot);
+assert.equal(await reopen(reader, a, earlier.pieceId), null);
+assert.equal(await reopen(reader, a, later.pieceId), null);
+for (const role of [reader, worker]) {
+  assert.equal((await role.query('select count(*) from journal.originals')).rows[0].count, '0');
+  await assert.rejects(role.query('set role journal_owner'), { code: '42501' });
+  await assert.rejects(role.query('select * from control.activations'), { code: '42501' });
+}
+assert.equal((await owner.query(`select bool_and(relrowsecurity and relforcerowsecurity) as forced
+  from pg_class where relnamespace='journal'::regnamespace and relkind='r'`)).rows[0].forced, true);
+await Promise.all([owner.end(), reader.end(), worker.end()]);
+console.log('PostgreSQL 17 full + differential + WAL, concurrent capture and restored isolation passed');
