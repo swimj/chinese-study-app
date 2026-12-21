@@ -231,6 +231,7 @@ content, one judgment's evidence snapshot or one provider result.
 | Local source | Hosted records and constraints |
 | --- | --- |
 | [State, Board, Item and Thread](../journal.ts), [media model](../media/model.ts) | Split the journal body into settings, saved pieces, board group and piece visibility, word intakes, learner activity, media references, decisions and work. Preserve legacy learning notes separately. Store Talk threads, ordered turns, active thread, reflections and takeaways. Keep Tutor messages separate from Talk. Link replies, source excerpts, attachments and annotations by ID. |
+| [Quick chats and saved-piece questions](#quick-chats-and-saved-piece-questions) | Keep the user message, action receipt and reply job together. Link the job to the user turn or Tutor question and each assistant reply to one parent in the same thread or piece. Preserve retry counts across worker restarts. See [migration 008](../hosted/storage/migrations/008_replies.sql). |
 | [ReadingState](../reading.ts), [createImportReviewer](../import-validation.ts) | Documents and ordered immutable blocks, progress per document including sitting start, bookmarks and finishes, annotations, annotation threads and replies. Pin built-in document versions. Scope pending URL previews by owner and session with expiry and consume once against the exact reviewed snapshot. |
 | [openJournal and perform](../journal.ts) | Unique action receipt per request ID with operation, canonical input fingerprint including byte digest, and stable result references. Reading import links and pending or confirmed Tutor deliveries reference the receipt. Identical replay returns the original outcome under current authorization. Different input conflicts. |
 | [initializePractice and invalidatePractice](../practice-storage.ts), [Practice and Attempt](../journal.ts), [initializeTeaching](../teaching-events.ts) | One current session pointer and practice revision per learner. Store sessions with mode, cursor, result and wrap state, ordered card instances and pending queue, pending answers and feedback, retry obligations, preferences, time entries and notice. Separate ordered attempts unique by submission, frozen card and answer, flags, feedback, presentations and teaching receipts. Assignment, display and learning evidence have distinct identities. |
@@ -392,6 +393,30 @@ content leaves the service before beta invitations.
    may escape cancellation. Sign-out closes browser delivery while
    accepted requests, durable Tutor work and jobs finish for their learner.
    A restart scans durable pending work and receipts, never old PIDs.
+
+### Quick chats and saved-piece questions
+
+Stage 4c begins with text replies. A quick chat belongs to a Talk thread.
+Starting or opening one leaves the active Talk selection alone. The first
+message supplies the title. Sending moves it to the front of the list.
+Closing an empty chat removes it. Closing a populated one hides it from
+the list and preserves the turns, including a reply still on its way.
+Imported quick chats that remain on the bar use the same operations.
+
+A saved piece opens a Tutor exchange. Its questions and answers join the
+learner's ordered Tutor history. The page shows the messages linked to
+that piece. It never infers a link from matching text in an older message.
+The [worker inputs](../hosted/README.md#reply-inputs) include the selected
+piece, original and screenshot where available. Plain replies have no
+actions. Interrupted imported deliveries remain held.
+
+Each destination has its own revision and at most one unanswered send
+awaiting a reply or retry. A stale send refreshes the turns and leaves the
+text for the learner to reconsider. An identical retry of an accepted send
+returns its original receipt even after a reply. Closing the page and
+signing out leave accepted work intact. Disabling access cancels it.
+After bounded failure the learner can retry the same job without adding
+another question. A cancelled job cannot be retried.
 
 ## Deployment and recovery
 
@@ -805,7 +830,8 @@ on independent modules can overlap once their shared interfaces are stable.
 | --- | --- | --- | --- |
 | 4a | Capture, originals, board, settings and media · L | 3b | Reopen imported pieces, external notes and attachments. Compare visibility and media decisions. Save a new image through model failure without losing it. |
 | 4b | Tutor context and conversation history · M | 4a | Resolve ordered Talk turns, reflections, takeaways and Tutor messages from imported sources. Build context for only the verified learner. |
-| 4c | Tutor replies, intake routing and durable delivery · L | 4b and daily Talk scope | Follow up on a capture, restart mid-delivery and recover one reply and its actions. Check any required Talk interactions. Preserve external note destinations with new external intake closed. |
+| 4c part 1 | Quick chats and Tutor replies | 4b | Continue an imported quick chat and follow up on a saved screenshot. Restart mid-delivery and recover one reply. |
+| 4c part 2 | Tutor actions and intake routing | 4c part 1 | Recover the reply and its actions together. Preserve external note destinations with new external intake closed. |
 | 4d | Reading documents, daily import methods and progress · M | 4c, daily import choice | Compare immutable blocks, bookmarks and finishes. Import and resume on another device. Check ownership and expiry of any previews. |
 | 4e | Annotations, selections and reading discussions · M | 4d | Reopen a linked exchange at the same passage. Restore text only to the correct annotation. |
 | 4f | Dictionary lookup, recheck, ledger and private catalog growth · L | 4d and 2b, parallel with 4e | Resolve imported senses against the pinned release. Compare decision chains and flags. Replay growth in order without duplicate or shared effects. |

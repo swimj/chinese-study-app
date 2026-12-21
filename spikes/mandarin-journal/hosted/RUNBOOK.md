@@ -1,7 +1,7 @@
 # Run the hosted Journal with synthetic accounts
 
 Use a clean checkout, a new origin and an empty dedicated PostgreSQL 17 cluster.
-This slice stores notes, optional JPEGs and private lookup history. All models are stubs. Keep
+This slice stores notes, optional JPEGs, lookups, quick chats and Tutor follow-ups. All models are stubs. Keep
 personal material out until a separate full restore proof passes.
 
 For Railway use the [Singapore checklist](RAILWAY.md) for the container
@@ -37,6 +37,31 @@ Only Playwright intercepts the two external Clerk scripts and supplies
 locally signed short-lived tokens. The package has no issuer fixture, private
 signing key, test login route or bypass flag. No Clerk account is needed.
 
+## Rehearse replies
+
+Run both checks above with synthetic accounts and model traffic blocked.
+The [storage suite](test/postgres.test.ts) kills a child after claim,
+after the stub returns and after commit. It expires only the abandoned
+fixture lease and checks for one assistant turn and one publication.
+It also checks exact screenshot bytes, concurrent learners, rollback and
+explicit retry after three failed calls.
+
+In the [packaged browser run](test/browser.mjs), expect an imported chat
+to keep its earlier turns. The stale tab should show the competing message
+and retain the draft. A failed reply should offer **Retry reply**. After
+closing and reopening the browser, check for one reply in the new quick
+chat. A saved screenshot question should finish across sign-out and appear
+only on a fresh authorized visit. Inspect the synthetic `quick.png` and
+`tutor.png` under `.local/hosted` for layout.
+
+For a manual check start **New quick chat**, send text and reopen the
+first item in **Quick chats**. For Tutor, open the piece in **History**
+and use **Ask Tutor**. Reload and reopen the same destination to recover
+unsent text. If delivery is uncertain, refresh the conversation before
+editing. Retry a failed reply in place. Never reset attempts or clear
+a lease manually on a running service. Disablement cancels outstanding
+jobs and re-enabling does not revive them.
+
 ## Rehearse the offline import
 
 Use synthetic data only. From the full Journal checkout with the dependencies
@@ -45,7 +70,9 @@ and loads it into two empty PostgreSQL 17 databases. It tests interruption,
 comparison failure, retry and learner isolation. The offline importer stays
 out of the web and worker package.
 
-Use migration `007_conversations` and converter `conversations-v3` together.
+Use migration `008_replies` and converter `conversations-v3` together.
+Import receipts pin the full migration list. Use a fresh destination for
+comparison if an earlier rehearsal stopped at 007.
 A rehearsal loaded by any earlier converter cannot be upgraded in place. Start again in an
 empty database. Preserve the previous database and sealed input.
 
@@ -129,9 +156,9 @@ commands above with separate disposable clusters. Run both after a change.
 5. The [test preload](test/observe.mjs) limits each packaged pool to one
    connection and rejects Node socket connections outside the temporary
    database socket or the container database endpoint. Playwright intercepts Clerk scripts and checks other
-   requests. Dispatch events carry the exact stub input, with image bytes
-   reduced to a digest before crossing processes. Assert ownership of all
-   fields. Never attach an input observer to real data or log these events.
+   requests. The storage tests inspect reply inputs in process. The browser
+   observer forwards only their stage signals. Other dispatch events carry
+   the stub input with images reduced to digests. Assert ownership of all fields. Never attach an input observer to real data or log these events.
 
 The package contains no test controller or model credentials. The rehearsal
 doesn't exercise real Clerk, external providers, a public host or restoration.

@@ -9,6 +9,7 @@ import { history, reopen, save } from './storage/captures.ts';
 import { checkSession, signOut } from './storage/sessions.ts';
 import { AccessDenied } from './storage/transaction.ts';
 import { gesture, InvalidFocus, NoEntry } from './reader.ts';
+import * as chat from './storage/replies.ts';
 import * as reader from './storage/lookups.ts';
 import { stage } from './stages.ts';
 
@@ -19,7 +20,7 @@ const { pool, release } = await start('web');
 const asset = (name: string) => readFileSync(new URL('./public/' + name, import.meta.url), 'utf8');
 const shell = asset('index.html').replaceAll('ISSUER', config.issuer).replaceAll('PUBLISHABLE', config.publishable);
 const client = asset('journal.js'), style = asset('journal.css');
-const flagRequest = z.strictObject({ requestId: z.uuid() });
+const requestKey = z.strictObject({ requestId: z.uuid() });
 const capture = z.strictObject({
   requestId: z.uuid(), note: z.string().max(20000).refine(value => !!value.trim()),
   jpeg: z.base64().optional(),
@@ -72,10 +73,17 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (path === '/journal.css') return send(200, style, 'text/css');
   }
 
+  const conversation = /^\/api\/(?:quick\/([a-f0-9-]{36})|saves\/([a-f0-9-]{36})\/tutor)(?:\/(retry|close))?$/.exec(path);
   const piece = /^\/api\/saves\/([a-f0-9-]{36})(\/image)?$/.exec(path);
   const lookup = /^\/api\/saves\/([a-f0-9-]{36})\/lookups(?:\/([a-f0-9-]{36})(?:\/(wrong)(?:\/([a-f0-9-]{36}))?)?)?$/.exec(path);
   const post = req.method === 'POST';
-  if (lookup) {
+  if (conversation) {
+    const [, thread, pieceId, action] = conversation;
+    if (!z.uuid().safeParse(thread ?? pieceId).success || (action === 'close' && !thread) ||
+        (!post && (action || req.method !== 'GET'))) return send(404);
+  } else if (path === '/api/quick') {
+    if (!post && req.method !== 'GET') return send(404);
+  } else if (lookup) {
     const [, parent, id, wrong, flag] = lookup;
     if ([parent, id, flag].some(value => value && !z.uuid().safeParse(value).success)) return send(404);
     const list = !id;
@@ -95,10 +103,36 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   await checkSession(pool, scope, sid);
   if (path === '/api/view') return json({ view, sid });
   if (req.headers['x-journal-view'] !== view) return send(409);
+  if (path === '/api/quick') {
+    const result = post ? await chat.startQuick(pool, scope, requestKey.parse(await body(req)).requestId)
+      : await chat.listQuick(pool, scope);
+    await checkSession(pool, scope, sid);
+    return json(result);
+  }
+  if (conversation) {
+    const [, threadId, pieceId, action] = conversation;
+    const target: chat.Target = threadId ? { kind: 'quick', threadId } : { kind: 'tutor', pieceId };
+    let result;
+    if (!post) result = await chat.readMessages(pool, scope, target);
+    else if (action === 'close') {
+      z.strictObject({}).parse(await body(req));
+      result = await chat.closeQuick(pool, scope, threadId);
+    } else if (action === 'retry') {
+      const { jobId } = z.strictObject({ jobId: z.uuid() }).parse(await body(req));
+      result = await chat.retryReply(pool, scope, target, jobId);
+    } else {
+      const input = chat.sendBody.parse(await body(req));
+      await stage('reply.accepted', scope.learnerId);
+      result = threadId ? await chat.sendQuick(pool, scope, threadId, input)
+        : await chat.askTutor(pool, scope, pieceId, input);
+    }
+    await checkSession(pool, scope, sid);
+    return result ? json(result) : send(404);
+  }
   if (lookup) {
     const [, parent, id, , flag] = lookup;
     const result = !post ? await reader.history(pool, scope, parent, id, flag) :
-      id ? await reader.wrong(pool, scope, parent, id, flagRequest.parse(await body(req)).requestId) :
+      id ? await reader.wrong(pool, scope, parent, id, requestKey.parse(await body(req)).requestId) :
         await reader.lookup(pool, scope, release, parent, gesture.parse(await body(req)));
     await checkSession(pool, scope, sid);
     return result ? json(result) : send(404);
@@ -148,7 +182,7 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, conn
   ].join('; '));
   route(req, res).catch(error => {
     const status = error instanceof InvalidToken ? 401 : error instanceof AccessDenied ? 403 :
-      error instanceof RequestConflict || error instanceof NoEntry ? 422 : error instanceof AttachmentError ? error.status :
+      error instanceof chat.ConversationChanged ? 412 : error instanceof RequestConflict || error instanceof NoEntry ? 422 : error instanceof AttachmentError ? error.status :
       error instanceof z.ZodError || error instanceof InvalidFocus ? 400 : 500;
     if (!res.headersSent) res.writeHead(status);
     res.end();

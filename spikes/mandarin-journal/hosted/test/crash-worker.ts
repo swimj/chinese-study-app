@@ -1,3 +1,4 @@
+import { channel } from 'node:diagnostics_channel';
 import { queue } from '../storage/transaction.ts';
 import { claim } from '../storage/jobs.ts';
 import { stub, workOnce } from '../worker.ts';
@@ -14,6 +15,10 @@ function pause(): Promise<never> {
   return new Promise(() => {});
 }
 
+channel('journal.stage').subscribe(event => {
+  const { name, waitUntil } = event as { name: string; waitUntil: (work: Promise<void>) => void };
+  if (name === phase) waitUntil(pause());
+});
 if (phase === 'claimed') {
   if (!await claim(pool, scope)) throw new Error('No claim');
   await pause();
@@ -23,5 +28,6 @@ const published = await workOnce(pool, scope, async input => {
   if (phase === 'replied') await pause();
   return reply;
 });
+if (phase.startsWith('reply.')) throw new Error('Missed reply stage');
 if (!published) throw new Error('No publication');
 await pause();

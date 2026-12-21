@@ -11,7 +11,7 @@ type Citation = Reference & {
   paragraphId?: string;
   annotationId?: string;
 };
-type MessageRow = {
+export type MessageRow = {
   message_id: string | null;
   role: Message['role'];
   body: string;
@@ -31,7 +31,7 @@ type MessageRow = {
 type TurnRow = MessageRow & { thread_id: string; message_id: string };
 type Detail = { hidden: boolean; jpeg: Buffer | null; savedPieceIds: string[] };
 
-function message(row: MessageRow) {
+export function message(row: MessageRow) {
   const { reference, ...display } = row.content;
   const target = row.reflection_id ?? row.deferred_id;
   if (!!target !== !!reference) throw new Error('Incomplete citation');

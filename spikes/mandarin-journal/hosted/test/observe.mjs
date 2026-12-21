@@ -48,6 +48,9 @@ if (process.channel) {
 }
 channel('journal.stage').subscribe(({ name, learnerId, input, waitUntil }) => {
   const id = ++sequence;
+  // Reply input assertions run in-process in the storage suite. Even
+  // the container fixture's stdout protocol needs only a stage signal.
+  if (name === 'reply.dispatch') input = undefined;
   if (input?.jpeg) input = { note: input.note, digest: createHash('sha256').update(input.jpeg).digest('hex') };
   waitUntil(new Promise(resolve => pending.set(id, resolve)));
   send({ name, learnerId, input, id });

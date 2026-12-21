@@ -1,16 +1,17 @@
 # Hosted Mandarin Journal
 
 Use the [runbook](RUNBOOK.md) to build and rehearse the two-account HTTPS
-service. Save a note with an optional JPEG, reopen it from History and look up a word.
-Interpretation, sense selection and dictionary growth use deterministic stubs.
+service. Save a note with an optional JPEG, reopen it from History and look
+up a word. Start a quick chat or ask the Tutor about a saved piece. All
+model calls use deterministic stubs.
 The local Journal keeps its own entry point and data. The
 [hosting design](../design/hosted-service.md) also covers later stages.
 
 ## How a tab stays with its learner
 
 [Web](web.ts) exposes only the sign-in shell, its two assets, health, view
-bootstrap, sign-out, saves, their images and saved-text lookups. The browser sends a Clerk bearer
-token on every private request. [Verification](auth.ts) checks RS256 with a
+bootstrap, sign-out, saves, their images, saved-text lookups, quick chats
+and Tutor follow-ups. The browser sends a Clerk bearer token on every private request. [Verification](auth.ts) checks RS256 with a
 pinned public key, issuer, required authorized party, times, v2 session claims
 and the enabled database binding. There is no enrollment path over HTTP.
 
@@ -26,7 +27,8 @@ in PostgreSQL and blocks the old token immediately.
 checks for switches before rendering or sending, aborts callbacks and drops
 the private DOM on invalidation. It masks the page on freeze and verifies
 again on resume. It restores text and the retry ID only for
-the verified view on a reload of the current tab's capture form. A reload drops unsent
+the verified view on a reload in the current tab, separately for capture,
+each quick chat and each saved piece. A reload drops unsent
 image bytes. Reattach the same file to retry an unanswered save. No draft
 submits automatically. Editing the text starts a new request.
 
@@ -172,7 +174,7 @@ quoted turns. `recentTutorMessages` returns the requested tail in original
 order. These reads include linked screenshot bytes and ordered saved results
 for assistant messages matching the current word request. Earlier requests
 retain their own IDs. A capture question or follow-up points back to its
-recorded Tutor message. The reads have no new HTTP routes.
+recorded Tutor message. The full history reads stay server-side.
 
 `loadTutorContext` accepts a request or worker scope and an optional hosted
 thread ID. It returns null for a missing or foreign selection. The
@@ -181,7 +183,59 @@ turns, other chats in thread order with their titles as sources, all Tutor
 messages and imported saved items in order. It includes hidden material
 just as the local Tutor does. It omits image bytes and board metadata.
 `recentReadings` and `annotations` await reading and annotation import.
-The caller supplies the new request separately. No reply is generated.
+The caller supplies the new request separately. The reply worker uses the smaller projections below.
+
+## Sending and retrying
+
+[Migration 008](storage/migrations/008_replies.sql) extends existing
+learner tables. [Start and send](storage/replies.ts) use `actions` and
+`receipts` with the hosted chat fingerprint format. A start action ID
+identifies a quick thread. A send action ID identifies its user turn or
+Tutor message. A reply job binds exactly one of those IDs as `quick_turn`
+or `tutor_question`. Its version is the submitted message count plus one.
+Capture and growth jobs still require an encounter. Tutor messages link
+directly to their piece. These links, the unique `reply_to` on each
+assistant answer and the job's `retry_base` are durable. The importer
+leaves the new message links null and creates no reply jobs.
+
+GET `/api/quick` lists open chats. POST with a request ID starts one.
+GET `/api/quick/:thread` or `/api/saves/:piece/tutor` returns ordered
+messages, revision and reply status. POST to either with `requestId`,
+`revision` and `text` to send. A 412 means refresh and review newer turns.
+A 422 means the request ID already describes a different operation or
+payload. Missing and foreign targets return 404. The browser reconciles
+an unanswered send against its request ID when reopening the conversation.
+
+POST `/retry` under either destination with the failed job ID as `jobId`.
+The database advances the attempt baseline while preserving the lifetime
+attempt numbers in the trace. POST `/close` under a quick chat with an
+empty object to remove it from the list. Narrow owner functions let the
+web login make these transitions without general job updates or deletes.
+
+### Reply inputs
+
+[The worker](storage/reply-worker.ts) selects bounded history before the
+accepted user message and passes that message separately. The
+[shared projections](../history-view.ts) remove internal identifiers.
+Neither stub receives credentials, tools, request IDs or learner IDs.
+
+- The conversation partner receives the title, source and previous 12
+  turns of this chat, as in [friendTurn](../tutor.ts). For a discussion
+  whose reading is unavailable it falls back to the title.
+- The Tutor receives a Home question, the last eight prior Tutor turns and
+  the active Talk title when present, as in [ask](../situations/ask.ts).
+  A new journal can have no active Talk thread. Hosted sends structured
+  saved fields and the exact original note in place of the local page's
+  assembled source excerpt. A new hosted note has no separate saved
+  display fields. An imported piece can lack an original. The selected
+  screenshot travels as exact bytes, preferring the original attachment
+  over the saved copy. The local text follow-up does not resend the image.
+  Recent readings, annotation history, recall and practice tools are
+  unavailable here. The stub always returns a plain reply with no action.
+
+The [publication transaction](storage/reply-worker.ts) is the place to
+persist a future Tutor action with its answer. Nothing here routes new
+captures or resumes interrupted deliveries from before import.
 
 ## Storage and worker boundaries
 
@@ -215,7 +269,7 @@ The caller supplies the new request separately. No reply is generated.
 - Disablement cancels all queued and running jobs and advances the access
   generation. Re-enabling allows fresh saves. Replaying an old request with a
   fresh scope returns its original IDs without reviving cancelled work.
-  There is no automatic resume or manual retry interface in this slice.
+  Only failed reply jobs from the current generation offer manual retry.
 
 The [first migration](storage/migrations/001_capture.sql) separates control
 from learner tables. Only the job lease token and deadline are transient.

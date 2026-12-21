@@ -2,8 +2,9 @@ import type { Pool, PoolClient } from 'pg';
 import { fingerprint, type Interpretation, type Original } from '../capture.ts';
 import { AccessDenied, scoped, type WorkerScope } from './transaction.ts';
 import type { GrowthInput } from '../reader.ts';
+import { publishReply, replyInput, type Reply } from './reply-worker.ts';
 
-type Claim = Readonly<{ kind: 'grow' | 'interpret'; scope: WorkerScope; jobId: string; token: string }>;
+type Claim = Readonly<{ kind: 'grow' | 'interpret' | 'reply'; scope: WorkerScope; jobId: string; token: string }>;
 const maxAttempts = 3;
 
 async function trace(client: PoolClient, owner: string, job: string, attempt: number, event: string) {
@@ -18,7 +19,7 @@ export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
       with exhausted as (
         update journal.jobs set status = 'failed', lease_token = null, lease_until = null
         where learner_id = $1 and generation = $2 and status = 'running'
-          and attempts >= $3 and lease_until <= clock_timestamp()
+          and attempts - retry_base >= $3 and lease_until <= clock_timestamp()
         returning learner_id, job_id, attempts
       )
       insert into journal.trace(learner_id, job_id, attempt, event)
@@ -27,8 +28,8 @@ export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
     const { rows } = await client.query<{ jobId: string; token: string; attempts: number; kind: Claim['kind'] }>(`
       with due as (
         select job_id from journal.jobs
-        where learner_id = $1 and generation = $2 and attempts < $3
-          and (kind = 'interpret' or version = (
+        where learner_id = $1 and generation = $2 and attempts - retry_base < $3
+          and (kind <> 'grow' or version = (
             select min(version) from journal.jobs
             where learner_id = $1 and kind = 'grow' and status in ('queued','running')
           ))
@@ -67,6 +68,19 @@ export function loadInput(pool: Pool, job: Claim) {
   });
 }
 
+export function loadReply(pool: Pool, job: Claim) {
+  return scoped(pool, job.scope, async (db, owner) => {
+    const { rows } = await db.query<{ fingerprint: Buffer }>(`
+      select r.fingerprint from journal.jobs j join journal.receipts r using (learner_id,action_id)
+      where ${current} and j.kind='reply' and r.fingerprint_format='hosted-chat-v1'`,
+    [owner,job.scope.generation,job.jobId,job.token]);
+    if (!rows.length) return null;
+    const { fingerprint } = rows[0];
+    const input = await replyInput(db, owner, job.jobId, fingerprint);
+    return { fingerprint, input };
+  });
+}
+
 export function loadGrowth(pool: Pool, job: Claim) {
   return scoped(pool, job.scope, async (client, owner) => {
     const { rows } = await client.query<GrowthInput & { fingerprint: Buffer }>(`
@@ -100,26 +114,28 @@ async function recordGrowth(client: PoolClient, owner: string, jobId: string, la
   if (result.rowCount !== 1) throw new Error('Expected one active decision');
 }
 
-// The immutable receipt pins both note and bytes. A late reply, including a
+// The immutable receipt pins the originating input. A late result, including a
 // failure, must never modify a successor's lease.
-export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: Interpretation | string | null) {
+export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: Interpretation | string | Reply | null) {
   try {
     return await scoped(pool, job.scope, async (client, owner) => {
       const { rows } = await client.query<{ attempts: number; status: string }>(`
         update journal.jobs j set
-          status = case when $6 then 'done' when attempts >= $7 then 'failed' else 'queued' end,
-          available_at = clock_timestamp() + attempts * interval '1 second',
+          status = case when $6 then 'done' when attempts - retry_base >= $7 then 'failed' else 'queued' end,
+          available_at = clock_timestamp() + (attempts - retry_base) * interval '1 second',
           lease_token = null, lease_until = null
         from journal.receipts r where ${current}
           and j.kind = $8 and r.learner_id = j.learner_id and r.action_id = j.action_id and r.fingerprint = $5
         returning attempts, status`,
         [owner, job.scope.generation, job.jobId, job.token, expected, reply !== null, maxAttempts, job.kind]);
       if (!rows.length) return false;
-      if (reply !== null && (typeof reply === 'string') !== (job.kind === 'grow')) {
+      if (reply !== null && job.kind !== (typeof reply === 'string' ? 'grow' : 'reply' in reply ? 'reply' : 'interpret')) {
         throw new Error('Wrong job result');
       }
       if (typeof reply === 'string') {
         await recordGrowth(client, owner, job.jobId, reply);
+      } else if (reply && 'reply' in reply) {
+        await publishReply(client, owner, job.jobId, expected, reply);
       } else if (reply) {
         await client.query(`
           insert into journal.interpretations(learner_id, job_id, author, result)

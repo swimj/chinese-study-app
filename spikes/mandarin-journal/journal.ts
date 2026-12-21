@@ -59,7 +59,7 @@ import { assignPolicy } from './lifecycle.ts';
 import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day.ts';
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
-import { conversationContext } from './conversation-context.ts';
+import { conversationContext, quickChatTitle } from './conversation-context.ts';
 import { friendTurn, RejectedDraft, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
 import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
@@ -3193,10 +3193,7 @@ async function mutate(
       if (a.type === 'chat' && a.expectedLastTurnId !== undefined && a.expectedLastTurnId !== (thread.turns.at(-1)?.id ?? null))
         throw new JournalConflict('This conversation has a new turn. Read it before sending.');
       if (a.type === 'chat' && thread.quickChatAt) {
-        if (!thread.turns.length) {
-          const characters = Array.from(a.message.trim().replace(/\s+/gu, ' '));
-          thread.title = characters.length > 36 ? characters.slice(0, 35).join('') + '…' : characters.join('');
-        }
+        if (!thread.turns.length) thread.title = quickChatTitle(a.message);
         thread.quickChatAt = now;
       }
       const messageSource = thread.quickChatAt ? thread.title : a.source;

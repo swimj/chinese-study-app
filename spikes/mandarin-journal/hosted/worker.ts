@@ -2,9 +2,10 @@ import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Pool } from 'pg';
 import type { Original, Interpretation } from './capture.ts';
-import { claim, finish, loadGrowth, loadInput } from './storage/jobs.ts';
+import { claim, finish, loadGrowth, loadInput, loadReply } from './storage/jobs.ts';
 import { AccessDenied, queue, type WorkerScope } from './storage/transaction.ts';
 import { stage } from './stages.ts';
+import type { Reply, ReplyInput } from './storage/reply-worker.ts';
 import { grow } from './reader.ts';
 
 export async function stub({ note, jpeg }: Original): Promise<Interpretation> {
@@ -13,12 +14,18 @@ export async function stub({ note, jpeg }: Original): Promise<Interpretation> {
   }) };
 }
 
+export async function replyStub(input: ReplyInput): Promise<Reply> {
+  return { reply: input.kind === 'quick' ? '嗯，我在听。你接着说。' :
+    'Test reply · I can discuss this piece. Saving and practice are unavailable here.', action: null };
+}
+
+type Respond = (input: ReplyInput, signal: AbortSignal) => Promise<Reply>;
 type Interpret = (input: Original, signal: AbortSignal) => Promise<Interpretation>;
 
 // Leave time within the 30-second lease to record the attempt. Cancellation
 // is cooperative, so also stop waiting for a caller that ignores the signal.
 // Only the winner reaches finish(), including when a late call succeeds.
-async function interpretOnce(interpret: Interpret, input: Original) {
+async function callOnce<T>(call: (signal: AbortSignal) => Promise<T>) {
   const controller = new AbortController();
   let timer: NodeJS.Timeout | undefined;
   const timeout = new Promise<null>(resolve => {
@@ -28,7 +35,7 @@ async function interpretOnce(interpret: Interpret, input: Original) {
     }, 5000);
   });
   try {
-    return await Promise.race([timeout, interpret(input, controller.signal)]);
+    return await Promise.race([timeout, call(controller.signal)]);
   } catch {
     return null;
   } finally {
@@ -36,10 +43,21 @@ async function interpretOnce(interpret: Interpret, input: Original) {
   }
 }
 
-export async function workOnce(pool: Pool, scope: WorkerScope, interpret: Interpret = stub) {
+export async function workOnce(pool: Pool, scope: WorkerScope, interpret: Interpret = stub, respond: Respond = replyStub) {
   try {
     const job = await claim(pool, scope);
     if (!job) return false;
+    if (job.kind === 'reply') {
+      await stage('reply.claimed', scope.learnerId);
+      const row = await loadReply(pool, job);
+      if (!row) return false;
+      await stage('reply.dispatch', scope.learnerId, row.input);
+      const reply = await callOnce(signal => respond(row.input, signal));
+      await stage('reply.replied', scope.learnerId);
+      const published = await finish(pool, job, row.fingerprint, reply);
+      await stage(published ? 'reply.committed' : 'reply.discarded', scope.learnerId);
+      return published;
+    }
     if (job.kind === 'grow') {
       await stage('grow.claimed', scope.learnerId);
       const row = await loadGrowth(pool, job);
@@ -55,7 +73,7 @@ export async function workOnce(pool: Pool, scope: WorkerScope, interpret: Interp
     const input = await loadInput(pool, job);
     if (!input) return false;
     await stage('interpret.dispatch', scope.learnerId, { note: input.note, jpeg: input.jpeg });
-    const reply = await interpretOnce(interpret, { note: input.note, jpeg: input.jpeg });
+    const reply = await callOnce(signal => interpret({ note: input.note, jpeg: input.jpeg }, signal));
     return await finish(pool, job, input.fingerprint, reply);
   } catch (error) {
     if (error instanceof AccessDenied) return false;

@@ -16,3 +16,8 @@ export function conversationContext(
     saved,
   };
 }
+
+export function quickChatTitle(message: string) {
+  const characters = Array.from(message.trim().replace(/\s+/gu, ' '));
+  return characters.length > 36 ? characters.slice(0, 35).join('') + '…' : characters.join('');
+}
