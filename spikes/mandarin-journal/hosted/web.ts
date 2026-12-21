@@ -3,7 +3,7 @@ import { createServer, type IncomingMessage, type ServerResponse } from 'node:ht
 import { z } from 'zod';
 import { AttachmentError } from '../attachments.ts';
 import { authenticate, InvalidToken } from './auth.ts';
-import { browserConfig, start } from './config.ts';
+import { browserConfig, start, webAddress } from './config.ts';
 import { RequestConflict } from './capture.ts';
 import { history, reopen, save } from './storage/captures.ts';
 import { checkSession, signOut } from './storage/sessions.ts';
@@ -13,6 +13,8 @@ import * as reader from './storage/lookups.ts';
 import { stage } from './stages.ts';
 
 const config = browserConfig();
+const address = webAddress();
+const maxBody = 1536 * 1024;
 const { pool, release } = await start('web');
 const asset = (name: string) => readFileSync(new URL('./public/' + name, import.meta.url), 'utf8');
 const shell = asset('index.html').replaceAll('ISSUER', config.issuer).replaceAll('PUBLISHABLE', config.publishable);
@@ -28,7 +30,7 @@ async function body(req: IncomingMessage) {
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    if ((size += chunk.length) > 1572864) throw new AttachmentError(413, 'Body too large');
+    if ((size += chunk.length) > maxBody) throw new AttachmentError(413, 'Body too large');
     chunks.push(chunk);
   }
   let data: unknown;
@@ -47,12 +49,22 @@ function parseCapture(data: unknown) {
 
 async function route(req: IncomingMessage, res: ServerResponse) {
   const send = (status: number, data = '', type = 'text/plain') => {
+    // Keep empty foreign and missing responses identical through a streaming proxy.
+    if (!data && status !== 204) res.setHeader('Content-Length', 0);
     res.writeHead(status, { 'Content-Type': type });
     res.end(data);
   };
   const json = (data: unknown) => send(200, JSON.stringify(data), 'application/json');
-  if (req.headers.host !== new URL(config.origin).host) return send(403);
   const path = req.url ?? '';
+  const probe = address.host === '::' && req.method === 'GET' && path === '/health' &&
+    req.headers.host === 'healthcheck.railway.app';
+  if (req.headersDistinct.host?.length !== 1 ||
+      (!probe && req.headers.host !== new URL(config.origin).host) ||
+      (req.headers.origin !== undefined && req.headers.origin !== config.origin)) return send(403);
+  const length = Number(req.headers['content-length'] ?? 0);
+  if (length > maxBody) return send(413);
+  if ((req.method !== 'POST' || path === '/api/sign-out') &&
+      (req.headers['transfer-encoding'] || length > 0)) return send(400);
   if (req.method === 'GET') {
     if (path === '/health') return send(200, 'ok');
     if (path === '/') return send(200, shell, 'text/html; charset=utf-8');
@@ -72,12 +84,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (!read && !write) return send(404);
   } else if (post ? !['/api/saves', '/api/sign-out'].includes(path) :
     req.method !== 'GET' || (!piece && !['/api/view', '/api/saves'].includes(path))) return send(404);
-  if ((post || req.headers.origin !== undefined) && req.headers.origin !== config.origin) return send(403);
+  if (post && req.headers.origin !== config.origin) return send(403);
   const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
   if ('x-learner-id' in req.headers || 'x-journal-learner' in req.headers) return send(400);
-  if (!post || path === '/api/sign-out') {
-    if (req.headers['transfer-encoding'] || Number(req.headers['content-length'] ?? 0) > 0) return send(400);
-  }
   if (path === '/api/sign-out') {
     if (req.headers['x-journal-session'] !== sid) return send(409);
     await signOut(pool, scope, sid);
@@ -115,7 +124,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     ['cancelled', 'failed'].includes(status) ? 'failed' : 'pending' });
 }
 
-const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, (req, res) => {
+const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, connectionsCheckingInterval: 1000 }, (req, res) => {
+  delete req.headers.cookie;
+  delete req.headersDistinct.cookie;
+  for (let i = req.rawHeaders.length - 2; i >= 0; i -= 2) {
+    if (req.rawHeaders[i].toLowerCase() === 'cookie') req.rawHeaders.splice(i, 2);
+  }
+  const deadline = setTimeout(() => res.destroy(), 45000);
+  res.once('close', () => clearTimeout(deadline));
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
   res.setHeader('X-Content-Type-Options', 'nosniff');
@@ -134,7 +150,7 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000 }, (r
     res.end();
   });
 });
-server.listen(8787, '127.0.0.1', () => console.log('Journal web ready'));
+server.listen(address, () => console.log('Journal web ready'));
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
   server.close(async () => { await pool.end(); release.close(); });
 });

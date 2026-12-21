@@ -18,6 +18,7 @@ async function indistinguishable(send, foreign) {
   async function inspect(id) {
     const response = await send(id);
     assert.equal(response.status(), 404);
+    assert.equal(response.headers()['content-length'], '0');
     assert.match(response.headers()['cache-control'], /no-store/);
     return [await response.text(), response.headers()['content-type'], response.headers()['content-length']];
   }

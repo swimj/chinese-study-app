@@ -34,23 +34,44 @@ export function browserConfig() {
   return { issuer, publishable, key, origin: origin('JOURNAL_ORIGIN') };
 }
 
+function portNumber(value: string) {
+  if (!/^[1-9][0-9]{0,4}$/.test(value) || Number(value) > 65535) throw new Error('Invalid port');
+  return Number(value);
+}
+
+export function webAddress() {
+  return process.env.JOURNAL_DB_HOST === undefined
+    ? { host: '127.0.0.1', port: 8787 }
+    : { host: '::', port: portNumber(required('PORT')) };
+}
+
 export async function database(role: 'web' | 'worker' | 'migrator' | 'importer') {
-  const host = required('JOURNAL_SOCKET');
-  if (!host.startsWith('/')) throw new Error('Expected a PostgreSQL socket directory');
+  const { JOURNAL_SOCKET: socket, JOURNAL_DB_HOST: tcp, JOURNAL_TUNNEL_PORT: tunnel } = process.env;
+  if ([socket, tcp, tunnel].filter(value => value !== undefined).length !== 1) {
+    throw new Error('Choose one database transport');
+  }
+  if (socket !== undefined && !socket.startsWith('/')) throw new Error('Expected a PostgreSQL socket directory');
+  if (tcp !== undefined && !/^[a-z0-9][a-z0-9-]*\.railway\.internal$/.test(tcp)) {
+    throw new Error('Expected a private Railway hostname');
+  }
+  if (tunnel !== undefined && (role === 'web' || role === 'worker')) throw new Error('Operator tunnel only');
+  const host = socket ?? tcp ?? '127.0.0.1';
+  const port = tunnel === undefined ? 5432 : portNumber(tunnel);
   const user = 'journal_' + role;
-  const pool = new Pool({ user, host, port: 5432, database: 'journal',
+  const pool = new Pool({ user, host, port, database: 'journal',
     password: required('JOURNAL_DB_PASSWORD'), connectionTimeoutMillis: 5000, statement_timeout: 10000 });
   // pg removes broken idle clients and reports them on the pool. Without
   // a listener the error event alone would terminate a healthy process.
   pool.on('error', () => console.warn('Journal lost an idle database connection.'));
-  try {
-    const { rows } = await pool.query("select current_user, current_setting('server_version_num')::int as version");
-    if (rows[0].current_user !== user || Math.floor(rows[0].version / 10000) !== 17) {
-      throw new Error('Expected PostgreSQL 17 and the designated login');
-    }
-  } catch {
+  const { rows: [login] } = await pool.query<{ session_user: string; current_user: string; version: number }>(
+    "select session_user, current_user, current_setting('server_version_num')::int as version",
+  ).catch(async () => {
     await pool.end();
-    throw new Error('Check PostgreSQL 17, socket and credentials for ' + user);
+    throw new Error('Check PostgreSQL connection and credentials for ' + user);
+  });
+  if (login.session_user !== user || login.current_user !== user || Math.floor(login.version / 10000) !== 17) {
+    await pool.end();
+    throw new Error('Expected PostgreSQL 17 and the designated login');
   }
   return pool;
 }

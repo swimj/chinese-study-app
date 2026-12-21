@@ -25,7 +25,10 @@ export function example(marker: number) {
   };
 }
 
-export function connect(user: string, max = 4, database = 'postgres') {
+// The image runs pg_cron in postgres, which prevents cloning it as a template.
+export const storageDatabase = process.env.JOURNAL_TEST_NETWORK ? 'fixture' : 'postgres';
+
+export function connect(user: string, max = 4, database = storageDatabase) {
   const host = process.env.JOURNAL_TEST_SOCKET;
   if (!host?.match(/^\/tmp\/journal\.[a-zA-Z0-9]{8}$/)) throw new Error('Run npm run test:hosted');
   return new Pool({ user, host, max, port: 5432, database, connectionTimeoutMillis: 5000, statement_timeout: 10000 });

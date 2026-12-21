@@ -43,3 +43,22 @@ jobs:
           path: spikes/mandarin-journal/.local/hosted
           include-hidden-files: true
           retention-days: 1
+  containers:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    defaults:
+      run:
+        working-directory: spikes/mandarin-journal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '24.24.0'
+      - run: npm ci
+      - run: python3 language-assets/tools/fetch_release.py v1
+      - name: Rehearse private TCP, role separation and container recovery
+        run: |
+          npx playwright install --with-deps chromium
+          # Only the TLS test process needs the binary. Avoid installing a system service.
+          (cd "$RUNNER_TEMP" && apt-get download caddy && dpkg-deb -x caddy_*.deb caddy)
+          PATH="$RUNNER_TEMP/caddy/usr/bin:$PATH" bash hosted/test/containers.sh

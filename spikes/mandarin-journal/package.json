@@ -53,6 +53,7 @@
     "@types/node": "^24.0.0",
     "@types/pg": "^8.23.1",
     "happy-dom": "21.0.4",
+    "railway": "3.26.0",
     "smol-toml": "^1.9.1",
     "typescript": "^5.9.3"
   }

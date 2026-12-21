@@ -14,7 +14,7 @@ import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
 import { sealedJournal } from './sealed.ts';
-import { connect, example, image } from './fixture.ts';
+import { connect, example, image, storageDatabase } from './fixture.ts';
 
 const importer = connect('journal_importer', 1);
 const admin = connect('postgres');
@@ -33,7 +33,7 @@ before(async () => {
   } finally { await setup.end(); }
   // Copy the pristine schema before provisioning any learners. The roles
   // are cluster-wide. The second database also exercises the actual CLI.
-  await admin.query('create database journal template postgres');
+  await admin.query('create database journal template ' + storageDatabase);
 });
 after(async () => {
   await Promise.all([admin, migrator, web, single, worker, importer].map(pool => pool.end()));
@@ -87,9 +87,12 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
         exists (select from pg_class where relowner = r.oid) as elevated
       from pg_roles r where rolname = current_user`);
     assert.equal(rows[0].elevated, false);
+    await assert.rejects(pool.query('set row_security=off; select * from journal.originals'), { code: '42501' });
     for (const query of ['select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
       'set role journal_importer', 'select journal.lock_import()', 'select * from journal.imports',
       'select * from journal.import_ids',
+      'create role unexpected', 'create schema unexpected', 'set role journal_migrator',
+      pool === web ? 'set role journal_worker' : 'set role journal_web',
       'truncate journal.jobs', 'alter table journal.pieces disable row level security']) {
       await assert.rejects(pool.query(query), { code: '42501' });
     }
