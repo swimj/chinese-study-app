@@ -1,5 +1,5 @@
 import type { PoolClient } from 'pg';
-import { chatTurn, sourceView, tutorTurnView } from '../../history-view.ts';
+import { partnerTurnLimit, tutorTurnLimit, chatTurn, sourceView, tutorTurnView } from '../../history-view.ts';
 import { message, type MessageRow } from './conversations.ts';
 import { readingDiscussion, recentReadings } from './readings.ts';
 import { messageFingerprint, type Target } from './replies.ts';
@@ -41,7 +41,7 @@ export async function replyInput(db: PoolClient, owner: string, jobId: string, f
     if (!thread) throw new Error('Missing quick chat');
     const { rows } = await db.query<MessageRow>(`
       select * from journal.turns where learner_id=$1 and thread_id=$2 and position<$3
-      order by position desc limit 12`, [owner,target.threadId,row.position]);
+      order by position desc limit $4`, [owner,target.threadId,row.position,partnerTurnLimit]);
     const source = thread.reading_id ? await readingDiscussion(db, owner, thread.reading_id) : thread.source || thread.title;
     const recentChatTurns = rows.reverse().map(m => {
       const turn = chatTurn(message(m));
@@ -70,8 +70,8 @@ export async function replyInput(db: PoolClient, owner: string, jobId: string, f
     word: saved.word, focus: saved.focus, reference: ref && { kind: ref.kind, label: ref.label, quote: ref.quote },
   };
   const { rows } = await db.query<MessageRow>(`
-    select * from journal.tutor_messages where learner_id=$1 and position<$2 order by position desc limit 8`,
-  [owner,row.position]);
+    select * from journal.tutor_messages where learner_id=$1 and position<$2 order by position desc limit $3`,
+  [owner,row.position,tutorTurnLimit]);
   return { kind: 'tutor' as const, trigger: 'ask' as const, surface: 'home' as const,
     topic: topic ?? undefined, piece, note, jpeg,
     recentReadings: await recentReadings(db, owner, piece?.source ?? note ?? ''),

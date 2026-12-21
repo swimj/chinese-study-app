@@ -61,7 +61,11 @@ size. Verify actual image identity, clock and target precision, provider
 backup selection, bucket isolation and history, fresh WAL delivery,
 operator access after restart, real Clerk claims and session refresh,
 two-account HTTPS isolation, worker holds, post-opening backup recovery
-and both timings. Keep model calls stubbed.
+and both timings. Use `JOURNAL_REPLIES=synthetic` only with synthetic data.
+For a personal restore remove both [worker settings](RUNBOOK.md#operate-real-replies)
+before startup. Leave them absent through opening and job review. Compare
+the usage report with provider charges since the restore point before
+allowing a possible repeat.
 
 ## What keeps a sibling closed
 
@@ -289,7 +293,8 @@ Keep them disconnected, including from older builds.
   Review the definitions behind each difference. Never learn expected
   values from a restored service.
 - Hosted capture receipts are recomputed from text and bytes. Chat and Tutor
-  receipts are checked against the message, target and revision. A held reply
+  receipts are checked against the message, target and revision. Each model
+  usage row must match a claimed attempt on a reply job. A held reply
   stays pending until the operator releases or cancels it. Local action
   fingerprints predate import and their original request JSON may be absent.
   The checker verifies their shape, relationships, mappings and import

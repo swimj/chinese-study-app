@@ -2,8 +2,9 @@
 
 Use the [runbook](RUNBOOK.md) to build and rehearse the two-account HTTPS
 service. Save a note with an optional JPEG, reopen it from History and look
-up a word. Start a quick chat or ask the Tutor about a saved piece. All
-model calls use deterministic stubs.
+up a word. Start a quick chat or ask the Tutor about a saved piece. Replies wait until the operator
+[enables the worker](RUNBOOK.md#operate-real-replies). Capture interpretation,
+lookup and dictionary growth still use deterministic stubs.
 The local Journal keeps its own entry point and data. The
 [hosting design](../design/hosted-service.md) also covers later stages.
 
@@ -251,7 +252,8 @@ web login make these transitions without general job updates or deletes.
 [The worker](storage/reply-worker.ts) selects bounded history before the
 accepted user message and passes that message separately. The
 [shared projections](../history-view.ts) remove internal identifiers.
-Neither stub receives credentials, tools, request IDs or learner IDs.
+[Hosted requests](provider.ts) share the local [model defaults and prompts](../reply-prompts.ts).
+The model input contains no credentials, tools, request IDs or learner IDs.
 
 - The conversation partner receives the title, source and previous 12
   turns of this chat, as in [friendTurn](../tutor.ts). Linked readings use
@@ -262,11 +264,20 @@ Neither stub receives credentials, tools, request IDs or learner IDs.
   saved fields and the exact original note in place of the local page's
   assembled source excerpt. A new hosted note has no separate saved
   display fields. An imported piece can lack an original. The selected
-  screenshot travels as exact bytes, preferring the original attachment
-  over the saved copy. The local text follow-up does not resend the image.
+  screenshot travels as a high-detail JPEG labeled Original capture,
+  preferring the original attachment over the saved copy. Local can also
+  use images in messages. Hosted includes only the selected piece's image.
   The Tutor also receives up to three recent reading openings. Annotation
-  history, recall and practice tools are unavailable here. The stub always
-  returns a plain reply with no action.
+  history, recall and practice tools are unavailable here. The prompt keeps
+  the local Tutor voice, question opening and screenshot guidance. It explains
+  the limits of the supplied context in place of recall and action instructions.
+  Only a reply string is accepted.
+
+[Request comparisons](test/provider.test.ts) exercise the local Agents SDK and
+hosted HTTP transport against the same loopback fixture. Quick chat matches
+the entire non-streaming request for shared inputs. Tutor matches the model
+and user content for the same note, history and original screenshot. Its
+structured output omits the local action field.
 
 The [publication transaction](storage/reply-worker.ts) is the place to
 persist a future Tutor action with its answer. Nothing here routes new
@@ -292,13 +303,17 @@ captures or resumes interrupted deliveries from before import.
   structure without decoding. Exact text and JPEG digest determine replay
   within a learner and request ID. A changed payload raises RequestConflict.
 - [runWorker](worker.ts) takes a `journal_worker` pool and an AbortSignal.
-  It visits enabled learners in rounds, one job per learner, and stops
-  polling on abort. Only the stub runs between load and publication. Each
-  claim lasts 30 seconds. The worker stops waiting after five seconds,
-  requests cancellation and discards late replies even when the interpreter
-  ignores cancellation. Failed calls back off for one then two seconds.
-  A third failure or expired third lease ends the job. A crash may repeat a
-  call. The unique interpretation and job completion commit together.
+  It rotates through enabled learners with up to four jobs in flight and
+  one per learner in this process. Shutdown stops polling and drains work.
+  A claim starts at 30 seconds. Stubs get five seconds. For real replies,
+  [the worker](storage/jobs.ts) reauthorizes after preparing the request,
+  renews the current claim to 90 seconds and reserves a unique
+  [usage row](storage/migrations/012_reply_usage.sql) before a 60-second
+  POST outside the transaction. Transient failures back off for one then
+  two seconds. Permanent errors, a third failure or an expired third lease
+  end the job. A crash may repeat a call. The result, usage update and job
+  completion commit together. If access was disabled while the request was
+  in flight, only its reserved usage can be finalized. The answer is discarded.
   An unexpected job error leaves the lease rules in charge of recovery
   and the round continues with the next learner. After startup a database
   interruption triggers queue retries at 250 ms, doubling to at most five

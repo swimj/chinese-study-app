@@ -79,6 +79,13 @@ export async function integrity(db: PoolClient) {
        or (f.flag_id is not null and j.status in ('queued','running'))
        or t.n <> (j.status='done')::int or t.last <> j.attempts`, 'Job, lookup or publication receipt mismatch');
 
+  // A claim can die before dispatch. Every reservation, including an
+  // unknown one, must still point back to a real reply attempt.
+  await reject(`select from journal.reply_usage u join journal.jobs j using (learner_id, job_id)
+    where j.kind <> 'reply' or u.attempt > j.attempts or not exists (
+      select from journal.trace t where t.learner_id=u.learner_id and t.job_id=u.job_id
+        and t.attempt=u.attempt and t.event='claimed')`, 'Invalid reply usage reservation');
+
   // An empty quick chat may have been closed and removed. Sends still
   // need their immutable parent, matching receipt and exactly one result if done.
   await db.query(`declare replies no scroll cursor for

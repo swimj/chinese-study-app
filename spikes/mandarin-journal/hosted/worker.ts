@@ -2,10 +2,11 @@ import { createHash } from 'node:crypto';
 import { setTimeout as delay } from 'node:timers/promises';
 import type { Pool } from 'pg';
 import type { Original, Interpretation } from './capture.ts';
-import { claim, finish, loadGrowth, loadInput, loadReply } from './storage/jobs.ts';
+import { claim, finish, loadGrowth, loadInput, loadReply, reserveCall } from './storage/jobs.ts';
 import { AccessDenied, queue, type WorkerScope } from './storage/transaction.ts';
 import { stage } from './stages.ts';
 import type { Reply, ReplyInput } from './storage/reply-worker.ts';
+import type { replyProvider, Measurement } from './provider.ts';
 import { grow } from './reader.ts';
 
 export async function stub({ note, jpeg }: Original): Promise<Interpretation> {
@@ -20,6 +21,7 @@ export async function replyStub(input: ReplyInput): Promise<Reply> {
 }
 
 type Respond = (input: ReplyInput, signal: AbortSignal) => Promise<Reply>;
+type Replies = Respond | Exclude<ReturnType<typeof replyProvider>, string>;
 type Interpret = (input: Original, signal: AbortSignal) => Promise<Interpretation>;
 
 // Leave time within the 30-second lease to record the attempt. Cancellation
@@ -43,18 +45,29 @@ async function callOnce<T>(call: (signal: AbortSignal) => Promise<T>) {
   }
 }
 
-export async function workOnce(pool: Pool, scope: WorkerScope, interpret: Interpret = stub, respond: Respond = replyStub) {
+export async function workOnce(pool: Pool, scope: WorkerScope, interpret: Interpret = stub, respond?: Replies, stop?: AbortSignal) {
   try {
-    const job = await claim(pool, scope);
+    const repliesOn = typeof respond === 'function' || (respond?.enabled() ?? false);
+    const job = await claim(pool, scope, repliesOn);
     if (!job) return false;
     if (job.kind === 'reply') {
       await stage('reply.claimed', scope.learnerId);
       const row = await loadReply(pool, job);
       if (!row) return false;
       await stage('reply.dispatch', scope.learnerId, row.input);
-      const reply = await callOnce(signal => respond(row.input, signal));
+      if (!respond) throw new Error('Claimed reply while off');
+      let reply: Reply | null;
+      let measurement: Measurement | undefined;
+      if (typeof respond === 'function') {
+        reply = await callOnce(signal => respond(row.input, signal));
+      } else {
+        const { model, send } = respond.prepare(row.input);
+        if (stop?.aborted || !respond.enabled() || !await reserveCall(pool, job, model)) return false;
+        if (stop?.aborted || !respond.enabled()) return false;
+        ({ answer: reply, measurement } = await send());
+      }
       await stage('reply.replied', scope.learnerId);
-      const published = await finish(pool, job, row.fingerprint, reply);
+      const published = await finish(pool, job, row.fingerprint, reply, measurement);
       await stage(published ? 'reply.committed' : 'reply.discarded', scope.learnerId);
       return published;
     }
@@ -81,7 +94,11 @@ export async function workOnce(pool: Pool, scope: WorkerScope, interpret: Interp
   }
 }
 
-export async function runWorker(pool: Pool, signal: AbortSignal, interpret: Interpret = stub) {
+export async function runWorker(pool: Pool, signal: AbortSignal, interpret: Interpret = stub, respond?: Replies) {
+  // Keep polling and heartbeating while slow calls run. Never start two
+  // concurrent tasks for one learner here. The database fences other workers.
+  const active = new Map<string, Promise<void>>();
+  let last = '';
   let backoff = 250;
   let nextHeartbeat = 0;
   while (!signal.aborted) {
@@ -102,17 +119,24 @@ export async function runWorker(pool: Pool, signal: AbortSignal, interpret: Inte
       continue;
     }
 
-    let busy = false;
-    for (const scope of scopes) {
-      if (signal.aborted) return;
-      try {
-        if (await workOnce(pool, scope, interpret)) busy = true;
-      } catch {
-        // Never assume whether a failed commit took effect. A surviving
-        // claim will be recovered by the lease rules on a later round.
-        console.warn('Journal worker job error. Continuing with the next learner.');
+    const start = scopes.findIndex(s => s.learnerId > last);
+    for (let i = 0; i < scopes.length && !signal.aborted; i++) {
+      const scope = scopes[(Math.max(0, start) + i) % scopes.length];
+      if (active.has(scope.learnerId)) continue;
+      if (active.size >= 4) {
+        await Promise.race([...active.values(), delay(250)]);
+        if (active.size >= 4 || signal.aborted) break;
       }
+      last = scope.learnerId;
+      const task = workOnce(pool, scope, interpret, respond, signal)
+        .then(() => {}, () => {
+          // On uncertain commits leave recovery to the lease rules.
+          console.warn('Journal worker job error. Continuing with the next learner.');
+        })
+        .finally(() => active.delete(scope.learnerId));
+      active.set(scope.learnerId, task);
     }
-    if (!busy && !signal.aborted) await delay(250);
+    if (!signal.aborted) await delay(250);
   }
+  await Promise.all(active.values());
 }

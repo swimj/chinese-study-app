@@ -2,7 +2,7 @@
 
 Use a clean checkout, a new origin and an empty dedicated PostgreSQL 17 cluster.
 This slice stores notes, optional JPEGs, lookups, quick chats, Tutor follow-ups
-and imported readings. All models are stubs. Keep
+and imported readings. Replies wait by default. Keep
 personal material out until a [full restore](RESTORE.md) passes on Railway.
 
 For Railway use the [Singapore checklist](RAILWAY.md) for the container
@@ -38,9 +38,69 @@ Only Playwright intercepts the two external Clerk scripts and supplies
 locally signed short-lived tokens. The package has no issuer fixture, private
 signing key, test login route or bypass flag. No Clerk account is needed.
 
+## Operate real replies
+
+This option is for an authorized developer-only Railway environment.
+Complete the [Railway setup](RAILWAY.md), [restore rehearsal](RESTORE.md)
+and offline migration through `012_reply_usage` before personal use. Keep
+real calls off on copies and during recovery. Review provider disclosures
+before inviting others.
+
+- **Default off.** Leave both worker variables absent. An explicit
+  `JOURNAL_REPLIES=off` also works without a key. Sending saves the message
+  and leaves the reply pending without spending an attempt. Interpretation,
+  lookup and growth stay synthetic in every mode.
+- **Enable.** Review the pending queue first. Enabling can immediately send
+  previously saved questions, conversation context, recent reading excerpts
+  and selected screenshots to OpenAI. Set a provider spending limit where available. Stop the worker,
+  verify the old instance has exited and use Railway's worker service settings
+  to stage `JOURNAL_REPLIES=openai` and a sealed `OPENAI_API_KEY` together.
+  Use a dedicated project key. Never put the value on a command line or in
+  a shared variable. Start the worker on the reviewed image. A missing half
+  or an unexpected mode stops startup. Check worker readiness, send one
+  quick chat, reopen it and check the totals below.
+- **Disable.** Stop all worker replicas first. A settings edit alone cannot
+  change a running process. Remove both variables together, restart and
+  verify a new message stays pending. An already sent request can still
+  finish and incur cost. Revoke the key at the provider for an emergency
+  stop. Never switch a real journal to synthetic mode to clear a queue.
+- **Rotate.** Stop the worker, replace the sealed value on worker only,
+  restart with the switch enabled, verify an answer and retire the old
+  key. For a suspected leak revoke the old key immediately.
+- **Restore.** Leave both variables absent through verification, opening
+  and binding review. [Review held jobs](RESTORE.md) individually. A call
+  made after the recovery point can be missing from this database. Check
+  provider usage before deciding whether to release work and re-enable.
+
+With the [operator tunnel](RAILWAY.md) and private migrator file, run
+from the matching Journal checkout.
+
+```sh
+node --env-file=/etc/journal/migrator.env hosted/operator.ts usage
+```
+
+The command totals real dispatch reservations across this database.
+`calls` includes `unknown` attempts, including in-flight work and crashes
+before the result committed. A reservation can survive without a send.
+`unpriced` counts every attempt lacking an estimate, including unknowns.
+Input and output tokens and estimated USD sum known values only. A null
+sum means no values were recorded. Compare with provider billing, especially
+after a restore. The [local rates](../activity-pricing.ts) are estimates.
+
+A timeout, network failure, HTTP 408, 429 or server error can retry after
+one then two seconds. Crashed workers leave a lease to expire. Each message
+gets at most three automatic attempts including crashes. Rejections such
+as a bad key, refusals and unusable answers fail immediately. Fix any
+configuration problem before using **Retry reply**. This starts a fresh
+allowance on the same message.
+
 ## Rehearse replies
 
-Run both checks above with synthetic accounts and model traffic blocked.
+Run both checks above with synthetic accounts and no external model traffic.
+The browser and restore fixtures explicitly select `JOURNAL_REPLIES=synthetic`.
+The provider tests route requests only to a temporary loopback server.
+They compare the local and hosted requests, hold a reply for 45 seconds
+and kill a worker after each answer until its allowance runs out.
 The [storage suite](test/postgres.test.ts) kills a child after claim,
 after the stub returns and after commit. It expires only the abandoned
 fixture lease and checks for one assistant turn and one publication.
@@ -71,7 +131,7 @@ and loads it into two empty PostgreSQL 17 databases. It tests interruption,
 comparison failure, retry and learner isolation. The offline importer stays
 out of the web and worker package.
 
-Use migrations through `011_readings` and converter `readings-v4` together.
+Use migrations through `012_reply_usage` and converter `readings-v4` together.
 Import receipts pin the full migration list.
 A rehearsal loaded by any earlier converter cannot be upgraded in place. Start again in an
 empty database. Preserve the previous database and sealed input.
@@ -252,7 +312,8 @@ CLERK_PUBLIC_DER=REPLACE
 CLERK_KEY_SHA256=REPLACE
 ```
 
-Leave model keys and Clerk secret keys out. The browser obtains tokens
+For synthetic reply rehearsal only, set `JOURNAL_REPLIES=synthetic` in
+`run-worker.env`. Leave model keys and Clerk secret keys out. The browser obtains tokens
 directly from Clerk. Verification uses the pinned public key. Run migrations
 offline before starting either process. Invite each verified synthetic user
 once and record the printed learner UUID privately.

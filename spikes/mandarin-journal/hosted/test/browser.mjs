@@ -33,7 +33,7 @@ const webEnv = {
   CLERK_ISSUER: issuer, CLERK_PUBLISHABLE_KEY: 'pk_live_' + Buffer.from('clerk.fixture.test$').toString('base64url'),
   CLERK_PUBLIC_DER: der.toString('base64'), CLERK_KEY_SHA256: createHash('sha256').update(der).digest('hex'),
 };
-const runtime = name => name === 'web' ? webEnv : { ...online, JOURNAL_DB_PASSWORD: passwords.worker };
+const runtime = name => name === 'web' ? webEnv : { ...online, JOURNAL_REPLIES: 'synthetic', JOURNAL_DB_PASSWORD: passwords.worker };
 const args = { cwd, env: { ...offline, JOURNAL_DB_PASSWORD: passwords.migrator, CLERK_ISSUER: issuer }, timeout: 8000, stdio: 'pipe' };
 const operator = (...params) => execFileSync('./node', ['hosted/operator.ts', ...params], args).toString().trim();
 const children = new Set();
@@ -100,6 +100,7 @@ async function setup() {
   fails(/credentials/, { JOURNAL_DB_PASSWORD: passwords.worker });
   fails(/credentials/, { JOURNAL_DB_PASSWORD: passwords.web }, 'run-worker');
   operator('migrate');
+  assert.equal(JSON.parse(operator('usage')).calls, '0');
   await db.query("insert into control.migrations values ('unknown')");
   fails(/incompatible Journal migrations/, {}, 'run-worker');
   await db.query("delete from control.migrations where version='unknown'");

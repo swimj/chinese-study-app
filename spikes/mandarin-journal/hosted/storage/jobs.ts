@@ -1,10 +1,11 @@
 import type { Pool, PoolClient } from 'pg';
 import { fingerprint, type Interpretation, type Original } from '../capture.ts';
-import { AccessDenied, scoped, type WorkerScope } from './transaction.ts';
+import { AccessDenied, bind, scoped, transaction, type WorkerScope } from './transaction.ts';
+import type { Measurement } from '../provider.ts';
 import type { GrowthInput } from '../reader.ts';
 import { publishReply, replyInput, type Reply } from './reply-worker.ts';
 
-type Claim = Readonly<{ kind: 'grow' | 'interpret' | 'reply'; scope: WorkerScope; jobId: string; token: string }>;
+type Claim = Readonly<{ kind: 'grow' | 'interpret' | 'reply'; scope: WorkerScope; attempt: number; jobId: string; token: string }>;
 export const maxAttempts = 3;
 
 async function trace(client: PoolClient, owner: string, job: string, attempt: number, event: string) {
@@ -12,7 +13,7 @@ async function trace(client: PoolClient, owner: string, job: string, attempt: nu
     [owner, job, attempt, event]);
 }
 
-export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
+export function claim(pool: Pool, scope: WorkerScope, replies = false): Promise<Claim | null> {
   return scoped(pool, scope, async (client, owner) => {
     // A crash on the last attempt has no surviving caller to record failure.
     await client.query(`
@@ -29,6 +30,7 @@ export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
       with due as (
         select job_id from journal.jobs
         where learner_id = $1 and generation = $2 and not held and attempts - retry_base < $3
+          and (kind <> 'reply' or $4)
           and (kind <> 'grow' or version = (
             select min(version) from journal.jobs
             where learner_id = $1 and kind = 'grow' and status in ('queued','running')
@@ -41,16 +43,16 @@ export function claim(pool: Pool, scope: WorkerScope): Promise<Claim | null> {
         lease_token = gen_random_uuid(), lease_until = clock_timestamp() + interval '30 seconds'
       from due where j.learner_id = $1 and j.job_id = due.job_id
       returning j.job_id as "jobId", j.lease_token as token, j.attempts, j.kind`,
-      [owner, scope.generation, maxAttempts]);
+      [owner, scope.generation, maxAttempts, replies]);
     if (!rows.length) return null;
     const { jobId, token, attempts, kind } = rows[0];
     await trace(client, owner, jobId, attempts, 'claimed');
-    return Object.freeze({ scope, jobId, token, kind });
+    return Object.freeze({ scope, jobId, token, kind, attempt: attempts });
   });
 }
 
 const current = `j.learner_id = $1 and j.generation = $2 and j.job_id = $3
-  and j.status = 'running' and j.lease_token = $4 and j.lease_until > clock_timestamp()`;
+  and not j.held and j.status = 'running' and j.lease_token = $4 and j.lease_until > clock_timestamp()`;
 
 export function loadInput(pool: Pool, job: Claim) {
   return scoped(pool, job.scope, async (client, owner) => {
@@ -78,6 +80,23 @@ export function loadReply(pool: Pool, job: Claim) {
     const { fingerprint } = rows[0];
     const input = await replyInput(db, owner, job.jobId, fingerprint);
     return { fingerprint, input };
+  });
+}
+
+// Reauthorize after assembling the request. Start the full network budget
+// here, without extending a lost claim or holding locks during the POST.
+export function reserveCall(pool: Pool, job: Claim, model: string) {
+  return scoped(pool, job.scope, async (db, owner) => {
+    const reserved = await db.query(`
+      with renewed as (
+        update journal.jobs j set lease_until = clock_timestamp() + interval '90 seconds'
+        where ${current} and j.kind='reply'
+        returning learner_id,job_id,attempts
+      )
+      insert into journal.reply_usage(learner_id,job_id,attempt,model)
+      select learner_id,job_id,attempts,$5 from renewed`,
+    [owner,job.scope.generation,job.jobId,job.token,model]);
+    return reserved.rowCount === 1;
   });
 }
 
@@ -114,20 +133,31 @@ async function recordGrowth(client: PoolClient, owner: string, jobId: string, la
   if (result.rowCount !== 1) throw new Error('Expected one active decision');
 }
 
+async function recordUsage(db: PoolClient, job: Claim, measurement: Measurement) {
+  const { outcome, duration, usage } = measurement;
+  const { rows: [row] } = await db.query<{ recorded: boolean }>(
+    'select journal.record_reply_usage($1,$2,$3,$4,$5,$6,$7) as recorded',
+    [job.jobId, job.attempt, outcome, duration, usage?.input, usage?.output, usage?.cost]);
+  return row.recorded;
+}
+
 // The immutable receipt pins the originating input. A late result, including a
 // failure, must never modify a successor's lease.
-export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: Interpretation | string | Reply | null) {
+export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: Interpretation | string | Reply | null,
+                             measurement?: Measurement) {
   try {
     return await scoped(pool, job.scope, async (client, owner) => {
+      if (measurement && !await recordUsage(client, job, measurement)) throw new Error('Missing reserved call');
+      const terminal = measurement && !['timeout','transient'].includes(measurement.outcome);
       const { rows } = await client.query<{ attempts: number; status: string }>(`
         update journal.jobs j set
-          status = case when $6 then 'done' when attempts - retry_base >= $7 then 'failed' else 'queued' end,
+          status = case when $6 then 'done' when $9 or attempts - retry_base >= $7 then 'failed' else 'queued' end,
           available_at = clock_timestamp() + (attempts - retry_base) * interval '1 second',
           lease_token = null, lease_until = null
         from journal.receipts r where ${current}
           and j.kind = $8 and r.learner_id = j.learner_id and r.action_id = j.action_id and r.fingerprint = $5
         returning attempts, status`,
-        [owner, job.scope.generation, job.jobId, job.token, expected, reply !== null, maxAttempts, job.kind]);
+        [owner, job.scope.generation, job.jobId, job.token, expected, reply !== null, maxAttempts, job.kind, !!terminal]);
       if (!rows.length) return false;
       if (reply !== null && job.kind !== (typeof reply === 'string' ? 'grow' : 'reply' in reply ? 'reply' : 'interpret')) {
         throw new Error('Wrong job result');
@@ -146,7 +176,14 @@ export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: In
       return true;
     });
   } catch (error) {
-    if (error instanceof AccessDenied) return false;
-    throw error;
+    if (!(error instanceof AccessDenied)) throw error;
+    if (measurement) {
+      // No access to the response or any job mutation on this path.
+      await transaction(pool, async db => {
+        await bind(db, job.scope.learnerId);
+        await recordUsage(db, job, measurement);
+      });
+    }
+    return false;
   }
 }

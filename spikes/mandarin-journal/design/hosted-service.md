@@ -480,11 +480,18 @@ Both containers run unprivileged with root-owned application files.
 They lack the unit's explicit filesystem, address-family and privilege
 restrictions and loopback-only outbound firewall. Railway's documented
 [outbound controls](https://docs.railway.com/networking/outbound-networking)
-leave outbound IPv4 available. Ship only deterministic stubs without model
-keys. Revisit egress policy before enabling providers, importing URLs or
-relying on a network fence during recovery. Any future URL importer must
-prevent access to internal services through redirects or DNS changes. Real
-learners and model access require separate authorization.
+leave outbound IPv4 available. For the developer's own Journal the
+[worker](../hosted/worker.ts) controls model traffic in code. Only quick
+chat and saved-piece Tutor replies may leave, via one fixed HTTPS Responses
+endpoint with redirects and storage disabled. Without the worker-only
+[setting and key](../hosted/RUNBOOK.md#operate-real-replies), replies wait.
+Synthetic rehearsals opt into the stub separately. Before dispatch the
+worker checks the switch, learner generation, open timeline and current
+lease, and records the possible charge. Recovery keeps the worker off
+and holds restored jobs for review. Stop old workers and revoke the key
+for an emergency cutoff. This control cannot contain arbitrary code in a
+compromised worker. Any future URL importer must prevent access to internal
+services through redirects or DNS changes. Review disclosures before inviting others.
 
 ### Back up and notice failures
 
