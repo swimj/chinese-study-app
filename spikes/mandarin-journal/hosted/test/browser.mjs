@@ -51,6 +51,11 @@ async function launch(name) {
   const child = container ? containers.run(name, env) : spawn('./node', ['--import', new URL('./observe.mjs', import.meta.url).href, 'hosted/' + name + '.ts'],
     { cwd, env, stdio: ['ignore', 'pipe', 'pipe', 'ipc'] });
   child.retries = 0;
+  for (const stream of [child.stdout, child.stderr]) {
+    stream.on('data', chunk => {
+      if (/PRIVATE_CHAT_MARKER|PRIVATE_TUTOR_MARKER/.test(chunk.toString())) throw new Error('Logged private message');
+    });
+  }
   child.stderr.on('data', chunk => {
     if (chunk.toString().includes('worker queue unavailable')) child.retries++;
     process.stderr.write(chunk);
@@ -438,6 +443,9 @@ async function conversations(page, owner, f, own, other) {
   assert.deepEqual(await section.locator('p').allTextContents(),['我到车站了。80','赶上了吗？']);
   await field.fill('赶上了。');
   await page.reload();
+  await page.locator('#list button').last().click();
+  await field.waitFor();
+  assert.equal(await field.inputValue(),'question draft');
   await list.getByText('Train').click();
   await field.waitFor();
   assert.equal(await field.inputValue(),'赶上了。');
@@ -455,14 +463,25 @@ async function conversations(page, owner, f, own, other) {
   const worker = await launch('run-worker');
   await section.getByText(/Reply ready/).waitFor();
   assert.equal(await field.inputValue(),'赶上了。');
+  // Lose the POST response, reload and reconcile the submitted draft
+  // with the receipt, even if the answer has already arrived.
+  await page.route('**' + imported, async route => {
+    assert.equal(route.request().method(),'POST');
+    assert.equal((await route.fetch()).status(),200);
+    await route.abort();
+  }, { times: 1 });
   await send.click();
-  await section.getByText('赶上了。').waitFor();
+  await section.getByText(/Could not confirm/).waitFor();
+  await page.reload();
+  await list.getByText('Train').click();
   await section.getByText(/Reply ready/).waitFor();
+  assert.equal(await field.inputValue(),'');
+  assert.equal(await section.getByText('赶上了。',{ exact:true }).count(),1);
   await start.click();
   await section.getByRole('heading',{ name:'Quick chat' }).waitFor();
   await field.waitFor();
   assert.equal(await field.inputValue(),'');
-  const long = '今天天气真好。' + '好'.repeat(55);
+  const long = '今天天气真好。' + '好'.repeat(55) + 'PRIVATE_CHAT_MARKER';
   await field.fill(long);
   const paused = hold('reply.replied',owner);
   await send.press('Enter');
@@ -485,7 +504,7 @@ async function conversations(page, owner, f, own, other) {
   await question.waitFor();
   // A different sign-in session cannot inherit the earlier Tutor draft.
   assert.equal(await question.inputValue(),'');
-  await question.fill('How do I read this?');
+  await question.fill('How do I read this? PRIVATE_TUTOR_MARKER');
   const thinking = hold('reply.replied',owner);
   await reopened.getByText('Ask Tutor',{ exact:true }).click();
   const delayed = await thinking;

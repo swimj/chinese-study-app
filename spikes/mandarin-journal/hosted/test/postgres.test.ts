@@ -1049,10 +1049,19 @@ test('disablement fences a dispatched reply, and runtime grants protect role, so
   await assert.rejects(scoped(worker,who,db => db.query(`
     insert into journal.turns(learner_id,thread_id,position,message_id,role,body,content,reply_to)
     values ($1,$2,1,gen_random_uuid(),'user','wrong','{}',$3)`,[scope.learnerId,threadId,receipt.messageId])), { code:'42501' });
-  const foreign = await chat.startQuick(web,other,randomUUID());
+  // Even an assistant turn cannot be published against a queued job.
   await assert.rejects(scoped(worker,who,db => db.query(`
     insert into journal.turns(learner_id,thread_id,position,message_id,role,body,content,reply_to)
-    values ($1,$2,1,gen_random_uuid(),'assistant','wrong','{}',$3)`,[scope.learnerId,foreign.threadId,receipt.messageId])), { code:'23503' });
+    values ($1,$2,1,gen_random_uuid(),'assistant','early','{}',$3)`,[scope.learnerId,threadId,receipt.messageId])), { code:'42501' });
+  const foreign = await chat.startQuick(web,other,randomUUID());
+  await assert.rejects(scoped(worker,who,async db => {
+    // Satisfy the job policy inside this rolled-back transaction, then
+    // exercise the composite foreign key independently.
+    await db.query("update journal.jobs set status='done' where learner_id=$1", [scope.learnerId]);
+    await db.query(`
+      insert into journal.turns(learner_id,thread_id,position,message_id,role,body,content,reply_to)
+      values ($1,$2,1,gen_random_uuid(),'assistant','wrong','{}',$3)`,[scope.learnerId,foreign.threadId,receipt.messageId]);
+  }), { code:'23503' });
   const published = await workOnce(worker,who,stub,async input => {
     await setEnabled(migrator,scope.learnerId,false);
     return replyStub(input);

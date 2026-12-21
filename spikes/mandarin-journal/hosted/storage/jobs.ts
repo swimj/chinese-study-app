@@ -2,7 +2,6 @@ import type { Pool, PoolClient } from 'pg';
 import { fingerprint, type Interpretation, type Original } from '../capture.ts';
 import { AccessDenied, scoped, type WorkerScope } from './transaction.ts';
 import type { GrowthInput } from '../reader.ts';
-
 import { publishReply, replyInput, type Reply } from './reply-worker.ts';
 
 type Claim = Readonly<{ kind: 'grow' | 'interpret' | 'reply'; scope: WorkerScope; jobId: string; token: string }>;
@@ -115,7 +114,7 @@ async function recordGrowth(client: PoolClient, owner: string, jobId: string, la
   if (result.rowCount !== 1) throw new Error('Expected one active decision');
 }
 
-// The immutable receipt pins both note and bytes. A late reply, including a
+// The immutable receipt pins the originating input. A late result, including a
 // failure, must never modify a successor's lease.
 export async function finish(pool: Pool, job: Claim, expected: Buffer, reply: Interpretation | string | Reply | null) {
   try {

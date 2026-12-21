@@ -35,7 +35,7 @@ alter table journal.jobs drop constraint jobs_check2, alter column encounter_id 
       ((kind = 'interpret' and version = 1) or (kind = 'grow' and version > 0)) end);
 create unique index one_reply_job on journal.jobs(learner_id, action_id) where kind = 'reply';
 grant insert (quick_turn, tutor_question) on journal.jobs to journal_web;
-grant select (status, generation) on journal.jobs to journal_web;
+grant select (generation) on journal.jobs to journal_web;
 
 grant insert (learner_id, thread_id, position, title, quick_chat_at, hidden_from_bar),
   update (title, quick_chat_at) on journal.threads to journal_web;
@@ -55,11 +55,17 @@ create policy send_turn on journal.turns as restrictive for insert to journal_we
   with check (role = 'user' and exists (select from journal.threads t where t.learner_id = turns.learner_id
     and t.thread_id = turns.thread_id and t.quick_chat_at is not null and not t.hidden_from_bar));
 create policy ask_tutor on journal.tutor_messages as restrictive for insert to journal_web
-  with check (role = 'user' and message_id is not null and piece_id is not null);
+  with check (role = 'user' and message_id is not null and exists (
+    select from journal.pieces p where p.learner_id=tutor_messages.learner_id and p.piece_id=tutor_messages.piece_id
+      and p.hidden_order is null and not p.group_hidden));
 create policy answer_turn on journal.turns as restrictive for insert to journal_worker
-  with check (role = 'assistant' and reply_to is not null);
+  with check (role = 'assistant' and exists (
+    select from journal.jobs j where j.learner_id=turns.learner_id and j.action_id=turns.reply_to
+      and j.kind='reply' and j.quick_turn=turns.reply_to and j.status='done'));
 create policy answer_tutor on journal.tutor_messages as restrictive for insert to journal_worker
-  with check (role = 'assistant' and message_id is not null and reply_to is not null and piece_id is not null);
+  with check (role = 'assistant' and message_id is not null and piece_id is not null and exists (
+    select from journal.jobs j where j.learner_id=tutor_messages.learner_id and j.action_id=tutor_messages.reply_to
+      and j.kind='reply' and j.tutor_question=tutor_messages.reply_to and j.status='done'));
 
 -- Restrict destructive and lease-related operations to these transitions.
 create function journal.close_quick(target uuid, expected integer) returns boolean

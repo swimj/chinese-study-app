@@ -15,7 +15,7 @@ export async function sealedJournal(release = 'v1', marker = 80) {
   const copy = join(root, 'copy'), manifest = join(root, 'manifest.json');
   mkdirSync(copy);
   const path = join(copy, 'journal.sqlite');
-  const jpeg = image(79), attachmentId = saveAttachment(path, jpeg);
+  const jpeg = image(marker - 1), attachmentId = saveAttachment(path, jpeg);
   const tutorJpeg = image(marker), tutorShot = saveAttachment(path, tutorJpeg);
   const visible = randomUUID(), hidden = randomUUID(), legacy = randomUUID(), deletion = randomUUID();
   const pending = randomUUID(), external = randomUUID(), word = randomUUID(), deleted = randomUUID();
