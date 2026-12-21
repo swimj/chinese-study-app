@@ -1,6 +1,8 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { PoolClient } from 'pg';
 import { sha256 } from '../source/manifest.ts';
+import type { boardTables } from './board.ts';
+import type { conversationTables } from './conversations.ts';
 import type { Source } from '../source/reader.ts';
 
 // UUIDv8 with a domain-separated SHA-256 payload. Never normalize local keys.
@@ -41,4 +43,23 @@ export function compareRows<T>(expected: T[], actual: T[], key: (row: T) => stri
   if (left.size !== expected.length || right.size !== actual.length || !isDeepStrictEqual(left, right)) {
     throw new Error('Comparison failed');
   }
+}
+
+// Only fixed table names enter SQL. Load complete rows, then read every
+// column back independently, including nullable links and ordered arrays.
+export function relation<Row extends object>(
+  table: typeof boardTables[number] | typeof conversationTables[number], rows: Row[], key: (row: Row) => string,
+) {
+  return {
+    async load(db: PoolClient, owner: string) {
+      await db.query(`insert into journal.${table}
+        select * from jsonb_populate_recordset(null::journal.${table}, $1::jsonb)`,
+      [JSON.stringify(rows.map(row => ({ ...row, learner_id: owner })))]);
+    },
+    async compare(db: PoolClient, owner: string) {
+      const actual = await db.query<{ value: Row }>(
+        `select to_jsonb(t) - 'learner_id' as value from journal.${table} t where learner_id=$1`, [owner]);
+      compareRows(rows, actual.rows.map(r => r.value), key);
+    },
+  };
 }

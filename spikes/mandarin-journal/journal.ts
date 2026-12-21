@@ -59,6 +59,7 @@ import { assignPolicy } from './lifecycle.ts';
 import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day.ts';
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
+import { conversationContext } from './conversation-context.ts';
 import { friendTurn, RejectedDraft, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
 import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
@@ -818,18 +819,12 @@ function context(
     message,
     surface,
     source: src,
-    tutorHistory: s.tutor,
-    topic: chat.title,
+    ...conversationContext(s, chat),
     recentReadings: trigger === 'ask' ? recentReadingSources(s.reading, src) : undefined,
-    chatHistory: chat.turns,
     annotations: s.annotationThreads.flatMap((t) => {
       const { title } = resolveAnchor(s, t.anchor);
       return t.messages.map((m) => ({ role: m.role, text: m.text, source: title, quote: t.anchor.quote }));
     }),
-    otherChatHistory: s.threads
-      .filter((t) => t.id !== chat.id)
-      .flatMap((t) => t.turns.map((m) => ({ ...m, source: t.title }))),
-    saved: s.saved,
   };
 }
 function appendSaved(s: State, item: Item) {

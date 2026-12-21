@@ -10,15 +10,17 @@ import { openLanguageRelease } from '../../reader-language-release.ts';
 import { seal, sha256 } from '../source/manifest.ts';
 import { image } from './fixture.ts';
 
-export async function sealedJournal(release = 'v1') {
+export async function sealedJournal(release = 'v1', marker = 80) {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'sealed-'));
   const copy = join(root, 'copy'), manifest = join(root, 'manifest.json');
   mkdirSync(copy);
   const path = join(copy, 'journal.sqlite');
   const jpeg = image(79), attachmentId = saveAttachment(path, jpeg);
+  const tutorJpeg = image(marker), tutorShot = saveAttachment(path, tutorJpeg);
   const visible = randomUUID(), hidden = randomUUID(), legacy = randomUUID(), deletion = randomUUID();
   const pending = randomUUID(), external = randomUUID(), word = randomUUID(), deleted = randomUUID();
-  const intake = randomUUID(), reply = randomUUID(), media = randomUUID(), work = randomUUID();
+  const intake = randomUUID(), reply = randomUUID(), generation = randomUUID();
+  const media = randomUUID(), work = randomUUID();
   const quote = '  我把伞放在这儿。\n  可以吗？  ';
   const at = '2026-01-10T17:03:00.000Z';
   const text = '这是什么？\n第二行 · PRIVATE_SYNTHETIC';
@@ -53,9 +55,40 @@ export async function sealedJournal(release = 'v1') {
     state.wordIntakes.push(
       { id: intake, text: '伞', externalNoteId: external, status: 'ready', intent: 'save', firstClarificationId: reply,
         history: [{ question: 'Which one?', suggestions: ['伞','散'], reply: 'The first' }],
-        requestId: randomUUID(), savedIds: [word, legacy] },
+        requestId: generation, savedIds: [word, legacy] },
       { id: request.id, requestId: request.id, text: request.text, status: 'pending', history: [] },
       { id: randomUUID(), requestId: randomUUID(), text: 'clarify', status: 'clarify', history: [], question: 'Which?' });
+    // Reuse local keys across learners. The content and image can differ.
+    const threadId = state.activeThreadId;
+    const line = '  我刚到。\n' + marker;
+    state.threads[0].turns.push(
+      { id: 'line', role: 'user', text: line, attachmentId, source: 'Original', reference },
+      { id: 'answer', role: 'assistant', text: '来得正好！', source: 'Original' });
+    state.threads.push({ id: 'quick', title: 'Aside', quickChatAt: at, hiddenFromBar: true,
+      turns: [{ id: 'aside', role: 'user', text: '好久不见！', source: 'Before rename' }] },
+      { id: 'empty', title: 'Empty', turns: [] });
+    const reflection = { kind: 'reflection' as const, id: 'reflection', threadId, label: 'Conversation', quote: '刚到' };
+    state.reflections.push({ id: reflection.id, threadId, end: 2, overview: 'Arrival',
+      takeaways: [{ annotationId: 'note', messageId: 'line', quote: reflection.quote, text: 'Just arrived' }] });
+    state.annotationThreads.push({ id: 'note', anchor: { surface: 'chat', ownerId: threadId, startId: 'line',
+      endId: 'line', startOffset: 3, endOffset: 5, quote: reflection.quote }, messages: [] });
+    state.saved.find(item => item.id === word)!.reference = reflection;
+    state.tutor.push(
+      { role: 'assistant', text: 'Earlier' },
+      { id: 'photo', role: 'user', text: '哪儿？' + marker, captureKind: 'photo', attachmentId: tutorShot,
+        focus: { x: 0, y: 0.25, width: 1, height: 0.5 } },
+      { id: 'question', role: 'assistant', text: '哪一行？', captureQuestionId: 'photo', captureResolved: true },
+      { id: 'follow', role: 'user', text: '第二行', captureOriginId: 'photo' },
+      { id: 'response', role: 'assistant', text: 'A word', wordIntakeId: intake, wordRequestId: generation },
+      { id: 'observation', role: 'assistant', kind: 'observation', text: 'An observation',
+        reference: { kind: 'annotation', id: 'note', threadId, label: 'Line', quote: reflection.quote } },
+      { id: 'summary', role: 'assistant', kind: 'observation', text: 'Arrival', reference: reflection },
+      { id: 'previous', role: 'assistant', text: 'Previous generation', wordIntakeId: intake, wordRequestId: reply });
+    state.board.deletedPieces.push({ kind: 'line', pieceId: 'line', actionId: randomUUID() }, { kind: 'observation', pieceId: 'observation', actionId: randomUUID() });
+    const interrupted = { type: 'tutor', id: randomUUID(), message: 'Keep', surface: 'home', source: '' };
+    db.prepare('insert into receipts values (?,?)').run(interrupted.id, sha256(Buffer.from(JSON.stringify(interrupted))));
+    db.prepare("insert into tutor_action_confirmations values (?,'note',?,null)").run(interrupted.id,
+      JSON.stringify({ request: interrupted, reply: 'Pending', source: '', action: { kind: 'note', title: 'Held', detail: '' } }));
     const anchor = { kind: 'word' as const, id: word };
     const judgment = { referent: 'concrete', senseMatch: 'entity', addedValue: 'recognition', truthfulness: 'real',
       tone: 'fits', reasons: { referent: 'a', senseMatch: 'b', addedValue: 'c', truthfulness: 'd', tone: 'e' } } as const;
@@ -77,6 +110,6 @@ export async function sealedJournal(release = 'v1') {
   try {
     seal(copy, manifest, { revision: '1'.repeat(40), timeZone: 'America/New_York', release: language.identity });
   } finally { language.close(); }
-  return { copy, manifest, text, jpeg, visible, hidden, legacy, pending, external, quote, word, deleted, intake, reply, media, work,
+  return { copy, manifest, text, jpeg, tutorJpeg, tutorShot, visible, hidden, legacy, pending, external, quote, word, deleted, intake, reply, generation, media, work,
     cleanup: () => rmSync(root, { recursive: true, force: true }) };
 }

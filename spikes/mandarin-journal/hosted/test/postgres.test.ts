@@ -9,6 +9,8 @@ import { history, save, reopen } from '../storage/captures.ts';
 import { checkSession, signOut } from '../storage/sessions.ts';
 import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { bind, transaction, AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
+import { loadConversation, loadReflection, loadTutorContext, recentTutorMessages } from '../storage/conversations.ts';
+import { conversationContext } from '../../conversation-context.ts';
 import { runWorker, stub, workOnce } from '../worker.ts';
 import { settings } from '../import/records.ts';
 import { hostedId } from '../import/area.ts';
@@ -51,7 +53,9 @@ async function workerFor(scope: RequestScope) {
   return found;
 }
 
-const importedTables = ['board_groups','hidden_items','intake_pieces','media','media_decisions','media_work','word_intakes'];
+const conversationTables = ['threads','active_thread','reflections','takeaways','tutor_messages','turns'];
+const boardTables = ['board_groups','hidden_items','intake_pieces','media','media_decisions','media_work','word_intakes'];
+const importedTables = [...boardTables, ...conversationTables];
 const tables = [...importedTables, 'action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
   'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'].sort();
 
@@ -93,7 +97,8 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
     await assert.rejects(pool.query('set row_security=off; select * from journal.originals'), { code: '42501' });
     for (const query of ['select * from control.activations', 'select * from control.worker_health',
       'select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
-      ...importedTables.map(table => 'select * from journal.' + table),
+      ...boardTables.filter(table => table !== 'intake_pieces' || pool === worker).map(table => 'select * from journal.' + table),
+      'select * from journal.reflections', 'select * from journal.takeaways',
       'select pictures from journal.settings', 'set role journal_importer', 'select journal.lock_import()', 'select * from journal.imports',
       'select * from journal.import_ids',
       'create role unexpected', 'create schema unexpected', 'set role journal_migrator',
@@ -102,9 +107,14 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
       await assert.rejects(pool.query(query), { code: '42501' });
     }
   }
-  for (const table of importedTables) {
+  for (const table of [...boardTables, 'reflections', 'takeaways']) {
     await assert.rejects(worker.query('select learner_id from journal.' + table), { code: '42501' });
-    await assert.rejects(web.query('delete from journal.' + table), { code: '42501' });
+  }
+  for (const table of importedTables) {
+    for (const pool of [web, worker]) {
+      await assert.rejects(pool.query('delete from journal.' + table), { code: '42501' });
+      await assert.rejects(pool.query('insert into journal.' + table + ' default values'), { code: '42501' });
+    }
   }
   await assert.rejects(web.query('select journal.worker_polled()'), { code: '42501' });
   await assert.rejects(web.query('select * from journal.work_queue()'), { code: '42501' });
@@ -558,7 +568,7 @@ test('a missing legacy picture setting has the local default, invalid values fai
   assert.throws(() => settings.parse({ pictures: 'unknown' }));
 });
 
-test('offline saved pieces and board rehearsal, two databases, no partial writes or replay writes', async t => {
+test('offline saved pieces, board and conversation rehearsal, two databases, no partial writes or replay writes', async t => {
   const f = await sealedJournal(), other = await sealedJournal(), wrong = await sealedJournal('seed');
   t.after(() => { f.cleanup(); other.cleanup(); wrong.cleanup(); });
   const source = readSource(f.copy, f.manifest);
@@ -595,7 +605,7 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
   }), { code: '42501' });
   const bBefore = await snapshot(b.learnerId);
   const empty = await snapshot(owner);
-  for (const table of ['originals','encounters','intake_pieces','media_work','imports']) {
+  for (const table of ['originals','encounters','intake_pieces','media_work','tutor_messages','takeaways','imports']) {
     await admin.query('revoke insert on journal.' + table + ' from journal_importer');
     try { await assert.rejects(load, { code: '42501' }); }
     finally { await admin.query('grant insert on journal.' + table + ' to journal_importer'); }
@@ -611,25 +621,30 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
   finally { await admin.query('drop function journal.damage_note() cascade'); }
   assert.deepEqual(await snapshot(owner), empty);
   const counts = await load();
-  assert.deepEqual(counts.foundation, { settings: 1, attachments: 1, originals: 3, saved: 6,
+  assert.deepEqual(counts.foundation, { settings: 1, attachments: 2, originals: 3, saved: 6,
     hiddenPieces: 1, hiddenByGroup: 1, encounters: 6, actions: 4, receipts: 4, actionEncounters: 3 });
-  assert.deepEqual(counts.board, { archivedGroups: 1, deletedGroups: 1, hiddenItems: 1, intakes: 3, intakePieces: 2,
+  assert.deepEqual(counts.board, { archivedGroups: 1, deletedGroups: 1, hiddenItems: 3, intakes: 3, intakePieces: 2,
     media: 2, mediaDecisions: 2, mediaJobs: 1, pictures: 1 });
+  assert.deepEqual(counts.conversations, { threads: 3, activeThread: 1, hiddenThreads: 1, quickChats: 1, turns: 3,
+    hiddenTurns: 1, reflections: 1, takeaways: 1, tutorMessages: 8, hiddenObservations: 1 });
+  assert.equal(counts.held.tutorDeliveries, 1);
+  assert.equal(counts.unknown.tutorMessageIds, 1);
+  assert.equal(counts.waiting.sidecars.attachments, 0);
   assert.equal(counts.held.externalReviews, 1);
   assert.equal(counts.held.wordPreparation, 1);
   assert.equal(counts.held.clarifications, 1);
   assert.equal(counts.held.media, 1);
-  for (const name of ['saved','hiddenPieces','archivedGroups','deletedGroups','settings','intakes','media','mediaDecisions','mediaJobs']) {
+  for (const name of ['saved','hiddenPieces','archivedGroups','deletedGroups','settings','intakes','media','mediaDecisions','mediaJobs',
+    'tutorMessages','threads','turns','hiddenThreads','reflections','takeaways']) {
     assert.ok(!(name in counts.waiting.journal), name);
   }
-  for (const name of ['activity','attempts','readingImports','tutorMessages','annotations','withdrawnWords']) {
+  for (const name of ['activity','attempts','readingImports','annotations','withdrawnWords']) {
     assert.ok(name in counts.waiting.journal, name);
   }
   assert.ok('dev_notes' in counts.waiting.tables && 'decisions' in counts.waiting.sidecars);
-  assert.equal(counts.waiting.journal.threads, 1);
   assert.equal(counts.unknown.missingOriginals, 3);
   assert.equal(counts.unknown.actionTimes, 3);
-  assert.equal(counts.unknown.missingReceipts, 3);
+  assert.equal(counts.unknown.missingReceipts, 5);
   const historical = await admin.query(`
     select p.original_id,p.saved_at,p.saved->'triage'->>'requestId' as request,e.occurred_at
     from journal.pieces p join journal.encounters e using(learner_id,piece_id)
@@ -706,7 +721,7 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
     // The passage citation remains queryable even though the document
     // group is gone. The local board filed this note in Loose ends.
     assert.deepEqual(legacy.saved?.reference, {
-      kind: 'reading', label: 'Concert', quote: '演唱会', id: hostedId(own,'reading','after-the-show/opening'),
+      kind: 'reading', available: false, label: 'Concert', quote: '演唱会', id: hostedId(own,'reading','after-the-show/opening'),
       documentId: hostedId(own,'reading','after-the-show'), paragraphId: hostedId(own,'paragraph','after-the-show/opening'),
     });
     assert.equal(await reopen(web, active, hostedId(own,'piece',f.deleted)), null);
@@ -750,6 +765,18 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
     ['media_decisions','media_id','position',0,null],
     ['media_decisions','content','position',1,{}],
     ['media_work','status','work_id',hostedId(owner,'mediaJob',f.work),'done'],
+    ['threads','hidden_from_bar','thread_id',hostedId(owner,'thread','quick'),false],
+    ['active_thread','thread_id','learner_id',owner,hostedId(owner,'thread','quick')],
+    ['turns','body','message_id',hostedId(owner,'turn','line'),'different'],
+    ['turns','position','message_id',hostedId(owner,'turn','line'),3],
+    ['turns','role','message_id',hostedId(owner,'turn','line'),'assistant'],
+    ['turns','attachment_id','message_id',hostedId(owner,'turn','line'),hostedId(owner,'attachment',f.tutorShot)],
+    ['turns','thread_id','message_id',hostedId(owner,'turn','answer'),hostedId(owner,'thread','quick')],
+    ['takeaways','turn_id','position',0,hostedId(owner,'turn','answer')],
+    ['reflections','overview','position',0,'changed'],
+    ['tutor_messages','capture_origin_id','position',3,null],
+    ['tutor_messages','attachment_id','position',1,null],
+    ['tutor_messages','intake_id','position',4,null],
     ['import_ids','source_id','hosted_id',piece(owner),'another'],
   ] as const) {
     const where = ' where learner_id=$1 and ' + key + '=$2';
@@ -783,3 +810,84 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
 });
 
 test('offline activations, verified time lookup and unknown coverage', () => releases(migrator, admin));
+
+test('Talk, reflections and Tutor reads stay with the verified learner and match local context', async t => {
+  const fixtures = [await sealedJournal('v1', 81), await sealedJournal('v1', 82)];
+  t.after(() => fixtures.forEach(f => f.cleanup()));
+  const scopes: RequestScope[] = [];
+  for (const f of fixtures) {
+    const { learnerId: owner } = await learner();
+    await setEnabled(migrator, owner, false);
+    await runImport(importer, { ...f, mode: 'load', learner: owner, confirm: owner });
+    scopes.push(verifiedRequest(await setEnabled(migrator, owner, true)));
+  }
+  for (const [i, scope] of scopes.entries()) {
+    const owner = scope.learnerId, foreign = scopes[1-i].learnerId;
+    const f = fixtures[i], { state } = readSource(f.copy, f.manifest);
+    const id = (kind: string, key: string) => hostedId(owner, kind, key);
+    const first = id('thread', 'first'), reflectionId = id('reflection', 'reflection');
+    for (const key of [randomUUID(), hostedId(foreign,'thread','first')]) {
+      assert.equal(await loadConversation(single, scope, key), null);
+      assert.equal(await loadTutorContext(single, scope, key), null);
+    }
+    for (const key of [randomUUID(), hostedId(foreign,'reflection','reflection')]) {
+      assert.equal(await loadReflection(single, scope, key), null);
+    }
+    const conversation = await loadConversation(single, scope, first);
+    assert.ok(conversation?.active);
+    assert.equal(conversation.disposition, 'archived');
+    assert.equal(conversation.turns[0].hidden, true);
+    assert.equal(conversation.turns[1].hidden, false);
+    assert.deepEqual(conversation.turns[0].jpeg, f.jpeg);
+    assert.equal(conversation.turns[0].reference?.available, false);
+    assert.equal(conversation.turns[0].reference?.paragraphId, id('paragraph','after-the-show/opening'));
+    const quick = await loadConversation(single, scope, id('thread','quick'));
+    assert.ok(quick?.hiddenFromBar);
+    assert.equal(quick.quickChatAt, state.threads[1].quickChatAt);
+    const word = await reopen(single, scope, id('piece',f.word));
+    assert.ok(word?.saved?.reference?.available);
+    assert.equal(word.saved.reference.id, reflectionId);
+    assert.equal(word.saved.reference.threadId, first);
+    const reflection = await loadReflection(single, scope, word.saved.reference.id);
+    assert.deepEqual(reflection?.thread, conversation);
+    assert.equal(reflection.end, 2);
+    assert.deepEqual(reflection.takeaways, [{ turn: conversation.turns[0], hidden: false, quote: '刚到', text: 'Just arrived',
+      annotationId: id('annotation','note'), annotationAvailable: false }]);
+
+    const messages = await recentTutorMessages(single, scope, 100);
+    assert.equal(messages[0].id, undefined);
+    assert.deepEqual(messages[1].jpeg, f.tutorJpeg);
+    assert.equal(messages[2].captureQuestionId, messages[1].id);
+    assert.equal(messages[3].captureOriginId, messages[1].id);
+    assert.equal(messages[4].wordIntakeId, id('intake',f.intake));
+    assert.equal(messages[4].wordRequestId, id('request',f.generation));
+    assert.deepEqual(messages[4].savedPieceIds, [id('piece',f.word), id('piece',f.legacy)]);
+    assert.equal(messages[5].hidden, true);
+    assert.equal(messages[5].reference?.available, false);
+    assert.equal(messages[6].reference?.id, reflectionId);
+    assert.equal(messages[7].wordRequestId, id('request',f.reply));
+    assert.deepEqual(messages[7].savedPieceIds, []);
+    assert.deepEqual(await recentTutorMessages(single, scope, 2), messages.slice(-2));
+    assert.deepEqual(await recentTutorMessages(single, scope, 0), []);
+
+    // Compare the entire local shape. Translate only this owner's IDs,
+    // leaving any foreign UUID or extra field visible to the assertion.
+    const mappings = await admin.query<{ hosted_id: string; source_id: string }>(
+      'select hosted_id,source_id from journal.import_ids where learner_id=$1', [owner]);
+    const keys = new Map(mappings.rows.map(row => [row.hosted_id, row.source_id]));
+    const workerScope = await workerFor(scope);
+    for (const thread of state.threads) {
+      const threadId = id('thread',thread.id);
+      const stored = await loadConversation(single, scope, threadId);
+      assert.deepEqual(stored?.turns.map(({ role, text }) => ({ role, text })),
+        thread.turns.map(({ role, text }) => ({ role, text })));
+      const ctx = await loadTutorContext(single, scope, threadId);
+      assert.ok(ctx);
+      if (thread.id === state.activeThreadId) assert.deepEqual(await loadTutorContext(worker, workerScope), ctx);
+      assert.deepEqual(JSON.parse(JSON.stringify(ctx, (_, v) => keys.get(v) ?? v)), conversationContext(state, thread));
+    }
+    await setEnabled(migrator, owner, false);
+    await assert.rejects(loadTutorContext(worker, workerScope), AccessDenied);
+    await assert.rejects(loadConversation(single, scope, first), AccessDenied);
+  }
+});

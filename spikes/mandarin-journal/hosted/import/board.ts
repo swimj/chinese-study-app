@@ -1,27 +1,9 @@
-import type { PoolClient } from 'pg';
 import type { MediaAnchor } from '../../media/model.ts';
-import { compareRows, type Area } from './area.ts';
+import { compareRows, relation, type Area } from './area.ts';
 import { boardState, mediaDecision, mediaItem, mediaJob, settings, wordIntake } from './records.ts';
 
 export const boardTables = ['board_groups','hidden_items','word_intakes','intake_pieces',
   'media','media_decisions','media_work'] as const;
-
-// Only fixed table names enter SQL. Load complete rows, then read every
-// column back independently, including nullable links and ordered arrays.
-function relation<Row extends object>(table: typeof boardTables[number], rows: Row[], key: (row: Row) => string) {
-  return {
-    async load(db: PoolClient, owner: string) {
-      await db.query(`insert into journal.${table}
-        select * from jsonb_populate_recordset(null::journal.${table}, $1::jsonb)`,
-      [JSON.stringify(rows.map(row => ({ ...row, learner_id: owner })))]);
-    },
-    async compare(db: PoolClient, owner: string) {
-      const actual = await db.query<{ value: Row }>(
-        `select to_jsonb(t) - 'learner_id' as value from journal.${table} t where learner_id=$1`, [owner]);
-      compareRows(rows, actual.rows.map(r => r.value), key);
-    },
-  };
-}
 
 export const board: Area = ({ state, rows }, id) => {
   const { pictures } = settings.parse(state.settings);

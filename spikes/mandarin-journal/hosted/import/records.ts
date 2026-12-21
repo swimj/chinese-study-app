@@ -1,6 +1,6 @@
 import { judgmentSchema } from '../../media/judgment.ts';
 import { z } from 'zod';
-import { captureFocusSchema } from '../../situations/capture.ts';
+import { captureFocusSchema, captureIntentSchema, captureKindSchema } from '../../situations/capture.ts';
 
 // The source reader also preserves opaque records for future areas. Only
 // publish known fields here. New embedded links need an explicit mapping.
@@ -60,4 +60,24 @@ export const mediaDecision = z.strictObject({
 export const mediaJob = z.strictObject({
   id: key, anchor, status: z.enum(['pending','done','failed','skipped']), queuedAt: timestamp,
   finishedAt: timestamp.optional(), outcome: text.optional(),
+});
+
+const message = z.strictObject({
+  id: key.optional(), role: z.enum(['user','assistant']), text, source: text.optional(), sourceLabel: text.optional(),
+  kind: z.literal('observation').optional(), reference: savedItem.shape.reference,
+  wordIntakeId: key.optional(), wordRequestId: key.optional(), lookingInto: key.optional(),
+  attachmentId: key.optional(), focus, captureKind: captureKindSchema.optional(), captureIntent: captureIntentSchema.optional(),
+  captureOriginId: key.optional(), captureQuestionId: key.optional(), captureResolved: z.boolean().optional(),
+});
+export const conversationState = z.object({
+  activeThreadId: key,
+  threads: z.array(z.strictObject({
+    id: key, title: text, source: text.optional(), quickChatAt: timestamp.optional(), hiddenFromBar: z.literal(true).optional(),
+    turns: z.array(message.extend({ id: key })),
+  })),
+  reflections: z.array(z.strictObject({
+    id: key, threadId: key, overview: text, end: z.int().nonnegative(),
+    takeaways: z.array(z.strictObject({ annotationId: key, messageId: key, quote: text, text })),
+  })),
+  tutor: z.array(message),
 });

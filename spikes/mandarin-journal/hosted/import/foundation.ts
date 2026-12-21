@@ -3,14 +3,27 @@ import type { RecordedEvent } from '../../record.ts';
 import { hiddenByGroup } from './visibility.ts';
 import { originalContext, savedItem } from './records.ts';
 import { sha256 } from '../source/manifest.ts';
-import { compareRows, type Area } from './area.ts';
+import { compareRows, type Area, type Resolve } from './area.ts';
 
-function instant(value?: string | null) {
+export function instant(value?: string | null) {
   if (value == null) return null;
   // Local instants have at most millisecond precision. Don't silently round.
   z.iso.datetime({ offset: true }).parse(value);
   if (/\.\d{4}/.test(value)) throw new Error('Unsupported time precision');
   return new Date(value);
+}
+
+// Reading references can address the document, a passage or an annotation.
+export function mapReference(ref: NonNullable<z.infer<typeof savedItem>['reference']>, id: Resolve) {
+  const [document, paragraph, annotation] = ref.id.split('/');
+  return { ...ref, id: id(ref.kind, ref.id), available: ref.kind === 'reflection',
+    ...(ref.threadId && { threadId: id('thread', ref.threadId) }),
+    ...(ref.kind === 'reading' && {
+      documentId: id('reading', document),
+      ...(paragraph && { paragraphId: id('paragraph', document + '/' + paragraph) }),
+      ...(annotation && { annotationId: id('annotation', annotation) }),
+    }),
+  };
 }
 
 export const foundation: Area = (source, id) => {
@@ -25,6 +38,11 @@ export const foundation: Area = (source, id) => {
     images.set(mapped, bytes);
     return mapped;
   }
+
+  // Use one byte store and comparison for all areas, including images
+  // which never produced a saved piece.
+  for (const message of state.tutor) attachment(message.attachmentId);
+  for (const thread of state.threads) for (const turn of thread.turns) attachment(turn.attachmentId);
 
   // Only explicit saved-piece links establish an original. In particular
   // neither a Tutor-generated title nor "Photo" is the learner's input.
@@ -83,13 +101,6 @@ export const foundation: Area = (source, id) => {
     return { original_id: id('original', event.id), note: event.text, attachment_id: attachment(attachmentId),
       capture: { kind: event.kind, surface: event.surface, context, seq: event.seq } };
   });
-  // A local reading key may address a passage or note within a document.
-  function readingLinks(key: string) {
-    const [document, paragraph, annotation] = key.split('/');
-    return { documentId: id('reading', document),
-      ...(paragraph && { paragraphId: id('paragraph', document + '/' + paragraph) }),
-      ...(annotation && { annotationId: id('annotation', annotation) }) };
-  }
   const grouped = hiddenByGroup(state);
   const pieces = items.map((item, saved_order) => {
     const { id: key, savedAt, attachmentId, reference, triage, ...display } = item;
@@ -97,9 +108,7 @@ export const foundation: Area = (source, id) => {
     const saved = {
       ...display,
       ...(missingDeletion.has(key) && { missingDeletion: missingDeletion.get(key) }),
-      ...(reference && { reference: { ...reference, id: id(reference.kind, reference.id),
-        ...(reference.kind === 'reading' && readingLinks(reference.id)),
-        ...(reference.threadId && { threadId: id('thread', reference.threadId) }) } }),
+      ...(reference && { reference: mapReference(reference, id) }),
       ...(triage && { triage: triage.status === 'done' ? { ...triage, words: triage.words.map(word =>
         ({ ...word, intakeId: id('intake', word.intakeId) })) } : triage.status === 'pending'
         ? { status: triage.status, requestId: id('request', triage.requestId) } : triage }),

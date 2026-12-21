@@ -6,7 +6,7 @@ import { scoped, type RequestScope } from './transaction.ts';
 type SavedPiece = {
   title: string; detail: string; source: string;
   word?: { pinyin: string; meaning: string; example: string; translation: string };
-  reference?: { kind: string; id: string; label: string; quote: string;
+  reference?: { available: boolean; kind: string; id: string; label: string; quote: string;
     threadId?: string; documentId?: string; paragraphId?: string; annotationId?: string };
 };
 

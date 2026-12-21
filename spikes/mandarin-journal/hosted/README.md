@@ -153,6 +153,35 @@ destination table coverage, minimum grants, migration packaging and the
 [PostgreSQL tests](test/postgres.test.ts). Rehearse the combined converter
 in fresh databases.
 
+## Conversation history and Tutor context
+
+[Migration 007](storage/migrations/007_conversations.sql) adds six learner
+tables. `threads` and `turns` preserve both array orders. `active_thread`
+selects the default chat. `reflections` stores each stretch's exclusive
+end, and ordered `takeaways` point to a turn in that same thread.
+`tutor_messages` has its own order. A missing historical ID stays null.
+The [conversation importer](import/conversations.ts) retains each recorded
+citation and resolves existing saved references to threads and reflections.
+Reading, annotation and attempt references keep mapped IDs and remain
+unavailable. The attachment store includes screenshots found only in history.
+
+[Server reads](storage/conversations.ts) require a verified learner.
+`loadConversation` returns the chat bar flag, board disposition and individual
+turn visibility separately. `loadReflection` includes the conversation and
+quoted turns. `recentTutorMessages` returns the requested tail in original
+order. These reads include linked screenshot bytes and ordered saved results
+through word intakes. A capture question or follow-up points back to its
+recorded Tutor message. The reads have no new HTTP routes.
+
+`loadTutorContext` accepts a request or worker scope and an optional hosted
+thread ID. It returns null for a missing or foreign selection. The
+[shared projection](../conversation-context.ts) uses the selected topic and
+turns, other chats in thread order with their titles as sources, all Tutor
+messages and imported saved items in order. It includes hidden material
+just as the local Tutor does. It omits image bytes and board metadata.
+`recentReadings` and `annotations` await reading and annotation import.
+The caller supplies the new request separately. No reply is generated.
+
 ## Storage and worker boundaries
 
 - [Offline administration](storage/admin.ts) bootstraps a dedicated database

@@ -7,12 +7,13 @@ import { versions } from '../storage/admin.ts';
 import { bind, transaction } from '../storage/transaction.ts';
 import { compareRows, mappings, type Area, type Counts } from './area.ts';
 import { foundation } from './foundation.ts';
+import { conversations, conversationTables } from './conversations.ts';
 import { board, boardTables } from './board.ts';
 
-const converter = 'board-v2';
-const areas: Area[] = [foundation, board];
+const converter = 'conversations-v3';
+const areas: Area[] = [foundation, board, conversations];
 const deferredTables = ['jobs','interpretations','trace','lookups','wrong_flags','growth'];
-const loadedTables = [...boardTables, 'attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
+const loadedTables = [...conversationTables, ...boardTables, 'attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
 
 export const destinationTables = [...loadedTables, ...deferredTables, 'imports', 'settings'];
 
@@ -41,7 +42,8 @@ function report(source: Source, plans: ReturnType<Area>[]) {
     return false;
   }));
   return {
-    foundation: plans[0].loaded, board: plans[1].loaded, held: outstanding, unknown, exclusions, unreferenced,
+    foundation: plans[0].loaded, board: plans[1].loaded, conversations: plans[2].loaded,
+    held: outstanding, unknown, exclusions, unreferenced,
     waiting: {
       tables: waitingTables,
       journal: remaining,
