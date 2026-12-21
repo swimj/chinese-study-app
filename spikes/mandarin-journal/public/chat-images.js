@@ -45,8 +45,11 @@ export function createChatImages({ ui, persist, uploadScreenshot }) {
     if (draft) {
       drafts.delete(from);
       drafts.set(to, draft);
-      draft.uploading = false;
-      draft.status = '';
+      draft.id = to;
+      if (draft.uploading) {
+        draft.uploading = false;
+        draft.status = '';
+      }
     }
     restore(to, ui.draftImages?.[from]);
     clear(from);
@@ -55,7 +58,7 @@ export function createChatImages({ ui, persist, uploadScreenshot }) {
     return (ui.pending?.attachmentId && (ui.pending.type === 'tutor' ? 'tutor' : ui.pending.threadId) === id)
       || ui.quickPending?.[id]?.some(action => action.attachmentId);
   }
-  function bind(field, key, onAttach) {
+  function bind(field, key, { onAttach, onUpload } = {}) {
     const form = field.form;
     const picker = document.createElement('input');
     picker.type = 'file';
@@ -88,6 +91,7 @@ export function createChatImages({ ui, persist, uploadScreenshot }) {
       const draft = drafts.get(id);
       const url = draft?.url || attachmentUrl(ui.draftImages?.[id]);
       field.required = !attached(id);
+      onUpload?.(Boolean(draft?.uploading));
       add.hidden = attached(id);
       add.disabled = !id || Boolean(pending(id));
       image.hidden = !url;
@@ -108,21 +112,21 @@ export function createChatImages({ ui, persist, uploadScreenshot }) {
         row.hidden = false;
         return;
       }
-      const draft = { status: 'Preparing image…' };
+      const draft = { id, status: 'Preparing image…' };
       drafts.set(id, draft);
       onAttach?.();
       refresh();
       try {
         const blob = await prepareScreenshot(files[0]);
-        if (drafts.get(id) !== draft) return;
+        if (drafts.get(draft.id) !== draft) return;
         draft.blob = blob;
         draft.url = URL.createObjectURL(blob);
         draft.status = '';
         refresh();
       } catch (error) {
-        if (drafts.get(id) !== draft) return;
-        clear(id);
-        if (key() === id) {
+        if (drafts.get(draft.id) !== draft) return;
+        clear(draft.id);
+        if (key() === draft.id) {
           status.className = '';
           status.textContent = error.message;
           row.hidden = false;
@@ -166,6 +170,7 @@ export function createChatImages({ ui, persist, uploadScreenshot }) {
       try {
         attachmentId = await uploadScreenshot(draft.blob);
       } catch {
+        if (drafts.get(id) !== draft) return;
         draft.uploading = false;
         draft.failed = true;
         draft.status = 'Upload failed.';

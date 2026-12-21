@@ -481,3 +481,10 @@ body[data-view="saved"] .journal { padding-bottom: calc(var(--rail-foot) + 1.5re
   color: var(--chat-ink, var(--ink));
 }
 .add-image .icon { width: 1.3rem; height: 1.3rem; margin: 0; }
+@media (max-width: 760px) {
+  #chat-form .add-image, #tutor #tutor-form .add-image, .quick-composer .add-image {
+    min-width: 44px;
+    min-height: 44px;
+  }
+  .draft-image button { min-width: 44px; min-height: 44px; }
+}

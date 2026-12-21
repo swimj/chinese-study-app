@@ -447,7 +447,10 @@ export function createChatRail({ get, node, ui, images, persist, readThread, sen
     field.oninput = () => writeDraft(id, field.value);
     field.addEventListener('keydown', sendOnEnter);
     watchComposer(field);
-    slot.unbind = images.bind(field, () => id);
+    slot.unbind = images.bind(field, () => id, {
+      // Once uploaded, the durable send queue can safely take a close behind it.
+      onUpload(uploading) { slot.tabClose.disabled = windowClose.disabled = uploading; },
+    });
     setDraft(id, ui.chatDrafts?.[id] || '');
     form.onsubmit = event => {
       event.preventDefault();

@@ -3,7 +3,7 @@ import { Agent, tool, user, type Tool } from '@openai/agents';
 import { agentRun, agentTool, journalRunner, observeStreamEvent } from './agent-activity.ts';
 import { z } from 'zod';
 import type { State } from './journal.ts';
-import { chatTurn, savedView, tutorTurnView } from './history-view.ts';
+import { chatTurn, partnerTurnLimit, savedView, tutorTurnView } from './history-view.ts';
 import type { Cue } from './situations/recall.ts';
 import type { ExerciseAction, OpenFormat } from './situations/core.ts';
 import type { ExternalMoment, ExternalTriage } from './situations/external-triage.ts';
@@ -322,7 +322,7 @@ export async function friendTurn(input: TurnContext, onText?: (text: string) => 
     const prompt = withImages(JSON.stringify({
       source: input.source,
       topic: input.topic,
-      recentChatTurns: input.chatHistory.slice(-12).map(chatTurn),
+      recentChatTurns: input.chatHistory.slice(-partnerTurnLimit).map(chatTurn),
       message: input.message,
     }), input);
     const options = { maxTurns: 1, signal: AbortSignal.timeout(60_000) };

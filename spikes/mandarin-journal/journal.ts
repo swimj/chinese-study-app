@@ -60,6 +60,7 @@ import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day
 import { reminderContext, reminderDays, reminderResponses, type Reminder } from './reminders.ts';
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
 import { conversationContext, quickChatTitle } from './conversation-context.ts';
+import { partnerTurnLimit, tutorTurnLimit } from './history-view.ts';
 import { friendTurn, RejectedDraft, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
 import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
@@ -3230,7 +3231,7 @@ async function mutate(
       if (a.type === 'reflect') return reflect(s, backend, discussion ?? a.source, outbox);
       const reply = await backend.friend({
         ...context(s, 'ask', a.message, 'chat', discussion ?? source, thread),
-        ...conversationImages(outbox, a.attachmentId, thread.turns.slice(-12)),
+        ...conversationImages(outbox, a.attachmentId, thread.turns.slice(-partnerTurnLimit)),
       }, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'chat', surface: 'chat', ref: thread.id, text: a.message,
@@ -3281,7 +3282,7 @@ async function mutate(
       const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
       const ctx: TurnContext = {
         ...context(s, 'ask', a.message, a.surface, anchor?.source ?? origin?.source ?? a.source),
-        ...conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : s.tutor.slice(-8), origin, a.referenceId),
+        ...conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : s.tutor.slice(-tutorTurnLimit), origin, a.referenceId),
         captureFollowUp: clarification, lookupPractice: outbox.lookupPractice,
       };
       const response = await consult(backend, 'ask', ctx, onChatText);

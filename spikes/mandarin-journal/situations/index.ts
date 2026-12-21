@@ -28,7 +28,7 @@ export type SituationOutput<K extends SituationName> = ReturnType<(typeof situat
 
 // Model activity used the bare situation name before its first version bump.
 export const promptVersions: Record<SituationName, string> = {
-  ask: 'ask-v7',
+  ask: 'ask-v8',
   guidedAsk: 'guided-ask-v1',
   capture: 'capture-v2',
   externalTriage: 'external-triage-v3',

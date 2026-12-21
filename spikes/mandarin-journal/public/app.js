@@ -191,9 +191,11 @@ async function uploadScreenshot(blob) {
 }
 const images = createChatImages({ ui, persist, uploadScreenshot });
 images.bind(chatDraft, () => state?.activeThreadId);
-images.bind(tutorDraft, () => 'tutor', () => {
-  if (!ui.tutorDraft && !ui.tutorContext && !ui.tutorReply) ui.tutorReply = defaultReply();
-  renderTutorContext();
+images.bind(tutorDraft, () => 'tutor', {
+  onAttach() {
+    if (!ui.tutorDraft && !ui.tutorContext && !ui.tutorReply) ui.tutorReply = defaultReply();
+    renderTutorContext();
+  },
 });
 const capture = createCapture({
   get, submit, ui, persist,

@@ -98,7 +98,7 @@ On restart, the journal resumes grading an unfinished submission by its answer I
 
 ## Delivering an action the tutor agreed to
 
-An ordinary [ask](../../situations/ask.ts) uses `ask-v7`. It can return a reply and one save or practice request. For “Give me something on 级别 vs 档次”, it names the subject, the learner’s aim and the two expressions. The reply acknowledges later practice. While open writing is paused, a request to compose an original response gets an explanation and a suggested focused exercise with no action. There is no card in this schema. An explanation alone has no action.
+An ordinary [ask](../../situations/ask.ts) uses `ask-v8`. It can return a reply and one save or practice request. For “Give me something on 级别 vs 档次”, it names the subject, the learner’s aim and the two expressions. The reply acknowledges later practice. While open writing is paused, a request to compose an original response gets an explanation and a suggested focused exercise with no action. There is no card in this schema. An explanation alone has no action.
 
 For “Is there already one?”, the [runner](../../tutor.ts) offers `lookup_practice` alongside journal recall. Only the tool reads waiting cues (including older pending cards and ready curated openings), remaining session cues and requests still awaiting preparation. Its result distinguishes those states without sending grades or reference answers. See the [synthetic trial](../../../../docs/evaluation/trials/2026-12-19-practice-requests/README.md).
 

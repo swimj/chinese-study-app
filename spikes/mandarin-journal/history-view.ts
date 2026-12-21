@@ -1,6 +1,10 @@
 import { z } from 'zod';
 import type { TurnContext } from './tutor.ts';
 
+// Image selection and the answering model must use identical turn windows.
+export const tutorTurnLimit = 8;
+export const partnerTurnLimit = 12;
+
 // Older questions stored the full reflection (including message and annotation IDs) as
 // JSON in source. These strings also survive in saves and admission reruns.
 const reflectionSource = z.object({
