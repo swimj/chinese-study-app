@@ -2,8 +2,8 @@
 
 Use this with the [Singapore checklist](RAILWAY.md) from
 `spikes/mandarin-journal`. Keep the project synthetic. **Do not rely on
-hosted writes until a separate timed full restore passes.** Five minutes of
-possible loss and four hours to restore are unmeasured goals. The database
+hosted writes until a timed [full restore](RESTORE.md) passes on Railway.**
+The goals are five minutes of possible loss and four hours to restore. The database
 holds all learner data including screenshots. The operator separately keeps
 the runnable images, language files and activation timeline.
 
@@ -61,7 +61,9 @@ PITR bucket. Do not assume the restore uses it.
   Check for any other writer references. If substitution is unavailable,
   assume full write capability throughout replay. For a drill requiring a
   read-only credential from boot, stop until that isolation is available.
-- After confirmed promotion, remove all source bucket references,
+- After confirmed promotion and the
+  [first restore check](RESTORE.md#railway-rehearsal-and-incident-procedure),
+  remove all source bucket references,
   `WAL_RECOVER_FROM_*` and `POSTGRES_RECOVERY_TARGET_*` from the sibling.
   Redeploy it. Verify `show archive_mode` is off, no active restore or
   archive command targets the source and no source credentials remain in
@@ -246,4 +248,4 @@ and repository path are image details. Recheck after updates.
   by these checks. On an authorized synthetic project verify provider plans,
   placement, permissions, rendered configuration, image identity, schedule,
   actual range, delivery under load, restart behavior and every probe.
-  Confirm sibling credential isolation and measure recovery in stage 3d.
+  Confirm sibling credential isolation and repeat the [measured drill](RESTORE.md).

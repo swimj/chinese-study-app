@@ -2,7 +2,7 @@
 
 Use a clean checkout, a new origin and an empty dedicated PostgreSQL 17 cluster.
 This slice stores notes, optional JPEGs, lookups, quick chats and Tutor follow-ups. All models are stubs. Keep
-personal material out until a separate full restore proof passes.
+personal material out until a [full restore](RESTORE.md) passes on Railway.
 
 For Railway use the [Singapore checklist](RAILWAY.md) for the container
 rehearsal, role checks, private operator tunnel and ordered owner setup.

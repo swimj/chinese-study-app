@@ -103,12 +103,13 @@ async function rehearse() {
   const build = { ...fixture(images,1,revision()), language: hostedRelease, domain };
   await prepare(root,migrator,images,build);
   await migrate(migrator);
-  const release = await activate(root,migrator,build);
+  await activate(root,migrator,build);
   const [a,b] = await Promise.all(['A','B'].map(async who =>
     verifiedRequest(await provision(migrator,randomUUID(),'UTC',{ issuer, subject: 'user_' + who }))));
   const before = (await now(admin)).getTime();
   const old = await token('A','sess_old',before), other = await token('A','sess_other',before);
   const base = backup(source);
+  const from = await now(admin);
   const one = await save(web,a,example(1).capture), two = await save(web,b,example(2).capture);
   const scopes = await queue(worker);
   assert.ok(await claim(worker,scopes.find(s => s.learnerId === b.learnerId)!));
@@ -119,10 +120,10 @@ async function rehearse() {
   assert.ok(await workOnce(worker,scopes.find(s => s.learnerId === a.learnerId)!));
   const later = await save(web,a,{ ...example(3).capture, requestId: randomUUID() });
   await signOut(web,a,'sess_old');
+  const through = await now(admin);
   await setEnabled(migrator,b.learnerId,false);
   await provision(migrator,randomUUID(),'UTC',{ issuer, subject:'user_new' });
-  const through = await now(admin);
-  const plan = { target: target.toISOString(), from: release.active, through: through.toISOString(),
+  const plan = { target: target.toISOString(), from: from.toISOString(), through: through.toISOString(),
     web: build.appImage, worker: build.appImage, postgres: build.postgresImage };
   await archive(admin,source);
   const size = Number((await admin.query('select pg_database_size(current_database()) as bytes')).rows[0].bytes);
@@ -242,10 +243,12 @@ async function rehearse() {
   await shutdown();
   phase = 'fresh backup';
   const next = backup(sibling);
+  const newFrom = await now(db);
   await sql('update control.worker_health set polled_at=now()');
   await delay(10);
   const again = await now(db);
   await delay(10);
+  const newThrough = await now(db);
   await sql('delete from journal.interpretations');
   await archive(db,sibling);
   await db.end(); stop(sibling);
@@ -253,6 +256,9 @@ async function rehearse() {
   db = pool();
   assert.equal((await sql('select journal.is_open() as open'))[0].open,false);
   assert.equal((await sql('select from journal.interpretations where job_id=$1',[one.jobId])).length,1);
+  const verified = command('check',{ ...plan, from:newFrom.toISOString(), target:again.toISOString(),
+    through:newThrough.toISOString() });
+  assert.deepEqual(verified.pending,[]);
   await db.end(); stop(final);
   phase = 'missing WAL';
   assert.equal(await recover(source,dir+'/gap',base,plan.target,required),false);
@@ -261,7 +267,7 @@ async function rehearse() {
   assert.equal(snapshot(source),original);
   console.log(JSON.stringify({ rehearsal: 'local Linux PostgreSQL 17, synthetic, not Railway', databaseBytes:size,
     excludedCaptures:1, lossMs:outage.getTime()-new Date(checked.lastReplayed).getTime(), lossTargetMs:300000,
-    elapsedMs, restoreTargetMs:14400000, secondRestore:true, rejected:['missing WAL','unreachable target'] }));
+    elapsedMs, restoreTargetMs:14400000, totalDrillMs:Math.ceil(performance.now()-started), secondRestore:true, rejected:['missing WAL','unreachable target'] }));
 }
 try { await rehearse(); }
 catch (error) {

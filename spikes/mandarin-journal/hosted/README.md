@@ -36,7 +36,10 @@ submits automatically. Editing the text starts a new request.
 logout. Between them an accepted operation retains its learner and generation.
 A lost reply or sign-out cannot move or cancel a valid save. A disablement
 can fence that work and its job. Both processes require the ordered migrations
-and open the pinned v1 language release read-only.
+and open the pinned v1 language release read-only. On a [restored database](RESTORE.md)
+the WAL timeline must be opened by an offline operator, the binding confirmed
+and the signed Clerk session created after opening. A refreshed token from
+an older session cannot pass. Restored jobs remain held for separate review.
 
 ## Look up a saved word
 
