@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { messageFingerprint } from '../storage/replies.ts';
 import { fingerprint } from '../capture.ts';
 import { hostedId } from '../import/area.ts';
 import { RecoveryError } from './archive.ts';
@@ -36,13 +37,30 @@ export async function integrity(db: PoolClient) {
       group by learner_id,piece_id having count(encounter_id) <> 1
     union all select from journal.attachments a where not exists (select from journal.originals o
       where o.learner_id=a.learner_id and o.attachment_id=a.attachment_id)
-      and not exists (select from journal.pieces p where p.learner_id=a.learner_id and p.saved_attachment=a.attachment_id)`,
+      and not exists (select from journal.pieces p where p.learner_id=a.learner_id and p.saved_attachment=a.attachment_id)
+      and not exists (select from journal.turns t where t.learner_id=a.learner_id and t.attachment_id=a.attachment_id)
+      and not exists (select from journal.tutor_messages m where m.learner_id=a.learner_id and m.attachment_id=a.attachment_id)`,
     'Missing learner settings or broken original, piece or screenshot link');
+  // Board imports can represent a request before it has saved results,
+  // or a deletion whose target is not a saved piece.
   await reject(`select from journal.actions a left join journal.receipts r using (learner_id, action_id)
     left join journal.action_encounters e using (learner_id, action_id)
     left join journal.jobs j on j.learner_id=a.learner_id and j.action_id=a.action_id
       and j.encounter_id=e.encounter_id and j.kind='interpret'
-    where r.request_id is null or octet_length(r.fingerprint) <> 32 or e.encounter_id is null
+    where r.request_id is null or octet_length(r.fingerprint) <> 32
+      or (r.fingerprint_format='hosted-chat-v1') <> (a.kind in ('quickStart','quickSend','tutorAsk'))
+      or (r.fingerprint_format='hosted-chat-v1' and e.encounter_id is not null)
+      or (a.kind='quickStart' and r.fingerprint <> sha256(convert_to('quickStart','UTF8')))
+      or (a.kind in ('quickSend','tutorAsk') and not exists (select from journal.jobs q
+        where q.learner_id=a.learner_id and q.action_id=a.action_id and q.kind='reply'))
+      or (e.encounter_id is null and r.fingerprint_format <> 'hosted-chat-v1' and not (
+        (a.kind='deletePiece' and exists (select from journal.hidden_items h
+          where h.learner_id=a.learner_id and h.action_id=a.action_id))
+        or (a.kind='wordIntake' and exists (select from journal.word_intakes w
+          where w.learner_id=a.learner_id and (w.initial_action_id=a.action_id
+            or w.request_id::text=r.request_id or w.first_clarification_id::text=r.request_id)
+            and not exists (select from journal.intake_pieces p
+              where p.learner_id=w.learner_id and p.intake_id=w.intake_id)))))
       or (r.fingerprint_format='hosted-capture-v1' and (a.kind <> 'capture' or j.job_id is null))
       or (r.fingerprint_format='local-action-json-v1' and (j.job_id is not null or not exists
         (select from journal.import_ids m where m.learner_id=a.learner_id and m.kind='request'
@@ -58,6 +76,32 @@ export async function integrity(db: PoolClient) {
        or (j.status='done' and j.kind='interpret') <> (i.job_id is not null)
        or (f.flag_id is not null and j.status in ('queued','running'))
        or t.n <> (j.status='done')::int or t.last <> j.attempts`, 'Job, lookup or publication receipt mismatch');
+
+  // An empty quick chat may have been closed and removed. Sends still
+  // need their immutable parent, matching receipt and exactly one result if done.
+  await db.query(`declare replies no scroll cursor for
+    select a.kind, r.fingerprint, j.version, t.thread_id, m.piece_id, coalesce(t.body,m.body) as body,
+      j.status='done' as done, coalesce(q.role,u.role) as answer
+    from journal.jobs j join journal.actions a using (learner_id,action_id)
+    join journal.receipts r using (learner_id,action_id)
+    left join journal.turns t on t.learner_id=j.learner_id and t.message_id=j.quick_turn and t.role='user'
+    left join journal.tutor_messages m on m.learner_id=j.learner_id and m.message_id=j.tutor_question and m.role='user'
+    left join journal.turns q on q.learner_id=j.learner_id and q.reply_to=j.quick_turn
+    left join journal.tutor_messages u on u.learner_id=j.learner_id and u.reply_to=j.tutor_question and u.piece_id=m.piece_id
+    where j.kind='reply'`);
+  for (;;) {
+    const { rows } = await db.query('fetch 100 from replies');
+    if (!rows.length) break;
+    for (const row of rows) {
+      const target = row.kind === 'quickSend' && row.thread_id ? { kind: 'quick' as const, threadId: row.thread_id }
+        : row.kind === 'tutorAsk' && row.piece_id ? { kind: 'tutor' as const, pieceId: row.piece_id } : null;
+      if (!target || row.answer !== (row.done ? 'assistant' : null) ||
+          !messageFingerprint(target,row.version-1,row.body).equals(row.fingerprint)) {
+        throw new RecoveryError('Broken reply link or fingerprint');
+      }
+    }
+  }
+  await db.query('close replies');
 
   await reject(`select from journal.growth g join journal.lookups l using (learner_id,lookup_id)
     join journal.growth root on root.learner_id=g.learner_id and root.lookup_id=g.sense_id
@@ -99,7 +143,28 @@ export async function integrity(db: PoolClient) {
   await db.query('close originals');
   await reject(`select from journal.import_ids m left join journal.imports i using (learner_id)
     where i.manifest_digest is null or i.manifest_digest !~ '^[0-9a-f]{64}$'
-    union all select from journal.imports i where converter <> 'foundation-v1'
+    union all select from journal.imports i where converter not in ('board-v2','conversations-v3')
+      or (converter='conversations-v3' and (
+        (report #>> '{conversations,reflections}')::int is distinct from
+          (select count(*) from journal.reflections where learner_id=i.learner_id)
+        or (report #>> '{conversations,takeaways}')::int is distinct from
+          (select count(*) from journal.takeaways where learner_id=i.learner_id)
+        or (report #>> '{conversations,tutorMessages}')::int is distinct from
+          (select count(*) from journal.tutor_messages where learner_id=i.learner_id and piece_id is null)
+        or (report #>> '{conversations,turns}')::int is distinct from
+          (select count(*) from journal.turns t join journal.import_ids m
+            on m.learner_id=t.learner_id and m.hosted_id=t.message_id and m.kind='turn'
+            where t.learner_id=i.learner_id)))
+      or report->'board' is distinct from jsonb_build_object(
+        'archivedGroups', (select count(*) from journal.board_groups where learner_id=i.learner_id and disposition='archived'),
+        'deletedGroups', (select count(*) from journal.board_groups where learner_id=i.learner_id and disposition='deleted'),
+        'hiddenItems', (select count(*) from journal.hidden_items where learner_id=i.learner_id),
+        'intakes', (select count(*) from journal.word_intakes where learner_id=i.learner_id),
+        'intakePieces', (select count(*) from journal.intake_pieces where learner_id=i.learner_id),
+        'media', (select count(*) from journal.media where learner_id=i.learner_id),
+        'mediaDecisions', (select count(*) from journal.media_decisions where learner_id=i.learner_id),
+        'mediaJobs', (select count(*) from journal.media_work where learner_id=i.learner_id),
+        'pictures', 1)
       or (report #>> '{foundation,receipts}')::int is distinct from
         (select count(*) from journal.receipts r where r.learner_id=i.learner_id
           and fingerprint_format='local-action-json-v1')`, 'Invalid import receipt');

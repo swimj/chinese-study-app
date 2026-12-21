@@ -61,7 +61,7 @@ and both timings. Keep model calls stubbed.
 
 ## What keeps a sibling closed
 
-[Migration 006](storage/migrations/006_restore.sql) records the original
+[Migration 009](storage/migrations/009_restore.sql) records the original
 insertion timeline during ordinary installation. Recovery mode denies access.
 Promotion forks a new WAL timeline so even an inherited open record cannot
 open the copy. Authentication, transaction authorization, restrictive row
@@ -74,14 +74,14 @@ clone, in-place volume rollback or logical load can retain an open timeline.
 Keep those offline and isolated. The [data and permission checks](recovery/integrity.ts)
 are independent of pgBackRest. The command accepts other physical recovery
 tools that give the same PostgreSQL time-target evidence. A copy without that
-proof cannot use this opening procedure. Points before 006 have no fence.
+proof cannot use this opening procedure. Points before 009 have no fence.
 Keep them disconnected, including from older builds.
 
 ## Railway rehearsal and incident procedure
 
 1. **Prepare and fence.** For a rehearsal use a dedicated synthetic project
    matching the [Singapore checklist](RAILWAY.md). Set up two invited
-   synthetic accounts, an archived deployment including 006, a full backup
+   synthetic accounts, an archived deployment including 009, a full backup
    and continuous WAL. Stop the worker, save distinct text and JPEGs as
    both learners and record the private receipt IDs and hashes. Mark T using
    the database UTC clock after commit. After T finish one stub job, add
@@ -280,7 +280,9 @@ Keep them disconnected, including from older builds.
   immediately after migration in [the storage suite](test/postgres.test.ts).
   Review the definitions behind each difference. Never learn expected
   values from a restored service.
-- Hosted capture receipts are recomputed from text and bytes. Local action
+- Hosted capture receipts are recomputed from text and bytes. Chat and Tutor
+  receipts are checked against the message, target and revision. A held reply
+  stays pending until the operator releases or cancels it. Local action
   fingerprints predate import and their original request JSON may be absent.
   The checker verifies their shape, relationships, mappings and import
   receipt counts. For independent content comparison retain the sealed

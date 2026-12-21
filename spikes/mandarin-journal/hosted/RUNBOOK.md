@@ -70,9 +70,9 @@ and loads it into two empty PostgreSQL 17 databases. It tests interruption,
 comparison failure, retry and learner isolation. The offline importer stays
 out of the web and worker package.
 
-Use migration `008_replies` and converter `conversations-v3` together.
+Use migrations through `009_restore` and converter `conversations-v3` together.
 Import receipts pin the full migration list. Use a fresh destination for
-comparison if an earlier rehearsal stopped at 007.
+comparison if an earlier rehearsal stopped before 009.
 A rehearsal loaded by any earlier converter cannot be upgraded in place. Start again in an
 empty database. Preserve the previous database and sealed input.
 

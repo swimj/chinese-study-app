@@ -521,7 +521,7 @@ TLS expiry and restore drill age.
 ### Full restore
 
 The [operator procedure and rehearsal](../hosted/RESTORE.md) cover
-PostgreSQL 17 time-target restores from migration 006 onward. Each new WAL
+PostgreSQL 17 time-target restores from migration 009 onward. Each new WAL
 timeline starts closed. Opening fences old sessions and leases, leaves
 each restored binding unconfirmed and holds pending jobs for individual
 decisions. Rehearse on Railway before relying on writes.

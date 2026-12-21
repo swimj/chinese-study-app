@@ -1,5 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
+import { maxAttempts } from '../storage/jobs.ts';
 import { transaction } from '../storage/transaction.ts';
 import { type Metadata, RecoveryError, restoredRelease } from './archive.ts';
 import { integrity } from './integrity.ts';
@@ -70,8 +71,10 @@ export async function restore(pool: Pool, root: string, plan: Point, build: Meta
       if (!archive.ok) throw new RecoveryError('No healthy WAL handoff from restored timeline');
       await db.query(`
         update control.learners set reviewed=false, generation=generation+1;
-        update journal.jobs set status='queued', held=true, lease_token=null, lease_until=null
-          where status in ('queued','running');
+        -- Keep held replies pending in the conversation until review.
+        update journal.jobs j set status='queued', held=true, lease_token=null, lease_until=null,
+          generation=l.generation from control.learners l
+          where j.learner_id=l.learner_id and j.status in ('queued','running');
         delete from control.worker_health;
         update control.restore set opened_timeline=checked_timeline, sessions_after=clock_timestamp()`);
     }
@@ -101,9 +104,9 @@ export async function decide(pool: Pool, input: z.infer<typeof review>) {
     } else if (input.action === 'release') {
       if (!account.active) throw new RecoveryError('Confirm current access before release');
       changed = await db.query(`update journal.jobs j set held=false, generation=l.generation,
-          attempt_limit=greatest(attempt_limit,attempts+1)
+          retry_base=greatest(retry_base,attempts+1-$3)
         from control.learners l where j.learner_id=l.learner_id and j.learner_id=$1 and j.job_id=$2
-          and j.status='queued' and j.held`, [input.learner,input.job]);
+          and j.status='queued' and j.held`, [input.learner,input.job,maxAttempts]);
     } else {
       changed = await db.query(`with stopped as (
         update journal.jobs set status='cancelled',held=false

@@ -16,7 +16,7 @@ select 'worker ' || coalesce(extract(epoch from now()-max(polled_at))::text,'mis
 from control.worker_health;
 select 'job ' || coalesce(extract(epoch from now()-min(available_at))::text,'empty')
 from journal.jobs j where status in ('queued','running') and available_at <= now()
-  and not coalesce((to_jsonb(j)->>'held')::boolean,false); -- also works before migration 006
+  and not coalesce((to_jsonb(j)->>'held')::boolean,false); -- also works before migration 009
 \endif
 SQL
 if test -f "$PGDATA/.pgbackrest_gap_pending"; then echo 'gap yes'; else echo 'gap no'; fi

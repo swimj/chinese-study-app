@@ -13,6 +13,7 @@ import { activate, prepare, revision } from '../recovery/archive.ts';
 import { confirmations } from '../recovery/restore.ts';
 import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
 import { save } from '../storage/captures.ts';
+import { sendQuick, startQuick } from '../storage/replies.ts';
 import { claim } from '../storage/jobs.ts';
 import { signOut } from '../storage/sessions.ts';
 import { queue, transaction, verifiedRequest } from '../storage/transaction.ts';
@@ -113,6 +114,9 @@ async function rehearse() {
   const one = await save(web,a,example(1).capture), two = await save(web,b,example(2).capture);
   const scopes = await queue(worker);
   assert.ok(await claim(worker,scopes.find(s => s.learnerId === b.learnerId)!));
+  const { threadId } = await startQuick(web,a,randomUUID());
+  const sent = await sendQuick(web,a,threadId,{ requestId:randomUUID(),revision:0,text:'Question' });
+  assert.ok(sent);
   const required = await archive(admin,source);
   await delay(10);
   const target = await now(admin);
@@ -168,8 +172,8 @@ async function rehearse() {
     try { command('check',plan,[],reason); }
     finally { await sql(repair); }
   };
-  await damage("update control.migrations set version='unexpected' where version='006_restore'",
-    "update control.migrations set version='006_restore' where version='unexpected'", /Migration history/);
+  await damage("update control.migrations set version='unexpected' where version='009_restore'",
+    "update control.migrations set version='009_restore' where version='unexpected'", /Migration history/);
   await damage('create table journal.unclassified(x int)','drop table journal.unclassified',/Unexpected Journal/);
   await damage('alter role journal_worker bypassrls','alter role journal_worker nobypassrls',/Unsafe Journal/);
   await damage('alter table journal.jobs no force row level security','alter table journal.jobs force row level security',
@@ -187,7 +191,7 @@ async function rehearse() {
   command('open',plan,confirmations,/Run check/);
   phase = 'check';
   const checked = command('check',plan);
-  assert.deepEqual(checked.pending,[{ kind:'interpret',count:2 }]);
+  assert.deepEqual(checked.pending,[{ kind:'interpret',count:2 },{ kind:'reply',count:1 }]);
   command('open',plan,confirmations,/WAL handoff/);
   await db.end(); stop(sibling);
   phase = 'independent archive';
@@ -203,7 +207,7 @@ async function rehearse() {
   command('open',plan,confirmations);
   const confirm = (learner: string, who: string) => command('review',{ action:'confirm',learner,issuer,subject:'user_'+who });
   confirm(a.learnerId,'A');
-  assert.equal((await sql("select from journal.jobs where held and lease_token is null and status='queued'")).length,2);
+  assert.equal((await sql("select from journal.jobs where held and lease_token is null and status='queued'")).length,3);
   await launch('web'); await launch('run-worker');
   phase = 'sessions';
   for (const jwt of [old,other,await token('A','sess_old',before),await token('A','sess_other')]) {
@@ -229,6 +233,10 @@ async function rehearse() {
   command('review',decision);
   await until(async () => (await sql('select from journal.interpretations')).length === 1);
   command('review',decision,[],/matching held job/);
+  const [reply] = await sql('select job_id, held, attempts from journal.jobs where quick_turn=$1',[sent.messageId]);
+  assert.ok(reply.held && reply.attempts === 0);
+  command('review',{...decision,job:reply.job_id});
+  await until(async () => (await sql('select from journal.turns where reply_to=$1',[sent.messageId])).length === 1);
   command('review',{action:'cancel',learner:b.learnerId,job:two.jobId});
   confirm(b.learnerId,'B');
   const secondView = await view(second);
@@ -239,7 +247,7 @@ async function rehearse() {
     assert.equal((await api(jwt,'/api/saves/' + foreign.pieceId + '/lookups',ownView,gesture)).status,404);
   }
   assert.equal((await sql('select from journal.lookups')).length,0);
-  assert.equal((await sql("select from journal.trace where event='published'")).length,1);
+  assert.equal((await sql("select from journal.trace where event='published'")).length,2);
   await shutdown();
   phase = 'fresh backup';
   const next = backup(sibling);

@@ -12,14 +12,14 @@ export async function schema(db: PoolClient) {
 
 // Regenerate only from a reviewed, freshly bootstrapped fixture.
 const expected: Record<string, string> = {
-  columns: 'fb71b35eeae2f8701b3ec8e2cd27bc42504c4f69f06180ed2fe07da247ba1dc4',
-  constraints: '20806564ebddeea068b7816f260a3e2153ff40b527f87c0f03cde25999853b28',
-  functions: 'a3f86d493412a8b9c7983253af95b4c9a81488f9c164c5f9dc6274af6e28e677',
-  indexes: 'ba5b4b7de62a60d35e784c7c82b35bee48200acf87102cb3ace8c28c549bf2cf',
-  policies: '1664af46b1bb3e7cd07aadcc056f75ea499cd6355ad5f119f36b7dd1d097d417',
-  relations: '06cf228ef910c9921c2d75635eeeae9d3a8e757a9a20af5d29ce37ba1d22f0b0',
+  columns: 'bbaaec3b453946b3d988c2f5a50e47a0f4ec06ada671e09abe5ca74458866bca',
+  constraints: '4962a18936be95824e3719be811ca94c525ffc3a075ef73873c1e3f735c941b6',
+  functions: '790afbb205b8bd586e615d9853012e659fda8e368e87372c0ffbbd54dd486695',
+  indexes: 'ed03e0041ae810b2298b4e9ebc9e88216b514b184b35793c45cc1cea4d05a5cf',
+  policies: '13005531430b9d42c01bacb9c3d8e68ae2e6c2bb37227a42e790f53a56e06129',
+  relations: 'ba07b1217f164e540f8a52909ff6894c33a41f8e2f50c588753e4613e44adbc8',
   schemas: '7b40e4b4e94a8bd2b4cf82d3bc03a04c3cd97ef88d3d47e83ee992d73e2a34f0',
-  triggers: '2cf23f6e920f888c923e23159718f4f25fd8952682f286cd2930ddc39ceac500',
+  triggers: '16b6849406e7a4461398310c3b35dcf0bc8bb9e05b692b1b0bbf798fb4d663f7',
 };
 
 export async function checkCatalog(db: PoolClient) {
