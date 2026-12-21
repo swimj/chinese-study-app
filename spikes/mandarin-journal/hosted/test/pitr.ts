@@ -8,10 +8,12 @@ import { once } from 'node:events';
 import { bootstrap, migrate, provision } from '../storage/admin.ts';
 import { save, reopen } from '../storage/captures.ts';
 import { verifiedRequest } from '../storage/transaction.ts';
+import { assess } from '../recovery/status.ts';
 import { connect, example } from './fixture.ts';
 
 const dir = process.env.JOURNAL_TEST_SOCKET!;
-const admin = connect('postgres'), migrator = connect('journal_migrator'), web = connect('journal_web');
+const admin = connect('postgres', 4, 'journal'), migrator = connect('journal_migrator', 4, 'journal');
+const web = connect('journal_web', 4, 'journal');
 const config = dir + '/pgbackrest.conf';
 const args = ['--config=' + config, '--stanza=journal'];
 function backrest(...options: string[]) {
@@ -21,9 +23,9 @@ function start(cluster: string) {
   execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log', '-o',
     "-c listen_addresses='' -k " + dir + ' -p 5432', '-w', 'start']);
 }
-async function until(check: () => boolean) {
+async function until(check: () => boolean | Promise<boolean>) {
   const deadline = Date.now() + 30_000;
-  while (!check()) {
+  while (!await check()) {
     assert.ok(Date.now() < deadline, 'Timed out waiting for backup or archive');
     await delay(50);
   }
@@ -50,6 +52,7 @@ archive_mode = on
 archive_command = 'sh ${dir}/pgbackrest-push %p'
 `, { flag: 'a' });
 start(dir + '/db');
+execFileSync('createdb', ['-h', dir, '-U', 'postgres', 'journal']);
 await bootstrap(admin);
 await migrate(migrator);
 const [a,b] = await Promise.all([1,2].map(async () =>
@@ -96,8 +99,10 @@ mkdirSync(restored, { mode: 0o700 });
 backrest('restore', '--pg1-path=' + restored, '--set=' + backups[1].label,
   '--archive-mode=off', '--type=time', '--target=' + target, '--target-action=promote');
 start(restored);
-const owner = connect('postgres'), reader = connect('journal_web'), worker = connect('journal_worker');
-assert.equal((await owner.query('select pg_is_in_recovery() as recovering')).rows[0].recovering, false);
+const owner = connect('postgres', 4, 'journal'), reader = connect('journal_web', 4, 'journal');
+const worker = connect('journal_worker', 4, 'journal');
+// pg_ctl -w also accepts a server open for read-only hot standby queries.
+await until(async () => !(await owner.query('select pg_is_in_recovery() as recovering')).rows[0].recovering);
 assert.equal((await owner.query('show archive_mode')).rows[0].archive_mode, 'off');
 assert.deepEqual((await reopen(reader, b, earlier.pieceId))?.jpeg, example(2).source.screenshot);
 assert.equal(await reopen(reader, a, earlier.pieceId), null);
@@ -109,5 +114,15 @@ for (const role of [reader, worker]) {
 }
 assert.equal((await owner.query(`select bool_and(relrowsecurity and relforcerowsecurity) as forced
   from pg_class where relnamespace='journal'::regnamespace and relkind='r'`)).rows[0].forced, true);
+await worker.query('select journal.worker_polled()');
+const metrics = execFileSync('sh', ['hosted/recovery/probe.sh'], {
+  env: { PATH: process.env.PATH, PGHOST: dir, PGUSER: 'postgres', PGDATABASE: 'postgres', PGDATA: restored },
+  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+});
+const report = assess(metrics, 'unknown');
+assert.equal(report.checks.worker, 'ok');
+assert.equal(typeof report.oldestWaitingSeconds, 'number');
+assert.equal(typeof report.totalMiB, 'number');
+assert.equal(report.checks.archive, 'unknown');
 await Promise.all([owner.end(), reader.end(), worker.end()]);
 console.log('PostgreSQL 17 full + differential + WAL, concurrent capture and restored isolation passed');
