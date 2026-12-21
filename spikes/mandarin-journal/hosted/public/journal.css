@@ -53,15 +53,21 @@ img { display: block; max-width: 100%; max-height: 60vh; }
   gap: .35rem 1rem; width: 100%; padding: 1rem 0; border: 0; border-radius: 0;
   border-top: 1px solid #aebfb2; text-align: left; font-size: 1.12rem;
 }
-main:has(#reading:not([hidden])) { height: 100dvh; display: flex; flex-direction: column; }
-main:has(#reading:not([hidden])) header { margin-bottom: .75rem; }
-#journal:not([hidden]):has(#reading:not([hidden])), #reading:not([hidden]) {
-  display: flex; flex-direction: column; min-height: 0; flex: 1;
+/* Share the first row with sign-out so large type leaves room for the text. */
+body:has(#reading:not([hidden])) { margin: 0; }
+main:has(#reading:not([hidden])) #gate:empty { display: none; }
+main:has(#reading:not([hidden])) {
+  height: 100dvh; display: grid; gap: .75rem;
+  grid-template-columns: minmax(0, 1fr) auto; grid-template-rows: auto minmax(0, 1fr);
 }
-#reading > div { display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; margin-bottom: .75rem; }
+main:has(#reading:not([hidden])) header { grid-column: 2; grid-row: 1; margin: 0; align-self: start; }
+main:has(#reading:not([hidden])) h1 { display: none; }
+#journal:not([hidden]):has(#reading:not([hidden])), #reading:not([hidden]) { display: contents; }
+#reading > div { grid-column: 1; grid-row: 1; display: flex; flex-wrap: wrap; gap: .5rem 1rem; align-items: center; }
 #reading article {
+  grid-column: 1 / -1; grid-row: 2; min-height: 8rem; min-width: 0;
   overflow-y: auto; overscroll-behavior: contain; background: #fffef8; border-radius: .5rem;
-  padding: 1rem; scrollbar-gutter: stable; flex: 1; min-height: 8rem;
+  padding: clamp(.5rem, 3vw, 1rem); scrollbar-gutter: stable;
 }
 #reading h2 { margin-top: 0; }
 #reading article > div { padding: .4rem 0 1rem .65rem; border-left: .2rem solid transparent; }

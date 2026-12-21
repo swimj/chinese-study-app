@@ -30,6 +30,7 @@ import {
   applyReadingPosition,
   recentReadingIds,
   recentReadingSources,
+  readingFinishes,
   readingSummary,
   resolveReadingReference,
   readingSource,
@@ -3688,9 +3689,7 @@ function upgradeJournalFields(parsed: State & { chat?: Message[] }) {
   if ('documentId' in parsed.reading) delete parsed.reading.documentId;
   parsed.reading.bookmarkedAt ??= {};
   parsed.reading.imports ??= [];
-  parsed.reading.finished ??= Object.fromEntries(documentsFor(parsed.reading)
-    .filter(doc => parsed.reading.positions[doc.id] === doc.paragraphs.at(-1)?.id)
-    .map(doc => [doc.id, true]));
+  parsed.reading.finished ??= readingFinishes(parsed.reading);
   if (!parsed.annotationThreads) {
     parsed.annotationThreads = parsed.reading.annotations.map((note) => ({
       id: note.id,

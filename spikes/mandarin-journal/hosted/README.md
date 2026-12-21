@@ -186,9 +186,10 @@ thread ID. It returns null for a missing or foreign selection. The
 turns, other chats in thread order with their titles as sources, all Tutor
 messages and imported saved items in order. It includes hidden material
 just as the local Tutor does. It omits image bytes and board metadata.
-The caller can provide a trigger and source (defaulting to an ask with
-empty source). A linked Talk thread uses the local discussion excerpt around
-the bookmark. For asks, `recentReadings` includes up to three openings, with
+By default, an ask in Talk uses the thread source. A linked reading uses
+the local discussion excerpt around the bookmark. Built-in chats match
+only a complete pinned snapshot. For an independent Tutor request, supply
+the trigger and its own source, even when that source is empty. For asks, `recentReadings` includes up to three openings, with
 only the title when the source already contains the opening. Undated places
 follow dated visits. Annotations await import. No reply is generated.
 
@@ -253,8 +254,8 @@ accepted user message and passes that message separately. The
 Neither stub receives credentials, tools, request IDs or learner IDs.
 
 - The conversation partner receives the title, source and previous 12
-  turns of this chat, as in [friendTurn](../tutor.ts). For a discussion
-  whose reading is unavailable it falls back to the title.
+  turns of this chat, as in [friendTurn](../tutor.ts). Linked readings use
+  the discussion excerpt at the bookmark. Chats without a source use the title.
 - The Tutor receives a Home question, the last eight prior Tutor turns and
   the active Talk title when present, as in [ask](../situations/ask.ts).
   A new journal can have no active Talk thread. Hosted sends structured
@@ -263,8 +264,9 @@ Neither stub receives credentials, tools, request IDs or learner IDs.
   display fields. An imported piece can lack an original. The selected
   screenshot travels as exact bytes, preferring the original attachment
   over the saved copy. The local text follow-up does not resend the image.
-  Recent readings, annotation history, recall and practice tools are
-  unavailable here. The stub always returns a plain reply with no action.
+  The Tutor also receives up to three recent reading openings. Annotation
+  history, recall and practice tools are unavailable here. The stub always
+  returns a plain reply with no action.
 
 The [publication transaction](storage/reply-worker.ts) is the place to
 persist a future Tutor action with its answer. Nothing here routes new

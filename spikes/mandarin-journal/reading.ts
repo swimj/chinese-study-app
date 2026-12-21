@@ -92,6 +92,14 @@ export function documentsFor(reading: ReadingState) {
   return [...readingDocuments, ...reading.imports];
 }
 
+// Older snapshots recorded only a position. Once explicit finishes
+// exist, they survive even a deliberate rewind.
+export function readingFinishes(reading: ReadingState): Record<string, true> {
+  return reading.finished ?? Object.fromEntries(documentsFor(reading)
+    .filter(doc => reading.positions[doc.id] === doc.paragraphs.at(-1)?.id)
+    .map(doc => [doc.id, true]));
+}
+
 export function readingCharacters(text: string) {
   let count = 0;
   for (const character of text) if (/\S/u.test(character)) count++;

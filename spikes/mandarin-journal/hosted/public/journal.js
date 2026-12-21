@@ -782,7 +782,10 @@ async function openReading(id, paragraphId, goBack) {
       prose.lang = 'zh';
       const mark = element('button', 'Bookmark here');
       mark.setAttribute('aria-label', 'Bookmark paragraph ' + (index + 1));
-      mark.onclick = () => queue(index, true);
+      mark.onclick = () => {
+        intent = 0;
+        queue(index, true);
+      };
       block.append(prose, mark);
       article.append(block);
       return block;
@@ -791,9 +794,17 @@ async function openReading(id, paragraphId, goBack) {
     const indexOf = key => book.paragraphs.findIndex(p => p.id === key);
     let saved = indexOf(book.bookmark), planned = saved, revision = book.revision;
     function display(result) {
-      blocks[saved]?.removeAttribute('data-bookmark');
+      if (saved >= 0) {
+        blocks[saved].removeAttribute('data-bookmark');
+        blocks[saved].lastChild.removeAttribute('aria-current');
+        blocks[saved].lastChild.textContent = 'Bookmark here';
+      }
       saved = indexOf(result.bookmark);
-      blocks[saved]?.setAttribute('data-bookmark', '');
+      if (saved >= 0) {
+        blocks[saved].setAttribute('data-bookmark', '');
+        blocks[saved].lastChild.setAttribute('aria-current', 'location');
+        blocks[saved].lastChild.textContent = 'Bookmarked';
+      }
       status.textContent = place(result);
     }
     display(book);
@@ -835,16 +846,18 @@ async function openReading(id, paragraphId, goBack) {
 
     // Ignore initial placement, focus and layout changes. As in the local
     // reader, follow the upper third, and count the last block at the end.
-    let intent = 0;
+    let intent = 0, touchY;
     function gesture(forward) {
       intent = performance.now() + 1500;
       if (forward && article.scrollTop + article.clientHeight >= article.scrollHeight - 1) queue(blocks.length - 1, false);
     }
     article.onwheel = event => gesture(event.deltaY > 0);
-    article.ontouchmove = () => gesture(false);
+    article.ontouchstart = event => { touchY = event.touches[0].clientY; };
+    article.ontouchmove = event => gesture(event.touches.length === 1 && event.touches[0].clientY < touchY - 12);
     article.onpointerdown = event => { if (event.target === article) gesture(false); };
     article.onkeydown = event => {
-      if (event.target !== article) return;
+      if (event.key === 'Tab') intent = 0;
+      if (event.target !== article && event.key === ' ') return;
       if (['ArrowDown', 'End', 'PageDown', ' '].includes(event.key)) gesture(!event.shiftKey);
       if (['ArrowUp', 'Home', 'PageUp'].includes(event.key)) gesture(false);
     };
@@ -854,8 +867,14 @@ async function openReading(id, paragraphId, goBack) {
       const line = article.getBoundingClientRect().top + article.clientHeight / 3;
       let index = blocks.length - 1;
       if (!end) {
-        const below = blocks.findIndex(block => block.getBoundingClientRect().top > line);
-        if (below >= 0) index = Math.max(0, below - 1);
+        // Long PDFs can have thousands of blocks. Probe only the split points.
+        let low = 0, high = blocks.length;
+        while (low < high) {
+          const mid = Math.floor((low + high) / 2);
+          if (blocks[mid].getBoundingClientRect().top > line) high = mid;
+          else low = mid + 1;
+        }
+        index = Math.max(0, low - 1);
       }
       queue(index, false);
     };

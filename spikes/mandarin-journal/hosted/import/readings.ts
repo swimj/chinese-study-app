@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { readingCharacters, readingDocuments, recentReadingIds } from '../../reading.ts';
+import { readingCharacters, readingDocuments, readingFinishes, recentReadingIds } from '../../reading.ts';
 import { sha256 } from '../source/manifest.ts';
 import { compareRows, relation, type Area } from './area.ts';
 import { instant } from './foundation.ts';
@@ -19,13 +19,15 @@ const readingState = z.object({
     z.strictObject({ ...content, sourceUrl: z.string().min(1), importMethod: z.enum(['paste','extension']).optional() }),
     z.strictObject({ ...content, importMethod: z.literal('pdf') }),
   ])),
-  positions: z.record(key, key), bookmarkedAt: z.record(key, z.string()),
+  positions: z.record(key, key), bookmarkedAt: z.record(key, z.string()).default({}),
   sittingStarts: z.record(key, key.nullable()).optional(), finished: z.record(key, z.literal(true)),
 });
 
 export const readings: Area = ({ state, rows }, id) => {
   if (sha256(Buffer.from(JSON.stringify(readingDocuments))) !== builtins) throw new Error('Unexpected built-in readings');
-  const { imports, positions, bookmarkedAt, sittingStarts, finished } = readingState.parse(state.reading);
+  const { imports, positions, bookmarkedAt, sittingStarts, finished } = readingState.parse({
+    ...state.reading, finished: readingFinishes(state.reading),
+  });
   const docs = [...readingDocuments, ...imports];
   const documents = docs.map((doc, position) => ({
     document_id: id('reading', doc.id), position, title: doc.title, kind: doc.kind,
@@ -35,13 +37,16 @@ export const readings: Area = ({ state, rows }, id) => {
   }));
   const paragraphs = docs.flatMap((doc, i) => {
     let through = 0;
-    return doc.paragraphs.map((p, position) => ({
-      document_id: documents[i].document_id, paragraph_id: id('paragraph', doc.id + '/' + p.id),
-      position, body: p.text, heading: p.kind === 'heading', through_chars: through += readingCharacters(p.text),
-    }));
+    return doc.paragraphs.map((p, position) => {
+      through += readingCharacters(p.text);
+      return {
+        document_id: documents[i].document_id, paragraph_id: id('paragraph', doc.id + '/' + p.id),
+        position, body: p.text, heading: p.kind === 'heading', through_chars: through,
+      };
+    });
   });
   // Preserve tie order, including the fallback order for undated bookmarks.
-  const order = new Map(recentReadingIds(state.reading).reverse().map((key, i) => [key, i]));
+  const order = new Map(recentReadingIds({ ...state.reading, bookmarkedAt }).reverse().map((key, i) => [key, i]));
   const progress = docs.map((doc, i) => {
     const paragraph = (key?: string | null) => key ? id('paragraph', doc.id + '/' + key) : null;
     return {

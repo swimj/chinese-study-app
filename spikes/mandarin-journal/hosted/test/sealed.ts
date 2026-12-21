@@ -4,13 +4,14 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { saveAttachment } from '../../attachments.ts';
+import { readingSource } from '../../reading.ts';
 import { appendEvent } from '../../record.ts';
 import { openJournal, type State } from '../../journal.ts';
 import { openLanguageRelease } from '../../reader-language-release.ts';
 import { seal, sha256 } from '../source/manifest.ts';
 import { image } from './fixture.ts';
 
-export async function sealedJournal(release = 'v1', marker = 80) {
+export async function sealedJournal(release = 'v1', marker = 80, legacyProgress = false) {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'sealed-'));
   const copy = join(root, 'copy'), manifest = join(root, 'manifest.json');
   mkdirSync(copy);
@@ -90,7 +91,8 @@ export async function sealedJournal(release = 'v1', marker = 80) {
       messages: [{ role: 'user', text: 'Rain?' }] });
     state.threads.push({ id: 'quick', title: 'Aside', quickChatAt: at, hiddenFromBar: true,
       turns: [{ id: 'aside', role: 'user', text: '好久不见！', source: 'Before rename' }] },
-      { id: 'empty', title: 'Empty', turns: [] },
+      { id: 'empty', title: 'Empty', source: 'A free-form source', turns: [] },
+      { id: 'builtin', title: '散场以后', source: readingSource(state.reading, 'after-the-show'), turns: [] },
       { id: 'open', title: 'Train', quickChatAt: at, turns: [
         { id: 'station', role: 'user', text: '我到车站了。' + marker, source: 'Train' },
         { id: 'train', role: 'assistant', text: '赶上了吗？', source: 'Train' },
@@ -134,6 +136,8 @@ export async function sealedJournal(release = 'v1', marker = 80) {
     state.mediaJobs.push({ id: work, anchor, status: 'pending', queuedAt: at });
     state.settings.pictures = 'quiet';
     db.prepare('update journal set body=?').run(JSON.stringify(state));
+    if (legacyProgress) db.exec(`update journal set body=json_remove(body,
+      '$.reading.bookmarkedAt','$.reading.sittingStarts','$.reading.finished')`);
     db.prepare('update events set at=null where id=?').run(hidden);
   } finally { db.close(); }
   const language = openLanguageRelease(release);

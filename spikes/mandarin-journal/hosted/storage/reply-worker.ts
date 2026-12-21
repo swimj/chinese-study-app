@@ -1,6 +1,7 @@
 import type { PoolClient } from 'pg';
 import { chatTurn, sourceView, tutorTurnView } from '../../history-view.ts';
 import { message, type MessageRow } from './conversations.ts';
+import { readingDiscussion, recentReadings } from './readings.ts';
 import { messageFingerprint, type Target } from './replies.ts';
 
 type Cause = {
@@ -34,15 +35,20 @@ type Piece = {
 export async function replyInput(db: PoolClient, owner: string, jobId: string, fingerprint: Buffer) {
   const { target, row } = await cause(db, owner, jobId, fingerprint);
   if (target.kind === 'quick') {
-    const { rows: [thread] } = await db.query<{ title: string; source: string | null }>(`
-      select title,source from journal.threads where learner_id=$1 and thread_id=$2 and quick_chat_at is not null`,
+    const { rows: [thread] } = await db.query<{ title: string; source: string | null; reading_id: string | null }>(`
+      select title,source,reading_id from journal.threads where learner_id=$1 and thread_id=$2 and quick_chat_at is not null`,
     [owner,target.threadId]);
     if (!thread) throw new Error('Missing quick chat');
     const { rows } = await db.query<MessageRow>(`
       select * from journal.turns where learner_id=$1 and thread_id=$2 and position<$3
       order by position desc limit 12`, [owner,target.threadId,row.position]);
-    return { kind: 'quick' as const, topic: thread.title, source: thread.source || thread.title,
-      recentChatTurns: rows.reverse().map(m => chatTurn(message(m))), message: row.body };
+    const source = thread.reading_id ? await readingDiscussion(db, owner, thread.reading_id) : thread.source || thread.title;
+    const recentChatTurns = rows.reverse().map(m => {
+      const turn = chatTurn(message(m));
+      // Imported turns may name the same document by its hosted ID.
+      return turn.source === thread.reading_id ? { ...turn, source: thread.title } : turn;
+    });
+    return { kind: 'quick' as const, topic: thread.title, source, recentChatTurns, message: row.body };
   }
 
   const { rows: [item] } = await db.query<{
@@ -68,6 +74,7 @@ export async function replyInput(db: PoolClient, owner: string, jobId: string, f
   [owner,row.position]);
   return { kind: 'tutor' as const, trigger: 'ask' as const, surface: 'home' as const,
     topic: topic ?? undefined, piece, note, jpeg,
+    recentReadings: await recentReadings(db, owner, piece?.source ?? note ?? ''),
     recentTutorTurns: rows.reverse().map(m => tutorTurnView(message(m))), message: row.body };
 }
 

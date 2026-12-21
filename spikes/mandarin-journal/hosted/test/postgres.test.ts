@@ -674,7 +674,7 @@ test('offline saved pieces, board and conversation rehearsal, two databases, no 
     hiddenPieces: 1, hiddenByGroup: 1, encounters: 6, actions: 5, receipts: 5, actionEncounters: 3 });
   assert.deepEqual(counts.board, { archivedGroups: 1, deletedGroups: 1, hiddenItems: 3, intakes: 3, intakePieces: 2,
     media: 2, mediaDecisions: 2, mediaJobs: 1, pictures: 1 });
-  assert.deepEqual(counts.conversations, { threads: 5, activeThread: 1, hiddenThreads: 1, quickChats: 2, turns: 6,
+  assert.deepEqual(counts.conversations, { threads: 6, activeThread: 1, hiddenThreads: 1, quickChats: 2, turns: 6,
     hiddenTurns: 1, reflections: 1, takeaways: 1, tutorMessages: 8, hiddenObservations: 1 });
   assert.deepEqual(counts.readings, { readingImports: 4, readingBlocks: 19, builtins: 2, readingReceipts: 1,
     bookmarks: 2, positions: 4, sittingStarts: 2, finishes: 1 });
@@ -932,6 +932,9 @@ test('Talk, reflections and Tutor reads stay with the verified learner and match
     const discussion = await loadConversation(single, scope, id('thread','discussion'));
     assert.deepEqual(discussion?.reading, { id: id('reading','doc'), available: true });
     assert.equal(discussion.turns[0].source, discussion.reading.id);
+    const builtin = await loadConversation(single, scope, id('thread','builtin'));
+    assert.deepEqual(builtin?.reading, { id: id('reading','after-the-show'), available: true });
+    assert.equal((await loadConversation(single, scope, id('thread','empty')))?.reading, null);
     const word = await reopen(single, scope, id('piece',f.word));
     assert.ok(word?.saved?.reference?.available);
     assert.equal(word.saved.reference.id, reflectionId);
@@ -972,14 +975,15 @@ test('Talk, reflections and Tutor reads stay with the verified learner and match
       const ctx = await loadTutorContext(single, scope, threadId);
       assert.ok(ctx);
       if (thread.id === state.activeThreadId) assert.deepEqual(await loadTutorContext(worker, workerScope), ctx);
-      const source = thread.source === 'doc' ? readingSource(state.reading, 'doc') : '';
+      const source = thread.source === 'doc' ? readingSource(state.reading, 'doc') : thread.source ?? '';
       assert.deepEqual(JSON.parse(JSON.stringify(ctx, (_, v) => keys.get(v) ?? v)), {
         ...conversationContext(state, thread), source, recentReadings: recentReadingSources(state.reading, source),
       });
     }
     const source = readingSource(state.reading, 'extension');
-    assert.deepEqual((await loadTutorContext(worker, workerScope, first, { trigger: 'ask', source }))?.recentReadings,
-      recentReadingSources(state.reading, source));
+    const standalone = await loadTutorContext(worker, workerScope, discussion.id, { trigger: 'ask', source });
+    assert.equal(standalone?.source, source);
+    assert.deepEqual(standalone.recentReadings, recentReadingSources(state.reading, source));
     assert.equal((await loadTutorContext(worker, workerScope, first, { trigger: 'reflect', source }))?.recentReadings, undefined);
     await setEnabled(migrator, owner, false);
     await assert.rejects(loadTutorContext(worker, workerScope), AccessDenied);
@@ -1115,6 +1119,9 @@ test('two learners continue imported chats and ask about screenshots with isolat
     assert.deepEqual(tutor.jpeg,f.jpeg);
     assert.equal(tutor.note,f.text);
     assert.equal(tutor.piece?.title,(await reopen(web,scope,pieceId))?.saved?.title);
+    const { reading } = readSource(f.copy, f.manifest).state;
+    assert.deepEqual(tutor.recentReadings, recentReadingSources(reading, f.text));
+    assert.ok(!JSON.stringify(tutor.recentReadings).includes('窗台' + other.marker));
     assert.equal(tutor.recentTutorTurns.length,8);
     assert.equal(tutor.recentTutorTurns[1].text,'哪儿？'+marker);
     assert.ok(!JSON.stringify(calls).includes('哪儿？'+other.marker));
@@ -1258,4 +1265,21 @@ test('immutable reading snapshots, exact progress and revision fencing across de
   await assert.rejects(save(1, 6, true), AccessDenied);
   assert.equal((await load())?.revision, 6);
   assert.equal((await openReading(single, b, foreignDoc))?.revision, 0);
+});
+
+test('a legacy positions-only snapshot keeps unknown visits and derives finishes like the local journal', async t => {
+  const f = await sealedJournal('v1', 85, true);
+  t.after(f.cleanup);
+  const { learnerId } = await learner();
+  await setEnabled(migrator, learnerId, false);
+  const report = await runImport(importer, { ...f, learner: learnerId, confirm: learnerId, mode: 'load' });
+  assert.equal(report.unknown.visitTimes, 4);
+  assert.equal(report.unknown.sittingStarts, 4);
+  assert.equal(report.readings.finishes, 1);
+  const scope = verifiedRequest(await setEnabled(migrator, learnerId, true));
+  const books = await library(web, scope);
+  assert.deepEqual(books.filter(b => b.finished).map(b => b.id), [hostedId(learnerId, 'reading', 'doc')]);
+  assert.ok(books.every(b => b.progress?.sittingStartPercent === undefined));
+  const ctx = await loadTutorContext(web, scope);
+  assert.deepEqual(ctx?.recentReadings?.map(r => r.split(' · ')[0]), ['来自浏览器','雨后的街道','Article']);
 });

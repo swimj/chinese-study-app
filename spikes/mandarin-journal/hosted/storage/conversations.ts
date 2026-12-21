@@ -142,10 +142,10 @@ type PieceRow = {
 // An ask may already include an opening. Whole-reading chats use the
 // stored snapshot around the current bookmark as their source.
 export function loadTutorContext(pool: Pool, scope: RequestScope | WorkerScope, threadId?: string,
-  request: Pick<TurnContext, 'trigger' | 'source'> = { trigger: 'ask', source: '' }) {
+  request: { trigger: TurnContext['trigger']; source?: string } = { trigger: 'ask' }) {
   return scoped(pool, scope, async (db, owner) => {
-    const chats = await db.query<{ id: string; title: string; active: boolean; reading_id: string | null }>(`
-      select t.thread_id as id,t.title,t.reading_id,a.thread_id is not null as active
+    const chats = await db.query<{ id: string; title: string; active: boolean; reading_id: string | null; source: string | null }>(`
+      select t.thread_id as id,t.title,t.reading_id,t.source,a.thread_id is not null as active
       from journal.threads t left join journal.active_thread a using (learner_id,thread_id)
       where t.learner_id=$1 order by t.position`, [owner]);
     const threads: State['threads'] = chats.rows.map(t => ({ id: t.id, title: t.title, turns: [] }));
@@ -169,8 +169,11 @@ export function loadTutorContext(pool: Pool, scope: RequestScope | WorkerScope, 
       ...forContext(item), id: piece_id, ...(saved_at && { savedAt: saved_at.toISOString() }),
       ...(saved_attachment && { attachmentId: saved_attachment }),
     }));
-    const documentId = chats.rows.find(t => t.id === chat.id)!.reading_id;
-    const source = documentId ? await readingDiscussion(db, owner, documentId) : request.source;
+    // A standalone Tutor ask borrows the active chat's history, never its
+    // source. Even an explicitly empty source belongs to that new request.
+    const thread = chats.rows.find(t => t.id === chat.id)!;
+    const source = request.source ?? (thread.reading_id
+      ? await readingDiscussion(db, owner, thread.reading_id) : thread.source ?? '');
     return {
       ...conversationContext({ tutor: messages.rows.map(row => forContext(message(row))), threads, saved }, chat),
       source, recentReadings: request.trigger === 'ask' ? await recentReadings(db, owner, source) : undefined,

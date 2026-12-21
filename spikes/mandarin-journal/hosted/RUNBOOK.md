@@ -115,6 +115,8 @@ workers and model egress off.
    and blocks separately from the two pinned built-ins. Check receipt links,
    positions, dated bookmarks, sitting starts and finishes. Older bookmarks
    can contribute to `unknown.visitTimes` or `unknown.sittingStarts`.
+   For a journal predating explicit finishes, the local rule counts bookmarks
+   on the last paragraph as finished.
    `waiting.journal` includes legacy reading notes and annotation threads.
    The saved passage and passage discussion counts are overlapping subsets
    of those threads. A passage with no replies still counts as saved.
@@ -139,9 +141,9 @@ workers and model egress off.
 The packaged browser rehearsal above uses a separate disposable invitation.
 It opens a reading from a saved piece, then uses **Library** on a narrow
 phone with enlarged text. Check the imported place before scrolling. Move
-forward to the end, wait for **Finished**, restart the web process and open
-the same reading in a fresh desktop browser. Use **Bookmark here** at an
-earlier paragraph and reopen. Completion should persist alongside the new
+forward, then reopen in a fresh desktop browser after a web restart. Check
+the same paragraph. Reach the end, wait for **Finished** and restart again.
+Use **Bookmark here** at an earlier paragraph and reopen. Completion should persist alongside the new
 place. A stale update must fail, as must an update held across sign-out.
 The offline comparison checks the original import, so run it before changing
 progress. A changed bookmark is a comparison failure.

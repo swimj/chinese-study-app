@@ -1,3 +1,4 @@
+import { readingDocuments } from '../../reading.ts';
 import { compareRows, relation, type Area } from './area.ts';
 import { instant, mapReference } from './foundation.ts';
 import { conversationState } from './records.ts';
@@ -7,8 +8,14 @@ export const conversationTables = ['threads','active_thread','reflections','tuto
 export const conversations: Area = ({ state }, id) => {
   const { threads, activeThreadId, reflections, tutor } = conversationState.parse(state);
   const readings = new Set(state.reading.imports.map(doc => doc.id));
+  // Local Talk stores a whole built-in as title + all paragraphs. Only
+  // an exact snapshot identifies one. Titles and excerpts alone are ambiguous.
+  const builtinSources = new Map(readingDocuments.map(doc => [
+    [doc.title, ...doc.paragraphs.map(p => p.text)].join('\n'), doc.id,
+  ]));
   const chats = threads.map((t, position) => {
-    const reading = t.source && readings.has(t.source) ? id('reading', t.source) : null;
+    const key = t.source && (readings.has(t.source) ? t.source : builtinSources.get(t.source));
+    const reading = key ? id('reading', key) : null;
     return { thread_id: id('thread', t.id), position, title: t.title, source: reading ? null : t.source ?? null,
       reading_id: reading, quick_chat_at: instant(t.quickChatAt), hidden_from_bar: !!t.hiddenFromBar };
   });
@@ -39,7 +46,7 @@ export const conversations: Area = ({ state }, id) => {
     const chat = chats[index];
     // Chat about an imported document can repeat its key as the turn
     // source. Leave free-form sources and built-in excerpts alone.
-    if (chat.reading_id && m.source === t.source) m.source = chat.reading_id;
+    if (chat.reading_id && m.source && readings.has(m.source) && m.source === t.source) m.source = chat.reading_id;
     return { thread_id: chat.thread_id, message_id: id('turn', key), ...message(m, i) };
   }));
   const summaries = reflections.map((r, position) => ({

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { readingFinishes } from '../../reading.ts';
 import { activeWithdrawals } from '../../admission.ts';
 import { collectLookups } from '../../lookup-encounters.ts';
 import { lookupOutcomes, lookupReviews, MIN_LOOKUPS } from '../../lookup-admission.ts';
@@ -79,8 +80,8 @@ export function inventory(source: Source) {
       takeaways: s.reflections.reduce((n, r) => n + r.takeaways.length, 0), annotations: s.annotationThreads.length,
       annotationMessages: s.annotationThreads.reduce((n, t) => n + t.messages.length, 0),
       readingImports: s.reading.imports.length, readingBlocks: s.reading.imports.reduce((n, d) => n + d.paragraphs.length, 0),
-      bookmarks: Object.keys(s.reading.bookmarkedAt).length, positions: Object.keys(s.reading.positions).length,
-      sittingStarts: Object.keys(s.reading.sittingStarts ?? {}).length, finishes: Object.keys(s.reading.finished).length,
+      bookmarks: Object.keys(s.reading.bookmarkedAt ?? {}).length, positions: Object.keys(s.reading.positions).length,
+      sittingStarts: Object.keys(s.reading.sittingStarts ?? {}).length, finishes: Object.keys(readingFinishes(s.reading)).length,
       savedPassages: s.annotationThreads.filter(t => t.anchor.surface === 'read' && t.capturedAt).length,
       passageDiscussions: s.annotationThreads.filter(t => t.anchor.surface === 'read' && t.messages.length).length,
       readingNotes: s.reading.annotations.length, legacyLearning: s.learning?.length ?? 0, activity: s.activity.length,
