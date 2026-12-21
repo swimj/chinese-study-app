@@ -59,6 +59,27 @@ export async function integrity(db: PoolClient) {
        or (f.flag_id is not null and j.status in ('queued','running'))
        or t.n <> (j.status='done')::int or t.last <> j.attempts`, 'Job, lookup or publication receipt mismatch');
 
+  await reject(`select from journal.growth g join journal.lookups l using (learner_id,lookup_id)
+    join journal.growth root on root.learner_id=g.learner_id and root.lookup_id=g.sense_id
+    join journal.lookups origin on origin.learner_id=root.learner_id and origin.lookup_id=root.lookup_id
+    where root.sense_id <> root.lookup_id or root.label <> g.label or origin.word <> l.word
+      or origin.pinyin <> l.pinyin or origin.decision_order > l.decision_order`, 'Broken growth receipt');
+  await db.query(`declare spans no scroll cursor for
+    select l.word,l.span_start,l.span_end,o.note from journal.lookups l
+    join journal.encounters using (learner_id,encounter_id) join journal.pieces using (learner_id,piece_id)
+    left join journal.originals o using (learner_id,original_id)`);
+  for (;;) {
+    const { rows } = await db.query('fetch 100 from spans');
+    if (!rows.length) break;
+    for (const row of rows) {
+      // Reader offsets count UTF-16 code units, unlike PostgreSQL substring.
+      if (!row.note || row.span_end > row.note.length || row.note.slice(row.span_start,row.span_end) !== row.word) {
+        throw new RecoveryError('Broken lookup source span');
+      }
+    }
+  }
+  await db.query('close spans');
+
   // Bound memory when the journal contains large JPEGs.
   await db.query(`declare originals no scroll cursor for
     select r.fingerprint,o.note,a.bytes as jpeg, p.saved, j.job_id

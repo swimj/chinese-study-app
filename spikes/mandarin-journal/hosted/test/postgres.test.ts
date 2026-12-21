@@ -63,6 +63,19 @@ const importedTables = [...boardTables, ...conversationTables];
 const tables = [...importedTables, 'action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
   'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'].sort();
 
+test('restore checks reject excess grants, unclassified data and drifted receipts', async () => {
+  for (const [statement, reason] of [
+    ['grant update on control.restore to journal_web', /schema or grants/],
+    ['grant update (held) on journal.jobs to journal_worker', /schema or grants/],
+    ['create table public.unclassified (x int)', /Unexpected relation/],
+  ] as const) {
+    await assert.rejects(transaction(admin, async db => {
+      await db.query(statement);
+      await integrity(db);
+    }), reason);
+  }
+});
+
 test('all learner relations have forced RLS, a primary key and learner-first indexes and references', async () => {
   const { rows } = await admin.query(`
     select n.nspname || '.' || c.relname as name,

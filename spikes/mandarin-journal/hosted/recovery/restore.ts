@@ -64,7 +64,7 @@ export async function restore(pool: Pool, root: string, plan: Point, build: Meta
     const proof = await replay(db, plan.target, !!open);
     if (open) {
       const { rows: [archive] } = await db.query(`
-        select current_setting('archive_mode') = 'on' and last_archived_wal like $1 || '%'
+        select current_setting('archive_mode') = 'on' and last_archived_wal ~ ('^' || $1 || '[0-9A-F]{16}$')
           and (last_failed_time is null or last_failed_time < last_archived_time) as ok from pg_stat_archiver`,
         [proof.timeline]);
       if (!archive.ok) throw new RecoveryError('No healthy WAL handoff from restored timeline');

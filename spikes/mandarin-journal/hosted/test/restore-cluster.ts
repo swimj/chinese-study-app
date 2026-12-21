@@ -93,10 +93,15 @@ export function recover(from: string, into: string, label: string, time: string,
   mkdirSync(into, { mode: 0o700 });
   configure(into, replica);
   backrest(into, 'restore', '--set=' + label, '--archive-mode=off', '--type=time',
-    '--target=' + time, '--target-action=promote');
+    '--target=' + time.replace('T',' ').replace('Z','+00'), '--target-action=promote');
   writeFileSync(into + '/postgresql.auto.conf', "\narchive_command = ''\n", { flag: 'a' });
   if (start(into)) return true;
   if (!readFileSync(into + '.log','utf8').includes('before configured recovery target was reached')) {
+    // Fresh disposable service, no client has ever connected. Report
+    // startup failures only, never SQL statements or environment.
+    const diagnostics = readFileSync(into + '.log','utf8').split('\n')
+      .filter(line => /FATAL:|ERROR:|PANIC:/.test(line)).slice(-3);
+    console.error('Synthetic PostgreSQL startup', diagnostics);
     throw new Error('Unexpected startup failure');
   }
   return false;

@@ -30,7 +30,7 @@ async function run([command, first, second, third, ...extra]: string[]) {
       release.close();
       if (release.identity.digest !== hostedRelease.digest) throw new Error();
     } catch { throw new RecoveryError('Missing or mismatched language data'); }
-    const build = { git: revision(), domain, appImage: plan.web, postgresImage: plan.postgres, language: hostedRelease };
+    const build = { git: revision(), domain, appImage: appImage || plan.web, postgresImage: plan.postgres, language: hostedRelease };
     const pool = await database('restore');
     try {
       return await restore(pool, root, plan, build, command === 'open' ? [second,third,...extra] : undefined);

@@ -15,7 +15,7 @@ import { bootstrap, migrate, provision, setEnabled } from '../storage/admin.ts';
 import { save } from '../storage/captures.ts';
 import { claim } from '../storage/jobs.ts';
 import { signOut } from '../storage/sessions.ts';
-import { queue, verifiedRequest } from '../storage/transaction.ts';
+import { queue, transaction, verifiedRequest } from '../storage/transaction.ts';
 import { workOnce } from '../worker.ts';
 import { connect, example } from './fixture.ts';
 import { fixture } from './releases.ts';
@@ -154,9 +154,37 @@ async function rehearse() {
   assert.equal((await sql('select from control.signed_out')).length,0);
   assert.equal((await sql('select from journal.interpretations')).length,0);
 
+  phase = 'negative checks';
+  command('open',plan,confirmations,/Run check/);
+  command('check',{ ...plan, web:'wrong', worker:'wrong' },[],/Application build/);
+  command('check',plan,[],/language data/,'seed');
+  command('check',{ ...plan, target:through.toISOString() },[],/Replay position/);
+  const damage = async (change: string, repair: string, reason: RegExp) => {
+    await sql(change);
+    try { command('check',plan,[],reason); }
+    finally { await sql(repair); }
+  };
+  await damage("update control.migrations set version='unexpected' where version='006_restore'",
+    "update control.migrations set version='006_restore' where version='unexpected'", /Migration history/);
+  await damage('create table journal.unclassified(x int)','drop table journal.unclassified',/Unexpected Journal/);
+  await damage('alter role journal_worker bypassrls','alter role journal_worker nobypassrls',/Unsafe Journal/);
+  await damage('alter table journal.jobs no force row level security','alter table journal.jobs force row level security',
+    /Unexpected Journal/);
+  const link = (await sql('select original_id from journal.pieces where piece_id=$1',[one.pieceId]))[0].original_id;
+  const rewire = async (id: string) => {
+    await transaction(db, async client => {
+      await client.query('set local session_replication_role=replica');
+      await client.query('update journal.pieces set original_id=$1 where piece_id=$2',[id,one.pieceId]);
+    });
+  };
+  await rewire(randomUUID());
+  command('check',plan,[],/Broken link/);
+  await rewire(link);
+  command('open',plan,confirmations,/Run check/);
   phase = 'check';
   const checked = command('check',plan);
   assert.deepEqual(checked.pending,[{ kind:'interpret',count:2 }]);
+  command('open',plan,confirmations,/WAL handoff/);
   await db.end(); stop(sibling);
   phase = 'independent archive';
   writer(sibling);
@@ -165,6 +193,9 @@ async function rehearse() {
   await archive(db,sibling);
   command('open',plan,[],/requires/);
   phase = 'open';
+  command('open',{ ...plan, worker:'wrong' },confirmations,/Application build/);
+  command('open',plan,confirmations, /language data/,'seed');
+  assert.equal((await sql('select journal.is_open() as open'))[0].open,false);
   command('open',plan,confirmations);
   const confirm = (learner: string, who: string) => command('review',{ action:'confirm',learner,issuer,subject:'user_'+who });
   confirm(a.learnerId,'A');
