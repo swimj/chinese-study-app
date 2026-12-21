@@ -1,6 +1,6 @@
 # Mandarin Journal architecture
 
-How does “I looked this up” become “the journal asked me to recall it”? A lookup records an occurrence and sometimes a catalog sense ID. Admission can qualify an expression for productive practice. The tutor compares opportunities and chooses which openings to prepare. A later answer supplies evidence about what the learner could do. These records can point to each other while serving different purposes.
+How does “I looked this up” become “the journal asked me to recall it”? A lookup records an occurrence and sometimes a sense ID from the word catalog. Admission can qualify an expression for productive practice. The tutor compares opportunities and chooses which openings to prepare. A later answer supplies evidence about what the learner could do. These records can point to each other while serving different purposes.
 
 ## How does practice remember what I am working on?
 
@@ -64,13 +64,13 @@ Learning events, judgments, [practice requests](practice-requests.ts), curation 
 | --- | --- |
 | [storage.ts](storage.ts) | On opening an existing live journal, and on `journal:backup`, SQLite's online backup API takes a consistent database snapshot including committed WAL changes. The live backup directory keeps the newest 30 snapshots. `journal:copy-live` also copies the database. All SQLite tables, including learning evidence and model activity, travel with it. |
 | [attachments.ts](attachments.ts) | `POST /api/attachments` saves a JPEG under `<db>.attachments/<sha256>.jpg`. A message or event stores its attachment ID. `GET /api/attachments/<id>` resolves the bytes. |
-| [reader-ledger.ts](reader-ledger.ts) and [reader-catalog.ts](reader-catalog.ts) | `<db>.lookups/` holds lookup decisions and flags. `<db>.catalog.json` holds the journal's catalog changes and growth receipts. Its `.bak`, when present, is the previous catalog file. The selected language release supplies separate base assets. |
+| [reader-ledger.ts](reader-ledger.ts) and [reader-catalog.ts](reader-catalog.ts) | `<db>.lookups/` holds lookup decisions and flags. `<db>.catalog.json` holds the journal's changes to the word catalog and growth receipts. Its `.bak`, when present, is the previous catalog file. The selected language release supplies separate base assets. |
 
 The automatic snapshots and the copy command cover SQLite alone. To recover the screenshots, lookup history and learned catalog as well, preserve matching sidecars alongside the database while the journal is stopped. The runbook gives the file set and restore procedure. [Matching database and sidecars](RUNBOOK.md#select-install-or-roll-back-a-language-release) · [Restoring the journal](RUNBOOK.md#restore-the-live-journal)
 
 ## Model activity
 
-To follow the cost or latency of a lookup, open **Scrapbook → journal menu → Model activity** and expand its action. One gesture can produce a foreground decision, a contextual answer and a later dictionary job. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](activity.ts) · [SDK instrumentation](agent-activity.ts)
+To follow the cost or latency of a lookup, open **Scrapbook → journal menu → Model activity** and expand its action. One gesture can produce a foreground decision, a contextual answer and a later job to update the word catalog. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](activity.ts) · [SDK instrumentation](agent-activity.ts)
 
 ```mermaid
 flowchart TD

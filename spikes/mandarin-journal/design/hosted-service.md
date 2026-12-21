@@ -10,8 +10,8 @@ evolves. Rehearse each area on stopped private copies as it becomes ready.
 
 Personal cutover requires six daily essentials working together with the
 owner's data and real model access. Justin can resume **Daily mix**, **capture**
-a screenshot, follow up with **Tutor**, pick up a **reading**, use the
-**dictionary** in context and inspect what happened in private **development
+a screenshot, follow up with **Tutor**, pick up a **reading**, **look up words**
+in context and inspect what happened in private **development
 tools**. New Talk conversations and reflection may wait. Preserve past turns
 for Tutor context and source links either way.
 
@@ -39,7 +39,7 @@ the existing hosted product for its users is a separate release decision.
 
 ### Bind the browser and the request
 
-[server.ts](../server.ts) opens one activity connection, journal, catalog,
+[server.ts](../server.ts) opens one activity connection, journal, word catalog,
 ledger and reader before `createServer`. [journalRequestOrigins](../tailnet-access.ts)
 checks the request origin. Neither selects an account. Use a separate hosted
 entry point with an explicit route list.
@@ -190,7 +190,7 @@ names, no public execute and no caller-supplied SQL.
 
 ### Keep other entrances closed
 
-[server.ts](../server.ts) includes operator activity, dictionary reporting,
+[server.ts](../server.ts) includes operator activity, word catalog reporting,
 extension import, developer notes and a loopback endpoint used by the
 [ChatGPT bridge](../tutor-mcp.ts). Omit these handlers, static tools,
 development switches and any general action dispatcher from the public build.
@@ -430,7 +430,7 @@ Node 24 patch at least 24.13 and base image digest. The Journal
 with its own [runtime package](../hosted/deploy/package.json) and lockfile.
 When porting the remaining features, include the
 transitive root modules used by [recall](../recall-typo.ts) and
-[the dictionary](../reader-dictionary.ts), static resources and required
+[the local matcher](../reader-dictionary.ts), static resources and required
 PDF assets from [server.ts](../server.ts) if PDF import ships. Supply
 [createLookupService](../reader-lookup-service.ts) with the verified release
 and the learner's catalog snapshot in place of seed data. Exclude checkout
@@ -440,7 +440,8 @@ developer tools separately from the public service.
 Fetch and verify the [v1 release](../language-assets/README.md#fetch-and-verify-a-release)
 including the registry, manifests, ID and transition maps and notices. Pin
 the expected digest outside the bundle. Require [openLanguageRelease](../reader-language-release.ts)
-to open that exact lex set and word catalog read-only on both processes.
+to open that exact segmentation lexicon and word catalog read-only on both
+processes.
 Fail readiness on mismatch, missing schema migrations, missing secrets or
 unsupported configuration. No seed fallback.
 
@@ -852,7 +853,7 @@ on independent modules can overlap once their shared interfaces are stable.
 | 4c part 2 | Tutor actions and intake routing | 4c part 1 | Recover the reply and its actions together. Preserve external note destinations with new external intake closed. |
 | 4d | Reading documents, daily import methods and progress · M | 4c, daily import choice | Compare immutable blocks, bookmarks and finishes. Import and resume on another device. Check ownership and expiry of any previews. |
 | 4e | Annotations, selections and reading discussions · M | 4d | Reopen a linked exchange at the same passage. Restore text only to the correct annotation. |
-| 4f | Dictionary lookup, recheck, ledger and private catalog growth · L | 4d and 2b, parallel with 4e | Resolve imported senses against the pinned release. Compare decision chains and flags. Replay growth in order without duplicate or shared effects. |
+| 4f | Reader lookup, recheck, ledger and private word catalog growth · L | 4d and 2b, parallel with 4e | Resolve imported senses against the pinned release. Compare decision chains and flags. Replay growth in order without duplicate or shared effects. |
 | 4g | Private model activity and comparison tools · M | 4e–f, private access choice | Inspect a call and run isolated comparisons with stubs. Deny public access and preserve learning evidence when a trace expires. |
 | 4h | Developer notes and screenshots · M | 4e–f and private access choice, parallel with 4g | Save and reopen private notes. Check diagnostic import or sealed exclusions and absence of developer images from Tutor inputs. |
 | 4i | Operator controls and failure visibility for product jobs · M | 3c, 4e–f, parallel with 4g–h | Find a stuck job, pause dispatch, restart and retry safely. Check content-free logging and credential isolation. |
