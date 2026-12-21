@@ -10,6 +10,7 @@ import { checkSession, signOut } from '../storage/sessions.ts';
 import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { bind, transaction, AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { runWorker, stub, workOnce } from '../worker.ts';
+import { settings } from '../import/records.ts';
 import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
@@ -546,6 +547,11 @@ async function snapshot(owner: string) {
     `select xmin::text, * from journal.${table} where learner_id=$1 order by ctid`, [owner])).rows));
 }
 
+test('a missing legacy picture setting has the local default, invalid values fail', () => {
+  assert.equal(settings.parse({}).pictures, 'normal');
+  assert.throws(() => settings.parse({ pictures: 'unknown' }));
+});
+
 test('offline saved pieces and board rehearsal, two databases, no partial writes or replay writes', async t => {
   const f = await sealedJournal(), other = await sealedJournal(), wrong = await sealedJournal('seed');
   t.after(() => { f.cleanup(); other.cleanup(); wrong.cleanup(); });
@@ -600,7 +606,7 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
   assert.deepEqual(await snapshot(owner), empty);
   const counts = await load();
   assert.deepEqual(counts.foundation, { settings: 1, attachments: 1, originals: 3, saved: 6,
-    hiddenPieces: 1, encounters: 6, actions: 4, receipts: 4, actionEncounters: 3 });
+    hiddenPieces: 1, hiddenByGroup: 1, encounters: 6, actions: 4, receipts: 4, actionEncounters: 3 });
   assert.deepEqual(counts.board, { archivedGroups: 1, deletedGroups: 1, hiddenItems: 1, intakes: 3, intakePieces: 2,
     media: 2, mediaDecisions: 2, mediaJobs: 1, pictures: 1 });
   assert.equal(counts.held.externalReviews, 1);
@@ -691,6 +697,12 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
     assert.equal(legacy?.note, null);
     assert.deepEqual(legacy.jpeg, f.jpeg);
     assert.equal(list[2].saved, null);
+    // The passage citation remains queryable even though the document
+    // group is gone. The local board filed this note in Loose ends.
+    assert.deepEqual(legacy.saved?.reference, {
+      kind: 'reading', label: 'Concert', quote: '演唱会', id: hostedId(own,'reading','after-the-show/opening'),
+      documentId: hostedId(own,'reading','after-the-show'), paragraphId: hostedId(own,'paragraph','after-the-show/opening'),
+    });
     assert.equal(await reopen(web, active, hostedId(own,'piece',f.deleted)), null);
     const reopened = await reopen(web, active, piece(own));
     assert.equal(reopened?.note, f.text);
@@ -714,6 +726,7 @@ test('offline saved pieces and board rehearsal, two databases, no partial writes
     ['attachments','bytes','attachment_id',hostedId(owner,'attachment',source.state.saved[0].attachmentId!),image(3)],
     ['pieces','original_id','piece_id',piece(owner),hostedId(owner,'original',f.hidden)],
     ['pieces','saved_order','piece_id',piece(owner),99],
+    ['pieces','group_hidden','piece_id',hostedId(owner,'piece',f.deleted),false],
     ['pieces','hidden_order','piece_id',hostedId(owner,'piece',f.hidden),null],
     ['actions','recorded_order','action_id',hostedId(owner,'action',f.visible),999],
     ['settings','pictures','learner_id',owner,'off'],

@@ -34,7 +34,7 @@ export async function sealedJournal(release = 'v1') {
     // Seed historical and unfinished records after closing the app. No
     // local worker can pick them up or finish them during the rehearsal.
     const state: State = JSON.parse(String(db.prepare('select body from journal').get()!.body));
-    const reference = { kind: 'reading' as const, id: 'riverside-kiosk/opening', label: 'Kiosk', quote: '河边' };
+    const reference = { kind: 'reading' as const, id: 'after-the-show/opening', label: 'Concert', quote: '演唱会' };
     state.saved.push(
       { id: legacy, kind: 'Note', title: 'Earlier', detail: 'Saved from a reading', source: 'My excerpt', attachmentId,
         reference, triage: { status: 'pending', requestId: pending } },
@@ -43,7 +43,7 @@ export async function sealedJournal(release = 'v1') {
       { id: word, kind: 'Word', title: '伞', detail: 'A noun', source: 'A rainy day',
         word: { pinyin: 'sǎn', meaning: 'umbrella', example: '带把伞。', translation: 'Take an umbrella.' } },
       { id: deleted, kind: 'Note', title: 'Deleted reading', detail: '', source: '',
-        reference: { ...reference, id: 'after-the-show/opening' } });
+        reference: { ...reference, id: 'after-the-show' } });
     appendEvent(db, { id: external, at, kind: 'externalLearningMoment', surface: 'externalTutor',
       ref: external, text: quote, context: { source: 'ChatGPT', explicitSave: true, forms: ['伞'] } });
     state.board.archivedGroups.push('chat:' + state.activeThreadId);

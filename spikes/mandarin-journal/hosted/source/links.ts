@@ -31,7 +31,7 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
   const notes = new Set(s.annotationThreads.map(thread => thread.id));
   const threads = new Map(s.threads.map(thread => [thread.id, thread]));
   const documents = new Map(documentsFor(s.reading).map(doc => [doc.id, doc.paragraphs]));
-  const media = new Set(s.media.map(item => item.id));
+  const media = new Map(s.media.map(item => [item.id, item.anchor]));
   const attempts = new Set(s.attempts.map(attempt => attempt.id));
   const eventIds = new Map(events.map(event => [event.id, event]));
   const shots = new Set<string>();
@@ -66,11 +66,14 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
     }
   }
   link('activeThread', threads.has(s.activeThreadId));
-  const intakes = new Set(s.wordIntakes.map(item => item.id));
+  const intakes = new Map(s.wordIntakes.map(item => [item.id, item]));
   for (const item of s.saved) {
     if (item.reference?.threadId) link('savedThread', threads.has(item.reference.threadId));
     if (item.triage?.status === 'done') {
-      for (const word of item.triage.words) link('triageIntake', intakes.has(word.intakeId));
+      for (const word of item.triage.words) {
+        const intake = intakes.get(word.intakeId);
+        link('triageIntake', intake && (!intake.externalNoteId || intake.externalNoteId === item.id));
+      }
     }
   }
   for (const intake of s.wordIntakes) {
@@ -101,7 +104,11 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
     link('mediaAnchor', anchor.kind === 'word' ? saved.has(anchor.id) :
       anchor.kind === 'annotation' ? notes.has(anchor.id) : documents.has(anchor.id));
   }
-  for (const { mediaId } of s.mediaDecisions) if (mediaId) link('media', media.has(mediaId));
+  for (const { anchor, mediaId } of s.mediaDecisions) {
+    if (!mediaId) continue;
+    const target = media.get(mediaId);
+    link('media', target && target.kind === anchor.kind && target.id === anchor.id);
+  }
 
   for (const { document_id } of rows.reading_import_receipts) {
     link('readingImport', s.reading.imports.some(doc => doc.id === document_id));

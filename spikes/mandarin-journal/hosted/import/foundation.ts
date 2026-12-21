@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import type { RecordedEvent } from '../../record.ts';
+import { hiddenByGroup } from './visibility.ts';
 import { originalContext, savedItem } from './records.ts';
 import { sha256 } from '../source/manifest.ts';
 import { compareRows, type Area } from './area.ts';
@@ -89,6 +90,7 @@ export const foundation: Area = (source, id) => {
       ...(paragraph && { paragraphId: id('paragraph', document + '/' + paragraph) }),
       ...(annotation && { annotationId: id('annotation', annotation) }) };
   }
+  const grouped = hiddenByGroup(state);
   const pieces = items.map((item, saved_order) => {
     const { id: key, savedAt, attachmentId, reference, triage, ...display } = item;
     const event = captures.get(key);
@@ -104,7 +106,7 @@ export const foundation: Area = (source, id) => {
     };
     if (triage?.status === 'pending' && triage.requestId !== event?.id) link(triage.requestId, 'externalReview', key);
     return { piece_id: id('piece', key), original_id: event ? id('original', event.id) : null,
-      saved, saved_order, saved_at: instant(savedAt), saved_attachment: attachment(attachmentId),
+      saved, saved_order, group_hidden: grouped.has(key), saved_at: instant(savedAt), saved_attachment: attachment(attachmentId),
       ...(hidden.get(key) ?? { hidden_order: null, hidden_by: null }) };
   });
   const encounters = items.map(item => ({
@@ -126,7 +128,7 @@ export const foundation: Area = (source, id) => {
 
   return {
     loaded: { settings: 1, attachments: images.size, originals: originals.length, saved: pieces.length,
-      hiddenPieces: hidden.size, encounters: encounters.length, actions: requests.length,
+      hiddenPieces: hidden.size, hiddenByGroup: grouped.size, encounters: encounters.length, actions: requests.length,
       receipts: requests.length, actionEncounters: edges.length },
     unknown: { missingDeletionActions: [...hidden.values()].filter(h => !h.hidden_by).length,
       missingOriginals: pieces.length - originals.length, missingReceipts: missing.size,
@@ -150,8 +152,8 @@ export const foundation: Area = (source, id) => {
       }
       for (const p of pieces) {
         await db.query(`insert into journal.pieces(learner_id,piece_id,original_id,saved,saved_order,saved_at,
-          saved_attachment,hidden_order,hidden_by) values ($1,$2,$3,$4,$5,$6,$7,$8,$9)`,
-        [owner,p.piece_id,p.original_id,p.saved,p.saved_order,p.saved_at,p.saved_attachment,p.hidden_order,p.hidden_by]);
+          saved_attachment,hidden_order,hidden_by,group_hidden) values ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10)`,
+        [owner,p.piece_id,p.original_id,p.saved,p.saved_order,p.saved_at,p.saved_attachment,p.hidden_order,p.hidden_by,p.group_hidden]);
       }
       for (const e of encounters) {
         await db.query('insert into journal.encounters values ($1,$2,$3,$4)', [owner,e.encounter_id,e.piece_id,e.occurred_at]);
@@ -176,7 +178,7 @@ export const foundation: Area = (source, id) => {
         attachment_id, digest: sha256(bytes), media_type: 'image/jpeg', size_bytes: bytes.length,
       })), await read("attachment_id,encode(sha256(bytes),'hex') as digest,media_type,size_bytes", 'attachments'), r => r.attachment_id);
       compareRows(originals, await read('original_id,note,attachment_id,capture', 'originals'), r => r.original_id);
-      compareRows(pieces, await read('piece_id,original_id,saved,saved_order,saved_at,saved_attachment,hidden_order,hidden_by',
+      compareRows(pieces, await read('piece_id,original_id,saved,saved_order,saved_at,saved_attachment,hidden_order,hidden_by,group_hidden',
         'pieces'), r => r.piece_id);
       compareRows(encounters, await read('encounter_id,piece_id,occurred_at', 'encounters'), r => r.encounter_id);
       compareRows(requests.map(r => r.action), await read('action_id,kind,recorded_at,recorded_order::float8', 'actions'),

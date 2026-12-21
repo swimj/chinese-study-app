@@ -225,6 +225,13 @@ for (const [name, sql, expected] of [
   ['unknown column', 'ALTER TABLE receipts ADD COLUMN private_notes TEXT', /Unknown SQLite column/],
   ['foreign key', "PRAGMA foreign_keys=OFF; INSERT INTO reading_import_receipts VALUES('absent','absent')", /foreign key/],
   ['missing screenshot', "UPDATE journal SET body=json_set(body,'$.saved',json('[{\"id\":\"a\",\"attachmentId\":\"missing\"}]'))", /attachment/],
+  ['rewired external word', `UPDATE journal SET body=json_set(body,
+    '$.saved',json('[{"id":"a","triage":{"status":"done","words":[{"intakeId":"i"}]}},{"id":"b"}]'),
+    '$.wordIntakes',json('[{"id":"i","externalNoteId":"b"}]'))`, /triageIntake/],
+  ['rewired media decision', `UPDATE journal SET body=json_set(body,
+    '$.saved',json('[{"id":"a"},{"id":"b"}]'),
+    '$.media',json('[{"id":"m","anchor":{"kind":"word","id":"a"}}]'),
+    '$.mediaDecisions',json('[{"mediaId":"m","anchor":{"kind":"word","id":"b"}}]'))`, /media/],
   ['missing note image', "INSERT INTO dev_notes(created_at,text,context,attachment_id) VALUES('now','text','{}','absent')", /developerScreenshot/],
 ] as const) {
   test('refuse ' + name, t => {

@@ -129,8 +129,9 @@ retain their own format and cannot satisfy a hosted save retry.
 The [board area](import/board.ts) preserves group dispositions and the
 positions of non-saved deletions in the same sequence as saved deletions.
 The list, detail and image routes exclude individually hidden pieces and
-explicit references to archived or deleted conversations and readings.
-They never infer membership from matching words. Reading keys retain
+those hidden by a group in the [local projection](import/visibility.ts).
+Only that visibility flag travels with the piece. Placement never creates
+a source link, and a citation alone does not hide a piece. Reading keys retain
 their mapped document and, when present, passage and annotation IDs.
 
 For a saved word, follow `intake_pieces` by learner and piece to

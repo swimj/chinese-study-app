@@ -6,7 +6,8 @@ import { scoped, type RequestScope } from './transaction.ts';
 type SavedPiece = {
   title: string; detail: string; source: string;
   word?: { pinyin: string; meaning: string; example: string; translation: string };
-  reference?: { kind: string; label: string; quote: string };
+  reference?: { kind: string; id: string; label: string; quote: string;
+    threadId?: string; documentId?: string; paragraphId?: string; annotationId?: string };
 };
 
 export type OpenedCapture = {
@@ -62,12 +63,7 @@ export async function save(pool: Pool, scope: RequestScope, input: Capture): Pro
   });
 }
 
-// Only explicit source links establish group membership here. Never
-// infer a conversation or reading by matching the title of a saved piece.
-const visible = `p.hidden_order is null and not exists (
-  select from journal.board_groups g where g.learner_id = p.learner_id
-    and g.group_id in ((p.saved->'reference'->>'threadId')::uuid, (p.saved->'reference'->>'documentId')::uuid)
-)`;
+const visible = 'p.hidden_order is null and not p.group_hidden';
 
 export function reopen(pool: Pool, scope: RequestScope, pieceId: string): Promise<OpenedCapture | null> {
   return scoped(pool, scope, async (client, owner) => {

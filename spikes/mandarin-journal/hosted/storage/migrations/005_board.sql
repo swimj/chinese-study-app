@@ -1,3 +1,5 @@
+-- Snapshot the source visibility without turning placement into provenance.
+alter table journal.pieces add column group_hidden boolean not null default false;
 alter table journal.settings add column pictures text check (pictures in ('off','quiet','normal'));
 grant update (pictures) on journal.settings to journal_importer;
 
@@ -120,7 +122,6 @@ begin
   end loop;
 end $$;
 
-grant select (learner_id, group_id) on journal.board_groups to journal_web;
 grant select (learner_id, target_id) on journal.hidden_items to journal_web;
 grant select (learner_id, media_id, position, anchor_kind, anchor_id, caption, page_url, credit, license)
   on journal.media to journal_web;

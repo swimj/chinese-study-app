@@ -72,9 +72,10 @@ workers and model egress off.
 
 3. Expect exit zero and the same counts twice. `foundation` covers the
    [saved records](README.md#offline-import-boundary), including individually
-   hidden saves. `board` covers the other hidden pieces, archived and deleted
-   groups, word requests and results, media, decisions, work and pictures
-   setting. `held` includes pending word preparation, clarifications, external
+   hidden saves and those hidden by group placement. `board` covers the
+   other hidden pieces, archived and deleted groups, word requests and
+   results, media, decisions, work and the pictures setting.
+   `held` includes pending word preparation, clarifications, external
    reviews and media jobs. No worker resumes them. `waiting` lists remaining
    journal collections, physical tables and sidecars separately. Counts overlap.
    The event ledger still awaits conversion even where it supplied original text.

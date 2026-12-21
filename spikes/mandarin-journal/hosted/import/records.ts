@@ -31,7 +31,7 @@ export const boardState = z.strictObject({
   deletedPieces: z.array(z.strictObject({ kind: z.enum(['saved','annotation','line','observation','media']),
     pieceId: key, actionId: key.optional() })),
 });
-export const settings = z.strictObject({ timeZone: text.optional(), pictures: z.enum(['off','quiet','normal']) });
+export const settings = z.strictObject({ timeZone: text.optional(), pictures: z.enum(['off','quiet','normal']).default('normal') });
 
 export const wordIntake = z.strictObject({
   id: key, text, context: text.optional(), externalNoteId: key.optional(),
