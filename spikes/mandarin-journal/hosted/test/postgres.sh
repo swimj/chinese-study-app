@@ -14,8 +14,8 @@ trap cleanup EXIT
 # Private socket only. Never connect to a developer's existing database.
 initdb -U postgres -A trust --no-locale -E UTF8 -D "$dir/db" >/dev/null
 export JOURNAL_TEST_SOCKET="$dir"
-if [[ ${1:-} == restore ]]; then
-  node hosted/test/restore.ts
+if [[ ${1:-} == restore || ${1:-} == offsite ]]; then
+  node hosted/test/restore.ts "$1"
   exit
 fi
 if [[ ${1:-} == pitr ]]; then

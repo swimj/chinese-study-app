@@ -10,7 +10,7 @@ test('Singapore service graph, private database and per-service secrets', async 
   const resources = definition.resources!.flat();
   const edges: Edge[] = [];
   const services = resources.filter(resource => resource.type === 'service');
-  assert.deepEqual(services.map(s => s.name).sort(), ['postgres', 'web', 'worker']);
+  assert.deepEqual(services.map(s => s.name).sort(), ['copy', 'postgres', 'web', 'worker']);
   for (const service of services) {
     const { name, address: from, deploy, networking, variables } = service;
     assert.deepEqual(deploy?.multiRegionConfig, { 'asia-southeast1-eqsg3a': { numReplicas: 1 } });
@@ -36,7 +36,18 @@ test('Singapore service graph, private database and per-service secrets', async 
     const host = variables.JOURNAL_DB_HOST;
     assert.deepEqual(host, { type: 'reference', resource: 'service.postgres', output: 'RAILWAY_PRIVATE_DOMAIN' });
     edges.push({ from, to: host.resource, type: 'variable' });
+    if (name === 'copy') {
+      assert.equal(deploy.cronSchedule, '17 18 * * *');
+      assert.equal(deploy.restartPolicyType, 'NEVER');
+      assert.equal(deploy.startCommand, 'timeout --kill-after=30s 2h bash /copy.sh');
+      assert.equal(service.build?.dockerfilePath, 'hosted/recovery/Dockerfile');
+      for (const [key,value] of Object.entries(variables)) {
+        if (key !== 'JOURNAL_DB_HOST') assert.deepEqual(value, { type: 'preserve' });
+      }
+    } else assert.equal(deploy.cronSchedule, undefined);
     assert.deepEqual(Object.keys(variables).sort(), [
+      ...(name === 'copy' ? ['AWS_ACCESS_KEY_ID','AWS_SECRET_ACCESS_KEY','COPY_BUCKET','COPY_DEPLOYMENT','COPY_REGION',
+        'COPY_ENDPOINT','COPY_RECIPIENT'] : []),
       ...(name === 'web' ? ['CLERK_ISSUER', 'CLERK_KEY_SHA256', 'CLERK_PUBLIC_DER',
         'CLERK_PUBLISHABLE_KEY', 'JOURNAL_ORIGIN', 'PORT'] : []),
       'JOURNAL_DB_HOST', 'JOURNAL_DB_PASSWORD',
@@ -51,6 +62,10 @@ test('the archived deployment runs exactly one digest for both processes', async
   const definition = await definitionFor(image)(createRailwayContext({ command: 'plan' }), project);
   const services = definition.resources!.flat().filter(resource => resource.type === 'service');
   for (const service of services) {
+    if (service.name === 'copy') {
+      assert.equal(service.source?.repo, 'swimj/chinese-study-app');
+      continue;
+    }
     assert.equal(service.source?.image, service.name === 'postgres' ? postgresImage : image);
     assert.equal(service.source?.repo, undefined);
   }

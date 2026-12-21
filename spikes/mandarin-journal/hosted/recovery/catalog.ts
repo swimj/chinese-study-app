@@ -17,8 +17,8 @@ const expected: Record<string, string> = {
   functions: '790afbb205b8bd586e615d9853012e659fda8e368e87372c0ffbbd54dd486695',
   indexes: 'ed03e0041ae810b2298b4e9ebc9e88216b514b184b35793c45cc1cea4d05a5cf',
   policies: '13005531430b9d42c01bacb9c3d8e68ae2e6c2bb37227a42e790f53a56e06129',
-  relations: 'ba07b1217f164e540f8a52909ff6894c33a41f8e2f50c588753e4613e44adbc8',
-  schemas: '7b40e4b4e94a8bd2b4cf82d3bc03a04c3cd97ef88d3d47e83ee992d73e2a34f0',
+  relations: '37ad4528fcfcf79afa0caa55f3ff871405b82be70612d972015d15429d646fa2',
+  schemas: '3bc1d35d79ffb70bb2d0c99315d8c942b561a65f89bd0f8d897f01bbc20b91f4',
   triggers: '16b6849406e7a4461398310c3b35dcf0bc8bb9e05b692b1b0bbf798fb4d663f7',
 };
 
@@ -35,19 +35,21 @@ export async function checkCatalog(db: PoolClient) {
     limit 1`);
   if (others.rowCount) throw new RecoveryError('Unexpected relation outside Journal schemas');
   const { rows: [roles] } = await db.query(`
-    select count(*) = 5 and bool_and(
-      rolcanlogin = (rolname <> 'journal_owner') and not (rolsuper or rolbypassrls or rolreplication
+    select count(*) = 6 and bool_and(
+      rolcanlogin = (rolname <> 'journal_owner') and rolbypassrls = (rolname = 'journal_dump')
+      and not (rolsuper or rolreplication
         or rolcreaterole or rolcreatedb or has_database_privilege(oid,current_database(),'CREATE,TEMP')
         or has_schema_privilege(oid,'public','CREATE'))
       and (not rolcanlogin or has_database_privilege(oid,current_database(),'CONNECT'))
-      and (rolname <> 'journal_migrator' or not rolinherit)
+      and (rolname not in ('journal_migrator','journal_dump') or not rolinherit)
       and (rolname in ('journal_owner','journal_migrator') or
-        (has_schema_privilege(oid,'journal','USAGE') and not has_schema_privilege(oid,'control','USAGE')))
+        (has_schema_privilege(oid,'journal','USAGE') and
+          has_schema_privilege(oid,'control','USAGE') = (rolname = 'journal_dump')))
     ) as safe,
     (select count(*) = 1 and bool_and(member = 'journal_migrator'::regrole
       and roleid = 'journal_owner'::regrole and not inherit_option and set_option and not admin_option)
       from pg_auth_members where member in (select oid from pg_roles where rolname like 'journal_%')
         or roleid in (select oid from pg_roles where rolname like 'journal_%')) as membership
-    from pg_roles where rolname in ('journal_migrator','journal_owner','journal_web','journal_worker','journal_importer')`);
+    from pg_roles where rolname in ('journal_migrator','journal_owner','journal_web','journal_worker','journal_importer','journal_dump')`);
   if (!roles.safe || !roles.membership) throw new RecoveryError('Unsafe Journal roles or permissions');
 }

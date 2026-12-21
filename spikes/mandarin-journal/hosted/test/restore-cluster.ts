@@ -38,7 +38,7 @@ pg1-user=postgres
 `);
 }
 
-function start(cluster: string) {
+export function start(cluster: string) {
   return spawnSync('pg_ctl', ['-D', cluster, '-l', cluster + '.log', '-o',
     "-c listen_addresses='' -c hot_standby=off -k " + dir + ' -p 5432', '-w', 'start'],
     { timeout: 60000, stdio: 'pipe' }).status === 0;

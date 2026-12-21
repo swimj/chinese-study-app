@@ -3,7 +3,8 @@
 Use [the service definition](../.railway/railway.ts) from
 `spikes/mandarin-journal`. This procedure is for a **new, empty environment**
 and synthetic accounts only. Follow the [backup runbook](RECOVERY.md) alongside
-this checklist. Keep personal journals, model keys, Clerk secret keys and provider calls out.
+this checklist and prepare the [independent daily copy](OFFSITE.md#set-up-once).
+Keep personal journals, model keys, Clerk secret keys and provider calls out.
 
 ## What the evidence covers
 
@@ -48,7 +49,7 @@ this checklist. Keep personal journals, model keys, Clerk secret keys and provid
    [compute hard limit](https://docs.railway.com/pricing/cost-control)
    can take **all workloads offline**, including PostgreSQL. This configuration
    sets none. The provisional ceilings are 1 vCPU per service, 512 MiB each
-   for web and worker and 1 GiB for PostgreSQL. Adjust each `placement` call
+   for web, worker and copy and 1 GiB for PostgreSQL. Adjust each `placement` call
    independently and verify the resulting limits in Settings.
 2. Use a clean operator checkout at the reviewed main commit, the pinned
    Node version and `npm ci`. Run the checks above. Install the current
@@ -91,7 +92,9 @@ this checklist. Keep personal journals, model keys, Clerk secret keys and provid
 
    Use `\password journal_web`, `\password journal_worker`,
    `\password journal_migrator` and `\password journal_importer` with four
-   separate random passwords from a password manager. Keep journal_owner
+   separate random passwords from a password manager. Set a fifth with
+   `\password journal_dump` for the [copy service](OFFSITE.md). Only this
+   read-only Journal login needs BYPASSRLS. Keep journal_owner
    NOLOGIN. Use `\du journal_*` to confirm only journal_migrator can assume
    journal_owner, with no inherited membership. Runtime users must have no
    memberships, superuser, BYPASSRLS, replication, role or database creation.
@@ -124,23 +127,25 @@ this checklist. Keep personal journals, model keys, Clerk secret keys and provid
    ```
 
    Record returned UUIDs privately. For an offline import rehearsal use a
-   separate empty synthetic account and follow the [sealed-copy procedure](RUNBOOK.md#rehearse-the-offline-foundation-import)
+   separate empty synthetic account and follow the [sealed-copy procedure](RUNBOOK.md#rehearse-the-offline-import)
    with these tunnel files, including independent destination confirmation,
    disable, load and compare. Keep the importer and sealed copy on the operator
    machine. Keep that learner disabled. Close the tunnel with Ctrl+C. Repeat
    the tunnel and downtime procedure for later maintenance.
-7. Create two empty services named `web` and `worker` in the same environment
+7. Create empty services named `web`, `worker` and `copy` in the same environment
    without sources or domains. Set and [seal](https://docs.railway.com/variables#sealed-variables)
    each service's **own** JOURNAL_DB_PASSWORD. Only web gets CLERK_ISSUER,
    CLERK_PUBLISHABLE_KEY, CLERK_PUBLIC_DER and CLERK_KEY_SHA256 from owner
-   setup. Commit these settings first. The configuration preserves existing
+   setup. Only copy gets [the writer settings](OFFSITE.md#set-up-once).
+   Commit these settings first. The configuration preserves existing
    values. Keep model keys and shared credentials absent. Sealed variables
    can reach builds. Trust only reviewed sources, disable automatic branch
    deployments for maintenance and never echo the environment.
 8. Plan the full configuration. Expect existing services and volume to stay
    in place, one replica each in [Singapore](https://docs.railway.com/deployments/regions),
    both app services on the same archived image digest, independent ceilings,
-   private hostname references and the single web domain targeting 8080.
+   the separate private scheduled copy build, private hostname references
+   and the single web domain targeting 8080.
    Check that the PITR bucket and postgres-only WAL references survive
    unchanged. Stop on deletes, new credentials, volume changes or unplanned exposure.
    Apply after reviewing. Check generated domains and TCP proxies separately
@@ -154,7 +159,9 @@ this checklist. Keep personal journals, model keys, Clerk secret keys and provid
    restart, and check logs privately for leaks. Compare [metrics](https://docs.railway.com/observability/metrics)
    with the ceilings. Health alone proves neither worker progress nor database
    durability. Run the [operator checks](RECOVERY.md#routine-checks) and
-   verify image digests and the activation receipt. Keep this environment synthetic.
+   verify image digests and the activation receipt. Observe the scheduled
+   copy and [restore it off Railway](OFFSITE.md#restore-into-a-fresh-cluster).
+   Keep this environment synthetic.
 
 ## Limits of the deployment
 

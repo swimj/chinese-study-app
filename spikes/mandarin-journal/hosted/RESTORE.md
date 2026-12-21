@@ -6,6 +6,10 @@ commands untraced, `umask 077`, and store plans, identity records and logs
 outside Git on encrypted storage. Never paste tokens, keys, content, raw
 errors or query results into a report.
 
+For loss of the project or account start with [the offsite load](OFFSITE.md).
+That command closes the database before commit and returns to this same
+verification, opening and review process.
+
 ## Disposable Linux rehearsal
 
 Use the [hosted prerequisites](RUNBOOK.md#local-https-rehearsal) through
@@ -73,8 +77,12 @@ This covers PostgreSQL archive recovery to a new timeline. A live filesystem
 clone, in-place volume rollback or logical load can retain an open timeline.
 Keep those offline and isolated. The [data and permission checks](recovery/integrity.ts)
 are independent of pgBackRest. The command accepts other physical recovery
-tools that give the same PostgreSQL time-target evidence. A copy without that
-proof cannot use this opening procedure. Points before 009 have no fence.
+tools that give the same PostgreSQL time-target evidence. A physical restore
+always requires that proof. The [logical loader](recovery/load.sh) replaces the open timeline
+with a closed marker and clears replay fields in its load transaction.
+Only that state accepts an offsite plan keyed to an archived deployment.
+Both paths require the same catalog, contents, release, access and new
+archive checks. Points before 009 have no fence.
 Keep them disconnected, including from older builds.
 
 ## Railway rehearsal and incident procedure

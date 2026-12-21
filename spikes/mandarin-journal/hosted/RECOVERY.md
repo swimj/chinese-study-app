@@ -2,8 +2,10 @@
 
 Use this with the [Singapore checklist](RAILWAY.md) from
 `spikes/mandarin-journal`. Keep the project synthetic. **Do not rely on
-hosted writes until a timed [full restore](RESTORE.md) passes on Railway.**
-The goals are five minutes of possible loss and four hours to restore. The database
+hosted writes until a timed [full restore](RESTORE.md) passes on Railway
+and the [daily independent copy](OFFSITE.md) has been restored elsewhere.**
+Railway PITR targets five minutes of possible loss and four hours to restore.
+For account loss allow about a day of writes. The database
 holds all learner data including screenshots. The operator separately keeps
 the runnable images, language files and activation timeline.
 
@@ -89,7 +91,8 @@ PITR bucket. Do not assume the restore uses it.
   removes associated project data. Treat both as loss of all hosted copies.
   Account lockout, billing suspension or a Railway outage can make every
   point inaccessible until access returns. Escalate immediately to Railway.
-  There is no independent database copy. Release files cannot replace one.
+  Use the [offsite procedure](OFFSITE.md#restore-into-a-fresh-cluster) for
+  account loss. Release files alone cannot replace the database.
 
 ## Record a deployment
 
@@ -133,7 +136,8 @@ Independent Railway builds from one commit cannot establish byte identity.
    Compare the pushed digest with `APP_DIGEST`. Put the printed reference
    in `appImage` and set the public hostname in [target.ts](../.railway/target.ts)
    locally. Make no other changes. Both services must use that image.
-2. Stop both processes, close ingress and open the [operator tunnel](RAILWAY.md#owner-checklist-for-a-new-project).
+2. Pause and drain the copy job, stop both processes, close ingress and
+   open the [operator tunnel](RAILWAY.md#owner-checklist-for-a-new-project).
    Confirm the target and mounted archive directory. Prepare before changing
    schema. The operator checks the image manifests, revision label and blobs,
    records the live server version, and copies only named inputs. Inspect
@@ -153,7 +157,9 @@ Independent Railway builds from one commit cannot establish byte identity.
    to force a match. If publishing already succeeded, check the timeline
    before retrying. A failed deployment leaves maintenance in force until
    reconciled. Preserve all evidence.
-4. Resume the checklist. Confirm running image digests and public settings
+4. Update the copy service's COPY_DEPLOYMENT to the verified published
+   activation UUID. Resume its schedule and the checklist. Confirm running
+   image digests and public settings
    match the record before allowing requests. Keep automatic updates off.
    A changed PostgreSQL build or service configuration needs a new record.
    Exclude any interval of uncertain deployment identity from lookup bounds.
@@ -184,7 +190,9 @@ the supplied interval and does not test WAL continuity or start a restore.
 
 Run from the linked operator checkout with the Railway CLI, SSH access and
 public HTTPS origin. Use a dedicated linked environment and synchronized
-clock. Schedule this command externally if desired and watch its exit status.
+clock. Install the AWS CLI. In the operator environment set COPY_ENDPOINT,
+COPY_REGION and COPY_BUCKET plus the [list-only credential](OFFSITE.md#set-up-once).
+Schedule this command externally if desired and watch its exit status.
 
 ```sh
 JOURNAL_ORIGIN=https://journal.example.com node hosted/recovery/cli.ts status
@@ -199,6 +207,7 @@ variables, HTTP requests, authentication data, job IDs or payloads.
 
 | Signal | Investigate when |
 | --- | --- |
+| Daily offsite copy | Missing pair, invalid time, failed listing or age over 26 hours. Check `offsiteAgeSeconds` and encrypted `offsiteBytes`. Follow [copy diagnostics](OFFSITE.md#set-up-once). |
 | Completed backups | pgBackRest reports an error, the image records a failed full, latest good backup exceeds 26 hours or latest full exceeds eight days. Differential failures without a failure marker may surface only through age. |
 | WAL | Latest handoff or oldest pending .ready marker exceeds five minutes, the last attempt failed, a gap is pending, or the bucket maximum differs from the last handed-off segment. Delay uses the older of those measurements when the segment matches. It cannot bound loss. |
 | Volume | Less than 20% or 1 GiB free on the PGDATA filesystem. Compare with the actual Railway volume limit separately. |

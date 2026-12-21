@@ -499,8 +499,13 @@ credential can modify the source archive. Restrict it as described in the
 
 The bucket survives a host failure only to the extent Railway and our
 account remain available. Accept that dependency for routine recovery.
-An independent database copy is a separate decision. Preserve access to
-the release archive separately. Verify encryption in transit and at rest
+For account loss keep a [daily encrypted database copy](../hosted/OFFSITE.md)
+outside Railway for about 30 days. Allow about a day of lost work on this
+path. Only the read-only dump login may bypass learner policies. Encrypt
+to the owner's offline recipient before upload with create-only access.
+Restore into a fresh cluster closed to learners and jobs, then use the
+same release, integrity, opening and review procedure. Verify this path
+before personal use. Preserve access to the release archive separately. Verify encryption in transit and at rest
 before personal use. Encrypt and restrict temporary exports, then remove
 them after verification. Keep a restricted append-only off-service record of
 binding, disablement, erasure and provider permission changes. Keep affected

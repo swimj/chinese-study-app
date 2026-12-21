@@ -25,9 +25,42 @@ function age(seconds: number, limit: number): State {
   return seconds > limit ? 'attention' : 'ok';
 }
 
+const listing = z.object({
+  Contents: z.array(z.object({ Key: z.string(), Size: z.int().nonnegative() })),
+});
+
+// Only completed single PUTs with a corresponding success marker. A LIST
+// credential needs no object access. Measure from before the dump, not upload.
+function latestCopy(output: string) {
+  try {
+    const objects = listing.parse(JSON.parse(output)).Contents;
+    const sizes = new Map(objects.map(item => [item.Key, item.Size]));
+    let latest: { started: number; bytes: number } | undefined;
+    for (const { Key, Size } of objects) {
+      const match = /^daily\/(\d{10})-([0-9a-f-]{36})-[0-9a-f]{32}\.ok$/.exec(Key);
+      if (!match || Size !== 0 || !z.uuid().safeParse(match[2]).success) continue;
+      const bytes = sizes.get(Key.slice(0,-3) + '.age');
+      const started = Number(match[1]) * 1000;
+      if (bytes && (!latest || started > latest.started)) latest = { started, bytes };
+    }
+    return latest;
+  } catch { return undefined; }
+}
+
+function listCopies() {
+  const { COPY_ENDPOINT, COPY_REGION, COPY_BUCKET } = process.env;
+  if (!COPY_ENDPOINT || !COPY_REGION || !COPY_BUCKET ||
+      !/^(https:\/\/[a-zA-Z0-9.-]+(:\d+)?\/?|http:\/\/127\.0\.0\.1:\d+)$/.test(COPY_ENDPOINT)) return '';
+  const result = spawnSync('aws', ['--endpoint-url', COPY_ENDPOINT, '--region', COPY_REGION,
+    's3api','list-objects-v2','--bucket', COPY_BUCKET,'--prefix','daily/','--output','json'], {
+    encoding: 'utf8', timeout: 30_000, killSignal: 'SIGKILL', env: { ...process.env, AWS_PAGER: '' },
+  });
+  return result.status === 0 ? result.stdout : '';
+}
+
 // Parse only a small vocabulary of counters and flags. Never forward SSH,
 // PostgreSQL, HTTP or pgBackRest messages, even on malformed output.
-export function assess(output: string, web: State, now = Date.now()) {
+export function assess(output: string, web: State, now = Date.now(), objects = '') {
   const repo = parseRepo(/^repo (.+)$/m.exec(output)?.[1] ?? '');
   const good = repo?.backup.filter(b => !b.error).sort((a,b) => b.timestamp.stop - a.timestamp.stop);
   const last = good?.[0]?.timestamp.stop;
@@ -55,9 +88,14 @@ export function assess(output: string, web: State, now = Date.now()) {
   const waiting = Number(/^job (\d+(?:\.\d+)?)$/m.exec(output)?.[1]);
   const empty = /^job empty$/m.test(output);
   const jobs = empty ? 'ok' : age(waiting, 300);
-  const checks = { backup, archive, storage, web, worker, jobs };
+  const copy = latestCopy(objects);
+  const seconds = copy ? (now - copy.started)/1000 : NaN;
+  const offsite = age(seconds, 26*3600);
+  const checks = { backup, archive, storage, web, worker, jobs, offsite };
   return {
     healthy: Object.values(checks).every(s => s === 'ok'), checks,
+    offsiteAgeSeconds: offsite === 'unknown' ? 'unknown' : Math.ceil(seconds),
+    offsiteBytes: offsite === 'unknown' ? 'unknown' : copy!.bytes,
     lastGoodBackup: last ? new Date(last * 1000).toISOString() : 'unknown',
     archiveDelaySeconds: latest && latest === wal?.[1] && Number.isFinite(pending)
       ? Math.ceil(Math.max(handoff, pending)) : 'unknown',
@@ -85,5 +123,6 @@ export async function status() {
     input: readFileSync(new URL('./probe.sh', import.meta.url)), encoding: 'utf8',
     timeout: 45_000, killSignal: 'SIGKILL',
   });
-  return assess(probe.status === 0 ? probe.stdout : '', await health());
+  const objects = listCopies();
+  return assess(probe.status === 0 ? probe.stdout : '', await health(), Date.now(), objects);
 }

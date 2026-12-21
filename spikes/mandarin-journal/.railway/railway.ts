@@ -38,6 +38,19 @@ export const definitionFor = (releaseImage: string) => defineRailway(() => {
     source: github('swimj/chinese-study-app', { branch: 'main', rootDirectory: '/spikes/mandarin-journal' }),
     build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' } as const,
   };
+  const job = placement(1, 512);
+  const copy = service('copy', {
+    source: github('swimj/chinese-study-app', { branch: 'main', rootDirectory: '/spikes/mandarin-journal' }),
+    build: { builder: 'DOCKERFILE', dockerfilePath: 'hosted/recovery/Dockerfile' },
+    ...job,
+    deploy: { ...job.deploy, cronSchedule: '17 18 * * *', restartPolicyType: 'NEVER' },
+    start: 'timeout --kill-after=30s 2h bash /copy.sh',
+    env: {
+      JOURNAL_DB_HOST: postgres.env.RAILWAY_PRIVATE_DOMAIN, JOURNAL_DB_PASSWORD: preserve(),
+      COPY_DEPLOYMENT: preserve(), COPY_ENDPOINT: preserve(), COPY_REGION: preserve(), COPY_BUCKET: preserve(),
+      COPY_RECIPIENT: preserve(), AWS_ACCESS_KEY_ID: preserve(), AWS_SECRET_ACCESS_KEY: preserve(),
+    },
+  });
   const worker = service('worker', {
     ...app, ...placement(1, 512),
     start: './node hosted/run-worker.ts',
@@ -57,7 +70,7 @@ export const definitionFor = (releaseImage: string) => defineRailway(() => {
   });
   return project('mandarin-journal', {
     variables: { ignore: ['postgres/WAL_ARCHIVE_*'] },
-    resources: [postgres, data, worker, web],
+    resources: [postgres, data, worker, web, copy],
   });
 });
 
