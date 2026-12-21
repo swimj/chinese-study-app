@@ -1,6 +1,8 @@
-# From a lookup gesture to a catalog sense
+<a id="from-a-lookup-gesture-to-a-catalog-sense"></a>
 
-A learner can tap one character or select an exact expression in a reading, a practice card, a Talk message or a Tutor reply. One request answers “what does this mean here?” A separate job decides whether that answer belongs in the dictionary for future lookups. [Architecture overview](../../ARCHITECTURE.md)
+# From a lookup gesture to a sense in the word catalog
+
+A learner can tap one character or select an exact expression in a reading, a practice card, a Talk message or a Tutor reply. One request answers “what does this mean here?” A separate job decides whether that answer belongs in the word catalog for future lookups. [Architecture overview](../../ARCHITECTURE.md)
 
 ## Match the span and decide whether a card fits
 
@@ -11,14 +13,14 @@ flowchart TD
     H["POST /api/reader-lookup<br/>reader-workflow.ts"] --> L["reader-dictionary.ts · lookupLocal<br/>lex.sqlite + learned forms"]
     L --> M["reader-lookup-service.ts<br/>catalog.sqlite + journal senses"]
     M -->|candidate cards| D["reader-decision.ts · decideReaderCard<br/>liquid/d1-ultra"]
-    D -->|"positive winner ≥ 0.85"| Q["Return selected card<br/>catalog or dictionary route"]
+    D -->|"positive winner ≥ 0.85"| Q["Return selected card<br/>catalog route or seed mode’s dictionary route"]
     D -->|negative, low confidence or error| S["reader-model.ts · strong<br/>gpt-6.2-sol by default"]
     M -->|no candidate or decision offline| S
     M -->|Check in context| S
     S -->|usable response| X["Contextual gloss for this occurrence"]
 ```
 
-The default v1 language release supplies two read-only databases. The lexicon identifies spellings. The catalog supplies ordered senses, each with a reading and learner-facing label. A tap gets a proposed span when forward and backward maximum matching agree. A selection can match the exact selected spelling. The service augments the release with the journal's active learned entries. In seed mode, a clear dictionary gloss can supply a candidate when the catalog has none. [Release loader](../../reader-language-release.ts) · [Local matcher](../../reader-dictionary.ts) · [Lookup service](../../reader-lookup-service.ts)
+The default v1 language release supplies two read-only databases. The segmentation lexicon identifies spellings. The word catalog supplies ordered senses, each with a reading and learner-facing label. A tap gets a proposed span when forward and backward maximum matching agree. A selection can match the exact selected spelling. The service augments the release with the journal's active learned entries. In seed mode, a clear CC-CEDICT gloss can supply a candidate when the catalog has none. [Release loader](../../reader-language-release.ts) · [Local matcher](../../reader-dictionary.ts) · [Lookup service](../../reader-lookup-service.ts)
 
 The decision model sees the marked occurrence in its sentence, or the full input if the span crosses a sentence boundary. For one candidate it answers Yes/No. For several it chooses a sense or **None fits**. A positive winner with probability **at least 0.85** returns the stored card. A negative winner, lower probability, timeout (1.2 seconds), missing candidate or unavailable decision service sends the original gesture and full lookup text to the strong model. Sol can choose a span containing a tap and must honor an exact selection. **Check in context** takes that path directly using the previous decision ID. If Sol is offline or returns a provider error, the service can answer an initial reading gesture with an authored example in demo mode or when there were no candidate cards. The offline practice fixture has its own examples. Otherwise the lookup is unavailable. [Decision and cutoff](../../reader-decision.ts) · [Policy](../../decision-policy.ts) · [Context model](../../reader-model.ts) · [Contextual prompt](../../lookup-experiment/models.ts)
 
@@ -38,4 +40,4 @@ flowchart TD
 
 The ledger doubles as the worker's to-do list, and a catalog receipt records its progress. The worker uses the lookup route to decide whether to call the growth judge. An accepted catalog card can link directly to the chosen sense. For other eligible answers the judge sees the passage with its focus, gesture, displayed answer and candidates. It can link an existing sense, add a reusable sense attested by this occurrence, or keep the explanation local to the passage. The worker checks for concurrent catalog changes before publishing and scans the ledger again at startup. An answered, unflagged contextual recheck supersedes the original decision’s support. A wrong-answer flag withdraws the flagged decision’s support, which can hide a learned sense or restore the original decision as evidence. The release databases stay read-only throughout. [Growth queue](../../reader-growth-queue.ts) · [Growth judge](../../reader-growth.ts) · [Catalog publication and visibility](../../reader-catalog.ts)
 
-Practice reads its own projection of the lookup ledger. A gesture and its rechecks count once, using the latest usable, unflagged answer. Its form and sense ID come from the served answer. A later growth receipt can describe a dictionary link without changing what the learner originally saw. This is why one occurrence can improve the catalog while supplying only one encounter toward practice. [Encounter aggregation](../../lookup-encounters.ts) · [Admission and read checks](practice.md)
+Practice reads its own projection of the lookup ledger. A gesture and its rechecks count once, using the latest usable, unflagged answer. Its form and sense ID come from the served answer. A later growth receipt can record a link to a sense in the word catalog without changing what the learner originally saw. This is why one occurrence can improve the catalog while supplying only one encounter toward practice. [Encounter aggregation](../../lookup-encounters.ts) · [Admission and read checks](practice.md)

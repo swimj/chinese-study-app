@@ -1,6 +1,6 @@
 # Mandarin Journal language assets
 
-Release `v1` contains 30,000 Mandarin spellings for exact membership lookup and an indexed catalog of their senses. The public release distributes two archives. The language bundle contains both SQLite databases and their sources and review records. The registry snapshot contains the allocation history for reading and sense IDs. The Git manifest pins both archives and each extracted file by SHA-256. [GitHub Release](https://github.com/swimj/chinese-study-app/releases/tag/journal-language-assets-v1) · [v1 manifest](releases/v1/manifest.json) · [CC-CEDICT attribution](releases/v1/NOTICE.md) · [CC BY-SA 4.0](releases/v1/LICENSE.txt)
+Release `v1` contains a segmentation lexicon of 30,000 Mandarin spellings for exact membership lookup and an indexed word catalog of senses for those spellings. The public release distributes two archives. The language bundle contains both SQLite databases and their sources and review records. The registry snapshot contains the allocation history for reading and sense IDs. The Git manifest pins both archives and each extracted file by SHA-256. [GitHub Release](https://github.com/swimj/chinese-study-app/releases/tag/journal-language-assets-v1) · [v1 manifest](releases/v1/manifest.json) · [CC-CEDICT attribution](releases/v1/NOTICE.md) · [CC BY-SA 4.0](releases/v1/LICENSE.txt)
 
 ## Fetch and verify a release
 
@@ -10,7 +10,7 @@ From `spikes/mandarin-journal/language-assets/` on macOS or Linux, run the comma
 python3 tools/fetch_release.py v1
 ```
 
-The tool checks each archive’s byte length, SHA-256 and members, then installs both under the ignored `.cache/v1/`. An existing v1 cache can fetch just the registry snapshot. Open `.cache/v1/releases/v1/lex.sqlite` for membership and `.cache/v1/releases/v1/catalog.sqlite` for sense menus. The cache also contains the headword projection, candidate lists, evaluations, shards, review receipts, seed catalog, and historical build reports in their original paths. Start with `.cache/v1/reports/release-v1.md` for coverage and `.cache/v1/reports/first-build.md` for the cut comparison.
+The tool checks each archive’s byte length, SHA-256 and members, then installs both under the ignored `.cache/v1/`. An existing v1 cache can fetch just the registry snapshot. Open `.cache/v1/releases/v1/lex.sqlite` to check membership in the segmentation lexicon and `.cache/v1/releases/v1/catalog.sqlite` for sense menus from the word catalog. The cache also contains the headword projection, candidate lists, evaluations, shards, review receipts, seed catalog, and historical build reports in their original paths. Start with `.cache/v1/reports/release-v1.md` for coverage and `.cache/v1/reports/first-build.md` for the cut comparison.
 
 Run the same command again to verify both cached archives and their files offline. A changed or missing file produces an error with its path. The following command downloads a fresh copy and replaces this release's cache.
 
@@ -67,7 +67,9 @@ Use a new release ID for changed data. Start with the compiler's manifest in `re
 
 4. From a clean checkout of that commit, run the fetch command for the new ID and the corresponding build checks.
 
-## Reproduce and resume the lex build
+<a id="reproduce-and-resume-the-lex-build"></a>
+
+## Reproduce and resume the segmentation lexicon build
 
 Run these commands here with the Node version used by the journal. Data paths in the steps below are relative to the selected cache. The Node tools and v1 Python builder default to `.cache/v1/`. To experiment with a copy of the published evidence, copy the data into a fresh directory and select it for the current shell.
 
@@ -81,18 +83,18 @@ The coordinator freezes inputs and accepts attempts in that cache. Evaluation re
 1. Reproduce the pinned projection with `node tools/project-lex.mjs /path/to/cedict_ts.u8`. The source digest, row counts, eligible forms, immutable shard inputs and brief digest are in the cached `shards/lex/manifest.json`. See the [credits](releases/v1/NOTICE.md).
 2. Give a local author the [banding brief](briefs/lex-band-v1.md) and a disjoint list of missing shard IDs. Numbered input blocks are in `shards/lex/inputs/NNNN.tsv`. Write the completed codes for a whole attempt to `../.local/asset-build/submitted/NNNN.WORKER.txt`, using a temporary file and rename. For a rejected attempt, reread the whole shard and use `.r2.txt`, `.r3.txt` and so on.
 3. For coordinator review, run `node tools/review-lex.mjs sample NNNN.WORKER.txt`. Inspect the six random forms, two risk cases and any prior failures. Run the same command with `accept` or `reject`, the filename and a quoted editorial verdict. To withdraw an acceptance after discovering a specific error, use `revoke FILENAME FORM "reason"`. The prior receipt remains in the rejected ledger.
-4. For parallel peer review, each lex worker can run `node tools/peer-review.mjs list WORKER MIN_ID MAX_ID COUNT`. Read all displayed samples and record verdicts with `node tools/peer-review.mjs record WORKER accept FILE1,FILE2 "reason"` or `reject FILE "specific failure"`. The coordinator runs `node tools/peer-review.mjs merge WORKER` to verify each reviewed digest and promote peer decisions. Authors use `node tools/peer-review.mjs revisions WORKER` to find their required rereads.
+4. For parallel peer review, each worker on the segmentation lexicon can run `node tools/peer-review.mjs list WORKER MIN_ID MAX_ID COUNT`. Read all displayed samples and record verdicts with `node tools/peer-review.mjs record WORKER accept FILE1,FILE2 "reason"` or `reject FILE "specific failure"`. The coordinator runs `node tools/peer-review.mjs merge WORKER` to verify each reviewed digest and promote peer decisions. Authors use `node tools/peer-review.mjs revisions WORKER` to find their required rereads.
 5. Run `node tools/merge-lex.mjs --verify-partial` to verify accepted attempts against the frozen inputs and parent receipts. `node tools/status.mjs` counts progress. The release manifest pins the accepted directories. An unaccepted private submission missing after an interruption can be regenerated from its immutable input. The bundle preserves the compact codes, expanded rows and review receipts.
 6. After all 769 shards pass, run `node tools/merge-lex.mjs`. It writes the ranked 20k/30k/40k membership lists, hashes, script and band counts, and 24 samples per band in `lex/candidates/`. Rebuild with `--reverse` and compare file digests. Review those samples, retaining the failed forms and rerunning their owning shards before scoring. Store the sample and candidate-manifest SHA-256 digests, the 24 reviewed forms per band, reviewer, time and all five dispositions in `band-review.json`.
 7. Run `node tools/evaluate-lex.mjs 30000` after freezing the lists. This runs the actual reader matcher on 3,121 taps and the positive and negative controls. `--baseline` can verify the pilot and bundled arm independently. The full comparison writes the score, available cuts, selected cut and newly wrong tap records in `lex/evaluation/`. Run `node tools/explain-boundaries.mjs` to group newly wrong taps by distinct occurrence, including cut membership and the source of each gold form. Inspect each occurrence against the gold annotations. The first run recorded a null selected cut. The product owner subsequently selected the 30k list for v1.
 
 ## Pipeline early catalog work
 
-Run `node tools/claim-early.mjs 8` to claim up to eight additional jobs of at most 32 forms from accepted band A. Give each job's requests and the [generation brief](briefs/catalog-v1.md) to its local author. The brief, schema and model policy contribute to the draft cache key. Each claim records the accepted lex attempt for each key.
+Run `node tools/claim-early.mjs 8` to claim up to eight additional jobs of at most 32 forms from accepted band A. Give each job's requests and the [generation brief](briefs/catalog-v1.md) to its local author. The brief, schema and model policy contribute to the draft cache key. For each key, the claim records which attempt the coordinator accepted during the segmentation lexicon build.
 
 Write the complete UTF-8 JSONL attempt atomically to `../.local/asset-build/catalog/batch-NNNN.WORKER.jsonl`. Inspect `node tools/check-catalog.mjs sample FILENAME`, then use `cache FILENAME "verdict"` or `reject FILENAME "reason"` with the same tool. The accepted draft contains generation rows and a receipt with the sampled keys. On a retry, include the attempt suffix before the extension. Final catalog assembly must check current cut membership and generation inputs again.
 
-Run `node tools/verify-cache.mjs` to verify all claims and cached outputs from the fetched files. The cache may contain forms outside the eventual cut. A held spelling retains its lex grade. Catalog examples and glosses come from the authoring agent's own linguistic knowledge. This build uses the fixture and checked-in pilot data for evaluation.
+Run `node tools/verify-cache.mjs` to verify all claims and cached outputs from the fetched files. The cache may contain forms outside the eventual cut. A held spelling retains its grade from the segmentation lexicon build. Catalog examples and glosses come from the authoring agent's own linguistic knowledge. This build uses the fixture and checked-in pilot data for evaluation.
 
 ### Within-band A priority
 
