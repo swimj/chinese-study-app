@@ -15,9 +15,15 @@ const dir = process.env.JOURNAL_TEST_SOCKET!;
 const admin = connect('postgres', 4, 'journal'), migrator = connect('journal_migrator', 4, 'journal');
 const web = connect('journal_web', 4, 'journal');
 const config = dir + '/pgbackrest.conf';
-const args = ['--config=' + config, '--stanza=journal'];
+const args = ['--config=' + config, '--stanza=main'];
 function backrest(...options: string[]) {
   return execFileSync('pgbackrest', [...args, ...options], { encoding: 'utf8', timeout: 90_000 });
+}
+function probe(data: string) {
+  return execFileSync('sh', ['hosted/recovery/probe.sh'], {
+    env: { PATH: process.env.PATH, PGHOST: dir, PGUSER: 'postgres', PGDATABASE: 'postgres', PGDATA: data },
+    encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
+  });
 }
 function start(cluster: string) {
   execFileSync('pg_ctl', ['-D', cluster, '-l', dir + '/log', '-o',
@@ -39,7 +45,7 @@ lock-path=${dir}/lock
 log-path=${dir}/logs
 spool-path=${dir}/spool
 start-fast=y
-[journal]
+[main]
 pg1-path=${dir}/db
 pg1-socket-path=${dir}
 pg1-user=postgres
@@ -54,11 +60,14 @@ archive_command = 'sh ${dir}/pgbackrest-push %p'
 start(dir + '/db');
 execFileSync('createdb', ['-h', dir, '-U', 'postgres', 'journal']);
 await bootstrap(admin);
+backrest('stanza-create');
+backrest('check');
+const initial = assess(probe(dir + '/db'), 'unknown');
+assert.equal(typeof initial.oldestPendingWalSeconds, 'number');
+assert.equal(initial.checks.worker, 'unknown');
 await migrate(migrator);
 const [a,b] = await Promise.all([1,2].map(async () =>
   verifiedRequest(await provision(migrator, randomUUID(), 'Asia/Shanghai'))));
-backrest('stanza-create');
-backrest('check');
 
 // Hold an actual WAL segment so backup cannot finish the archive check.
 writeFileSync(dir + '/hold', '');
@@ -79,7 +88,10 @@ try {
   assert.equal((await closed)[0], 0, progress);
 }
 backrest('--type=diff', 'backup');
-const backups = JSON.parse(backrest('info', '--output=json'))[0].backup;
+const info = backrest('info', '--output=json');
+const backups = JSON.parse(info)[0].backup;
+const catalog = assess('repo ' + info, 'unknown');
+assert.equal(catalog.lastGoodBackup, new Date(backups[1].timestamp.stop * 1000).toISOString());
 assert.deepEqual(backups.map((item: {type: string}) => item.type), ['full', 'diff']);
 const earlier = await save(web, b, example(2).capture);
 await admin.query('select pg_switch_wal()');
@@ -115,11 +127,7 @@ for (const role of [reader, worker]) {
 assert.equal((await owner.query(`select bool_and(relrowsecurity and relforcerowsecurity) as forced
   from pg_class where relnamespace='journal'::regnamespace and relkind='r'`)).rows[0].forced, true);
 await worker.query('select journal.worker_polled()');
-const metrics = execFileSync('sh', ['hosted/recovery/probe.sh'], {
-  env: { PATH: process.env.PATH, PGHOST: dir, PGUSER: 'postgres', PGDATABASE: 'postgres', PGDATA: restored },
-  encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'],
-});
-const report = assess(metrics, 'unknown');
+const report = assess(probe(restored), 'unknown');
 assert.equal(report.checks.worker, 'ok');
 assert.equal(typeof report.oldestWaitingSeconds, 'number');
 assert.equal(typeof report.totalMiB, 'number');

@@ -216,8 +216,8 @@ export async function lookup(root: string, target: string, from?: string, throug
   }
   try {
     const { git, language, appImage, postgresImage, postgresVersion, migrations } = await verify(root, entry);
-    return { window, deployment: entry.deployment, git, language, appImage, postgresImage, postgresVersion,
-      migration: migrations.at(-1) };
+    return { window, deployment: entry.deployment, manifestSha256: entry.sha256, git, language,
+      appImage, postgresImage, postgresVersion, migration: migrations.at(-1) };
   } catch (error) {
     return { window, error: error instanceof RecoveryError ? error.message : 'Invalid release record' };
   }

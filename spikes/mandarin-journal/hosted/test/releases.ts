@@ -68,6 +68,7 @@ export async function releases(pool: Pool, admin: Pool) {
     assert.equal(output.status, 0);
     assert.deepEqual(output.language, release.language);
     assert.equal(output.git, release.git);
+    assert.equal(output.manifestSha256, entry.sha256);
     assert.equal(output.appImage, release.appImage);
     assert.doesNotMatch(readFileSync(join(root, entry.deployment,'release.json'),'utf8'), /SECRET_NOTE|\.env/);
   }
