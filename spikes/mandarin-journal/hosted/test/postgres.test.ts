@@ -10,6 +10,7 @@ import { checkSession, signOut } from '../storage/sessions.ts';
 import { claim, finish, loadInput } from '../storage/jobs.ts';
 import { bind, transaction, AccessDenied, queue, scoped, verifiedRequest, type RequestScope } from '../storage/transaction.ts';
 import { runWorker, stub, workOnce } from '../worker.ts';
+import { settings } from '../import/records.ts';
 import { hostedId } from '../import/area.ts';
 import { destinationTables, runImport } from '../import/run.ts';
 import { readSource } from '../source/reader.ts';
@@ -49,8 +50,9 @@ async function workerFor(scope: RequestScope) {
   return found;
 }
 
-const tables = ['action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
-  'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'];
+const importedTables = ['board_groups','hidden_items','intake_pieces','media','media_decisions','media_work','word_intakes'];
+const tables = [...importedTables, 'action_encounters', 'actions', 'attachments', 'encounters', 'growth', 'import_ids', 'imports', 'interpretations',
+  'jobs', 'lookups', 'originals', 'pieces', 'receipts', 'settings', 'trace', 'wrong_flags'].sort();
 
 test('all learner relations have forced RLS, a primary key and learner-first indexes and references', async () => {
   const { rows } = await admin.query(`
@@ -88,11 +90,16 @@ test('runtime roles cannot administer, assume the owner, see control data or cha
       from pg_roles r where rolname = current_user`);
     assert.equal(rows[0].elevated, false);
     for (const query of ['select * from control.signed_out', 'select * from control.learners', 'set role journal_owner',
-      'set role journal_importer', 'select journal.lock_import()', 'select * from journal.imports',
+      ...importedTables.map(table => 'select * from journal.' + table),
+      'select pictures from journal.settings', 'set role journal_importer', 'select journal.lock_import()', 'select * from journal.imports',
       'select * from journal.import_ids',
       'truncate journal.jobs', 'alter table journal.pieces disable row level security']) {
       await assert.rejects(pool.query(query), { code: '42501' });
     }
+  }
+  for (const table of importedTables) {
+    await assert.rejects(worker.query('select learner_id from journal.' + table), { code: '42501' });
+    await assert.rejects(web.query('delete from journal.' + table), { code: '42501' });
   }
   await assert.rejects(web.query('select * from journal.work_queue()'), { code: '42501' });
   await assert.rejects(web.query('select lease_token from journal.jobs'), { code: '42501' });
@@ -213,7 +220,7 @@ test('late save failure rolls back every row. Concurrent replay has one effect a
   await assert.rejects(save(web, a, { ...capture, jpeg: image(6) }), RequestConflict);
   await assert.rejects(save(web, a, { ...capture, note: 'different' }), RequestConflict);
   const saved = await counts();
-  for (const name of tables) assert.equal(saved[name], ['import_ids','imports','interpretations','trace','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
+  for (const name of tables) assert.equal(saved[name], [...importedTables,'import_ids','imports','interpretations','trace','growth','lookups','wrong_flags'].includes(name) ? 0 : 1, name);
 });
 
 test('strict body, existing JPEG structure and size checks plus bounds on both dimensions', () => {
@@ -540,7 +547,12 @@ async function snapshot(owner: string) {
     `select xmin::text, * from journal.${table} where learner_id=$1 order by ctid`, [owner])).rows));
 }
 
-test('offline foundation rehearsal, two databases, no partial writes or replay writes', async t => {
+test('a missing legacy picture setting has the local default, invalid values fail', () => {
+  assert.equal(settings.parse({}).pictures, 'normal');
+  assert.throws(() => settings.parse({ pictures: 'unknown' }));
+});
+
+test('offline saved pieces and board rehearsal, two databases, no partial writes or replay writes', async t => {
   const f = await sealedJournal(), other = await sealedJournal(), wrong = await sealedJournal('seed');
   t.after(() => { f.cleanup(); other.cleanup(); wrong.cleanup(); });
   const source = readSource(f.copy, f.manifest);
@@ -577,7 +589,7 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
   }), { code: '42501' });
   const bBefore = await snapshot(b.learnerId);
   const empty = await snapshot(owner);
-  for (const table of ['originals','encounters','imports']) {
+  for (const table of ['originals','encounters','intake_pieces','media_work','imports']) {
     await admin.query('revoke insert on journal.' + table + ' from journal_importer');
     try { await assert.rejects(load, { code: '42501' }); }
     finally { await admin.query('grant insert on journal.' + table + ' to journal_importer'); }
@@ -593,19 +605,39 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
   finally { await admin.query('drop function journal.damage_note() cascade'); }
   assert.deepEqual(await snapshot(owner), empty);
   const counts = await load();
-  assert.deepEqual(counts.foundation, { settings: 1, attachments: 1, originals: 2, saved: 3,
-    hiddenPieces: 1, encounters: 3, actions: 3, receipts: 3, actionEncounters: 3 });
+  assert.deepEqual(counts.foundation, { settings: 1, attachments: 1, originals: 3, saved: 6,
+    hiddenPieces: 1, hiddenByGroup: 1, encounters: 6, actions: 4, receipts: 4, actionEncounters: 3 });
+  assert.deepEqual(counts.board, { archivedGroups: 1, deletedGroups: 1, hiddenItems: 1, intakes: 3, intakePieces: 2,
+    media: 2, mediaDecisions: 2, mediaJobs: 1, pictures: 1 });
   assert.equal(counts.held.externalReviews, 1);
+  assert.equal(counts.held.wordPreparation, 1);
+  assert.equal(counts.held.clarifications, 1);
+  assert.equal(counts.held.media, 1);
+  for (const name of ['saved','hiddenPieces','archivedGroups','deletedGroups','settings','intakes','media','mediaDecisions','mediaJobs']) {
+    assert.ok(!(name in counts.waiting.journal), name);
+  }
+  for (const name of ['activity','attempts','readingImports','tutorMessages','annotations','withdrawnWords']) {
+    assert.ok(name in counts.waiting.journal, name);
+  }
+  assert.ok('dev_notes' in counts.waiting.tables && 'decisions' in counts.waiting.sidecars);
   assert.equal(counts.waiting.journal.threads, 1);
-  assert.equal(counts.unknown.missingOriginals, 1);
-  assert.equal(counts.unknown.actionTimes, 2);
-  assert.equal(counts.unknown.missingReceipts, 1);
+  assert.equal(counts.unknown.missingOriginals, 3);
+  assert.equal(counts.unknown.actionTimes, 3);
+  assert.equal(counts.unknown.missingReceipts, 3);
   const historical = await admin.query(`
     select p.original_id,p.saved_at,p.saved->'triage'->>'requestId' as request,e.occurred_at
     from journal.pieces p join journal.encounters e using(learner_id,piece_id)
     where learner_id=$1 and piece_id=$2`, [owner, hostedId(owner,'piece',f.legacy)]);
   assert.deepEqual(historical.rows, [{ original_id: null, saved_at: null, occurred_at: null,
     request: hostedId(owner,'request',f.pending) }]);
+  const linked = await admin.query(`
+    select i.content->'history' as history, i.first_clarification_id, r.piece_id, o.note
+    from journal.word_intakes i join journal.intake_pieces r using (learner_id,intake_id)
+    join journal.pieces p on p.learner_id=i.learner_id and p.piece_id=i.external_note_id
+    join journal.originals o on o.learner_id=p.learner_id and o.original_id=p.original_id
+    where i.learner_id=$1 and i.intake_id=(p.saved->'triage'->'words'->0->>'intakeId')::uuid order by r.position`, [owner]);
+  assert.deepEqual(linked.rows, [f.word, f.legacy].map(key => ({ note: f.quote, piece_id: hostedId(owner,'piece',key),
+    history: source.state.wordIntakes[0].history, first_clarification_id: hostedId(owner,'request',f.reply) })));
   const before = await snapshot(owner);
   assert.deepEqual(await load(), counts);
   assert.deepEqual(await compare(), counts);
@@ -647,7 +679,31 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
       }
     });
     const active = verifiedRequest(await setEnabled(migrator, own, true));
-    assert.deepEqual((await history(web, active)).map(r => r.pieceId), [piece(own)]);
+    const list = await history(web, active);
+    const visible = [f.word, f.external, f.legacy, f.visible];
+    assert.deepEqual(list.map(r => r.pieceId), visible.map(key => hostedId(own,'piece',key)));
+    for (const key of visible) {
+      assert.equal(await reopen(web, active, hostedId(foreign,'piece',key)), null);
+    }
+    const word = await reopen(web, active, list[0].pieceId);
+    assert.equal(word?.note, null);
+    assert.deepEqual(word.saved?.word, source.state.saved.find(item => item.id === f.word)?.word);
+    assert.deepEqual(word.media, [{ caption: '伞', url: 'https://example.test/source',
+      credit: 'Example photographer', license: 'CC0' }]);
+    const external = await reopen(web, active, list[1].pieceId);
+    assert.equal(external?.note, f.quote);
+    assert.equal(external.saved?.detail, 'Later explanation');
+    const legacy = await reopen(web, active, list[2].pieceId);
+    assert.equal(legacy?.note, null);
+    assert.deepEqual(legacy.jpeg, f.jpeg);
+    assert.equal(list[2].saved, null);
+    // The passage citation remains queryable even though the document
+    // group is gone. The local board filed this note in Loose ends.
+    assert.deepEqual(legacy.saved?.reference, {
+      kind: 'reading', label: 'Concert', quote: '演唱会', id: hostedId(own,'reading','after-the-show/opening'),
+      documentId: hostedId(own,'reading','after-the-show'), paragraphId: hostedId(own,'paragraph','after-the-show/opening'),
+    });
+    assert.equal(await reopen(web, active, hostedId(own,'piece',f.deleted)), null);
     const reopened = await reopen(web, active, piece(own));
     assert.equal(reopened?.note, f.text);
     assert.deepEqual(reopened.jpeg, f.jpeg);
@@ -670,8 +726,24 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
     ['attachments','bytes','attachment_id',hostedId(owner,'attachment',source.state.saved[0].attachmentId!),image(3)],
     ['pieces','original_id','piece_id',piece(owner),hostedId(owner,'original',f.hidden)],
     ['pieces','saved_order','piece_id',piece(owner),99],
+    ['pieces','group_hidden','piece_id',hostedId(owner,'piece',f.deleted),false],
     ['pieces','hidden_order','piece_id',hostedId(owner,'piece',f.hidden),null],
     ['actions','recorded_order','action_id',hostedId(owner,'action',f.visible),999],
+    ['settings','pictures','learner_id',owner,'off'],
+    ['board_groups','position','disposition','deleted',5],
+    ['board_groups','kind','disposition','deleted','chat'],
+    ['hidden_items','action_id','kind','media',null],
+    ['word_intakes','initial_action_id','status','pending',null],
+    ['word_intakes','content','intake_id',hostedId(owner,'intake',f.intake),{ history: [] }],
+    ['word_intakes','external_note_id','intake_id',hostedId(owner,'intake',f.intake),piece(owner)],
+    ['intake_pieces','piece_id','position',0,piece(owner)],
+    ['intake_pieces','position','piece_id',hostedId(owner,'piece',f.word),10],
+    ['media','reactions','position',0,{}],
+    ['media','credit','position',0,null],
+    ['media','anchor_id','position',0,piece(owner)],
+    ['media_decisions','media_id','position',0,null],
+    ['media_decisions','content','position',1,{}],
+    ['media_work','status','work_id',hostedId(owner,'mediaJob',f.work),'done'],
     ['import_ids','source_id','hosted_id',piece(owner),'another'],
   ] as const) {
     const where = ' where learner_id=$1 and ' + key + '=$2';
@@ -683,6 +755,20 @@ test('offline foundation rehearsal, two databases, no partial writes or replay w
     finally { await change(prior.rows[0].previous); }
   }
   await compare();
+  const active = verifiedRequest(await setEnabled(migrator, owner, true));
+  const { capture } = example(87);
+  const fresh = await save(web, active, capture);
+  const scope = await workerFor(active);
+  for (let i = 0; i < 3; i++) {
+    assert.ok(await workOnce(worker, scope, async () => { throw new Error('synthetic failure'); }));
+    await admin.query('update journal.jobs set available_at=now() where learner_id=$1', [owner]);
+  }
+  const failed = await reopen(web, active, fresh.pieceId);
+  assert.equal(failed?.status, 'failed');
+  assert.equal(failed.note, capture.note);
+  assert.deepEqual(failed.jpeg, capture.jpeg);
+  assert.equal((await history(web, active))[0].pieceId, fresh.pieceId);
+  assert.deepEqual((await reopen(web, active, piece(owner)))?.jpeg, f.jpeg);
   const populated = await learner();
   await save(web, populated, example(22).capture);
   await setEnabled(migrator, populated.learnerId, false);

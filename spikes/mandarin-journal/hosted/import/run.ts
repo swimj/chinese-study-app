@@ -7,11 +7,12 @@ import { versions } from '../storage/admin.ts';
 import { bind, transaction } from '../storage/transaction.ts';
 import { compareRows, mappings, type Area, type Counts } from './area.ts';
 import { foundation } from './foundation.ts';
+import { board, boardTables } from './board.ts';
 
-const converter = 'foundation-v1';
-const areas: Area[] = [foundation];
+const converter = 'board-v2';
+const areas: Area[] = [foundation, board];
 const deferredTables = ['jobs','interpretations','trace','lookups','wrong_flags','growth'];
-const loadedTables = ['attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
+const loadedTables = [...boardTables, 'attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
 
 export const destinationTables = [...loadedTables, ...deferredTables, 'imports', 'settings'];
 
@@ -33,12 +34,17 @@ function report(source: Source, plans: ReturnType<Area>[]) {
   const waitingTables = Object.fromEntries(Object.entries(tables)
     .filter(([, t]) => t.category !== 'rebuildable')
     .map(([name, t]) => [name, t.rows - (name === 'receipts' ? loaded.receipts : 0)]));
+  const remaining = Object.fromEntries(Object.entries(journal).filter(([name, total]) => {
+    const converted = name === 'hiddenPieces' ? loaded.hiddenPieces + loaded.hiddenItems : loaded[name];
+    if (converted === undefined) return true;
+    if (converted !== total) throw new Error('Incomplete journal area');
+    return false;
+  }));
   return {
-    foundation: loaded, held: outstanding, unknown, exclusions, unreferenced,
+    foundation: plans[0].loaded, board: plans[1].loaded, held: outstanding, unknown, exclusions, unreferenced,
     waiting: {
       tables: waitingTables,
-      journal: { ...journal, saved: journal.saved - loaded.saved,
-        hiddenPieces: journal.hiddenPieces - loaded.hiddenPieces, settings: 1 },
+      journal: remaining,
       sidecars: { ...sidecars, attachments: sidecars.attachments - loaded.attachments },
     },
   };

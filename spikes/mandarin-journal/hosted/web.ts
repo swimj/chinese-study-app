@@ -111,7 +111,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     res.writeHead(200, { 'Content-Type': 'image/jpeg' });
     return res.end(jpeg);
   }
-  return json({ note, image: !!jpeg, result, status: status === 'unrequested' ? status : status === 'done' ? 'ready' :
+  const { saved, media } = opened;
+  const reference = saved?.reference;
+  const display = saved && { title: saved.title, detail: saved.detail, source: saved.source, word: saved.word,
+    reference: reference && { kind: reference.kind, label: reference.label, quote: reference.quote }, media };
+  return json({ note, ...(display && { piece: display }), image: !!jpeg, result, status: status === 'unrequested' ? status : status === 'done' ? 'ready' :
     ['cancelled', 'failed'].includes(status) ? 'failed' : 'pending' });
 }
 

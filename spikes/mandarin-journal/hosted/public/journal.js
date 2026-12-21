@@ -251,6 +251,35 @@ function savedText(text, path, active) {
   return [paragraph, selection, feedback, results];
 }
 
+function importedPiece({ piece, note }) {
+  const { title, detail, source, word, reference, media } = piece;
+  const content = [element('h2', title || 'Saved piece')];
+  if (detail) content.push(element('p', detail));
+  if (word) {
+    content.push(element('p', [word.pinyin, word.meaning, word.example, word.translation].filter(Boolean).join('\n')));
+  }
+  if (source) content.push(element('strong', 'Source'), element('p', source));
+  if (reference) {
+    const label = { reflection: 'Conversation', annotation: 'Annotation', reading: 'Reading', attempt: 'Practice attempt' };
+    content.push(element('p', [reference.label, reference.quote, label[reference.kind] + ' not available yet.']
+      .filter(Boolean).join('\n')));
+  }
+  for (const item of media) {
+    const link = element('a', 'Media source · ' + item.caption);
+    if (!URL.canParse(item.url) || !['http:', 'https:'].includes(new URL(item.url).protocol)) continue;
+    link.href = item.url;
+    link.rel = 'noreferrer';
+    link.target = '_blank';
+    content.push(link, element('p', [item.credit, item.license].filter(Boolean).join(' · ')));
+  }
+  if (note === null) content.push(element('p', 'No original was recorded.'));
+  else {
+    content.push(element('strong', 'Original'));
+    if (note) content.push(element('p', note));
+  }
+  return content;
+}
+
 let selection = 0;
 async function openNote(id) {
   const section = byId('original'), selected = ++selection;
@@ -265,8 +294,9 @@ async function openNote(id) {
     if (!active()) return;
     const status = element('p', '');
     status.setAttribute('role', 'status');
-    const content = note.status === 'unrequested' ? [element('p', note.note)] : savedText(note.note, path + '/lookups', active);
-    section.replaceChildren(element('h2', 'Saved note'), ...content, status);
+    const content = note.piece ? importedPiece(note) :
+      [element('h2', 'Saved note'), ...savedText(note.note, path + '/lookups', active)];
+    section.replaceChildren(...content, status);
     if (note.image) {
       const blob = await request(path + '/image');
       if (!active()) return;

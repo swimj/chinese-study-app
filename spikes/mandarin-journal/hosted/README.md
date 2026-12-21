@@ -102,7 +102,7 @@ Run `npm test` separately for the local Journal. Those tests need no PostgreSQL.
 
 ## Offline import boundary
 
-The [offline command](RUNBOOK.md#rehearse-the-offline-foundation-import)
+The [offline command](RUNBOOK.md#rehearse-the-offline-import)
 rechecks the sealed copy on every run. [One transaction](import/run.ts)
 locks the migration history and disabled learner, checks for an empty
 journal except the provisioned settings row, and publishes the ID map,
@@ -118,12 +118,30 @@ from receipt row order. Each saved item has a piece and encounter. Only a
 linked home capture or external moment supplies an immutable original.
 The event preserves exact text, even an empty string for an image. Display
 fields, source context, focus and references stay separate. Historical
-and derived pieces can lack originals. The current capture history shows
-visible originals and skips interpretation and lookup controls for imports.
+and derived pieces can lack originals. History can open the saved fields and
+screenshot alone. It labels missing originals and unavailable sources,
+and skips interpretation and lookup controls for imports.
 Deletion, pending review and word intake links identify other relevant
 requests. Missing receipts leave no invented action. Unlinked receipts
 wait for later areas. Local SHA-256 fingerprints over serialized actions
 retain their own format and cannot satisfy a hosted save retry.
+
+The [board area](import/board.ts) preserves group dispositions and the
+positions of non-saved deletions in the same sequence as saved deletions.
+The list, detail and image routes exclude individually hidden pieces and
+those hidden by a group in the [local projection](import/visibility.ts).
+Only that visibility flag travels with the piece. Placement never creates
+a source link, and a citation alone does not hide a piece. Reading keys retain
+their mapped document and, when present, passage and annotation IDs.
+
+For a saved word, follow `intake_pieces` by learner and piece to
+`word_intakes` for the request, exchanges and optional external note.
+Follow that piece to `originals` for the learner's exact wording. The
+reverse path uses the note's mapped triage intake IDs and ordered results.
+Media anchors use the same piece, annotation and reading IDs. Only
+labelled source links and credits reach the page. Media work and word
+requests retain their recorded status outside the worker queue. See
+[migration 005](storage/migrations/005_board.sql) for tables and grants.
 
 To extend the import, add an [area](import/area.ts) to the ordered list in
 [run.ts](import/run.ts) and bump the converter version. Resolve IDs and

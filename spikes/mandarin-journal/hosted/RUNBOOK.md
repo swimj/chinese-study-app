@@ -31,13 +31,17 @@ Only Playwright intercepts the two external Clerk scripts and supplies
 locally signed short-lived tokens. The package has no issuer fixture, private
 signing key, test login route or bypass flag. No Clerk account is needed.
 
-## Rehearse the offline foundation import
+## Rehearse the offline import
 
 Use synthetic data only. From the full Journal checkout with the dependencies
 and v1 assets above, `npm run test:hosted` creates a [sealed fixture](test/sealed.ts)
 and loads it into two empty PostgreSQL 17 databases. It tests interruption,
 comparison failure, retry and learner isolation. The offline importer stays
 out of the web and worker package.
+
+Use migration `005_board` and converter `board-v2` together. A rehearsal
+loaded by `foundation-v1` cannot be upgraded in place. Start again in an
+empty database. Preserve the previous database and sealed input.
 
 For a manual rehearsal use a fresh, dedicated test cluster and database
 `journal`. Follow [installation](#fresh-linux-installation) through bootstrap,
@@ -67,12 +71,15 @@ workers and model egress off.
    ```
 
 3. Expect exit zero and the same counts twice. `foundation` covers the
-   [saved records](README.md#offline-import-boundary). `waiting` counts
-   the remaining logical categories and physical tables separately. The
-   journal blob still contains other settings and the event ledger still
-   awaits conversion even where it supplied original text. Counts overlap.
-   `held` reports unfinished work left in the sealed set. Nothing queues
-   or resumes it. Review `unknown`, `unreferenced` and `exclusions` too.
+   [saved records](README.md#offline-import-boundary), including individually
+   hidden saves and those hidden by group placement. `board` covers the
+   other hidden pieces, archived and deleted groups, word requests and
+   results, media, decisions, work and the pictures setting.
+   `held` includes pending word preparation, clarifications, external
+   reviews and media jobs. No worker resumes them. `waiting` lists remaining
+   journal collections, physical tables and sidecars separately. Counts overlap.
+   The event ledger still awaits conversion even where it supplied original text.
+   Review `unknown`, `unreferenced` and `exclusions` too.
    Keep the account disabled. This verifies a partial rehearsal only.
 4. If interrupted, repeat the identical load. A committed receipt changes
    the command to verification only. On refusal, run the source checker
