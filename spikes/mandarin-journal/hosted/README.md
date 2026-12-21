@@ -10,8 +10,9 @@ The local Journal keeps its own entry point and data. The
 ## How a tab stays with its learner
 
 [Web](web.ts) exposes only the sign-in shell, its two assets, health, view
-bootstrap, sign-out, saves, their images, saved-text lookups, quick chats
-and Tutor follow-ups. The browser sends a Clerk bearer token on every private request. [Verification](auth.ts) checks RS256 with a
+bootstrap, sign-out, saves, their images, saved-text lookups, quick chats,
+Tutor follow-ups, readings and bookmarks. The browser sends a Clerk bearer token
+on every private request. [Verification](auth.ts) checks RS256 with a
 pinned public key, issuer, required authorized party, times, v2 session claims
 and the enabled database binding. There is no enrollment path over HTTP.
 
@@ -167,8 +168,8 @@ end, and ordered `takeaways` point to a turn in that same thread.
 `tutor_messages` has its own order. A missing historical ID stays null.
 The [conversation importer](import/conversations.ts) retains each recorded
 citation and resolves existing saved references to threads and reflections.
-Reading, annotation and attempt references keep mapped IDs and remain
-unavailable. The attachment store includes screenshots found only in history.
+Reading references resolve to the stored document and optional paragraph.
+Annotation and attempt targets still await import. The attachment store includes screenshots found only in history.
 
 [Server reads](storage/conversations.ts) require a verified learner.
 `loadConversation` returns the chat bar flag, board disposition and individual
@@ -185,8 +186,38 @@ thread ID. It returns null for a missing or foreign selection. The
 turns, other chats in thread order with their titles as sources, all Tutor
 messages and imported saved items in order. It includes hidden material
 just as the local Tutor does. It omits image bytes and board metadata.
-`recentReadings` and `annotations` await reading and annotation import.
-The caller supplies the new request separately. The reply worker uses the smaller projections below.
+By default, an ask in Talk uses the thread source. A linked reading uses
+the local discussion excerpt around the bookmark. Built-in chats match
+only a complete pinned snapshot. For an independent Tutor request, supply
+the trigger and its own source, even when that source is empty. For asks, `recentReadings` includes up to three openings, with
+only the title when the source already contains the opening. Undated places
+follow dated visits. Annotations await import. No reply is generated.
+
+## Library and bookmarks
+
+[Migration 011](storage/migrations/011_readings.sql) adds four learner tables.
+`readings` stores ordered snapshots and provenance. `reading_paragraphs`
+keeps the exact text, headings, order and cumulative non-whitespace character
+counts. The [converter](import/readings.ts) checks the built-in collection
+digest and copies both stories into the same store as imports. Paragraph
+map keys include the local document ID. `reading_imports` links historical
+actions to documents only where a receipt recorded the association.
+
+[GET /api/readings](storage/readings.ts) returns summaries without paragraph
+text. As in the local Library, archived and deleted groups stay off the
+shelf. Direct citations can still open the snapshot. GET
+`/api/readings/:id` returns ordered paragraphs and the bookmark. Neither
+read changes progress. Missing and foreign targets return 404.
+
+POST `/api/readings/:id/position` takes `paragraphId`, `revision` and
+`setBookmark`. Within the learner lock, a session check fences logout and
+the current revision fences stale or repeated requests, including manual
+rewinds. A 412 stops that tab's saves until the learner reopens the reading.
+`reading_progress` records each successful visit and its order. A known
+null sitting start means before the first paragraph. An absent historical
+start stays unknown until the next visit. The [local rules](../reading.ts)
+start a new sitting after three hours, count characters through the bookmark
+and keep completion even after a deliberate rewind.
 
 ## Sending and retrying
 
@@ -223,8 +254,8 @@ accepted user message and passes that message separately. The
 Neither stub receives credentials, tools, request IDs or learner IDs.
 
 - The conversation partner receives the title, source and previous 12
-  turns of this chat, as in [friendTurn](../tutor.ts). For a discussion
-  whose reading is unavailable it falls back to the title.
+  turns of this chat, as in [friendTurn](../tutor.ts). Linked readings use
+  the discussion excerpt at the bookmark. Chats without a source use the title.
 - The Tutor receives a Home question, the last eight prior Tutor turns and
   the active Talk title when present, as in [ask](../situations/ask.ts).
   A new journal can have no active Talk thread. Hosted sends structured
@@ -233,8 +264,9 @@ Neither stub receives credentials, tools, request IDs or learner IDs.
   display fields. An imported piece can lack an original. The selected
   screenshot travels as exact bytes, preferring the original attachment
   over the saved copy. The local text follow-up does not resend the image.
-  Recent readings, annotation history, recall and practice tools are
-  unavailable here. The stub always returns a plain reply with no action.
+  The Tutor also receives up to three recent reading openings. Annotation
+  history, recall and practice tools are unavailable here. The stub always
+  returns a plain reply with no action.
 
 The [publication transaction](storage/reply-worker.ts) is the place to
 persist a future Tutor action with its answer. Nothing here routes new

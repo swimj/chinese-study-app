@@ -293,6 +293,8 @@ Keep them disconnected, including from older builds.
   stays pending until the operator releases or cancels it. Local action
   fingerprints predate import and their original request JSON may be absent.
   The checker verifies their shape, relationships, mappings and import
-  receipt counts. For independent content comparison retain the sealed
+  receipt counts. For imported readings it checks document and paragraph
+  mappings, paragraph order, receipt links and progress anchors. A bookmark
+  may have moved since import. For independent content comparison retain the sealed
   source under the applicable retention policy. A self-consistent database
   and archive cannot prove absence of tampering by their administrator.

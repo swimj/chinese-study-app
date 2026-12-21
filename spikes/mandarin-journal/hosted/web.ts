@@ -11,6 +11,7 @@ import { AccessDenied } from './storage/transaction.ts';
 import { gesture, InvalidFocus, NoEntry } from './reader.ts';
 import * as chat from './storage/replies.ts';
 import * as reader from './storage/lookups.ts';
+import { library, openReading, savePosition } from './storage/readings.ts';
 import { stage } from './stages.ts';
 
 const config = browserConfig();
@@ -21,6 +22,7 @@ const asset = (name: string) => readFileSync(new URL('./public/' + name, import.
 const shell = asset('index.html').replaceAll('ISSUER', config.issuer).replaceAll('PUBLISHABLE', config.publishable);
 const client = asset('journal.js'), style = asset('journal.css');
 const requestKey = z.strictObject({ requestId: z.uuid() });
+const position = z.strictObject({ paragraphId: z.uuid(), revision: z.int().nonnegative(), setBookmark: z.boolean() });
 const capture = z.strictObject({
   requestId: z.uuid(), note: z.string().max(20000).refine(value => !!value.trim()),
   jpeg: z.base64().optional(),
@@ -76,6 +78,7 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const conversation = /^\/api\/(?:quick\/([a-f0-9-]{36})|saves\/([a-f0-9-]{36})\/tutor)(?:\/(retry|close))?$/.exec(path);
   const piece = /^\/api\/saves\/([a-f0-9-]{36})(\/image)?$/.exec(path);
   const lookup = /^\/api\/saves\/([a-f0-9-]{36})\/lookups(?:\/([a-f0-9-]{36})(?:\/(wrong)(?:\/([a-f0-9-]{36}))?)?)?$/.exec(path);
+  const reading = /^\/api\/readings(?:\/([a-f0-9-]{36})(\/position)?)?$/.exec(path);
   const post = req.method === 'POST';
   if (conversation) {
     const [, thread, pieceId, action] = conversation;
@@ -83,6 +86,9 @@ async function route(req: IncomingMessage, res: ServerResponse) {
         (!post && (action || req.method !== 'GET'))) return send(404);
   } else if (path === '/api/quick') {
     if (!post && req.method !== 'GET') return send(404);
+  } else if (reading) {
+    if (req.method !== (reading[2] ? 'POST' : 'GET') ||
+        (reading[1] && !z.uuid().safeParse(reading[1]).success)) return send(404);
   } else if (lookup) {
     const [, parent, id, wrong, flag] = lookup;
     if ([parent, id, flag].some(value => value && !z.uuid().safeParse(value).success)) return send(404);
@@ -129,6 +135,20 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     await checkSession(pool, scope, sid);
     return result ? json(result) : send(404);
   }
+  if (reading) {
+    const id = reading[1];
+    if (post) {
+      const input = position.parse(await body(req));
+      await stage('reading.accepted', scope.learnerId);
+      const result = await savePosition(pool, scope, sid, id, input);
+      await checkSession(pool, scope, sid);
+      if (!result) return send(404);
+      return 'stale' in result ? send(412) : json(result);
+    }
+    const result = id ? await openReading(pool, scope, id) : await library(pool, scope);
+    await checkSession(pool, scope, sid);
+    return result ? json(result) : send(404);
+  }
   if (lookup) {
     const [, parent, id, , flag] = lookup;
     const result = !post ? await reader.history(pool, scope, parent, id, flag) :
@@ -157,7 +177,8 @@ async function route(req: IncomingMessage, res: ServerResponse) {
   const { saved, media } = opened;
   const reference = saved?.reference;
   const display = saved && { title: saved.title, detail: saved.detail, source: saved.source, word: saved.word,
-    reference: reference && { kind: reference.kind, label: reference.label, quote: reference.quote }, media };
+    reference: reference && { kind: reference.kind, label: reference.label, quote: reference.quote,
+      ...(reference.documentId && { documentId: reference.documentId, paragraphId: reference.paragraphId }) }, media };
   return json({ note, ...(display && { piece: display }), image: !!jpeg, result, status: status === 'unrequested' ? status : status === 'done' ? 'ready' :
     ['cancelled', 'failed'].includes(status) ? 'failed' : 'pending' });
 }

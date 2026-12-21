@@ -1,4 +1,6 @@
 import type { Pool, PoolClient } from 'pg';
+import { readingDiscussion, recentReadings } from './readings.ts';
+import type { TurnContext } from '../../tutor.ts';
 import type { State } from '../../journal.ts';
 import { conversationContext } from '../../conversation-context.ts';
 import { scoped, type RequestScope, type WorkerScope } from './transaction.ts';
@@ -90,7 +92,7 @@ async function conversation(db: PoolClient, owner: string, threadId: string) {
     left join journal.attachments a using (learner_id, attachment_id)
     where m.learner_id=$1 and m.thread_id=$2 order by m.position`, [owner, threadId]);
   return { id: threadId, title: t.title, source: t.source,
-    reading: t.reading_id ? { id: t.reading_id, available: false } : null,
+    reading: t.reading_id ? { id: t.reading_id, available: true } : null,
     quickChatAt: t.quick_chat_at?.toISOString() ?? null, hiddenFromBar: t.hidden_from_bar,
     active: t.active, disposition: t.disposition,
     turns: turns.rows.map(row => ({ ...opened(row), id: row.message_id })) };
@@ -137,12 +139,13 @@ type PieceRow = {
   saved: Omit<Saved, 'id' | 'savedAt' | 'attachmentId'> & { missingDeletion?: string };
 };
 
-// recentReadings and annotations await their own import areas. The caller
-// supplies the new request separately. All history comes from this scope.
-export function loadTutorContext(pool: Pool, scope: RequestScope | WorkerScope, threadId?: string) {
+// An ask may already include an opening. Whole-reading chats use the
+// stored snapshot around the current bookmark as their source.
+export function loadTutorContext(pool: Pool, scope: RequestScope | WorkerScope, threadId?: string,
+  request: { trigger: TurnContext['trigger']; source?: string } = { trigger: 'ask' }) {
   return scoped(pool, scope, async (db, owner) => {
-    const chats = await db.query<{ id: string; title: string; active: boolean }>(`
-      select t.thread_id as id,t.title,a.thread_id is not null as active
+    const chats = await db.query<{ id: string; title: string; active: boolean; reading_id: string | null; source: string | null }>(`
+      select t.thread_id as id,t.title,t.reading_id,t.source,a.thread_id is not null as active
       from journal.threads t left join journal.active_thread a using (learner_id,thread_id)
       where t.learner_id=$1 order by t.position`, [owner]);
     const threads: State['threads'] = chats.rows.map(t => ({ id: t.id, title: t.title, turns: [] }));
@@ -166,6 +169,14 @@ export function loadTutorContext(pool: Pool, scope: RequestScope | WorkerScope, 
       ...forContext(item), id: piece_id, ...(saved_at && { savedAt: saved_at.toISOString() }),
       ...(saved_attachment && { attachmentId: saved_attachment }),
     }));
-    return conversationContext({ tutor: messages.rows.map(row => forContext(message(row))), threads, saved }, chat);
+    // A standalone Tutor ask borrows the active chat's history, never its
+    // source. Even an explicitly empty source belongs to that new request.
+    const thread = chats.rows.find(t => t.id === chat.id)!;
+    const source = request.source ?? (thread.reading_id
+      ? await readingDiscussion(db, owner, thread.reading_id) : thread.source ?? '');
+    return {
+      ...conversationContext({ tutor: messages.rows.map(row => forContext(message(row))), threads, saved }, chat),
+      source, recentReadings: request.trigger === 'ask' ? await recentReadings(db, owner, source) : undefined,
+    };
   });
 }

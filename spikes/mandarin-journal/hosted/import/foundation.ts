@@ -16,7 +16,7 @@ export function instant(value?: string | null) {
 // Reading references can address the document, a passage or an annotation.
 export function mapReference(ref: NonNullable<z.infer<typeof savedItem>['reference']>, id: Resolve) {
   const [document, paragraph, annotation] = ref.id.split('/');
-  return { ...ref, id: id(ref.kind, ref.id), available: ref.kind === 'reflection',
+  return { ...ref, id: id(ref.kind, ref.id), available: ref.kind === 'reflection' || (ref.kind === 'reading' && !annotation),
     ...(ref.threadId && { threadId: id('thread', ref.threadId) }),
     ...(ref.kind === 'reading' && {
       documentId: id('reading', document),
@@ -84,6 +84,7 @@ export const foundation: Area = (source, id) => {
     if (!hidden_by && entry.actionId) missingDeletion.set(entry.pieceId, id('action', entry.actionId));
     hidden.set(entry.pieceId, { hidden_order: i, hidden_by });
   }
+  for (const { action_id } of rows.reading_import_receipts) link(action_id, 'importReading');
   const wordTimes = new Map(events.filter(e => e.kind === 'addWord').map(e => [e.id, e.at]));
   for (const intake of state.wordIntakes) {
     // Preserve actual receipts even before a result exists. An external

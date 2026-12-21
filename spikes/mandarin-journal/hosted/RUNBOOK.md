@@ -1,7 +1,8 @@
 # Run the hosted Journal with synthetic accounts
 
 Use a clean checkout, a new origin and an empty dedicated PostgreSQL 17 cluster.
-This slice stores notes, optional JPEGs, lookups, quick chats and Tutor follow-ups. All models are stubs. Keep
+This slice stores notes, optional JPEGs, lookups, quick chats, Tutor follow-ups
+and imported readings. All models are stubs. Keep
 personal material out until a [full restore](RESTORE.md) passes on Railway.
 
 For Railway use the [Singapore checklist](RAILWAY.md) for the container
@@ -70,9 +71,8 @@ and loads it into two empty PostgreSQL 17 databases. It tests interruption,
 comparison failure, retry and learner isolation. The offline importer stays
 out of the web and worker package.
 
-Use migrations through `009_restore` and converter `conversations-v3` together.
-Import receipts pin the full migration list. Use a fresh destination for
-comparison if an earlier rehearsal stopped before 009.
+Use migrations through `011_readings` and converter `readings-v4` together.
+Import receipts pin the full migration list.
 A rehearsal loaded by any earlier converter cannot be upgraded in place. Start again in an
 empty database. Preserve the previous database and sealed input.
 
@@ -111,6 +111,15 @@ workers and model egress off.
    [Conversations](README.md#conversation-history-and-tutor-context) appear
    under `conversations`. Check thread, quick chat, turn, reflection,
    takeaway and Tutor message counts, including the hidden subsets.
+   Under [readings](README.md#library-and-bookmarks), check imported documents
+   and blocks separately from the two pinned built-ins. Check receipt links,
+   positions, dated bookmarks, sitting starts and finishes. Older bookmarks
+   can contribute to `unknown.visitTimes` or `unknown.sittingStarts`.
+   For a journal predating explicit finishes, the local rule counts bookmarks
+   on the last paragraph as finished.
+   `waiting.journal` includes legacy reading notes and annotation threads.
+   The saved passage and passage discussion counts are overlapping subsets
+   of those threads. A passage with no replies still counts as saved.
    `unknown.tutorMessageIds` counts messages preserved by position alone.
    `held.tutorDeliveries` counts interrupted deliveries. Their confirmation
    records await delivery work. The importer also holds pending word
@@ -126,6 +135,18 @@ workers and model egress off.
    and investigate discrepancies privately. A different source or converter
    needs a new empty destination. Never edit a seal or clear an existing
    receipt to retry. Repeat with the same set in a second fresh test database.
+
+### Check reading continuity
+
+The packaged browser rehearsal above uses a separate disposable invitation.
+It opens a reading from a saved piece, then uses **Library** on a narrow
+phone with enlarged text. Check the imported place before scrolling. Move
+forward, then reopen in a fresh desktop browser after a web restart. Check
+the same paragraph. Reach the end, wait for **Finished** and restart again.
+Use **Bookmark here** at an earlier paragraph and reopen. Completion should persist alongside the new
+place. A stale update must fail, as must an update held across sign-out.
+The offline comparison checks the original import, so run it before changing
+progress. A changed bookmark is a comparison failure.
 
 ## Extend the isolation suite
 

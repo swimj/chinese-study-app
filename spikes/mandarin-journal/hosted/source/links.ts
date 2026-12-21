@@ -126,7 +126,7 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
   for (const { document_id } of rows.reading_import_receipts) {
     link('readingImport', s.reading.imports.some(doc => doc.id === document_id));
   }
-  for (const id of [...Object.keys(s.reading.bookmarkedAt), ...Object.keys(s.reading.finished)]) {
+  for (const id of [...Object.keys(s.reading.bookmarkedAt ?? {}), ...Object.keys(s.reading.finished ?? {})]) {
     link('readingDocument', documents.has(id));
   }
   for (const positions of [s.reading.positions, s.reading.sittingStarts ?? {}]) {

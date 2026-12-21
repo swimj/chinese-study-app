@@ -1,6 +1,6 @@
 import type { State } from '../../journal.ts';
 import { buildScrapbook } from '../../public/scrapbook.js';
-import { documentsFor, readingSummary } from '../../reading.ts';
+import { documentsFor, readingFinishes, readingSummary } from '../../reading.ts';
 
 // A source reference is not necessarily the piece's group. Use the local
 // grouping rules on the sealed state, before discarding later areas. Keep
@@ -16,7 +16,8 @@ export function hiddenByGroup(state: State) {
     chat: threads.find(t => t.id === activeThreadId)!.turns,
     annotationThreads: state.annotationThreads.filter(t => !hidden.has(t.id)),
     reflections: state.reflections.map(r => ({ ...r, takeaways: r.takeaways.filter(t => !hidden.has(t.annotationId)) })),
-    reading: { ...reading, documents: documentsFor(reading).map(doc => readingSummary(doc, reading, saved)) },
+    reading: { ...reading, finished: readingFinishes(reading),
+      documents: documentsFor(reading).map(doc => readingSummary(doc, reading, saved)) },
   }, {});
   const visible = new Set(groups.flatMap(group => group.scraps
     .filter(s => s.kind === 'saved' || s.kind === 'word').map(s => s.id)));
