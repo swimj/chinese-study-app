@@ -1,7 +1,8 @@
 import { sendOnEnter, setComposerValue, watchComposer } from './composers.js';
+import { thumbnail } from './chat-images.js';
 import { withIcon } from './icons.js';
 
-export function createChatRail({ get, node, ui, persist, readThread, sendAction, acceptState, setTutor, writeDraft }) {
+export function createChatRail({ get, node, ui, images, persist, readThread, sendAction, acceptState, setTutor, writeDraft }) {
   const shelf = get('quick-shelf');
   const newChat = get('new-quick-chat');
   const overflow = get('quick-overflow');
@@ -22,7 +23,8 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   let focusedId;
   const awaitingCreation = id => pending(id)?.type === 'newThread' && !threadIndices.has(id);
   // Another device may close an empty thread while this device is composing.
-  const orphanedDraft = () => Object.keys(ui.chatDrafts || {}).find(id => !threadIndices.has(id) && !pending(id));
+  const orphanedDraft = () => [...Object.keys(ui.chatDrafts || {}), ...images.threadIds()]
+    .find(id => !threadIndices.has(id) && !pending(id));
 
   function setDraft(id, value) {
     const slot = slots.get(id);
@@ -127,9 +129,11 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
   wide.addEventListener('change', fitWindows);
   fitWindows();
 
-  function line(role, text) {
+  function line(role, text, attachmentId) {
     const el = node('p', undefined, 'quick-line ' + (role === 'user' ? 'from-you' : 'from-partner'));
     el.append(node('strong', role === 'user' ? 'You' : 'Partner'), ' ', node('span', text));
+    const image = role === 'user' && thumbnail(attachmentId);
+    if (image) el.append(image);
     return el;
   }
   function follows(slot) {
@@ -163,7 +167,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     if (slot.history && detail.revision < slot.history.revision) return;
     const follow = !slot.history || follows(slot);
     if (!slot.history || slot.history.lastTurnId !== detail.lastTurnId) {
-      slot.turns.replaceChildren(...detail.turns.map(turn => line(turn.role, turn.text)));
+      slot.turns.replaceChildren(...detail.turns.map(turn => line(turn.role, turn.text, turn.attachmentId)));
     }
     slot.history = detail;
     title(slot, detail.title);
@@ -189,6 +193,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     actions.shift();
     if (!actions.length) delete ui.quickPending[slot.id];
     slot.preview.replaceChildren();
+    images.refresh();
     persist();
   }
   function focusAfterClose(wasInOverflow) {
@@ -199,6 +204,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     const wasInOverflow = list.contains(slot.host);
     enqueue(slot, { type: 'closeQuickChat', id: crypto.randomUUID(), threadId: slot.id });
     ui.quickOpen = openIds().filter(id => id !== slot.id);
+    images.clear(slot.id);
     writeDraft(slot.id, ''); // Persists the close and the cleared draft together.
     showWindows();
     focusAfterClose(wasInOverflow);
@@ -217,7 +223,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
       incoming = line('assistant', 'Replying…');
       const words = incoming.lastChild;
       words.className = 'turn-status';
-      slot.preview.replaceChildren(line('user', sending.message), incoming);
+      slot.preview.replaceChildren(line('user', sending.message, sending.attachmentId), incoming);
       scrollToReply(slot);
     }
     controls(slot);
@@ -253,9 +259,10 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
       history(slot, detail);
       scrollToReply(slot);
     } catch (err) {
-      if (action.type === 'chat' && (err.status === 400 || err.status === 409)) {
+      if (action.type === 'chat' && (err.status === 400 || err.status === 409 || (err.status === 404 && action.attachmentId))) {
         clearPending(slot);
         // A rejected message is still recoverable in Talk after the bar closes.
+        images.restore(slot.id, action.attachmentId);
         writeDraft(slot.id, [action.message, slot.field.value].filter(Boolean).join('\n'));
         if (closing(slot.id)) return;
         slot.historyConflict = true;
@@ -286,7 +293,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     persist();
     // A learner can send the first line while the new conversation is being created.
     if (slot.sending) {
-      if (action.type === 'chat') slot.preview.replaceChildren(line('user', action.message));
+      if (action.type === 'chat') slot.preview.replaceChildren(line('user', action.message, action.attachmentId));
       controls(slot);
     } else deliver(slot);
   }
@@ -407,7 +414,6 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     const field = node('textarea');
     field.rows = 1;
     field.maxLength = 1600;
-    field.required = true;
     field.placeholder = '写点什么……';
     const send = node('button', 'Send');
     send.type = 'submit';
@@ -441,14 +447,22 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     field.oninput = () => writeDraft(id, field.value);
     field.addEventListener('keydown', sendOnEnter);
     watchComposer(field);
+    slot.unbind = images.bind(field, () => id);
     setDraft(id, ui.chatDrafts?.[id] || '');
     form.onsubmit = event => {
       event.preventDefault();
       const message = field.value.trim();
-      if (!message || !canSend(slot)) return;
-      writeDraft(id, '');
-      remember(slot, { id: crypto.randomUUID(), type: 'chat', target: 'thread', threadId: id, message,
-        source: slot.history?.title || 'New chat', expectedLastTurnId: slot.history?.lastTurnId ?? null });
+      if (!canSend(slot)) return;
+      const source = slot.history?.title || 'New chat';
+      const expectedLastTurnId = slot.history?.lastTurnId ?? null;
+      images.send(id, message, attachmentId => {
+        if (!canSend(slot) || field.value.trim() !== message) return;
+        images.clear(id);
+        writeDraft(id, '');
+        remember(slot, { id: crypto.randomUUID(), type: 'chat', target: 'thread', threadId: id,
+          message, attachmentId, source, expectedLastTurnId });
+        images.refresh();
+      });
     };
     retry.onclick = () => pending(id) ? deliver(slot) : refresh(slot);
     controls(slot);
@@ -458,7 +472,8 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
     const id = crypto.randomUUID();
     const slot = makeSlot(id, 'New chat', state.threads.length);
     if (draftId) {
-      writeDraft(id, ui.chatDrafts[draftId]);
+      images.resume(draftId, id);
+      writeDraft(id, ui.chatDrafts?.[draftId] || '');
       writeDraft(draftId, '');
     }
     remember(slot, { type: 'newThread', id, quick: true, title: 'New chat' });
@@ -483,6 +498,7 @@ export function createChatRail({ get, node, ui, persist, readThread, sendAction,
         wasInOverflow = list.contains(slot.host);
       }
       slot.host.remove();
+      slot.unbind?.();
       slots.delete(id);
     }
     for (const id of wanted) {

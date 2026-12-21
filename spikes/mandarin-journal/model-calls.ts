@@ -66,6 +66,7 @@ export const modelCalls = {
   friendTurn: {
     purpose: 'Continue a casual Mandarin conversation.',
     input: { source: 'discussion material', topic: 'opening subject', recentChatTurns: turn, message: 'latest remark' },
+    photo: { input: { image: 'latest picture and up to one labelled earlier picture from the last 12 thread turns' } },
     output: { text: 'Talk thread' },
   },
   ask: {
@@ -81,7 +82,8 @@ export const modelCalls = {
       recentTutorTurns: history, recentChatTurns: turn, recentReadings: 'resolve reading references',
       captureClarification: clarification,
     },
-    photo, tools: ['recall', 'lookup_practice'], output: { reply: 'Tutor conversation',
+    photo: { input: { image: 'latest picture and up to one labelled earlier picture from the last 8 Tutor turns or selected capture', focus } },
+    tools: ['recall', 'lookup_practice'], output: { reply: 'Tutor conversation',
       action: { kind: 'save or request practice', title: 'item or practice subject', detail: 'saved detail or learner aim', forms: 'practice exclusions and contrast' } },
   },
   guideCapture: {

@@ -1,4 +1,4 @@
-import { attachmentUrl } from './capture.js';
+import { attachmentUrl } from './images.js';
 
 // Practice shows the same small ellipsis for routine waits. The live region
 // enclosing it still announces what the learner is waiting for.
