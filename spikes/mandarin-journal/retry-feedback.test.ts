@@ -240,12 +240,11 @@ for (const text of [expected, listed]) {
   });
 }
 
-test('fluent wording that avoids the construction misses, and an unlisted valid retry closes the work', async t => {
+test('a broken construction misses and a natural paraphrase earns credit on retry', async t => {
   const { journal, db, calls, answer, next, signals, advance } = await phoneRecall(t);
-  const action = answer(avoidsConstruction);
+  const action = answer('把事情看太绝对');
   const missed = await journal.act(action);
   assert.equal(missed.practice.result?.correct, false);
-  assert.match(missed.practice.result.feedback, /一概而论/);
   assert.match(missed.practice.result.feedback, /把.{1,20}看得太绝对/);
   assert.deepEqual(missed.practice.skipItems, [{ form: construction, attemptId: action.id }]);
   assert.equal(missed.practice.canReviewMisses, true);
@@ -257,14 +256,14 @@ test('fluent wording that avoids the construction misses, and an unlisted valid 
   const retry = await advance();
   assert.equal(retry?.prompt, phoneCue);
   assert.notEqual(retry.id, action.cardId);
-  const recovery = await journal.act({ type: 'answer', id: 'recover', cardId: retry.id, answer: unlisted });
+  const recovery = await journal.act({ type: 'answer', id: 'recover', cardId: retry.id, answer: avoidsConstruction });
   assert.equal(recovery.practice.result?.correct, true);
   assert.deepEqual(recovery.practice.skipItems, []);
   assert.equal(eventById(db, 'recover')?.context.tutorVerdict, 'valid_alternative');
   assert.equal(eventById(db, 'recover')?.context.sourceAnswerId, action.id);
   assert.deepEqual(signals('recover'), [{ form: construction, role: 'correct', exercise: 'recall' }]);
   assert.notEqual((await next(retry.id)).practice.card?.prompt, phoneCue);
-  assert.deepEqual(calls.map(ctx => ctx.message), [avoidsConstruction, unlisted]);
+  assert.deepEqual(calls.map(ctx => ctx.message), ['把事情看太绝对', avoidsConstruction]);
 });
 
 for (const error of [new Error('Provider unavailable'), new DOMException('Provider deadline expired', 'TimeoutError')]) {

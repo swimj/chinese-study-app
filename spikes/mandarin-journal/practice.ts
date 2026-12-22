@@ -921,7 +921,7 @@ function demoTurn(input: TurnContext): TutorResult {
       if (!input.reveal) throw new Error('A reveal needs its practice card');
       return { reply: demoReveal(input.reveal) };
     case 'miss': {
-      const { kind, prompt, hint, expected, targets }: Cue & { kind: string; expected: string; targets?: string[] } = JSON.parse(input.source);
+      const { kind, prompt, hint, expected }: Cue & { kind: string; expected: string } = JSON.parse(input.source);
       if (kind === 'revision' && prompt === tomorrowRequest) {
         if (/^(?:我可不可以明天再交|我(?:可以|能)明天再交吗|我明天再交(?:可以吗|行不行))[？?]?$/.test(text)) {
           const reason = 'That naturally asks permission to hand it in tomorrow using one question form.';
@@ -934,10 +934,13 @@ function demoTurn(input: TurnContext): TutorResult {
           const reason = '把事情看得太绝对 fits the blank and uses 事情 as the object of 把…看得太绝对.';
           return { reply: reason, valid_alternative: { answer: input.message, reason } };
         }
-        const guidance = 'Put the issue after 把 and finish with 看得太绝对 to express taking too rigid a view.';
-        return response(text === '一概而论' ? '一概而论 works in the sentence. This cue practises 把…看得太绝对. ' + guidance : guidance);
+        if (text === '一概而论' && !hint?.includes('把…看得太绝对')) {
+          const reason = '一概而论 fits because the advice depends on the child’s age.';
+          return { reply: reason, valid_alternative: { answer: input.message, reason } };
+        }
+        return response('Put the issue after 把 and finish with 看得太绝对 to express taking too rigid a view.');
       }
-      if (kind === 'recall' && !targets?.length && (
+      if (kind === 'recall' && (
         (prompt.includes(unrelatedReports.prompt) && expected === unrelatedReports.answer && text === '毫无关系') ||
         (prompt.includes(unrelatedPowerCut.prompt) && expected === unrelatedPowerCut.answer && text === '毫不相关')
       )) {

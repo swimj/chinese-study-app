@@ -210,26 +210,31 @@ On typed recall, a [possible typo](recall-typo.ts) can prompt one check
 before revealing the answer. Only the submission the learner keeps counts.
 On first attempts and retries, the rule accepts the reference and listed
 alternatives. For a nonmatch the journal saves the pending submission before
-the tutor evaluates the submitted wording against the cue and intended skill.
-An accepted alternative earns full recall credit. In both immediate and
-Recent feedback, **Correct** confirms what the learner wrote. Any tutor
-comment follows it, then the card’s answer appears as another option for
-this cue. Spacing or punctuation alone never calls for a second option.
+the tutor reads the completed sentence, or the answer on its own if there
+is no blank. Natural wording that meets the visible cue earns full credit.
+For example, in “孩子该不该用手机？我觉得不能____，还得看孩子多大。”
+both 一概而论 and 把事情看得太绝对 work. If the hint explicitly asks for
+把…看得太绝对, only the second meets that requirement.
+[Grading comparison](../../docs/evaluation/trials/2026-12-22-typed-recall/README.md)
+
+In both immediate and Recent feedback, **Correct** confirms what the learner
+wrote. Any tutor comment follows it, then the card’s answer appears as another
+option for this cue. Spacing or punctuation alone never calls for a second option.
 
 On a typed miss, the tutor's comment starts with how the learner's own
 words sound and what they convey in the visible cue. Give one useful
 point, such as why a phrase sounds awkward and how to fix it. Acknowledge
-a natural answer that fits. Show how a clearly requested target works,
-and treat extra detail in the reference as optional.
+what works in the learner’s wording. Show how a clearly requested form
+fits and treat extra detail in the reference as optional.
 [Feedback comparison](../../docs/evaluation/trials/2026-12-21-recall-feedback/README.md)
 
 When the learner gets the target right and the intended meaning remains
 clear, a small typing slip elsewhere earns credit with a brief fix. For
 example, 同时 for 同事 can pass on a card practising 之所以…是因为….
 It misses on a card practising 同事. An extra or missing 了 matters when
-了 is the teaching point. A change of meaning or a paraphrase that avoids
-the required construction still misses. A forgiven slip creates no retry,
-follow-up exercise or correction lesson.
+了 is the teaching point. A change of meaning or a failed attempt such as
+把事情看太绝对 still misses. A forgiven slip creates no retry, follow-up
+exercise or correction lesson.
 
 An ambiguous cue can leave evidence for both
 readings without changing the grade. If the tutor returns no usable
