@@ -49,7 +49,8 @@ test('a card lookup opens under its session and keeps its context check and flag
     expect(rows).toHaveLength(12);
     for (const [index, row] of rows.entries()) {
       expect(row.marker).toBe('decimal');
-      if (index) expect(row.top).toBeGreaterThanOrEqual(rows[index - 1].bottom);
+      // Firefox can round the same shared edge differently for adjacent rows.
+      if (index) expect(row.top).toBeGreaterThanOrEqual(rows[index - 1].bottom - 0.5);
     }
   };
   await checkRows();
