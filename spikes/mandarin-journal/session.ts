@@ -72,10 +72,13 @@ export type Session = {
   uses: Record<string, number>;
 };
 
-/** A card can reserve a specific follow-up. Existing lesson cards generate theirs later. */
+// Each slot survives independently in the JSON deck, including older one-callback sessions.
+export const reservationSlots = ['followUp', 'secondFollowUp', 'retry'] as const;
+export type Reservation = typeof reservationSlots[number];
 type CardLike = {
   id?: string; kind: CardKind | 'revision' | 'lesson' | 'reminder' | 'read' | 'refresh'; purpose?: Purpose; stage?: Stage; targets?: string[];
   followUp?: CardLike & { id: string }; followUpTo?: string;
+  secondFollowUp?: CardLike & { id: string };
   retry?: CardLike & { id: string };
   /** A noticed lesson keeps its prepared cue in the event record. */
   correctionRecall?: { id: string };
@@ -83,6 +86,7 @@ type CardLike = {
   contrastPair?: string[];
   skippedLessonForms?: string[];
 };
+type Reservable<C> = CardLike & Partial<Record<Reservation, C>>;
 type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
 
 export function newSession(now: Date): Session {
@@ -108,7 +112,7 @@ export function cardTime(c: CardLike, shownAt: string | null, now: Date): number
 
 /** Work opened in this prefix of the session, with its closer still outside the prefix. */
 type Work<C extends CardLike> = { opener: C; ready: boolean } & (
-  | { form: string; reservation?: 'followUp' | 'retry' }
+  | { form: string; reservation?: Reservation }
   | { form: null; reservation: 'followUp' }
 );
 
@@ -131,7 +135,7 @@ export function pendingWork<C extends CardLike>(cards: C[]): Work<C>[] {
           pending.push({ opener, form, ready });
       }
     }
-    for (const reservation of ['followUp', 'retry'] as const) {
+    for (const reservation of reservationSlots) {
       const closer = opener[reservation];
       if (!closer) continue;
       if (closer.kind === 'revision') {
@@ -156,7 +160,7 @@ const closesAny = (work: Work<CardLike>[], card: CardLike | undefined) =>
   work.some(item => closesWork(item, card));
 
 /** Place a reserved card once the gap is filled, or sooner during wrap-up or when material runs out. */
-export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C }>(p: PracticeLike<C>, earliest = p.index): void {
+export function scheduleReserved<C extends Reservable<C>>(p: PracticeLike<C>, earliest = p.index): void {
   const session = p.session;
   if (!session || session.ended) return;
   for (const { opener, ready, reservation } of pendingWork(p.cards)) {
@@ -169,7 +173,9 @@ export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C 
       // Wrap up parks the spacers. A finite deck uses as much of the gap as it has.
       const spaced = Math.min(start + 1 + RECALL_GAP, p.cards.length);
       const next = session.wrapRequested ? earliest : Math.max(earliest, spaced);
-      p.cards.splice(next, 0, closer);
+      // Siblings become ready together. Keep the tutor's first choice first.
+      const afterFirst = reservation === 'secondFollowUp' && opener.followUp && p.cards[next]?.id === opener.followUp.id;
+      p.cards.splice(afterFirst ? next + 1 : next, 0, closer);
     }
   }
 }
@@ -205,7 +211,7 @@ export function needsCard<C extends CardLike>(p: PracticeLike<C>): boolean {
 }
 
 /** Advance the deck and return the active time to credit on this card's completion day. */
-export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: PracticeLike<C>, now: Date): number {
+export function finishCard<C extends Reservable<C>>(p: PracticeLike<C>, now: Date): number {
   const session = p.session;
   if (!session) throw new Error('No practice session for this card');
   const card = p.cards[p.index];
