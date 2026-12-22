@@ -21,6 +21,8 @@ test('a scheduled pair opens in place, with a rejected draft, protected answers 
   await expect(cards).toHaveCount(2);
   expect(requests.slice(1)).toEqual([['GET', '/api/operator/activity/' + await opener.getAttribute('data-action')]]);
   await expect(trace).toContainText('Both ready');
+  await expect(trace).toContainText(/Finished in \d/);
+  await trace.screenshot({ path: info.outputPath('finished-trace.png'), scale: 'css' });
   await expect(trace).toContainText('1 after a retry');
   await expect(trace).toContainText('3 model calls');
   await expect(trace).toContainText(cost + ' estimated model spend');
@@ -148,10 +150,12 @@ test('older, interrupted, withdrawn and failed preparations explain gaps above t
   await expect(story).toContainText('Withdrawn form');
   await expect(story).toContainText('windowsill.');
   await expect(story).toContainText('Writer job interrupted');
+  await expect(page.locator('.action-trace')).toContainText('Interrupted ·');
   await expect(story).toContainText('No retry result recorded');
   failed = true;
   await page.getByRole('button', { name: /Curate practice/ }).first().click();
   await expect(story).toContainText('Comparison failed');
+  await expect(page.locator('.action-trace')).toContainText('Failed after');
   await expect(story).toContainText('Comparison unavailable');
   await expect(page.getByText('Show call details')).toBeVisible();
 });
