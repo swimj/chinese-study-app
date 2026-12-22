@@ -43,7 +43,7 @@ export const promptVersions: Record<SituationName, string> = {
   teach: 'teach-v5',
   correctionLesson: 'correctionLesson-v9',
   contrastLesson: 'contrastLesson-v4',
-  reminder: 'reminder-v2',
+  reminder: 'reminder-v3',
   refresh: 'refresh-v8',
   wordVariant: 'wordVariant-v6',
   admit: 'admit',
