@@ -91,7 +91,9 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 ### Following through on open work
 
-[`openWork`](../../session.ts) scans the completed deck prefix. Reserved follow-ups and retries match by card ID. An unreserved first recall matches by lesson form unless skipped. [Correction and contrast lessons](../../noticed-lessons.ts) reconstruct waiting recalls and quizzes from events across sessions. Two intervening cards normally separate each pair. Wrap up parks unrelated cards and, like exhaustion, can shorten the gap. The stored deck preserves wrap-up on restart.
+[`openWork`](../../session.ts) scans the completed deck prefix. Reserved follow-ups and retries match by card ID. An unreserved first recall matches by lesson form unless skipped. [Correction and contrast lessons](../../noticed-lessons.ts) reconstruct waiting recalls and quizzes from events across sessions. Two intervening cards normally separate each pair. Wrap up and exhaustion can shorten the gap.
+
+On **Wrap up**, [the journal](../../journal.ts) saves the unanswered card’s ID in `session.releasedCardId` and keeps its original `shownAt`. This preserves the browser’s draft and the time already spent. A scheduled review stays assigned. The scheduler leaves that card in front even if a background recall arrives or the journal restarts. Finishing or skipping clears the ID before the scheduler selects outstanding follow-ups. Unseen, unrelated cards stay parked. From feedback, Wrap up completes the card immediately.
 
 For a long recall miss, [feedback](../../situations/feedback.ts) can return
 one or two clozes in `callback.parts`. Each expression must occur in the

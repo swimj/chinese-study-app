@@ -8,7 +8,7 @@ import { curationView } from './curation-view.ts';
 import { demoCuration } from './demo-curation.ts';
 import { buildFixture } from './fixture.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
-import { openJournal, readJournal } from './journal.ts';
+import { openJournal, readJournal, type QueuedCard } from './journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import {
@@ -220,7 +220,7 @@ test('two reserved refresh recalls can remain open while the worker prepares a g
   assert.equal(needsCard(p), true);
 });
 
-test('Wrap up schedules a reserved retry in the next slot, before the parked spacers', () => {
+test('a reserved retry waits behind the visible card but precedes unseen spacers during wrap-up', () => {
   const now = new Date();
   const retry = { id: 'retry', kind: 'recall' as const, targets: ['透透气'] };
   const opener = { id: 'opener', kind: 'recall' as const, retry };
@@ -229,12 +229,18 @@ test('Wrap up schedules a reserved retry in the next slot, before the parked spa
   scheduleReserved(p);
   assert.equal(currentCard(p), spacer, 'during ordinary practice the gap is still open');
   p.session.wrapRequested = true;
+  p.session.releasedCardId = spacer.id;
+  const unseen = { ...spacer, id: 'unseen' };
+  p.cards.push(unseen);
   scheduleReserved(p);
+  assert.equal(currentCard(p), spacer);
+  assert.equal(finishesSession(p), false);
+  finishCard(p, now);
   assert.equal(currentCard(p)?.id, retry.id);
   assert.equal(finishesSession(p), true);
   finishCard(p, now);
   assert.equal(p.session.ended, true);
-  assert.equal(p.cards[p.index], spacer);
+  assert.equal(p.cards[p.index], unseen);
 });
 
 test('a completed first recall releases the next lesson without a fixed pace', () => {
@@ -1369,6 +1375,7 @@ test('skipping on a result preserves the reveal and suppresses the expression un
     assert.ok(next.practice.card);
     assert.notEqual(next.practice.card.prompt, otherCue, 'a different exercise on the skipped expression is also withheld');
     await wrapPractice(j);
+    await finishFixtureCard(j, box.path);
     assert.equal(j.get().practice.session?.ended, true, 'the skipped retry cannot hold the session open');
     const today = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
     assert.equal(today.practice.card, null, 'today’s skip also applies to replaying the choice');
@@ -1927,22 +1934,113 @@ test('yesterday’s exhausted search expires even when a prepared starter still 
   assert.equal(j.get().practice.card?.prompt, '透透气');
 });
 
-test('wrapping up serves the prebuilt first recall immediately and parks unrelated cards', async t => {
+function wrapCards(): QueuedCard[] {
+  const base = { source: '', choices: [], explanation: '', answer: '分心', targets: ['分心'] };
+  const recall: QueuedCard = { ...base, id: 'recall', kind: 'recall', prompt: 'Get distracted.' };
+  return [
+    recall, catalogue[0],
+    { ...base, id: 'lesson', kind: 'lesson', purpose: 'teach', prompt: '分心',
+      followUp: { ...recall, purpose: 'settle', stage: 'first', followUpTo: 'lesson' } },
+    { ...base, id: 'refresh', kind: 'refresh', prompt: '我很容易分心。',
+      refresher: { note: 'To get distracted.', callback: 'A noisy room.' },
+      followUp: { ...recall, followUpTo: 'refresh' } },
+    { ...base, id: 'reminder', kind: 'reminder', prompt: '分心', answer: '', choices: ["I've got this"],
+      reminder: { pieceId: 'note', form: '分心', meaning: 'Get distracted.' } },
+    { ...base, id: 'read', kind: 'read', prompt: '分心', answer: '', choices: ['Knew it'],
+      readCheck: { form: '分心', meaning: 'Get distracted.' } },
+  ];
+}
+
+for (const shown of wrapCards()) {
+  for (const owed of [false, true]) {
+    test(`Wrap up keeps an unanswered ${shown.kind} ${owed ? 'with' : 'without'} an earlier follow-up`, async t => {
+      const box = sandbox();
+      const j = openJournal(box.path, demo);
+      t.after(() => { j.close(); box.done(); });
+      const earlier = { id: 'earlier', kind: 'recall', prompt: 'Train ticket.', answer: '车票', choices: [],
+        source: '', explanation: '', targets: ['车票'], followUpTo: 'opening' };
+      const prefix = owed ? [{ ...earlier, id: 'opening', kind: 'refresh', followUp: earlier }] : [];
+      const now = new Date();
+      body(box.path, ({ practice }) => Object.assign(practice, {
+        started: true, mode: 'Daily mix', cards: [...prefix, shown, catalogue[2]], index: prefix.length,
+        result: null, session: { ...newSession(now), shownAt: now.toISOString() },
+      }));
+      const before = j.get().practice.card!;
+      const { practice } = await wrapPractice(j);
+      assert.deepEqual(practice.card, before);
+      assert.ok(practice.session?.wrappingUp);
+      assert.equal(practice.session.last, !owed && !shown.followUp);
+      await finishFixtureCard(j, box.path);
+      for (const expected of [...(owed ? [earlier] : []), ...(shown.followUp ? [shown.followUp] : [])]) {
+        assert.equal(j.get().practice.card?.id, expected.id);
+        await finishFixtureCard(j, box.path);
+      }
+      assert.ok(j.get().practice.session?.ended);
+      assert.equal(j.get().practice.card, null);
+      const later = await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
+      assert.equal(later.practice.card?.id, catalogue[2].id);
+    });
+  }
+}
+
+test('missing the last visible choice during wrap-up earns its usual retries', async t => {
+  const box = sandbox();
+  const j = openJournal(box.path, demo);
+  t.after(() => { j.close(); box.done(); });
+  seedCatalogue(box.path);
+  const first = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
+  assert.equal((await wrapPractice(j)).practice.session?.last, true);
+  const miss = await j.act({ id: randomUUID(), type: 'answer', cardId: first.id, answer: '修理' });
+  assert.equal(miss.practice.result?.correct, false);
+  assert.equal(miss.practice.session?.last, false);
+  const retry = await j.act({ id: randomUUID(), type: 'next', cardId: first.id });
+  assert.equal(retry.practice.card?.prompt, first.prompt);
+  assert.notEqual(retry.practice.card?.id, first.id);
+  const again = await answerAndNext(j, '修复');
+  assert.equal(again.practice.card?.prompt, first.prompt);
+  assert.ok((await answerAndNext(j, '修复')).practice.session?.ended);
+});
+
+test('a first recall prepared during wrap-up waits until the visible card is skipped', async t => {
+  const box = sandbox();
+  const gate = gateForPractice();
+  const backend = lessonTutor();
+  const j = openJournal(box.path, { ...backend, tutor: async ctx => {
+    if (ctx.trigger === 'practice') await gate.promise;
+    return backend.tutor(ctx);
+  } });
+  t.after(() => { gate.resolve(); j.close(); box.done(); });
+  const lesson = legacyLesson(box.path);
+  const { practice } = await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
+  await wrapPractice(j);
+  gate.resolve();
+  await settle(j);
+  assert.deepEqual(j.get().practice.card, practice.card);
+  assert.ok(body(box.path).practice.cards.some(c => c.purpose === 'settle'));
+  const next = await j.act({ id: randomUUID(), type: 'skipExercise', cardId: practice.card!.id });
+  assert.equal(next.practice.card?.purpose, 'settle');
+  assert.ok(next.practice.session?.last);
+  assert.ok((await answerAndNext(j, '透透气')).practice.session?.ended);
+});
+
+test('wrapping up keeps the visible recall before the prebuilt first recall and parks unseen cards', async t => {
   const box = sandbox();
   const j = openJournal(box.path, lessonTutor());
   t.after(() => { j.close(); box.done(); });
   const lesson = await startWithLesson(j, box.path);
   await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
-  const parked = j.get().practice.card!;
+  const shown = j.get().practice.card!;
   const wrap = await wrapPractice(j);
-  assert.equal(wrap.practice.session?.waiting, false);
-  assert.equal(wrap.practice.card?.purpose, 'settle');
-  assert.equal(wrap.practice.session?.last, true);
+  assert.deepEqual(wrap.practice.card, shown);
+  assert.equal(wrap.practice.session?.last, false);
+  const recall = await answerAndNext(j, '车票');
+  assert.equal(recall.practice.card?.purpose, 'settle');
+  assert.equal(recall.practice.session?.last, true);
   const end = await answerAndNext(j, '透透气');
   assert.equal(end.practice.session?.ended, true);
   assert.equal(end.practice.done, true);
   const later = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-  assert.equal(later.practice.card?.id, parked.id);
+  assert.equal(later.practice.card?.prompt, 'Station.');
 });
 
 test('wrap-up can finish if the tutor cannot supply the owed lesson recall', async t => {
@@ -1961,7 +2059,9 @@ test('wrap-up can finish if the tutor cannot supply the owed lesson recall', asy
   const lesson = legacyLesson(box.path);
   await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
   const wrap = await wrapPractice(j);
-  assert.equal(wrap.practice.session?.waiting, true);
+  assert.equal(wrap.practice.card?.kind, 'choice');
+  const skipped = await j.act({ id: randomUUID(), type: 'skipExercise', cardId: wrap.practice.card.id });
+  assert.equal(skipped.practice.session?.waiting, true);
   release();
   await settle(j);
   const { session } = body(box.path).practice;
@@ -2221,9 +2321,15 @@ test('an in-flight timed session carries its saved total forward once and keeps 
     const next = await answerAndNext(j, catalogue[0].answer);
     assert.deepEqual(next.practice.daily, { spentSeconds: 610, targetSeconds: DAILY_TARGET_SECONDS });
     assert.equal(next.practice.card?.id, catalogue[1].id);
+    t.mock.timers.tick(8_000);
     const wrapped = await wrapPractice(j);
-    assert.equal(wrapped.practice.session?.ended, true);
+    assert.deepEqual(wrapped.practice.card, next.practice.card);
+    assert.equal(wrapped.practice.session?.last, true);
     assert.equal(wrapped.practice.daily.spentSeconds, 610);
+    t.mock.timers.tick(4_000);
+    const end = await answerAndNext(j, catalogue[1].answer);
+    assert.equal(end.practice.session?.ended, true);
+    assert.equal(end.practice.daily.spentSeconds, 622);
   } finally {
     j.close();
     box.done();
@@ -2283,8 +2389,9 @@ test('skipping a lesson leaves no teaching receipt or recall, including on wrap 
   const db = new DatabaseSync(box.path);
   t.after(() => { db.close(); j.close(); box.done(); });
   const lesson = await startWithLesson(j, box.path);
-  await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: lesson.id });
-  assert.ok((await wrapPractice(j)).practice.session?.ended);
+  assert.deepEqual((await wrapPractice(j)).practice.card, lesson);
+  const skipped = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: lesson.id });
+  assert.ok(skipped.practice.session?.ended);
   await settle(j);
   j.close();
   j = openJournal(box.path, lessonTutor());
@@ -2300,8 +2407,8 @@ test('skipping a paired first recall while wrapping keeps the first recall due w
   let j = openJournal(box.path, lessonTutor());
   t.after(() => { j.close(); box.done(); });
   const lesson = await startWithLesson(j, box.path);
-  await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
-  const recall = (await wrapPractice(j)).practice.card!;
+  assert.deepEqual((await wrapPractice(j)).practice.card, lesson);
+  const recall = (await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id })).practice.card!;
   assert.equal(recall.kind, 'recall');
   const end = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: recall.id });
   assert.ok(end.practice.session?.ended);

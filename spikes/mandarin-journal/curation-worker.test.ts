@@ -1437,6 +1437,9 @@ test('restart queues the check before a simultaneous manual run, then session en
   scheduledWord(db, '楼梯', 'stairs');
   await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: practice.session!.id });
   await idle(j);
+  assert.deepEqual(causes(), ['restart'], 'the visible review is still open');
+  await j.act({ id: randomUUID(), type: 'skipExercise', cardId: practice.card!.id });
+  await idle(j);
   assert.deepEqual(causes(), ['restart', 'session end']);
   assert.deepEqual(activity.report(1).actions.filter(a => a.label.startsWith('Scheduled reviews')).map(a => a.label),
     ['Scheduled reviews · after a session', 'Scheduled reviews · on restart']);
@@ -1667,7 +1670,44 @@ test('failed scheduled writing gets one content retry and waits for another chec
   assert.deepEqual(reviewRows(db).map(row => row.status), ['deferred', 'ready']);
 });
 
-test('a parked check-up survives wrap-up, skip for today and restart with its original card', async t => {
+test('wrap-up keeps a scheduled review assigned through restart and credits it once', async t => {
+  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
+  const backend: Backend = { ...demo, compare: async () => [] };
+  const { j, db, path } = fixture(t, backend);
+  scheduledWord(db, '窗台', 'windowsill');
+  await idle(j);
+  const { practice } = await start(j);
+  const card = practice.card!;
+  assert.equal(card.purpose, 'settle');
+  t.mock.timers.tick(12_000);
+  const wrap = await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: practice.session!.id });
+  assert.deepEqual(wrap.practice.card, card);
+  assert.deepEqual(reviewRows(db).map(r => r.status), ['assigned']);
+  await idle(j);
+  j.close();
+
+  const resumed = openJournal(path, backend);
+  t.after(() => resumed.close());
+  await idle(resumed);
+  const restored = await start(resumed);
+  assert.deepEqual(restored.practice.card, card);
+  assert.ok(restored.practice.session?.wrappingUp);
+  assert.deepEqual(reviewRows(db).map(r => r.status), ['assigned']);
+  t.mock.timers.tick(3_000);
+  const answer = { id: randomUUID(), type: 'answer', cardId: card.id, answer: '窗台' } as const;
+  assert.ok((await resumed.act(answer)).practice.result?.correct);
+  await resumed.act(answer);
+  const end = await resumed.act({ id: randomUUID(), type: 'next', cardId: card.id });
+  assert.ok(end.practice.session?.ended);
+  assert.equal(end.practice.daily.spentSeconds, 15);
+  assert.equal(end.attempts.filter(a => a.card.id === card.id).length, 1);
+  await idle(resumed);
+  assert.equal((await start(resumed)).practice.card, null);
+  assert.equal(db.prepare('SELECT count(*) n FROM curation_servings WHERE card=?').get(card.id)?.n, 1);
+  assert.deepEqual(reviewRows(db).map(r => r.status), ['assigned']);
+});
+
+test('a parked check-up survives a mode change, skip for today and restart with its original card', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T16:00:00Z') });
   const backend: Backend = { ...demo, compare: async () => [] };
   const { j, db, path } = fixture(t, backend);
@@ -1677,7 +1717,7 @@ test('a parked check-up survives wrap-up, skip for today and restart with its or
   const { practice } = await start(j);
   const card = practice.card!;
   assert.equal(JSON.parse(String(reviewRows(db)[0].card)).stage, 'checkup');
-  await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: practice.session!.id });
+  await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
   await idle(j);
   appendEvent(db, { id: randomUUID(), at: new Date().toISOString(), kind: 'skip', surface: 'practice', targets: ['窗台'], text: '' });
   assert.ok((await start(j)).practice.done);

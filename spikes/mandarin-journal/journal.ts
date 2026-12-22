@@ -3343,10 +3343,12 @@ async function mutate(
       if (p.result || shown?.kind === 'refresh' && shown.refreshChoice) {
         completePracticeCard(s, now);
         p.result = null;
+      } else if (shown) {
+        session.releasedCardId = shown.id;
       } else {
         scheduleReserved(p);
         settleWrap(p);
-        if (!currentCard(p) || currentCard(p)?.id !== shown?.id) session.shownAt = currentCard(p) ? now : null;
+        session.shownAt = currentCard(p) ? now : null;
       }
       return;
     }
@@ -5252,10 +5254,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     let formerlyShown = currentCard(s.practice)?.id;
     const shown = currentCard(s.practice);
     const leaving = a.type === 'practice' && a.mode !== s.practice.mode;
-    // An unanswered review parked behind wrap-up would otherwise disappear
-    // with yesterday's deck. Return it to the pool for fresh eligibility checks.
-    const parkReview = a.type === 'wrapPractice' && scheduledOpening(shown) && !shown?.retryOf && !shown?.refreshChoice;
-    const parked = s.practice.mode === 'Daily mix' && !s.practice.result && (leaving || parkReview) ? shown?.curation : undefined;
+    const parked = s.practice.mode === 'Daily mix' && !s.practice.result && leaving ? shown?.curation : undefined;
     const wasEnded = s.practice.session?.ended;
     const wasFinished = finished(s.practice);
     const outbox: Outbox = {
@@ -5314,9 +5313,8 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           invalidatePlans(db, event.targets ?? [], event.kind === 'flag' ? event.ref : undefined);
       }
       if (parked) {
-        if (parkReview) discardUnattempted(s.practice, s.practice.index, card => card.id === shown!.id);
         db.prepare("UPDATE curation_preparations SET status='ready',detail=? WHERE decision=? AND status='assigned'")
-          .run(parkReview ? 'Returned on wrap-up' : 'Returned on mode change', parked.decision);
+          .run('Returned on mode change', parked.decision);
       }
       if (practiceAction || currentCard(s.practice)?.id !== formerlyShown) deal(s, currentInputs);
       const zoneChanged = a.type === 'timeZone' && a.timeZone !== previousZone;
