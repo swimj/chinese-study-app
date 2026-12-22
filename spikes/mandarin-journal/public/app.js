@@ -93,6 +93,14 @@ function threadReflections() {
   return state.reflections.filter((r) => r.threadId === state.activeThreadId);
 }
 let state;
+// A position acknowledgement can arrive on either side of a full refresh.
+// Order reading independently without advancing the rest of the snapshot.
+let readingRevision = -1;
+function readingFrom(updated) {
+  if (updated.revision < readingRevision) return state.reading;
+  readingRevision = updated.revision;
+  return updated.reading;
+}
 let fullPracticeRevision;
 const compactAttemptRevisions = new WeakMap();
 let refreshAfterPractice = false;
@@ -106,6 +114,7 @@ function setFullState(updated, fromHistory = false) {
   // revision orders complete journal snapshots. Compact replies advance only
   // practiceRevision, so preserve their newer card when a slower chat lands.
   if (state && updated.revision < state.revision) return false;
+  updated.reading = readingFrom(updated);
   const newerPractice = state && state.practiceRevision > updated.practiceRevision;
   fullPracticeRevision = updated.practiceRevision;
   if (newerPractice) {
@@ -151,9 +160,9 @@ function writeChatDraft(id, value) {
 }
 chatDraft.oninput = () => { if (state) writeChatDraft(state.activeThreadId, chatDraft.value); };
 
-async function postJson(path, body) {
+async function postJson(path, body, signal) {
   return responseJson(await fetch(path, {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }));
 }
 const annotations = createAnnotations({
@@ -218,7 +227,7 @@ async function refreshScrapbookProgress() {
     .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
   state.wordIntakes = updated.wordIntakes;
   state.saved = updated.saved;
-  state.reading = updated.reading;
+  state.reading = readingFrom(updated);
   state.board = updated.board;
   state.activity = updated.activity;
   state.tutor = updated.tutor;
@@ -229,7 +238,32 @@ async function refreshScrapbookProgress() {
   renderWall(scrapbook.render());
   loadReadingPreviews();
 }
+// Older tabs stored even automatic visits in the foreground retry slot.
+ui.readingPositions ??= [];
+if (ui.pending?.type === 'readingPosition' && !ui.pending.setBookmark) {
+  ui.readingPositions.unshift(ui.pending);
+  delete ui.pending;
+  persist();
+}
 const reader = createReading({
+  pendingPositions: ui.readingPositions, persist,
+  async savePosition(action) {
+    // sendAction pauses practice polling, which may be needed for feedback.
+    let updated;
+    try {
+      updated = await postJson('/api/action', action, AbortSignal.timeout(15_000));
+    } catch (err) {
+      if (err.status === 400) return 'invalid';
+      return err.status === 409 ? 'conflict' : 'retry';
+    }
+    state.reading = readingFrom(updated);
+    reader.render(state);
+    renderSaved();
+    renderWall(scrapbook.render());
+    if (page === 'library') renderLibrary();
+    loadReadingPreviews();
+    return 'saved';
+  },
   getPending, retryPending,
   openAnnotation: id => annotations.open(id),
   refreshAnnotations: () => annotations.render(),
