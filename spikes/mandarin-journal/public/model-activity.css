@@ -192,8 +192,8 @@
 .pick[aria-expanded="true"]::before { transform: rotate(45deg); }
 .ledger-item { cursor: pointer; }
 .ledger-item:has([aria-expanded="true"]), .current { background: var(--tint); }
-.session-actions { margin: 0; padding-inline-start: 1.8rem; }
-.session-actions > li + li { border-top: 1px solid var(--line); }
+.activity-session-actions { margin: 0; padding-inline-start: 1.8rem; }
+.activity-session-actions > li + li { border-top: 1px solid var(--line); }
 .session-line {
   display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem 1rem;
   padding-block: .55rem; font-size: .9rem;

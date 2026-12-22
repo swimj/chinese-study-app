@@ -91,6 +91,32 @@ export function traceLayout(action, spans) {
   return { entries, throughMs };
 }
 
+export function traceStatus({ action, spans, preparation, typedRecallShadow: shadow }, throughMs) {
+  const time = duration(throughMs);
+  const latest = time + ' through latest recorded event';
+  const rows = [action, ...spans];
+  if (rows.some(row => row.outcome === 'interrupted') || shadow?.interrupted) return 'Interrupted · ' + latest;
+
+  // A reply or a scheduled batch can close before its jobs even start.
+  const cards = preparation?.cards ?? [];
+  if (rows.some(row => !row.finishedAt) || cards.some(card => card.result === 'incomplete')
+      || (shadow && (!shadow.binary || !shadow.fourWay))) return 'Under way · ' + latest;
+
+  // A failed attempt can be retried. Use the action and the Journal's
+  // final decisions, not individual provider errors or rejected drafts.
+  if (['error', 'Failed', 'unavailable', 'Feedback unavailable'].includes(action.outcome)
+      || preparation?.failure != null) return 'Failed after ' + time;
+  if (cards.some(card => card.result === 'failed' || card.result === 'deferred')) {
+    const result = cards.some(card => card.result === 'ready') ? 'Some cards failed' : 'Card preparation failed';
+    return result + ' · ' + time + ' total';
+  }
+  // Null means the selection record is missing. Undefined is an ordinary trace.
+  if (preparation === null || preparation?.legacyComparison || preparation?.single
+      || cards.some(card => card.result === 'unknown')) return 'Result unknown · ' + latest;
+  if (cards.some(card => card.result === 'invalidated')) return 'Finished with skipped cards · ' + time + ' total';
+  return 'Finished in ' + time;
+}
+
 function node(tag, text, className) {
   const element = document.createElement(tag);
   if (text !== undefined) element.textContent = text;
@@ -707,23 +733,24 @@ function startPage() {
     byId('more').hidden = visible >= rows.length;
   }
 
-  function paintTrace(content, { action, spans, lookup, lookupDecisionId, typedRecallShadow, preparation }, callId) {
+  function paintTrace(content, trace, callId) {
+    const { action, spans, lookup, lookupDecisionId, typedRecallShadow, preparation } = trace;
     const { entries, throughMs } = traceLayout(action, spans);
     content.append(node('h2', action.label));
     const info = node('div', undefined, 'byline');
     const preparing = preparation !== undefined;
     if (!preparing && action.reference) info.append(action.reference + ' · ');
     info.append(timestamp(action.startedAt));
-    if (!preparing) info.append(' · ' + outcome(action));
-    else if (!preparation && action.outcome === 'error') info.append(' · Run failed');
-    else if (!preparation && action.outcome === 'interrupted') info.append(' · Run interrupted');
-    else if (preparation && !action.label.endsWith(preparation.trigger)) info.append(' · ' + preparation.trigger);
+    if (!preparing && action.outcome && !['ok', 'error', 'interrupted'].includes(action.outcome)) {
+      info.append(' · ' + action.outcome);
+    }
+    if (preparation?.trigger && !action.label.endsWith(preparation.trigger)) info.append(' · ' + preparation.trigger);
     paintTimes(info);
     content.append(info);
     const annotations = [];
     if (action.phase === 'foreground' && action.finishedAt) annotations.push('Server reply ' + duration(elapsed(action)));
     const estimated = preparing && spans.some(s => s.kind === 'model' && s.costSource === 'estimated');
-    annotations.push(duration(throughMs) + ' through latest recorded event',
+    annotations.push(traceStatus(trace, throughMs),
       count(action.callCount) + (preparing && action.callCount === 1 ? ' model call' : ' model calls'),
       actionSpend(action) + (estimated ? ' estimated model spend' : ' model spend'));
     content.append(node('div', annotations.join(' · ')));
@@ -813,7 +840,7 @@ function startPage() {
   }
 
   function paintSession(content, actions, signal) {
-    const list = node('ol', undefined, 'session-actions');
+    const list = node('ol', undefined, 'activity-session-actions');
     list.setAttribute('aria-label', 'Session actions, oldest first');
     const nested = createTraceDisclosure(showTrace);
     signal.addEventListener('abort', () => nested.close(), { once: true });

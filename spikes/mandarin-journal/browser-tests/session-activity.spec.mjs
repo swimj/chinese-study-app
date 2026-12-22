@@ -12,6 +12,9 @@ test('a card lookup opens under its session and keeps its context check and flag
   const text = '我＿＿在这儿等人。';
   const tap = { source: { kind: 'practice', cardId: card.id, part: 'prompt' }, text, kind: 'tap', start: 4, end: 5 };
   const lookup = await post('reader-lookup', { ...tap, practiceVisit: { sessionId: session.id } });
+  for (const start of [0, 3, 5, 6]) {
+    await post('reader-lookup', { ...tap, start, end: start + 1, practiceVisit: { sessionId: session.id } });
+  }
   await post('reader-lookup', { ...tap, source: { kind: 'tutor', messageId: 'reply' } });
   await post('reader-lookup', { ...tap, source: { kind: 'chat', messageId: 'message', threadId: 'thread' } });
   await post('reader-lookup', { kind: 'tap', documentId: 'riverside-kiosk', blockId: 'opening', start: 0, end: 1 });
@@ -29,23 +32,38 @@ test('a card lookup opens under its session and keeps its context check and flag
   const top = page.locator('#ledger tr.ledger-item');
   const opener = top.getByRole('button', { name: 'Daily mix session' });
   await expect(opener).toBeVisible();
-  await expect(top.filter({ hasText: 'Daily mix session' })).toContainText('1 card answered · 1 lookup');
+  await expect(top.filter({ hasText: 'Daily mix session' })).toContainText('1 card answered · 5 lookups');
   for (const name of ['Past mistakes session', 'Tutor lookup', 'Talk lookup', 'Reader lookup', 'Practice lookup'])
     await expect(top.getByRole('button', { name, exact: true })).toHaveCount(1);
   expect(requests.filter(path => path.includes('/activity/session/'))).toHaveLength(0);
   await opener.press('Enter');
   const actions = page.getByRole('list', { name: 'Session actions, oldest first' });
-  await expect(actions.getByRole('button')).toHaveText(['Prepare practice', 'Practice lookup', 'Answer practice card',
+  await expect(actions.getByRole('button')).toHaveText(['Prepare practice', ...Array(5).fill('Practice lookup'), 'Answer practice card',
     'Next practice card', 'Wrap up practice', 'Prepare practice', 'Check practice lookup in context', 'Flag practice lookup']);
   expect(requests).toContain('/api/operator/activity/session/' + session.id);
+  const checkRows = async () => {
+    const rows = await actions.locator(':scope > li').evaluateAll(items => items.map(item => {
+      const { top, bottom } = item.getBoundingClientRect();
+      return { top, bottom, marker: getComputedStyle(item).listStyleType };
+    }));
+    expect(rows).toHaveLength(12);
+    for (const [index, row] of rows.entries()) {
+      expect(row.marker).toBe('decimal');
+      if (index) expect(row.top).toBeGreaterThanOrEqual(rows[index - 1].bottom);
+    }
+  };
+  await checkRows();
+  await actions.locator('..').screenshot({ path: info.outputPath('long-session.png'), scale: 'css' });
   if (info.project.name !== 'webkit-phone') {
     await page.keyboard.press('Tab');
     await expect(actions.getByRole('button').first()).toBeFocused();
   }
-  const item = actions.getByRole('button', { name: 'Practice lookup', exact: true });
+  const item = actions.getByRole('button', { name: 'Practice lookup', exact: true }).first();
   await item.press('Space');
   const trace = actions.getByRole('region', { name: 'Action detail' });
   await expect(trace).toContainText('Tapped character');
+  await expect(trace).toContainText('Finished in');
+  await checkRows();
   await expect(trace).toContainText(text);
   await page.getByLabel('Time zone').selectOption('America/New_York');
   await expect(actions.locator('.session-line time').first()).toContainText('America/New_York');

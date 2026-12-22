@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { actionSpend, activityClock, createTraceDisclosure, money, recallShadowAnswer, recallShadowVersion, sortRows, traceLayout } from './public/model-activity.js';
+import { actionSpend, activityClock, createTraceDisclosure, money, recallShadowAnswer, recallShadowVersion, sortRows, traceLayout, traceStatus } from './public/model-activity.js';
 
 test('activity times use the local date and the zone offset at each instant', () => {
   const clock = activityClock('America/New_York');
@@ -46,6 +46,61 @@ test('timeline places the reply beside overlapping spans and preserves hierarchy
 test('background roots and interrupted requests have no server reply event', () => {
   assert.deepEqual(traceLayout(row('legacy', null, 'action', 0, 600, { phase: 'background' }), []), { entries: [], throughMs: 600 });
   assert.deepEqual(traceLayout(row('incomplete', null, 'action', 0, null), []), { entries: [], throughMs: 0 });
+});
+
+function status(action, spans = [], detail = {}) {
+  return traceStatus({ action, spans, ...detail }, traceLayout(action, spans).throughMs);
+}
+
+test('a lookup stays open through background work and uses the full timeline after a retry', () => {
+  const action = row('Lookup', null, 'action', 0, 90, { outcome: 'dictionary' });
+  const attempt = row('First', action.id, 'model', 10, 30, { outcome: 'error' });
+  const retry = row('Retry', action.id, 'model', 35, 80, { outcome: 'ok', dependsOn: [attempt.id] });
+  const job = row('Growth', action.id, 'job', 100, null, { phase: 'background' });
+  assert.equal(status({ ...action, finishedAt: null }), 'Under way · 0 ms through latest recorded event');
+  assert.equal(status(action, [attempt, retry]), 'Finished in 90 ms');
+  assert.equal(status(action, [attempt, retry, job]), 'Under way · 100 ms through latest recorded event');
+  assert.equal(status(action, [{ ...job, finishedAt: instant(1260) }]), 'Finished in 1.26 s');
+  for (const outcome of ['error', 'unavailable', 'Failed']) {
+    assert.equal(status({ ...action, outcome }), 'Failed after 90 ms');
+  }
+  assert.match(status({ ...action, finishedAt: null, outcome: 'interrupted' }), /^Interrupted/);
+  assert.match(status(action, [{ ...job, outcome: 'interrupted' }]), /^Interrupted/);
+});
+
+test('scheduled selection closes immediately but writing can still be running or between attempts', () => {
+  const action = row('Reviews', null, 'action', 0, 0, { phase: 'background', outcome: 'ok' });
+  const job = row('Writer', action.id, 'job', 10, 300);
+  const result = (state, spans = [job]) => status(action, spans, {
+    preparation: { cards: [{ result: 'ready' }, { result: state }] },
+  });
+  assert.match(result('ready', [{ ...job, finishedAt: null }]), /^Under way/);
+  assert.equal(result('incomplete'), 'Under way · 300 ms through latest recorded event');
+  assert.match(result('incomplete', [{ ...job, finishedAt: null, outcome: 'interrupted' }]), /^Interrupted/);
+  assert.equal(result('ready', [{ ...job, outcome: 'error' }, row('Retry', action.id, 'job', 420, 1700)]),
+    'Finished in 1.7 s');
+  for (const state of ['failed', 'deferred']) assert.equal(result(state), 'Some cards failed · 300 ms total');
+  assert.equal(status(action, [job], { preparation: { cards: [{ result: 'deferred' }] } }),
+    'Card preparation failed · 300 ms total');
+  assert.match(result('invalidated'), /skipped cards/);
+  assert.match(result('unknown'), /^Result unknown/);
+});
+
+test('a comparison can fail or select nothing, and partial history cannot establish completion', () => {
+  const action = row('Compare', null, 'action', 0, 700, { phase: 'background', outcome: 'ok' });
+  const comparison = preparation => status(action, [], { preparation });
+  assert.equal(comparison({ cards: [], failure: '' }), 'Failed after 700 ms');
+  assert.equal(comparison({ cards: [] }), 'Finished in 700 ms');
+  for (const preparation of [null, { legacyComparison: true, cards: [] }, { single: true, cards: [{ result: 'ready' }] }]) {
+    assert.equal(comparison(preparation), 'Result unknown · 700 ms through latest recorded event');
+  }
+});
+
+test('pending and interrupted recall checks remain visible after an answer', () => {
+  const action = row('Answer', null, 'action', 0, 500);
+  const shadow = { binary: {}, fourWay: null };
+  assert.match(status(action, [], { typedRecallShadow: shadow }), /^Under way/);
+  assert.match(status(action, [], { typedRecallShadow: { ...shadow, interrupted: true } }), /^Interrupted/);
 });
 
 test('a trace toggles beneath its opener and switching openers aborts the old request', () => {
