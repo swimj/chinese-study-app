@@ -1,3 +1,4 @@
+import { untestedReasons, type Untested } from './untested.ts';
 // The comparison history belongs to the journal. Plans may expire, but no
 // later preparation, lesson or change of mind rewrites the tutor's decision.
 import { createHash, randomUUID } from 'node:crypto';
@@ -292,17 +293,23 @@ function trace(db: DatabaseSync, session?: string, form?: string, pass?: string)
       SELECT * FROM events WHERE ref=? AND kind IN ('answer','lesson','reminder','refresh','knownContrast','skip','admissionWithdrawn')
       AND coalesce(context_json ->> '$.sessionId',?)=?
     )
-    SELECT id, at, kind, ref FROM actions UNION ALL
-    SELECT id, at, kind, ref FROM events WHERE kind IN ('flag','skip','callback') AND ref IN (SELECT id FROM actions)`);
+    SELECT id, at, kind, ref, context_json->>'$.untested' AS untested FROM actions UNION ALL
+    SELECT id, at, kind, ref, NULL FROM events WHERE kind IN ('flag','skip','callback') AND ref IN (SELECT id FROM actions)`);
   const teaching = db.prepare('SELECT id, at, event_id, kind, objective, excerpt FROM teaching_events WHERE card_id=?');
+  // A paired first recall or queued exercise can have no curation decision.
+  const byForm = `s.decision IN (SELECT decision FROM (${match})) OR (s.session, s.card) IN (
+    SELECT a.context_json->>'$.sessionId', a.ref FROM events a, json_each(a.context_json, '$.untested') u
+    WHERE a.kind='answer' AND u.value->>'$.form'=?)`;
   const cards = db.prepare(`SELECT s.*, d.pass, d.revision, p.at AS presented
     FROM curation_servings s LEFT JOIN curation_decisions d ON d.id=s.decision
     LEFT JOIN practice_presentations p ON p.session_id=s.session AND p.card_id=s.card
-    WHERE ${session ? 's.session=?' : 's.decision IN (SELECT decision FROM (' + match + '))'}
-    ORDER BY s.rowid`).all(...keys).map(s => ({
+    WHERE ${session ? 's.session=?' : byForm}
+    ORDER BY s.rowid`).all(...(session ? keys : [...keys, form!])).map(s => ({
       session: s.session, card: s.card, position: s.position, at: s.at, presented: s.presented, reason: s.reason,
       decision: s.decision, pass: s.pass, revision: s.revision, detail: JSON.parse(String(s.detail)),
-      events: events.all(s.card, s.session, s.session), teaching: teaching.all(s.card),
+      events: events.all(s.card, s.session, s.session).map(e => ({ id: e.id, at: e.at, kind: e.kind, ref: e.ref,
+        untested: e.untested ? untestedReasons(JSON.parse(String(e.untested)) as Untested[]) : undefined })),
+      teaching: teaching.all(s.card),
     }));
   if (session && !cards.length) throw new Error('No recorded assignments for that session.');
   return { session, form, cards, passes };
@@ -358,7 +365,10 @@ export function traceReport(path: string, args: string[]) {
     for (const card of report.cards) {
       lines.push(`  [${card.position}] ${card.card} · ${card.reason} · ${card.presented ?? 'display unconfirmed'}`);
       if (card.decision) lines.push(`    decision ${card.decision} · pass ${card.pass}`);
-      for (const e of card.events) lines.push(`    ${e.kind} ${e.id} · ${e.at}`);
+      for (const e of card.events) {
+        lines.push(`    ${e.kind} ${e.id} · ${e.at}`);
+        for (const reason of e.untested ?? []) lines.push('      ' + reason);
+      }
       for (const t of card.teaching) lines.push(`    taught ${t.id} · ${t.objective}`);
     }
     for (const pass of report.passes) {

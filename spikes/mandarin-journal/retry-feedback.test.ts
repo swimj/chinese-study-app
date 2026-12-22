@@ -171,7 +171,7 @@ test('a second opener joins the first tutor verdict and preserves concurrent jou
   const { path, journal, calls, answer } = await phoneRecall(t, async ctx => {
     started.resolve();
     await held.promise;
-    return { reply: '', valid_alternative: { answer: ctx.message, reason: '事情 fills the object slot after 把.' } };
+    return { reply: '', valid_alternative: { untested: [], answer: ctx.message, reason: '事情 fills the object slot after 把.' } };
   });
   const action = answer(unlisted);
   const first = journal.act(action);
@@ -240,12 +240,12 @@ for (const text of [expected, listed]) {
   });
 }
 
-test('fluent wording that avoids the construction misses, and an unlisted valid retry closes the work', async t => {
+test('a broken construction misses, and an unlisted valid retry closes the work', async t => {
   const { journal, db, calls, answer, next, signals, advance } = await phoneRecall(t);
-  const action = answer(avoidsConstruction);
+  const action = answer('把事情看太绝对');
   const missed = await journal.act(action);
   assert.equal(missed.practice.result?.correct, false);
-  assert.match(missed.practice.result.feedback, /一概而论/);
+  assert.match(missed.practice.result.feedback, /Put the issue/);
   assert.match(missed.practice.result.feedback, /把.{1,20}看得太绝对/);
   assert.deepEqual(missed.practice.skipItems, [{ form: construction, attemptId: action.id }]);
   assert.equal(missed.practice.canReviewMisses, true);
@@ -264,7 +264,7 @@ test('fluent wording that avoids the construction misses, and an unlisted valid 
   assert.equal(eventById(db, 'recover')?.context.sourceAnswerId, action.id);
   assert.deepEqual(signals('recover'), [{ form: construction, role: 'correct', exercise: 'recall' }]);
   assert.notEqual((await next(retry.id)).practice.card?.prompt, phoneCue);
-  assert.deepEqual(calls.map(ctx => ctx.message), [avoidsConstruction, unlisted]);
+  assert.deepEqual(calls.map(ctx => ctx.message), ['把事情看太绝对', unlisted]);
 });
 
 for (const error of [new Error('Provider unavailable'), new DOMException('Provider deadline expired', 'TimeoutError')]) {
@@ -406,4 +406,15 @@ test('reopening resumes the pending grade and commits exactly one answer', { tim
     held.resolve();
     await Promise.allSettled([oldResponse]);
   }
+});
+
+test('a good paraphrase closes the phone cue without testing the construction', async t => {
+  const { journal, answer, signals, advance, gradeState } = await phoneRecall(t);
+  const action = answer(avoidsConstruction);
+  const { practice } = await journal.act(action);
+  assert.equal(practice.result?.correct, true);
+  assert.deepEqual(practice.skipItems, []);
+  assert.deepEqual(signals(action.id), [{ form: construction, role: 'untested', exercise: 'recall' }]);
+  assert.equal(gradeState(), 'paused');
+  assert.notEqual((await advance())?.prompt, phoneCue);
 });

@@ -84,6 +84,7 @@ function evidence(event: RecordedEvent, signals: Signal[], admission?: Admission
     ...(kind === 'refresh' && { sentence: context.sentence, help: context.choice }),
     ...(kind === 'reminder' && { form: context.form, meaning: context.meaning }),
     ...(kind === 'answer' && { exercise: context.kind, format: context.format, correct: context.correct, outcome: context.outcome,
+      hint: signals.some(s => s.role === 'untested') ? excerpt(context.hint) : undefined,
       recognition: context.recognition, taught: context.taught, reference: excerpt(context.reference) }),
     ...(signals.length && { signals: signals.map(({ form, role, evidence, confusedForms }) => ({
       form, role, confusedForms, quote: excerpt(evidence, 140),
@@ -202,7 +203,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     item.target = row.target;
     if (correction && flagged.has(correction.eventId)) item.target = { ...row.target, correction: undefined };
     item.practice = {
-      due: row.life?.due ?? row.comparisonRecall?.due, stage: row.stage, newLesson: !!row.fresh,
+      due: row.life?.due ?? row.comparisonRecall?.due ?? row.requestedDue, stage: row.stage, newLesson: !!row.fresh,
       correction: introductions.has(form), refresh: !!row.refresh, contrast: !!row.contrast,
     };
     link(item, 'target');

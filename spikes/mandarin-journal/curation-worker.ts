@@ -227,6 +227,15 @@ export function retireOpenWriting(db: DatabaseSync, removed: Set<string>) {
   }
 }
 
+// Discard work already written or being written under the old schedule.
+// A saved learner request is independent of an automatic review.
+export function retireReviews(db: DatabaseSync, forms: string[]) {
+  for (const { plan } of pool(db)) {
+    const review = scheduledTarget(plan);
+    if (review && forms.includes(review.form)) change(db, plan.id, 'invalidated', 'Good answer left the target untested');
+  }
+}
+
 export function invalidatePlans(db: DatabaseSync, forms: string[], event?: string) {
   for (const { plan } of pool(db)) {
     if (event ? plan.events.includes(event) : forms.some(form => plan.forms.includes(form)))

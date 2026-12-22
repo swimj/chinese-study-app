@@ -1,3 +1,4 @@
+import { untestedReasons } from './untested.ts';
 import { DatabaseSync } from 'node:sqlite';
 import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from './card-writing.ts';
 import { reviewTriggerLabel } from './curation-history.ts';
@@ -221,6 +222,7 @@ function card(db: DatabaseSync, { reply, text, list }: Output, id: string) {
       selection: text(served?.reason), assignedAt: served?.at ?? null, displayedAt: served?.displayed ?? null,
       sourceKinds: list(sourceKinds(c, plan)) ?? null },
     answer: attempt || pending ? { id: attempt?.id ?? pending?.id, text: text(attempt?.answer ?? pending?.answer, 1200),
+      untested: list(untestedReasons(attempt?.untested)),
       outcome: attempt?.result.outcome, correct: attempt?.result.correct, feedback: text(attempt?.result.feedback, 1200),
       pending: !!pending || !!attempt?.pendingFeedback, flagged: !!attempt?.flagged } : null,
     note: 'Null details are unrecorded or inapplicable. Assignment alone does not confirm display.',

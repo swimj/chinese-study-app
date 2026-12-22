@@ -186,7 +186,7 @@ test('real SDK runs each situation with its own schema and instructions, uses re
     explanation: '让人觉得 describes the impression a place gives people.', source: 'Station', targets: ['让人觉得'],
   }) };
   const reaction = '让我感觉 describes your own reaction.';
-  const valid = { answer: miss.message, reason: 'The speaker can describe their own reaction.' };
+  const valid = { untested: ['让人觉得'], answer: miss.message, reason: 'The speaker can describe their own reaction.' };
   const ambiguous = { answer: miss.message, learnerReading: 'Speak as the person present.',
     intendedReading: 'Describe the feeling generally.', reason: 'The cue leaves the speaker open.' };
   const modelFeedback = { reply: reaction, observation: null, landed: null, callback: null, retry: null };

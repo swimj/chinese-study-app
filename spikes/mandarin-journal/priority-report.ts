@@ -11,8 +11,9 @@ import { learningDay } from './day.ts';
 import { practicePriorities, storedZone, zoneOf } from './journal.ts';
 import { lifecycle, POLICY_IDS, type Lifecycle, type PolicyId } from './lifecycle.ts';
 import { practiceHistoryByForm } from './practice.ts';
-import { signalsFrom, type Signal } from './priority.ts';
+import { recallHistory, signalsFrom, type Signal } from './priority.ts';
 import { events, hasRecord, judgments, meta, targets, type JudgmentRecord, type RecordedEvent } from './record.ts';
+import type { Untested } from './untested.ts';
 import type { Notice } from './situations/notice.ts';
 
 /** One newly taught word in the graduation experiment, replayed under every policy. */
@@ -29,11 +30,9 @@ export type PolicyScore = { words: number; graduated: number; checkupsTaken: num
 export function graduationExperiment(signals: Signal[], zone: string) {
   const rows: ExperimentRow[] = [];
   const lessons = signals.filter((s) => s.role === 'taught' && s.graduation && s.at).sort((a, b) => a.at!.localeCompare(b.at!));
-  for (const lesson of lessons) {
-    if (rows.some((r) => r.form === lesson.form)) continue;
-    const outcomes = signals
-      .filter((s) => s.form === lesson.form && s.exercise && s.at)
-      .map((s) => ({ at: s.at!, correct: s.role !== 'missed', typed: s.exercise === 'recall' }));
+  for (const form of new Set(lessons.map(s => s.form))) {
+    const { lesson, outcomes } = recallHistory(signals.filter(s => s.form === form));
+    if (!lesson) throw new Error('Missing graduation assignment');
     const under = Object.fromEntries(POLICY_IDS.map((p) => [p, lifecycle(p, lesson.at!, outcomes, zone)])) as Record<PolicyId, Lifecycle>;
     rows.push({ form: lesson.form, taughtAt: lesson.at!, taughtOn: learningDay(lesson.at!, zone), assigned: lesson.graduation!.policy, version: lesson.graduation!.version, under });
   }
@@ -50,7 +49,8 @@ export function graduationExperiment(signals: Signal[], zone: string) {
 }
 
 const place = (l: Lifecycle) =>
-  l.state === 'first' ? 'first recall'
+  l.state === 'paused' ? 'untested · off schedule'
+  : l.state === 'first' ? 'first recall'
   : l.state === 'settling' ? `${l.clean}/${l.needed} clean, due ${l.due}`
   : l.state === 'graduated' ? `graduated, check-up ${l.due}`
   : `checked ${l.checkups.at(-1)!.passed ? 'pass' : 'miss'}`;
@@ -147,6 +147,7 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
       const answers = history.filter(e => e.kind === 'answer').map(e => ({
         eventId: e.id, at: e.at, submission: e.text,
         correct: typeof e.context.correct === 'boolean' ? e.context.correct : null,
+        ...((e.context.untested as Untested[] | undefined)?.some(item => item.form === form) && { untested: true }),
         revealed: e.context.outcome === 'revealed',
       }));
       return { form, counts: Object.fromEntries(counts), lastAnswer: answers.at(-1) ?? null,
@@ -163,7 +164,7 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
         lines.push(`  ${form} · ${reason ? reason + ' · ' : ''}${history.join(' · ') || 'no recorded practice'}`);
         for (const entry of answers ?? (lastAnswer ? [lastAnswer] : [])) {
           const answer = entry.revealed ? 'Show me' : JSON.stringify(entry.submission);
-          const grade = entry.correct === null ? '' : entry.correct ? ' · correct' : ' · incorrect';
+          const grade = entry.untested ? ' · untested' : entry.correct === null ? '' : entry.correct ? ' · correct' : ' · incorrect';
           lines.push(`    ${answers ? 'Answer' : 'Latest answer'} · ${answer}${grade}`);
           if (answers) for (const judgment of byEvent.get(entry.eventId) ?? [])
             lines.push('      ' + describeAnswerJudgment(judgment));

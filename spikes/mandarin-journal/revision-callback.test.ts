@@ -48,7 +48,7 @@ test('only fresh, short revisions with evidence of the feedback point can accomp
 test('a revision verdict identifies the submitted answer, needs feedback on a miss, and cannot credit a copy', () => {
   const ctx: TurnContext = { ...context, trigger: 'miss', message: '我明天再交行不行？',
     source: JSON.stringify({ kind: 'revision', prompt: flawed }) };
-  const credit = { valid_alternative: { answer: ctx.message, reason: 'This asks permission naturally.' } };
+  const credit = { valid_alternative: { untested: [], answer: ctx.message, reason: 'This asks permission naturally.' } };
   assert.equal(validateTurn('feedback', credit, ctx).valid_alternative?.answer, ctx.message);
   assert.throws(() => validateTurn('feedback', credit, { ...ctx, message: '不行' }), /did not echo/);
   assert.throws(() => validateTurn('feedback', { valid_alternative: { ...credit.valid_alternative, answer: flawed } },

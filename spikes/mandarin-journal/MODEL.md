@@ -211,10 +211,23 @@ before revealing the answer. Only the submission the learner keeps counts.
 On first attempts and retries, the rule accepts the reference and listed
 alternatives. For a nonmatch the journal saves the pending submission before
 the tutor evaluates the submitted wording against the cue and intended skill.
-An accepted alternative earns full recall credit. In both immediate and
+A good answer can demonstrate some, all or none of the intended forms.
+In both immediate and
 Recent feedback, **Correct** confirms what the learner wrote. Any tutor
 comment follows it, then the card’s answer appears as another option for
 this cue. Spacing or punctuation alone never calls for a second option.
+
+On an open cue like 我____这个办法不错。, 感觉 works even when the tutor
+hoped for 觉得. The answer succeeds and 觉得 is **untested**. The same
+applies to listed alternatives. Traditional spellings count as the same
+word. 把事情看得太绝对 demonstrates 把…看得太绝对 with a different object.
+一概而论 can meet the same intention while leaving the construction
+untested. If the visible task specifically asks for the 把 construction,
+avoiding it misses. An awkward attempt at it also misses.
+
+An untested answer opens no follow-up and closes a retry, even on a word
+that would normally need a second success. It adds no miss to Past mistakes
+and leaves earlier misses intact. See the [grading and selection trial](../../docs/evaluation/trials/2026-12-22-untested/README.md).
 
 On a typed miss, the tutor's comment starts with how the learner's own
 words sound and what they convey in the visible cue. Give one useful
@@ -250,7 +263,11 @@ expression share that chance. A vocabulary lesson with an assigned schedule
 already covers the expression. A correct typed recall elsewhere after
 retirement also clears the obligation.
 
-One graded attempt settles this review. A miss or **Show me** gets the usual
+An untested answer ends this obligation too, subject to the
+[exception for explicit requests](#recall-and-graduation). Recognition
+history stays intact.
+
+One tested attempt settles this review. A miss or **Show me** gets the usual
 feedback and retry without starting a vocabulary schedule. Skipping rests
 the expression as usual. Flagging the recall removes its grade. In either
 case the review remains due. Withdrawing the expression cancels the review.
@@ -359,9 +376,21 @@ latest miss. Subsequent intervals start at the preceding clean recall.
 | B | 1, 3 | 2 |
 | C | 1, 3, 7 | 3 |
 
+An untested target earns no clean day and no progress toward graduation.
+Its automatic reviews end, including a first recall or check-up. A later
+miss restarts the schedule and a new vocabulary lesson starts its own
+intervals. Flagging the answer removes its effect on replay. Older answers
+retain the grades they received.
+
+If a saved Tutor practice request named the exact form, keep its review due.
+The next Daily mix cue asks for the form by name. A direct request without
+a vocabulary or comparison schedule gets a chance on a later day. Saving
+or looking up a word and describing a topic without naming a form in the
+request’s forms list leave that exception inactive.
+
 Only a correct typed recall on or after its due day advances the schedule.
 An earlier recall can close session work. A miss on recall or choice resets
-the schedule, even after graduation. The first typed recall at least 14 days
+the schedule, even after graduation. The first tested recall at least 14 days
 after graduation is the check-up. Passing ends the schedule. The journal brings
 back each due recall by rule until the schedule ends or the learner
 withdraws the expression. Mistakes remain evidence for the tutor.

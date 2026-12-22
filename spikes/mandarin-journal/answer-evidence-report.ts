@@ -1,3 +1,4 @@
+import { untestedReasons, type Untested } from './untested.ts';
 // This report quotes learner answers and cues. Treat output from a live
 // journal or a copy as personal data.
 import { DatabaseSync } from 'node:sqlite';
@@ -63,6 +64,7 @@ export function answerEvidenceReport(path: string, json = false) {
              json_extract(e.context_json, '$.prompt') AS cue,
              json_extract(e.context_json, '$.reference') AS reference,
              json_extract(e.context_json, '$.correct') AS correct,
+             json_extract(e.context_json, '$.untested') AS untested,
              json_extract(e.context_json, '$.gradeSource') AS grade_source,
              json_extract(e.context_json, '$.tutorVerdict') AS tutor_verdict,
              entries.evidence
@@ -84,13 +86,14 @@ export function answerEvidenceReport(path: string, json = false) {
         at: row.at, answerId, cardId: row.card_id, cue: row.cue,
         submission: primary?.body.text ?? row.submission, reference: primary?.body.reference ?? row.reference,
         correct, gradeSource, tutorVerdict, evidence, shadow,
+        untested: row.untested ? untestedReasons(JSON.parse(String(row.untested)) as Untested[]) : undefined,
       };
     });
     if (json) return JSON.stringify(entries, null, 2);
     if (!entries.length) return noEvidence;
 
     const lines = [`Recent recall answer evidence · ${entries.length} ${entries.length === 1 ? 'entry' : 'entries'}`];
-    for (const { at, answerId, cardId, cue, submission, reference, correct, gradeSource, tutorVerdict, evidence, shadow } of entries) {
+    for (const { at, answerId, cardId, cue, submission, reference, correct, untested, gradeSource, tutorVerdict, evidence, shadow } of entries) {
       const [primary] = evidence;
       const label = primary ? `${labels[primary.body.kind]} · ${primary.source}`
         : gradeSource === null && shadow ? 'Typed recall shadow' : 'Typed recall';
@@ -102,6 +105,7 @@ export function answerEvidenceReport(path: string, json = false) {
         `  Cue ${JSON.stringify(cue)}`,
         `  Answer ${JSON.stringify(submission)} · reference ${JSON.stringify(reference)}`,
       );
+      for (const reason of untested ?? []) lines.push('  ' + reason);
       for (const entry of evidence) {
         const { body, source } = entry;
         if (body.kind === 'retry') {

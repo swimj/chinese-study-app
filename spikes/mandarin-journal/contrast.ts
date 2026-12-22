@@ -94,6 +94,10 @@ function replay(own: Observation[], zone: string, events: ReadonlyMap<string, Re
   }
   for (const s of own) {
     if (!s.at) continue;
+    if (s.role === 'untested') {
+      if (!s.requestEventId) pending.clear();
+      continue;
+    }
     if (s.exercise && !s.knownPairsOnly) {
       for (const [form, at] of slips) {
         if (at < Date.parse(s.at)) {

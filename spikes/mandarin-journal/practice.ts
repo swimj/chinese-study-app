@@ -925,26 +925,34 @@ function demoTurn(input: TurnContext): TutorResult {
       if (kind === 'revision' && prompt === tomorrowRequest) {
         if (/^(?:我可不可以明天再交|我(?:可以|能)明天再交吗|我明天再交(?:可以吗|行不行))[？?]?$/.test(text)) {
           const reason = 'That naturally asks permission to hand it in tomorrow using one question form.';
-          return { reply: reason, valid_alternative: { answer: input.message, reason } };
+          return { reply: reason, valid_alternative: { untested: [], answer: input.message, reason } };
         }
         return response(questionPoint + ' Ask whether handing it in tomorrow is OK.');
+      }
+      if (kind === 'recall' && expected === '觉得' && prompt === '我____这个办法不错。' && text === '感觉' &&
+          !hint?.includes('觉得')) {
+        const reason = '感觉 works here too. Both ways of giving your impression sound natural.';
+        return { reply: reason, valid_alternative: { answer: input.message, reason, untested: targets ?? [] } };
       }
       if (kind === 'recall' && prompt === phoneUse.prompt && expected === phoneUse.answer) {
         if (text === '把事情看得太绝对') {
           const reason = '把事情看得太绝对 fits the blank and uses 事情 as the object of 把…看得太绝对.';
-          return { reply: reason, valid_alternative: { answer: input.message, reason } };
+          return { reply: reason, valid_alternative: { untested: [], answer: input.message, reason } };
         }
-        const guidance = 'Put the issue after 把 and finish with 看得太绝对 to express taking too rigid a view.';
-        return response(text === '一概而论' ? '一概而论 works in the sentence. This cue practises 把…看得太绝对. ' + guidance : guidance);
+        if (text === '一概而论' && !hint?.includes('把')) {
+          const reason = '一概而论 works in the sentence. You could also use 把…看得太绝对 with the issue after 把.';
+          return { reply: reason, valid_alternative: { answer: input.message, reason, untested: targets ?? [] } };
+        }
+        return response('Put the issue after 把 and finish with 看得太绝对 to express taking too rigid a view.');
       }
-      if (kind === 'recall' && !targets?.length && (
+      if (kind === 'recall' && !hint?.includes(expected) && !prompt.includes(expected) && (
         (prompt.includes(unrelatedReports.prompt) && expected === unrelatedReports.answer && text === '毫无关系') ||
         (prompt.includes(unrelatedPowerCut.prompt) && expected === unrelatedPowerCut.answer && text === '毫不相关')
       )) {
         const reason = text === '毫无关系'
           ? '两份报告毫无关系 naturally says that the two reports have no connection at all.'
           : '跟停电毫不相关 also rules out any connection with the power cut.';
-        return { reply: reason, valid_alternative: { answer: input.message, reason } };
+        return { reply: reason, valid_alternative: { untested: targets ?? [], answer: input.message, reason } };
       }
       if (kind === 'recall' && prompt.includes(emptyStation.prompt) && expected === emptyStation.answer && text === '让我感觉') {
         if (hint === 'makes people feel')

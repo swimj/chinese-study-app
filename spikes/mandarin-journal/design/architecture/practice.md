@@ -51,7 +51,7 @@ flowchart TD
     H["Teaching excerpts, encounters and writing material"] --> P
 ```
 
-[Priority](../../priority.ts) derives signals from bounded grades, lessons and the latest successful notices, excluding flagged answers. [Lifecycle replay](../../lifecycle.ts) uses the lesson's assigned [graduation intervals](../../MODEL.md#recall-and-graduation). A correct typed recall on or after its due day advances the schedule. A miss on recall or choice resets it. Due dates use [local calendar days](../../day.ts).
+[Priority](../../priority.ts) derives signals from bounded grades, lessons and the latest successful notices, excluding flagged answers. [Lifecycle replay](../../lifecycle.ts) uses the lesson's assigned [graduation intervals](../../MODEL.md#recall-and-graduation). The whole-answer grade applies to each target except those recorded as `untested`. Replay pauses automatic recall for those forms unless the answer records a matching request. A correct typed recall on or after its due day advances the schedule. A miss on recall or choice resets it. Due dates use [local calendar days](../../day.ts).
 
 [Contrast replay](../../contrast.ts) tracks each directional pair separately. Repeated misses or a slip followed by a bounded exercise can enable choice. Correct choices on two distinct local days retire a pair. Substituting that competitor again reopens it. Settling still requires typed recall.
 
@@ -110,4 +110,4 @@ Skip controls. The session tests cover [restart and dismissal](../../phrase-part
 
 [`takeReady`](../../curation-worker.ts) checks ready requests first, then alternates eligible scheduled openings with tutor picks in rank order. Assignment closes the request in the same transaction as the deck change. `planGap` checks validity. `planHold` checks cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
 
-[`curation_servings`](../practice-curation.md#following-a-decision-back-from-practice) records the assignment reason, decision when applicable and bypassed plans. **Past mistakes** groups each exercise with its retries in `practice_attempts`. It offers eligible exercises whose latest attempt was an unflagged miss or reveal. [Trace a session](../../RUNBOOK.md#trace-practice-curation)
+[`curation_servings`](../practice-curation.md#following-a-decision-back-from-practice) records the assignment reason, decision when applicable and bypassed plans. **Past mistakes** groups each exercise with its retries in `practice_attempts`. It offers eligible exercises whose latest tested attempt was an unflagged miss or reveal. [Trace a session](../../RUNBOOK.md#trace-practice-curation)

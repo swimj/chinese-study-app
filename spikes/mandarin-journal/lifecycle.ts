@@ -28,21 +28,23 @@ export function assignPolicy(random = Math.random): Assignment {
 }
 
 /** A bounded exercise on the word after its teaching. typed: a typed recall, not a choice. */
-export type Outcome = { at: string; correct: boolean; typed: boolean };
+export type Outcome = { at: string; correct: boolean; typed: boolean }
+  | { at: string; untested: true; requested: boolean };
 
 /**
  * first: taught, and no recall has followed yet; it is first in line.
  * settling: on the policy's recall schedule. graduated: waiting for its check-up.
- * checked: passed its check-up; the lifecycle is over.
+ * checked: passed its check-up. paused: an answer met the cue another way.
+ * Neither has a due date. A later miss reopens either one.
  */
-export type LifecycleState = 'first' | 'settling' | 'graduated' | 'checked';
+export type LifecycleState = 'first' | 'settling' | 'graduated' | 'checked' | 'paused';
 export type Lifecycle = {
   policy: PolicyId;
   state: LifecycleState;
   /** Clean recalls toward graduation since teaching or the latest miss. */
   clean: number;
   needed: number;
-  /** The learner's day the next recall or check-up is due; null once checked. */
+  /** The learner's day the next recall or check-up is due; null once checked or paused. */
   due: string | null;
   /** Typed recalls since teaching. */
   recalls: number;
@@ -79,6 +81,10 @@ export function lifecycle(policy: PolicyId, taughtAt: string, outcomes: Outcome[
   };
   const ordered = outcomes.filter((o) => o.at >= taughtAt).sort((a, b) => a.at.localeCompare(b.at));
   for (const o of ordered) {
+    if ('untested' in o) {
+      if (!o.requested) state = 'paused';
+      continue;
+    }
     if (o.typed) recalls++;
     if (state === 'first' || state === 'settling') {
       if (!o.correct) reset(o.at);

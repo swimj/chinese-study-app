@@ -21,10 +21,11 @@ import { correctionNotice } from './external-triage.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { ReadingSense } from './lookup-encounters.ts';
 import { answerContrast, competingForm, contrastsFrom, type ComparisonRecall, type Contrast } from './contrast.ts';
-import { learningDay } from './day.ts';
-import { isDue, lifecycle, type Assignment, type Lifecycle } from './lifecycle.ts';
+import { addDays, learningDay } from './day.ts';
+import { isDue, lifecycle, type Assignment, type Lifecycle, type Outcome } from './lifecycle.ts';
 import type { Notice } from './situations/notice.ts';
 import type { JudgmentRecord, RecordedEvent, Target } from './record.ts';
+import type { Untested } from './untested.ts';
 
 export const POLICY = 'priority-v0';
 const DAY = 86_400_000;
@@ -45,7 +46,7 @@ const DUE_RECALL = 3.5;
  * recognition only. avoided: an open answer that did without an intended form,
  * which is not a weakness: an open card requires no word.
  */
-export type Role = 'needed' | 'flawed' | 'missed' | 'avoided' | 'used' | 'correct' | 'recognized' | 'taught';
+export type Role = 'needed' | 'flawed' | 'missed' | 'avoided' | 'used' | 'correct' | 'recognized' | 'untested' | 'taught';
 // A newly taught word settles like a weakness: it stays pressing until two clean
 // days after teaching, the journal's version of the hosted app's Solidify.
 const weakness: Partial<Record<Role, number>> = { needed: 3, flawed: 2, missed: 2, taught: 2 };
@@ -58,11 +59,11 @@ const clean = (s: Signal) => s.role === 'correct' || (s.role === 'used' && !s.pr
  */
 export type Signal = {
   form: string; role: Role; at: string | null; eventId: string; evidence?: string; gloss?: string; practice?: boolean;
-  seq?: number; choiceForms?: string[]; confusedForms?: string[];
+  requestEventId?: string; seq?: number; choiceForms?: string[]; confusedForms?: string[];
   exercise?: 'recall' | 'choice'; graduation?: Assignment; sentences?: string[]; readingSense?: ReadingSense;
 };
 
-/** The final binary grade for a bounded practice answer. */
+/** Whole-answer grade. The answer event identifies any untested targets. */
 export type ChoiceJudgment = { correct: boolean; targets: string[] };
 
 /** Flattens judgments into per-form signals. Each judgment dates from its event. */
@@ -94,9 +95,12 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
       const body = j.body as ChoiceJudgment;
       const exercise = j.source.startsWith('rule:choice') ? 'choice' : 'recall';
       const right: Role = exercise === 'choice' ? 'recognized' : 'correct';
+      const untested = event.context.untested as Untested[] | undefined;
       for (const form of body.targets) {
-        out.push({ form, role: body.correct ? right : 'missed', at, seq: event.seq, eventId: event.id,
-          evidence: event.text, practice, exercise,
+        const unused = untested?.find(item => item.form === form);
+        out.push({ form, role: unused ? 'untested' : body.correct ? right : 'missed',
+          at, seq: event.seq, eventId: event.id, evidence: event.text, practice, exercise,
+          ...(unused?.requestEventId && { requestEventId: unused.requestEventId }),
           ...(body.targets.length === 1 && answerContrast(form, event, exercise, body.correct)) });
       }
       continue;
@@ -119,7 +123,7 @@ export function signalsFrom(judgmentList: JudgmentRecord[], eventsById: Map<stri
       const graduation = event.context.graduation as Assignment | undefined;
       const sentences = event.context.sentences as string[] | undefined;
       const readingSense = event.context.readingSense as ReadingSense | undefined;
-      for (const form of event.targets) out.push({ form, role: 'taught', at: event.at, eventId: event.id, practice: true,
+      for (const form of event.targets) out.push({ form, role: 'taught', at: event.at, seq: event.seq, eventId: event.id, practice: true,
         graduation, sentences, ...(readingSense ? { readingSense } : {}) });
     }
   }
@@ -148,6 +152,8 @@ export type Ranked = {
   refresh?: { eventId: string; evidence?: string; gloss?: string };
   refreshWhenDue?: Ranked['refresh'];
   comparisonRecall?: ComparisonRecall;
+  lastUntestedSeq?: number;
+  requestedDue?: string;
 };
 const production = new Set<Role>(['needed', 'flawed']);
 /** Signals from a rule-judged (bounded) exercise. */
@@ -169,6 +175,36 @@ function hostedScore(t: Target, now: number): { score: number; reason?: string }
     score,
     reason: 'due in the old app' + (h.incorrect ? ` · ${h.incorrect} of ${h.attempts} recalls missed` : ''),
   };
+}
+
+/** Share the same lesson and outcomes between scheduling and the graduation report. */
+export function recallHistory(own: Signal[]) {
+  const ordered = own.filter(s => s.at && (s.exercise || s.graduation))
+    .sort((a, b) => a.at!.localeCompare(b.at!) || (a.seq ?? 0) - (b.seq ?? 0));
+  let lesson: Signal | undefined;
+  let unused: Signal | undefined;
+  let requireForm = false;
+  let outcomes: Outcome[] = [];
+  for (const s of ordered) {
+    if (s.graduation) {
+      // Old journals used the first assignment. Only a new lesson following
+      // an untested answer can replace it.
+      if (!lesson || unused) {
+        lesson = s;
+        outcomes = [];
+        requireForm = false;
+        unused = undefined;
+      }
+    } else if (s.role === 'untested') {
+      unused = s;
+      requireForm = !!s.requestEventId;
+      outcomes.push({ at: s.at!, untested: true, requested: requireForm });
+    } else {
+      if (s.exercise === 'recall') requireForm = false;
+      outcomes.push({ at: s.at!, correct: s.role !== 'missed', typed: s.exercise === 'recall' });
+    }
+  }
+  return { lesson, outcomes, unused, requireForm };
 }
 
 /**
@@ -208,15 +244,8 @@ export function targetStates(targetList: Target[], signals: Signal[], nowDate: D
 
     // A word taught on a lesson card follows its assigned policy; its misses and
     // teaching belong to that lifecycle, and only a slip in its use stays a weakness.
-    const lesson = own.filter((s) => s.role === 'taught' && s.graduation && s.at).sort((a, b) => a.at!.localeCompare(b.at!))[0];
-    const life = lesson
-      ? lifecycle(
-          lesson.graduation!.policy,
-          lesson.at!,
-          own.filter((s) => s.exercise && s.at).map((s) => ({ at: s.at!, correct: s.role !== 'missed', typed: s.exercise === 'recall' })),
-          zone,
-        )
-      : undefined;
+    const { lesson, outcomes, unused, requireForm } = recallHistory(own);
+    const life = lesson ? lifecycle(lesson.graduation!.policy, lesson.at!, outcomes, zone) : undefined;
     if (life) {
       const due = isDue(life, today);
       if (life.state === 'first' || life.state === 'settling') pressing = true;
@@ -228,7 +257,8 @@ export function targetStates(targetList: Target[], signals: Signal[], nowDate: D
       if (life.state === 'settling' && life.clean === 0) refreshSource = lesson;
       reasons.push(
         `policy ${life.policy} · ` +
-          (life.state === 'first' ? 'taught, first recall not done yet'
+          (life.state === 'paused' ? 'untested · off schedule'
+          : life.state === 'first' ? 'taught, first recall not done yet'
           : life.state === 'settling' ? `settling, ${life.clean} of ${life.needed} clean · ${due ? 'recall due' : 'next recall ' + life.due}`
           : life.state === 'graduated' ? `graduated · ${due ? 'check-up due' : 'check-up ' + life.due}`
           : 'graduated and checked'),
@@ -306,6 +336,8 @@ export function targetStates(targetList: Target[], signals: Signal[], nowDate: D
       : undefined;
     ranked.push({
         target: t, score, reasons, signals: own.length, pressing, fresh, purpose,
+        ...(unused && { lastUntestedSeq: unused.seq }),
+        ...(requireForm && unused?.at && { requestedDue: addDays(day(unused.at), 1) }),
         ...(pairs && { contrasts: pairs }),
         ...(contrast && purpose !== 'settle' ? { contrast } : {}),
         ...(stage ? { stage } : {}),

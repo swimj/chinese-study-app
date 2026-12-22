@@ -141,3 +141,13 @@ test('the experiment report scores the assigned policy and every policy in shado
   assert.equal(shadow.A.words, 2);
   assert.deepEqual(shadow.A.recallsToGraduate, [3, 2], 'under A, 乙 would have graduated after two');
 });
+
+test('an untested check-up neither passes nor fails, and only an explicit request keeps it due', () => {
+  for (const requested of [false, true]) {
+    const life = lifecycle('A', taught, [recall(2), recall(3), { at: at(17), untested: true, requested }], 'UTC');
+    assert.deepEqual(life.checkups, []);
+    assert.equal(life.recalls, 2);
+    assert.equal(life.clean, 2);
+    assert.equal(life.due, requested ? '2026-11-17' : null);
+  }
+});

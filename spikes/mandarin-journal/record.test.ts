@@ -615,7 +615,7 @@ test('a forgiven recall slip keeps the original answer and feedback without crea
   const reply = '同时 should be 同事 here.';
   const pattern = '之所以…是因为…';
   const j = openJournal(box.path, { ...demo, async tutor(ctx) {
-    if (ctx.trigger === 'miss') return { reply, valid_alternative: { answer, reason: 'Both halves of the pattern fit.' } };
+    if (ctx.trigger === 'miss') return { reply, valid_alternative: { untested: [], answer, reason: 'Both halves of the pattern fit.' } };
     return demoTutor(ctx);
   } });
   t.after(() => { j.close(); box.done(); });
@@ -676,10 +676,10 @@ async function startTypoCheck(t: TestContext, missFeedback?: TutorResult) {
   return { j, practice, db, calls };
 }
 
-test('a tutor-endorsed recall retains its feedback and earns the correct priority signal after a typo pause', async t => {
+test('a tutor-endorsed recall retains its feedback and leaves the unused target untested after a typo pause', async t => {
   const reply = '榔头 also names a hammer.';
   const { j, practice, db, calls } = await startTypoCheck(t, {
-    reply, valid_alternative: { answer: '榔头', reason: reply },
+    reply, valid_alternative: { untested: ['锤'], answer: '榔头', reason: reply },
     ambiguous_cue: { answer: '锤子', learnerReading: 'A tool.', intendedReading: 'A tool.', reason: 'Different wording.' },
   });
   const typed = { type: 'answer' as const, id: randomUUID(), cardId: practice.card!.id, answer: '榔头' };
@@ -692,11 +692,11 @@ test('a tutor-endorsed recall retains its feedback and earns the correct priorit
   assert.equal(calls.filter(trigger => trigger === 'miss').length, 1);
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
-    kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: true,
-    model: 'demo', prompt: 'feedback-v15',
+    kind: 'valid_alternative', untested: ['锤'], reason: reply, text: '榔头', reference: '锤', correct: true,
+    model: 'demo', prompt: 'feedback-v16',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
-  assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);
+  assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'untested', 'recall']]);
   const retry = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
   assert.equal(retry.practice.card, null);
 });
