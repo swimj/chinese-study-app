@@ -104,12 +104,19 @@ snapshots. Keep the whole timeline and files, including the last activation
 before the oldest recoverable time. No automatic pruning. Keep credentials,
 live files and dumps out. Run commands with tracing off and `umask 077`.
 
-Use an existing approved registry reachable from Railway, Docker Buildx and
-Skopeo. [Private registry pulls](https://docs.railway.com/services) require
+Use an approved registry reachable from Railway, Docker Buildx and
+Skopeo. [Private registry pulls](https://docs.railway.com/builds/private-registries) require
 Pro. Configure pull access through Railway, never in the app environment.
-Verify support for digest references and private pulls before proceeding.
+For a public package verify anonymous pull access. Verify support for digest
+references and any required private pulls before proceeding.
 The default GitHub source is for unarchived synthetic development only.
 Independent Railway builds from one commit cannot establish byte identity.
+
+For the [sign-in trial](RAILWAY.md#choose-the-deployment-profile), use the
+tested branch commit. Only local edits to `.railway/target.ts` are permitted.
+Set the profile and hostname before preparing. Keep the release archive even
+without PITR. On first install the empty web service has no running app.
+Skip copy operations and keep both apps offline through activation.
 
 1. From a clean reviewed checkout with `npm ci`, type check and verified
    v1 assets, build once without credentials. Set `REPO` to the authorized
@@ -135,8 +142,18 @@ Independent Railway builds from one commit cannot establish byte identity.
 
    Compare the pushed digest with `APP_DIGEST`. Put the printed reference
    in `appImage` and set the public hostname in [target.ts](../.railway/target.ts)
-   locally. Make no other changes. Both services must use that image.
-2. Pause and drain the copy job, stop both processes, close ingress and
+   locally. Verify the profile, domain and image before `prepare`. Render
+   the local graph with the SDK to catch a bad trial target before opening
+   a maintenance interval. Both services must use that image. Keep the
+   same commit through activation.
+
+   ```sh
+   node --input-type=module -e "
+     import definition from './.railway/railway.ts';
+     import { createRailwayContext, project } from 'railway/iac';
+     await definition(createRailwayContext({ command: 'plan' }), project);"
+   ```
+2. Pause and drain the copy job if present, stop both processes, close ingress and
    open the [operator tunnel](RAILWAY.md#owner-checklist-for-a-new-project).
    Confirm the target and mounted archive directory. Prepare before changing
    schema. The operator checks the image manifests, revision label and blobs,
@@ -157,14 +174,16 @@ Independent Railway builds from one commit cannot establish byte identity.
    to force a match. If publishing already succeeded, check the timeline
    before retrying. A failed deployment leaves maintenance in force until
    reconciled. Preserve all evidence.
-4. Update the copy service's COPY_DEPLOYMENT to the verified published
-   activation UUID. Resume its schedule and the checklist. Confirm running
+4. For standard, set COPY_DEPLOYMENT to the verified published activation
+   UUID when configuring copy and resume its schedule. For both profiles
+   return to the Railway checklist. Confirm running
    image digests and public settings
    match the record before allowing requests. Keep automatic updates off.
    A changed PostgreSQL build or service configuration needs a new record.
    Exclude any interval of uncertain deployment identity from lookup bounds.
    Retain the rendered public settings via the archived IaC plus the recorded
-   domain and image. Recreate secrets separately. Protect the archive against
+   profile, domain and image. Older records without a profile use `standard`.
+   Recreate secrets separately. Protect the archive against
    modification. SHA-256 detects corruption but cannot authenticate a
    malicious replacement of the entire timeline.
 
@@ -190,7 +209,10 @@ the supplied interval and does not test WAL continuity or start a restore.
 
 Run from the linked operator checkout with the Railway CLI, SSH access and
 public HTTPS origin. Use a dedicated linked environment and synchronized
-clock. Install the AWS CLI. In the operator environment set COPY_ENDPOINT,
+clock. **Trial only** — Run the command below without copy credentials.
+Expect a nonzero exit with missing backup, WAL and offsite evidence. Record
+each state and investigate any storage, web, worker or queue issue separately.
+**Standard** — Install the AWS CLI. In the operator environment set COPY_ENDPOINT,
 COPY_REGION and COPY_BUCKET plus the [list-only credential](OFFSITE.md#set-up-once).
 Schedule this command externally if desired and watch its exit status.
 

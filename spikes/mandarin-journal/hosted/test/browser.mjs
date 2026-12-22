@@ -28,6 +28,7 @@ const der = publicKey.export({ format: 'der', type: 'spki' });
 const passwords = { web: randomUUID(), worker: randomUUID(), migrator: randomUUID(), importer: randomUUID() };
 const offline = container ? { JOURNAL_TUNNEL_PORT: process.env.JOURNAL_TUNNEL_PORT } : { JOURNAL_SOCKET: dir };
 const online = container ? { JOURNAL_DB_HOST: 'postgres.railway.internal' } : { JOURNAL_SOCKET: dir };
+const developmentKey = 'pk_test_' + Buffer.from(new URL(issuer).host + '$').toString('base64url');
 const webEnv = {
   ...online, ...(container ? { PORT: '8080' } : {}), JOURNAL_ORIGIN: origin, JOURNAL_DB_PASSWORD: passwords.web,
   CLERK_ISSUER: issuer, CLERK_PUBLISHABLE_KEY: 'pk_live_' + Buffer.from('clerk.fixture.test$').toString('base64url'),
@@ -112,7 +113,12 @@ async function setup() {
   assert.throws(() => operator('invite', 'user_A', 'UTC'), /Already bound/);
   fails(/Missing JOURNAL_DB_PASSWORD/, { JOURNAL_DB_PASSWORD: '' }, 'run-worker');
   fails(/fingerprint/, { CLERK_KEY_SHA256: 'wrong' });
-  fails(/CLERK_PUBLISHABLE_KEY/, { CLERK_PUBLISHABLE_KEY: 'pk_test_example' });
+  fails(/CLERK_INSTANCE/, { CLERK_INSTANCE: 'typo' });
+  fails(/CLERK_PUBLISHABLE_KEY/, { CLERK_PUBLISHABLE_KEY: developmentKey });
+  fails(/CLERK_PUBLISHABLE_KEY/, { CLERK_INSTANCE: 'development' });
+  fails(/CLERK_PUBLISHABLE_KEY/, { CLERK_ISSUER: 'https://other.fixture.test' });
+  fails(/CLERK_PUBLISHABLE_KEY/, { CLERK_INSTANCE: 'development',
+    CLERK_PUBLISHABLE_KEY: developmentKey, CLERK_ISSUER: 'https://other.fixture.test' });
   const asset = cwd + '/language-assets/.cache/v1/releases/v1/lex.sqlite';
   if (container) {
     fails(/language release/, { JOURNAL_LANGUAGE_RELEASE: 'seed' }, 'run-worker');
@@ -163,8 +169,18 @@ async function boundaries() {
   assert.equal(await direct('/', { ...expected, Cookie: 'fixture=discard' }), 200);
   assert.equal(await direct('/unknown', expected), 404);
   assert.equal(await direct('/api/saves', { ...expected, Origin: origin }, 'POST', Buffer.alloc(1572865)), 413);
-  const health = await api.get('/health', { maxRetries: 3 });
-  assert.equal(await health.text(), 'ok');
+  // Caddy may still be starting its local TLS listener after Node is ready.
+  await until('local HTTPS listener', async () => {
+    try {
+      const health = await api.get('/health', { maxRetries: 3 });
+      assert.equal(health.status(), 200);
+      assert.equal(await health.text(), 'ok');
+      return true;
+    } catch (error) {
+      if (error.code === 'ECONNREFUSED') return false;
+      throw error;
+    }
+  });
   for (const path of ['/mcp', '/api/tutor/mcp', '/%2e%2e%2fhosted%2fweb.ts', '/api/state', '/api/intake', '/api/extension/import', '/api/dev-notes', '/api/operator',
     '/server.ts', '/hosted/operator.ts', '/api/saves?learnerId=other']) {
     assert.equal((await api.get(path)).status(), 404, path);
@@ -701,6 +717,9 @@ async function exercise() {
   await until('two interpretations', async () =>
     (await db.query('select count(*)::int as n from journal.interpretations')).rows[0].n === 2);
   await Promise.all([stop(worker), stop(web)]);
+  // Reopen the same synthetic accounts under the explicit development configuration.
+  webEnv.CLERK_INSTANCE = 'development';
+  webEnv.CLERK_PUBLISHABLE_KEY = developmentKey;
   web = await launch('web');
   worker = await launch('run-worker');
   await reopenNotes();

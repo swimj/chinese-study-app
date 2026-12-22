@@ -116,7 +116,7 @@ Keep them disconnected, including from older builds.
    and an inclusive UTC time T before damage, with committed WAL on both
    sides. Check expected loss. Stop for a hole, missing activation or
    uncertain identity. Get the recorded Git revision, run `npm ci`, restore
-   the verified v1 bundle and match the archived domain and image in
+   the verified v1 bundle and match the archived profile, domain and image in
    [target.ts](../.railway/target.ts). Stage both apps privately by the
    archived digest. Verify actual platform manifest digests independently,
    including PostgreSQL. A moving major tag may no longer match. Stop and

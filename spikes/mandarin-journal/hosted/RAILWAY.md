@@ -2,10 +2,37 @@
 
 Use [the service definition](../.railway/railway.ts) from
 `spikes/mandarin-journal`. This procedure is for a **new, empty environment**
-and synthetic accounts only. Follow the [backup runbook](RECOVERY.md) alongside
-this checklist and prepare the [independent daily copy](OFFSITE.md#set-up-once).
+and synthetic accounts only. Start with the [owner checklist](#owner-checklist-for-a-new-project).
 Keep personal journals, model keys, Clerk secret keys and provider calls out.
 For synthetic reply testing set `JOURNAL_REPLIES=synthetic` on worker only.
+
+## Choose the deployment profile
+
+Edit [target.ts](../.railway/target.ts) only in the operator checkout. Keep
+the placeholder and default settings in Git. Both paths start with
+`profile` set to `'bootstrap'` for the first database plan only.
+
+| Setting | Sign-in trial (`trial`) | Standard rehearsal (`standard`, default) |
+| --- | --- | --- |
+| Web | Generated Railway hostname on port 8080 | Custom domain and DNS |
+| Clerk | Development, Invite-only, two synthetic users | Production, Invite-only |
+| Recovery | Release archive and activation only | Also PITR, [daily copy](OFFSITE.md#set-up-once) and restore drills |
+| App source | One image from the tested branch commit by digest | One archived image from reviewed main by digest |
+
+Use the trial only to check sign-in and isolation. Leave replies off. Skip the
+offline import. Keep the environment running for the backup rehearsal. Before
+personal use, require the custom domain, production Clerk and verified recovery
+described in the [backup runbook](RECOVERY.md).
+
+The owner runs commands that can show connection details, credentials or IDs
+in a private terminal. Keep tracing and recording off. Report yes or no for
+each check. Keep a short list of passed, failed and pending checks with reasons
+for failures or skipped checks. Omit identifiers, URLs, screenshots and raw logs.
+Review every plan together, including the fresh preview from interactive apply.
+Stop on deletions, changes to an existing volume, credential replacement or
+unexpected public access. Verify generated domains and TCP proxies separately
+in Settings. [Railway IaC](https://docs.railway.com/infrastructure-as-code/reference)
+omits generated domains.
 
 ## Worker settings after rehearsal
 
@@ -24,7 +51,7 @@ values. The synthetic setup below never needs a provider key.
   [Singapore placement](https://docs.railway.com/deployments/regions) and
   [private DNS over WireGuard](https://docs.railway.com/networking/private-networking).
   The database is an explicit single-node image service with a volume.
-  Only web declares a [custom domain](https://docs.railway.com/networking/public-networking).
+  Only web uses [public networking](https://docs.railway.com/networking/public-networking).
   No service needs a TCP proxy.
 - Railway's [PostgreSQL documentation](https://docs.railway.com/databases/postgresql)
   identifies the [17 image](https://github.com/railwayapp-templates/postgres-ssl/blob/main/Dockerfile.17).
@@ -55,6 +82,12 @@ values. The synthetic setup below never needs a provider key.
 
 ## Owner checklist for a new project
 
+Before provisioning, run the [local checks](RUNBOOK.md#local-https-rehearsal)
+and the container checks above or verify the matching Linux CI run. Agree on
+image visibility and registry access. Check [pricing](https://docs.railway.com/pricing/plans)
+and usage charges. Hobby supports public pulls. [Private pulls](https://docs.railway.com/builds/private-registries)
+require Pro. Confirm the operator has Buildx, Skopeo and private archive storage.
+
 1. Choose a workspace and plan that allow the intended limits, volume and
    operator access. Create an empty project and dedicated environment. Restrict
    membership and GitHub access. Choose billing alerts. A
@@ -63,21 +96,22 @@ values. The synthetic setup below never needs a provider key.
    sets none. The provisional ceilings are 1 vCPU per service, 512 MiB each
    for web, worker and copy and 1 GiB for PostgreSQL. Adjust each `placement` call
    independently and verify the resulting limits in Settings.
-2. Use a clean operator checkout at the reviewed main commit, the pinned
-   Node version and `npm ci`. Run the checks above. Install the current
+2. Use a clean operator checkout at the tested commit for the chosen profile,
+   Node 24.24.0 and `npm ci`. Verify the v1 assets. Install the current
    Railway CLI, run `railway login`, `railway link` and `railway status`.
    Verify project and environment IDs before every change. Register an
    [SSH key](https://docs.railway.com/cli/ssh). Keep command tracing, session
    recording and secret previews off.
-3. **Only on first creation in the empty environment**, temporarily change
-   the returned resource list locally to `[postgres, data]`. Run
+3. **Only on first creation in the empty environment**, set `profile` to
+   `'bootstrap'` in [target.ts](../.railway/target.ts). Run
    `railway config plan`. Expect only the official postgres-ssl:17 major tag, one replica and
    its Singapore volume. Check the required mount at
    `/var/lib/postgresql/data`, PGDATA subdirectory, sealed generated
    administrator password, SCRAM host authentication and absence of all
    public endpoints. Review and run `railway config apply`. Confirm the digest,
-   volume capacity, private DNS and ready server. Restore the full resource
-   list locally now. Never apply the reduced list over existing app services.
+   volume capacity, private DNS and ready server. Record the running
+   linux/amd64 digest privately for step 6. Never apply `bootstrap` again
+   over existing services.
 4. From the Journal directory verify shell access and database privileges.
    Use the image's local socket inside the private database service.
 
@@ -104,22 +138,33 @@ values. The synthetic setup below never needs a provider key.
 
    Use `\password journal_web`, `\password journal_worker`,
    `\password journal_migrator` and `\password journal_importer` with four
-   separate random passwords from a password manager. Set a fifth with
+   separate random passwords from a password manager. Leave the dump login
+   without a password for the trial. For standard only, set a fifth with
    `\password journal_dump` for the [copy service](OFFSITE.md). Only this
    read-only Journal login needs BYPASSRLS. Keep journal_owner
    NOLOGIN. Use `\du journal_*` to confirm only journal_migrator can assume
    journal_owner, with no inherited membership. Runtime users must have no
    memberships, superuser, BYPASSRLS, replication, role or database creation.
    Quit. Never put passwords in SQL files, URLs, shell arguments or logs.
-5. [Enable and verify PITR](RECOVERY.md#enable-pitr) on postgres before
-   proceeding. Choose the web hostname and follow the Clerk steps in
-   [owner setup](RUNBOOK.md#owner-setup) for two synthetic users. Substitute
-   that hostname for `journal.invalid` in [.railway/target.ts](../.railway/target.ts). Use the same
-   HTTPS origin in Clerk. Prepare private mode 0600 migrator and importer
-   files outside the checkout as in [Linux setup](RUNBOOK.md#fresh-linux-installation).
-   Replace JOURNAL_SOCKET with `JOURNAL_TUNNEL_PORT=15432` in both. Keep
-   the role-specific JOURNAL_DB_PASSWORD in each and CLERK_ISSUER in migrator.
-   Use a clean shell without inherited Journal or PG variables.
+5. **Trial** — Create an [empty web service](https://docs.railway.com/cli/add)
+   named `web` without a source. Review and commit that staged change in
+   Railway. [Generate its domain](https://docs.railway.com/cli/domain) with
+   `railway domain --service web --port 8080`. Verify the assigned hostname
+   and target port in Settings. If allocation requires a deployment, stop
+   here and resolve it before preparing the release.
+
+   **Standard** — [Enable and verify PITR](RECOVERY.md#enable-pitr) on
+   postgres and choose the custom hostname.
+
+   **Both** — Set `profile` to `'trial'` or `'standard'` and `domain` to the
+   bare hostname in [target.ts](../.railway/target.ts). Follow
+   [Clerk owner setup](RUNBOOK.md#owner-setup) with the exact HTTPS origin.
+   Outside the checkout create a private mode 0600 migrator file with
+   `JOURNAL_TUNNEL_PORT=15432`, the migrator's `JOURNAL_DB_PASSWORD` and
+   `CLERK_ISSUER`. Substitute its path for `/etc/journal/migrator.env`
+   throughout. Use a clean shell without inherited Journal, Clerk or PG
+   settings. Only an import needs a separate importer file with its own
+   password and the same tunnel port.
 6. Open the [SSH tunnel](https://docs.railway.com/cli/connect) in a private
    terminal. Confirm its listener is local only. The CLI prints connection
    details, so first verify the database service still has the credential-free
@@ -129,51 +174,93 @@ values. The synthetic setup below never needs a provider key.
    railway connect postgres --tunnel-only --port 15432
    ```
 
-   In another terminal, with web and worker stopped, [prepare a release](RECOVERY.md#record-a-deployment)
-   and run its migrate and activate commands while the tunnel is open and
-   access is still closed. Invite each
-   verified synthetic Clerk subject with its confirmed learning time zone.
+   In another terminal, with web and worker stopped, [record the deployment](RECOVERY.md#record-a-deployment).
+   Run prepare, migrate and activate while the tunnel is open and access is
+   closed. For each verified synthetic Clerk subject, substitute its confirmed
+   learning time zone below. Run one line at a time and enter the subject
+   at the silent read prompt to keep it out of command history.
 
    ```sh
-   node --env-file=/etc/journal/migrator.env hosted/operator.ts invite user_REPLACE Asia/Shanghai
+   read -rs clerk_subject
+   node --env-file=/etc/journal/migrator.env hosted/operator.ts invite "$clerk_subject" Asia/Shanghai
+   unset clerk_subject
    ```
 
-   Record returned UUIDs privately. For an offline import rehearsal use a
+   Record returned UUIDs privately.
+   For a separate offline import rehearsal use a
    separate empty synthetic account and follow the [sealed-copy procedure](RUNBOOK.md#rehearse-the-offline-import)
    with these tunnel files, including independent destination confirmation,
    disable, load and compare. Keep the importer and sealed copy on the operator
    machine. Keep that learner disabled. Close the tunnel with Ctrl+C. Repeat
    the tunnel and downtime procedure for later maintenance.
-7. Create empty services named `web`, `worker` and `copy` in the same environment
-   without sources or domains. Set and [seal](https://docs.railway.com/variables#sealed-variables)
+7. **Trial** — Reuse `web` and its generated domain. Create only `worker`.
+   **Standard** — Create `web`, `worker` and `copy`. Create each new service
+   empty in the same environment without a source or domain.
+   Set and [seal](https://docs.railway.com/variables#sealed-variables)
    each service's **own** JOURNAL_DB_PASSWORD. Only web gets CLERK_ISSUER,
    CLERK_PUBLISHABLE_KEY, CLERK_PUBLIC_DER and CLERK_KEY_SHA256 from owner
-   setup. Only copy gets [the writer settings](OFFSITE.md#set-up-once).
-   Commit these settings first. The configuration preserves existing
+   setup. Standard only, give copy [the writer settings](OFFSITE.md#set-up-once)
+   and the published activation ID. Commit these settings in Railway
+   before planning. The configuration preserves existing
    values. Keep model keys and shared credentials absent. Sealed variables
    can reach builds. Trust only reviewed sources, disable automatic branch
    deployments for maintenance and never echo the environment.
-8. Plan the full configuration. Expect existing services and volume to stay
+8. Run `railway config plan`. Expect existing services and volume to stay
    in place, one replica each in [Singapore](https://docs.railway.com/deployments/regions),
    both app services on the same archived image digest, independent ceilings,
-   the separate private scheduled copy build, private hostname references
-   and the single web domain targeting 8080.
-   Check that the PITR bucket and postgres-only WAL references survive
-   unchanged. Stop on deletes, new credentials, volume changes or unplanned exposure.
-   Apply after reviewing. Check generated domains and TCP proxies separately
-   in Settings, since generated domains are outside the IaC file. Configure
-   Railway's DNS records and verify TLS, HTTP redirect and no edge caching.
+   private database references, the exact public HTTPS origin and internal
+   web port 8080.
+   For the trial, expect `CLERK_INSTANCE=development` on web, zero custom
+   domains and no copy service. For standard, check the private scheduled
+   copy build, custom web domain, PITR bucket and postgres-only WAL references.
+   Review `railway config apply` before confirming. Configure DNS for standard.
+   Verify only web is public, TLS works, HTTP redirects and edge caching is off.
 9. Check both startup messages, the [health probe](https://docs.railway.com/deployments/healthchecks)
-   and public GET /health returning only `ok`. Verify wrong Host and Origin
-   refusal, unknown routes, oversized requests, sign-in and switching, distinct
-   JPEG saves, lookups and sign-out. Restart each app, reopen each original
-   and check one result per request. Confirm the volume survives a database
-   restart, and check logs privately for leaks. Compare [metrics](https://docs.railway.com/observability/metrics)
-   with the ceilings. Health alone proves neither worker progress nor database
-   durability. Run the [operator checks](RECOVERY.md#routine-checks) and
-   verify image digests and the activation receipt. Observe the scheduled
-   copy and [restore it off Railway](OFFSITE.md#restore-into-a-fresh-cluster).
-   Keep this environment synthetic.
+   and public GET /health returning exactly HTTP 200 and `ok`. Verify the
+   running image digests and activation receipt against the private archive.
+   Complete the [live checks](#live-checks). For standard also observe the
+   scheduled copy and [restore it off Railway](OFFSITE.md#restore-into-a-fresh-cluster).
+
+## Live checks
+
+- Verify a foreign Host and a foreign Origin separately. Expect refusal
+  (403 in Node). Record if the edge rejects a Host before it reaches Node.
+  Expect 404 for an unknown route and 413 for a POST to `/api/saves` with
+  the correct Origin and a synthetic body over 1,536 KiB.
+- In a fresh browser try an uninvited address. Verify registration and Journal
+  access are closed. Sign in as A on the web origin. Save a Mandarin note with
+  a synthetic JPEG. Wait for its interpretation. Keep the tab active for over
+  90 seconds, confirm [token refresh](https://clerk.com/docs/guides/how-clerk-works/overview)
+  succeeded and look up text in the saved note. Check for blocked scripts or
+  connections. Investigate any block before changing CSP. Keep browser URLs,
+  network traces and console output private.
+- Sign out. Check the page clears, including on Back and reload. Sign in as
+  B in the same browser. Check the empty history, then save a different note
+  and JPEG. Switch back through sign-out. Each account should see only its
+  own note, image and lookup history.
+- Restart web, worker and then postgres in turn. Check readiness after each,
+  reopen both originals and verify their images. After worker progress resumes,
+  use the step 4 administrator socket to count capture requests privately.
+  Expect two requests and zero exceptions for the two-save exercise.
+
+  ```sql
+  with captures as (
+    select r.learner_id, r.request_id, count(i.job_id) as results
+    from journal.receipts r
+    join journal.actions a using (learner_id, action_id)
+    left join journal.jobs j on j.learner_id = r.learner_id
+      and j.action_id = r.action_id and j.kind = 'interpret'
+    left join journal.interpretations i on i.learner_id = j.learner_id and i.job_id = j.job_id
+    where a.kind = 'capture'
+    group by r.learner_id, r.request_id
+  )
+  select count(*) as requests, count(*) filter (where results <> 1) as exceptions from captures;
+  ```
+
+- Inspect service and HTTP logs privately for tokens, credentials and learner
+  content. Check [metrics](https://docs.railway.com/observability/metrics)
+  against the ceilings. Run [operator status](RECOVERY.md#routine-checks)
+  and retain the expected trial gaps alongside any other failures.
 
 ## Limits of the deployment
 

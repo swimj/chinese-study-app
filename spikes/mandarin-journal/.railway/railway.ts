@@ -1,5 +1,5 @@
 import { defineRailway, github, image, preserve, project, service, volume } from 'railway/iac';
-import { appImage, domain } from './target.ts';
+import { appImage, domain, profile, type Profile } from './target.ts';
 
 const region = 'asia-southeast1-eqsg3a';
 
@@ -16,7 +16,7 @@ function placement(cpu: number, memoryMiB: number, requiredMountPath?: string) {
   };
 }
 
-export const definitionFor = (releaseImage: string) => defineRailway(() => {
+export const definitionFor = (releaseImage: string, mode: Profile = 'standard', hostname: string = domain) => defineRailway(() => {
   const mount = '/var/lib/postgresql/data';
   const data = volume('journal-data', { region });
   const postgres = service('postgres', {
@@ -34,6 +34,15 @@ export const definitionFor = (releaseImage: string) => defineRailway(() => {
     },
   });
 
+  if (mode === 'bootstrap') return project('mandarin-journal', { resources: [postgres, data] });
+  const trial = mode === 'trial';
+  if (!trial && mode !== 'standard') throw new Error('Unknown Railway profile');
+  if (trial && !/^[a-z0-9](?:[a-z0-9-]{0,61}[a-z0-9])?\.up\.railway\.app$/.test(hostname)) {
+    throw new Error('Set the generated Railway hostname for the trial');
+  }
+  if (trial && !/^[a-z0-9.-]+\/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$/.test(releaseImage)) {
+    throw new Error('Set the archived app image by digest for the trial');
+  }
   const app = releaseImage ? { source: image(releaseImage) } : {
     source: github('swimj/chinese-study-app', { branch: 'main', rootDirectory: '/spikes/mandarin-journal' }),
     build: { builder: 'DOCKERFILE', dockerfilePath: 'Dockerfile' } as const,
@@ -60,18 +69,19 @@ export const definitionFor = (releaseImage: string) => defineRailway(() => {
     ...app, ...placement(1, 512),
     start: './node hosted/web.ts',
     healthcheck: '/health',
-    domains: [{ domain, port: 8080 }],
+    domains: trial ? undefined : [{ domain: hostname, port: 8080 }],
     env: {
       JOURNAL_DB_HOST: postgres.env.RAILWAY_PRIVATE_DOMAIN, JOURNAL_DB_PASSWORD: preserve(),
-      PORT: '8080', JOURNAL_ORIGIN: 'https://' + domain,
+      PORT: '8080', JOURNAL_ORIGIN: 'https://' + hostname,
+      ...(trial ? { CLERK_INSTANCE: 'development' } : {}),
       CLERK_ISSUER: preserve(), CLERK_PUBLISHABLE_KEY: preserve(),
       CLERK_PUBLIC_DER: preserve(), CLERK_KEY_SHA256: preserve(),
     },
   });
   return project('mandarin-journal', {
     variables: { ignore: ['postgres/WAL_ARCHIVE_*', 'worker/JOURNAL_REPLIES', 'worker/OPENAI_API_KEY'] },
-    resources: [postgres, data, worker, web, copy],
+    resources: trial ? [postgres, data, worker, web] : [postgres, data, worker, web, copy],
   });
 });
 
-export default definitionFor(appImage);
+export default definitionFor(appImage, profile);
