@@ -12,7 +12,7 @@ export type CorrectionCallback = z.infer<typeof revisionCallback> | RecallCallba
 export type FeedbackCallback = z.infer<typeof callbackSchema>;
 export type RecallProposal = RecallCallback | z.infer<typeof phraseParts>;
 
-export const FEEDBACK_PROMPT = 'feedback-v14';
+export const FEEDBACK_PROMPT = 'feedback-v15';
 const description = z.string().trim().refine(text => text.length > 0 && text.length <= 400);
 const alternative = z.strictObject({ answer: z.string(), reason: description });
 const verdict = alternative.nullable().describe('Credit for an unlisted recall that demonstrates the target or a natural revision that resolves the point. Copy message exactly into answer.');
