@@ -1,5 +1,6 @@
 // Rotation belongs to one open item in one Daily mix. The session scheduler
 // still owns its single reserved retry and the gap before it can be shown.
+import type { CardWriting } from './card-writing.ts';
 import type { Card } from './practice.ts';
 import type { RecallCallback } from './situations/feedback.ts';
 
@@ -14,14 +15,14 @@ export type WordLapse = {
   released?: true;
   policy: 'alternate-original' | 'least-recent';
   /** Tutor callbacks can target another written form of this word. */
-  variants: (RecallCallback['recall'] & { answer?: string })[];
+  variants: (RecallCallback['recall'] & { answer?: string; writing?: CardWriting })[];
   pending: string[];
 };
 
 export const inferredKind = (form: string) => /^\p{Script=Han}{1,2}$/u.test(form) ? 'word' : 'expression';
 export const VARIANTS_PER_WORD = 2;
 
-type Exercise = Pick<Card, 'prompt' | 'hint' | 'translation' | 'choices' | 'answer' | 'accepted' | 'explanation'> & { kind: 'choice' | 'recall' };
+type Exercise = Pick<Card, 'prompt' | 'hint' | 'translation' | 'choices' | 'answer' | 'accepted' | 'explanation'> & { kind: 'choice' | 'recall'; writing?: CardWriting };
 
 /** Choose at presentation time, when all cards that are ready can participate. */
 export function rotatingExercise(lapse: WordLapse, original: Exercise, served: string[]): Exercise {

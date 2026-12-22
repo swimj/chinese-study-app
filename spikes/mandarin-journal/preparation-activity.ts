@@ -3,6 +3,7 @@
 import type { DatabaseSync } from 'node:sqlite';
 import type { ActivityRow } from './activity.ts';
 import { passDecisions, reviewTriggerLabel, tutorTriggers, type RecordedAttempt } from './curation-history.ts';
+import { pairedExercise, preparedWriting } from './card-writing.ts';
 import type { QueuedCard } from './journal.ts';
 
 function writerHistory(attempts: RecordedAttempt[], jobs: ActivityRow[]) {
@@ -63,8 +64,9 @@ function servingHistory(db: DatabaseSync, decision: string, card: string) {
   });
 }
 
-function preparedExercises(db: DatabaseSync, decision: string, card: QueuedCard) {
+function preparedExercises(db: DatabaseSync, decision: string, card: QueuedCard, attempts: RecordedAttempt[]) {
   const exercise = (c: QueuedCard) => ({
+    ...preparedWriting(db, decision, card, c, attempts),
     kind: c.kind, prompt: c.prompt, hint: c.hint, translation: c.translation, choices: c.choices,
     instruction: c.kind === 'revision' ? c.instruction : undefined,
     expected: c.kind === 'lesson' || c.kind === 'refresh' ? undefined : c.answer || c.readCheck?.meaning || c.reminder?.meaning,
@@ -72,9 +74,7 @@ function preparedExercises(db: DatabaseSync, decision: string, card: QueuedCard)
     // Older sources can contain private planning notes instead of an encounter.
     source: c.sourceIsEncounter ? c.source : undefined, servings: servingHistory(db, decision, c.id),
   });
-  const paired = card.followUp ?? card.contrastQuiz ?? (card.correctionRecall && {
-    ...card.correctionRecall, kind: 'recall' as const, choices: [], source: card.source, sourceIsEncounter: card.sourceIsEncounter,
-  });
+  const paired = pairedExercise(card);
   return paired ? [exercise(card), exercise(paired)] : [exercise(card)];
 }
 
@@ -109,7 +109,7 @@ export function preparationTrace(db: DatabaseSync, action: ActivityRow, spans: A
       focus: d.group.focus, forms: d.forms, rationale: d.group.rationale, adjustment: d.group.adjustment,
       result, status: p?.status, statusAt: p?.at, detail: p?.detail,
       ...writerHistory(attempts, writers.filter(j => j.reference === d.id)),
-      exercises: p?.card ? preparedExercises(db, d.id, p.card) : [],
+      exercises: p?.card ? preparedExercises(db, d.id, p.card, attempts) : [],
     };
   });
   const others = decisions.filter(d => d.group.decision !== 'selected').map(({ group }) => ({

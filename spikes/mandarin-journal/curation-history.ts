@@ -213,7 +213,7 @@ export function appendPass(db: DatabaseSync, snapshot: Snapshot, info: Pass, gro
 
 export type RecordedAttempt = {
   at?: string; outcome: string; reason?: string; step?: string; activitySpanId?: string;
-  rejectedDraft?: unknown; reminderDraft?: unknown;
+  rejectedDraft?: unknown; reminderDraft?: unknown; acceptedLesson?: QueuedCard;
 };
 
 export function passDecisions(db: DatabaseSync, id: string) {

@@ -34,6 +34,9 @@ test('a scheduled pair opens in place, with a rejected draft, protected answers 
   await expect(retry).toContainText('Call #4 completed');
   await expect(retry).toContainText('Attempt 2 · Accepted');
   await expect(retry.getByText('Prompt From memory: stairs.')).toBeVisible();
+  const writing = retry.locator('.prepared-exercise').getByText(/Writer practiceGen-v\d+ · Written/);
+  await expect(writing).toBeVisible();
+  await expect(writing.locator('time')).toHaveAttribute('datetime', /T.*Z$/);
   expect(await retry.innerText()).not.toContain('楼梯');
   const reason = retry.getByText('The exercise repeated a previous prompt');
   await expect(reason).toBeHidden();
@@ -51,6 +54,7 @@ test('a scheduled pair opens in place, with a rejected draft, protected answers 
   await expect(timeline).toBeHidden();
   await page.getByLabel('Time zone').selectOption('America/New_York');
   await expect(retry.locator('time').first()).toContainText('America/New_York');
+  await expect(writing).toContainText('America/New_York');
   await expect(reason).toBeHidden();
   await trace.getByText('Show call details').press('Enter');
   await expect(timeline.locator('.trace-row')).toHaveCount(6);

@@ -20,7 +20,7 @@ when = "Use when practice is empty, preparation failed or a restart seems to hav
 url = "http://127.0.0.1:4317/api/diagnostics/supply"
 
 [practice-card]
-purpose = "Look up one exercise, its selection reason, source kind and any recorded answer and feedback."
+purpose = "Look up one exercise, its writer version, writing time, selection reason, source kind and any recorded answer and feedback."
 when = "Use a known ID to investigate a confusing card or grade. This returns private card and answer text."
 url = "http://127.0.0.1:4317/api/diagnostics/card"
 [practice-card.params]

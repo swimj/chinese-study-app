@@ -9,6 +9,7 @@ import { contentGap, curationWorker, finalGap, initializeCuration, retireOpenWri
   type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './curation-worker.ts';
 import { requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
 import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
+import type { CardWriting } from './card-writing.ts';
 import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
 import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, teachingEncounter } from './teaching-events.ts';
@@ -62,7 +63,7 @@ import { reminderContext, reminderDays, reminderResponses, type Reminder } from 
 import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
 import { conversationContext, quickChatTitle } from './conversation-context.ts';
 import { partnerTurnLimit, tutorTurnLimit } from './history-view.ts';
-import { friendTurn, RejectedDraft, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
+import { friendTurn, RejectedDraft, situationPrompt, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
 import { preparationSteps, promptVersions, validateTurn, type Reflection as TutorReflection, type SituationName, type SituationOutput, type TutorAction } from './situations/index.ts';
 
 import {
@@ -309,6 +310,7 @@ type Activity = { id: string; at: string; text: string; source: string; referenc
 // on a later card. introduction appears only on cards in older history: the removed
 // Build vocabulary mode taught from material on the exercise card itself.
 export type QueuedCard = Omit<Card, 'kind'> & {
+  writing?: CardWriting;
   curation?: { decision: string; forms: string[] };
   /** Older cards can have planning notes in source. */
   sourceIsEncounter?: true;
@@ -316,9 +318,9 @@ export type QueuedCard = Omit<Card, 'kind'> & {
   readingOrigin?: { form: string; documentId: string };
   externalNoteId?: string;
   correction?: NoticedCorrection;
-  correctionRecall?: PreparedCorrectionRecall;
+  correctionRecall?: PreparedCorrectionRecall & { writing?: CardWriting };
   contrastPair?: Pair;
-  contrastQuiz?: ContrastQuiz;
+  contrastQuiz?: ContrastQuiz & { writing?: CardWriting };
   contrastDismissed?: true;
   /** The choice that earned this scheduled recall. */
   comparisonEvent?: string;
@@ -617,10 +619,24 @@ function practiceCardView(s: State, readingFor?: (form: string, targeted: boolea
     const eventId = card.correction?.eventId ?? card.refreshSource?.eventId;
     if (eventId && s.saved.some(note => note.id === eventId && note.triage)) return eventId;
   }
+  function publicCard({ writing, ...card }: QueuedCard): QueuedCard {
+    for (const slot of reservationSlots) {
+      if (card[slot]) card[slot] = publicCard(card[slot]);
+    }
+    if (card.correctionRecall) {
+      const { writing, ...recall } = card.correctionRecall;
+      card.correctionRecall = recall;
+    }
+    if (card.contrastQuiz) {
+      const { writing, ...quiz } = card.contrastQuiz;
+      card.contrastQuiz = quiz;
+    }
+    return card;
+  }
   function publicAttempt({ pendingFeedback, ...attempt }: Attempt) {
     return { ...attempt, ...(openWritingEnabled && attempt.card.kind === 'open' && { canDownplayTopic: true }),
       ...(pendingFeedback && { pendingFeedback: true }),
-      card: { ...attempt.card, ...refreshView(attempt.card),
+      card: { ...publicCard(attempt.card), ...refreshView(attempt.card),
         externalNoteId: externalNoteId(attempt.card), answerReading: answerReading(attempt.card, true) } };
   }
   return { answerReading, externalNoteId, publicAttempt };
@@ -796,6 +812,27 @@ async function consult<K extends SituationName>(
 ): Promise<SituationOutput<K>> {
   return validateTurn(name, await backend.tutor(ctx, onReplyText), ctx);
 }
+
+// Keep the receipt outside the model output, including when a rejected draft
+// is sent back for repair. Each call owns its time even in a multi-call lesson.
+async function consultWriter<K extends keyof typeof preparationSteps | 'feedback' | 'wordVariant'>(
+  backend: Backend, name: K, ctx: TurnContext, capture?: (draft: unknown) => void,
+) {
+  const writerVersion = situationPrompt(name, ctx);
+  const result = await backend.tutor(ctx).catch(error => {
+    if (error instanceof RejectedDraft) capture?.(error.draft);
+    throw error;
+  });
+  const writing = { writerVersion, writtenAt: new Date().toISOString() };
+  capture?.(result);
+  try {
+    return { output: validateTurn(name, result, ctx), writing };
+  } catch (error) {
+    if (!capture || !(error instanceof Error) || error.constructor !== Error) throw error;
+    throw new RejectedDraft(error.message, result);
+  }
+}
+
 /** Run the same standalone situation for fresh intakes and operator reruns. */
 export async function judgeAdmission(request: AdmissionRequest, backend: Backend = engine): Promise<AdmissionBody> {
   const ctx: TurnContext = {
@@ -1261,10 +1298,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   const writingDraft = prior && (prior.kind === 'open' ||
     attemptedExercise.safeParse(prior.rejectedDraft).data?.action.exercise.kind === 'open');
   const rejection = !openWritingEnabled && writingDraft ? undefined : prior;
-  async function render<K extends keyof typeof preparationSteps>(
-    name: K, ctx: TurnContext,
-  ): Promise<SituationOutput<K>> {
-    if (!preparation) return consult(backend, name, ctx);
+  async function render<K extends keyof typeof preparationSteps>(name: K, ctx: TurnContext) {
+    if (!preparation) return consultWriter(backend, name, ctx);
     const { acceptedLesson } = preparation;
     const step = acceptedLesson ? 'firstRecall' : preparationSteps[name];
     if (rejection?.step === step) {
@@ -1280,17 +1315,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
       const kind = ctx.exerciseForms && attemptedExercise.safeParse(draft).data?.action.exercise.kind;
       if (kind && ctx.exerciseForms?.includes(kind)) attempt.kind = kind;
     }
-    const result = await backend.tutor(ctx).catch(error => {
-      if (error instanceof RejectedDraft) capture(error.draft);
-      throw error;
-    });
-    capture(result);
-    try {
-      return validateTurn(name, result, ctx);
-    } catch (error) {
-      if (!(error instanceof Error) || error.constructor !== Error) throw error;
-      throw new RejectedDraft(error.message, result);
-    }
+    return consultWriter(backend, name, ctx, capture);
   }
 
   if (pick.purpose === 'read') {
@@ -1301,8 +1326,8 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   if (pick.purpose === 'remind') {
     const ctx = taskContext('reminder', s.practice.mode);
     ctx.reminder = pick.request;
-    const { headline, body } = await render('reminder', ctx);
-    return { id: randomUUID(), kind: 'reminder', purpose: 'remind', prompt: headline,
+    const { output: { headline, body }, writing } = await render('reminder', ctx);
+    return { id: randomUUID(), writing, kind: 'reminder', purpose: 'remind', prompt: headline,
       choices: [...reminderResponses], ...fromEncounter(pick.request.encounter), answer: '', explanation: '',
       reminder: { pieceId: pick.key, form: pick.form, meaning: body } };
   }
@@ -1318,10 +1343,10 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   if (pick.contrastLesson) {
     const ctx = taskContext('contrastLesson', mode);
     ctx.contrastLesson = { ...pick.contrastLesson, previousPrompts };
-    const { beats, quiz } = await render('contrastLesson', ctx);
+    const { output: { beats, quiz }, writing } = await render('contrastLesson', ctx);
     const id = randomUUID();
     const { forms, encounter } = pick.contrastLesson;
-    const shared = { contrastPair: forms, ...fromEncounter(encounter) };
+    const shared = { writing, contrastPair: forms, ...fromEncounter(encounter) };
     if (pick.replacement) return { ...shared, ...quiz, ...pick.replacement, id, kind: 'choice', choices: forms };
     return {
       ...shared, id, kind: 'lesson', purpose: 'teach', prompt: forms.join(' / '), answer: '', explanation: '',
@@ -1335,20 +1360,20 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     ctx.writer = writer;
     const { form, relatedForms, line, flawedForm, note } = correction;
     ctx.correctionLesson = { form, relatedForms, line, flawedForm, note, previousPrompts };
-    let pair: SituationOutput<'correctionLesson'>;
+    let pair: { output: SituationOutput<'correctionLesson'>; writing: CardWriting };
     try {
       pair = await render('correctionLesson', ctx);
     } catch (error) {
       if (!preparation && error instanceof OfflineCorrectionUnavailable) return null;
       throw error;
     }
-    const { beats, recall } = pair;
+    const { output: { beats, recall }, writing } = pair;
     const id = randomUUID();
-    if (pick.replacement) return { ...recall, ...pick.replacement, id, kind: 'recall', purpose: 'weakness',
+    if (pick.replacement) return { ...recall, ...pick.replacement, id, writing, kind: 'recall', purpose: 'weakness',
       correction, targets: [form], choices: [], ...fromEncounter(line) };
     return {
-      id, correction, targets: [form], choices: [], ...fromEncounter(line), kind: 'lesson', purpose: 'teach', prompt: correction.form, answer: correction.form,
-      explanation: '', teaching: beats, correctionRecall: { ...recall, id: randomUUID() },
+      id, writing, correction, targets: [form], choices: [], ...fromEncounter(line), kind: 'lesson', purpose: 'teach', prompt: correction.form, answer: correction.form,
+      explanation: '', teaching: beats, correctionRecall: { ...recall, writing, id: randomUUID() },
     };
   }
   if (pick.purpose === 'teach') {
@@ -1358,9 +1383,9 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
     ctx.teach = sense ? { form: target.form, encounter: sense.sentence, gloss: sense.gloss, pinyin: sense.pinyin }
       : teachTarget(s, target, savedWord, inputs.event);
     if (pick.encounter) ctx.teach.encounter ??= pick.encounter;
-    const { beats } = await render('teach', ctx);
+    const { output: { beats }, writing } = await render('teach', ctx);
     return {
-      id: randomUUID(), kind: 'lesson', title: target.form, prompt: target.form, choices: [], answer: target.form,
+      id: randomUUID(), writing, kind: 'lesson', title: target.form, prompt: target.form, choices: [], answer: target.form,
       explanation: target.gloss ?? '', ...fromEncounter(ctx.teach.encounter), teaching: beats, targets: [target.form], purpose: 'teach',
       ...(sense ? { readingSense: sense } : {}),
       ...(savedWord ? { savedWordId: savedWord.id, externalNoteId: wordNoteId } : {}),
@@ -1373,10 +1398,10 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
       ctx.writer = writer;
       ctx.refresh = refreshRequest(inputs, target, pick.refresh, previousPrompts, pick.taughtWith, sense);
       if (backend.mode === 'live' || demoRefresh(ctx.refresh)) {
-        const { refresh } = await render('refresh', ctx);
+        const { output: { refresh }, writing } = await render('refresh', ctx);
         const id = randomUUID();
         const common = {
-          purpose: pick.purpose, stage: pick.stage, targets: [target.form], ...fromEncounter(origin.encounter),
+          writing, purpose: pick.purpose, stage: pick.stage, targets: [target.form], ...fromEncounter(origin.encounter),
           choices: [], answer: target.form, refreshSource: basis,
           ...(sense && { readingSense: sense }), ...(origin.saved && { savedWordId: origin.saved.id, externalNoteId: sourceIntake(s, origin.saved)?.externalNoteId }),
         };
@@ -1425,7 +1450,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   else if (target) ctx.practiceWord = { title: target.form, pinyin: target.pinyin ?? '', meaning: target.gloss ?? '', example: '', translation: '' };
   else if (pick.savedExpression) ctx.practiceWord = { title: pick.savedExpression.form, pinyin: '', meaning: '', example: '', translation: '' };
   ctx.previousPrompts = previousPrompts;
-  const response = await render('practiceGen', ctx);
+  const { output: response, writing } = await render('practiceGen', ctx);
   const card = exerciseCard(response.action, encounter);
   // Curated preparations can ask for a fresh prompt. Other callers skip repeats.
   if (!card) return null;
@@ -1440,6 +1465,7 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   }
   // A writing selection cannot authorize an independent lexical drill.
   if (pick.purpose === 'material' && card.kind !== 'open') return null;
+  card.writing = writing;
   card.purpose = pick.purpose;
   if (pick.replacement) Object.assign(card, pick.replacement);
   if (response.everydayQuestion) {
@@ -2320,7 +2346,15 @@ function feedbackContext(s: State, card: QueuedCard, answer: string, opened?: bo
   return ctx;
 }
 
-function usableCallback(card: QueuedCard, callback: RecallCallback | null, inputs: Pick<PracticeInputs, 'target'>, contrast = false) {
+type WrittenCallback = CorrectionCallback & { writing: CardWriting };
+type WrittenRecall = RecallCallback & { writing: CardWriting };
+
+async function consultFeedback(backend: Backend, ctx: TurnContext) {
+  const { output, writing } = await consultWriter(backend, 'feedback', ctx);
+  return { ...output, callback: output.callback && { ...output.callback, writing } };
+}
+
+function usableCallback(card: QueuedCard, callback: WrittenRecall | null, inputs: Pick<PracticeInputs, 'target'>, contrast = false) {
   if (callback && callback.form === exerciseForm(card)) {
     const target = inputs.target(callback.form);
     const reading = card.refreshPinyin ?? card.readingSense?.pinyin ?? target?.pinyin;
@@ -2363,7 +2397,7 @@ function feedbackJudgments(attempt: Attempt, response: SituationOutput<'feedback
 }
 
 /** Settle an unlisted recall or revision with a single tutor verdict. An old journal may owe feedback on an already graded miss. */
-function applyGradedFeedback(s: State, id: string, response: SituationOutput<'feedback'> | undefined,
+function applyGradedFeedback(s: State, id: string, response: Awaited<ReturnType<typeof consultFeedback>> | undefined,
   backend: Backend, outbox: PracticeOutbox) {
   const p = s.practice;
   const submitted = p.pendingRecall;
@@ -2420,7 +2454,7 @@ function applyGradedFeedback(s: State, id: string, response: SituationOutput<'fe
 type PracticeOutbox = PracticeInputs & Pick<Outbox, 'events' | 'judgments' | 'observations' | 'attemptChanges'>;
 
 function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeOutbox,
-  previous?: PracticeWork & SkipItem, callback: CorrectionCallback | null = null) {
+  previous?: PracticeWork & SkipItem, callback: WrittenCallback | null = null) {
   const { card, result } = attempt;
   s.practice.result = result;
   outbox.attemptChanges.append(attempt);
@@ -2440,7 +2474,7 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeO
     if (!p.session || card.kind !== 'open') throw new Error('Only session writing can reserve a revision');
     const [answer, ...accepted] = callback.fixes;
     const followUp: QueuedCard = {
-      id: randomUUID(), kind: 'revision', prompt: callback.sentence, instruction: callback.instruction ?? 'Make this sentence sound natural.',
+      id: randomUUID(), writing: callback.writing, kind: 'revision', prompt: callback.sentence, instruction: callback.instruction ?? 'Make this sentence sound natural.',
       answer, accepted, choices: [], explanation: callback.point, ...fromEncounter(cardEncounter(card)), followUpTo: card.id, sourceAnswerId: attempt.id,
     };
     p.cards[p.index] = { ...card, attemptId: attempt.id, followUp };
@@ -2624,7 +2658,7 @@ function recallOfRetiredChoice(s: State, card: QueuedCard, inputs: PracticeInput
   if (!other) throw new Error('A retired choice needs a competing form');
   const gloss = inputs.target(target)?.gloss;
   const prompt = gloss && !gloss.includes(answer) ? gloss : `Which expression did you practise distinguishing from ${other}?`;
-  return { ...card, kind: 'recall' as const, prompt, answer, choices: [], accepted: [],
+  return { ...card, writing: undefined, kind: 'recall' as const, prompt, answer, choices: [], accepted: [],
     explanation: gloss ? answer + ' · ' + gloss : answer };
 }
 
@@ -2691,8 +2725,8 @@ function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs
   if (!lapse && !retired) return;
   const fallback = retired ? recallOfRetiredChoice(s, original, inputs) : original;
   const served = p.cards.slice(0, p.index).map(c => c.prompt);
-  const { kind, prompt, hint, translation, answer, choices, explanation, accepted } = lapse ? rotatingExercise(lapse, fallback, served) : fallback;
-  const shown: QueuedCard = { ...card, kind, prompt, hint, translation, answer, choices, explanation, accepted,
+  const { kind, prompt, hint, translation, answer, choices, explanation, accepted, writing } = lapse ? rotatingExercise(lapse, fallback, served) : fallback;
+  const shown: QueuedCard = { ...card, kind, prompt, hint, translation, answer, choices, explanation, accepted, writing,
     wordVariant: prompt !== fallback.prompt ? true : undefined,
     retryOf: original.retryOf ?? original.id, reinforcedForms: workForms(work) };
   p.cards[p.index] = shown;
@@ -2720,11 +2754,11 @@ function reserveReinforcement(p: Practice, opener: QueuedCard, attemptId: string
   prior.reinforcedFor = [...others, { ...key, forms: [...new Set([...workForms(shared), ...forms])] }];
 }
 
-function correctionCard(attempt: Attempt, callback: RecallCallback, part = false): QueuedCard {
+function correctionCard(attempt: Attempt, callback: WrittenRecall, part = false): QueuedCard {
   const { card } = attempt;
   const closer: QueuedCard = {
     id: randomUUID(), kind: 'recall', purpose: 'weakness', ...fromEncounter(cardEncounter(card)), targets: [callback.form],
-    followUpTo: card.id, sourceAnswerId: attempt.id, answer: callback.form, choices: [], ...callback.recall,
+    followUpTo: card.id, sourceAnswerId: attempt.id, answer: callback.form, choices: [], ...callback.recall, writing: callback.writing,
   };
   // A shorter retrieval can itself be the tracked target of a longer blank.
   // Its own attempts must stay separate from retries of the full exercise.
@@ -2735,7 +2769,7 @@ function correctionCard(attempt: Attempt, callback: RecallCallback, part = false
   return closer;
 }
 
-function callbackEvent(session: Session, attempt: Attempt, callback: RecallCallback, reserved: QueuedCard, at: string): NewEvent {
+function callbackEvent(session: Session, attempt: Attempt, callback: WrittenRecall, reserved: QueuedCard, at: string): NewEvent {
   return {
     id: randomUUID(), at, kind: 'callback', surface: 'practice', ref: attempt.id, text: '', targets: [callback.form],
     context: { sessionId: session.id, cardId: reserved.id, prompt: reserved.prompt, reason: callback.reason },
@@ -2743,7 +2777,7 @@ function callbackEvent(session: Session, attempt: Attempt, callback: RecallCallb
 }
 
 /** Leave the attempt untouched. Only the card in this session's deck opens more work. */
-function reinforceAttempt(s: State, attempt: Attempt, callback: RecallCallback | null, at: string, outbox: PracticeOutbox,
+function reinforceAttempt(s: State, attempt: Attempt, callback: WrittenRecall | null, at: string, outbox: PracticeOutbox,
   needsAnother: boolean, previous?: PracticeWork & SkipItem) {
   const p = s.practice;
   const card = attempt.card;
@@ -2778,7 +2812,7 @@ function reinforceAttempt(s: State, attempt: Attempt, callback: RecallCallback |
 }
 
 /** Track coverage on the work that was actually reserved, including a shared correction. */
-function updateWordLapse(p: Practice, attempt: Attempt, opener: QueuedCard, callback: RecallCallback | null, outbox: PracticeOutbox) {
+function updateWordLapse(p: Practice, attempt: Attempt, opener: QueuedCard, callback: WrittenRecall | null, outbox: PracticeOutbox) {
   const card = attempt.card;
   if (p.mode !== 'Daily mix' || (card.kind !== 'recall' && card.kind !== 'choice') || (card.targets?.length ?? 0) > 1) return;
   const work = skippableWork(p, opener).find(w => matchesForms(card, new Set(workForms(w))));
@@ -2798,7 +2832,7 @@ function updateWordLapse(p: Practice, attempt: Attempt, opener: QueuedCard, call
   const correction = reservedCard(work);
   if (callback && work.reservation === 'followUp' && correction?.prompt === callback.recall.prompt &&
       callback.form === lapse.form && /\p{Script=Han}/u.test(callback.recall.prompt) && callback.recall.prompt.includes('____')) {
-    lapse.variants.push(callback.recall);
+    lapse.variants.push({ ...callback.recall, writing: callback.writing });
   } else if (p.session && !p.session.wrapRequested) {
     lapse.pending.push(attempt.id);
   }
@@ -2931,7 +2965,7 @@ type RetryChoice = RetryJudgment['choice'];
  * including a retry already placed farther ahead. Once its closer is answered, a
  * subsequent miss owns its own decision. */
 function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | undefined,
-  proposal: RecallProposal | null, at: string, outbox: PracticeOutbox): RetryChoice {
+  proposal: (RecallProposal & { writing: CardWriting }) | null, at: string, outbox: PracticeOutbox): RetryChoice {
   const p = s.practice;
   const session = p.session;
   if (!session || session.ended || attempt.flagged || (!proposal && requested !== 'release')) return 'keep';
@@ -2959,8 +2993,9 @@ function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | u
   // would give two Skip controls the same form and source answer.
   const otherWork = open.filter(w => w !== work || requested !== 'focus');
   const recent = recentPracticePrompts(s);
-  const prepared: { callback: RecallCallback; card: QueuedCard }[] = [];
-  const callbacks = !proposal ? [] : focusing ? proposal.parts : [proposal];
+  const prepared: { callback: WrittenRecall; card: QueuedCard }[] = [];
+  const callbacks = !proposal ? [] : focusing
+    ? proposal.parts.map(part => ({ ...part, writing: proposal.writing })) : [proposal];
   for (const callback of callbacks) {
     if ((requested === 'contrast' || p.mode === 'Daily mix') &&
         !usableCallback(attempt.card, callback, outbox, requested === 'contrast')) continue;
@@ -3021,7 +3056,7 @@ function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | u
     else lapse.sharedForm = callback.form;
     if (choice === 'contrast' || (callback.form === lapse.form && /\p{Script=Han}/u.test(callback.recall.prompt) &&
         callback.recall.prompt.includes('____') && variantCount(p, lapse.form) < VARIANTS_PER_WORD)) {
-      lapse.variants.push({ ...callback.recall, answer: callback.form });
+      lapse.variants.push({ ...callback.recall, writing: callback.writing, answer: callback.form });
       lapse.pending = lapse.pending.filter(id => id !== attempt.id);
       correction.wordVariant = true;
     }
@@ -3620,11 +3655,11 @@ async function mutate(
         });
       }
       const attempt: Attempt = { id: a.id, card: attemptedCard, ...evidence, answer: a.answer, result, ...(gradedText && { gradeSource: 'rule' }) };
-      let callback: CorrectionCallback | null = null;
+      let callback: WrittenCallback | null = null;
       let practiceOutbox: PracticeOutbox = outbox;
       if (correct !== true && !previous && !c.contrastPair) {
         try {
-          const response = await consult(backend, 'feedback', feedbackContext(s, c, a.answer));
+          const response = await consultFeedback(backend, feedbackContext(s, c, a.answer));
           callback = response.callback && !('parts' in response.callback) ? response.callback : null;
           if (callback && 'form' in callback && p.mode === 'Daily mix' && correct === false)
             callback = usableCallback(c, callback, outbox);
@@ -4837,9 +4872,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       if (!job) return;
       if ('skipped' in job) continue;
       await background('Prepare word retry', job.miss, async () => {
-        let recall: RecallCallback['recall'];
+        let recall: WordLapse['variants'][number];
         try {
-          ({ recall } = await consult(backend, 'wordVariant', job.ctx));
+          const { output, writing } = await consultWriter(backend, 'wordVariant', job.ctx);
+          recall = { ...output.recall, writing };
         } catch {
           activityOutcome('No variant');
           return;
@@ -4938,10 +4974,10 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   async function prepareMissFeedback(id: string) {
     const ctx = await feedbackInput(id);
     if (!ctx) return;
-    let response: SituationOutput<'feedback'> | undefined;
+    let response: Awaited<ReturnType<typeof consultFeedback>> | undefined;
     try {
       if (ctx === 'timed out') activityOutcome('Feedback unavailable');
-      else response = await consult(backend, 'feedback', ctx);
+      else response = await consultFeedback(backend, ctx);
     } catch {
       activityOutcome('Feedback unavailable');
     }

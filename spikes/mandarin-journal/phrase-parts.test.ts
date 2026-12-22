@@ -3,7 +3,8 @@ import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { openJournal } from './journal.ts';
 import { events, judgments, targetByForm } from './record.ts';
-import { validateTurn } from './situations/index.ts';
+import { promptVersions, validateTurn } from './situations/index.ts';
+import { checkWriting } from './test/card-writing.ts';
 import { seedQueued } from './test/queued.ts';
 import { answerAndNext, demo, sandbox, settle, wrapPractice } from './test/session.ts';
 import type { TutorResult, TurnContext } from './tutor.ts';
@@ -76,7 +77,7 @@ async function start(t: TestContext, response: TutorResult = feedback, target = 
   assert.equal(calls[0].partsAvailable, true);
   assert.equal(result.practice.result?.correct, false);
   assert.equal(result.practice.result.feedback, phrase + '\n' + feedback.reply);
-  return { journal, db, cardId: card.id, calls, restart: async () => {
+  return { journal, db, path: box.path, cardId: card.id, calls, restart: async () => {
     await settle(journal);
     journal.close();
     journal = openJournal(box.path, backend);
@@ -85,10 +86,13 @@ async function start(t: TestContext, response: TutorResult = feedback, target = 
 }
 
 test('two focused recalls survive restart, wait two cards and each settle once', async t => {
-  const { db, cardId, restart } = await start(t);
+  const { db, path, cardId, restart } = await start(t);
   const j = await restart();
   const callbacks = events(db).filter(e => e.kind === 'callback' && e.ref === 'miss');
   assert.deepEqual(callbacks.map(e => e.targets), [[upgrade.form], [visibility.form]]);
+  const writtenAt = checkWriting(path, String(callbacks[0].context.cardId), promptVersions.feedback);
+  checkWriting(path, String(callbacks[1].context.cardId), promptVersions.feedback, writtenAt);
+  assert.doesNotMatch(JSON.stringify(j.get()), /writerVersion|writtenAt/);
   for (const { form } of feedback.callback.parts) assert.ok(targetByForm(db, form));
   assert.deepEqual(j.get().practice.skipItems.map(item => item.form), [upgrade.form, visibility.form]);
   await j.act({ type: 'next', cardId, id: 'next' });
@@ -98,7 +102,11 @@ test('two focused recalls survive restart, wait two cards and each settle once',
   for (const [i, part] of feedback.callback.parts.entries()) {
     assert.equal(j.get().practice.card?.id, callbacks[i].context.cardId);
     assert.equal(j.get().practice.card?.prompt, part.recall.prompt);
-    await answerAndNext(j, part.form);
+    const state = await answerAndNext(j, part.form);
+    const answerId = state.attempts.at(-1)!.id;
+    checkWriting(path, answerId, promptVersions.feedback, writtenAt);
+    const row = db.prepare("SELECT body->'$.card.writing' AS writing FROM practice_attempts WHERE id=?").get(answerId)!;
+    assert.deepEqual(JSON.parse(String(row.writing)), { writtenAt, writerVersion: promptVersions.feedback });
   }
   await settle(j);
   assert.equal(j.get().practice.card, null);
@@ -124,10 +132,17 @@ test('an explicit keep can retain the full retry alongside both parts', async t 
 
 for (const action of ['skipForToday', 'withdrawAdmission', 'skipExercise', 'flagExercise'] as const) {
   test(action + ' leaves the other part owed during wrap-up', async t => {
-    const { journal: j, cardId, calls } = await start(t);
+    const { journal: j, path, cardId, calls } = await start(t);
     if (action === 'skipForToday' || action === 'withdrawAdmission') {
       await j.act({ type: action, id: 'remove', cardId, form: visibility.form, attemptId: 'miss' });
-      assert.equal((await wrapPractice(j)).practice.card?.prompt, upgrade.recall.prompt);
+      let wrapped = await wrapPractice(j);
+      if (action === 'withdrawAdmission') {
+        // Withdrawal advances to the next card, which Wrap up keeps on screen.
+        assert.equal(wrapped.practice.card?.prompt, 'Air-dry');
+        wrapped = await answerAndNext(j, '晾干');
+      }
+      assert.equal(wrapped.practice.card?.prompt, upgrade.recall.prompt);
+      checkWriting(path, wrapped.practice.card.id, promptVersions.feedback);
       assert.equal((await answerAndNext(j, upgrade.form)).practice.session?.ended, true);
     } else {
       const first = (await wrapPractice(j)).practice.card!;
