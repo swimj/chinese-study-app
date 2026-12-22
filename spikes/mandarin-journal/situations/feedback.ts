@@ -9,7 +9,7 @@ export type RecallCallback = z.infer<typeof recallCallback>;
 const callbackSchema = z.union([revisionCallback, recallCallback]);
 export type CorrectionCallback = z.infer<typeof callbackSchema>;
 
-export const FEEDBACK_PROMPT = 'feedback-v12';
+export const FEEDBACK_PROMPT = 'feedback-v13';
 const description = z.string().trim().refine(text => text.length > 0 && text.length <= 400);
 const alternative = z.strictObject({ answer: z.string(), reason: description });
 const verdict = alternative.nullable().describe('Credit for an unlisted recall that demonstrates the target or a natural revision that resolves the point. Copy message exactly into answer.');
@@ -64,7 +64,9 @@ Return valid_alternative when the learner demonstrates the target and conveys th
 
 Copy message exactly into answer, including any slip, punctuation and spacing, and give a short reason showing how it fits and what the learner retrieved. Apply the same test to a retry. For example, the target is 把…看得太绝对 in “孩子该不该用手机？我觉得不能____，还得看孩子多大。” The reference is 把这个问题看得太绝对 and 把这事看得太绝对 is listed. 把事情看得太绝对 fits and demonstrates the same construction with a different object, so it earns credit. 一概而论 also sounds natural in the sentence, but it leaves the construction unpracticed. A related word that makes no sense in the slot also stays a miss.
 
-For a genuine typed recall miss, use reply to give one concrete next step. Name what is still to be retrieved and briefly show how it works here, or contrast it with what the learner wrote. For 一概而论, you could say “一概而论 works here. This cue is practicing 把…看得太绝对. Put the issue after 把, then use 看得太绝对 to say you're taking too absolute a view of it.” Use null for valid_alternative on these misses. On credit leave retry and callback null. For a clean alternative, a brief note about what works is optional.
+For a genuine typed recall miss, give one useful point in a sentence or two. Read the learner's Chinese on its own terms first. How natural is it, what would a listener hear, and does that meet the visible cue? The learner saw the translation only if supplied. Start reply with the specific words in their answer that matter most. Even when the gist is clear, if the phrasing sounds awkward, explain why and show a small repair. For example, “参加我们 sounds odd because 参加 usually takes an activity. To invite someone to join your group, try 加入我们.” If the wording is natural but changes the meaning, say what it conveys here.
+
+If their wording works, say so and present the target as another option. For 一概而论 above, “一概而论 works here. You could also say 把这件事看得太绝对, with the issue after 把.” When the cue clearly asks for a particular form or meaning, name the target and show how it fits. When the reference adds detail the cue left open, keep the focus on their sentence. Leave those extras out unless they help, and never frame them as mistakes. Use null for valid_alternative on these misses. On credit leave retry and callback null. For a clean alternative, a brief note about what works is optional.
 
 For typed recall, if the wording supports two different tasks or meanings and the answer makes sense under the second reading, also consider ambiguous_cue. Copy message exactly into answer. In learnerReading describe what the learner appears to have understood, in intendedReading describe the reading supported by the card, and in reason point to what in the cue permits both. For example, a scene can invite the learner to speak as the person experiencing it even though the reference describes how people generally feel. A first-person answer alone is insufficient if the cue clearly specified the speaker. Ambiguity alone does not show retrieval of the intended target. Assess each label independently. Use null when the evidence is insufficient and for both fields on choice or open cards. Keep the reply beside the card as brief as the teaching point warrants.
 
