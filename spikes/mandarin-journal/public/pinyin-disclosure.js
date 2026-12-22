@@ -29,7 +29,7 @@ export function pinyinDisclosure({ form, pinyin }, sentence) {
   toggle.className = 'pinyin-toggle';
   toggle.textContent = sentence ? 'Pinyin' : 'pinyin';
   toggle.lang = 'en';
-  toggle.setAttribute('aria-label', 'Pinyin for ' + form);
+  if (!sentence) toggle.setAttribute('aria-label', 'Pinyin for ' + form);
   toggle.setAttribute('aria-controls', reading.id);
   disclosure.append(toggle, reading);
   setExpanded(toggle, false);

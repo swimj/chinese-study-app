@@ -66,7 +66,7 @@ test('advancing a lesson reveals the Chinese sentence and an optional pinyin but
   const { element, control, window } = introduction(t);
   assert.equal(element.querySelector('.pinyin-toggle'), null);
   control.click();
-  const toggle = element.querySelector('button[aria-label="Pinyin for ' + first.text + '"]');
+  const toggle = element.querySelector('.pinyin-toggle');
   const reading = document.getElementById(toggle.getAttribute('aria-controls'));
   assert.equal(reading.textContent, first.pinyin);
   assert.equal(reading.lang, 'zh-Latn-pinyin');
@@ -110,7 +110,7 @@ test('a completed introduction keeps each reading separate from the annotated se
     assert.equal(source.querySelector('mark').textContent, '分心');
     const toggle = sentence.querySelector('button');
     const reading = document.getElementById(toggle.getAttribute('aria-controls'));
-    assert.equal(toggle.getAttribute('aria-label'), 'Pinyin for ' + part.text);
+    assert.equal(toggle.textContent, 'Pinyin');
     assert.equal(reading.textContent, part.pinyin);
     assert.equal(reading.closest('[data-annotation-block]'), null);
     assert.ok(reading.closest('[data-lookup-ignore]'));
@@ -121,4 +121,14 @@ test('a completed introduction keeps each reading separate from the annotated se
   readings[1].toggle.click();
   assertExpanded(readings[1].toggle, readings[1].reading, true);
   assertExpanded(readings[0].toggle, readings[0].reading, false);
+});
+
+test('highlight boundaries can cut across the middle of two reading groups', t => {
+  const part = { kind: 'chinese', text: '好好学习。', pinyin: 'Hǎohǎo xuéxí.', targetRanges: [{ start: 1, end: 3 }] };
+  const { element } = introduction(t, true, [{ parts: [part] }]);
+  const sentence = element.querySelector('.beat-chinese');
+  assert.equal(sentence.textContent, part.text);
+  assert.deepEqual([...sentence.querySelectorAll('mark')].map(mark => mark.textContent), ['好', '学']);
+  assert.deepEqual([...sentence.querySelectorAll('.beat-word')].map(word =>
+    [word.textContent, word.querySelector('.beat-pinyin').dataset.reading]), [['好好', 'Hǎohǎo'], ['学习', 'xuéxí']]);
 });

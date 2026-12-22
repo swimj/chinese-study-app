@@ -5,10 +5,11 @@ on:
       - 'spikes/mandarin-journal/**'
       - '!spikes/mandarin-journal/**/*.md'
       - '!spikes/mandarin-journal/design/**'
-      # Shared dependencies of the reader dictionary and typed recall.
+      # Shared dependencies of the reader dictionary, typed recall and lessons.
       - 'scripts/lib/cc-cedict.ts'
       - 'scripts/lib/canonical-words.ts'
       - 'src/lib/align-vocabulary-pinyin.ts'
+      - 'src/lib/pinyin-syllable.js'
       - '.github/workflows/journal-composers.yml'
   push:
     branches: [main]

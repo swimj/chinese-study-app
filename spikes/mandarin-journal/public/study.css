@@ -228,17 +228,29 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
     pointer-events: none;
   }
 }
-.beat-sentence .pinyin-disclosure > [lang="zh-Latn-pinyin"] {
-  grid-column: 1 / -1;
-  margin: 0;
-  font: 1rem/1.4 var(--sans);
-  color: var(--quiet);
+/* Only the button description needs the full string in the accessibility tree. */
+.beat-sentence .pinyin-disclosure > [lang="zh-Latn-pinyin"] { display: none; }
+.beat-chinese:has(.beat-pinyin) { line-height: 1.25; }
+/* Inline blocks keep punctuation with its word and preserve continuous
+   text on copy. Flex items introduce line breaks in browser selections. */
+.beat-unit, .beat-word {
+  display: inline-block;
+  max-width: 100%;
 }
-/* Reserve the actual wrapped height, including at larger text sizes. */
-.beat-sentence .pinyin-disclosure > [aria-hidden="true"] {
+.beat-unit { white-space: nowrap; }
+.beat-word { white-space: normal; text-align: center; }
+.beat-word .whole-word { display: inline-block; width: 100%; }
+.beat-pinyin {
   display: block;
   visibility: hidden;
+  font: max(.8rem, .56em)/1.25 var(--serif);
+  color: var(--quiet);
+  -webkit-user-select: none;
+  user-select: none;
 }
+.beat-word .beat-pinyin { padding-inline: .12em; }
+.beat-pinyin::before { content: attr(data-reading); }
+.beat-sentence:has(.pinyin-toggle[aria-expanded="true"]) .beat-pinyin { visibility: visible; }
 .refresher-note {
   margin: 0;
   font: 1.2rem/1.6 var(--han);
