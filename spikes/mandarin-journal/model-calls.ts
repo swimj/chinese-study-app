@@ -166,7 +166,7 @@ export const modelCalls = {
         sentence: 'revision prompt', instruction: 'revision direction', point: 'revision objective',
         issueParts: 'slip validation', fixes: 'repair validation' },
       retry: { choice: 'retry scheduling', reason: 'retry judgment' },
-      valid_alternative: { answer: 'graded answer check', untested: 'unused recall targets', reason: 'grade evidence and fallback reply' },
+      valid_alternative: { answer: 'graded answer check', reason: 'grade evidence and fallback reply' },
       ambiguous_cue: { answer: 'answer check', reason: 'ambiguity record',
         learnerReading: 'answer evidence', intendedReading: 'answer evidence' },
     },

@@ -54,7 +54,7 @@ test('parts require an eligible miss, one or two distinct smaller forms in the r
   assert.equal(validateTurn('feedback', { ...feedback, reply: 'Try 全面升级.' }, context).callback, null);
   assert.equal(validateTurn('feedback', { ...feedback, callback: upgrade }, context).callback, null);
   assert.equal(validateTurn('feedback', { ...feedback, retry: null }, context).callback, null);
-  assert.equal(validateTurn('feedback', { ...feedback, valid_alternative: { untested: [], answer: context.message, reason: 'Fits.' } }, context).callback, null);
+  assert.equal(validateTurn('feedback', { ...feedback, valid_alternative: { answer: context.message, reason: 'Fits.' } }, context).callback, null);
 });
 
 async function start(t: TestContext, response: TutorResult = feedback, target = phrase) {

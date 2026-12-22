@@ -1,4 +1,3 @@
-import { Converter } from 'opencc-js';
 import { openWritingEnabled } from './open-writing.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -292,8 +291,6 @@ type Attempt = {
   /** Only set when continuing after a meaning check. Older checks have no reported outcome. */
   checkOutcome?: Extract<Action, { type: 'next' }>['checkOutcome'];
   topicPreference?: TopicPreference;
-  /** Private evidence only. The accepted grade applies to every target. */
-  untested?: string[];
   gradeSource?: 'rule' | 'tutor' | 'rule_fallback';
   tutorVerdict?: 'valid_alternative' | 'ambiguous_cue' | 'miss';
   /** Older journals committed the rule miss before requesting feedback. */
@@ -636,7 +633,7 @@ function practiceCardView(s: State, readingFor?: (form: string, targeted: boolea
     }
     return card;
   }
-  function publicAttempt({ pendingFeedback, untested, ...attempt }: Attempt) {
+  function publicAttempt({ pendingFeedback, ...attempt }: Attempt) {
     return { ...attempt, ...(openWritingEnabled && attempt.card.kind === 'open' && { canDownplayTopic: true }),
       ...(pendingFeedback && { pendingFeedback: true }),
       card: { ...publicCard(attempt.card), ...refreshView(attempt.card),
@@ -2295,7 +2292,6 @@ function answerEvent(attempt: Attempt, at: string | null): NewEvent {
       ...(c.kind === 'revision' && { instruction: c.instruction }),
       ...(c.accepted?.length ? { accepted: c.accepted } : {}),
       correct: attempt.result.correct,
-      ...(attempt.untested && { untested: attempt.untested }),
       ...(attempt.gradeSource && { gradeSource: attempt.gradeSource }),
       ...(attempt.tutorVerdict && { tutorVerdict: attempt.tutorVerdict }),
       ...(attempt.result.outcome === 'revealed' ? { outcome: 'revealed' } : !attempt.pendingFeedback && { tutorSaid: attempt.result.feedback }),
@@ -2420,8 +2416,6 @@ function applyGradedFeedback(s: State, id: string, response: Awaited<ReturnType<
       feedback = card.explanation.startsWith(card.answer) ? card.explanation : card.answer + ' · ' + card.explanation;
     attempt = { id, card, answer, translationOpened: submitted.translationOpened, result: { correct, feedback }, gradeSource: response ? 'tutor' : 'rule_fallback',
       ...(response && { tutorVerdict: verdict }) };
-    if (card.kind === 'recall' && response?.valid_alternative?.untested.length)
-      attempt.untested = response.valid_alternative.untested;
     if (response) applyFeedbackText(outbox.observations, attempt, response);
     delete p.pendingRecall;
     recordAttempt(s, attempt, submitted.at, outbox, previous);
@@ -3079,17 +3073,6 @@ function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | u
 
 /** Spacing and sentence punctuation are not part of a typed recall. */
 const normalized = (text: string) => text.normalize('NFKC').replace(/[\s。．.，,！!？?、“”"'「」]/g, '');
-
-// Listed answers bypass the tutor. Compare spellings and construction anchors
-// only to record what the accepted wording demonstrated.
-const simplified = Converter({ from: 't', to: 'cn' });
-function unusedTargets(card: QueuedCard, match: string) {
-  const targets = card.targets ?? (card.expression ? [card.expression] : []);
-  const prompt = simplified(card.prompt);
-  const answer = simplified(match.replace(/\s/gu, ''));
-  return targets.filter(form => !recallsForm(prompt, answer, simplified(form)));
-}
-
 function recallForms(card: QueuedCard) {
   return [card.answer, ...(card.accepted ?? [])];
 }
@@ -3672,10 +3655,6 @@ async function mutate(
         });
       }
       const attempt: Attempt = { id: a.id, card: attemptedCard, ...evidence, answer: a.answer, result, ...(gradedText && { gradeSource: 'rule' }) };
-      if (match !== undefined && attemptedCard.kind === 'recall') {
-        const unused = unusedTargets(attemptedCard, match);
-        if (unused.length) attempt.untested = unused;
-      }
       let callback: WrittenCallback | null = null;
       let practiceOutbox: PracticeOutbox = outbox;
       if (correct !== true && !previous && !c.contrastPair) {

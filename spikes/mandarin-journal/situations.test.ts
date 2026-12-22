@@ -173,7 +173,7 @@ function demoRecallMiss(expected: string, answer: string, targets: string[] = []
       explanation: card.explanation, source: queued.action?.detail, targets }) };
 }
 
-test('offline typed recall grades the construction used in the phone cue', () => {
+test('offline typed recall accepts a paraphrase unless the cue asks for the pattern', () => {
   const ctx = demoRecallMiss('把这个问题看得太绝对', ' 把事情看得太绝对 ', ['把…看得太绝对']);
   assert.deepEqual(JSON.parse(ctx.source).accepted, ['把这事看得太绝对']);
   assert.equal(JSON.parse(ctx.source).prompt, '孩子该不该用手机？我觉得不能____，还得看孩子多大。');
@@ -184,10 +184,8 @@ test('offline typed recall grades the construction used in the phone cue', () =>
 
   const paraphrase = { ...ctx, message: '一概而论' };
   const accepted = validateTurn('feedback', demoTutor(paraphrase), paraphrase);
-  assert.deepEqual(accepted.valid_alternative?.untested, ['把…看得太绝对']);
-  assert.match(accepted.reply, /一概而论/);
-  assert.doesNotMatch(accepted.reply, /把/);
-  assert.equal(accepted.callback, null);
+  assert.equal(accepted.valid_alternative?.answer, paraphrase.message);
+  assert.equal(accepted.retry, null);
   const required = { ...paraphrase, source: JSON.stringify({ ...JSON.parse(ctx.source), hint: 'Use 把…看得太绝对.' }) };
   assert.equal(validateTurn('feedback', demoTutor(required), required).valid_alternative, null);
 });
@@ -196,13 +194,9 @@ test('a typed recall verdict must echo the submitted wording and never credits a
   const ctx = demoRecallMiss('把这个问题看得太绝对', ' 把事情看得太绝对 ', ['把…看得太绝对']);
   const proposal = demoTutor(ctx);
   assert.ok(proposal.valid_alternative);
-  for (const untested of [['别的'], ['把…看得太绝对', '把…看得太绝对']]) {
-    const invalid = { ...proposal, valid_alternative: { ...proposal.valid_alternative, untested } };
-    assert.throws(() => validateTurn('feedback', invalid, ctx), /distinct recall targets/);
-  }
   const edited = { ...proposal, valid_alternative: { ...proposal.valid_alternative, answer: ctx.message.trim() } };
   assert.throws(() => validateTurn('feedback', edited, ctx), /did not echo the typed recall answer/);
-  const malformed = { ...proposal, valid_alternative: { untested: [], answer: ctx.message, reason: ' ' } };
+  const malformed = { ...proposal, valid_alternative: { answer: ctx.message, reason: ' ' } };
   assert.throws(() => validateTurn('feedback', malformed, ctx));
   assert.equal(validateTurn('feedback', { ...proposal, valid_alternative: null }, ctx).valid_alternative, null);
   const choice = { ...ctx, source: JSON.stringify({ ...JSON.parse(ctx.source), kind: 'choice' }) };
@@ -230,8 +224,7 @@ test('offline feedback credits equivalent wording or practises the difference in
   assert.equal(credited.callback, null);
 
   const tracked = demoRecallMiss('毫无关系', '毫不相关', ['毫无关系']);
-  const trackedAnswer = validateTurn('feedback', demoTutor(tracked), tracked);
-  assert.deepEqual(trackedAnswer.valid_alternative?.untested, ['毫无关系']);
+  assert.equal(validateTurn('feedback', demoTutor(tracked), tracked).valid_alternative?.answer, tracked.message);
 
   const ambiguous = demoRecallMiss('让人觉得', '让我感觉');
   const contrast = validateTurn('feedback', demoTutor(ambiguous), ambiguous);

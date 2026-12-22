@@ -32,7 +32,7 @@ async function cardFixture(t: TestContext, options: {
     async tutor(ctx: TurnContext) {
       if (ctx.trigger === 'miss') {
         tutorInputs.push({ context: structuredClone(ctx), request: feedback.buildInput(ctx) });
-        return { reply: tutorReply, valid_alternative: { untested: [], answer: ctx.message, reason: tutorReply } };
+        return { reply: tutorReply, valid_alternative: { answer: ctx.message, reason: tutorReply } };
       }
       return demoTutor(ctx);
     },

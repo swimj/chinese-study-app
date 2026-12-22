@@ -72,11 +72,6 @@ The journal filters out proposals that would render that recall or its
 refresh. A mistake can still suggest a different exercise on the expression,
 such as a contrast lesson. Read checks and reminders remain tutor picks.
 
-An accepted [typed recall](../MODEL.md#typed-recall-and-choice) supplies
-the same correct grade for every target. The private record can identify
-an untested form. Selection receives the ordinary answer and grade without
-that annotation, and scheduled reviews follow the same intervals.
-
 Group IDs that support a single intention. Both halves of a joke about
 喝西北风 and 喝喝 may belong together. Trying to use the idiom elsewhere
 may warrant its own production objective. Judge usefulness to this learner,
