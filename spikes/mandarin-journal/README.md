@@ -74,6 +74,8 @@ The rightmost tab, **师 Tutor**, opens the journal’s ongoing tutor conversati
 
 In Read, **Set bookmark** saves the paragraph at your current scroll position. **Go to bookmark** returns there. The bookmark also advances automatically as you scroll further. To resume at an earlier paragraph, scroll back and choose **Set bookmark**. Reaching the last paragraph marks the reading finished, including when you open a one-paragraph reading. It stays finished when you reread it or move its bookmark.
 
+You can answer a practice card as soon as you return from Read. The journal saves your place in the background and retries after a connection failure, even if you reload the same tab with session storage enabled. When you choose **Set bookmark**, look for **Bookmark set** or use **Retry** if the connection fails.
+
 Choose **Scrapbook** on Home to open the table. Each conversation and reading has its own cluster of pieces. A check by a reading means you’ve reached its end. Whole readings saved in older journals still appear among your pieces. Words without a source collect under Loose ends. Drag or scroll to move around the desktop table, pinch or Ctrl/⌘-scroll to zoom, or choose **See everything** from its menu. The phone lays out the clusters vertically.
 
 Use the **•••** button on a reading or conversation to archive it with its pieces, or delete its entry from the scrapbook. The scrapbook menu’s **Archive** opens the list of items you can restore. Each piece also has a delete action, including pieces under Loose ends. Deleting a margin note also removes it from the source margin. An attached clipping leaves the board when you delete the piece it belongs to. Learning history and practice targets are preserved.

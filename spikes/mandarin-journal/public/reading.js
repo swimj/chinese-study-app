@@ -84,6 +84,7 @@ export function paragraphAtScroll(scroller, rows, currentParagraphId) {
 }
 
 export function createReading({
+  pendingPositions, persist, savePosition,
   host, importPanel, loadParagraphs, submit, canSubmit, getPending, retryPending, chatAboutReading, openImported, openAnnotation, refreshAnnotations,
 }) {
   let state;
@@ -92,8 +93,9 @@ export function createReading({
   let rows = new Map();
   let active = false;
   let busy = true;
-  const pendingPositions = [];
-  let sendingPosition;
+  let retryTimer;
+  let retryDelay = 1000;
+  let sendingPosition = false;
   let positionTimer;
   let scrollIntent = 0;
   let currentParagraphId;
@@ -379,7 +381,7 @@ export function createReading({
 
     if (!documentView) return;
     resume.disabled = !state.reading.positions[documentView.id];
-    bookmarkButton.setAttribute('aria-disabled', String(!canSetBookmark()));
+    bookmarkButton.setAttribute('aria-disabled', String(!canSubmit()));
     chat.disabled = busy;
   }
 
@@ -461,7 +463,8 @@ export function createReading({
 
   function bookmarkFor(doc) {
     let bookmark = state.reading.positions[doc.id];
-    for (const entry of [sendingPosition, ...pendingPositions]) {
+    const { action } = getPending();
+    for (const entry of action?.setBookmark ? [action, ...pendingPositions] : pendingPositions) {
       if (entry?.documentId !== doc.id) continue;
       if (entry.setBookmark || paragraphIndex(doc, entry.paragraphId) > paragraphIndex(doc, bookmark)) {
         bookmark = entry.paragraphId;
@@ -471,23 +474,51 @@ export function createReading({
   }
 
   async function flushPosition() {
-    if (sendingPosition || !pendingPositions.length || !canSubmit()) return;
-    sendingPosition = pendingPositions.shift();
+    if (sendingPosition || retryTimer || !pendingPositions.length || !canSubmit()) return;
+    sendingPosition = true;
+    const position = pendingPositions[0];
     try {
-      await submit({ type: 'readingPosition', ...sendingPosition });
+      if (position.setBookmark) {
+        // Hand ownership (including retries) to the foreground action.
+        pendingPositions.shift();
+        await submit({ type: 'readingPosition', ...position });
+      } else {
+        // Keep the same request at the front through failures and reloads.
+        position.id ??= crypto.randomUUID();
+        persist();
+        const result = await savePosition({ type: 'readingPosition', ...position });
+        // A concurrent journal write can conflict once. A persistently
+        // unavailable passage must not strand later bookmarks.
+        if (result === 'retry' || (result === 'conflict' && retryDelay === 1000)) {
+          retryTimer = setTimeout(retryPosition, retryDelay);
+          retryDelay = Math.min(60_000, retryDelay * 2);
+          return;
+        }
+        retryDelay = 1000;
+        pendingPositions.shift();
+        persist();
+      }
     } finally {
-      sendingPosition = undefined;
-      if (positionTimer === undefined) flushPosition();
+      sendingPosition = false;
     }
+    if (positionTimer === undefined) flushPosition();
   }
+
+  function retryPosition() {
+    window.clearTimeout(retryTimer);
+    retryTimer = undefined;
+    flushPosition();
+  }
+  window.addEventListener('online', retryPosition);
 
   function queuePosition(paragraphId, delay, opening = false) {
     const index = paragraphIndex(documentView, paragraphId);
     if (!opening && index <= paragraphIndex(documentView, bookmarkFor(documentView))) return;
     const last = pendingPositions.at(-1);
-    if (last?.documentId === documentView.id && !last.setBookmark) {
+    if (last?.documentId === documentView.id && !last.setBookmark && !last.id) {
       if (index > paragraphIndex(documentView, last.paragraphId)) last.paragraphId = paragraphId;
     } else pendingPositions.push({ documentId: documentView.id, paragraphId });
+    persist();
     window.clearTimeout(positionTimer);
     if (!delay || index === documentView.paragraphs.length - 1) {
       positionTimer = undefined;
@@ -500,19 +531,15 @@ export function createReading({
     }, delay);
   }
 
-  function canSetBookmark() {
-    // A tap can arrive while the automatic scroll save is still in flight.
-    return canSubmit() || Boolean(sendingPosition && getPending().busy);
-  }
-
   function setBookmark() {
-    if (!active || !documentView || !canSetBookmark()) return;
+    if (!active || !documentView || !canSubmit()) return;
     const paragraphId = paragraphAtScroll(scroller, rows, currentParagraphId);
     // Send any furthest paragraph (including completion) before moving the bookmark back.
     window.clearTimeout(positionTimer);
     positionTimer = undefined;
     pendingPositions.push({ documentId: documentView.id, paragraphId, setBookmark: true, bookmarkOrigin: location.hash });
-    flushPosition();
+    persist();
+    retryPosition();
   }
 
   function trackPosition(event) {
