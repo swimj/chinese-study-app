@@ -16,6 +16,11 @@ const reports = {
   prompt: '这两份报告____。', hint: 'completely unrelated',
   expected: '毫不相关', targets: ['毫不相关'], explanation: '毫不相关 rules out any connection at all.',
 };
+const phone = {
+  prompt: '孩子该不该用手机？我觉得不能____，还得看孩子多大。', hint: 'take too absolute a view of this issue',
+  expected: '把这个问题看得太绝对', targets: ['把…看得太绝对'], accepted: ['把这事看得太绝对'],
+  explanation: 'Use 把…看得太绝对 to describe an overly absolute judgment.',
+};
 const cases = [
   ['cafeteria', cafeteria, submission, false],
   ['opened', { ...cafeteria, translation: 'The cafeteria just changed the menu, and the cafeteria manager described the change as a comprehensive upgrade you couldn’t see from the outside.' }, submission, false],
@@ -38,11 +43,8 @@ const cases = [
     expected: '我们之所以改期，是因为下雨了', targets: ['之所以…是因为…'],
     explanation: 'Use the paired construction to give a reason.',
   }, '我们改期是因为下雨了', false],
-  ['transfer', {
-    prompt: '孩子该不该用手机？我觉得不能____，还得看孩子多大。', hint: 'take too absolute a view of this issue',
-    expected: '把这个问题看得太绝对', targets: ['把…看得太绝对'], accepted: ['把这事看得太绝对'],
-    explanation: 'Use 把…看得太绝对 to describe an overly absolute judgment.',
-  }, '把事情看得太绝对', true],
+  ['transfer', phone, '把事情看得太绝对', true],
+  ['paraphrase', phone, '一概而论', false],
 ];
 
 // Retain the SDK request and provider messages. Reuse identical settings across rows.

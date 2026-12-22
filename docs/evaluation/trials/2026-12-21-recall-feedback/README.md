@@ -19,3 +19,6 @@ Only the cafeteria submission and reference come from the reported example. The 
 | misuse | No | Although 对 appears, the person belongs after 对. Show the order in context. |
 | pattern | No | The explicit instruction asks for a paired construction. Identify the missing 之所以 and how it introduces the result before 是因为 gives the reason. |
 | transfer | Yes | A different object still demonstrates 把…看得太绝对. Preserve credit. |
+| paraphrase | No | 一概而论 works in the phone sentence. Acknowledge it, then illustrate the other construction as an option. |
+
+I added the paraphrase control after the first nine baseline calls and before sampling it or any candidate. The baseline credited the tracked synonym, so I wanted a case where it was more likely to withhold credit for a natural answer. This pair also appears in the grading instructions.
