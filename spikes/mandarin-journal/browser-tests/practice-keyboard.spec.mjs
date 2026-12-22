@@ -187,7 +187,7 @@ fixtureTest.describe('lesson recall', () => {
     await page.reload();
     await expect(comparison).toBeVisible();
     await practice.getByRole('button', { name: 'Wrap up' }).click();
-    await expect(practice.getByText('Wrapping up')).toBeVisible();
+    await expect(practice.getByText('Wrapping up', { exact: true })).toBeVisible();
     await expect(comparison).toBeVisible();
     await advance.click();
     await expect(introduction).toBeHidden();
@@ -214,7 +214,7 @@ fixtureTest.describe('wrap up on an unanswered recall', () => {
     await practice.getByRole('button', { name: 'Show translation' }).click();
     await practice.getByRole('button', { name: 'Wrap up' }).click();
     async function expectDraft() {
-      await expect(practice.getByText('Wrapping up')).toBeVisible();
+      await expect(practice.getByText('Wrapping up', { exact: true })).toBeVisible();
       await expect(answer).toHaveValue('分');
       await expect(practice.locator('#practice-translation')).toHaveText('I get distracted easily.');
       await expect(practice.locator('#practice-translation')).toBeVisible();
@@ -252,7 +252,7 @@ fixtureTest.describe('daily practice target', () => {
 
     await tabTo(page, button('Wrap up'));
     await page.keyboard.press('Enter');
-    await expect(practice.getByText('Wrapping up')).toBeVisible();
+    await expect(practice.getByText('Wrapping up', { exact: true })).toBeVisible();
     await button('Step out for some air.').click();
     await practice.getByRole('button', { name: /Finish session/ }).click();
     await expect(practice.getByRole('heading', { name: 'Session complete' })).toBeFocused();
