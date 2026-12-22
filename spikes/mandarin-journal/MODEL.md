@@ -212,6 +212,13 @@ Recent feedback, **Correct** confirms what the learner wrote. Any tutor
 comment follows it, then the card’s answer appears as another option for
 this cue. Spacing or punctuation alone never calls for a second option.
 
+On a typed miss, the tutor's comment starts with how the learner's own
+words sound and what they convey in the visible cue. Give one useful
+point, such as why a phrase sounds awkward and how to fix it. Acknowledge
+a natural answer that fits. Show how a clearly requested target works,
+and treat extra detail in the reference as optional.
+[Feedback comparison](../../docs/evaluation/trials/2026-12-21-recall-feedback/README.md)
+
 When the learner gets the target right and the intended meaning remains
 clear, a small typing slip elsewhere earns credit with a brief fix. For
 example, 同时 for 同事 can pass on a card practising 之所以…是因为….
