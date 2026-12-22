@@ -70,7 +70,11 @@ Use the **×** on a tab or in its window to close the chat. If you have never se
 
 If another device closes an empty chat while you are writing, **Resume draft** lets you carry your unsent text into a new chat.
 
-The rightmost tab, **师 Tutor**, opens the journal’s ongoing tutor conversation. A Home reply appears briefly while Tutor is closed. Keep typing or open the preview to jump to that reply. **Follow up** carries the earlier exchange into your next question. A new question marks the tab until you open it. Use **View question** or **Next question** inside Tutor to revisit outstanding clarifications. In Scrapbook, **Point to something** lets you attach a piece to your question. Keyboard users can reach the room controls with **Jump to room tools** at the start of the room or the browser’s access key for **J**.
+The rightmost tab, **师 Tutor**, opens the journal’s ongoing tutor conversation. A Home reply appears briefly while Tutor is closed. Keep typing or open the preview to read that reply. A new question marks the tab until you open it. Use **View question** or **Next question** inside Tutor to revisit outstanding clarifications.
+
+**Follow up**, **Ask** on practice feedback, **Discuss reflection** and **Point to something** in Scrapbook attach a subject to your next Tutor message. The **About** bar disappears when you send. You can keep talking or choose another subject. Use **×** to remove the selection and keep your draft. On **Recent feedback**, Tutor still receives the answer and feedback on screen.
+
+Keyboard users can reach the room controls with **Jump to room tools** at the start of the room or the browser’s access key for **J**.
 
 In Read, **Set bookmark** saves the paragraph at your current scroll position. **Go to bookmark** returns there. The bookmark also advances automatically as you scroll further. To resume at an earlier paragraph, scroll back and choose **Set bookmark**. Reaching the last paragraph marks the reading finished, including when you open a one-paragraph reading. It stays finished when you reread it or move its bookmark.
 

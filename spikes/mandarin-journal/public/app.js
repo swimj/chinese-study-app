@@ -137,6 +137,7 @@ let loadFailed = false;
 let focusBeforeTutor;
 let renderedThread;
 let renderedPractice;
+let displayedPracticeCard;
 const chatDraft = get('chat-draft');
 const tutorDraft = get('tutor-draft');
 for (const field of document.querySelectorAll('textarea')) watchComposer(field);
@@ -494,12 +495,8 @@ function openExchange(id) {
   if (index < 0) return;
   const turn = state.tutor[index];
   const reply = replyTarget(state, turn);
-  const origin = captureForReply(state.tutor, index);
-  if (!tutorDraft.value.trim() && !images.attached('tutor')) {
-    if (reply) chooseReply(reply);
-    else if (origin) primeTutor(captureContext(origin, turn));
-    else setTutor(true, true);
-  } else setTutor(true, true);
+  if (reply && !hasTutorDraft()) chooseReply(reply);
+  else setTutor(true, true);
   const history = get('tutor-history');
   const target = history.children[index];
   history.querySelector('.selected-exchange')?.classList.remove('selected-exchange');
@@ -529,12 +526,30 @@ function defaultReply() {
 function activeReply() {
   return ui.tutorReply || (!tutorDraft.value.trim() && defaultReply());
 }
+function hasTutorDraft() {
+  return Boolean(tutorDraft.value.trim()) || images.attached('tutor');
+}
+function expireUnusedAbout() {
+  if (!ui.tutorContext || hasTutorDraft()) return;
+  delete ui.tutorContext;
+  scrapbook.clearAsked();
+  persist();
+  renderTutorContext();
+}
+function feedbackInRoom() {
+  const target = route();
+  if (page === 'practice' && target.kind === 'attempt') return displayedAttempt(target.id);
+}
 function renderTutorContext() {
   const source = ui.tutorContext;
   get('tutor-context').hidden = !source;
   get('tutor-context-label').textContent = source ? 'About ' + source.label : '';
 
   const reply = !source && activeReply();
+  const feedback = !source && !reply && feedbackInRoom();
+  get('tutor-feedback-context').hidden = !feedback;
+  if (feedback || source) tutorDraft.setAttribute('aria-describedby', feedback ? 'tutor-feedback-context' : 'tutor-context-label');
+  else tutorDraft.removeAttribute('aria-describedby');
   const prompt = reply ? 'Reply about ' + reply.label : 'Message tutor';
   tutorDraft.placeholder = prompt + '…';
   get('tutor-draft-label').textContent = prompt;
@@ -543,12 +558,14 @@ function renderTutorContext() {
   if (reply) clear.title = clear.ariaLabel = 'Stop replying about ' + reply.label;
 }
 function primeTutor(context) {
+  delete ui.pendingTutorContext;
   delete ui.tutorReply;
   ui.tutorContext = context;
   renderTutorContext();
   setTutor(true, true);
 }
 function chooseReply(reply) {
+  delete ui.pendingTutorContext;
   scrapbook.clearAsked();
   delete ui.tutorContext;
   ui.tutorReply = reply;
@@ -1217,6 +1234,13 @@ function renderPractice() {
   get('undo-removal').hidden = !undoRemoval;
   const target = route();
   const historical = target.page === 'practice' && target.kind === 'attempt';
+  if (page === 'practice') {
+    // Both compact practice updates and full journal snapshots can change the card.
+    const current = historical ? 'attempt/' + target.id : card?.id ?? null;
+    if (displayedPracticeCard !== undefined && displayedPracticeCard !== current) expireUnusedAbout();
+    displayedPracticeCard = current;
+    renderTutorContext();
+  }
   const record = get('attempt-detail');
   get('active-practice').hidden = historical;
   record.hidden = !historical;
@@ -1715,11 +1739,9 @@ async function navigate(initial = false) {
   if (target.page !== 'practice' || target.kind !== 'attempt') attemptPage = undefined;
   page = target.page;
   if (previous === 'read' && page !== 'read') reader.leave();
-  const leftTutorAttempt = previousAttempt && ui.tutorContext?.surface === 'practice' &&
-    ui.tutorContext.referenceId === previousAttempt && (target.kind !== 'attempt' || target.id !== previousAttempt);
-  if (previous && (previous !== page || leftTutorAttempt) && ui.tutorContext && !tutorDraft.value.trim() && !images.attached('tutor')) {
-    delete ui.tutorContext;
-    renderTutorContext();
+  if (previous && previous !== page) {
+    displayedPracticeCard = undefined;
+    expireUnusedAbout();
   }
   for (const section of document.querySelectorAll('[data-page]')) section.hidden = section.dataset.page !== page;
   document.body.dataset.view = page;
@@ -1984,12 +2006,20 @@ async function runAction(action) {
   if (!isRetry && action.type === 'chat' && chatDraft.value.trim() === action.message) {
     writeChatDraft(action.threadId || state.activeThreadId, '');
   }
+  if (!isRetry && action.type === 'capture') expireUnusedAbout();
   if (!isRetry && action.type === 'tutor') {
+    // The action owns the wire destination across retries. Keep the bar only
+    // for rejection, until the learner chooses another target.
+    if (action.wordReplyTo || action.captureQuestionId) delete ui.tutorReply;
+    else if (ui.tutorContext) {
+      ui.pendingTutorContext = ui.tutorContext;
+      delete ui.tutorContext;
+      scrapbook.clearAsked();
+    }
     if (tutorDraft.value.trim() === action.message) {
       setComposerValue(tutorDraft, '');
       delete ui.tutorDraft;
     }
-    if (action.wordReplyTo || action.captureQuestionId) delete ui.tutorReply;
   }
   ui.pending = action;
   if (action.attachmentId && !isRetry && (action.type === 'tutor' || action.type === 'chat'))
@@ -2025,6 +2055,7 @@ async function runAction(action) {
       delete ui.practiceDraft;
     }
     delete ui.pending;
+    delete ui.pendingTutorContext;
     persist();
     if (practiceOnly) renderPractice();
     else renderState();
@@ -2079,8 +2110,12 @@ async function runAction(action) {
       }
       if (action.type === 'tutor') {
         images.restore('tutor', action.attachmentId);
-        if (action.captureQuestionId || action.wordReplyTo)
-          ui.tutorReply = { label: action.source, captureQuestionId: action.captureQuestionId, wordReplyTo: action.wordReplyTo };
+        if (!ui.tutorContext && !ui.tutorReply) {
+          if (ui.pendingTutorContext) ui.tutorContext = ui.pendingTutorContext;
+          else if (action.captureQuestionId || action.wordReplyTo)
+            ui.tutorReply = { label: action.source, captureQuestionId: action.captureQuestionId, wordReplyTo: action.wordReplyTo };
+        }
+        delete ui.pendingTutorContext;
         tutorDraft.value = [action.message, tutorDraft.value].filter(Boolean).join('\n');
         tutorDraft.dispatchEvent(new Event('input'));
       }
@@ -2265,7 +2300,7 @@ function tutorDestination() {
   if (page === 'chat') source = [thread().title, ...state.chat.slice(-2).map((m) => m.text)].join('\n');
   if (page === 'practice') {
     if (target.kind === 'attempt') {
-      const attempt = displayedAttempt(target.id);
+      const attempt = feedbackInRoom();
       if (attempt) { source = attempt.card.prompt; referenceId = attempt.id; }
     } else source = state.practice.card?.prompt || 'Practice';
   }

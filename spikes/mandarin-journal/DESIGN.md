@@ -185,7 +185,10 @@ typing again. With Tutor closed, a [preview](design/stash/reply.png)
 shows the tutor's own words for about eight seconds. Focus or hover pauses it.
 Previews wait their turn. On [phones](design/stash/reply-phone.png) the
 preview moves to the top if it would cover the form. Opening a preview
-finds that exchange.
+highlights that exchange. Reading a completed reply leaves the composer
+alone. **Follow up** selects the exchange for the next message.
+[About and room context](design/tutor-about.md) explains how that selection
+travels with a draft and when it expires.
 A fresh question marks the seal until opening. The tutor header keeps
 unresolved clarification requests reachable.
 
