@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { checkWriting } from './test/card-writing.ts';
+import { promptVersions } from './situations/index.ts';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
@@ -597,6 +599,7 @@ for (const [choice, outcome] of [
       await settle(j);
       const opening = j.get().practice.card!;
       assert.equal(opening.kind, 'refresh');
+      const written = checkWriting(box.path, opening.id, promptVersions.refresh);
       assert.match(opening.prompt, /分心/);
       assert.deepEqual(opening.refreshTargetRanges?.map(({ start, end }) => opening.prompt.slice(start, end)), ['分心']);
       assert.deepEqual(opening.lookupParts, ['prompt']);
@@ -619,6 +622,7 @@ for (const [choice, outcome] of [
       assert.equal(attempt.answer, choice);
       assert.equal(attempt.checkOutcome, undefined);
       assert.equal(attempt.card.id, opening.id);
+      checkWriting(box.path, action.id, promptVersions.refresh, written);
       assert.equal(attempt.card.followUp, undefined);
       assert.equal(attempt.result.correct, null);
       assert.ok(!judgments(db).some(x => x.eventId === action.id));
@@ -665,11 +669,13 @@ for (const [choice, outcome] of [
       assert.equal(recall.kind, 'recall');
       assert.doesNotMatch(recall.prompt, /分心/);
       assert.notEqual(recall.prompt, opening.prompt);
+      checkWriting(box.path, recall.id, promptVersions.refresh, written);
       assert.equal(recall.answerReading, undefined);
       const id = randomUUID();
       const correct = choice === 'remembered';
       const state = await j.act({ id, type: 'answer', cardId: recall.id, answer: correct ? '分心' : '不知道' });
       assert.equal(state.practice.result?.correct, correct);
+      checkWriting(box.path, id, promptVersions.refresh, written);
       assert.equal(state.practice.result?.feedback, correct ? '分心'
         : '分心\nThink of 分心 as your attention splitting between two things.');
       assert.equal(state.practice.card?.answerReading?.form, '分心');
@@ -927,12 +933,15 @@ test('a contrast serves as the first word variant and a later release closes the
     await settle(j);
     const contrast = (await wrapPractice(j)).practice.card!;
     assert.deepEqual([contrast.kind, contrast.prompt], ['recall', fresh]);
+    const written = checkWriting(box.path, contrast.id, promptVersions.feedback);
     assert.deepEqual(events(db).filter(e => e.kind === 'callback').map(e => [e.ref, e.context.cardId]), [[miss, contrast.id]]);
     const correct = randomUUID();
     await j.act({ type: 'answer', id: correct, cardId: contrast.id, answer: form });
     assert.equal(eventById(db, correct)?.context.wordVariant, true);
+    checkWriting(box.path, correct, promptVersions.feedback, written);
     const second = (await j.act({ type: 'next', id: randomUUID(), cardId: contrast.id })).practice.card!;
     assert.equal(second.prompt, cue, 'the original rotates in after one success on the contrast');
+    checkWriting(box.path, second.id, 'not recorded', 'not recorded');
     const released = await j.act({ type: 'answer', id: randomUUID(), cardId: second.id, answer: '修好' });
     assert.equal(released.practice.result?.correct, false);
     assert.deepEqual(released.practice.skipItems, []);
@@ -1116,10 +1125,13 @@ for (const ready of ['during the gap', 'after the retry appears'] as const) {
       const variant = j.get().practice.card!;
       assert.equal(variant.kind, 'recall');
       assert.match(variant.prompt, /照片/);
+      const written = checkWriting(box.path, variant.id, promptVersions.wordVariant);
       assert.doesNotMatch(variant.prompt, /修复|修復/);
       const success = randomUUID();
       const response = await j.act({ type: 'answer', id: success, cardId: variant.id, answer: '修復' });
       assert.equal(response.practice.result?.correct, true);
+      checkWriting(box.path, success, promptVersions.wordVariant, written);
+      assert.doesNotMatch(JSON.stringify(response), /writerVersion|writtenAt/);
       assert.deepEqual(response.practice.skipItems, ready === 'during the gap' ? [{ form: '修复', attemptId: id }] : []);
       assert.deepEqual([eventById(db, success)?.context.retryOf, eventById(db, success)?.context.sourceAnswerId], [original.id, id]);
       assert.ok(judgments(db).some(row => row.eventId === success && row.source === 'rule:recall-v1'));
@@ -1856,6 +1868,7 @@ test('a taught word is never checked right after its lesson: it returns as typed
   const j = openJournal(box.path, lessonTutor());
   try {
     const lesson = await startWithLesson(j, box.path);
+    const taught = checkWriting(box.path, lesson.id, promptVersions.teach);
     await j.act({ id: randomUUID(), type: 'next', cardId: lesson.id });
     await settle(j);
     let s = j.get();
@@ -1866,9 +1879,12 @@ test('a taught word is never checked right after its lesson: it returns as typed
     s = j.get();
     assert.equal(s.practice.card?.kind, 'recall');
     assert.equal(s.practice.card?.purpose, 'settle');
+    checkWriting(box.path, lesson.id, promptVersions.teach, taught);
+    const written = checkWriting(box.path, s.practice.card.id, promptVersions.practiceGen);
     s = await j.act({ id: randomUUID(), type: 'answer', cardId: s.practice.card!.id, answer: '透透气' });
     assert.equal(s.practice.result?.correct, true);
     const answer = events(new DatabaseSync(box.path, { readOnly: true })).findLast((e) => e.kind === 'answer')!;
+    checkWriting(box.path, answer.id, promptVersions.practiceGen, written);
     assert.deepEqual([answer.targets, answer.context.stage], [['透透气'], 'first']);
     assert.notEqual(j.priority().find((r) => r.target.form === '透透气')?.stage, 'first', 'the first recall is done');
   } finally {

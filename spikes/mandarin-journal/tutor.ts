@@ -264,13 +264,18 @@ function withImages(text: string, { image, earlierImage }: TurnContext) {
   ])];
 }
 
+/** The same label identifies a dispatch in Model activity and on any card it writes. */
+export function situationPrompt(name: SituationName, input: TurnContext) {
+  return name === 'practiceGen' && input.openWriting ? materialPrompt : promptVersions[name];
+}
+
 /** Runs one tutor situation through the SDK. The caller validates the result. */
 export async function runSituation(name: SituationName, input: TurnContext, onReplyText?: (text: string) => void): Promise<TutorResult> {
   const variant = variantFor(name, input);
   const request = situations[name].buildInput(input);
   const text = JSON.stringify(request);
   const messages = withImages(text, input);
-  const prompt = variant.key === 'materialPractice' ? materialPrompt : promptVersions[name];
+  const prompt = situationPrompt(name, input);
   return agentRun(prompt, modelFor(name).model, async () => {
     const agent = agentFor(name, variant);
     const options = {

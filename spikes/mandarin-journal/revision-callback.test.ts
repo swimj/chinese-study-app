@@ -1,5 +1,7 @@
 import './test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
+import { checkWriting } from './test/card-writing.ts';
+import { promptVersions } from './situations/index.ts';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
@@ -98,6 +100,7 @@ for (const [submission, correct, gradeSource] of [
     const card = state.practice.card;
     assert.equal(card?.kind, 'revision');
     assert.equal(card.id, reservation.context.cardId);
+    const written = checkWriting(path, card.id, promptVersions.feedback);
     assert.equal(card.prompt, flawed);
     assert.equal(card.instruction, 'Make the request sound natural.');
     assert.deepEqual(state.practice.removalForms, []);
@@ -120,6 +123,8 @@ for (const [submission, correct, gradeSource] of [
     assert.equal(event?.context.correct, correct);
     assert.equal(event.context.gradeSource, gradeSource);
     assert.equal(event.context.followUpTo, opener.id);
+    checkWriting(path, 'revision', promptVersions.feedback, written);
+    assert.doesNotMatch(JSON.stringify(feedbackCalls), /writerVersion|writtenAt/);
     assert.equal(event.context.sourceAnswerId, 'original');
     assert.deepEqual(event.targets, []);
     assert.deepEqual(eventById(db, 'original'), originalEvent);

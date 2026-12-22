@@ -5,6 +5,8 @@ import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
+import { promptVersions } from './situations/index.ts';
+import { checkWriting } from './test/card-writing.ts';
 import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { priorityReport } from './priority-report.ts';
@@ -153,6 +155,7 @@ test('Daily mix retires a practised contrast across learner days and offers it a
     const choice = (await start()).practice.card;
     assert.equal(choice?.kind, 'choice');
     assert.deepEqual(choice.choices, choices);
+    const written = checkWriting(path, choice.id, promptVersions.practiceGen);
     await settle(journal);
     const prepared = prepareAnotherChoice(path);
     const answerId = randomUUID();
@@ -166,6 +169,7 @@ test('Daily mix retires a practised contrast across learner days and offers it a
     try {
       const event = eventById(db, answerId);
       assert.equal(event?.ref, choice.id);
+      checkWriting(path, answerId, promptVersions.practiceGen, written);
       assert.equal(event.at, firstPractice);
       assert.equal(event.text, form);
       assert.deepEqual(event.targets, [form]);

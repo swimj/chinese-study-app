@@ -18,8 +18,9 @@ import { openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 // @ts-expect-error The browser's plain JavaScript module has no TypeScript declarations.
 import { traceLayout } from './public/model-activity.js';
-import { appendEvent, upsertTarget } from './record.ts';
+import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { newSession } from './session.ts';
+import { promptVersions } from './situations/index.ts';
 import { seedQueued } from './test/queued.ts';
 
 const prefix = '/api/diagnostics/';
@@ -81,7 +82,10 @@ test('diagnostics see committed changes without saving, dealing cards or startin
     assert.equal(supply.deck.retired, retired);
     assert.equal(supply.deck.remaining, retired ? 0 : 1);
     assert.equal(supply.deck.queued, 1);
-    assert.equal(read('card?id=restore-data').card.prompt, catalogue[0].prompt);
+    const starter = read('card?id=restore-data').card;
+    assert.equal(starter.prompt, catalogue[0].prompt);
+    assert.equal(starter.writerVersion, 'not recorded');
+    assert.equal(starter.writtenAt, 'not recorded');
     const summary = read('activity');
     assert.ok(read('trace?id=' + summary.actions[0].id).action);
     await turn();
@@ -107,6 +111,8 @@ test('card follows a served opening to its rationale and the submitted answer af
   const shown = start.practice.card!;
   const before = read('card?id=' + shown.id);
   assert.equal(before.card.prompt, shown.prompt);
+  assert.equal(before.card.writerVersion, promptVersions.practiceGen);
+  assert.ok(Date.parse(before.card.writtenAt) <= Date.parse(before.card.assignedAt));
   assert.equal(before.card.selection, 'Prepared opening');
   assert.ok(before.card.rationale);
   assert.ok(before.card.sourceKinds.includes('target'));
@@ -117,12 +123,38 @@ test('card follows a served opening to its rationale and the submitted answer af
   await idle();
   db.exec("UPDATE practice_state SET practice=json_set(practice,'$.cards',json('[]'))");
   const byCard = read('card?id=' + shown.id);
+  assert.equal(byCard.card.writtenAt, before.card.writtenAt);
+  assert.equal(byCard.card.writerVersion, before.card.writerVersion);
   assert.equal(byCard.answer.text, answer);
   assert.equal(byCard.answer.feedback, end.practice.result!.feedback);
   assert.equal(byCard.card.expectedAnswer, end.attempts.at(-1)!.card.answer);
   assert.deepEqual(read('card?id=' + id).card, byCard.card);
   db.exec('DELETE FROM practice_attempts');
   assert.equal(read('card?id=' + shown.id).card.prompt, shown.prompt);
+});
+
+test('historical callback evidence belongs only to the recorded follow-up cue', async t => {
+  const { activity, db, idle, read } = fixture(t);
+  await idle();
+  const at = '2026-10-12T12:00:00.000Z';
+  const cue = { id: 'follow-up', kind: 'recall' as const, prompt: 'Restore the files.', sourceAnswerId: 'miss',
+    answer: '修复', choices: [], explanation: 'Restore.' };
+  seedQueued(db, [cue]);
+  appendEvent(db, { id: 'miss', kind: 'answer', surface: 'practice', at, text: '修理' });
+  appendEvent(db, { id: 'callback', kind: 'callback', surface: 'practice', ref: 'miss', at, text: '',
+    context: { cardId: cue.id, prompt: cue.prompt } });
+  const card = () => read('card?id=' + cue.id).card;
+  assert.equal(card().writtenAt, 'not recorded');
+  addJudgment(db, { id: 'decision', eventId: 'miss', source: 'tutor', at,
+    body: { kind: 'retry', prompt: 'feedback-v2' } });
+  assert.equal(card().writerVersion, 'feedback-v2');
+  assert.equal(card().writtenAt, at);
+  await activity.action('Answer practice card', 'miss', () => activityStep('run', 'feedback-v2', async () => {}));
+  const run = db.prepare("SELECT finishedAt FROM activity_spans WHERE label='feedback-v2'").get()!;
+  assert.equal(card().writtenAt, run.finishedAt);
+  seedQueued(db, [{ ...cue, prompt: 'Another cue.' }]);
+  assert.equal(card().writerVersion, 'not recorded');
+  assert.equal(card().writtenAt, 'not recorded');
 });
 
 test('activity shows failed steps, elapsed time and partial costs without model inputs or private labels', async t => {
@@ -216,7 +248,7 @@ test('large multilingual records stay within the byte budget, preserve page boun
   db.exec('COMMIT');
   db.prepare("UPDATE activity_spans SET finishedAt=? WHERE id='m399'")
     .run(new Date(Date.parse(at) + 5001).toISOString());
-  seedQueued(db, [{ ...catalogue[0], prompt: large, hint: '/Users/' + secret + '/file',
+  seedQueued(db, [{ ...catalogue[0], prompt: large, writing: { writerVersion: large, writtenAt: 'Bearer ' + secret }, hint: '/Users/' + secret + '/file',
     choices: Array(50).fill(large.slice(0, 500)), explanation: secret, source: secret, rationale: 'Bearer ' + secret }]);
   const summary = read('activity?limit=100');
   assert.equal(summary.truncated, true);
@@ -232,6 +264,8 @@ test('large multilingual records stay within the byte budget, preserve page boun
   const card = read('card?id=restore-data');
   assert.equal(card.truncated, true);
   assert.ok(card.card.prompt.endsWith('…'));
+  assert.ok(card.card.writerVersion.endsWith('…'));
+  assert.equal(card.card.writtenAt, '[withheld]');
   assert.equal(card.card.expectedAnswer, '修复');
   const supply = read('supply');
   assert.equal(supply.truncated, true);

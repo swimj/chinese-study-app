@@ -1,4 +1,5 @@
 import { DatabaseSync } from 'node:sqlite';
+import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from './card-writing.ts';
 import { reviewTriggerLabel } from './curation-history.ts';
 import { preparationWorkers, type Plan } from './curation-worker.ts';
 import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from './journal.ts';
@@ -216,6 +217,7 @@ function card(db: DatabaseSync, { reply, text, list }: Output, id: string) {
       choices: list(c.choices), expectedAnswer: text(c.answer || c.readCheck?.meaning || c.reminder?.meaning, 800),
       accepted: list(c.accepted), targets: list(removablePracticeForms(c)),
       purpose: c.purpose, rationale: text(c.rationale ?? plan?.group.rationale, 200),
+      writtenAt: text(record.writing.writtenAt) ?? 'not recorded', writerVersion: text(record.writing.writerVersion) ?? 'not recorded',
       selection: text(served?.reason), assignedAt: served?.at ?? null, displayedAt: served?.displayed ?? null,
       sourceKinds: list(sourceKinds(c, plan)) ?? null },
     answer: attempt || pending ? { id: attempt?.id ?? pending?.id, text: text(attempt?.answer ?? pending?.answer, 1200),
@@ -259,13 +261,30 @@ function findCard(db: DatabaseSync, id: string) {
     .get(cardId, ...(exact && session ? [session] : []));
   if (!exact && session && served && session !== served.session) attempt = undefined;
   const queued: QueuedCard[] = JSON.parse(String(state.pending));
-  const prepared = db.prepare("SELECT card FROM curation_preparations WHERE card->>'$.id'=? LIMIT 1");
-  const exercise: QueuedCard | undefined = attempt?.card ?? pending?.card ??
+  const deck = [...p.cards, ...queued];
+  let exercise: QueuedCard | undefined = attempt?.card ?? pending?.card ??
     (unanswered ? current : undefined) ?? (served?.actual ? JSON.parse(String(served.actual)) : undefined) ??
-    [...p.cards, ...queued].find(card => card.id === id) ?? JSON.parse(String(prepared.get(id)?.card ?? null));
-  if (!exercise) return;
-  const decision = exercise.curation?.decision ?? served?.decision;
-  const record = decision && db.prepare('SELECT plan FROM curation_preparations WHERE decision=?').get(decision);
+    deck.find(card => card.id === id);
+  // A reserved follow-up may not yet have a serving, or even a deck slot.
+  if (!exercise) {
+    for (const opener of deck) {
+      const next = [opener.retry, opener.secondFollowUp, pairedExercise(opener)].find(card => card?.id === id);
+      if (next) { exercise = next; break; }
+    }
+  }
+  const decision = exercise?.curation?.decision ?? served?.decision;
+  const record = decision
+    ? db.prepare('SELECT decision,plan,card,attempts FROM curation_preparations WHERE decision=?').get(decision)
+    : !exercise?.writing && db.prepare(`SELECT decision,plan,card,attempts FROM curation_preparations
+        WHERE ? IN (card->>'$.id',card->>'$.followUp.id',card->>'$.contrastQuiz.id',card->>'$.correctionRecall.id') LIMIT 1`).get(cardId);
   const plan: Plan | undefined = record ? JSON.parse(String(record.plan)) : undefined;
-  return { exercise, attempt, pending, served, plan };
+  let writing: Partial<CardWriting> | undefined = exercise?.writing;
+  if (!writing && record && record.card) {
+    const root: QueuedCard = JSON.parse(String(record.card));
+    exercise ??= root.id === cardId ? root : pairedExercise(root);
+    if (exercise) writing = preparedWriting(db, String(record.decision), root, exercise, JSON.parse(String(record.attempts)));
+  }
+  if (!exercise || exercise.id !== cardId) return;
+  writing ??= callbackWriting(db, exercise) ?? {};
+  return { exercise, attempt, pending, served, plan, writing };
 }

@@ -289,13 +289,14 @@ for (const failure of ['schema-invalid', 'unreadable', 'incomplete']) {
       if (failure === 'incomplete') response.status = 'incomplete';
       return Response.json(response);
     });
-    const journal = openJournal(path, { mode: 'live', tutor: tutorTurn, compare: input => demoCuration(input) });
     const db = new DatabaseSync(path);
+    const store = createActivity(db);
+    const journal = openJournal(path, { mode: 'live', tutor: tutorTurn, compare: input => demoCuration(input) }, store);
     t.after(() => { journal.close(); db.close(); rmSync(root, { recursive: true }); });
     upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });
     for (let i = 0; i < 200 && journal.busy(); i++) await new Promise(resolve => setImmediate(resolve));
     assert.equal(journal.busy(), false);
-    const row = db.prepare('SELECT status, attempts FROM curation_preparations').get();
+    const row = db.prepare('SELECT status, attempts, card FROM curation_preparations').get();
     if (failure === 'incomplete') {
       assert.equal(requests.length, 1);
       assert.equal(row.status, 'deferred');
@@ -311,6 +312,11 @@ for (const failure of ['schema-invalid', 'unreadable', 'incomplete']) {
     if (failure === 'schema-invalid') assert.deepEqual(retry.rejectedDraft, draft);
     else assert.ok(!('rejectedDraft' in retry));
     assert.equal(row.status, 'ready');
+    const { writing } = JSON.parse(row.card);
+    const jobId = JSON.parse(row.attempts).at(-1).activitySpanId;
+    const run = db.prepare("SELECT label FROM activity_spans WHERE parentId=? AND kind='run'").get(jobId);
+    assert.equal(writing.writerVersion, run.label);
+    assert.doesNotMatch(JSON.stringify(requests), /writerVersion|writtenAt/);
   });
 }
 

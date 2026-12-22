@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { checkWriting } from './test/card-writing.ts';
+import { promptVersions } from './situations/index.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -73,7 +75,7 @@ async function fixture(t: TestContext, options: {
 }
 
 test('two lookups teach before a spaced choice, repair an ambiguous draft and never admit vocabulary', async t => {
-  const { j, writers, db, reopen } = await fixture(t, { retry: true });
+  const { j, writers, db, path, reopen } = await fixture(t, { retry: true });
   assert.equal(writers.length, 2);
   assert.match(writers[1].preparationRetry!.reason, /Both expressions fit/);
   assert.equal(writers[1].preparationRetry!.step, 'contrastLesson');
@@ -81,6 +83,7 @@ test('two lookups teach before a spaced choice, repair an ambiguous draft and ne
   assert.equal(writers[1].contrastLesson!.encounter, '我只买了一张票。\n她想去，只是没空。');
   const lesson = (await start(j)).practice.card!;
   assert.equal(lesson.kind, 'lesson');
+  const written = checkWriting(path, lesson.id, promptVersions.contrastLesson);
   assert.ok(lesson.canDismissContrast);
   assert.equal(lesson.teaching?.length, 2);
   assert.ok(!JSON.stringify(lesson).includes('房租'));
@@ -98,9 +101,11 @@ test('two lookups teach before a spaced choice, repair an ambiguous draft and ne
   assert.deepEqual(quiz.choices, ['只', '只是']);
   assert.match(quiz.prompt, /房租/);
   assert.equal(quiz.canDismissContrast, true);
+  checkWriting(path, quiz.id, promptVersions.contrastLesson, written);
   assert.equal(dailyOpenings(db, 'UTC'), 8.2, 'the lesson and quiz consume one opening');
   const answered = await resumed.act({ id: randomUUID(), type: 'answer', cardId: quiz.id, answer: '只是' });
   assert.equal(answered.practice.result?.correct, true);
+  checkWriting(path, answered.attempts.at(-1)!.id, promptVersions.contrastLesson, written);
   assert.ok(!answered.practice.card?.canDismissContrast);
   await assert.rejects(feedback(resumed, 'known'), /no longer waiting/);
   assert.deepEqual(events(db).at(-1)?.targets, []);

@@ -745,7 +745,18 @@ Origin or forwarding headers. The tailnet route is refused.
 | `journal-activity` | Recent actions, outcomes, failed steps, timings and costs. `ownMs` is the server reply time for foreground actions and the first segment for background actions. `throughMs` spans the full recorded action, through the latest finish or unfinished start. If `unfinishedSpans` is above zero, that timing is incomplete. Follow `nextBefore` with `before`. Window totals use call start times. Action costs include all recorded calls for each action. `unpriced` counts calls missing a cost. |
 | `journal-trace` | Pass an action’s `id` to see its steps, including background jobs and provider calls. The action timing fields match `journal-activity`. `throughMs` and `unfinishedSpans` cover the full group even when the steps list is truncated. Individual steps report `durationMs`. Check each unfinished span’s `outcome` to distinguish running from interrupted work. |
 | `practice-supply` | Inspect the deck, ready and held openings, selections awaiting preparation and active workers. Compare kept, written, retried, rejected and retired counts for each recorded comparison. Scheduled reviews appear separately. Routine checks can leave no record. |
-| `practice-card` | Pass a known card or answer `id` to see the exercise, selection reason, source kind and any answer and feedback. Use the answer ID to distinguish attempts. |
+| `practice-card` | Pass a known card or answer `id` to see the exercise, writer version, writing time, selection reason, source kind and any answer and feedback. Use the answer ID to distinguish attempts. |
+
+For a confusing card, check `card.writerVersion` and `card.writtenAt` before
+comparing the cue with today's instructions. The version is the prompt label
+used in Model activity. The UTC time records when the writer returned the
+accepted text. A lesson and its first recall can have different writers.
+Assignment, display and replay leave these values unchanged.
+
+For older exercises the diagnostic uses an exact saved link to a writer run
+when available. A preparation or feedback record can also establish when the
+text was accepted. Missing details say `not recorded`. Built-in starters and
+local read checks have no writer.
 
 Each GET under `/api/diagnostics/` uses one read transaction on a read-only
 SQLite connection. Practice checks evaluate a detached deck. Lookups never
@@ -774,7 +785,7 @@ Opening the row reads the saved records. It runs no writers and assigns no cards
 
 - Each card shows its review due date or the tutor’s reason for selecting it. Expand recorded deferrals to see why other selections waited.
 - **Rejected** is the Journal’s verdict on a draft. A model call can complete and still produce a repeated prompt. Open **Rejection reason and draft** to inspect it, then look at the next attempt. A missing retry result leaves the preparation incomplete.
-- Read the prepared prompt and open **Show expected answer** to reveal an unanswered card’s reference, including the review word when it gives away the answer. After a recorded answer the reference is visible. Expand **Explanation and source** for context. For the learner’s submission and grading, open **Answer practice card**.
+- Check the writer and writing time beside each prepared prompt, including follow-ups. Open **Show expected answer** to reveal an unanswered card’s reference, including the review word when it gives away the answer. After a recorded answer the reference is visible. Expand **Explanation and source** for context. For the learner’s submission and grading, open **Answer practice card**.
 - **Since then** separates assignment, confirmed display and recorded answers, including separate visits in Past mistakes. Reopen the row to pick up later activity. The time zone changes displayed times while the original due day stays fixed.
 - **Show call details** opens the full timeline. Call numbers on each attempt point to its steps. Selecting a call in **Model calls** opens that timeline with the call highlighted. Older rows can cover one writer alone. Where links are missing, a match by order is marked uncertain.
 

@@ -1,5 +1,7 @@
 import './test/enable-open-writing.ts';
 import assert from 'node:assert/strict';
+import { checkWriting } from './test/card-writing.ts';
+import { materialPrompt } from './situations/practice.ts';
 import test from 'node:test';
 import { demoCuration } from './demo-curation.ts';
 import { demoTutor } from './practice.ts';
@@ -21,7 +23,7 @@ test('an everyday question cannot replace chosen material, even on retry', async
 });
 
 test('a reading selection can support open writing without creating an admission, target, lesson or grade', async t => {
-  const { db, j } = fixture(t, { ...demo, async compare(input) {
+  const { db, j, path } = fixture(t, { ...demo, async compare(input) {
     const groups = await demoCuration(input);
     const selected = input.candidates.find(c => c.forms.includes('定型'))!;
     return groups.map(g => g.id === selected.id
@@ -51,6 +53,7 @@ test('a reading selection can support open writing without creating an admission
   await idle(j);
   const card = (await start(j)).practice.card!;
   assert.equal(card.kind, 'open');
+  const written = checkWriting(path, card.id, materialPrompt);
   assert.match(card.prompt, /定型/);
   assert.doesNotMatch(card.prompt, /这个设计还没定型/);
   assert.deepEqual(card.readingOrigin, { form: '定型', documentId: 'paper' });
@@ -58,4 +61,6 @@ test('a reading selection can support open writing without creating an admission
     '这个设计还没定型。');
   for (const table of ['targets', 'events', 'judgments', 'teaching_events'])
     assert.equal(db.prepare('SELECT count(*) AS n FROM ' + table).get()?.n, 0);
+  await j.act({ type: 'answer', cardId: card.id, id: 'written-answer', answer: '版式已经定型了。' });
+  checkWriting(path, 'written-answer', materialPrompt, written);
 });

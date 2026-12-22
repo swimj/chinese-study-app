@@ -133,6 +133,10 @@ export function preparationStory(run, entries, { node, timestamp, outcome }) {
   function exerciseView(exercise, card) {
     const part = node('div', undefined, 'prepared-exercise');
     part.append(field(card ? 'Prompt' : 'Follow-up', exercise.prompt || 'Not recorded'));
+    const writing = field('Writer', exercise.writerVersion || 'not recorded');
+    if (exercise.writtenAt) writing.append(' · Written ', timestamp(exercise.writtenAt));
+    else writing.append(' · Writing time not recorded');
+    part.append(writing);
     for (const text of [exercise.instruction, exercise.hint, exercise.translation, exercise.choices?.join(' / ')]) {
       if (text) part.append(node('p', text));
     }
