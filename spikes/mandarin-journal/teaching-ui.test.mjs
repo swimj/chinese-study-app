@@ -72,17 +72,22 @@ test('advancing a lesson reveals the Chinese sentence and an optional pinyin but
   assert.equal(reading.lang, 'zh-Latn-pinyin');
   assertExpanded(toggle, reading, false);
 
-  const sentence = element.querySelector('.beat-chinese');
-  const hover = (type, pointerType) => sentence.dispatchEvent(new window.PointerEvent(type, { pointerType }));
+  const word = element.querySelector('.beat-word');
+  const label = word.querySelector('.beat-pinyin');
+  const hover = (type, pointerType) => word.dispatchEvent(new window.PointerEvent(type, { pointerType }));
   hover('pointerenter', 'touch');
+  assert.ok(!label.classList.contains('preview'));
   assertExpanded(toggle, reading, false);
   hover('pointerenter', 'mouse');
-  assertExpanded(toggle, reading, true);
+  assert.ok(label.classList.contains('preview'));
+  assertExpanded(toggle, reading, false);
   hover('pointerleave', 'mouse');
+  assert.ok(!label.classList.contains('preview'));
   assertExpanded(toggle, reading, false);
   control.focus();
   hover('pointerenter', 'mouse');
   control.dispatchEvent(new window.KeyboardEvent('keydown', { key: 'Escape', bubbles: true }));
+  assert.ok(!label.classList.contains('preview'));
   assertExpanded(toggle, reading, false);
 
   toggle.focus();

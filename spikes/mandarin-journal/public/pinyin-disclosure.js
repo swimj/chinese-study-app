@@ -8,9 +8,17 @@ function setExpanded(toggle, open) {
   else toggle.removeAttribute('aria-describedby');
 }
 
+function onMouseHover(target, show) {
+  target.onpointerenter = event => { if (event.pointerType === 'mouse') show(true); };
+  target.onpointerleave = event => { if (event.pointerType === 'mouse') show(false); };
+}
+
 // A mouse hover can reveal a reading while keyboard focus is elsewhere.
 function dismissOnEscape(event) {
   if (event.key !== 'Escape') return;
+  for (const label of document.querySelectorAll('.beat-pinyin.preview')) {
+    label.classList.remove('preview');
+  }
   for (const toggle of document.querySelectorAll('.pinyin-toggle[aria-expanded="true"]')) {
     setExpanded(toggle, false);
   }
@@ -33,10 +41,18 @@ export function pinyinDisclosure({ form, pinyin }, sentence) {
   toggle.setAttribute('aria-controls', reading.id);
   disclosure.append(toggle, reading);
   setExpanded(toggle, false);
-  const hoverTarget = sentence ?? disclosure;
-  hoverTarget.onpointerenter = event => { if (event.pointerType === 'mouse') setExpanded(toggle, true); };
-  hoverTarget.onpointerleave = event => { if (event.pointerType === 'mouse') setExpanded(toggle, false); };
-  toggle.onclick = () => setExpanded(toggle, toggle.getAttribute('aria-expanded') !== 'true');
+  if (sentence) {
+    // Each label belongs to its word, or to the sentence for an unmatched reading.
+    for (const label of sentence.querySelectorAll('.beat-pinyin')) {
+      onMouseHover(label.parentElement, hover => label.classList.toggle('preview', hover));
+    }
+  } else {
+    onMouseHover(disclosure, hover => setExpanded(toggle, hover));
+  }
+  toggle.onclick = () => {
+    sentence?.querySelector('.beat-pinyin.preview')?.classList.remove('preview');
+    setExpanded(toggle, toggle.getAttribute('aria-expanded') !== 'true');
+  };
   toggle.onblur = () => setExpanded(toggle, false);
   document.addEventListener('keydown', dismissOnEscape);
   return disclosure;

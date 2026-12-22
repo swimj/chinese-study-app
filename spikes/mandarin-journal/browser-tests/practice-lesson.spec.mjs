@@ -10,10 +10,10 @@ fixtureTest('the lesson reveals its target immediately and its reading on demand
   const advance = intro.getByRole('button', { name: 'Continue' });
   const chinese = intro.locator('.beat-chinese');
   const toggle = intro.getByRole('button', { name: 'Pinyin', exact: true });
-  const reading = chinese.locator('.beat-pinyin').first();
+  const visible = chinese.locator('.beat-pinyin:visible');
   await advance.click();
   await expect(chinese.locator('mark')).toHaveText(['形成', '闭环']);
-  await expect(reading).toBeHidden();
+  await expect(visible).toHaveCount(0);
   await advance.click();
   await page.reload();
   await expect(chinese.locator('mark')).toHaveText(['形成', '闭环']);
@@ -31,13 +31,20 @@ fixtureTest('the lesson reveals its target immediately and its reading on demand
   await expect(toggle).toHaveAccessibleDescription('');
   const before = await position();
   await intro.screenshot({ path: info.outputPath('highlight-hidden.png'), scale: 'css' });
-  if (isMobile) await toggle.tap();
-  else {
+  const marks = chinese.locator('mark');
+  if (isMobile) {
+    await toggle.tap();
+    await expect(visible).toHaveCount(11);
+    await expect(toggle).toHaveAccessibleDescription(/xíngchéng bìhuán/);
+  } else {
     await expect(toggle).toHaveCSS('opacity', '0');
-    await chinese.hover();
+    await marks.last().hover();
+    await expect(visible).toHaveAttribute('data-reading', 'bìhuán');
+    await marks.first().hover();
+    await expect(visible).toHaveAttribute('data-reading', 'xíngchéng');
+    await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+    await expect(toggle).toHaveAccessibleDescription('');
   }
-  await expect(reading).toBeVisible();
-  await expect(toggle).toHaveAccessibleDescription(/xíngchéng bìhuán/);
   expect(await chinese.evaluate(el => {
     const [first, second] = [...el.querySelectorAll('mark')].map(mark => mark.getBoundingClientRect());
     return second.top > first.top || Math.abs(second.left - first.right) < 1;
@@ -46,11 +53,12 @@ fixtureTest('the lesson reveals its target immediately and its reading on demand
   await intro.screenshot({ path: info.outputPath('highlight-shown.png'), scale: 'css' });
   if (isMobile) await toggle.tap();
   else await translation.hover();
-  await expect(reading).toBeHidden();
+  await expect(visible).toHaveCount(0);
   if (!isMobile) {
-    await chinese.hover();
+    await marks.first().hover();
+    await expect(visible).toHaveAttribute('data-reading', 'xíngchéng');
     await page.keyboard.press('Escape');
-    await expect(reading).toBeHidden();
+    await expect(visible).toHaveCount(0);
     await translation.hover();
     await advance.focus();
     await page.keyboard.press('Shift+Tab');
@@ -58,16 +66,28 @@ fixtureTest('the lesson reveals its target immediately and its reading on demand
     await expect(toggle).toHaveCSS('opacity', '1');
   }
   await toggle.press('Space');
-  await expect(reading).toBeVisible();
+  await expect(visible).toHaveCount(11);
+  if (!isMobile) {
+    await marks.last().hover();
+    await expect(visible).toHaveCount(11);
+    await translation.hover();
+    await expect(visible).toHaveCount(11);
+    await expect(toggle).toHaveAccessibleDescription(/xíngchéng bìhuán/);
+    await marks.first().hover();
+    await page.keyboard.press('Enter');
+    await expect(visible).toHaveCount(0);
+    await page.keyboard.press('Space');
+    await expect(visible).toHaveCount(11);
+  }
   await page.keyboard.press('Escape');
-  await expect(reading).toBeHidden();
+  await expect(visible).toHaveCount(0);
   if (!isMobile) await page.setViewportSize({ width: 560, height: 850 });
   await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
   await chinese.evaluate(el => el.scrollIntoView({ block: 'center' }));
   const enlarged = await position();
   if (isMobile) await toggle.tap();
   else await toggle.press('Enter');
-  await expect(reading).toBeVisible();
+  await expect(visible).toHaveCount(11);
   expect(await position()).toEqual(enlarged);
   expect(await intro.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
   await page.screenshot({ path: info.outputPath('lesson-enlarged.png') });
@@ -103,7 +123,7 @@ fixtureTest('tap, keyboard and selection lookups use only the original Chinese s
   });
   await lookup(() => isMobile ? page.touchscreen.tap(point.x, point.y) : page.mouse.click(point.x, point.y),
     'tap', start + 1, start + 2);
-  if (isMobile) await expect(intro.locator('.beat-pinyin').first()).toBeHidden();
+  if (isMobile) await expect(chinese.locator('.beat-pinyin:visible')).toHaveCount(0);
 
   const key = chinese.getByRole('button', { name: /^Look up / });
   await key.focus();
@@ -113,8 +133,8 @@ fixtureTest('tap, keyboard and selection lookups use only the original Chinese s
   await lookup(() => key.press('Enter'), 'tap', start, start + 1);
 
   if (isMobile) await intro.getByRole('button', { name: 'Pinyin', exact: true }).tap();
-  else await chinese.hover();
-  await expect(chinese.locator('.beat-pinyin').first()).toBeVisible();
+  else await mark.first().hover();
+  await expect(chinese.locator('[data-reading="xíngchéng"]')).toBeVisible();
   await chinese.evaluate(el => {
     const before = el.querySelector('[data-reading="néng"]').nextSibling;
     window.getSelection().setBaseAndExtent(before, 0, el.querySelectorAll('mark')[1].firstChild, 2);
@@ -130,6 +150,7 @@ fixtureTest('reading groups wrap, reserve space and stay out of copied Chinese',
   const line = intro.locator('.beat-chinese');
   const button = intro.getByRole('button', { name: 'Pinyin', exact: true });
   const first = line.locator('.beat-pinyin').first();
+  const visible = line.locator('.beat-pinyin:visible');
   const examples = [
     ['short', '我知道了。', 'Wǒ zhīdào le.'],
     ['wrapped', '双双说，窗外的阳光照在桌上，窗外的风吹进来，大家都觉得很舒服。',
@@ -152,13 +173,34 @@ fixtureTest('reading groups wrap, reserve space and stay out of copied Chinese',
         const { x, y, width, height } = node.getBoundingClientRect();
         return [x + scrollX, y + scrollY, width, height];
       }));
-      await expect(first).toBeHidden();
+      await expect(visible).toHaveCount(0);
       const before = await layout();
       if (size === 100) await line.locator('..').screenshot({ path: info.outputPath(name + '-hidden.png'), scale: 'css' });
-      if (isMobile) await button.tap();
-      else await line.hover();
-      await expect(first).toBeVisible();
-      await expect(button).toHaveAccessibleDescription(pinyin);
+      if (isMobile) {
+        await button.tap();
+        await expect(visible).toHaveCount(name === 'fallback' ? 1 : pinyin.split(' ').length);
+        await expect(button).toHaveAccessibleDescription(pinyin);
+      } else {
+        if (name === 'fallback') {
+          await line.hover();
+          await expect(visible).toHaveAttribute('data-reading', pinyin);
+        } else {
+          const words = line.locator('.beat-word');
+          await words.first().hover();
+          await expect(visible).toHaveAttribute('data-reading', pinyin.split(' ')[0]);
+          expect(await layout()).toEqual(before);
+          // The final stop is attached to its unit, outside the word.
+          const unit = line.locator('.beat-unit').last();
+          const { width, height } = await unit.boundingBox();
+          await unit.hover({ position: { x: width - 5, y: height - 10 } });
+          await expect(visible).toHaveCount(0);
+          const reading = name === 'short' ? 'zhīdào' : 'juéde';
+          await words.filter({ hasText: name === 'short' ? '知道' : '觉得' }).hover();
+          await expect(visible).toHaveAttribute('data-reading', reading);
+        }
+        await expect(button).toHaveAttribute('aria-expanded', 'false');
+        await expect(button).toHaveAccessibleDescription('');
+      }
       expect(await layout()).toEqual(before);
       await line.locator('..').screenshot({ path: info.outputPath(name + (size === 100 ? '-shown.png' : '-large.png')), scale: 'css' });
       expect.soft(await line.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
@@ -187,7 +229,7 @@ fixtureTest('reading groups wrap, reserve space and stay out of copied Chinese',
       })).toBe(text);
       if (isMobile) await button.tap();
       else await page.mouse.move(0, 0);
-      await expect(first).toBeHidden();
+      await expect(visible).toHaveCount(0);
     }
   }
 });

@@ -250,6 +250,7 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
 }
 .beat-word .beat-pinyin { padding-inline: .12em; }
 .beat-pinyin::before { content: attr(data-reading); }
+.beat-pinyin.preview,
 .beat-sentence:has(.pinyin-toggle[aria-expanded="true"]) .beat-pinyin { visibility: visible; }
 .refresher-note {
   margin: 0;

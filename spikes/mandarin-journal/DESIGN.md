@@ -139,19 +139,20 @@ the learner can withdraw just one.
 | Both examples | [Lesson](design/practice/contrast-lesson-desktop.png) | [Lesson](design/practice/contrast-lesson-phone.png) |
 | Unanswered choice | [Quiz](design/practice/contrast-quiz-desktop.png) | [Quiz](design/practice/contrast-quiz-phone.png) |
 
-A stored reading stays hidden until requested. [Hovering over the
-sentence](design/practice/lesson-desktop.png) shows each pinyin word above
-its characters. The spaces in the saved reading define the words. If the
-whole sentence has no unique match, the complete reading appears above
-the sentence instead. Each line reserves its space so the Chinese, the
-translation and Continue stay still. Moving away hides the reading.
+Hovering over a [word](design/practice/lesson-short-shown-desktop.png)
+shows only its pinyin, even in a [highlighted expression](design/practice/lesson-desktop.png).
+Moving to punctuation or away from the word hides the preview. The spaces
+in the saved reading define the words. If the sentence has no unique match,
+hovering over it shows the [complete reading](design/practice/lesson-fallback-shown-desktop.png).
+Each line reserves space so the Chinese, translation and Continue stay still
+even when the [sentence wraps](design/practice/lesson-wrapped-shown-desktop.png).
 
-The [phone layout](design/practice/lesson-phone.png)
-keeps a **Pinyin** button beside the Chinese so a tap on a word still
-opens lookup. On a desktop without touch input the button appears on
-keyboard focus. The button toggles the reading. Pressing Escape or moving
-focus away closes it. A sentence without a reading has no button or
-reserved space.
+The [phone layout](design/practice/lesson-phone.png) keeps a **Pinyin**
+button beside the Chinese so a tap on a word still opens lookup. On a
+desktop without touch input the button appears on keyboard focus. It toggles
+the whole reading, which stays open as the pointer moves. Moving focus
+away closes it. Escape dismisses either the preview or the whole reading.
+A sentence without a reading has no button or reserved space.
 
 ### The chat bar
 

@@ -384,6 +384,12 @@ for (const legacy of [true, false]) {
       if (legacy) await expect(content.locator('.sub')).toContainText(reminder.context);
       await expect(content.locator('.reminder-meaning')).toContainText(legacy ? 'Drawer.' : 'The keys are in the drawer.');
       const toggle = content.getByRole('button', { name: 'Pinyin for ' + form });
+      if (!isMobile) {
+        await toggle.hover();
+        await expect(toggle).toHaveAccessibleDescription('chōuti');
+        await page.mouse.move(0, 0);
+        await expect(toggle).toHaveAttribute('aria-expanded', 'false');
+      }
       await toggle.press('Enter');
       await expect(toggle).toHaveAttribute('aria-expanded', 'true');
       expect(await content.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
