@@ -1,4 +1,5 @@
 // Teaching beats the learner advances one at a time. Earlier beats stay visible.
+import { lessonPinyin } from './lesson-pinyin.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
 function node(tag, text, cls) {
@@ -9,13 +10,55 @@ function node(tag, text, cls) {
 }
 
 // Preserve the complete source text and its UTF-16 offsets for word lookup.
-export function appendMarkedText(element, text, ranges = []) {
-  let offset = 0;
-  for (const { start, end } of ranges) {
-    element.append(text.slice(offset, start), node('mark', text.slice(start, end)));
+export function appendMarkedText(element, text, ranges = [], from = 0, to = text.length) {
+  let offset = from;
+  for (const range of ranges) {
+    const start = Math.max(range.start, from);
+    const end = Math.min(range.end, to);
+    if (start >= end) continue;
+    const mark = node('mark', text.slice(start, end));
+    if (start === from && end === to) mark.className = 'whole-word';
+    element.append(text.slice(offset, start), mark);
     offset = end;
   }
-  element.append(text.slice(offset));
+  element.append(text.slice(offset, to));
+}
+
+// Generated text reserves its own width without entering a selection. The
+// disclosure supplies one complete, accessible reading outside the lookup block.
+function label(reading) {
+  const el = node('span', undefined, 'beat-pinyin');
+  el.dataset.reading = reading;
+  el.dataset.lookupIgnore = '';
+  el.setAttribute('aria-hidden', 'true');
+  return el;
+}
+
+function appendSentence(element, { text, targetRanges, pinyin }) {
+  if (!pinyin?.trim()) return appendMarkedText(element, text, targetRanges);
+  const words = lessonPinyin(text, pinyin);
+  if (!words) {
+    element.append(label(pinyin));
+    return appendMarkedText(element, text, targetRanges);
+  }
+  let offset = 0;
+  for (const { start, end, reading } of words) {
+    // Keep opening quotes with the following word and stops with the preceding one.
+    const stop = end + (text.slice(end).match(/^[\p{P}--[\p{Ps}\p{Pi}]]+/v)?.[0].length ?? 0);
+    const unit = node('span', undefined, 'beat-unit');
+    const word = node('span', undefined, 'beat-word');
+    // Leave room for attached punctuation if the reading itself fills a line.
+    const punctuation = start - offset + stop - end;
+    if (punctuation) word.style.maxWidth = `calc(100% - ${punctuation}em)`;
+    appendMarkedText(unit, text, targetRanges, offset, start);
+    word.append(label(reading));
+    appendMarkedText(word, text, targetRanges, start, end);
+    unit.append(word);
+    appendMarkedText(unit, text, targetRanges, end, stop);
+    element.append(unit);
+    offset = stop;
+  }
+  appendMarkedText(element, text, targetRanges, offset);
 }
 
 /** One beat as a list item. */
@@ -23,7 +66,7 @@ export function renderBeat(beat, beatIndex, markPart) {
   const item = node('li', undefined, 'beat');
   for (const [partIndex, part] of beat.parts.entries()) {
     const text = node('p', undefined, 'beat-' + part.kind);
-    if (part.kind === 'chinese') appendMarkedText(text, part.text, part.targetRanges);
+    if (part.kind === 'chinese') appendSentence(text, part);
     else text.textContent = part.text;
     markPart?.(text, `teaching-${beatIndex}-${partIndex}`);
     if (part.kind === 'chinese') {
