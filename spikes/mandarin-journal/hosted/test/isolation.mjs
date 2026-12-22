@@ -57,7 +57,7 @@ async function indistinguishable(send, foreign) {
   assert.deepEqual(await inspect(foreign), await inspect(randomUUID()));
 }
 
-export async function isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit, closeBrowser, screenshots, note }) {
+export async function isolation({ api, db, cwd, headers, bearer, launch, restartWeb, stop, operator, visit, closeBrowser, screenshots, note }) {
   const release = () => ['lex', 'catalog'].map(file =>
     sha(readFileSync(cwd + '/language-assets/.cache/v1/releases/v1/' + file + '.sqlite')));
   const pins = release();
@@ -67,8 +67,10 @@ export async function isolation({ api, db, cwd, headers, launch, restartWeb, sto
     const [{ learner_id: owner }] = await query('select learner_id from control.learners where subject=$1', 'user_' + who);
     const { text, ...focus } = decision.input;
     const h = await headers(who);
-    const get = path => api.get(path, { headers: h });
-    const post = (path, data) => api.post(path, { headers: h, data });
+    // A container restart can outlast a token. Keep the original view across refreshes.
+    const refreshed = async () => ({ ...h, ...await bearer(who) });
+    const get = async path => api.get(path, { headers: await refreshed() });
+    const post = async (path, data) => api.post(path, { headers: await refreshed(), data });
     return { who, owner, get, post, text, focus, decision, catalog, jpeg: image(i + 1) };
   });
   const [a, b] = people;

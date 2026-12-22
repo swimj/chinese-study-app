@@ -118,6 +118,13 @@ Set the profile and hostname before preparing. Keep the release archive even
 without PITR. On first install the empty web service has no running app.
 Skip copy operations and keep both apps offline through activation.
 
+For a public trial on GitHub Container Registry, use a dedicated package.
+The first push normally creates a private package. After reviewing the image,
+the owner can [make it public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
+and check an anonymous pull. GitHub makes this visibility change permanent.
+For private operation use a new package and verify both services can pull
+from it before [retiring the trial package](https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package).
+
 1. From a clean reviewed checkout with `npm ci`, type check and verified
    v1 assets, build once without credentials. Set `REPO` to the authorized
    registry path without tag. Use a fresh staging directory. The source
@@ -127,12 +134,25 @@ Skip copy operations and keep both apps offline through activation.
    exact index with `skopeo inspect --raw` and confirm the platform child.
    Stop if identity cannot be verified.
 
+   A one-off GitHub Actions job can run the Buildx command on a standard
+   Linux runner. Check out the exact tested commit, verify the clean tree and
+   set the revision label from that checkout. Give the job only contents read
+   and packages write. Use GitHub's job credential for registry login only.
+   If the runner pushed the image, skip the local build command. Compare
+   the runner's digest with the local Skopeo copy before proceeding.
+
    ```sh
    export JOURNAL_RELEASE_ARCHIVE=/mnt/operator/journal-releases
    IMAGES=$(mktemp -d)
    REV=$(git rev-parse HEAD)
    docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
      --label "org.opencontainers.image.revision=$REV" --push -t "$REPO:$REV" .
+   ```
+
+   After publication and the pull access check, run locally in the same shell
+   with the archive, staging directory and tested revision set as above.
+
+   ```sh
    skopeo copy --preserve-digests "docker://$REPO:$REV" "dir:$IMAGES/app"
    APP_DIGEST=$(skopeo manifest-digest "$IMAGES/app/manifest.json")
    printf '%s@%s\n' "$REPO" "$APP_DIGEST"

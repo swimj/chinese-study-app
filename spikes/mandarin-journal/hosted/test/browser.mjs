@@ -169,7 +169,7 @@ async function boundaries() {
   assert.equal(await direct('/', { ...expected, Cookie: 'fixture=discard' }), 200);
   assert.equal(await direct('/unknown', expected), 404);
   assert.equal(await direct('/api/saves', { ...expected, Origin: origin }, 'POST', Buffer.alloc(1572865)), 413);
-  // Caddy may still be starting its local TLS listener after Node is ready.
+  // Caddy opens the listener before its first local certificate is available.
   await until('local HTTPS listener', async () => {
     try {
       const health = await api.get('/health', { maxRetries: 3 });
@@ -177,7 +177,7 @@ async function boundaries() {
       assert.equal(await health.text(), 'ok');
       return true;
     } catch (error) {
-      if (error.code === 'ECONNREFUSED') return false;
+      if (error.code === 'ECONNREFUSED' || error.code === 'EPROTO') return false;
       throw error;
     }
   });
@@ -215,9 +215,10 @@ async function boundaries() {
 
 let browser;
 async function visit(width, account) {
-  visitNumber++;
+  const visitId = ++visitNumber;
   browser = await chromium.launch();
   const context = await browser.newContext({ ignoreHTTPSErrors: true, viewport: { width, height: 800 } });
+  await context.exposeFunction('fixtureToken', who => token(who, { sid: 'sess_' + who + visitId }));
   context.on('requestfailed', request => {
     console.log(request.failure()?.errorText, request.method(), new URL(request.url()).pathname);
   });
@@ -226,12 +227,11 @@ async function visit(width, account) {
     return route.continue();
   });
   await context.route(issuer + '/**', async route => {
-    const jwt = { A: await token('A'), B: await token('B'), C: await token('C') };
     const body = route.request().url().endsWith('/clerk.browser.js') ? `
       const who = localStorage.getItem('testAccount');
       window.Clerk = {
         load: async () => {}, addListener: () => {},
-        session: who && { id: 'sess_' + who + ${visitNumber}, getToken: async () => (${JSON.stringify(jwt)})[who] },
+        session: who && { id: 'sess_' + who + ${visitId}, getToken: () => window.fixtureToken(who) },
         signOut: async () => localStorage.removeItem('testAccount'),
         mountSignIn: node => {
           for (const name of ['A','B','C']) {
@@ -570,6 +570,8 @@ async function readAcrossDevices(owner, phone, own, other, restartWeb) {
   const fit = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
     [...document.querySelectorAll('#reading article, #shelf')].every(el => el.scrollWidth <= el.clientWidth));
   async function open(page) {
+    // After a reload the button exists before Clerk resolves the session.
+    await page.locator('#library').waitFor();
     await page.locator('#library').press('Enter');
     const entry = page.locator('#shelf button').filter({ hasText: book.title });
     await entry.waitFor();
@@ -730,7 +732,7 @@ async function exercise() {
     await stop(web);
     web = await launch('web');
   };
-  const owner = await isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit,
+  const owner = await isolation({ api, db, cwd, headers, bearer, launch, restartWeb, stop, operator, visit,
     closeBrowser: () => browser.close(), screenshots, note });
   await reopenImport(restartWeb);
   return { worker: await launch('run-worker'), owner };
