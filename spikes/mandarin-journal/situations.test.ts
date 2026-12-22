@@ -185,7 +185,8 @@ test('offline typed recall grades the construction used in the phone cue', () =>
   const paraphrase = { ...ctx, message: '一概而论' };
   const accepted = validateTurn('feedback', demoTutor(paraphrase), paraphrase);
   assert.deepEqual(accepted.valid_alternative?.untested, ['把…看得太绝对']);
-  assert.match(accepted.reply, /一概而论 works in the sentence.*把…看得太绝对/);
+  assert.match(accepted.reply, /一概而论/);
+  assert.doesNotMatch(accepted.reply, /把/);
   assert.equal(accepted.callback, null);
   const required = { ...paraphrase, source: JSON.stringify({ ...JSON.parse(ctx.source), hint: 'Use 把…看得太绝对.' }) };
   assert.equal(validateTurn('feedback', demoTutor(required), required).valid_alternative, null);

@@ -409,12 +409,13 @@ test('reopening resumes the pending grade and commits exactly one answer', { tim
 });
 
 test('a good paraphrase closes the phone cue without testing the construction', async t => {
-  const { journal, answer, signals, advance, gradeState } = await phoneRecall(t);
+  const { journal, db, answer, signals, advance, gradeState } = await phoneRecall(t);
   const action = answer(avoidsConstruction);
   const { practice } = await journal.act(action);
   assert.equal(practice.result?.correct, true);
   assert.deepEqual(practice.skipItems, []);
-  assert.deepEqual(signals(action.id), [{ form: construction, role: 'untested', exercise: 'recall' }]);
-  assert.equal(gradeState(), 'paused');
+  assert.deepEqual(eventById(db, action.id)?.context.untested, [construction]);
+  assert.deepEqual(signals(action.id), [{ form: construction, role: 'correct', exercise: 'recall' }]);
+  assert.equal(gradeState(), 'settling');
   assert.notEqual((await advance())?.prompt, phoneCue);
 });

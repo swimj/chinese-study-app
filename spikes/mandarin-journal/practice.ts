@@ -940,7 +940,7 @@ function demoTurn(input: TurnContext): TutorResult {
           return { reply: reason, valid_alternative: { untested: [], answer: input.message, reason } };
         }
         if (text === '一概而论' && !hint?.includes('把')) {
-          const reason = '一概而论 works in the sentence. You could also use 把…看得太绝对 with the issue after 把.';
+          const reason = '一概而论 fits because the advice depends on the child’s age.';
           return { reply: reason, valid_alternative: { answer: input.message, reason, untested: targets ?? [] } };
         }
         return response('Put the issue after 把 and finish with 看得太绝对 to express taking too rigid a view.');

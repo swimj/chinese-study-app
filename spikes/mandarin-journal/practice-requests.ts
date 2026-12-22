@@ -48,10 +48,3 @@ export function awaitingPreparation(db: DatabaseSync) {
     WHERE r.decision IS NULL OR p.status='selected' ORDER BY r.rowid`).all()
     .map(row => ({ title: String(row.title), detail: String(row.detail) }));
 }
-
-/** Include served requests. A request with no named forms matches nothing. */
-export function practiceRequestFor(db: DatabaseSync, form: string) {
-  const row = db.prepare(`SELECT event FROM practice_requests r, json_each(r.forms) f
-    WHERE f.value=? ORDER BY r.rowid DESC LIMIT 1`).get(form);
-  return row && String(row.event);
-}

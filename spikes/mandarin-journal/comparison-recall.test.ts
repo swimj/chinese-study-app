@@ -6,7 +6,6 @@ import { traceReport } from './curation-history.ts';
 import { openJournal, practicePriorities } from './journal.ts';
 import { addJudgment, appendEvent, upsertTarget } from './record.ts';
 import { demo, fixture, idle, start, type Backend } from './test/curation.ts';
-import { seedQueued } from './test/queued.ts';
 import { cleanRecall, scheduledWord } from './test/preparation-run.ts';
 import type { TurnContext } from './tutor.ts';
 
@@ -263,21 +262,4 @@ test('a miss in Past mistakes on an earlier review does not settle a new retirem
   assert.equal(replay.practice.card?.id, cardId);
   await j.act({ type: 'reveal', id: randomUUID(), cardId });
   assert.equal(state(db)?.comparisonRecall?.eventId, next);
-});
-
-test('a good answer another way cancels a prepared comparison recall without changing recognition', async t => {
-  const { j, db, retire } = await setup(t);
-  retire();
-  await j.curate();
-  assert.equal(reviews(db)[0].status, 'ready');
-  seedQueued(db, [{ kind: 'recall', choices: [], prompt: '这两个词____？', answer: form,
-    targets: [form], accepted: ['用法有什么不同'], explanation: 'Ask about usage.' }]);
-  const cardId = (await start(j)).practice.card!.id;
-  const answer = await j.act({ type: 'answer', id: 'another-way', cardId, answer: '用法有什么不同' });
-  assert.equal(answer.practice.result?.correct, true);
-  assert.equal(state(db)?.comparisonRecall, undefined);
-  assert.equal(state(db)?.contrasts?.[0].state, 'retired');
-  assert.equal(reviews(db)[0].status, 'invalidated');
-  await j.act({ type: 'flagExercise', id: 'flag-answer', attemptId: 'another-way' });
-  assert.equal(state(db)?.comparisonRecall?.due, '2026-12-11');
 });

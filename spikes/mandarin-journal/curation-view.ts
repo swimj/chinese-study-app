@@ -58,7 +58,7 @@ export function curationView({ asOf, today, excluded, knownContrasts, recentSkip
       correction: e.correction ? correction(e.correction as NoticedCorrection) : undefined,
       readingSense: e.readingSense ? sense(e.readingSense as ReadingSense) : undefined,
       sentence: e.sentence, help: e.help, form: e.form, meaning: e.meaning,
-      exercise: e.exercise, hint: e.hint, format: e.format, correct: e.correct, outcome: e.outcome,
+      exercise: e.exercise, format: e.format, correct: e.correct, outcome: e.outcome,
       recognition: e.recognition, taught: e.taught, reference: e.reference,
     })),
   };

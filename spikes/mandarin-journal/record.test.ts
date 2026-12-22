@@ -693,10 +693,10 @@ test('a tutor-endorsed recall retains its feedback and leaves the unused target 
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
     kind: 'valid_alternative', untested: ['锤'], reason: reply, text: '榔头', reference: '锤', correct: true,
-    model: 'demo', prompt: 'feedback-v16',
+    model: 'demo', prompt: 'feedback-v17',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
-  assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'untested', 'recall']]);
+  assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);
   const retry = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
   assert.equal(retry.practice.card, null);
 });

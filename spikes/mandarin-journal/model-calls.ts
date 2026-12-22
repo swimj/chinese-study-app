@@ -74,7 +74,7 @@ export const modelCalls = {
     input: {
       trigger: 'turn type', surface: 'current room', message: 'request', topic: 'Talk subject',
       source: {
-        $: 'room or passage', exercise: { $: 'exercise prompt', ...cue }, learnerAnswer: 'attempt', correct: 'result', untested: 'unused target forms',
+        $: 'room or passage', exercise: { $: 'exercise prompt', ...cue }, learnerAnswer: 'attempt', correct: 'result',
         expected: 'reference answer', accepted: 'other answers', explanation: 'answer rationale', feedback: 'earlier reply',
         outcome: 'reveal status', hook: 'memory aid', overview: 'reflection summary', selected: 'question focus',
         takeaways: { quote: 'learner wording', text: 'teaching point' },
@@ -275,7 +275,7 @@ export const modelCalls = {
           decisions: { form: 'candidate', admit: 'eligibility', reason: 'prior rationale' } },
         sentences: 'taught examples', correction, readingSense: { ...sense, source: lookupSource },
         sentence: 'refresh example', help: 'help requested', form: 'reminder target', meaning: 'reminder sense',
-        exercise: 'card type', format: 'writing task', correct: 'whole answer grade', hint: 'recall cue', outcome: 'attempt result',
+        exercise: 'card type', format: 'writing task', correct: 'grade', outcome: 'attempt result',
         recognition: 'self-report', taught: 'prior instruction', reference: 'expected answer',
       },
     },

@@ -1,4 +1,3 @@
-import { untestedReasons, type Untested } from './untested.ts';
 // The comparison history belongs to the journal. Plans may expire, but no
 // later preparation, lesson or change of mind rewrites the tutor's decision.
 import { createHash, randomUUID } from 'node:crypto';
@@ -299,7 +298,7 @@ function trace(db: DatabaseSync, session?: string, form?: string, pass?: string)
   // A paired first recall or queued exercise can have no curation decision.
   const byForm = `s.decision IN (SELECT decision FROM (${match})) OR (s.session, s.card) IN (
     SELECT a.context_json->>'$.sessionId', a.ref FROM events a, json_each(a.context_json, '$.untested') u
-    WHERE a.kind='answer' AND u.value->>'$.form'=?)`;
+    WHERE a.kind='answer' AND u.value=?)`;
   const cards = db.prepare(`SELECT s.*, d.pass, d.revision, p.at AS presented
     FROM curation_servings s LEFT JOIN curation_decisions d ON d.id=s.decision
     LEFT JOIN practice_presentations p ON p.session_id=s.session AND p.card_id=s.card
@@ -308,7 +307,7 @@ function trace(db: DatabaseSync, session?: string, form?: string, pass?: string)
       session: s.session, card: s.card, position: s.position, at: s.at, presented: s.presented, reason: s.reason,
       decision: s.decision, pass: s.pass, revision: s.revision, detail: JSON.parse(String(s.detail)),
       events: events.all(s.card, s.session, s.session).map(e => ({ id: e.id, at: e.at, kind: e.kind, ref: e.ref,
-        untested: e.untested ? untestedReasons(JSON.parse(String(e.untested)) as Untested[]) : undefined })),
+        untested: e.untested ? JSON.parse(String(e.untested)) as string[] : undefined })),
       teaching: teaching.all(s.card),
     }));
   if (session && !cards.length) throw new Error('No recorded assignments for that session.');
@@ -367,7 +366,7 @@ export function traceReport(path: string, args: string[]) {
       if (card.decision) lines.push(`    decision ${card.decision} · pass ${card.pass}`);
       for (const e of card.events) {
         lines.push(`    ${e.kind} ${e.id} · ${e.at}`);
-        for (const reason of e.untested ?? []) lines.push('      ' + reason);
+        if (e.untested) lines.push('      untested · ' + e.untested.join('、'));
       }
       for (const t of card.teaching) lines.push(`    taught ${t.id} · ${t.objective}`);
     }

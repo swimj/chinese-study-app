@@ -1,5 +1,4 @@
 import { Converter } from 'opencc-js';
-import type { Untested } from './untested.ts';
 import { openWritingEnabled } from './open-writing.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -7,10 +6,10 @@ import { setTimeout as delay } from 'node:timers/promises';
 import { DatabaseSync } from 'node:sqlite';
 import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readAttempts, readPracticeStorage,
   transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
-import { contentGap, curationWorker, finalGap, initializeCuration, retireOpenWriting, retireReviews, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
+import { contentGap, curationWorker, finalGap, initializeCuration, retireOpenWriting, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
   type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './curation-worker.ts';
 import { requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
-import { awaitingPreparation, practiceRequestFor, recordRequest, type PracticeRequest } from './practice-requests.ts';
+import { awaitingPreparation, recordRequest, type PracticeRequest } from './practice-requests.ts';
 import type { CardWriting } from './card-writing.ts';
 import type { ExerciseAction } from './situations/core.ts';
 import { demoCuration } from './demo-curation.ts';
@@ -293,7 +292,8 @@ type Attempt = {
   /** Only set when continuing after a meaning check. Older checks have no reported outcome. */
   checkOutcome?: Extract<Action, { type: 'next' }>['checkOutcome'];
   topicPreference?: TopicPreference;
-  untested?: Untested[];
+  /** Private evidence only. The accepted grade applies to every target. */
+  untested?: string[];
   gradeSource?: 'rule' | 'tutor' | 'rule_fallback';
   tutorVerdict?: 'valid_alternative' | 'ambiguous_cue' | 'miss';
   /** Older journals committed the rule miss before requesting feedback. */
@@ -362,7 +362,6 @@ export type QueuedCard = Omit<Card, 'kind'> & {
 /** What an action records beside the journal: events, and rule judgments made on the spot. */
 /** admitted: forms admitted as targets to teach, with the reason (admission.ts). */
 export type PracticeInputs = {
-  requestedBy: (form: string) => string | undefined;
   target: (form: string) => Target | undefined;
   corrections: () => CorrectionPractice;
   retiredChoice: (card: QueuedCard) => boolean;
@@ -1479,13 +1478,6 @@ async function generateCard(s: State, pick: PracticeSource, backend: Backend, in
   if (pick.savedExpression) card.readingOrigin = pick.savedExpression;
   if (pick.stage) card.stage = pick.stage;
   if (target) card.targets = [target.form];
-  else if (card.kind === 'recall' && plan && requested(plan)) {
-    // A direct request may have no vocabulary row. Only track named forms
-    // that the exercise actually sets out to elicit.
-    const named = new Set(plan.members.flatMap(member => member.request?.forms ?? []));
-    const targets = [...named].filter(form => demonstrates(card, card.answer, form));
-    if (targets.length) card.targets = targets;
-  }
   if (sense) card.readingSense = sense;
   if (savedWord?.word) card.savedWordId = savedWord.id;
   return card;
@@ -1611,8 +1603,7 @@ function supportedIntroduction(plan: Selection, s: State, inputs: PracticeInputs
   }
   if (grouped && !contrast) return 'One typed answer cannot demonstrate this group of objectives';
   if (row && (row.target.origin !== 'saved' && row.target.origin !== 'lookup' || row.life || row.pressing || inputs.admitted().has(form))) {
-    if ((row.life && row.life.state !== 'paused' && !row.stage) || row.stage === 'first')
-      return { wait: 'Recall outside its due window or already owed' };
+    if (row.life && !row.stage || row.stage === 'first') return { wait: 'Recall outside its due window or already owed' };
     const openForms = row.contrasts?.filter(c => c.state === 'open' &&
       (requested(plan) || !knowsPair(inputs.corrections().knownContrasts, [form, c.confusedForm]))).map(c => c.confusedForm);
     return { key: describeTarget(row.target), encounter: row.readingSense?.sentence ?? original ?? lookup?.sentence ?? target?.correction?.line,
@@ -1844,8 +1835,7 @@ function skippedExercise(card: QueuedCard, { ids, prompts }: ReturnType<typeof e
 
 /** Resolve grades by retry group, then check the actual exercise that would be replayed. */
 function missedExercises(attempts: Attempt[], skips: PracticeSkips, unavailable: (card: QueuedCard) => boolean): QueuedCard[] {
-  // An untested retry closes session work but leaves the earlier miss on record.
-  const latest = new Map(attempts.filter(a => !a.untested).map(a => [a.card.retryOf ?? a.card.id, a]));
+  const latest = new Map(attempts.map(a => [a.card.retryOf ?? a.card.id, a]));
   const resting = skips.skippedForms();
   return [...latest.values()].reverse().filter(({ card, result, flagged }) =>
     (openWritingEnabled || card.kind !== 'open') && card.kind !== 'revision' && result.correct === false && !flagged &&
@@ -1978,7 +1968,6 @@ function resolveReference(s: State, key: string, supplied: string): { reference:
       ? { outcome: result.outcome, expected: attempt.card.answer, hook: result.hook.status === 'ready' ? result.hook.text : undefined }
       : result.correct === true
         ? { learnerAnswer: attempt.answer, correct: true, expected: attempt.card.answer,
-            untested: attempt.untested?.map(item => item.form),
             accepted: attempt.card.accepted, explanation: attempt.card.explanation }
         : { learnerAnswer: attempt.answer, feedback: result.feedback };
     return {
@@ -2431,8 +2420,8 @@ function applyGradedFeedback(s: State, id: string, response: Awaited<ReturnType<
       feedback = card.explanation.startsWith(card.answer) ? card.explanation : card.answer + ' · ' + card.explanation;
     attempt = { id, card, answer, translationOpened: submitted.translationOpened, result: { correct, feedback }, gradeSource: response ? 'tutor' : 'rule_fallback',
       ...(response && { tutorVerdict: verdict }) };
-    if (response?.valid_alternative && card.kind === 'recall')
-      markUntested(attempt, response.valid_alternative.untested, outbox);
+    if (card.kind === 'recall' && response?.valid_alternative?.untested.length)
+      attempt.untested = response.valid_alternative.untested;
     if (response) applyFeedbackText(outbox.observations, attempt, response);
     delete p.pendingRecall;
     recordAttempt(s, attempt, submitted.at, outbox, previous);
@@ -2470,25 +2459,11 @@ function applyGradedFeedback(s: State, id: string, response: Awaited<ReturnType<
 
 type PracticeOutbox = PracticeInputs & Pick<Outbox, 'events' | 'judgments' | 'observations' | 'attemptChanges'>;
 
-function markUntested(attempt: Attempt, unused: string[], inputs: PracticeInputs) {
-  const items = attempt.card.targets?.filter(form => unused.includes(form))
-    .map(form => ({ form, requestEventId: inputs.requestedBy(form) }));
-  if (items?.length) attempt.untested = items;
-}
-
 function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeOutbox,
   previous?: PracticeWork & SkipItem, callback: WrittenCallback | null = null) {
   const { card, result } = attempt;
   s.practice.result = result;
   outbox.attemptChanges.append(attempt);
-  if (attempt.untested) {
-    const forms = new Set(attempt.untested.map(item => item.form));
-    const stale = (c: QueuedCard) => (c.kind === 'recall' || c.kind === 'refresh') &&
-      !c.retryOf && !c.followUpTo && (c.targets ?? [exerciseForm(c)]).some(form => forms.has(form));
-    s.pending = s.pending.filter(c => !stale(c));
-    if (s.practice.mode === 'Daily mix')
-      discardUnattempted(s.practice, s.practice.index + 1, (c, owed) => !owed && stale(c));
-  }
   const event = answerEvent(attempt, at);
   event.context = { ...event.context, sessionId: s.practice.session?.id };
   // A replay in Past mistakes can still earn correct recall credit, but a
@@ -2515,12 +2490,7 @@ function recordAttempt(s: State, attempt: Attempt, at: string, outbox: PracticeO
     });
     return;
   }
-  const lapse = lapseFor(s.practice, previous);
-  if (lapse && attempt.untested?.some(item => item.form === lapse.form)) {
-    lapse.released = true;
-    lapse.pending = [];
-  }
-  const needsAnother = result.correct === true && !attempt.untested && lapse?.remaining === 2;
+  const needsAnother = result.correct === true && lapseFor(s.practice, previous)?.remaining === 2;
   if (result.correct === false || callback || needsAnother) {
     const lapse = reinforceAttempt(s, attempt, callback, at, outbox, needsAnother, previous);
     if (lapse?.firstMissId === attempt.id) event.context = { ...event.context, wordRetryPolicy: lapse.policy };
@@ -3109,10 +3079,15 @@ function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | u
 
 /** Spacing and sentence punctuation are not part of a typed recall. */
 const normalized = (text: string) => text.normalize('NFKC').replace(/[\s。．.，,！!？?、“”"'「」]/g, '');
-// Compare only listed wording here. The tutor judges sense and use on unlisted answers.
+
+// Listed answers bypass the tutor. Compare spellings and construction anchors
+// only to record what the accepted wording demonstrated.
 const simplified = Converter({ from: 't', to: 'cn' });
-function demonstrates(card: QueuedCard, answer: string, form: string) {
-  return recallsForm(simplified(card.prompt), simplified(answer.replace(/\s/gu, '')), simplified(form));
+function unusedTargets(card: QueuedCard, match: string) {
+  const targets = card.targets ?? (card.expression ? [card.expression] : []);
+  const prompt = simplified(card.prompt);
+  const answer = simplified(match.replace(/\s/gu, ''));
+  return targets.filter(form => !recallsForm(prompt, answer, simplified(form)));
 }
 
 function recallForms(card: QueuedCard) {
@@ -3697,8 +3672,10 @@ async function mutate(
         });
       }
       const attempt: Attempt = { id: a.id, card: attemptedCard, ...evidence, answer: a.answer, result, ...(gradedText && { gradeSource: 'rule' }) };
-      if (match !== undefined && attemptedCard.kind === 'recall')
-        markUntested(attempt, attemptedCard.targets?.filter(form => !demonstrates(attemptedCard, match, form)) ?? [], outbox);
+      if (match !== undefined && attemptedCard.kind === 'recall') {
+        const unused = unusedTargets(attemptedCard, match);
+        if (unused.length) attempt.untested = unused;
+      }
       let callback: WrittenCallback | null = null;
       let practiceOutbox: PracticeOutbox = outbox;
       if (correct !== true && !previous && !c.contrastPair) {
@@ -4091,7 +4068,6 @@ function practiceReaders(db: DatabaseSync, path: string, practiceReadings?: () =
       // A lesson on an older observation can carry its own correction and
       // owed recall even without a structured correction on a target row.
       corrections,
-      requestedBy: form => practiceRequestFor(db, form),
       target: form => targetByForm(db, form),
       states: () => states ??= new Map(priorities().states().map(row => [row.target.form, row])),
       skippedForms,
@@ -4134,7 +4110,6 @@ function practiceReaders(db: DatabaseSync, path: string, practiceReadings?: () =
       const review = scheduledTarget(plan);
       if (review) {
         const row = inputs.states().get(review.form);
-        if ((row?.lastUntestedSeq ?? 0) > (plan.cutoff ?? 0)) return 'Earlier review left untested';
         if (review.stage === 'comparison') {
           const recall = row?.comparisonRecall;
           if (!recall || recall.due !== review.due || !plan.events.includes(recall.eventId) ||
@@ -4227,12 +4202,6 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   function record(outbox: Pick<Outbox, 'events' | 'judgments'>) {
     for (const e of outbox.events) {
       appendEvent(db, e);
-      const unused = e.context?.untested as Untested[] | undefined;
-      if (unused) {
-        retireReviews(db, unused.map(item => item.form));
-        for (const { form } of unused) if (!targetByForm(db, form))
-          upsertTarget(db, { form, kind: inferredKind(form), origin: 'noticed', at: e.at! });
-      }
       // An unplanned expression needs a target row for its later recall to count in priority.
       const recallCallback = e.kind === 'callback' && e.context?.kind !== 'revision';
       if (recallCallback || (e.kind === 'answer' && e.context?.retryOf && /\p{Script=Han}/u.test(e.targets?.[0] ?? ''))) {
@@ -4789,17 +4758,6 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       }
       return;
     }
-    if (current.kind === 'recall' && !p.result && !p.pendingRecall && p.mode === 'Daily mix') {
-      const required = current.targets?.filter(form => inputs.states().get(form)?.requestedDue);
-      if (required?.length) {
-        const instruction = 'Use ' + required.join(' and ') + '. ';
-        const field = current.hint ? 'hint' : 'prompt';
-        if (!current[field]!.startsWith(instruction)) {
-          current[field] = instruction + current[field];
-          current.accepted = current.accepted?.filter(answer => required.every(form => demonstrates(current, answer, form)));
-        }
-      }
-    }
     session.shownAt ??= now.toISOString();
     recordServing(db, s, current, {
       day: practiceDay(now, learnerZone(s.settings)), dueAllowed: dueAllowed(cardsInPracticeDay(p)),
@@ -4831,21 +4789,13 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
       return { pick };
     }
     for (const row of inputs.states().values()) {
-      // A requested direct exercise can have no lesson or comparison clock.
-      const requestedOnly = row.requestedDue && !row.life?.due && !row.comparisonRecall;
-      if (row.stage !== 'first' && !requestedOnly) continue;
-      if (row.requestedDue && row.requestedDue > learningDay(new Date(), learnerZone(s.settings))) continue;
+      if (row.stage !== 'first') continue;
       const source = describeTarget(row.target);
       if (!available(source, row.target.form)) continue;
-      if (requestedOnly) {
-        const pick: PracticeSource = { target: row.target, purpose: 'review', key: source };
-        return { pick };
-      }
       const pick: PracticeSource = { target: row.target, purpose: 'settle', stage: 'first', key: source,
         readingSense: row.readingSense, taughtWith: row.taughtWith };
       const lesson = recordEvents(db).findLast(e => e.kind === 'lesson' && e.targets.includes(row.target.form));
-      const stored = lesson?.context.firstRecall as QueuedCard | undefined;
-      const card = stored && row.requestedDue ? { ...stored, id: randomUUID() } : stored;
+      const card = lesson?.context.firstRecall as QueuedCard | undefined;
       if (card && restsToday(card, inputs.skippedForms())) continue;
       return { pick, card: card && !ids.has(card.id) && !retiredCard(card, inputs) ? card : undefined };
     }

@@ -1,4 +1,3 @@
-import { untestedReasons, type Untested } from './untested.ts';
 // This report quotes learner answers and cues. Treat output from a live
 // journal or a copy as personal data.
 import { DatabaseSync } from 'node:sqlite';
@@ -86,7 +85,7 @@ export function answerEvidenceReport(path: string, json = false) {
         at: row.at, answerId, cardId: row.card_id, cue: row.cue,
         submission: primary?.body.text ?? row.submission, reference: primary?.body.reference ?? row.reference,
         correct, gradeSource, tutorVerdict, evidence, shadow,
-        untested: row.untested ? untestedReasons(JSON.parse(String(row.untested)) as Untested[]) : undefined,
+        untested: row.untested ? JSON.parse(String(row.untested)) as string[] : undefined,
       };
     });
     if (json) return JSON.stringify(entries, null, 2);
@@ -105,7 +104,7 @@ export function answerEvidenceReport(path: string, json = false) {
         `  Cue ${JSON.stringify(cue)}`,
         `  Answer ${JSON.stringify(submission)} · reference ${JSON.stringify(reference)}`,
       );
-      for (const reason of untested ?? []) lines.push('  ' + reason);
+      if (untested) lines.push('  untested · ' + untested.join('、'));
       for (const entry of evidence) {
         const { body, source } = entry;
         if (body.kind === 'retry') {

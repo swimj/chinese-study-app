@@ -58,7 +58,7 @@ a cloze for 心得 gives no evidence that the learner struggles with 心得
 or wants to drop it. Skips supply no grades, teaching or candidate
 history. Feedback’s **Skip for today** stays out of this list.
 
-In `curate-v15`, the [tutor](../curation-report.ts) reads the whole pool
+In `curate-v14`, the [tutor](../curation-report.ts) reads the whole pool
 and returns only `additions` in preferred order. The journal supplies
 `vacancies` and a separate list of `prepared` coverage. Each entry identifies
 the forms, focus, objectives, exercise type and matching candidates in this
@@ -72,14 +72,10 @@ The journal filters out proposals that would render that recall or its
 refresh. A mistake can still suggest a different exercise on the expression,
 such as a contrast lesson. Read checks and reminders remain tutor picks.
 
-A correct answer with an `untested` signal met the cue another way.
-Follow the signal’s form to the answer text, sentence in `respondingTo`,
-hint and reference. For instance, 感觉 can do the work of 觉得 in a
-casual opinion. The automatic recall ends and `recallScheduled` disappears
-unless a saved practice request names that form. The selector can pass.
-If a narrower distinction would help in a situation that matters to the
-learner, weigh it alongside the other candidates and name the distinction
-in the focus. Unused wording earns no preference.
+An accepted [typed recall](../MODEL.md#typed-recall-and-choice) supplies
+the same correct grade for every target. The private record can identify
+an untested form. Selection receives the ordinary answer and grade without
+that annotation, and scheduled reviews follow the same intervals.
 
 Group IDs that support a single intention. Both halves of a joke about
 喝西北风 and 喝喝 may belong together. Trying to use the idiom elsewhere
@@ -312,13 +308,6 @@ due dates come first. The worker reuses pending and ready reviews and
 looks ahead at most two cards. With only reviews available it uses the
 current allowance. With other openings it can anticipate room after the
 next two positions.
-
-A good answer that leaves a target untested retires its old prepared or
-queued reviews without a skip. The [request record](../practice-requests.ts)
-includes served requests. Only an exact match in the saved forms keeps the
-obligation. The Journal adds the form to the next cue and removes listed
-alternatives that omit it. The [private session trace](../RUNBOOK.md#trace-practice-curation)
-shows the untested form and which rule applied.
 
 Each due recall or check-up gets a fresh cue. A settling word with no
 clean recalls gets a sentence-first refresh when the lesson supplies

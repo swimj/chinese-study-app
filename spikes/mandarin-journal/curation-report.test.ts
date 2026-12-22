@@ -53,7 +53,7 @@ test('offline CLI compares the actual fixture without changing the database, led
   const file = path + '.curation.json';
   const report = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(report.version, 'curate-v15');
+  assert.equal(report.version, 'curate-v14');
   assert.equal(report.feasibilityChecked, false);
   assert.equal(report.counts.selected, 0, 'the scripted lesson is already covered');
   const trace = traceReport(path, ['--report', file]);
@@ -572,11 +572,7 @@ test('preview and worker send and record identical evidence while history retain
   assert.deepEqual(item.target, { kind: 'word', gloss: 'again', pinyin: null, origin: 'noticed', createdAt: at, correction });
   assert.ok(item.practice?.correction);
   assert.equal(typeof item.practice.contrast, 'boolean');
-  assert.deepEqual(input.candidates.map(c => c.practice), recorded.candidates.map(({ practice }) => {
-    if (!practice) return;
-    const { due, stage, ...options } = practice;
-    return due ? { ...options, refresh: false, recallScheduled: true } : options;
-  }));
+  assert.deepEqual(input.candidates.map(c => c.practice), recorded.candidates.map(c => c.practice));
   assert.ok(item.events.some(seq => input.evidence.find(e => e.seq === seq)?.text === correction.line));
   assert.deepEqual(item.teaching, snapshot.candidates.find(c => c.id === item.id)?.teaching);
   assert.ok(item.teaching?.[0].id);
