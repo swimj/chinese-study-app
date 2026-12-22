@@ -117,7 +117,7 @@ test('a direct question about tone can be picked up from the seal', async ({ pag
   await page.locator('#stash-confirm').click();
   await expect(page.locator('#tutor-preview')).toContainText('What happened');
   await page.getByRole('button', { name: 'Tutor has a question' }).click();
-  await expect(page.locator('#tutor-context-label')).toContainText('你可真行');
+  await expect(page.locator('#tutor-context')).toBeHidden();
   await expect(page.locator('.selected-exchange')).toContainText('praise or a dig');
   await page.locator('#tutor-back').click();
   await expect(page.locator('#tutor-toggle')).toHaveAccessibleName('Open tutor');

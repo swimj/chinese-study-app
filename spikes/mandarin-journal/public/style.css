@@ -744,6 +744,7 @@ footer {
   stroke-linecap: round;
   stroke-linejoin: round;
 }
+#tutor-feedback-context { margin: 0 11px 6px; }
 .tutor-context {
   margin: 0 11px 6px;
   display: flex;
