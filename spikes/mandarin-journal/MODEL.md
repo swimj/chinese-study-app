@@ -133,9 +133,11 @@ explanation. A first visit with no exercises gets its own message.
 The learner can check again without triggering another comparison.
 
 Lessons, refreshes, corrections and misses can each leave work open.
-Normally two cards intervene before a follow-up. **Wrap up** parks unrelated
-cards and finishes outstanding work. The gap can shorten on wrap-up or
-exhaustion. The deck and its reservations survive a restart. See
+Normally two cards intervene before a follow-up. **Wrap up** keeps the
+unanswered card on screen and parks unseen, unrelated cards. After the learner
+finishes or skips that card, Daily mix finishes outstanding work, including
+any retry or first recall the card just earned. The gap can shorten on
+wrap-up or exhaustion. The deck and its reservations survive a restart. See
 [how the session matches follow-ups](design/architecture/practice.md#following-through-on-open-work).
 
 ## Teaching and follow-ups

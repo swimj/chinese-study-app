@@ -207,14 +207,16 @@ for (const finish of ['wrap up', 'out of material'] as const) {
     const lesson = opened.practice.card!;
     assert.equal(lesson.kind, 'lesson');
     const sessionId = opened.practice.session!.id;
-    if (finish === 'wrap up') seedCatalogue(f.db);
+    if (finish === 'wrap up') {
+      seedCatalogue(f.db);
+      const wrapped = await f.journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId });
+      assert.equal(wrapped.practice.card?.id, lesson.id);
+      assert.equal(wrapped.practice.session?.last, false);
+    }
     const taught = randomUUID();
     await f.journal.act({ id: taught, type: 'next', cardId: lesson.id });
     await settle(f.journal);
-    if (finish === 'wrap up') {
-      assert.equal(f.journal.get().practice.card?.kind, 'choice', 'a spacer is already on screen');
-      await f.journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId });
-    } else {
+    if (finish === 'out of material') {
       assert.equal(f.journal.get().practice.session?.waiting, false, 'the prepared closer needs no further work');
     }
     const practice = f.journal.get().practice;

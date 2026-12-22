@@ -99,7 +99,7 @@ Talk, Tutor and margin questions show your submitted words immediately and leave
 
    Open writing is paused in Practice. You can still ask the tutor for focused practice, such as a short recall of a sentence pattern or a choice between two expressions. If you ask for free writing, the tutor suggests a focused alternative. Earlier answers and their feedback stay available.
 
-   Visit again later or choose **Review missed exercises** and finish a few old cards. Both add practice time to the same ten-minute daily target. Check your progress in Practice. When the target is met, continue whenever there is useful work. In Daily mix, choose **Wrap up** to finish follow-ups already open. **Start regular practice** returns from Past mistakes to Daily mix. Going Home during either session lets you resume it from **Practice** on Home.
+   Visit again later or choose **Review missed exercises** and finish a few old cards. Both add practice time to the same ten-minute daily target. Check your progress in Practice. When the target is met, continue whenever there is useful work. In Daily mix, choose **Wrap up** to finish the current card and any outstanding follow-ups. **Start regular practice** returns from Past mistakes to Daily mix. Going Home during either session lets you resume it from **Practice** on Home.
 
    When you finish the exercises the tutor had ready, **Good time for a break** shows today’s practice time. Choose **Back home**, **Check again** or **Open Library**. Practice and Home tell you if exercises are waiting for later or if preparation failed. When more practice is ready, choose **Continue practice** or open **Practice** from Home.
 
@@ -179,7 +179,7 @@ The tutor can keep an additional observation from a learner’s line in reserve.
 
 A [new-word lesson](situations/teach.ts) has ordered beats the learner advances with Space or Continue, adapted from the hosted [teaching](../../server/word-content/prompts/teaching.md) and [bootstrap](../../server/word-content/prompts/bootstrap.md) prompts. The lesson opens with a scene. When a learner’s encounter supplies a situation, the surrounding passage or their own words become that scene. A saved example appears only when it fits. Teaching stays narrow to that use unless the tutor judges a second example, another use or background worth adding. If preparation fails, the word stays new.
 
-Finishing the lesson records a `lesson` event with the sentences taught and a randomly assigned graduation policy and version. Rerunning judgments preserves that assignment. A first typed recall is owed, usually after two other cards. **Wrap up** can bring it forward even immediately after the lesson. Leaving the app preserves the session and its pending work.
+Finishing the lesson records a `lesson` event with the sentences taught and a randomly assigned graduation policy and version. Rerunning judgments preserves that assignment. A first typed recall is owed, usually after two other cards. Choosing **Wrap up** during the lesson can bring that recall forward to the very next card. Leaving the app preserves the session and its pending work.
 
 [`lifecycle.ts`](lifecycle.ts) derives the schedule from the lesson and recorded answers under [policy A, B or C](MODEL.md#recall-and-graduation). A correct typed recall on or after its due day advances the schedule. A miss of any bounded kind resets it. A correct choice records recognition only. The word graduates after the last required clean recall and receives one check-up fourteen days later. A miss reopens it. The journal prepares later recalls and check-ups when due, even with a full supply of tutor picks. Scheduled recalls take at most about half of a session’s cards. A word taught before lesson cards existed settles like a weakness until two clean days.
 
@@ -227,7 +227,7 @@ Use **Not worth studying** on a practice card to remove its word or expression f
 
 The tutor aims to keep two days of practice ready. A day’s worth averages the last five 4 a.m. practice days with tutor-picked openings. Each missing day contributes ten openings. Scheduled reviews, requests, retries, follow-ups and Past mistakes don’t count. After you stop, the worker refills only below one day’s worth. A lesson waiting for another quiz to finish still counts, as does a card set aside for today. Requests get their own preparation even with a full supply.
 
-**Wrap up** serves outstanding follow-ups. A new lesson or refresh already has its recall reserved. A lesson from older history can require background generation for an owed first recall.
+**Wrap up** keeps an unanswered card in place, including your draft and any translation you opened. Finish or skip it, and Daily mix serves only outstanding follow-ups before ending. On a feedback screen, **Wrap up** advances straight to those follow-ups or ends the session. A new lesson or refresh already has its recall reserved. A lesson from older history can require background generation for an owed first recall.
 
 The tutor weighs new words alongside other opportunities. Neither the number of weak or settling words nor a fixed pace per day or per card blocks a lesson. Practice finishes the first recall before offering another lesson. See the [recall and graduation rules](MODEL.md#recall-and-graduation).
 

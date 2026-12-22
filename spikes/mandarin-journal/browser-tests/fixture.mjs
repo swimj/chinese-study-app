@@ -50,6 +50,15 @@ if (process.argv[2] === 'preparation') {
     journal.close();
     activity.db.close();
   }
+} else if (process.argv[2] === 'wrap-recall') {
+  const journal = openJournal(process.env.JOURNAL_DB, demo);
+  try {
+    seedQueued(process.env.JOURNAL_DB, [{ kind: 'recall', prompt: '我很容易____。', hint: 'get distracted',
+      translation: 'I get distracted easily.', choices: [], answer: '分心', explanation: 'Lose focus.' }]);
+    await journal.act({ type: 'practice', mode: 'Daily mix', id: 'start-fixture' });
+  } finally {
+    journal.close();
+  }
 } else if (process.argv[2] === 'daily-target') {
   // Use three explicit queued cards. Seed time from a
   // previous sitting and the visible card so the browser can cross the target.

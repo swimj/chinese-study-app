@@ -52,7 +52,7 @@ export type Session = {
   spent: number;
   /** When the card in front of the learner appeared; null while waiting for one. */
   shownAt: string | null;
-  /** A visible retry can finish even if late feedback retires its reservation during wrap-up. */
+  /** Keep this presentation playable through wrap-up, even without a matching reservation. */
   releasedCardId?: string;
   lastAt: string;
   /** Completed cards before this index belong to an earlier waking day. */
@@ -79,6 +79,7 @@ type CardLike = {
   retry?: CardLike & { id: string };
   /** A noticed lesson keeps its prepared cue in the event record. */
   correctionRecall?: { id: string };
+  contrastQuiz?: { id: string };
   correction?: unknown;
   contrastPair?: string[];
   skippedLessonForms?: string[];
@@ -155,10 +156,16 @@ export function openWork<C extends CardLike>(p: PracticeLike<C>): Work<C>[] {
 const closesAny = (work: Work<CardLike>[], card: CardLike | undefined) =>
   work.some(item => closesWork(item, card));
 
+/** The learner can finish the card they saw before wrap-up or a late change to its reservation. */
+function releasedCard<C extends CardLike>(p: PracticeLike<C>): boolean {
+  const id = p.session?.releasedCardId;
+  return !!id && !!p.session?.wrapRequested && p.cards[p.index]?.id === id;
+}
+
 /** Place a reserved card once the gap is filled, or sooner during wrap-up or when material runs out. */
 export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C }>(p: PracticeLike<C>, earliest = p.index): void {
   const session = p.session;
-  if (!session || session.ended) return;
+  if (!session || session.ended || releasedCard(p)) return;
   for (const { opener, ready, reservation } of pendingWork(p.cards)) {
     if (!reservation) continue;
     const closer = opener[reservation];
@@ -174,7 +181,7 @@ export function scheduleReserved<C extends CardLike & { followUp?: C; retry?: C 
   }
 }
 
-/** Only obligations from completed cards are served during wrap-up. */
+/** After the current presentation, serve only outstanding obligations. */
 export function wrappingUp<C extends CardLike>(p: PracticeLike<C>): boolean {
   const s = p.session;
   return !!s && !s.ended && !!s.wrapRequested;
@@ -188,7 +195,7 @@ const dueLessonRecall = (card?: CardLike) => !!card?.followUpTo &&
 export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefined {
   if (p.session?.ended) return undefined;
   const card = p.cards[p.index];
-  if (card?.id && p.session?.releasedCardId === card.id) return card;
+  if (releasedCard(p)) return card;
   return wrappingUp(p) && !dueLessonRecall(card) && !closesAny(openWork(p), card) ? undefined : card;
 }
 
@@ -216,6 +223,7 @@ export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: 
     session.wrapRequested = true;
   session.lastAt = now.toISOString();
   delete session.undoRemoval;
+  delete session.releasedCardId;
   p.index++;
   scheduleReserved(p);
   settleWrap(p);
@@ -226,7 +234,7 @@ export function finishCard<C extends CardLike & { followUp?: C; retry?: C }>(p: 
 /** Present the oldest available closer, or finish once the open work is drained. */
 export function settleWrap<C extends CardLike>(p: PracticeLike<C>): void {
   const session = p.session;
-  if (!session?.wrapRequested) return;
+  if (!session?.wrapRequested || releasedCard(p)) return;
   const open = openWork(p);
   // Oldest obligation first, so another miss goes behind the other expressions.
   const at = open.map(work => p.cards.findIndex((c, i) => i >= p.index && closesWork(work, c)))
@@ -238,7 +246,11 @@ export function settleWrap<C extends CardLike>(p: PracticeLike<C>): void {
 
 /** Whether finishing the card in front of the learner ends the session. */
 export function finishesSession<C extends CardLike>(p: PracticeLike<C>): boolean {
-  return wrappingUp(p) && !!p.cards[p.index] && !p.cards.slice(p.index + 1).some(dueLessonRecall) && !openWork({ ...p, index: p.index + 1 }).length;
+  const card = currentCard(p);
+  if (!wrappingUp(p) || !card) return false;
+  // These follow-ups enter the deck only after the lesson is recorded.
+  if (card.kind === 'lesson' && (card.correctionRecall || card.contrastQuiz)) return false;
+  return !p.cards.slice(p.index + 1).some(dueLessonRecall) && !openWork({ ...p, index: p.index + 1 }).length;
 }
 
 /** Errors kept per session: enough to see why it stopped. */

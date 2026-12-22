@@ -438,8 +438,10 @@ tutor for practice or add learning material. Wait for background curation or res
 2. Miss or reveal a typed recall, then open **Review missed exercises**. Finish
    a card in Past mistakes and return to Daily mix. Both views use the same
    progress toward the daily target.
-3. On a recall with a pending retry, choose **Wrap up** in Daily mix. Finish
-   the outstanding work. Check that the session closes after the follow-ups.
+3. With a retry pending, type part of an answer on another recall and open
+   its translation. Choose **Wrap up**. Check that the card, draft and
+   translation stay in place, including after reload. Finish the card and
+   check that the session closes after the outstanding follow-ups.
 4. With useful work available beyond ten minutes, verify that reaching the
    target leaves another card available. Finish the last prepared exercise
    and its follow-ups. Look for **Good time for a break**, today’s time,
@@ -538,8 +540,8 @@ recorded these links can still appear under **Previously queued**.
 
 To follow a session on a fresh fixture, open **Practice**, answer the queued
 choice with **只是**, then continue to **分心**. Choose **Refresh my memory**,
-continue and **Wrap up**. Answer the recall with **分心**. In a private
-terminal, run the following read-only reports.
+then **Wrap up** while the explanation is on screen. Answer the recall with
+**分心**. In a private terminal, run the following read-only reports.
 
 ```sh
 node journal-cli.ts trace --session latest

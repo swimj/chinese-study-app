@@ -125,9 +125,11 @@ for (const quiz of [false, true]) test('already known on ' + (quiz ? 'the quiz' 
   await start(j);
   if (quiz) {
     seedCatalogue(db);
-    await next(j);
-    assert.ok(!(j.get().practice.card?.canDismissContrast));
-    assert.equal((await wrap(j)).practice.card!.kind, 'choice');
+    const spacer = (await next(j)).practice.card!;
+    assert.ok(!spacer.canDismissContrast);
+    assert.equal((await wrap(j)).practice.card?.id, spacer.id);
+    const skipped = await j.act({ id: randomUUID(), type: 'skipExercise', cardId: spacer.id });
+    assert.ok(skipped.practice.card?.canDismissContrast);
   }
   const end = await feedback(j, 'known');
   assert.equal(end.practice.card, null);

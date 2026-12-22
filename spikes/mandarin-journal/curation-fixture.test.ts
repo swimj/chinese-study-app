@@ -44,7 +44,6 @@ async function playFixture(path: string) {
     journal.confirmDisplay([{ kind: 'card', session, id: opening.id }]);
     const reveal = randomUUID();
     await journal.act({ id: reveal, type: 'refreshChoice', cardId: opening.id, choice: 'refreshed' });
-    await journal.act({ id: randomUUID(), type: 'next', cardId: opening.id });
     const recall = (await journal.act({ id: randomUUID(), type: 'wrapPractice', sessionId: session })).practice.card!;
     assert.equal(recall.kind, 'recall');
     const answer = randomUUID();
