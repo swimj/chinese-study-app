@@ -11,6 +11,7 @@ import type { CurationView } from './curation-view.ts';
 import type { Plan } from './curation-worker.ts';
 import type { QueuedCard } from './journal.ts';
 import { transaction } from './practice-storage.ts';
+import { targetHistory } from './target-history.ts';
 import { requireJournalCopy } from './private-report.ts';
 
 type Snapshot = Pick<ReturnType<typeof curationPool>, 'input' | 'eventIds'>;
@@ -336,14 +337,17 @@ function tracePreview(path: string, json: boolean) {
 // alternatives. JSON additionally includes each complete frozen model input.
 export function traceReport(path: string, args: string[]) {
   const { values } = parseArgs({ args, options: {
-    report: { type: 'string' }, pass: { type: 'string' }, session: { type: 'string' }, form: { type: 'string' }, json: { type: 'boolean' },
+    target: { type: 'string' }, report: { type: 'string' }, pass: { type: 'string' },
+    session: { type: 'string' }, form: { type: 'string' }, json: { type: 'boolean' },
   } });
-  if ([values.session, values.form, values.report, values.pass].filter(Boolean).length !== 1)
-    throw new Error('Use trace (--session ID (or latest) | --form FORM | --pass ID (or latest) | --report FILE) [--json].');
+  const target = values.target?.trim();
+  if ([values.session, values.form, values.report, values.pass, target].filter(Boolean).length !== 1)
+    throw new Error('Use trace (--session ID (or latest) | --form FORM | --target FORM | --pass ID (or latest) | --report FILE) [--json].');
   if (values.report) return tracePreview(values.report, !!values.json);
   requireJournalCopy(path);
   const db = new DatabaseSync(path, { readOnly: true });
   try {
+    if (target) return JSON.stringify(transaction(db, 'BEGIN', () => targetHistory(db, target)), null, 2);
     const report = transaction(db, 'BEGIN', () => trace(db, values.session, values.form, values.pass));
     if (values.json) return JSON.stringify(report, null, 2);
     const count = (n: number, noun: string) => n + ' ' + noun + (n === 1 ? '' : 's');

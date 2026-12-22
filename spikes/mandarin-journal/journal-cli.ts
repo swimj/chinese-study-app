@@ -99,7 +99,7 @@ Live copy        ${copyPath(checkout)}${existsSync(copyPath(checkout)) ? '' : ' 
     console.log('Rebuilt ' + fixturePath(checkout));
     return;
   }
-  throw new Error('Usage: journal-cli.ts where | lookups | trace (--session ID | --pass ID | --form FORM | --report FILE) [--json] | curate --dry-run [--api] [--details] [--out FILE] | glosses [--api] [--limit N] [--out FILE] | decision-outcomes [--samples N | --band LOW-HIGH [--since YYYY-MM-DD] [--counts-only]] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
+  throw new Error('Usage: journal-cli.ts where | lookups | trace (--session ID | --pass ID | --form FORM | --target FORM | --report FILE) [--json] | curate --dry-run [--api] [--details] [--out FILE] | glosses [--api] [--limit N] [--out FILE] | decision-outcomes [--samples N | --band LOW-HIGH [--since YYYY-MM-DD] [--counts-only]] | answer-evidence [--json] | dictionary [--changes] [--json] [word] | backup | copy-live [--force] | fixture');
 }
 main().catch((err) => {
   console.error(err.message);

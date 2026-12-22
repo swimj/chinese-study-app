@@ -547,6 +547,7 @@ then **Wrap up** while the explanation is on screen. Answer the recall with
 node journal-cli.ts trace --session latest
 node journal-cli.ts trace --pass latest
 node journal-cli.ts trace --form 分心
+node journal-cli.ts trace --target 分心
 node journal-cli.ts trace --session latest --json
 ```
 
@@ -567,6 +568,10 @@ node journal-cli.ts trace --session latest --json
   journal’s reason for deferring an unsupported selection. In JSON, look for
   `group.infeasibilityReason` alongside the tutor’s `group.rationale`.
   These decisions have no rank or preparation.
+- `--target 分心` prints private JSON with the current target, linked events
+  in log order, matching judgments and lookup reviews. A save can change
+  the recorded origin. Compare creation and judgment times as in the
+  [target boundary investigation](design/target-boundaries.md).
 - `--json` includes assessments, decisions, preparations, card details and
   bypass reasons. Each comparison's `input` is the frozen tutor request. From
   `curate-v6` onward, `snapshot` holds the full journal evidence separately.
