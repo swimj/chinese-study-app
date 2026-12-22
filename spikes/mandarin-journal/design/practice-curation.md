@@ -207,10 +207,12 @@ For a reminder, the comparison selects the focus and cites the teaching.
 The [reminder writer](../situations/reminder.ts) receives the cited excerpt,
 the focus, the tracked expressions and any available encounter.
 It writes a headline and body together during background preparation.
-The headline names the point. The body supplies any situation needed to
-follow the example. The writer rereads both as a learner who has forgotten
-the source. The journal adds only the usual controls. Older cards can still
-show a separate source excerpt.
+The headline should make sense on its own, usually by giving the meaning
+or use of the expression. For a pattern, the body can show how the parts
+fit together. The writer reads the headline alone, then checks that the
+whole card makes the example clear without the original encounter.
+The journal adds only the usual controls. Older cards can still show a
+separate source excerpt.
 
 The card stores the headline in `prompt` and the body in `reminder.meaning`.
 The tracked form and group members still identify the expressions for
