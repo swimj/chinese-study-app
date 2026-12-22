@@ -76,26 +76,30 @@ fixtureTest.describe('automatic save recovery', () => {
   });
 
   fixtureTest('reload in practice replays the interrupted visit with its original ID', async ({ page, fixtureURL }) => {
-    const interrupted = Promise.withResolvers();
+    const visits = [];
     await page.route('**/api/action', route => {
       const action = route.request().postDataJSON();
-      if (action.type === 'readingPosition') return interrupted.resolve(route);
+      if (action.type === 'readingPosition') {
+        visits.push(action);
+        // Keep interception active across reload. Removing the route can
+        // let Chrome complete the first request before the page unloads.
+        if (visits.length === 1) return;
+      }
       return route.continue();
     });
     await page.goto(fixtureURL + '/#practice');
     await page.getByRole('link', { name: 'this reading' }).click();
-    const held = await interrupted.promise;
+    await expect.poll(() => visits.length).toBe(1);
     await page.goBack();
     await expect(page.getByRole('textbox', { name: 'Your reply' })).toBeVisible();
-    await page.unroute('**/api/action');
-    const replay = page.waitForResponse(r => r.url().endsWith('/api/action') && r.request().postDataJSON().type === 'readingPosition');
+    const [original] = visits;
     await page.reload();
-    const response = await replay;
-    const original = held.request().postDataJSON();
-    expect(response.request().postDataJSON()).toEqual(original);
-    expect(response.ok()).toBe(true);
-    const state = await (await page.request.get(fixtureURL + '/api/state')).json();
-    expect(state.reading.positions[original.documentId]).toBe(original.paragraphId);
+    await expect.poll(() => visits.length).toBe(2);
+    expect(visits[1]).toEqual(original);
+    await expect.poll(async () => {
+      const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+      return state.reading.positions[original.documentId];
+    }).toBe(original.paragraphId);
   });
 });
 
