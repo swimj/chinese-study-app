@@ -93,6 +93,17 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 [`openWork`](../../session.ts) scans the completed deck prefix. Reserved follow-ups and retries match by card ID. An unreserved first recall matches by lesson form unless skipped. [Correction and contrast lessons](../../noticed-lessons.ts) reconstruct waiting recalls and quizzes from events across sessions. Two intervening cards normally separate each pair. Wrap up parks unrelated cards and, like exhaustion, can shorten the gap. The stored deck preserves wrap-up on restart.
 
+For a long recall miss, [feedback](../../situations/feedback.ts) can return
+one or two clozes in `callback.parts`. Each expression must occur in the
+reference and reply. A malformed proposal drops out before scheduling.
+[`applyRetryChoice`](../../journal.ts) checks the current deck before a
+`focus` decision releases the full retry. An unavailable proposal falls
+back to `keep`. With an explicit `keep`, an expression already covered by
+the retry needs no duplicate reservation. The opener stores the new cards
+in `followUp` and, when needed, `secondFollowUp`. Each has its own card ID
+and callback event. The source answer and form identify the individual
+Skip controls. The session tests cover [restart and dismissal](../../phrase-parts.test.ts).
+
 [Daily mix](../../journal.ts) keeps the current card. When a slot opens, `deal` places ready reservations and prepared lesson follow-ups, then checks `nextQueued` and `owedRecall`. A due first recall takes precedence over requested practice. Existing pending exercises keep their original IDs and remain playable. The lesson event can restore its cue. Older lessons without one can require background generation.
 
 [`takeReady`](../../curation-worker.ts) checks ready requests first, then alternates eligible scheduled openings with tutor picks in rank order. Assignment closes the request in the same transaction as the deck change. `planGap` checks validity. `planHold` checks cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.

@@ -9,7 +9,7 @@ const schema = z.object({
   action: (openWritingEnabled ? exerciseAction : exerciseAction.extend({ exercise: focusedExerciseSchema })).nullable(),
 });
 
-export const materialPrompt = 'practiceGen-material-v13';
+export const materialPrompt = 'practiceGen-material-v14';
 export const materialSchema = schema.extend({ everydayQuestion: z.boolean() });
 export const materialInstructions = `For Daily mix, use openWriting to choose what would give this learner something fresh to say. Stay with the selected writing intention. Compare the conversation the proposed task would invite with recentPrompts and the topics the learner asked to see less often. Different passages or speakers can still lead to the same conversation. Give older preferences progressively less weight. A fresh angle on the material is welcome.
 

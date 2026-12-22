@@ -84,7 +84,7 @@ import { correctionForms, correctionPractice, type CorrectionPractice, type Prep
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
 import { citationAnchors, citedSpan, recallsForm, recordNoticedTargets } from './noticed-targets.ts';
 import { noticeSourcesFor, type NoticeRequest } from './situations/notice.ts';
-import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RetryJudgment } from './situations/feedback.ts';
+import { FEEDBACK_PROMPT, type CorrectionCallback, type RecallCallback, type RecallProposal, type RetryJudgment } from './situations/feedback.ts';
 import {
   addJudgment, appendEvent, createRecordTables, events as recordEvents, formsIn, judgedToday, judgments as recordJudgments,
   eventById, hasRecord, recentExternalMoments, recentRefreshSentences, skippedPracticeForms, type RecordedEvent, meta, nextUnjudged, productionKinds, setMeta, targets as recordTargets, targetByForm, upsertTarget, type Target, type NewEvent, type JudgmentRecord, type NoticedCorrection,
@@ -95,8 +95,8 @@ import { targetStates, signalsFrom, type ChoiceJudgment, type Ranked } from './p
 import {
   AHEAD, DAILY_TARGET_SECONDS, MAX_FAILURES, MISSED_REVIEW_SECONDS, MORE_MISSED_SECONDS, RECALL_GAP,
   cardSeconds, cardsInPracticeDay, closesWork, currentCard, dueAllowed, finishCard, finishesSession, formsFor, freshAllowed,
-  needsCard, newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduledOpening, scheduleReserved, settleWrap, stale, wrappingUp,
-  type CardKind, type Purpose, type TutorPurpose, type Session, type Stage,
+  needsCard, newSession, noteFailure, openWork, pendingWork, reservationSlots, resume, rollPracticeDay, scheduledOpening, scheduleReserved, settleWrap, stale, wrappingUp,
+  type CardKind, type Purpose, type Reservation, type TutorPurpose, type Session, type Stage,
 } from './session.ts';
 
 const text = z.string().trim().min(1).max(8000);
@@ -325,6 +325,7 @@ export type QueuedCard = Omit<Card, 'kind'> & {
   refresher?: { note: string; callback: string };
   refreshChoice?: Extract<Action, { type: 'refreshChoice' }>['choice'];
   followUp?: QueuedCard;
+  secondFollowUp?: QueuedCard;
   /** A miss can owe both the same exercise and a correction on a different expression. */
   retry?: QueuedCard;
   /** Stable exercise identity across retries, including when reviewing Past mistakes. */
@@ -969,7 +970,7 @@ function restsToday(card: QueuedCard, forms: ReadonlySet<string>) {
 const matchesForms = (card: QueuedCard, forms: ReadonlySet<string>) => expressionForms(card).some(form => forms.has(form));
 /** Explicit targets in play, including the obligations opened by feedback. */
 const cardForms = (card: QueuedCard) => card.kind === 'reminder' ? removablePracticeForms(card)
-  : [...(card.targets ?? []), ...(card.kind === 'lesson' ? card.correction?.relatedForms ?? [] : []), ...(card.followUp?.targets ?? []), ...(card.retry?.targets ?? [])];
+  : [...(card.targets ?? []), ...(card.kind === 'lesson' ? card.correction?.relatedForms ?? [] : []), ...reservationSlots.flatMap(slot => card[slot]?.targets ?? [])];
 function formsInDeck(s: State) {
   return new Set([...s.pending, ...cardsInPracticeDay(s.practice)].filter(c => !c.contrastDismissed)
     .flatMap(c => [...cardForms(c).map(normalized), ...(c.curation?.forms ?? []).map(normalized), ...expressionForms(c)]));
@@ -1214,7 +1215,10 @@ const taughtSentences = (beats: Beat[]) =>
 function recentPracticePrompts(s: State): string[] {
   return [...new Set([
     ...s.attempts.filter(a => a.card.kind !== 'reminder' && a.card.kind !== 'read' && a.card.kind !== 'refresh').slice(-24).flatMap(a => cueParts(a.card)),
-    ...cardsInPracticeDay(s.practice).filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => [...cueParts(c), ...[c.followUp, c.retry, c.correctionRecall, c.contrastQuiz].flatMap(next => next ? cueParts(next) : [])]),
+    ...cardsInPracticeDay(s.practice).filter(c => c.kind !== 'reminder' && c.kind !== 'read').flatMap(c => {
+      const reserved = [...reservationSlots.map(slot => c[slot]), c.correctionRecall, c.contrastQuiz];
+      return [...cueParts(c), ...reserved.flatMap(next => next ? cueParts(next) : [])];
+    }),
     ...(s.practice.wordLapses ?? []).flatMap(lapse => lapse.variants.flatMap(cueParts)),
     ...s.pending.flatMap(cueParts),
   ])];
@@ -1724,7 +1728,7 @@ function duplicateCard(s: State, card: QueuedCard) {
   const forms = new Set(expressionForms(card));
   if (forms.size && cardsInPracticeDay(s.practice).some(c =>
     (c.kind === 'lesson' && card.stage !== 'first' && matchesForms(c, forms)) ||
-    [c.retry, c.followUp].some(closer => closer && matchesForms(closer, forms)))) return true;
+    reservationSlots.some(slot => c[slot] && matchesForms(c[slot], forms)))) return true;
   const previous = recentPracticePrompts(s);
   return repeatsCard(card, previous) || !!(card.followUp && repeatsCard(card.followUp, previous)) ||
     !!(card.correctionRecall && repeatsRecall(card.correctionRecall.answer, card.correctionRecall, previous));
@@ -2401,12 +2405,9 @@ function applyGradedFeedback(s: State, id: string, response: SituationOutput<'fe
     if (canSchedule) {
       // On a missed retry, only an explicit contrast may replace its prepared cue.
       const proposed = response.callback;
-      let callback = proposed && 'form' in proposed && (!onRetry || choice === 'contrast') ? proposed : null;
-      if (choice === 'contrast' || p.mode === 'Daily mix')
-        callback = usableCallback(attempt.card, callback, outbox, choice === 'contrast');
-      if (callback && repeatsRecall(callback.form, callback.recall, recentPracticePrompts(s))) callback = null;
+      const callback = proposed && !('kind' in proposed) && (!onRetry || choice === 'contrast') ? proposed : null;
       applied = applyRetryChoice(s, attempt, choice, callback, at, outbox);
-      if (applied === 'release' && attempt.result.outcome !== 'revealed') attempt.result.retryReleased = true;
+      if ((applied === 'release' || applied === 'focus') && attempt.result.outcome !== 'revealed') attempt.result.retryReleased = true;
     }
     outbox.judgments.push(...feedbackJudgments(attempt, response, applied, at, backend));
   } else if (showing) {
@@ -2552,7 +2553,7 @@ function discardRetiredPractice(s: State, inputs: Retirement & Pick<PracticeInpu
     // A completed open card may owe a correction on a different word. Release
     // each reservation by its own target. Never edit the copy kept with an attempt.
     let opener = card;
-    for (const slot of ['retry', 'followUp'] as const) {
+    for (const slot of reservationSlots) {
       if (card[slot] && retiredCard(card[slot], inputs)) {
         opener = { ...opener };
         delete opener[slot];
@@ -2699,7 +2700,7 @@ function presentPracticeCard(s: State, formerlyShown: string | undefined, inputs
 }
 
 /** Reserve a closer or attach to work already owed on this form. */
-function reserveReinforcement(p: Practice, opener: QueuedCard, attemptId: string, slot: 'retry' | 'followUp',
+function reserveReinforcement(p: Practice, opener: QueuedCard, attemptId: string, slot: Reservation,
   closer: QueuedCard, owed: PracticeWork[]) {
   const forms = expressionForms(closer);
   const shared = owed.filter(hasExpression).find(work => workForms(work).some(form => forms.includes(form)));
@@ -2719,13 +2720,15 @@ function reserveReinforcement(p: Practice, opener: QueuedCard, attemptId: string
   prior.reinforcedFor = [...others, { ...key, forms: [...new Set([...workForms(shared), ...forms])] }];
 }
 
-function correctionCard(attempt: Attempt, callback: RecallCallback): QueuedCard {
+function correctionCard(attempt: Attempt, callback: RecallCallback, part = false): QueuedCard {
   const { card } = attempt;
   const closer: QueuedCard = {
     id: randomUUID(), kind: 'recall', purpose: 'weakness', ...fromEncounter(cardEncounter(card)), targets: [callback.form],
     followUpTo: card.id, sourceAnswerId: attempt.id, answer: callback.form, choices: [], ...callback.recall,
   };
-  if (attempt.result.correct === false && matchesForms(card, new Set(expressionForms(closer)))) {
+  // A shorter retrieval can itself be the tracked target of a longer blank.
+  // Its own attempts must stay separate from retries of the full exercise.
+  if (!part && attempt.result.correct === false && matchesForms(card, new Set(expressionForms(closer)))) {
     closer.retryOf = card.retryOf ?? card.id;
     closer.reinforcedForms = expressionForms(card);
   }
@@ -2927,11 +2930,11 @@ type RetryChoice = RetryJudgment['choice'];
 /** Feedback can arrive during the gap. Identify the obligation in the played prefix,
  * including a retry already placed farther ahead. Once its closer is answered, a
  * subsequent miss owns its own decision. */
-function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | undefined, callback: RecallCallback | null, at: string,
-  outbox: Pick<Outbox, 'events' | 'skippedForms' | 'corrections'> & Retirement): RetryChoice {
+function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | undefined,
+  proposal: RecallProposal | null, at: string, outbox: PracticeOutbox): RetryChoice {
   const p = s.practice;
   const session = p.session;
-  if (!session || session.ended || attempt.flagged || (!callback && requested !== 'release')) return 'keep';
+  if (!session || session.ended || attempt.flagged || (!proposal && requested !== 'release')) return 'keep';
   const played = p.cards.slice(0, p.index + Number(!!p.result));
   const index = played.findIndex(c => c.id === attempt.card.id);
   if (index < 0) return 'keep';
@@ -2947,8 +2950,28 @@ function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | u
   const shown = currentCard(p);
   const prior = work && reservedCard(work);
   const lapse = work && sourceId && lapseFor(p, { form: work.form, attemptId: sourceId });
-  const proposed = callback && correctionCard(attempt, callback);
-  const correction = proposed && !retiredCard(proposed, outbox) && !blockedByCorrection(proposed, outbox.corrections()) ? proposed : null;
+  const focusing = !!proposal && 'parts' in proposal;
+  if (requested === 'focus' && !focusing) return 'keep';
+  if (focusing && (p.mode !== 'Daily mix' || work?.reservation !== 'retry' || prior?.id === shown?.id)) return 'keep';
+
+  // Validate the entire proposal against the current deck before releasing anything.
+  // A kept retry may already track the shorter expression. Reserving it twice
+  // would give two Skip controls the same form and source answer.
+  const otherWork = open.filter(w => w !== work || requested !== 'focus');
+  const recent = recentPracticePrompts(s);
+  const prepared: { callback: RecallCallback; card: QueuedCard }[] = [];
+  const callbacks = !proposal ? [] : focusing ? proposal.parts : [proposal];
+  for (const callback of callbacks) {
+    if ((requested === 'contrast' || p.mode === 'Daily mix') &&
+        !usableCallback(attempt.card, callback, outbox, requested === 'contrast')) continue;
+    if (repeatsRecall(callback.form, callback.recall, recent)) continue;
+    const card = correctionCard(attempt, callback, focusing);
+    if (retiredCard(card, outbox) || blockedByCorrection(card, outbox.corrections()) || restsToday(card, outbox.skippedForms())) continue;
+    if (focusing && otherWork.some(w => matchesForms(card, new Set(workForms(w))))) continue;
+    prepared.push({ callback, card });
+  }
+  if (focusing && !prepared.length) return 'keep';
+  const { card: correction, callback } = prepared[0] ?? {};
   const sameTarget = !!correction?.retryOf;
   // Older feedback could suggest a same-form callback without a retry decision.
   // An explicit keep preserves the existing retrieval.
@@ -2968,7 +2991,7 @@ function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | u
     detachSharedWork(p, opener, work, attempt.id);
   }
 
-  if (choice === 'release') {
+  if (choice === 'release' || choice === 'focus') {
     withdrawRetry();
     if (lapse) {
       lapse.released = true;
@@ -2978,8 +3001,6 @@ function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | u
     if (!correction || sameTarget) return choice;
   }
   if (!correction || !callback) return choice;
-  const forms = new Set(expressionForms(correction));
-  if (restsToday(correction, outbox.skippedForms())) return choice === 'contrast' ? 'keep' : choice;
   // A completed, skipped or flagged retry cannot be reopened by feedback. A first
   // Past mistakes attempt can still receive an ordinary correction without owing a retry.
   if (sameTarget && !work && (opener.attemptId || p.mode === 'Daily mix')) return 'keep';
@@ -3005,10 +3026,12 @@ function applyRetryChoice(s: State, attempt: Attempt, requested: RetryChoice | u
       correction.wordVariant = true;
     }
   }
-  const others = sameTarget && choice === 'contrast' ? [] : open.filter(w => w !== work || !sameTarget);
-  const reserved = reserveReinforcement(p, owner, attempt.id, 'followUp', correction, others);
-  if (reserved) outbox.events.push(callbackEvent(session, attempt, callback, reserved, at));
-  putAsideCards(s, forms);
+  const others = sameTarget && choice === 'contrast' ? [] : otherWork.filter(w => w !== work || !sameTarget);
+  for (const [i, item] of prepared.entries()) {
+    const reserved = reserveReinforcement(p, owner, attempt.id, i === 0 ? 'followUp' : 'secondFollowUp', item.card, others);
+    if (reserved) outbox.events.push(callbackEvent(session, attempt, item.callback, reserved, at));
+  }
+  putAsideCards(s, new Set(prepared.flatMap(item => expressionForms(item.card))));
   scheduleReserved(p, p.index + Number(!!shown));
   return choice;
 }
@@ -3600,7 +3623,7 @@ async function mutate(
       if (correct !== true && !previous && !c.contrastPair) {
         try {
           const response = await consult(backend, 'feedback', feedbackContext(s, c, a.answer));
-          callback = response.callback;
+          callback = response.callback && !('parts' in response.callback) ? response.callback : null;
           if (callback && 'form' in callback && p.mode === 'Daily mix' && correct === false)
             callback = usableCallback(c, callback, outbox);
           applyFeedbackText(outbox.observations, attempt, response);
@@ -4894,7 +4917,11 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
           continue;
         }
         const ctx = feedbackContext(s, pending.card, pending.answer, pending.translationOpened);
-        if (pending.card.kind === 'recall') ctx.retryTarget = pending.card.answer;
+        if (pending.card.kind === 'recall') {
+          ctx.retryTarget = pending.card.answer;
+          if (ctx.callbackAvailable && s.practice.mode === 'Daily mix' && !skippableWork(s.practice, pending.card).length)
+            ctx.partsAvailable = true;
+        }
         return ctx;
       }
       const legacy = s.attempts.find(a => a.id === id && a.pendingFeedback);

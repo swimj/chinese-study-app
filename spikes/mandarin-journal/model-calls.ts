@@ -156,12 +156,13 @@ export const modelCalls = {
   feedback: {
     purpose: 'Respond to an attempt and grade unlisted recalls or revisions.',
     input: { trigger: 'open answer or miss', message: 'submission', callbackAvailable: 'can schedule follow-up',
-      retryTarget: 'retry eligibility', previousPrompts,
+      retryTarget: 'retry eligibility', partsAvailable: 'can focus on a missed part', previousPrompts,
       source: { $: 'serialized card', ...cue, kind: 'grading task', expected: 'reference answer', format: 'writing task', instruction: 'revision goal',
         accepted: 'listed alternatives', targets: 'recall objective', explanation: 'intended usage', source: 'encounter' } },
     output: {
       reply: 'attempt review', observation: 'Tutor history', landed: 'writing outcome',
       callback: { form: 'follow-up target', reason: 'callback rationale', recall, kind: 'revision dispatch',
+        parts: { form: 'part of the missed answer', reason: 'evidence for practice', recall },
         sentence: 'revision prompt', instruction: 'revision direction', point: 'revision objective',
         issueParts: 'slip validation', fixes: 'repair validation' },
       retry: { choice: 'retry scheduling', reason: 'retry judgment' },

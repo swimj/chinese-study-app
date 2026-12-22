@@ -3,8 +3,9 @@
 import { DatabaseSync } from 'node:sqlite';
 import { hasRecallShadows, recallShadowTrace } from './recall-shadow-activity.ts';
 import { hasRecord } from './record.ts';
+import type { RetryJudgment } from './situations/feedback.ts';
 
-type RetryChoice = 'keep' | 'release' | 'contrast';
+type RetryChoice = RetryJudgment['choice'];
 
 type EvidenceBody = {
   text: string;

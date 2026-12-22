@@ -16,7 +16,7 @@ import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import { gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
 import { materialInstructions, materialPrompt, materialSchema } from './situations/practice.ts';
-import type { AlternativeJudgment, AmbiguousCueJudgment, CorrectionCallback, RetryJudgment } from './situations/feedback.ts';
+import type { AlternativeJudgment, AmbiguousCueJudgment, FeedbackCallback, RetryJudgment } from './situations/feedback.ts';
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { ContrastLessonRequest, ContrastLesson } from './situations/contrast-lesson.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
@@ -98,6 +98,8 @@ export interface TurnContext {
   };
   /** The current practice session can reserve a follow-up from this feedback. */
   callbackAvailable?: boolean;
+  /** This Daily mix recall can trade its retry for a smaller retrieval. */
+  partsAvailable?: boolean;
   /** The target of a missed typed recall whose retry the tutor can reconsider. */
   retryTarget?: string;
   /** Practice generation: the exercise forms this card may take, chosen by its purpose. */
@@ -120,7 +122,7 @@ export type TutorResult = {
   wordDecision?: WordDecision | null;
   reflection?: Reflection | null;
   observation?: string | null;
-  callback?: CorrectionCallback | null;
+  callback?: FeedbackCallback | null;
   retry?: RetryJudgment | null;
   valid_alternative?: AlternativeJudgment | null;
   ambiguous_cue?: AmbiguousCueJudgment | null;

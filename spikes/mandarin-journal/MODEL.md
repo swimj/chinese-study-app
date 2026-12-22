@@ -197,7 +197,9 @@ The hint and sentence together must give a fair chance to answer.
 Writers can sharpen the cue or accept other answers that fit.
 
 The learner can open a faithful English translation of the sentence.
-This preserves the draft and leaves the answer hidden. Feedback and
+The English hint and translation use gender only when the Chinese shows
+it. For 小雨 alone, use the name or neutral wording. 她 supports “she”.
+Opening the translation preserves the draft and leaves the answer hidden. Feedback and
 history always include the translation. Graders get the wording the
 learner saw, including the translation only if opened. Opening it carries
 no penalty and has no role in scheduling. Older cards keep their original cue.
@@ -294,6 +296,23 @@ the work from that miss or supply a fresh contrast. Release preserves the
 grade and independent work owed to other cards. A correction for the same
 target can share its retry. A correction for another expression can reserve
 its own recall.
+
+When a long typed answer bundles several useful expressions, the tutor can
+[focus on a part](../../docs/evaluation/trials/2026-12-21-phrase-parts/README.md)
+after a miss. Prefer the spot where the learner sounded a little unnatural.
+For example, 升级了 after 称为 describes an event where the speaker needs a
+label. A new sentence about a library renovation can give 全面升级 another
+use. If the learner already wrote 一次全面升级, look instead at what they
+needed to say about visibility. Keep a whole unit such as 看不出来 together.
+
+Usually one part earns a turn. Two need separate reasons, and sometimes
+the original retry is enough. Each part is a fresh short recall with
+its own target and follows the usual gap and **Wrap up** rules. The parts
+replace the full retry for this session unless the tutor deliberately
+keeps it for a separate purpose. If the follow-up cannot be reserved, the
+ordinary retry stands. The learner can set aside either part independently.
+This option applies to the initial Daily mix miss. It adds no follow-up
+on credit, **Show me** or a Past mistakes replay.
 
 A [single-word lapse](word-lapse.ts) needs two successes after the latest
 miss unless released or set aside. The original exercise remains available
