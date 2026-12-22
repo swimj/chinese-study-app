@@ -300,6 +300,8 @@ test('recall writers share construction boundaries while only flexible formats o
     const instructions = instructionsFor(name);
     assert.equal(instructions.split(constructionBoundary).length, 2, name);
     assert.equal(instructions.split(clozeEnglish).length, 2, name);
+    assert.match(instructions, /its own expression in the intended sense, even inside a longer answer/, name);
+    assert.match(instructions, /从外看，这栋楼很普通。.*从外看不出来.*看 belongs to 看不出来/, name);
     assert.match(instructions, /one main thing to retrieve/);
     assert.match(instructions, /blank one complete part/);
     assert.match(instructions, /把这件事看得太绝对/);
