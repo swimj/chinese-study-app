@@ -17,6 +17,7 @@ import { sealedJournal } from './sealed.ts';
 import { connect } from './fixture.ts';
 import * as containers from './containers.mjs';
 import { request as http } from 'node:http';
+import { createConnection } from 'node:net';
 
 const container = !!process.env.JOURNAL_TEST_NETWORK;
 const admin = connect('postgres');
@@ -532,6 +533,23 @@ async function conversations(page, owner, f, own, other) {
   await stop(worker);
 }
 
+// Model a proxy dial that never carried a request alongside an accepted write.
+// The idle connection must close on SIGTERM while the write can still finish.
+async function restartDuringStalePositionUpdate(owner, path, headers, data, restartWeb) {
+  const idle = createConnection(8787, '127.0.0.1');
+  try {
+    await once(idle, 'connect');
+    const accepted = hold('reading.accepted', owner);
+    const pending = api.post(path + '/position', { headers, data });
+    const held = await accepted;
+    const closed = once(idle, 'close', { signal: AbortSignal.timeout(5000) });
+    const [response] = await Promise.all([pending, restartWeb(), closed.then(held.release)]);
+    assert.equal(response.status(), 412);
+  } finally {
+    idle.destroy();
+  }
+}
+
 async function readAcrossDevices(owner, phone, own, other, restartWeb) {
   const path = '/api/readings/' + hostedId(owner, 'reading', 'web');
   const read = async headers => (await api.get(path, { headers })).json();
@@ -554,6 +572,8 @@ async function readAcrossDevices(owner, phone, own, other, restartWeb) {
   const fit = page => page.evaluate(() => document.documentElement.scrollWidth <= innerWidth &&
     [...document.querySelectorAll('#reading article, #shelf')].every(el => el.scrollWidth <= el.clientWidth));
   async function open(page) {
+    // After a reload the button exists before Clerk resolves the session.
+    await page.locator('#library').waitFor();
     await page.locator('#library').press('Enter');
     const entry = page.locator('#shelf button').filter({ hasText: book.title });
     await entry.waitFor();
@@ -581,13 +601,11 @@ async function readAcrossDevices(owner, phone, own, other, restartWeb) {
   await phone.locator('#reading > div > button').first().click();
   await phone.locator('#shelf button').filter({ hasText: book.title }).waitFor();
   const latest = await read(own);
-  assert.equal((await api.post(path + '/position', { headers: own, data: move })).status(), 412);
   assert.equal(latest.finished, false);
   await browser.close();
-  await restartWeb();
+  await restartDuringStalePositionUpdate(owner, path, own, move, restartWeb);
 
   const desktop = await visit(1000, 'C');
-  const fresh = await headers('C');
   const second = await open(desktop);
   assert.ok(await atBookmark(second));
   assert.equal(await second.locator('[data-bookmark] p').textContent(), book.paragraphs[latest.progress.at - 1].text);
@@ -601,6 +619,7 @@ async function readAcrossDevices(owner, phone, own, other, restartWeb) {
   const saved = desktop.waitForResponse(r => r.url().endsWith('/position') && r.ok());
   await second.getByRole('button', { name: 'Bookmark paragraph 4', exact: true }).press('Enter');
   await saved;
+  const fresh = await headers('C');
   const rewound = await read(fresh);
   assert.equal(rewound.bookmark, book.paragraphs[3].id);
   assert.equal(rewound.finished, true);
@@ -711,7 +730,7 @@ async function exercise() {
     await stop(web);
     web = await launch('web');
   };
-  const owner = await isolation({ api, db, cwd, headers, launch, restartWeb, stop, operator, visit,
+  const owner = await isolation({ api, db, cwd, headers, bearer, launch, restartWeb, stop, operator, visit,
     closeBrowser: () => browser.close(), screenshots, note });
   await reopenImport(restartWeb);
   return { worker: await launch('run-worker'), owner };

@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
+import type { Socket } from 'node:net';
 import { z } from 'zod';
 import { AttachmentError } from '../attachments.ts';
 import { authenticate, InvalidToken } from './auth.ts';
@@ -209,7 +210,18 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, conn
     res.end();
   });
 });
+
+// A proxy can open a connection and never send a request. Node 24's close()
+// stops the header timeout sweep but leaves those sockets open.
+const awaitingRequest = new Set<Socket>();
+server.on('connection', socket => {
+  awaitingRequest.add(socket);
+  socket.once('close', () => awaitingRequest.delete(socket));
+});
+server.on('request', req => awaitingRequest.delete(req.socket));
+
 server.listen(address, () => console.log('Journal web ready'));
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
   server.close(async () => { await pool.end(); release.close(); });
+  for (const socket of awaitingRequest) socket.destroy();
 });
