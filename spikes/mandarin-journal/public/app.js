@@ -246,8 +246,19 @@ if (ui.pending?.type === 'readingPosition' && !ui.pending.setBookmark) {
   delete ui.pending;
   persist();
 }
+function resumeOnReload(documentId) {
+  const kind = route().kind === 'library' ? 'library' : 'source';
+  const plain = href('read', kind, documentId);
+  const origin = location.hash;
+  if (origin === plain) return;
+  history.replaceState(history.state, '', plain);
+  // A Set bookmark queued or in flight on this passage still belongs here.
+  for (const action of [ui.pending, ...ui.readingPositions]) {
+    if (action?.bookmarkOrigin === origin && action.documentId === documentId) action.bookmarkOrigin = plain;
+  }
+}
 const reader = createReading({
-  pendingPositions: ui.readingPositions, persist,
+  pendingPositions: ui.readingPositions, persist, resumeOnReload,
   async savePosition(action) {
     // sendAction pauses practice polling, which may be needed for feedback.
     let updated;
@@ -2070,10 +2081,8 @@ async function runAction(action) {
     if (follow) followConversation(action.type);
     if (currentImport()) reader.imported(documentId);
     if (action.type === 'readingPosition' && action.setBookmark && page === 'read' &&
-        reader.documentId() === action.documentId && location.hash === (bookmarkOrigin ?? startingHash)) {
-      // Exact passage and annotation links should now reload at the chosen bookmark.
-      const kind = route().kind === 'library' ? 'library' : 'source';
-      history.replaceState(null, '', href('read', kind, action.documentId));
+        reader.documentId() === action.documentId && location.hash === (action.bookmarkOrigin ?? startingHash)) {
+      resumeOnReload(action.documentId);
       reader.bookmarkSaved();
     }
     if (action.type === 'capture') {

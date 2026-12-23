@@ -228,7 +228,7 @@ export function readingOffer(state) {
     return {
       documentId: id, title: doc.title, paragraphId,
       progress: { ...progress, bookmarkedAt: reading.bookmarkedAt[id] },
-      href: '#read/source/' + encodeURIComponent(id + '/' + paragraphId),
+      href: '#read/source/' + encodeURIComponent(id),
     };
   }
   const latest = visible.findLast(importedDocument);

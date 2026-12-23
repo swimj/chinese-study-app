@@ -84,7 +84,7 @@ export function paragraphAtScroll(scroller, rows, currentParagraphId) {
 }
 
 export function createReading({
-  pendingPositions, persist, savePosition,
+  pendingPositions, persist, savePosition, resumeOnReload,
   host, importPanel, loadParagraphs, submit, canSubmit, getPending, retryPending, chatAboutReading, openImported, openAnnotation, refreshAnnotations,
 }) {
   let state;
@@ -99,6 +99,7 @@ export function createReading({
   let positionTimer;
   let scrollIntent = 0;
   let currentParagraphId;
+  let passageHash;
   let importRevision = 0;
   let preview;
   let pasteUrl;
@@ -397,6 +398,7 @@ export function createReading({
   async function enter(reference, fromLibrary) {
     documentRequest?.abort();
     active = true;
+    passageHash = undefined;
     scrollIntent = 0;
     backLabel.textContent = fromLibrary ? 'Library' : 'Home';
     back.href = fromLibrary ? '#library' : '#home';
@@ -445,6 +447,7 @@ export function createReading({
     const firstParagraphId = documentView.paragraphs[0].id;
     const position = rows.has(bookmark) ? bookmark : firstParagraphId;
     const paragraphId = source.paragraphId || position;
+    if (source.paragraphId) passageHash = location.hash;
     currentParagraphId = paragraphId;
     scroller.scrollTop = 0;
     if (source.paragraphId || paragraphId !== firstParagraphId) focusPassage(paragraphId);
@@ -518,6 +521,9 @@ export function createReading({
     if (last?.documentId === documentView.id && !last.setBookmark && !last.id) {
       if (index > paragraphIndex(documentView, last.paragraphId)) last.paragraphId = paragraphId;
     } else pendingPositions.push({ documentId: documentView.id, paragraphId });
+    // The tab can recover queued progress before the server acknowledges it.
+    // Only retire the link we entered, never a visit or a new navigation.
+    if (!opening && location.hash === passageHash) resumeOnReload(documentView.id);
     persist();
     window.clearTimeout(positionTimer);
     if (!delay || index === documentView.paragraphs.length - 1) {

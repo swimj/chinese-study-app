@@ -124,3 +124,158 @@ fixtureTest('an explicit bookmark still offers Retry and confirms only after suc
   const state = await (await page.request.get(fixtureURL + '/api/state')).json();
   expect(state.reading.positions['after-the-show']).toBe('street');
 });
+
+function paragraph(page, id) {
+  return page.locator('.reader-prose').filter({ has: page.locator('[data-annotation-block="' + id + '"]') });
+}
+
+// Put this paragraph just across the reader's tracking line. Native wheel
+// distances differ across engines and mobile WebKit has no mouse wheel.
+async function scrollToParagraph(page, id) {
+  return paragraph(page, id).evaluate(row => {
+    const scroller = row.closest('.reader-scroll');
+    const line = scroller.getBoundingClientRect().top + scroller.clientHeight / 3;
+    const deltaY = row.getBoundingClientRect().top - line + 10;
+    scroller.dispatchEvent(new WheelEvent('wheel', { deltaY }));
+    const scrolled = new Promise(resolve => scroller.addEventListener('scroll', resolve, { once: true }));
+    scroller.scrollTop += deltaY;
+    const top = scroller.scrollTop;
+    return scrolled.then(() => top);
+  });
+}
+
+function savedPosition(page, paragraphId) {
+  return page.waitForResponse(response => response.url().endsWith('/api/action') &&
+    response.request().postDataJSON().paragraphId === paragraphId);
+}
+
+fixtureTest('reload from Home resumes where scrolling saved the bookmark', async ({ page, fixtureURL }) => {
+  await page.goto(fixtureURL);
+  await page.getByRole('link', { name: /^Read 河边的报刊亭/ }).click();
+  await expect(paragraph(page, 'key')).toBeFocused();
+  const saved = savedPosition(page, 'clock');
+  await scrollToParagraph(page, 'clock');
+  const state = await (await saved).json();
+  expect(state.reading.positions['riverside-kiosk']).toBe('clock');
+  await page.reload();
+  await expect(paragraph(page, 'clock')).toBeFocused();
+  await expect(paragraph(page, 'clock')).toBeInViewport();
+  await expect(page.locator('.reader-home')).toHaveText('←Home');
+});
+
+for (const failure of ['stalled', 'failed']) {
+  fixtureTest('reload on an old Home link recovers progress after a save has ' + failure, async ({ page, fixtureURL }) => {
+    const attempted = Promise.withResolvers();
+    await page.route('**/api/action', route => {
+      if (route.request().postDataJSON().paragraphId !== 'clock') return route.continue();
+      attempted.resolve();
+      if (failure === 'failed') return route.fulfill({ status: 503, json: { error: 'Unavailable' } });
+    });
+    await page.goto(fixtureURL + '/#read/source/riverside-kiosk%2Fkey');
+    await expect(paragraph(page, 'key')).toBeFocused();
+    const result = failure === 'failed' ? savedPosition(page, 'clock') : attempted.promise;
+    await scrollToParagraph(page, 'clock');
+    await result;
+    await page.reload();
+    await expect(paragraph(page, 'clock')).toBeFocused();
+    const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+    expect(state.reading.positions['riverside-kiosk']).toBe('key');
+  });
+}
+
+for (const link of ['passage', 'margin note']) {
+  fixtureTest(link + ' survives reload until reading ahead, without navigating away', async ({ page, fixtureURL }) => {
+    const state = await (await page.request.get(fixtureURL + '/api/state')).json();
+    const note = state.annotationThreads.find(t => t.anchor.quote === '旧报刊亭');
+    const panel = page.getByRole('dialog', { name: 'Margin note' });
+    const passage = link === 'passage';
+    const target = passage ? '#read/library/riverside-kiosk%2Fopening' : '#read/annotation/' + encodeURIComponent(note.id);
+    const back = passage ? 'Library' : 'Home';
+    const origin = fixtureURL + (passage ? '/#library' : '/#home');
+    await page.goto(origin);
+    await page.goto(fixtureURL + '/' + target);
+    for (const reload of [false, true]) {
+      if (reload) await page.reload();
+      await expect(paragraph(page, 'opening')).toBeInViewport();
+      if (!passage) await expect(panel).toContainText(note.anchor.quote);
+      await expect(passage ? paragraph(page, 'opening') : panel).toBeFocused();
+      await expect(page).toHaveURL(fixtureURL + '/' + target);
+      await expect(page.locator('.reader-home')).toHaveText('←' + back);
+    }
+    const saved = savedPosition(page, 'clock');
+    const top = await scrollToParagraph(page, 'clock');
+    await expect(page).toHaveURL(fixtureURL + '/#read/' + (passage ? 'library' : 'source') + '/riverside-kiosk');
+    expect((await saved).ok()).toBe(true);
+    await expect(passage ? paragraph(page, 'opening') : panel).toBeFocused();
+    expect(await page.locator('.reader-scroll').evaluate(el => el.scrollTop)).toBe(top);
+    await expect(page.locator('.reader-home')).toHaveText('←' + back);
+    await page.reload();
+    await expect(paragraph(page, 'clock')).toBeFocused();
+    await expect(panel).toBeHidden();
+    await expect(page.locator('.reader-home')).toHaveText('←' + back);
+    await page.goBack();
+    await expect(page).toHaveURL(origin);
+  });
+}
+
+fixtureTest('rereading leaves the passage link intact until Set bookmark moves back', async ({ page, fixtureURL }) => {
+  await expect(await page.request.post(fixtureURL + '/api/action', { data: {
+    id: crypto.randomUUID(), type: 'readingPosition', documentId: 'riverside-kiosk', paragraphId: 'clock',
+  } })).toBeOK();
+  const target = fixtureURL + '/#read/library/riverside-kiosk%2Fopening';
+  await page.goto(target);
+  await expect(paragraph(page, 'opening')).toBeFocused();
+  await scrollToParagraph(page, 'umbrellas');
+  await expect(page).toHaveURL(target);
+  await page.getByRole('button', { name: 'Go to bookmark' }).click();
+  await expect(paragraph(page, 'clock')).toBeFocused();
+  await scrollToParagraph(page, 'key');
+  await expect(page).toHaveURL(target);
+  await page.getByRole('button', { name: 'Set bookmark' }).click();
+  await expect(page.locator('.bookmark-status')).toHaveText('Bookmark set');
+  await page.reload();
+  await expect(paragraph(page, 'key')).toBeFocused();
+});
+
+fixtureTest('reading on preserves an outstanding lookup at the new paragraph', async ({ page, fixtureURL }) => {
+  const lookup = Promise.withResolvers();
+  await page.route('**/api/reader-lookup', route => lookup.resolve(route));
+  await page.goto(fixtureURL + '/#read/source/riverside-kiosk%2Fumbrellas');
+  const row = paragraph(page, 'umbrellas');
+  await expect(row).toBeFocused();
+  await row.getByRole('button', { name: /^Look up/ }).press('Enter');
+  const request = await lookup.promise;
+  await expect(page.locator('.an-gloss')).toHaveText('Looking up…');
+  await scrollToParagraph(page, 'umbrellas');
+  await expect(page).toHaveURL(/#read\/source\/riverside-kiosk$/);
+  await request.fulfill({ json: { start: 0, end: 3, answer: { gloss: 'the next day' } } });
+  await expect(page.locator('.an-gloss')).toHaveText('the next day');
+});
+
+fixtureTest('an outstanding Set bookmark confirms after reading on, and the later save leaves another reading alone',
+  async ({ page, fixtureURL }) => {
+    const manual = Promise.withResolvers();
+    const automatic = Promise.withResolvers();
+    await page.route('**/api/action', route => {
+      const action = route.request().postDataJSON();
+      if (action.setBookmark) return manual.resolve(route);
+      if (action.paragraphId === 'clock') return automatic.resolve(route);
+      return route.continue();
+    });
+    await page.goto(fixtureURL + '/#read/library/riverside-kiosk%2Fkey');
+    await expect(paragraph(page, 'key')).toBeFocused();
+    await page.getByRole('button', { name: 'Set bookmark' }).click();
+    const held = await manual.promise;
+    await scrollToParagraph(page, 'clock');
+    await expect(page).toHaveURL(/#read\/library\/riverside-kiosk$/);
+    await held.continue();
+    await expect(page.locator('.bookmark-status')).toHaveText('Bookmark set');
+    const late = await automatic.promise;
+    const other = fixtureURL + '/#read/source/after-the-show%2Fstreet';
+    await page.goto(other);
+    await expect(paragraph(page, 'street')).toBeFocused();
+    const visit = savedPosition(page, 'opening');
+    await late.continue();
+    await visit;
+    await expect(page).toHaveURL(other);
+  });
