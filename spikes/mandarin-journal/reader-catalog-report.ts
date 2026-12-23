@@ -1,3 +1,4 @@
+import type { JournalStorage } from './journal-storage.ts';
 // Read the same catalog the reader uses. Reporting never schedules work.
 import { parseArgs } from 'node:util';
 import { z } from 'zod';
@@ -33,7 +34,7 @@ function decisionReferences(row: ReaderDecisionRow, receipt: GrowthReceipt | und
   return { release: release ?? null, candidates, selected, linked };
 }
 
-function changesReport(databasePath: string, catalog: ReaderCatalogStore, query: string, json: boolean, limit: number) {
+function changesReport(databasePath: JournalStorage, catalog: ReaderCatalogStore, query: string, json: boolean, limit: number) {
   const ledger = readerLedger(databasePath);
   const superseded = new Set(catalog.receipts().filter(receipt => !receipt.flagged).map(receipt => receipt.previousDecisionId));
   const id = z.uuid().safeParse(query);
@@ -88,7 +89,7 @@ function changesReport(databasePath: string, catalog: ReaderCatalogStore, query:
   return lines.join('\n\n') || 'No matching lookup decisions.';
 }
 
-export function dictionaryReport(databasePath: string, args: string[], catalog = openReaderCatalog(databasePath), changeLimit = Infinity) {
+export function dictionaryReport(databasePath: JournalStorage, args: string[], catalog = openReaderCatalog(databasePath), changeLimit = Infinity) {
   const { values, positionals } = parseArgs({ args, allowPositionals: true, options: {
     changes: { type: 'boolean' }, json: { type: 'boolean' },
   } });
@@ -111,7 +112,7 @@ function escapeHtml(text: string) {
   return text.replaceAll('&', '&amp;').replaceAll('<', '&lt;').replaceAll('>', '&gt;').replaceAll('"', '&quot;');
 }
 
-export function dictionaryPage(databasePath: string, params: URLSearchParams, catalog = openReaderCatalog(databasePath)) {
+export function dictionaryPage(databasePath: JournalStorage, params: URLSearchParams, catalog = openReaderCatalog(databasePath)) {
   const changes = params.get('view') === 'changes';
   const query = params.get('q') || '';
   const args = changes ? ['--changes'] : [];

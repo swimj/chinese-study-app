@@ -18,10 +18,9 @@ export async function authenticate(pool: Pool, config: ReturnType<typeof browser
       typeof sub !== 'string' || !/^user_[a-zA-Z0-9]+$/.test(sub) ||
       typeof sid !== 'string' || !/^sess_[a-zA-Z0-9]+$/.test(sid)) throw new InvalidToken();
 
-  const created = payload.session_created_at;
   const { rows } = await pool.query<Identity>(
-    'select learner_id as "learnerId", generation from journal.resolve_identity($1, $2, $3)',
-    [config.issuer, sub, Number.isSafeInteger(created) ? created : null]);
+    'select learner_id as "learnerId", generation from journal.resolve_identity($1, $2)',
+    [config.issuer, sub]);
   const binding = rows[0];
   if (!binding) throw new AccessDenied();
   const view = createHash('sha256')

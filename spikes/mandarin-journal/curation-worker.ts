@@ -1,3 +1,4 @@
+import type { JournalStorage } from './journal-storage.ts';
 import { materialOnly, openWritingEnabled } from './open-writing.ts';
 // Comparisons only add plans. The original decision owns the card through
 // preparation, temporary holds, assignment or concrete retirement.
@@ -44,7 +45,7 @@ export type ReviewCandidate = Candidate & {
 };
 type Options = {
   db: DatabaseSync;
-  path: string;
+  path: JournalStorage;
   zone: () => string;
   compare?: Compare;
   review: (passId: string) => Promise<void>;
@@ -569,7 +570,7 @@ export function curationWorker(options: Options) {
       (SELECT max(id) FROM targets) AS f, (SELECT revision FROM journal) AS journal`).get();
     if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='lookup_admissions'").get())
       Object.assign(counts!, db.prepare('SELECT max(rowid) AS admission FROM lookup_admissions').get());
-    return JSON.stringify(counts) + '/' + statSync(path + '.lookups', { throwIfNoEntry: false, bigint: true })?.mtimeNs;
+    return JSON.stringify(counts) + '/' + (typeof path === 'string' ? statSync(path + '.lookups', { throwIfNoEntry: false, bigint: true })?.mtimeNs : path.lookupRevision);
   }
   let observed = stamp();
   function tick() {

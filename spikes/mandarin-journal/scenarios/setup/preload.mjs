@@ -13,7 +13,13 @@ function blocked(destination) {
 }
 
 // Also stop non-fetch clients (including the article importer) before DNS or TCP.
-Socket.prototype.connect = () => blocked('socket');
+const connect = Socket.prototype.connect;
+Socket.prototype.connect = function (...args) {
+  const path = process.env.JOURNAL_SOCKET;
+  if (path && /^\/tmp\/journal\.[a-zA-Z0-9]{8}$/.test(path) && args[0] === path + '/.s.PGSQL.5432')
+    return connect.apply(this, args);
+  return blocked('socket');
+};
 for (const api of [dns, dns.promises]) {
   for (const key of Object.keys(api)) {
     if (!/^(lookup|resolve|reverse)/.test(key)) continue;

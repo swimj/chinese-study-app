@@ -20,7 +20,7 @@ export async function eventually(description, read) {
 
 // server.ts requires a nonzero port. Wait for its own listening message,
 // never a successful request to whatever process might own this port.
-async function availablePort() {
+export async function availablePort() {
   const socket = createServer();
   socket.listen(0, '127.0.0.1');
   await once(socket, 'listening');
@@ -30,6 +30,8 @@ async function availablePort() {
 }
 
 export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z') {
+  if (process.env.JOURNAL_SCENARIOS === 'postgres')
+    return (await import('./hosted.mjs')).hostedJournal(t, scripts, start);
   const folder = await mkdtemp(join(tmpdir(), 'journal-scenario-'));
   const models = providers(scripts);
   const failures = [];
@@ -123,18 +125,7 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z') {
     practice: () => json('/api/practice'),
     // Observe preparation in Model activity. Polling the learner's deck here
     // could itself assign a card, wake a worker or roll the day.
-    async prepared(scheduled = false) {
-      await eventually(scheduled ? 'scheduled review' : 'prepared practice', async () => {
-        const { calls } = await json('/api/operator/activity');
-        for (const id of new Set(calls.map(call => call.actionId))) {
-          const { preparation } = await json('/api/operator/activity/' + id);
-          if (preparation?.scheduled !== scheduled) continue;
-          const failed = preparation.cards.find(c => c.result === 'failed');
-          if (failed) assert.fail(failed.detail);
-          if (preparation.cards.some(c => c.status === 'ready')) return true;
-        }
-      });
-    },
+    prepared: scheduled => prepared(json, scheduled),
     async restart() { await stop(); await launch(); },
     async at(instant) {
       now = Date.parse(instant);
@@ -164,4 +155,17 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z') {
       return page;
     },
   };
+}
+
+export async function prepared(json, scheduled = false) {
+  await eventually(scheduled ? 'scheduled review' : 'prepared practice', async () => {
+    const { calls } = await json('/api/operator/activity');
+    for (const id of new Set(calls.map(call => call.actionId))) {
+      const { preparation } = await json('/api/operator/activity/' + id);
+      if (preparation?.scheduled !== scheduled) continue;
+      const failed = preparation.cards.find(c => c.result === 'failed');
+      if (failed) assert.fail(failed.detail);
+      if (preparation.cards.some(c => c.status === 'ready')) return true;
+    }
+  });
 }

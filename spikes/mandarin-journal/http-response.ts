@@ -44,17 +44,21 @@ export function journalResponse(req: IncomingMessage, res: ServerResponse, start
   }
 
   async function json(status: number, value: unknown) {
+    const raw = Buffer.from(JSON.stringify(value));
+    if (diagnostics && status === 200 && req.url === '/api/state' && value && typeof value === 'object') {
+      stateKeys = Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)
+        .map(([key, field]) => [key, Buffer.byteLength(JSON.stringify(field))]));
+    }
+    return jsonBytes(status, raw);
+  }
+
+  async function jsonBytes(status: number, raw: Buffer) {
     const encoding = jsonEncoding(req.headers['accept-encoding']);
     res.setHeader('Vary', 'Accept-Encoding');
     res.setHeader('Cache-Control', 'no-store');
     if (!encoding) {
       res.writeHead(406).end();
       return;
-    }
-    const raw = Buffer.from(JSON.stringify(value));
-    if (diagnostics && status === 200 && req.url === '/api/state' && value && typeof value === 'object') {
-      stateKeys = Object.fromEntries(Object.entries(value).filter(([, field]) => field !== undefined)
-        .map(([key, field]) => [key, Buffer.byteLength(JSON.stringify(field))]));
     }
     let body = raw;
     if (encoding === 'br') body = await brotli(raw, { params: { [constants.BROTLI_PARAM_QUALITY]: 4 } });
@@ -75,5 +79,5 @@ export function journalResponse(req: IncomingMessage, res: ServerResponse, start
     }
     res.write(data);
   }
-  return { end, json, line };
+  return { end, json, jsonBytes, line };
 }

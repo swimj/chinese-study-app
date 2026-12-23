@@ -1,187 +1,177 @@
+import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
 import type { Socket } from 'node:net';
-import { z } from 'zod';
-import { AttachmentError } from '../attachments.ts';
+import { assetFor, operatorOnly } from '../assets.ts';
+import { journalResponse } from '../http-response.ts';
 import { authenticate, InvalidToken } from './auth.ts';
 import { browserConfig, start, webAddress } from './config.ts';
-import { RequestConflict } from './capture.ts';
-import { history, reopen, save } from './storage/captures.ts';
-import { checkSession, signOut } from './storage/sessions.ts';
-import { AccessDenied } from './storage/transaction.ts';
-import { gesture, InvalidFocus, NoEntry } from './reader.ts';
-import * as chat from './storage/replies.ts';
-import * as reader from './storage/lookups.ts';
-import { library, openReading, savePosition } from './storage/readings.ts';
-import { stage } from './stages.ts';
+import { requireSession, signOut } from './storage/sessions.ts';
+import { AccessDenied, scoped, type RequestScope } from './storage/transaction.ts';
 
 const config = browserConfig();
 const address = webAddress();
-const maxBody = 1536 * 1024;
+const maxBody = 1024 * 1024;
 const { pool, release } = await start('web');
-const asset = (name: string) => readFileSync(new URL('./public/' + name, import.meta.url), 'utf8');
-const shell = asset('index.html').replaceAll('ISSUER', config.issuer).replaceAll('PUBLISHABLE', config.publishable);
-const client = asset('journal.js'), style = asset('journal.css');
-const requestKey = z.strictObject({ requestId: z.uuid() });
-const position = z.strictObject({ paragraphId: z.uuid(), revision: z.int().nonnegative(), setBookmark: z.boolean() });
-const capture = z.strictObject({
-  requestId: z.uuid(), note: z.string().max(20000).refine(value => !!value.trim()),
-  jpeg: z.base64().optional(),
-});
+const asset = (name: string) => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8');
+const shell = asset('sign-in.html').replaceAll('ISSUER', config.issuer).replaceAll('PUBLISHABLE', config.publishable);
+const client = asset('sign-in.js'), style = asset('sign-in.css');
 
-async function body(req: IncomingMessage) {
-  if (req.headers['content-type'] !== 'application/json') throw new AttachmentError(400, 'Expected JSON');
-  const chunks: Buffer[] = [];
-  let size = 0;
-  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
-    if ((size += chunk.length) > maxBody) throw new AttachmentError(413, 'Body too large');
-    chunks.push(chunk);
+const waiting = new Map<string, () => void>();
+const listener = await pool.connect();
+listener.on('error', () => process.exit(1));
+listener.on('notification', ({ payload }) => { if (payload) waiting.get(payload)?.(); });
+await listener.query('listen journal_reply');
+
+type Mail = {
+  draft: string; status: number | null; response_headers: Record<string, string | number>; response: Buffer;
+};
+
+async function deliver(scope: RequestScope, sid: string, key: string, stream: boolean, req: IncomingMessage, res: ServerResponse) {
+  // Session revocation stops reads of provisional deltas as well as final
+  // delivery. It cannot detach or retarget the accepted request.
+  if (stream) {
+    res.writeHead(200, { 'Content-Type': 'application/x-ndjson; charset=utf-8', 'X-Accel-Buffering': 'no' });
+    res.flushHeaders();
   }
-  let data: unknown;
-  try {
-    data = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(Buffer.concat(chunks)));
-  } catch {
-    throw new AttachmentError(400, 'Expected UTF-8 JSON');
+  let sent = '';
+  while (!res.destroyed) {
+    let wake!: () => void;
+    const signal = new Promise<void>(resolve => { wake = resolve; });
+    waiting.set(key, wake);
+    res.once('close', wake);
+    const timer = setTimeout(wake, 1000);
+    try {
+      const mail = await scoped(pool, scope, async (db, id) => {
+        await requireSession(db, sid);
+        const result = await db.query<Mail>(`select status,draft,response_headers,response from journal.requests
+          where learner_id=$1 and id=$2`, [id, key]);
+        const row = result.rows[0];
+        if (!row) throw new Error('Expired reply');
+        if (row.status !== null) await db.query('delete from journal.requests where learner_id=$1 and id=$2', [id, key]);
+        return row;
+      });
+      if (res.destroyed) return;
+      if (stream && mail.draft !== sent) {
+        // A worker may have restarted midway through a provisional stream.
+        // Only the committed final state is authoritative.
+        if (mail.draft.startsWith(sent)) {
+          res.write(mail.draft.slice(sent.length));
+          sent = mail.draft;
+        }
+      }
+      if (mail.status !== null) {
+        if (stream) {
+          if (mail.response_headers['Content-Type']?.toString().startsWith('application/x-ndjson')) res.end(mail.response);
+          else res.end(JSON.stringify({ type: 'error', status: mail.status, error: 'Unable to send this message.' }) + '\n');
+        } else if (mail.response_headers['Content-Type'] === 'application/json; charset=utf-8') {
+          if ('X-Journal-Time' in mail.response_headers) res.setHeader('X-Journal-Time', mail.response_headers['X-Journal-Time']);
+          await journalResponse(req, res, performance.now()).jsonBytes(mail.status, mail.response);
+        } else {
+          res.writeHead(mail.status, mail.response_headers);
+          res.end(mail.response);
+        }
+        return;
+      }
+      await signal;
+    } finally {
+      waiting.delete(key);
+      clearTimeout(timer);
+      res.off('close', wake);
+    }
   }
-  return data;
 }
 
-function parseCapture(data: unknown) {
-  const { requestId, note, jpeg } = capture.parse(data);
-  return { requestId, note, jpeg: jpeg === undefined ? null : Buffer.from(jpeg, 'base64') };
+function permitted(method: string | undefined, path: string) {
+  if (method === 'GET') return ['/api/state','/api/practice','/api/practice/attempt','/api/operator/activity',
+    '/operator/dictionary','/api/dev-notes'].includes(path) ||
+    /^\/api\/(attachments|reading|threads|operator\/activity|dev-notes\/screenshots)\//.test(path);
+  return method === 'POST' && ['/api/action','/api/attachments','/api/display','/api/practice/time',
+    '/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/capture-guide',
+    '/api/dev-notes','/api/dev-notes/screenshots'].includes(path);
 }
 
 async function route(req: IncomingMessage, res: ServerResponse) {
-  const send = (status: number, data = '', type = 'text/plain') => {
-    // Keep empty foreign and missing responses identical through a streaming proxy.
+  const send = (status: number, data: string | Buffer = '', type = 'text/plain') => {
     if (!data && status !== 204) res.setHeader('Content-Length', 0);
     res.writeHead(status, { 'Content-Type': type });
     res.end(data);
   };
-  const json = (data: unknown) => send(200, JSON.stringify(data), 'application/json');
-  const path = req.url ?? '';
-  const probe = address.host === '::' && req.method === 'GET' && path === '/health' &&
+  const url = req.url ?? '', path = url.split('?')[0];
+  const probe = address.host === '::' && req.method === 'GET' && url === '/health' &&
     req.headers.host === 'healthcheck.railway.app';
   if (req.headersDistinct.host?.length !== 1 ||
       (!probe && req.headers.host !== new URL(config.origin).host) ||
-      (req.headers.origin !== undefined && req.headers.origin !== config.origin)) return send(403);
+      ((req.method === 'POST' || req.headers.origin !== undefined) && req.headers.origin !== config.origin)) return send(403);
   const length = Number(req.headers['content-length'] ?? 0);
   if (length > maxBody) return send(413);
   if ((req.method !== 'POST' || path === '/api/sign-out') &&
       (req.headers['transfer-encoding'] || length > 0)) return send(400);
   if (req.method === 'GET') {
-    if (path === '/health') return send(200, 'ok');
+    if (url === '/health') return send(200, 'ok');
     if (path === '/') return send(200, shell, 'text/html; charset=utf-8');
-    if (path === '/journal.js') return send(200, client, 'text/javascript');
-    if (path === '/journal.css') return send(200, style, 'text/css');
+    if (path === '/sign-in.js') return send(200, client, 'text/javascript');
+    if (path === '/sign-in.css') return send(200, style, 'text/css');
+    if (!operatorOnly(path)) {
+      const resource = await assetFor(path, false);
+      if (resource) return send(200, resource.bytes, resource.type);
+    }
   }
-
-  const conversation = /^\/api\/(?:quick\/([a-f0-9-]{36})|saves\/([a-f0-9-]{36})\/tutor)(?:\/(retry|close))?$/.exec(path);
-  const piece = /^\/api\/saves\/([a-f0-9-]{36})(\/image)?$/.exec(path);
-  const lookup = /^\/api\/saves\/([a-f0-9-]{36})\/lookups(?:\/([a-f0-9-]{36})(?:\/(wrong)(?:\/([a-f0-9-]{36}))?)?)?$/.exec(path);
-  const reading = /^\/api\/readings(?:\/([a-f0-9-]{36})(\/position)?)?$/.exec(path);
-  const post = req.method === 'POST';
-  if (conversation) {
-    const [, thread, pieceId, action] = conversation;
-    if (!z.uuid().safeParse(thread ?? pieceId).success || (action === 'close' && !thread) ||
-        (!post && (action || req.method !== 'GET'))) return send(404);
-  } else if (path === '/api/quick') {
-    if (!post && req.method !== 'GET') return send(404);
-  } else if (reading) {
-    if (req.method !== (reading[2] ? 'POST' : 'GET') ||
-        (reading[1] && !z.uuid().safeParse(reading[1]).success)) return send(404);
-  } else if (lookup) {
-    const [, parent, id, wrong, flag] = lookup;
-    if ([parent, id, flag].some(value => value && !z.uuid().safeParse(value).success)) return send(404);
-    const list = !id;
-    const read = req.method === 'GET' && (!wrong || flag);
-    const write = post && (list || (wrong && !flag));
-    if (!read && !write) return send(404);
-  } else if (post ? !['/api/saves', '/api/sign-out'].includes(path) :
-    req.method !== 'GET' || (!piece && !['/api/view', '/api/saves'].includes(path))) return send(404);
-  if (post && req.headers.origin !== config.origin) return send(403);
-  const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
   if ('x-learner-id' in req.headers || 'x-journal-learner' in req.headers) return send(400);
-  if (path === '/api/sign-out') {
-    if (req.headers['x-journal-session'] !== sid) return send(409);
+  const { scope, view, sid } = await authenticate(pool, config, req.headers.authorization);
+  if (url === '/api/sign-out' && req.method === 'POST') {
+    if (req.headers['x-journal-session'] !== sid) return send(403);
     await signOut(pool, scope, sid);
     return send(204);
   }
-  await checkSession(pool, scope, sid);
-  if (path === '/api/view') return json({ view, sid });
-  if (req.headers['x-journal-view'] !== view) return send(409);
-  if (path === '/api/quick') {
-    const result = post ? await chat.startQuick(pool, scope, requestKey.parse(await body(req)).requestId)
-      : await chat.listQuick(pool, scope);
-    await checkSession(pool, scope, sid);
-    return json(result);
+  const operator = await scoped(pool, scope, async (db, id) => {
+    await requireSession(db, sid);
+    return (await db.query<{operator: boolean}>('select operator from journal.settings where learner_id=$1', [id])).rows[0].operator;
+  });
+  if (url === '/api/view' && req.method === 'GET') return send(200, JSON.stringify({ view, sid, operator }), 'application/json');
+  if (req.headers['x-journal-view'] !== view) return send(403);
+  if (operatorOnly(path) && !operator) return send(404);
+  if (req.method === 'GET' && (path === '/api/screen' || operatorOnly(path))) {
+    const resource = await assetFor(path === '/api/screen' ? '/' : path, operator);
+    if (resource) return send(200, resource.bytes, resource.type);
   }
-  if (conversation) {
-    const [, threadId, pieceId, action] = conversation;
-    const target: chat.Target = threadId ? { kind: 'quick', threadId } : { kind: 'tutor', pieceId };
-    let result;
-    if (!post) result = await chat.readMessages(pool, scope, target);
-    else if (action === 'close') {
-      z.strictObject({}).parse(await body(req));
-      result = await chat.closeQuick(pool, scope, threadId);
-    } else if (action === 'retry') {
-      const { jobId } = z.strictObject({ jobId: z.uuid() }).parse(await body(req));
-      result = await chat.retryReply(pool, scope, target, jobId);
-    } else {
-      const input = chat.sendBody.parse(await body(req));
-      await stage('reply.accepted', scope.learnerId);
-      result = threadId ? await chat.sendQuick(pool, scope, threadId, input)
-        : await chat.askTutor(pool, scope, pieceId, input);
-    }
-    await checkSession(pool, scope, sid);
-    return result ? json(result) : send(404);
+  if (!permitted(req.method, path)) return send(404);
+  const chunks: Buffer[] = [];
+  let size = 0;
+  for await (const chunk of req.iterator({ destroyOnReturn: false })) {
+    if ((size += chunk.length) > maxBody) { req.resume(); return send(413); }
+    chunks.push(chunk);
   }
-  if (reading) {
-    const id = reading[1];
-    if (post) {
-      const input = position.parse(await body(req));
-      await stage('reading.accepted', scope.learnerId);
-      const result = await savePosition(pool, scope, sid, id, input);
-      await checkSession(pool, scope, sid);
-      if (!result) return send(404);
-      return 'stale' in result ? send(412) : json(result);
-    }
-    const result = id ? await openReading(pool, scope, id) : await library(pool, scope);
-    await checkSession(pool, scope, sid);
-    return result ? json(result) : send(404);
+  // Persist only the fields consumed by the common handler. No credentials,
+  // client-supplied scope, forwarding headers or session tokens enter jobs.
+  const headers: Record<string, string> = {};
+  for (const name of ['content-type', 'accept', 'x-practice-interval', 'x-journal-request']) {
+    const value = req.headers[name];
+    if (typeof value === 'string') headers[name] = value;
   }
-  if (lookup) {
-    const [, parent, id, , flag] = lookup;
-    const result = !post ? await reader.history(pool, scope, parent, id, flag) :
-      id ? await reader.wrong(pool, scope, parent, id, requestKey.parse(await body(req)).requestId) :
-        await reader.lookup(pool, scope, release, parent, gesture.parse(await body(req)));
-    await checkSession(pool, scope, sid);
-    return result ? json(result) : send(404);
+  if (headers['x-journal-request'] !== undefined &&
+      !/^[0-9a-f]{8}-(?:[0-9a-f]{4}-){3}[0-9a-f]{12}$/.test(headers['x-journal-request'])) return send(400);
+  const payload = Buffer.concat(chunks, size);
+  let stream = false;
+  if (headers['content-type']?.split(';')[0] === 'application/json') {
+    let input;
+    try { input = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(payload)); }
+    catch { return send(400); }
+    if (input && typeof input === 'object' && ('learnerId' in input || 'learner_id' in input || 'operator' in input))
+      return send(400);
+    // PostgreSQL text cannot represent NUL. Reject it before accepting work.
+    if (JSON.stringify(input).includes('\\u0000')) return send(400);
+    stream = url === '/api/action' && !!headers.accept?.split(',').some(t => t.trim() === 'application/x-ndjson') &&
+      (input?.type === 'chat' || (input?.type === 'tutor' && !input.wordReplyTo && !input.captureQuestionId));
   }
-  if (!piece) {
-    const input = post ? parseCapture(await body(req)) : null;
-    if (input) await stage('save.accepted', scope.learnerId);
-    const result = input ? await save(pool, scope, input) : await history(pool, scope);
-    await checkSession(pool, scope, sid);
-    return json(result);
-  }
-  if (!z.uuid().safeParse(piece[1]).success) return send(404);
-  const opened = await reopen(pool, scope, piece[1]);
-  await checkSession(pool, scope, sid);
-  if (!opened) return send(404);
-  const { note, jpeg, status, result } = opened;
-  if (piece[2]) {
-    if (!jpeg) return send(404);
-    res.writeHead(200, { 'Content-Type': 'image/jpeg' });
-    return res.end(jpeg);
-  }
-  const { saved, media } = opened;
-  const reference = saved?.reference;
-  const display = saved && { title: saved.title, detail: saved.detail, source: saved.source, word: saved.word,
-    reference: reference && { kind: reference.kind, label: reference.label, quote: reference.quote,
-      ...(reference.documentId && { documentId: reference.documentId, paragraphId: reference.paragraphId }) }, media };
-  return json({ note, ...(display && { piece: display }), image: !!jpeg, result, status: status === 'unrequested' ? status : status === 'done' ? 'ready' :
-    ['cancelled', 'failed'].includes(status) ? 'failed' : 'pending' });
+  const key = randomUUID();
+  await scoped(pool, scope, async (db, id) => {
+    await requireSession(db, sid);
+    await db.query(`insert into journal.requests (learner_id,id,method,path,headers,payload)
+      values ($1,$2,$3,$4,$5,$6)`, [id, key, req.method, url, headers, payload]);
+    await db.query("select pg_notify('journal_request', $1)", [id]);
+  });
+  await deliver(scope, sid, key, stream, req, res);
 }
 
 const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, connectionsCheckingInterval: 1000 }, (req, res) => {
@@ -190,7 +180,7 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, conn
   for (let i = req.rawHeaders.length - 2; i >= 0; i -= 2) {
     if (req.rawHeaders[i].toLowerCase() === 'cookie') req.rawHeaders.splice(i, 2);
   }
-  const deadline = setTimeout(() => res.destroy(), 45000);
+  const deadline = setTimeout(() => res.destroy(), 240000);
   res.once('close', () => clearTimeout(deadline));
   res.setHeader('Cache-Control', 'private, no-store');
   res.setHeader('Referrer-Policy', 'no-referrer');
@@ -200,14 +190,13 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, conn
     "style-src 'self' 'unsafe-inline'", "img-src 'self' blob: data: https://img.clerk.com",
     "font-src 'self' data:", 'frame-src https://challenges.cloudflare.com ' + config.issuer,
     // Clerk starts its browser timers from locally generated worker scripts.
-    'worker-src blob:',
-    "script-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com " + config.issuer,
+    "worker-src 'self' blob:",
+    "script-src 'self' blob: https://challenges.cloudflare.com https://*.protect.clerk.com " + config.issuer,
     "connect-src 'self' https://*.protect.clerk.com:* " + config.issuer,
   ].join('; '));
   route(req, res).catch(error => {
     const status = error instanceof InvalidToken ? 401 : error instanceof AccessDenied ? 403 :
-      error instanceof chat.ConversationChanged ? 412 : error instanceof RequestConflict || error instanceof NoEntry ? 422 : error instanceof AttachmentError ? error.status :
-      error instanceof z.ZodError || error instanceof InvalidFocus ? 400 : 500;
+      500;
     if (!res.headersSent) res.writeHead(status);
     res.end();
   });
@@ -222,8 +211,8 @@ server.on('connection', socket => {
 });
 server.on('request', req => awaitingRequest.delete(req.socket));
 
-server.listen(address, () => console.log('Journal web ready'));
+server.listen(address, () => { console.log('Journal web ready'); process.send?.({ type: 'listening' }); });
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
-  server.close(async () => { await pool.end(); release.close(); });
+  server.close(async () => { listener.release(true); await pool.end(); release.close(); });
   for (const socket of awaitingRequest) socket.destroy();
 });

@@ -1,3 +1,4 @@
+import type { JournalStorage } from './journal-storage.ts';
 import { openWritingEnabled } from './open-writing.ts';
 // The same evidence cutoff feeds background curation and the private preview.
 import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
@@ -144,8 +145,8 @@ function candidatePool(excluded: ReadonlyMap<string, string>) {
 
 // Model commit checks and local serving revisit the same ledger. Share the
 // reader's directory-version cache for the lifetime of this journal handle.
-const readers = new WeakMap<DatabaseSync, { path: string; read: ReturnType<typeof readingEvidence> }>();
-function lookupReader(db: DatabaseSync, path: string) {
+const readers = new WeakMap<DatabaseSync, { path: JournalStorage; read: ReturnType<typeof readingEvidence> }>();
+function lookupReader(db: DatabaseSync, path: JournalStorage) {
   let reader = readers.get(db);
   if (!reader || reader.path !== path) {
     reader = { path, read: readingEvidence(path) };
@@ -156,7 +157,7 @@ function lookupReader(db: DatabaseSync, path: string) {
 
 const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
 
-export function collectCuration(db: DatabaseSync, path: string, now: Date, lookupLedger = !!statSync(path + '.lookups', { throwIfNoEntry: false })) {
+export function collectCuration(db: DatabaseSync, path: JournalStorage, now: Date, lookupLedger = typeof path !== 'string' || !!statSync(path + '.lookups', { throwIfNoEntry: false })) {
   if (!hasRecord(db)) throw new Error('Use a snapshot with a journal learning record.');
   const zone = zoneOf(db);
   const reading = lookupReader(db, path);

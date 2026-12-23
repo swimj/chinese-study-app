@@ -1,3 +1,4 @@
+import type { JournalStorage } from './journal-storage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
 import { DatabaseSync } from 'node:sqlite';
@@ -188,12 +189,21 @@ export function inspectCatalog(source: unknown, release: LanguageRelease) {
   return { file, resolveSense };
 }
 
-export function openReaderCatalog(databasePath: string, release = openLanguageRelease('seed')) {
-  const path = databasePath + '.catalog.json';
+export function openReaderCatalog(databasePath: JournalStorage, release = openLanguageRelease('seed')) {
+  const projection = typeof databasePath !== 'string' ? databasePath : undefined;
+  const path = typeof databasePath === 'string' ? databasePath + '.catalog.json' : '';
   const seed = seedEntries(release);
   let cached: { stamp: string; file: CatalogFile; view: ReturnType<typeof readCatalog> } | undefined;
 
   function current() {
+    if (projection) {
+      if (!cached) {
+        const body = projection.db.prepare('SELECT body FROM catalog').get()?.body;
+        const file = body ? fileSchema.parse(JSON.parse(String(body))) : { version: 1 as const, entries: [], receipts: [] };
+        cached = { stamp: '', file, view: readCatalog(file, seed, release) };
+      }
+      return cached;
+    }
     const stat = statSync(path, { bigint: true, throwIfNoEntry: false });
     // Every publication is a rename. A reader in another process sees either complete snapshot.
     const stamp = stat ? [stat.ino, stat.mtimeNs, stat.size].join('/') : 'absent';
@@ -208,6 +218,11 @@ export function openReaderCatalog(databasePath: string, release = openLanguageRe
   function publish(file: CatalogFile) {
     const persisted = fileSchema.parse(file);
     readCatalog(persisted, seed, release);
+    if (projection) {
+      projection.db.prepare('INSERT OR REPLACE INTO catalog VALUES(1,?)').run(JSON.stringify(persisted));
+      cached = undefined;
+      return;
+    }
     const temp = path + '.' + randomUUID() + '.tmp';
     const previous = temp + '.previous';
     try {
@@ -293,7 +308,7 @@ export function openReaderCatalog(databasePath: string, release = openLanguageRe
     // receipt under the same lock, before a concurrent flag can withdraw it.
     // Model judgment runs before acquiring it and retries against a changed inventory.
     commit(input: CatalogCommit, onPublished?: ReceiptObserver): GrowthReceipt | 'retry' {
-      const db = new DatabaseSync(databasePath);
+      const db = typeof databasePath === 'string' ? new DatabaseSync(databasePath) : databasePath.db;
       try {
         db.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
         const { file, view } = current();
@@ -303,10 +318,11 @@ export function openReaderCatalog(databasePath: string, release = openLanguageRe
         const next = structuredClone(file);
         function publishReceipt(receipt: GrowthReceipt) {
           publish(next);
+          if (projection) db.exec('COMMIT');
           if (onPublished) {
             try {
               onPublished(db, receipt);
-              db.exec('COMMIT');
+              if (!projection) db.exec('COMMIT');
             } catch (error) {
               // Closing the connection rolls back any unfinished observation.
               // The catalog file is already durable and must not be retried.
@@ -347,7 +363,8 @@ export function openReaderCatalog(databasePath: string, release = openLanguageRe
         next.receipts.push(receipt);
         return publishReceipt(receipt);
       } finally {
-        db.close();
+        if (!projection) db.close();
+        else if (db.isTransaction) db.exec('ROLLBACK');
       }
     },
   };

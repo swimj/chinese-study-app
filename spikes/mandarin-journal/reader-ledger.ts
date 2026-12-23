@@ -1,3 +1,4 @@
+import type { JournalStorage } from './journal-storage.ts';
 import { randomUUID } from 'node:crypto';
 import { existsSync, linkSync, mkdirSync, readFileSync, readdirSync, unlinkSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -48,10 +49,15 @@ function publish(directory: string, name: string, value: unknown) {
   } finally { unlinkSync(temp); }
 }
 
-export function readerLedger(databasePath: string) {
-  const directory = databasePath + '.lookups';
+export function readerLedger(databasePath: JournalStorage) {
+  const projection = typeof databasePath !== 'string' ? databasePath : undefined;
+  const directory = typeof databasePath === 'string' ? databasePath + '.lookups' : '';
   function get(id: string): ReaderDecisionRow | null {
     feedbackRequest.parse({ id });
+    if (projection) {
+      const row = projection.db.prepare('SELECT body FROM lookups WHERE id=?').get(id);
+      return row ? JSON.parse(String(row.body)) : null;
+    }
     const path = join(directory, id + '.json');
     if (!existsSync(path)) return null;
     const decision = JSON.parse(readFileSync(path, 'utf8'));
@@ -63,18 +69,37 @@ export function readerLedger(databasePath: string) {
     record(decision: Decision, beforePublish?: (id: string) => void) {
       const id = randomUUID();
       beforePublish?.(id);
-      if (!publish(directory, id + '.json', { version:1, id, completedAt:new Date().toISOString(), ...decision })) {
+      const row = { version:1, id, completedAt:new Date().toISOString(), ...decision };
+      if (projection) {
+        projection.db.prepare('INSERT INTO lookups VALUES(?,?)').run(id, JSON.stringify({ ...row, feedback: null }));
+        projection.lookupRevision++;
+      } else if (!publish(directory, id + '.json', row)) {
         throw new Error('Duplicate reader decision ID');
       }
       return id;
     },
     flag(id: string) {
       feedbackRequest.parse({id});
+      if (projection) {
+        const row = get(id);
+        if (!row) return false;
+        if (!row.feedback) {
+          row.feedback = { type:'marked_wrong', at:new Date().toISOString() };
+          projection.db.prepare('UPDATE lookups SET body=? WHERE id=?').run(JSON.stringify(row), id);
+          projection.lookupRevision++;
+        }
+        return true;
+      }
       if (!existsSync(join(directory, id + '.json'))) return false;
       publish(directory, id + '.wrong.json', { type:'marked_wrong', at:new Date().toISOString() });
       return true;
     },
     *rows() {
+      if (projection) {
+        for (const row of projection.db.prepare('SELECT body FROM lookups').iterate())
+          yield JSON.parse(String(row.body)) as ReaderDecisionRow;
+        return;
+      }
       if (!existsSync(directory)) return;
       const files = readdirSync(directory);
       for (const name of files) {

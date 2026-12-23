@@ -1,3 +1,4 @@
+import type { JournalStorage } from './journal-storage.ts';
 import { creditPracticeTime, type PracticeCredit, type PracticeInterval } from './practice-time.ts';
 import { openWritingEnabled } from './open-writing.ts';
 import { createHash, randomUUID } from 'node:crypto';
@@ -1741,7 +1742,7 @@ function applyGenerated(s: State, pick: PracticeSource | undefined, outcome: Gen
   if (!pick) session.stopped = 'exhausted';
   else if (outcome && 'failed' in outcome) {
     noteFailure(session, outcome.failed, now);
-    console.warn('[journal] practice card preparation failed (' + (session.failures + 1) + ' in a row): ' + session.errors!.at(-1)!.error);
+    console.warn('[journal] practice card preparation failed (' + (session.failures + 1) + ' in a row)');
     if (++session.failures >= MAX_FAILURES) {
       session.stopped = 'failed';
       s.notice = 'The tutor could not prepare more practice this time.';
@@ -3759,8 +3760,8 @@ export const zoneOf = (db: DatabaseSync) => learnerZone({ timeZone: storedZone(d
 
 function currentLookupOutcomes(db: DatabaseSync, reviews = lookupReviews(db), readEvidence?: ReturnType<typeof readingEvidence>) {
   const path = db.location();
-  if (!path || !reviews.length) return [];
-  const read = readEvidence ?? readingEvidence(path);
+  if ((!path && !readEvidence) || !reviews.length) return [];
+  const read = readEvidence ?? readingEvidence(path!);
   return lookupOutcomes(read(), reviews, read.supports);
 }
 
@@ -3929,7 +3930,7 @@ type ActionResult<V> = V & {
   captureResult?: CaptureResult; documentId?: string; recallPaused?: true;
 };
 
-function practiceReaders(db: DatabaseSync, path: string, practiceReadings?: () => ReadingFor) {
+function practiceReaders(db: DatabaseSync, path: JournalStorage, practiceReadings?: () => ReadingFor) {
   const readEvidence = readingEvidence(path);
   function practiceInputs(): PracticeInputs {
     // A single card selection can consult priority, reminders and admission.
@@ -4043,13 +4044,7 @@ export function inspectSupply(db: DatabaseSync, path: string, now: Date) {
   return { day: practiceDay(now, zone), deck, pool };
 }
 
-export function openJournal(path: string, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
-  practiceReadings?: () => ReadingFor) {
-  const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
-  const db = activity?.db ?? new DatabaseSync(path);
-  const recallShadow = process.env.JOURNAL_TYPED_RECALL_SHADOW === '0' ? undefined
-    : backend.recallShadow ?? (backend.mode === 'live' ? runRecallShadow : undefined);
-  const { practiceInputs, retirement } = practiceReaders(db, path, practiceReadings);
+export function initializeJournalStorage(db: DatabaseSync, timeZone?: string) {
   db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
     CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY CHECK (id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
     CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
@@ -4059,7 +4054,21 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
     );
     CREATE INDEX IF NOT EXISTS pending_tutor_actions ON tutor_action_confirmations(id) WHERE pending IS NOT NULL;
     CREATE TABLE IF NOT EXISTS reading_import_receipts(action_id TEXT PRIMARY KEY REFERENCES receipts(id), document_id TEXT NOT NULL);`);
-  initializePractice(db, initial, upgrade);
+  initializePractice(db, () => {
+    const s = initial();
+    if (timeZone) s.settings = { pictures: 'off', timeZone };
+    return s;
+  }, upgrade);
+}
+
+export function openJournal(path: JournalStorage, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
+  practiceReadings?: () => ReadingFor) {
+  const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
+  const db = activity?.db ?? (typeof path === 'string' ? new DatabaseSync(path) : path.db);
+  const recallShadow = process.env.JOURNAL_TYPED_RECALL_SHADOW === '0' ? undefined
+    : backend.recallShadow ?? (backend.mode === 'live' ? runRecallShadow : undefined);
+  const { practiceInputs, retirement } = practiceReaders(db, path, practiceReadings);
+  initializeJournalStorage(db);
   function read(scope: Scope = 'journal'): StorageSnapshot {
     if (scope === 'practice') return readPracticeStorage(db, practiceContext(db));
     return transaction(db, 'BEGIN', () => {
@@ -4254,6 +4263,7 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
 
   const background: ActivityStore['background'] = activity?.background ?? ((_kind, _reference, work) => work());
   function queueMedia(s: State, before: Set<string>) {
+    if (typeof path !== 'string') return;
     const first = s.mediaJobs.length;
     queueMediaJobs(s, before);
     for (const job of s.mediaJobs.slice(first)) activity?.link('Media consideration', job.id);

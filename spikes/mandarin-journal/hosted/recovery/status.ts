@@ -1,7 +1,4 @@
-import { spawnSync } from 'node:child_process';
-import { readFileSync } from 'node:fs';
 import { z } from 'zod';
-import { origin } from '../config.ts';
 
 const segment = z.string().regex(/^[A-F0-9]{24}$/);
 const repository = z.tuple([z.object({
@@ -47,19 +44,6 @@ function latestCopy(output: string) {
   } catch { return undefined; }
 }
 
-function listCopies() {
-  const { COPY_ENDPOINT, COPY_REGION, COPY_BUCKET } = process.env;
-  if (!COPY_ENDPOINT || !COPY_REGION || !COPY_BUCKET ||
-      !/^(https:\/\/[a-zA-Z0-9.-]+(:\d+)?\/?|http:\/\/127\.0\.0\.1:\d+)$/.test(COPY_ENDPOINT)) return '';
-  const result = spawnSync('aws', ['--endpoint-url', COPY_ENDPOINT, '--region', COPY_REGION,
-    's3api','list-objects-v2','--bucket', COPY_BUCKET,'--prefix','daily/','--output','json'], {
-    encoding: 'utf8', timeout: 30_000, killSignal: 'SIGKILL', env: { ...process.env, AWS_PAGER: '' },
-  });
-  return result.status === 0 ? result.stdout : '';
-}
-
-// Parse only a small vocabulary of counters and flags. Never forward SSH,
-// PostgreSQL, HTTP or pgBackRest messages, even on malformed output.
 export function assess(output: string, web: State, now = Date.now(), objects = '') {
   const repo = parseRepo(/^repo (.+)$/m.exec(output)?.[1] ?? '');
   const good = repo?.backup.filter(b => !b.error).sort((a,b) => b.timestamp.stop - a.timestamp.stop);
@@ -106,23 +90,4 @@ export function assess(output: string, web: State, now = Date.now(), objects = '
     workerPollSeconds: worker === 'unknown' || !Number.isFinite(heartbeat) ? 'unknown' : Math.ceil(heartbeat),
     oldestWaitingSeconds: empty ? null : jobs === 'unknown' ? 'unknown' : Math.ceil(waiting),
   };
-}
-
-async function health(): Promise<State> {
-  if (!process.env.JOURNAL_ORIGIN) return 'unknown';
-  try {
-    const response = await fetch(origin('JOURNAL_ORIGIN') + '/health', {
-      signal: AbortSignal.timeout(5000), redirect: 'error', cache: 'no-store',
-    });
-    return response.status === 200 && await response.text() === 'ok' ? 'ok' : 'attention';
-  } catch { return 'attention'; }
-}
-
-export async function status() {
-  const probe = spawnSync('railway', ['ssh', '-s', 'postgres', '--', 'sh', '-s'], {
-    input: readFileSync(new URL('./probe.sh', import.meta.url)), encoding: 'utf8',
-    timeout: 45_000, killSignal: 'SIGKILL',
-  });
-  const objects = listCopies();
-  return assess(probe.status === 0 ? probe.stdout : '', await health(), Date.now(), objects);
 }
