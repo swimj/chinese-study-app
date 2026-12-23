@@ -6,6 +6,9 @@ and synthetic accounts only. Start with the [owner checklist](#owner-checklist-f
 Keep personal journals, model keys, Clerk secret keys and provider calls out.
 For synthetic reply testing set `JOURNAL_REPLIES=synthetic` on worker only.
 
+Use the [cost estimates and readings](../design/railway-cost.md)
+to compare quiet trial usage with the later backup rehearsal.
+
 ## Choose the deployment profile
 
 Edit [target.ts](../.railway/target.ts) only in the operator checkout. Keep

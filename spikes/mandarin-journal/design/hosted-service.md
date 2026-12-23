@@ -245,6 +245,9 @@ falls back to the machine zone. Require a confirmed zone before hosted
 day-sensitive work. Preserve both event time and recorded order. Keep unknown
 historical times unknown.
 
+See [Railway costs and practice answer storage](railway-cost.md#store-one-answer-preserve-its-uses)
+for which evidence to keep separate from optional diagnostics.
+
 ### Originals and History
 
 Store attachments as immutable `bytea` rows with media type, length and
