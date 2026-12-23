@@ -92,8 +92,8 @@ make their roles explicit. Use separate documents when readers need to consult
 or maintain those explanations independently. A contract should explain the
 reason for a constraint without reproducing the mechanism that currently meets it.
 
-For this project, **Steward** maintains the current vision and priorities, as
-described in [the project context](../AGENTS.md#11-project-context-and-task-scope).
+[Project context](../AGENTS.md#project-context) explains where contributors can
+find project background.
 Working plans and investigation notes support the task that uses them. Accepted
 product decisions that change the model or its promises become part of the
 relevant model or contract, with useful rationale retained in the explanation
