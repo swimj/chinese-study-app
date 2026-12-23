@@ -234,6 +234,9 @@ async function boot() {
   await Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
   clerkSession = Clerk.session;
   if (!clerkSession) {
+    if (location.search === '?photo' || location.search.startsWith('?operator=') ||
+        (location.hash && !location.hash.startsWith('#/')))
+      history.replaceState(null, '', '/');
     forgetDrafts();
     gate.textContent = '';
     Clerk.mountSignIn(gate, { routing: 'hash', forceRedirectUrl: location.origin });

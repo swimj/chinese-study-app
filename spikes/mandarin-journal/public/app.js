@@ -1,4 +1,4 @@
-import { journalRequest, operatorModule, readDraft, writeDraft } from './session.js';
+import { journalRequest, operatorModule, readDraft, writeDraft, session as account } from './session.js';
 import { trackPractice } from './practice-clock.js';
 import { trackDisplay } from './display.js';
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
@@ -604,6 +604,7 @@ function clearTutorTarget() {
 get('clear-context').onclick = clearTutorTarget;
 get('clear-reply').onclick = clearTutorTarget;
 function showError(message) {
+  if (account?.signal.aborted) return;
   get('error-message').textContent = message;
   get('notice').hidden = !message;
   get('retry').hidden = !(loadFailed || ui.pending);
@@ -615,6 +616,7 @@ function renderPending() {
   turnProgress.render({ ...getPending(), state });
 }
 function markBusy(value) {
+  if (account?.signal.aborted) return;
   busy = value;
   schedulePracticePoll();
   const waiting = value || !state || Boolean(ui.pending);
@@ -1191,6 +1193,7 @@ function mergePracticeView({ revision, practice, attempts, notice, observations 
   }
 }
 function schedulePracticePoll() {
+  if (account?.signal.aborted) return cancelPracticePoll();
   const target = route();
   const refill = (page === 'home' || page === 'practice' && target.kind !== 'attempt') &&
     ['checking', 'preparing'].includes(state?.practice.session?.availability);
@@ -1659,6 +1662,7 @@ function readingReference(target, note) {
   if (target.kind === 'source' || target.kind === 'library') return target.id;
 }
 async function navigate(initial = false) {
+  if (account?.signal.aborted) return;
   const previous = page;
   const previousAttempt = attemptPage?.attempt?.id;
   attemptRequest?.abort();
@@ -2073,6 +2077,7 @@ async function runAction(action) {
     }
     return true;
   } catch (err) {
+    if (account?.signal.aborted) return false;
     if (isImport && err.status) {
       delete ui.pending;
       persist();
@@ -2142,7 +2147,7 @@ function startPractice(retry = false) {
 }
 get('wrap-practice').onclick = () => submit({ type: 'wrapPractice', sessionId: state.practice.session.id });
 document.addEventListener('keydown', (e) => {
-  if (page !== 'practice' || e.defaultPrevented) return;
+  if (account?.signal.aborted || page !== 'practice' || e.defaultPrevented) return;
   const session = get('active-practice');
   const target = e.target instanceof Element ? e.target : document.activeElement;
   const current = route();

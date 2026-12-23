@@ -84,6 +84,7 @@ test('a returning draft stays in its tab and signing out closes all views before
   await expect(other.locator('#new-quick-chat')).toBeEnabled();
   await other.locator('#stash-question').click();
   await expect(other.locator('#word-text')).toHaveValue('');
+  const snapshot = await (await page.request.get(fixtureURL + '/api/state')).json();
   const gate = Promise.withResolvers();
   const sent = Promise.withResolvers();
   await other.route('**/api/action', async route => {
@@ -91,11 +92,15 @@ test('a returning draft stays in its tab and signing out closes all views before
     if (action.type !== 'capture') return route.fallback();
     sent.resolve();
     await gate.promise;
-    await route.fulfill({ status: 502, json: { error: 'Private reply' } }).catch(() => {});
+    const tutor = [...snapshot.tutor, { id: action.id, role: 'user', text: action.text },
+      { id: 'late', role: 'assistant', text: 'Private reply' }];
+    await route.fulfill({ json: { ...snapshot, tutor, captureResult: { id: action.id, kind: 'tutor' } } })
+      .catch(() => {}); // The view may have already cancelled the request.
   });
   await other.locator('#word-text').fill('Ada private question');
   await other.locator('#word-text').press('Enter');
   await sent.promise;
+  other.on('pageerror', error => failures.push(error.name));
   await page.bringToFront();
   await page.locator('#exit').press('Enter');
   await page.getByRole('button', { name: 'Sign in Bo' }).click();
