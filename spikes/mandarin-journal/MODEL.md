@@ -89,13 +89,19 @@ intake grant. Imported recall counts are distinct from journal attempts.
 Store timestamps as UTC instants. Derive both [day keys](day.ts) in the
 learner's time zone. Local midnight starts the calendar day for recall,
 clean days, cooldowns and **Skip for today**. The waking day starts at
-4 a.m. for practice time, pool renewal and **Skip exercise**. A card finished at 1 a.m.
-contributes time to the preceding waking day.
+4 a.m. for practice time, pool renewal and **Skip exercise**.
 
-[Session timing](session.ts) credits finished cards across Daily mix and
-Past mistakes, capping elapsed time at three times the card estimate.
-Daily mix can continue past the ten-minute target or run out of work earlier.
-Past mistakes has its own timed review budget.
+[Practice time](practice-time.ts) counts while the learner has a visible,
+focused Practice window on a card, its feedback or the wait for the next
+card. Asking the Tutor there counts. Leaving the room, reviewing an older
+answer or losing focus pauses the clock. After two minutes without input
+the clock pauses until the next activity. A session crossing 4 a.m. gives
+each waking day its share, even within one card.
+
+Daily mix and Past mistakes share the ten-minute target. Daily mix can
+continue past it or run out of work earlier. Past mistakes uses the same
+active time for its own limit, then finishes the current card and owed
+follow-ups. Estimates size the review batch. There is no per-card time cap.
 
 When the learner asks the tutor for focused practice, the journal records
 the aim and attempts to prepare a card in the background. While open writing
@@ -279,8 +285,8 @@ A flag discounts the named attempt as learning evidence without deleting it.
 viewed lesson or a revealed read check awaiting self-assessment. A `skip`
 event identifies the exercise, its kind and the expressions it practises.
 Those expressions rest across all practice modes until the next waking day.
-A card without an expression simply goes away. A skip adds no attempt,
-practice time, teaching, grade or schedule credit. A prior reveal stays
+A card without an expression simply goes away. Time spent before skipping or leaving a card unfinished counts.
+A skip adds no attempt, teaching, grade or schedule credit. A prior reveal stays
 on record. Skipping a lesson opens no first recall, and the tutor can
 select the lesson again later.
 

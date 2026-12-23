@@ -1,3 +1,4 @@
+import { creditPracticeTime, type PracticeCredit, type PracticeInterval } from './practice-time.ts';
 import { openWritingEnabled } from './open-writing.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
@@ -95,7 +96,7 @@ import { choiceForms, contrastHistory, writtenForm, type ComparisonRecall, type 
 import { targetStates, signalsFrom, type ChoiceJudgment, type Ranked } from './priority.ts';
 import {
   AHEAD, DAILY_TARGET_SECONDS, MAX_FAILURES, MISSED_REVIEW_SECONDS, MORE_MISSED_SECONDS, RECALL_GAP,
-  cardSeconds, cardsInPracticeDay, closesWork, currentCard, dueAllowed, finishCard, finishesSession, formsFor, freshAllowed,
+  cardSeconds, cardsInPracticeDay, checkReviewLimit, closesWork, currentCard, dueAllowed, finishCard, finishesSession, formsFor, freshAllowed,
   needsCard, newSession, noteFailure, openWork, pendingWork, reservationSlots, resume, rollPracticeDay, scheduledOpening, scheduleReserved, settleWrap, stale, wrappingUp,
   type CardKind, type Purpose, type Reservation, type TutorPurpose, type Session, type Stage,
 } from './session.ts';
@@ -430,8 +431,7 @@ export type State = {
   attempts: Attempt[];
   pending: QueuedCard[];
   practice: Practice;
-  /** UTC completion instants let the daily total follow the learner’s reported zone. */
-  practiceTime: { at: string; seconds: number }[];
+  practiceTime: PracticeCredit[];
   notice: string;
 } & MediaState;
 const initial = (): State => ({
@@ -2538,7 +2538,7 @@ function variantCount(p: Practice, form: string) {
 }
 
 /** Withdraw unattempted cards and their reservations from the working deck. The
- * played prefix stays in place for timing, and a submitted answer can finish grading. */
+ * played prefix stays in place for follow-ups, and a submitted answer can finish grading. */
 function discardRetiredPractice(s: State, inputs: Retirement & Pick<PracticeInputs, 'states' | 'exerciseSkips'>,
   now = new Date(), removedWriting?: Set<string>): boolean {
   const p = s.practice;
@@ -2607,6 +2607,7 @@ function discardRetiredPractice(s: State, inputs: Retirement & Pick<PracticeInpu
     // A submitted closer may have lost its reservation during wrap-up.
     p.session.releasedCardId = p.cards[p.index].id;
   } else if (p.session && firstUnattempted === p.index) {
+    if (p.cards[p.index]?.id !== shown) checkReviewLimit(p);
     scheduleReserved(p);
     settleWrap(p);
     if (currentCard(p)?.id !== shown) p.session.shownAt = currentCard(p) ? now.toISOString() : null;
@@ -2914,6 +2915,7 @@ function skipExercise(s: State, card: QueuedCard, id: string, at: string, outbox
   delete session.undoRemoval;
   delete session.releasedCardId;
   session.lastAt = at;
+  checkReviewLimit(p);
   scheduleReserved(p);
   settleWrap(p);
   session.shownAt = currentCard(p) ? at : null;
@@ -3117,8 +3119,7 @@ function refreshAttempt(id: string, card: QueuedCard): Attempt {
 }
 
 function completePracticeCard(s: State, at: string) {
-  const seconds = finishCard(s.practice, new Date(at));
-  s.practiceTime.push({ at, seconds });
+  finishCard(s.practice, new Date(at));
 }
 
 async function mutate(
@@ -5503,6 +5504,15 @@ export function openJournal(path: string, backend: Backend = engine, activity?: 
   return {
     curate: () => curation.wake('manual'),
     lookupFlagged: () => curation.recheck(),
+    recordPracticeTime(interval: PracticeInterval) {
+      transaction(db, 'BEGIN IMMEDIATE', () => {
+        const { s } = read('practice');
+        if (!creditPracticeTime(s, interval, Date.now())) return;
+        // Do not invalidate a poll or an answer awaiting its grade.
+        db.prepare(`UPDATE practice_state SET practice=json_set(practice,'$.session.spent',?), practice_time=? WHERE id=1`)
+          .run(s.practice.session!.spent, JSON.stringify(s.practiceTime));
+      });
+    },
     recordPracticeLookup(cardId: string, visit?: PracticeVisit) {
       // Inspect the saved deck without polling, dealing or rolling the day.
       observeActivityWrite(() => {

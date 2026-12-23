@@ -223,13 +223,15 @@ Feedback on an answered open card can still reserve a revision card. After two i
 
 For an expression recall, a `callback` event links to the original answer by `ref` and records the expression, the tutor’s reason, the session and the reserved card. The original exercise keeps its intended targets. Each retry or callback attempt records an ordinary graded `answer` with `sourceAnswerId` linking to the original attempt. **Skip for today** records a separate `skip` linked to that attempt and keeps the expression out of practice until the next learner day. The original grade stays in the record.
 
-Use **Skip exercise** to move on without answering. Past mistakes won’t show that prompt again, even if you skipped it on a retry. The tutor still sees any earlier miss. Skipping adds no attempt, practice time or schedule credit.
+Use **Skip exercise** to move on without answering. Past mistakes won’t show that prompt again, even if you skipped it on a retry. The tutor still sees any earlier miss. You keep the time spent on the card. Skipping adds no attempt or schedule credit.
 
 The expressions rest until 4 a.m. local time. After that, Daily mix can bring back owed work in a fresh exercise, and Past mistakes can replay a different missed prompt for the same expression. If you skip a reworded retry, the original prompt can still return.
 
 Use **Not worth studying** on a practice card to remove its word or expression from all future practice. On a card with several forms, choose the one to remove. Practice advances immediately and records no new answer or miss. **Undo** is available through the next card, including while its feedback is showing. Moving past that card closes the Undo window.
 
-`session.ts` holds the session rules. Each finished card contributes its elapsed card time up to three times its estimate, credited to the waking day when the card finishes. The estimates are 15 seconds for read checks and reminders, 20 for choice and refresh cards, 25 for typed recalls and revisions, 90 for open writing and 60 for a lesson. Daily mix and Past mistakes contribute to the same total across sittings.
+Daily mix and Past mistakes count active time toward the same daily target. Time counts while Practice is visible and focused on a card, its feedback or the wait for another exercise. You can ask the Tutor there or leave a card unfinished and keep your time. Switching away pauses the clock. So do two minutes without typing, clicking, tapping, scrolling or moving the mouse. Return or interact again to resume. If you practise across 4 a.m., each waking day gets its share.
+
+Past mistakes uses active time for its limit. Finish the current exercise and any owed follow-ups when you reach it. The [card estimates](session.ts) size the batch without limiting how long you can spend on one exercise.
 
 The tutor aims to keep two days of practice ready. A day’s worth averages the last five 4 a.m. practice days with tutor-picked openings. Each missing day contributes ten openings. Scheduled reviews, requests, retries, follow-ups and Past mistakes don’t count. After you stop, the worker refills only below one day’s worth. A lesson waiting for another quiz to finish still counts, as does a card set aside for today. Requests get their own preparation even with a full supply.
 

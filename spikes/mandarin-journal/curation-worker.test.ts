@@ -1704,7 +1704,9 @@ test('wrap-up keeps a scheduled review assigned through restart and credits it o
   const { practice } = await start(j);
   const card = practice.card!;
   assert.equal(card.purpose, 'settle');
+  const startMs = Date.now();
   t.mock.timers.tick(12_000);
+  j.recordPracticeTime({ sessionId: practice.session!.id, startMs, endMs: Date.now() });
   const wrap = await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: practice.session!.id });
   assert.deepEqual(wrap.practice.card, card);
   assert.deepEqual(reviewRows(db).map(r => r.status), ['assigned']);
@@ -1719,6 +1721,7 @@ test('wrap-up keeps a scheduled review assigned through restart and credits it o
   assert.ok(restored.practice.session?.wrappingUp);
   assert.deepEqual(reviewRows(db).map(r => r.status), ['assigned']);
   t.mock.timers.tick(3_000);
+  resumed.recordPracticeTime({ sessionId: practice.session!.id, startMs: Date.now() - 3000, endMs: Date.now() });
   const answer = { id: randomUUID(), type: 'answer', cardId: card.id, answer: '窗台' } as const;
   assert.ok((await resumed.act(answer)).practice.result?.correct);
   await resumed.act(answer);

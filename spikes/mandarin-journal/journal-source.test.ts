@@ -91,6 +91,9 @@ test('source keeps screenshots, historical nulls, withdrawals, pending answers, 
   db.prepare('INSERT INTO receipts VALUES(?,?)').run(request.id, sha256(Buffer.from(JSON.stringify(request))));
   db.prepare("INSERT INTO tutor_action_confirmations VALUES(?,'note',?,NULL)").run(request.id,
     JSON.stringify({ request, reply: secret, source: secret, action: { kind: 'note', title: secret, detail: secret } }));
+  const credits = [{ at: '2026-11-25T09:00:00.000Z', seconds: 5 },
+    { at: '2026-11-25T09:01:00.000Z', seconds: 3.25, sessionId: randomUUID() }];
+  db.prepare('UPDATE practice_state SET practice_time=?').run(JSON.stringify(credits));
   const card = { id: randomUUID(), kind: 'recall', prompt: secret, answer: secret };
   db.prepare("UPDATE practice_state SET practice=json_set(practice,'$.cards',json(?),'$.pendingRecall',json(?))")
     .run(JSON.stringify([card]), JSON.stringify({ id: randomUUID(), card, answer: secret,
@@ -114,6 +117,7 @@ test('source keeps screenshots, historical nulls, withdrawals, pending answers, 
   assert.equal(sealed.states.previousCatalog, 'present');
   const all = hashes(f.dir);
   const source = f.read(), report = inventory(source);
+  assert.deepEqual(source.state.practiceTime, credits);
   assert.equal(source.state.practice.pendingRecall?.answer, secret);
   assert.equal(source.rows.tutor_action_confirmations[0].id, request.id);
   assert.equal(source.pendingDeliveries[0].reply, secret);

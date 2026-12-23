@@ -416,7 +416,7 @@ test('a tutor correction can supply an outstanding lesson recall when its prepar
   }
 });
 
-test('Skip exercise spends no credit, rests all choices across midnight and cannot replay the card', async t => {
+test('Skip exercise adds no unreported wall time, rests all choices across midnight and cannot replay the card', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-28T04:55:00Z') });
   const box = sandbox();
   let j = openJournal(box.path, demo);

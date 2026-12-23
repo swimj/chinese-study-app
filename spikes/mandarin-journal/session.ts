@@ -48,7 +48,7 @@ export type Session = {
   /** The learner asked to finish only the work already opened. */
   wrapRequested?: boolean;
   missedReviewBudget?: number;
-  /** Real seconds spent on finished cards, each capped so a walk away does not count. */
+  /** Active practice seconds, including unfinished presentations and earlier saved credit. */
   spent: number;
   /** When the card in front of the learner appeared; null while waiting for one. */
   shownAt: string | null;
@@ -101,14 +101,6 @@ export function cardSeconds(c: CardLike): number {
   if (c.kind === 'lesson') return 60;
   if (c.kind === 'choice' || c.kind === 'refresh') return 20;
   return c.kind === 'recall' || c.kind === 'revision' ? 25 : 90;
-}
-
-/** Real seconds a finished card took, capped at three times its estimate. */
-export function cardTime(c: CardLike, shownAt: string | null, now: Date): number {
-  const estimate = cardSeconds(c);
-  if (!shownAt) return estimate;
-  const seconds = (now.getTime() - Date.parse(shownAt)) / 1000;
-  return Math.min(3 * estimate, Math.max(0, seconds));
 }
 
 /** Work opened in this prefix of the session, with its closer still outside the prefix. */
@@ -217,16 +209,18 @@ export function needsCard<C extends CardLike>(p: PracticeLike<C>): boolean {
   return p.cards.length - (p.index + 1) < AHEAD;
 }
 
-/** Advance the deck and return the active time to credit on this card's completion day. */
-export function finishCard<C extends Reservable<C>>(p: PracticeLike<C>, now: Date): number {
+export function checkReviewLimit<C extends CardLike>(p: PracticeLike<C>) {
+  const session = p.session;
+  if (p.mode === 'Past mistakes' && session?.missedReviewBudget !== undefined && session.spent >= session.missedReviewBudget)
+    session.wrapRequested = true;
+}
+
+/** Advance the deck. The clock runs independently of grading and completion. */
+export function finishCard<C extends Reservable<C>>(p: PracticeLike<C>, now: Date): void {
   const session = p.session;
   if (!session) throw new Error('No practice session for this card');
-  const card = p.cards[p.index];
-  if (!card) throw new Error('No card to finish');
-  const seconds = cardTime(card, session.shownAt, now);
-  session.spent += seconds;
-  if (p.mode === 'Past mistakes' && session.missedReviewBudget !== undefined && session.spent >= session.missedReviewBudget)
-    session.wrapRequested = true;
+  if (!p.cards[p.index]) throw new Error('No card to finish');
+  checkReviewLimit(p);
   session.lastAt = now.toISOString();
   delete session.undoRemoval;
   delete session.releasedCardId;
@@ -234,7 +228,6 @@ export function finishCard<C extends Reservable<C>>(p: PracticeLike<C>, now: Dat
   scheduleReserved(p);
   settleWrap(p);
   session.shownAt = currentCard(p) ? now.toISOString() : null;
-  return seconds;
 }
 
 /** Present the oldest available closer, or finish once the open work is drained. */

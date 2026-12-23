@@ -6,7 +6,9 @@ A practice answer and a reading bookmark can both commit while a card is being g
 
 ## The practice slice
 
-The singleton `practice_state` row owns the session and cards, the queue of older prepared exercises and parked cards, daily time credits and the current notice. Its revision covers these fields and the attempt history. Each attempt has a stable submission ID, a position that preserves chronological order, and a JSON body containing its card, answer and feedback. Answering adds one attempt. Finishing a hook or flagging an exercise can update that attempt in place. Only changed session-row fields get written.
+The singleton `practice_state` row owns the session and cards, the queue of older prepared exercises and parked cards, daily time credits and the current notice. Its revision covers deck changes, the queue, notice and attempt history. Each attempt has a stable submission ID, a position that preserves chronological order, and a JSON body containing its card, answer and feedback. Answering adds one attempt. Finishing a hook or flagging an exercise can update that attempt in place. Only changed session-row fields get written.
+
+Clock checkpoints update `session.spent` and `practice_time` together without advancing the revision. An answer can commit from an earlier snapshot and retains the latest saved total. Polls can still return 304 until something else changes. New credits store a session ID, UTC start (`at`) and duration (`seconds`). Earlier credits keep their completion instant and original value.
 
 On first open, a single transaction upgrades the old state, inserts the practice row and ordered attempts, and removes their fields from the journal body. The presence of the practice row marks a completed migration. New journals start with both singleton rows.
 

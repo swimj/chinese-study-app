@@ -14,7 +14,7 @@ import { openJournal, readJournal, type QueuedCard } from './journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
 import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
 import {
-  AHEAD, cardsInPracticeDay, cardSeconds, cardTime, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
+  AHEAD, cardsInPracticeDay, cardSeconds, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
   newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduleReserved, stale,
   type Purpose,
 } from './session.ts';
@@ -164,14 +164,11 @@ test('feedback follows the last seven learner days, with a one-hour offer for th
   }
 });
 
-test('cards are estimated by form, and real time counts up to a cap', () => {
+test('Past mistakes estimates its batch by form', () => {
   assert.equal(cardSeconds(card('choice')), 20);
   assert.equal(cardSeconds(card('open')), 90);
   assert.equal(cardSeconds({ kind: 'lesson', purpose: 'teach' }), 60, 'a lesson is a read');
-  const now = new Date('2026-11-24T12:00:00Z');
-  assert.equal(cardTime(card('choice'), '2026-11-24T11:59:30Z', now), 30);
-  assert.equal(cardTime(card('choice'), '2026-11-24T10:00:00Z', now), 60, 'a walk away counts at most three estimates');
-  assert.equal(cardTime(card('open'), null, now), 90);
+  assert.equal(cardSeconds({ kind: 'recall' }), 25);
 });
 
 test('the next card appears and preparation refills the two-card look-ahead even after the target', () => {
@@ -181,7 +178,7 @@ test('the next card appears and preparation refills the two-card look-ahead even
   p.cards.push(card('choice'), card('choice'));
   assert.equal(p.cards.length - 1, AHEAD);
   assert.equal(needsCard(p), false, 'two ready ahead is enough');
-  p.session.spent = DAILY_TARGET_SECONDS - 20;
+  p.session.spent = DAILY_TARGET_SECONDS + 20;
   p.session.shownAt = new Date(now.getTime() - 40_000).toISOString();
   finishCard(p, now);
   assert.equal(p.session.spent, DAILY_TARGET_SECONDS + 20);
@@ -2272,6 +2269,10 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
   }
 });
 
+function activeSeconds(j: Journal, seconds: number) {
+  j.recordPracticeTime({ sessionId: j.get().practice.session!.id, startMs: Date.now() - seconds * 1000, endMs: Date.now() });
+}
+
 test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waking day', async t => {
   const setClock = (at: string) => t.mock.timers.setTime(Date.parse(at));
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T00:00:00Z') });
@@ -2282,6 +2283,7 @@ test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waki
     seedCatalogue(box.path);
     const first = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card!;
     setClock('2026-11-25T00:00:30Z');
+    activeSeconds(j, 30);
     await j.act({ id: randomUUID(), type: 'answer', cardId: first.id, answer: catalogue[0].answer });
     const wrap = { id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id } as const;
     assert.equal((await j.act(wrap)).practice.daily.spentSeconds, 30);
@@ -2293,11 +2295,13 @@ test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waki
     const later = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(later.practice.daily.spentSeconds, 30);
     setClock('2026-11-25T06:00:20Z');
+    activeSeconds(j, 20);
     await j.act({ id: randomUUID(), type: 'answer', cardId: later.practice.card!.id, answer: catalogue[1].choices[1] });
     const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(replay.practice.daily.spentSeconds, 50, 'switching from answered feedback credits that card');
+    assert.equal(replay.practice.daily.spentSeconds, 50, 'switching from feedback retains the active time');
     assert.equal(replay.practice.card?.id, later.practice.card!.id);
     setClock('2026-11-25T06:00:35Z');
+    activeSeconds(j, 15);
     await answerAndNext(j, catalogue[1].answer);
     setClock('2026-11-25T08:59:59Z');
     assert.equal(j.get().practice.daily.spentSeconds, 65);
@@ -2306,6 +2310,7 @@ test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waki
     seedCatalogue(box.path);
     await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     setClock('2026-11-25T09:00:12Z');
+    activeSeconds(j, 12);
     const card = j.get().practice.card!;
     await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: body(box.path).practice.cards[0].answer });
     await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
@@ -2334,6 +2339,7 @@ test('an in-flight timed session carries its saved total forward once and keeps 
     assert.equal(j.get().practice.daily.spentSeconds, 580);
     assert.equal(j.get().practice.card?.id, first.id);
     t.mock.timers.tick(30_000);
+    activeSeconds(j, 30);
     const next = await answerAndNext(j, catalogue[0].answer);
     assert.deepEqual(next.practice.daily, { spentSeconds: 610, targetSeconds: DAILY_TARGET_SECONDS });
     assert.equal(next.practice.card?.id, catalogue[1].id);
@@ -2343,6 +2349,7 @@ test('an in-flight timed session carries its saved total forward once and keeps 
     assert.equal(wrapped.practice.session?.last, true);
     assert.equal(wrapped.practice.daily.spentSeconds, 610);
     t.mock.timers.tick(4_000);
+    activeSeconds(j, 12);
     const end = await answerAndNext(j, catalogue[1].answer);
     assert.equal(end.practice.session?.ended, true);
     assert.equal(end.practice.daily.spentSeconds, 622);
@@ -2525,8 +2532,9 @@ test('skipping Past mistakes removes the exercise from review but preserves the 
   const review = await past();
   assert.equal(review.practice.card?.id, original.id);
   t.mock.timers.tick(10_000);
+  activeSeconds(j, 10);
   const skipped = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: original.id });
-  assert.equal(skipped.practice.daily.spentSeconds, review.practice.daily.spentSeconds);
+  assert.equal(skipped.practice.daily.spentSeconds, review.practice.daily.spentSeconds + 10);
   assert.equal(skipped.practice.canReviewMisses, false);
   assert.equal((await past()).practice.card, null);
   await settle(j);

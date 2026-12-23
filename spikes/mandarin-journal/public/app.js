@@ -1,3 +1,4 @@
+import { trackPractice } from './practice-clock.js';
 import { trackDisplay } from './display.js';
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
@@ -1236,6 +1237,7 @@ function currentPracticeDraft(card) {
   const draft = ui.practiceDraft;
   return card && draft?.id === card.id && (!draft.shownAt || draft.shownAt === card.shownAt) ? draft : {};
 }
+const practiceClock = trackPractice();
 function renderPractice() {
   const { mode, card, result, done, skipItems = [], removalForms = [], undoRemoval } = state.practice;
   const notice = get('session-notice');
@@ -1270,6 +1272,8 @@ function renderPractice() {
   const attempt = historical ? displayedAttempt(target.id)
     : result && state.attempts.findLast((a) => a.card.id === card?.id);
   const session = state.practice.session;
+  practiceClock.show(page === 'practice' && target.page === 'practice' && !historical &&
+    (card || session?.waiting) ? session?.id : undefined);
   renderSessionProgress(state.practice);
   const hook = (historical ? attempt?.result : card && result)?.hook;
   const pendingRecall = state.practice.pendingRecall;
@@ -1285,7 +1289,7 @@ function renderPractice() {
   const exhausted = exhaustedDailyMix(state.practice);
   const content = historical ? [target.id, attempt, originalNote, attemptPage?.olderId, attemptPage?.newerId, attemptError, canResume, exhausted]
     : [mode, card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, preferredFeedback, currentPracticeDraft(card).pausedAnswer,
-      session && { ...session, ready: undefined, availability: undefined }];
+      session && { ...session, ready: undefined, availability: undefined, spentMinutes: done ? session.spentMinutes : undefined }];
   const stamp = JSON.stringify([content, readingLink], (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
     if (!historical && exhausted) updateDailyMixSummary(get('practice-body'), session);
@@ -1692,6 +1696,7 @@ async function navigate(initial = false) {
     history.replaceState(null, '', '#home/import');
   }
   let target = route();
+  if (target.page !== 'practice' || target.kind === 'attempt') practiceClock.show(undefined);
   const documentLink = target.kind === 'source' || target.kind === 'library';
   const bare = !target.kind || (documentLink && target.id === '');
   // Another tab may have bookmarked a reading or imported a source since this tab loaded.
@@ -1919,7 +1924,9 @@ async function load() {
   try {
     const target = route();
     const history = target.page === 'practice' && target.kind === 'attempt' && !ui.pending;
-    setFullState(await responseJson(await fetch(history ? '/api/state?view=attempt' : '/api/state', { cache: 'no-store' })), history);
+    const response = await fetch(history ? '/api/state?view=attempt' : '/api/state', { cache: 'no-store' });
+    practiceClock.align(response.headers.get('X-Journal-Time'));
+    setFullState(await responseJson(response), history);
     if (ui.chatDraft) {
       ui.chatDrafts ??= {};
       ui.chatDrafts[state.activeThreadId] ??= ui.chatDraft;
@@ -1989,9 +1996,11 @@ async function sendAction(action, append = text => appendConversationText(action
   const timeout = controller && setTimeout(() => controller.abort(), practiceTimeoutMs);
   try {
     const chat = action.type === 'chat' || action.type === 'tutor';
+    const interval = practiceClock.report();
     const response = await fetch('/api/action', {
       method: 'POST', signal: controller?.signal,
-      headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}) },
+      headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}),
+        ...(interval && { 'X-Practice-Interval': JSON.stringify(interval) }) },
       body: JSON.stringify(action),
     });
     if (chat && response.ok && response.headers.get('content-type')?.startsWith('application/x-ndjson'))

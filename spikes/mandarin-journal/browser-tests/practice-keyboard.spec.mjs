@@ -241,6 +241,8 @@ fixtureTest.describe('daily practice target', () => {
     await expect(meter).toHaveAttribute('aria-valuetext', '1 min to target');
     await expect(button('修复')).toBeEnabled();
     await page.screenshot({ path: info.outputPath('before-target.png') });
+    // Both the server and browser need a real second of practice.
+    await page.waitForTimeout(1100);
 
     await button('修复').press('Enter');
     await practice.getByRole('button', { name: /Continue/ }).press('Enter');

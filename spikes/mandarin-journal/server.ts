@@ -1,3 +1,4 @@
+import { practiceInterval } from './practice-time.ts';
 import { displayInput } from './teaching-events.ts';
 import { journalResponse } from './http-response.ts';
 import { randomUUID } from 'node:crypto';
@@ -69,6 +70,7 @@ const files = new Map([
   ['/app.js', ['app.js', 'text/javascript']],
   ['/journal.css', ['journal.css', 'text/css']],
   ['/composers.js', ['composers.js', 'text/javascript']],
+  ['/practice-clock.js', ['practice-clock.js', 'text/javascript']],
   ['/practice-form-actions.js', ['practice-form-actions.js', 'text/javascript']],
   ['/turn-progress.js', ['turn-progress.js', 'text/javascript']],
   ['/chat-rail.js', ['chat-rail.js', 'text/javascript']],
@@ -337,13 +339,20 @@ const server = createServer(async (req, res) => {
       return;
     }
     if (req.method === 'GET' && (req.url === '/api/state' || req.url === '/api/state?view=attempt')) {
-      await json(200, req.url === '/api/state' ? journal.get() : journal.getForAttempt());
+      const state = req.url === '/api/state' ? journal.get() : journal.getForAttempt();
+      res.setHeader('X-Journal-Time', Date.now());
+      await json(200, state);
       return;
     }
-    if (req.method === 'POST' && ['/api/display','/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/capture-guide','/api/action'].includes(req.url ?? '')) {
+    if (req.method === 'POST' && ['/api/practice/time','/api/display','/api/reader-lookup','/api/reader-lookup/feedback','/api/reader-lookup/shown','/api/capture-guide','/api/action'].includes(req.url ?? '')) {
       if (req.headers['content-type']?.split(';')[0] !== 'application/json')
         throw new RequestError(415, 'Expected JSON.');
       const payload = await body(req);
+      if (req.url === '/api/practice/time') {
+        journal.recordPracticeTime(practiceInterval.parse(payload));
+        res.writeHead(204).end();
+        return;
+      }
       if (req.url === '/api/display') {
         journal.confirmDisplay(displayInput.parse(payload));
         res.writeHead(204).end();
@@ -379,6 +388,15 @@ const server = createServer(async (req, res) => {
       }
       const action = actionSchema.parse(payload);
       if (action.type === 'externalLearningMoment') throw new RequestError(403, 'Use the tutor intake endpoint.');
+      // The action body stays identical on retries. Apply the latest interval
+      // before Next, Skip or a mode switch makes a budget decision.
+      const interval = req.headers['x-practice-interval'];
+      if (typeof interval === 'string') {
+        let report: unknown;
+        try { report = JSON.parse(interval); }
+        catch { throw new RequestError(400, 'Invalid practice interval.'); }
+        journal.recordPracticeTime(practiceInterval.parse(report));
+      }
       // The journal opens an answer activity only once the submission goes to grading.
       if (action.type === 'answer') {
         await json(200, await journal.actPractice(action));
