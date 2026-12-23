@@ -409,7 +409,7 @@ test('a new open card needs a known format, chosen freely unless the comparison 
 });
 
 test('each situation with learner-facing English gets the rule once and a version in Model activity', () => {
-  const internal = new Set<SituationName>(['admit', 'mediaConsider', 'topicPreference']);
+  const internal = new Set<SituationName>(['admit', 'topicPreference']);
   for (const name of Object.keys(situations) as SituationName[]) {
     const copies = instructionsFor(name).split(plainEnglish).length - 1;
     assert.equal(copies, internal.has(name) ? 0 : 1, name);

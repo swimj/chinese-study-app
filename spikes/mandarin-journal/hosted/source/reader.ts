@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { discardOldPictures } from '../../legacy-pictures.ts';
 import { readingFinishes } from '../../reading.ts';
 import { activeWithdrawals } from '../../admission.ts';
 import { collectLookups } from '../../lookup-encounters.ts';
@@ -26,7 +27,7 @@ const collections = z.object({
   settings: z.object({ pictures: z.enum(['off', 'quiet', 'normal']).optional(), timeZone: z.string().optional() }),
   board: z.object({ archivedGroups: z.array(z.string()), deletedGroups: z.array(z.string()), deletedPieces: records }),
   wordIntakes: records, saved: records, activity: records, learning: records.optional(), tutor: records,
-  media: records, mediaJobs: records, mediaDecisions: records,
+  media: records.optional(), mediaJobs: records.optional(), mediaDecisions: records.optional(),
   threads: z.array(z.object({ turns: records })), reflections: z.array(z.object({ takeaways: records })),
   annotationThreads: z.array(z.object({ messages: records })),
   reading: z.object({ annotations: records, imports: z.array(z.object({ paragraphs: records })) }),
@@ -50,17 +51,18 @@ export function readSource(copy: string, path: string) {
       return checked('Invalid journal record or embedded JSON', () => {
         const body = JSON.parse(rows.journal[0].body);
         const state = { ...readPracticeStorage(db, body).s };
-        collections.parse(state);
+        const { media } = collections.parse(state);
+        // Never sweep an unfamiliar kind of image into the automatic exclusion.
+        const automatic = z.object({ origin: z.literal('system'), source: z.object({ provider: z.literal('wikidata-commons') }) });
+        requireSource(!media || media.every(item => automatic.safeParse(item).success), 'Unsupported media origin');
+        // Only the decoded copy changes. Link checks use the retained pieces.
+        const { exclusions: pictureExclusions } = discardOldPictures(state);
         requireSource(!state.settings.timeZone || state.settings.timeZone === manifest.timeZone,
           'Learner time zone differs from source');
         const ledger = events(db);
         requireSource(ledger.every(event => Object.hasOwn(knownEvents, event.kind)), 'Unsupported event kind');
         const { pendingDeliveries, ...links } = checkLinks(state, rows, ledger, sidecars);
-        // The only media records the app writes are automatic Wikimedia
-        // references. A new kind must never be swept into that exclusion.
-        requireSource(state.media.every(item => item.origin === 'system' &&
-          item.source?.provider === 'wikidata-commons'), 'Unsupported media origin');
-        return { manifest, manifestDigest, rows, state, sidecars, links, pendingDeliveries, events: ledger,
+        return { manifest, manifestDigest, rows, state, pictureExclusions, sidecars, links, pendingDeliveries, events: ledger,
           withdrawals: activeWithdrawals(ledger), judgments: judgments(db), targets: targets(db),
           lookupReviews: lookupReviews(db) };
       });
@@ -96,7 +98,6 @@ export function inventory(source: Source) {
       savedPassages: s.annotationThreads.filter(t => t.anchor.surface === 'read' && t.capturedAt).length,
       passageDiscussions: s.annotationThreads.filter(t => t.anchor.surface === 'read' && t.messages.length).length,
       readingNotes: s.reading.annotations.length, legacyLearning: s.learning?.length ?? 0, activity: s.activity.length,
-      media: s.media.length, mediaDecisions: s.mediaDecisions.length, mediaJobs: s.mediaJobs.length,
       sessionCards: practice.cards.length, practiceTimes: s.practiceTime.length, attempts: s.attempts.length,
       confirmedDeliveries: rows.tutor_action_confirmations.filter(row => row.confirmed_at !== null).length,
     },
@@ -117,7 +118,6 @@ export function inventory(source: Source) {
       wordPreparation: s.wordIntakes.filter(i => i.status === 'pending').length,
       clarifications: s.wordIntakes.filter(i => i.status === 'clarify').length,
       externalReviews: s.saved.filter(item => item.triage?.status === 'pending').length,
-      media: s.mediaJobs.filter(job => job.status === 'pending').length,
       unplannedRequests: rows.practice_requests.filter(row => row.decision === null).length,
       selectedPreparations: rows.curation_preparations.filter(p => p.status === 'selected').length,
       readyPreparations: rows.curation_preparations.filter(p => p.status === 'ready').length,
@@ -138,11 +138,7 @@ export function inventory(source: Source) {
       sharedMemory: Number(manifest.states.shm !== 'absent'),
       curationOwners: rows.curation_worker.filter(row => row.pid !== null || row.owner !== null).length,
       reviewOwners: rows.curation_worker.filter(row => row.review_pid !== null || row.review_owner !== null).length,
-      automaticPictures: {
-        items: s.media.length, decisions: s.mediaDecisions.length, jobs: s.mediaJobs.length,
-        hiddenPieces: s.board.deletedPieces.filter(piece => piece.kind === 'media').length,
-        settings: Number(s.settings.pictures !== undefined && s.settings.pictures !== 'off'),
-      },
+      automaticPictures: source.pictureExclusions,
       activityOwners: rows.activity_spans.filter(row => row.ownerPid !== null).length,
       shadowOwners: rows.activity_recall_shadows.filter(row => row.ownerPid !== null).length,
       graderLeases: Number(!!practice.pendingRecall?.grader),

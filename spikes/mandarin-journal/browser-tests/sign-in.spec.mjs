@@ -108,7 +108,7 @@ test('a returning draft stays in its tab and signing out closes all views before
   gate.resolve();
   await expect(other.locator('#gate')).toContainText('Sign-in changed');
   await expect(other.locator('.journal')).toHaveCount(0);
-  await expect(page.locator('#dev-note-bubble, .pictures-setting')).toHaveCount(0);
+  await expect(page.locator('#dev-note-bubble')).toHaveCount(0);
   await expect(page.getByText('Model activity')).toHaveCount(0);
   await page.locator('#stash-phrase').click();
   await expect(field).toHaveValue('');

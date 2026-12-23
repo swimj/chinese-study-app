@@ -1,6 +1,7 @@
 // Journal snapshots, command receipts, and ownership of pending feedback.
 // All operations are scoped to the supplied learner. The hosted worker
 // persists the staged changes and reply together at a PostgreSQL checkpoint.
+import { discardOldPictures } from './legacy-pictures.ts';
 import { JournalConflict } from './annotations.ts';
 import { latestEventSequence, meta, setMeta } from './evidence-storage.ts';
 import type { State, TutorDelivery } from './journal.ts';
@@ -11,10 +12,10 @@ import { isUnit, openLocal, type Store, type JournalBody } from './unit.ts';
 export function connect(path: JournalStorage, existing?: Store) {
   if (typeof path === 'string') {
     if (existing && isUnit(existing)) throw new Error('Local journal cannot share a hosted activity store');
-    return { db: existing ?? openLocal(path), previews: undefined, automaticPictures: true };
+    return { db: existing ?? openLocal(path), previews: undefined };
   }
   if (existing && existing !== path.db) throw new Error('Journal and activity store must have the same owner');
-  return { db: path.db, previews: path.db, automaticPictures: false };
+  return { db: path.db, previews: path.db };
 }
 
 export function lookupSource(db: Store): JournalStorage | null {
@@ -40,6 +41,15 @@ export function createJournalTables(db: Store) {
     );
     CREATE INDEX IF NOT EXISTS pending_tutor_actions ON tutor_action_confirmations(id) WHERE pending IS NOT NULL;
     CREATE TABLE IF NOT EXISTS reading_import_receipts(action_id TEXT PRIMARY KEY REFERENCES receipts(id), document_id TEXT NOT NULL);`);
+}
+
+// Run inside the startup transaction before any worker can resume.
+export function removeLegacyPictures(db: Store) {
+  if (isUnit(db)) return;
+  const body = readBody(db);
+  if (discardOldPictures(body).changed) {
+    db.prepare('UPDATE journal SET body=?,revision=revision+1 WHERE id=1').run(JSON.stringify(body));
+  }
 }
 
 export function predatesCuration(db: Store) {
@@ -72,9 +82,9 @@ export function writeBody(db: Store, state: State, revision: number) {
       // Select only Journal fields. Reading the lazy attempts collection
       // here would copy the complete grading history for every bookmark.
       const { board, wordIntakes, tutor, activeThreadId, threads, reflections, annotationThreads,
-        activity, reading, saved, learning, settings, media, mediaJobs, mediaDecisions } = state;
+        activity, reading, saved, learning, settings } = state;
       db.journal = structuredClone({ board, wordIntakes, tutor, activeThreadId, threads, reflections,
-        annotationThreads, activity, reading, saved, ...(learning && { learning }), settings, media, mediaJobs, mediaDecisions });
+        annotationThreads, activity, reading, saved, ...(learning && { learning }), settings });
       db.journalRevision++;
       db.dirty = true;
       return;

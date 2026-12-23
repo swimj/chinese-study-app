@@ -109,9 +109,6 @@ export function practiceContext(db: Store): JournalBody {
     get reading() { return field('reading'); },
     get saved() { return field('saved'); },
     get learning() { return field('learning'); },
-    get media() { return field('media'); },
-    get mediaJobs() { return field('mediaJobs'); },
-    get mediaDecisions() { return field('mediaDecisions'); },
     get settings() { return field('settings'); },
   };
   return context;

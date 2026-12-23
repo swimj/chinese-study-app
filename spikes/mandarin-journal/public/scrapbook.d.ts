@@ -6,4 +6,4 @@ export function buildScrapbook(state: Pick<State, 'board' | 'threads' | 'activeT
   'annotationThreads' | 'tutor' | 'saved'> & {
     chat: State['threads'][number]['turns'];
     reading: State['reading'] & { documents: ReturnType<typeof readingSummary>[] };
-  }, options: { media?: undefined }): { scraps: { kind: string; id: string }[] }[];
+  }): { scraps: { kind: string; id: string }[] }[];

@@ -73,7 +73,7 @@ const actionLabels: Record<Exclude<z.infer<typeof actionSchema>['type'], 'answer
   newThread: 'Start conversation', selectThread: 'Open conversation', closeQuickChat: 'Close quick chat', importReading: 'Import reading',
   importPdf: 'Import PDF', captureReading: 'Save passage',
   annotate: 'Annotate reading', annotationPost: 'Post margin note',
-  mediaReaction: 'Respond to picture', settings: 'Change settings', addWord: 'Add word',
+  addWord: 'Add word',
   timeZone: 'Set learning time zone', flagExercise: 'Flag practice exercise',
   lessOfThisTopic: 'Less of this topic',
   clarifyWord: 'Clarify word', retryWord: 'Retry word preparation',
@@ -325,8 +325,6 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
       }
       const action = actionSchema.parse(payload);
       if (action.type === 'externalLearningMoment') throw new RequestError(403, 'Use the tutor intake endpoint.');
-      if (typeof storage !== 'string' && (action.type === 'mediaReaction' ||
-        (action.type === 'settings' && action.pictures !== 'off'))) throw new RequestError(400, 'Pictures are unavailable.');
       // The action body stays identical on retries. Apply the latest interval
       // before the action advances the deck or ends the session.
       const interval = req.headers['x-practice-interval'];

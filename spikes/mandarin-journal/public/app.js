@@ -15,7 +15,6 @@ import { createCapture, replyTarget, wordForTurn } from './capture.js';
 import { createAnnotations } from './annotations.js';
 import { createReading, readingLabel, readingPreviewUrl, referenceForSource } from './reading.js';
 import { createScrapbook, dailyMixSummary, exhaustedDailyMix, libraryReadings, practiceOffer, readingOffer, savedPieceHref, wallOffers } from './scrapbook.js';
-import { compose } from './media-policy.js';
 import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
@@ -309,9 +308,8 @@ importDialog.oncancel = event => { event.preventDefault(); dismissImport(); };
 
 const scrapbook = createScrapbook({
   host: get('scrapbook'), viewport: get('scrap-viewport'), world: get('scrap-world'),
-  node, link, ui, persist, readingLabel, compose, submit,
+  node, link, ui, persist, submit,
   getState: () => state,
-  react: (mediaId, reaction) => submit({ type: 'mediaReaction', mediaId, reaction }),
   openThread: async (id) => {
     if (id === state.activeThreadId || await submit({ type: 'selectThread', threadId: id })) location.hash = 'chat';
   },
@@ -1624,18 +1622,9 @@ function renderSaved() {
   }
   if (!state.activity.length) activity.append(node('li', 'No activity yet.', 'sub'));
 }
-for (const option of document.querySelectorAll('input[name="pictures"]')) {
-  option.onchange = async () => {
-    if (!await submit({ type: 'settings', pictures: option.value })) renderPictures();
-  };
-}
-function renderPictures() {
-  for (const option of document.querySelectorAll('input[name="pictures"]')) option.checked = option.value === (state.settings?.pictures || 'normal');
-}
 function renderState() {
   rail.render(state);
   get('demo-footer').hidden = state.mode !== 'demo';
-  renderPictures();
   renderTutor();
   renderChat();
   renderPractice();

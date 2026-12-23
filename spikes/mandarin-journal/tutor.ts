@@ -12,7 +12,6 @@ import { tutorReplyStream } from './tutor-reply-stream.ts';
 import { screenshotAskInstructions, screenshotGuidance } from './situations/ask.ts';
 import { screenshotCaptureInstructions, screenshotCaptureSchema, type CaptureDecision, type CaptureFocus, type CaptureIntent } from './situations/capture.ts';
 import type { WordDecision, WordRequest, WordContent } from './word-intake.ts';
-import type { MediaConsideration, MediaRequest } from './situations/media.ts';
 import type { RevealCard } from './situations/reveal.ts';
 import { gradedFeedbackCard, gradedFeedbackSchema } from './situations/feedback.ts';
 import { materialInstructions, materialPrompt, materialSchema } from './situations/practice.ts';
@@ -45,7 +44,7 @@ export class RejectedDraft extends Error {
 }
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'mediaConsider' | 'notice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'notice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes for the current submission. */
   image?: Buffer;
   earlierImage?: { label: string; bytes: Buffer };
@@ -65,7 +64,6 @@ export interface TurnContext {
   notice?: NoticeRequest;
   /** Admission: whether something the learner asked about should also be taught. */
   admission?: AdmissionRequest;
-  media?: MediaRequest;
   writer?: { focus: string; earlierTeaching?: string };
   difficulty?: string;
   compareForms?: string[];
@@ -128,7 +126,6 @@ export type TutorResult = {
   ambiguous_cue?: AmbiguousCueJudgment | null;
   /** Feedback on an open answer: whether the reply landed as an apt response. */
   landed?: boolean | null;
-  media?: MediaConsideration | null;
   notice?: Notice | null;
   reminder?: ReminderCopy;
   beats?: RawBeat[] | null;

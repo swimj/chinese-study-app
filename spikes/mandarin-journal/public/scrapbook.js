@@ -8,15 +8,15 @@ import { createPhotoFocus } from './photo-focus.js';
 
 const hanzi = /[㐀-鿿]/;
 const LOOSE = 'loose';
-const pieceKinds = { note: 'annotation', takeaway: 'annotation', word: 'saved', saved: 'saved', line: 'line', observation: 'observation', media: 'media' };
-const pieceLabels = { note: 'note', takeaway: 'takeaway', word: 'word', saved: 'saved item', line: 'chat line', observation: 'observation', media: 'clipping' };
+const pieceKinds = { note: 'annotation', takeaway: 'annotation', word: 'saved', saved: 'saved', line: 'line', observation: 'observation' };
+const pieceLabels = { note: 'note', takeaway: 'takeaway', word: 'word', saved: 'saved item', line: 'chat line', observation: 'observation' };
 
 export function savedPieceHref(id) {
   return '#scrapbook/piece/' + encodeURIComponent('saved:' + id);
 }
 
 function pieceTarget(scrap) {
-  return { kind: pieceKinds[scrap.kind], pieceId: scrap.kind === 'media' ? scrap.item.id : scrap.id };
+  return { kind: pieceKinds[scrap.kind], pieceId: scrap.id };
 }
 
 function hiddenGroups(board) {
@@ -54,10 +54,7 @@ function tilt(id, range) {
   return ((hash(id) % 1000) / 1000 - 0.5) * 2 * range;
 }
 
-// `media`, when given, is the composition policy's verdict for each media item
-// (media-policy.js): placed items become clippings beside their piece, and latent
-// ones wait on their piece until the learner focuses it.
-export function buildScrapbook(state, { readingLabel, media }) {
+export function buildScrapbook(state) {
   const clusters = new Map();
   const cluster = (key, init) => {
     if (!clusters.has(key)) clusters.set(key, { key, scraps: [], recency: -1, also: new Set(), ...init() });
@@ -176,15 +173,6 @@ export function buildScrapbook(state, { readingLabel, media }) {
     for (const scrap of c.scraps) {
       if (scrap.also) scrap.also = scrap.also.filter(other => !hidden.has(other.key));
     }
-    if (media) {
-      c.scraps = c.scraps.flatMap((scrap) => {
-        const attached = (state.media || []).filter((m) => m.anchor.id === scrap.id && media[m.id] && !deleted.has('media:' + m.id));
-        const latent = attached.filter((m) => media[m.id].level === 'latent');
-        if (latent.length) scrap.latent = latent;
-        const placed = attached.filter((m) => media[m.id].level === 'placed').map((item) => ({ kind: 'media', id: 'media-' + item.id, item }));
-        return [scrap, ...placed];
-      });
-    }
   }
 
   const visibleSaved = new Map(visible.flatMap(group => group.scraps
@@ -300,7 +288,7 @@ function pieceKey(piece) {
   return kind + ':' + pieceId;
 }
 
-export function createScrapbook({ host, viewport, world, node, link, getState, readingLabel, openThread, ui, persist, compose, react, submit }) {
+export function createScrapbook({ host, viewport, world, node, link, getState, openThread, ui, persist, submit }) {
   const view = { x: 0, y: 0, s: 1, ...(ui.scrapView || {}) };
   let positioned = false;
   let drag;
@@ -341,7 +329,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
   }
 
   viewport.addEventListener('pointerdown', (e) => {
-    if (narrow.matches || e.button !== 0 || e.target.closest('a, button, input, textarea, summary, [popover]')) return;
+    if (narrow.matches || e.button !== 0 || e.target.closest('a, button, input, textarea, summary')) return;
     drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
     viewport.setPointerCapture(e.pointerId);
   });
@@ -358,7 +346,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
   viewport.addEventListener('pointerup', endDrag);
   viewport.addEventListener('pointercancel', endDrag);
   viewport.addEventListener('wheel', (e) => {
-    if (narrow.matches || e.target.closest('[popover]')) return;
+    if (narrow.matches) return;
     e.preventDefault();
     const r = viewport.getBoundingClientRect();
     if (e.ctrlKey || e.metaKey) zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.01));
@@ -392,48 +380,8 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
     menu.addEventListener('click', (e) => { if (e.target.closest('.dock-panel a, .dock-panel button')) menu.open = false; });
   }
 
-  function licenseLabel(license) {
-    const version = /\/(\d\.\d)\/?$/.exec(license.url || '')?.[1];
-    const name = { PD: 'Public domain', CC0: 'CC0', 'CC-BY': 'CC BY', 'CC-BY-SA': 'CC BY-SA' }[license.code] || license.code;
-    return license.code === 'PD' || license.code === 'CC0' || !version ? name : name + ' ' + version;
-  }
-  const outbound = (text, url) => Object.assign(link(text, url), { target: '_blank', rel: 'noopener noreferrer' });
-  // A picture with its credit: author, license (linked) and source page.
-  function picture(item) {
-    const parts = [];
-    if (item.kind === 'image') {
-      const figure = node('figure', undefined, 'clip-figure');
-      const img = node('img');
-      img.src = item.source.thumbUrl;
-      img.alt = (item.source.title || '').replace(/^File:/, '').replace(/\.[a-z0-9]+$/i, '').replace(/_/g, ' ');
-      img.loading = 'lazy';
-      img.decoding = 'async';
-      if (item.source.width && item.source.height) { img.width = item.source.width; img.height = item.source.height; }
-      img.referrerPolicy = 'no-referrer';
-      const caption = node('figcaption', item.caption, 'clip-caption');
-      if (hanzi.test(item.caption)) caption.lang = 'zh';
-      figure.append(img, caption);
-      parts.push(figure);
-      const credit = node('p', undefined, 'credit');
-      credit.append(item.credit?.author || 'Unknown author', ' · ');
-      if (item.license) credit.append(outbound(licenseLabel(item.license), item.license.url), ' · ');
-      credit.append(outbound('Wikimedia Commons', item.source.pageUrl));
-      parts.push(credit);
-    } else {
-      const caption = node('p', item.caption, 'clip-caption');
-      if (hanzi.test(item.caption)) caption.lang = 'zh';
-      const title = outbound(item.source.title || item.source.pageUrl, item.source.pageUrl);
-      title.className = 'clip-link';
-      if (hanzi.test(title.textContent)) title.lang = 'zh';
-      const line = node('p', undefined, 'clip-work');
-      line.append(title);
-      if (item.source.year) line.append(' ', node('span', item.source.year, 'sub'));
-      parts.push(caption, line);
-    }
-    return parts;
-  }
   function control(label, action) {
-    const b = node('button', label, 'clip-action');
+    const b = node('button', label, 'board-action');
     b.type = 'button';
     b.dataset.mutation = '';
     b.onclick = action;
@@ -470,9 +418,6 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
         description = pieceKinds[scrap.kind] === 'annotation'
           ? 'Delete this note from the scrapbook and its margin.'
           : 'Delete this piece from the scrapbook.';
-        const attached = (getState().media || []).filter(item => item.anchor.id === scrap.id);
-        if (attached.length) description += attached.length === 1
-          ? ' Its attached clipping will also leave the board.' : ' Its attached clippings will also leave the board.';
         description += scrap.kind === 'word' ? ' The journal keeps the word and its practice history.' : ' Its learning history stays in the journal.';
       }
       document.getElementById('board-action-description').textContent = description;
@@ -484,48 +429,11 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
     };
     return more;
   }
-  // A latent picture: nothing shows until the learner focuses or hovers its piece.
-  function latentCue(scrap, holder, list) {
-    for (const item of scrap.latent) {
-      const pop = node('div', undefined, 'picture-pop');
-      pop.id = (list ? 'list-picture-' : 'picture-') + item.id;
-      pop.popover = 'auto';
-      pop.setAttribute('role', 'dialog');
-      pop.setAttribute('aria-label', 'Picture of ' + item.caption);
-      const actions = node('div', undefined, 'clip-actions');
-      actions.append(
-        control('Keep on board', () => { pop.hidePopover(); react(item.id, 'keep'); }),
-        control('Not for me', () => { pop.hidePopover(); react(item.id, 'notForMe'); }),
-      );
-      pop.append(...picture(item), actions);
-      const cue = node('button', item.kind === 'link' ? 'link ↗' : 'picture ↗', 'picture-cue');
-      cue.type = 'button';
-      cue.setAttribute('popovertarget', pop.id);
-      cue.setAttribute('aria-label', (item.kind === 'link' ? 'Link for ' : 'Picture of ') + item.caption);
-      holder.append(cue, pop);
-    }
-  }
-
   function scrapNode(scrap, list = false) {
     const holder = node('div', undefined, 'scrap-holder holder-' + scrap.kind);
     holder.dataset.piece = pieceKey(scrap);
-    if (scrap.kind === 'media') {
-      const el = node('article', undefined, 'scrap scrap-media scrap-media-' + scrap.item.kind);
-      el.tabIndex = 0;
-      el.setAttribute('aria-label', (scrap.item.kind === 'link' ? 'Link for ' : 'Picture of ') + scrap.item.caption);
-      if (!list) el.style.setProperty('--tilt', tilt(scrap.id, 2.2).toFixed(2) + 'deg');
-      el.append(...picture(scrap.item));
-      if (scrap.item.origin === 'system') {
-        const actions = node('div', undefined, 'clip-actions clip-controls');
-        actions.append(control('Not for me', () => react(scrap.item.id, 'notForMe')));
-        el.append(actions);
-      }
-      holder.append(el);
-    } else {
-      holder.append(scrapElement(scrap, list));
-      if (scrap.latent) latentCue(scrap, holder, list);
-    }
-    holder.append(moreButton(scrap.title || scrap.quote || scrap.text || scrap.item?.caption || 'Tutor note', scrap));
+    holder.append(scrapElement(scrap, list));
+    holder.append(moreButton(scrap.title || scrap.quote || scrap.text || 'Tutor note', scrap));
     return holder;
   }
   function retryControl(label, action, scrap) {
@@ -809,7 +717,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
       const restorePiece = world.contains(focused) && focused.matches('.scrap, .external-triage') && focused.closest('[data-piece]')?.dataset.piece;
       const restoreTitle = world.contains(focused) && focused.matches('.cluster-title')
         ? focused.closest('.cluster').dataset.key : undefined;
-      const clusters = buildScrapbook(state, { readingLabel, media: compose(state, Date.now()) });
+      const clusters = buildScrapbook(state);
       world.replaceChildren(...clusters.map((c) => clusterNode(c, state, false)));
       host.querySelector('.board-empty').hidden = Boolean(clusters.length);
       if (restorePiece) {
@@ -862,7 +770,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
     renderList(container) {
       const state = getState();
       if (!state) return;
-      const clusters = buildScrapbook(state, { readingLabel, media: compose(state, Date.now()) });
+      const clusters = buildScrapbook(state);
       container.replaceChildren(...clusters.map((c) => clusterNode(c, state, true)));
       const archive = document.getElementById('board-archive');
       const archived = state.board?.archivedGroups || [];

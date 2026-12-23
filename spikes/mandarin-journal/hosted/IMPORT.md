@@ -117,7 +117,7 @@ as records. Inventory counts overlap.
 
 | Deliberate exclusions and changes | Reason |
 | --- | --- |
-| Automatic Wikimedia pictures, links and reactions, decisions, jobs and associated hidden pieces. Pictures are set to off. | Hosted Journal omits automatic pictures. Screenshots are separate. Historical action receipts and activity stay intact. An unrecognized media origin stops the import. |
+| Automatic Wikimedia pictures, links and reactions, decisions, jobs and associated hidden pieces. The inventory counts each excluded record and the old setting when present. | Hosted Journal omits automatic pictures. Screenshots are separate. Historical action receipts and activity stay intact. An unrecognized media origin stops the import. |
 | The previous word catalog (`.catalog.json.bak`) | This is a local recovery copy. Only the current catalog represents the learner's active vocabulary. |
 | SQLite files, physical row addresses and the shared memory index | PostgreSQL receives records in source order, including committed WAL changes recovered on a disposable duplicate. |
 | Curation, review, activity, shadow and grading process ownership | Local processes cannot continue on the service. Unfinished owned spans without an outcome are marked interrupted. Pending work and its inputs remain. |

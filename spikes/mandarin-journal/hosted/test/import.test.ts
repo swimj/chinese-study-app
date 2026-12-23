@@ -47,7 +47,7 @@ async function versions(admin: Pool, id: string) {
 
 test('a complete import reopens in the Journal with the same records, lookup evidence and due dates', async t => {
   const { admin, migrator, importer, worker } = await database(t);
-  const source = await sealedJournal();
+  const source = await sealedJournal('seed', { legacyPictures: true });
   t.after(source.cleanup);
   const { copy, manifest } = source;
   const original = readSource(copy, manifest);
@@ -69,7 +69,7 @@ test('a complete import reopens in the Journal with the same records, lookup evi
   assert.equal(report.journal.legacyLearning, 1);
   assert.equal(report.journal.withdrawnWords, 1);
   assert.deepEqual(report.exclusions.automaticPictures, {
-    items: original.state.media.length, decisions: original.state.mediaDecisions.length, jobs: original.state.mediaJobs.length,
+    items: 2, decisions: 2, jobs: 1,
     hiddenPieces: 1, settings: 1,
   });
   assert.equal(report.exclusions.graderLeases, 1);
@@ -78,6 +78,15 @@ test('a complete import reopens in the Journal with the same records, lookup evi
   assert.deepEqual(await load(), report);
   assert.deepEqual(await runImport(importer, { ...options, mode: 'compare' }), report);
   assert.deepEqual(await versions(admin, owner), before);
+
+  // Previous imports stored the disabled preference. They still compare and open
+  // on the original receipt, without rewriting the learner's journal.
+  const updated = await admin.query(`update journal.journal_head
+    set preferences = preferences || '{"pictures":"off"}'::jsonb where learner_id=$1`, [owner]);
+  assert.equal(updated.rowCount, 1);
+  const previous = await versions(admin, owner);
+  assert.deepEqual(await runImport(importer, { ...options, mode: 'compare' }), report);
+  assert.deepEqual(await versions(admin, owner), previous);
 
   // Re-run the scheduling rules on both sides of local midnight. Use the
   // detached ledger for the SQLite duplicate, which has no adjacent files.
@@ -109,11 +118,10 @@ test('a complete import reopens in the Journal with the same records, lookup evi
     assert.equal(practice.pendingRecall.answer, original.state.practice.pendingRecall!.answer);
     assert.equal(practice.pendingRecall.grader, undefined);
     const stored = db.journal;
-    assert.deepEqual(stored.media, []);
-    assert.deepEqual(stored.mediaJobs, []);
-    assert.deepEqual(stored.mediaDecisions, []);
-    assert.deepEqual(stored.settings, { timeZone: zone, pictures: 'off' });
-    assert.deepEqual(stored.board.deletedPieces, original.state.board.deletedPieces.filter(piece => piece.kind !== 'media'));
+    for (const key of ['media', 'mediaJobs', 'mediaDecisions']) assert.ok(!(key in stored));
+    assert.deepEqual(stored.settings, { timeZone: zone });
+    assert.deepEqual(stored.board.deletedPieces, original.state.board.deletedPieces);
+    assert.deepEqual(stored.board.deletedPieces.map(p => p.kind), ['saved', 'line', 'observation']);
     const actual = practiceAdmission(db, readingEvidence(workspace));
     assert.deepEqual(actual.outcomes, outcomes);
     assert.deepEqual(actual.learnerWithdrawals, original.withdrawals);
@@ -248,6 +256,7 @@ test('operator import command verifies the selected account without logging priv
     assert.deepEqual(JSON.parse(result.stderr), { refused: 1 });
   }
   const expected = inventory(readSource(source.copy, source.manifest));
+  assert.deepEqual(expected.exclusions.automaticPictures, { items: 0, decisions: 0, jobs: 0, hiddenPieces: 0, settings: 0 });
   for (const result of [run('load'), run('compare'), run('load')]) {
     assert.equal(result.status, 0);
     assert.equal(result.stderr, '');
@@ -259,7 +268,7 @@ test('operator import command verifies the selected account without logging priv
 });
 
 test('unsupported events and media cannot disappear into an otherwise valid import', async t => {
-  const source = await sealedJournal();
+  const source = await sealedJournal('seed', { legacyPictures: true });
   t.after(source.cleanup);
   const { revision, timeZone, release } = verifiedFiles(source.copy, source.manifest).manifest;
   for (const [name, sql, reason] of [

@@ -32,7 +32,7 @@ async function settled(done: () => boolean) {
   assert.ok(done());
 }
 
-test('word intake after restart and its media work belong to the original action, including after receipt replay', async t => {
+test('word intake after restart belongs to the original action, including after receipt replay', async t => {
   const dir = mkdtempSync(join(tmpdir(), 'activity-journal-'));
   t.after(() => rmSync(dir, { recursive: true, force: true }));
   const path = join(dir, 'journal.sqlite');
@@ -52,15 +52,12 @@ test('word intake after restart and its media work belong to the original action
     const { spans } = activity.trace(originalId)!;
     const jobs = spans.filter(span => span.kind === 'job');
     const word = jobs.find(span => span.label === 'Word intake')!;
-    const media = jobs.find(span => span.label === 'Media consideration')!;
-    assert.equal(jobs.length, 2);
+    assert.equal(jobs.length, 1);
     assert.equal(word.parentId, originalId);
     assert.equal(word.reference, add.id);
     assert.equal(word.outcome, 'Applied');
-    assert.equal(media.parentId, word.id);
-    assert.equal(media.outcome, 'Attached');
     assert.deepEqual(spans.filter(span => span.kind === 'model').map(span => [span.label, span.parentId]), [
-      ['wordIntake', word.id], ['admit', word.id], ['mediaConsider', media.id],
+      ['wordIntake', word.id], ['admit', word.id],
     ]);
     const replay = activity.report(24).actions.find(action => action.reference === add.id && action.id !== originalId)!;
     assert.equal(replay.kind, 'action');
@@ -494,4 +491,66 @@ test('a failed session activity write cannot roll back practice or its receipt',
   assert.equal((await journal.act(answer)).practice.result?.correct, true);
   assert.equal((await journal.act(answer)).attempts.length, 1);
   await settled(() => !journal.busy());
+});
+
+test('opening an older journal discards automatic pictures once and retains past model calls', async t => {
+  const dir = mkdtempSync(join(tmpdir(), 'journal-old-board-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const path = join(dir, 'journal.sqlite');
+  const db = new DatabaseSync(path);
+  t.after(() => db.close());
+  const activity = createActivity(db);
+  const journal = openJournal(path, backend, activity);
+  const noteId = randomUUID();
+  try {
+    await journal.act({ type: 'timeZone', id: randomUUID(), timeZone: 'Asia/Shanghai' });
+    await journal.act({ type: 'addWord', id: randomUUID(), text: '鸟食' });
+    await settled(() => !journal.busy());
+    await activity.action('Annotate reading', noteId, () => journal.act({
+      id: noteId, type: 'annotate', documentId: 'after-the-show', paragraphId: 'street', quote: '透透气', text: 'A change of scene',
+    }));
+    await settled(() => !journal.busy());
+    const note = activity.report(24).actions.find(row => row.reference === noteId)!;
+    assert.deepEqual(activity.trace(note.id)!.spans.filter(span => span.kind === 'model').map(span => span.label), ['notice']);
+    await journal.act({ type: 'boardGroup', id: randomUUID(), key: 'read:after-the-show', disposition: 'archived' });
+    await journal.act({ type: 'deletePiece', id: randomUUID(), kind: 'saved', pieceId: journal.get().saved[0].id });
+  } finally { journal.close(); }
+
+  const stored = () => db.prepare('select body, revision from journal').get()!;
+  const cleanRevision = stored().revision;
+  const clean = JSON.parse(String(stored().body));
+  for (const field of ['media', 'mediaJobs', 'mediaDecisions']) assert.ok(!(field in clean));
+  assert.deepEqual(clean.settings, { timeZone: 'Asia/Shanghai' });
+  const at = new Date().toISOString();
+  const anchor = { kind: 'word', id: clean.saved[0].id };
+  const media = ['placed', 'kept', 'dismissed', 'removed'].map(id => ({
+    id, anchor, origin: 'system', kind: 'image', caption: id, createdAt: at,
+    ceiling: id === 'kept' ? 'latent' : 'placed',
+    reactions: id === 'kept' ? { kept: at } : id === 'dismissed' ? { notForMe: at } : {},
+  }));
+  db.prepare('update journal set body=?').run(JSON.stringify({
+    ...clean, media, mediaDecisions: media.map(item => ({ at, anchor, mediaId: item.id })),
+    mediaJobs: [{ id: 'unfinished', anchor, status: 'pending', queuedAt: at }],
+    settings: { ...clean.settings, pictures: 'normal' },
+    board: { ...clean.board, deletedPieces: [{ kind: 'media', pieceId: 'removed' }, ...clean.board.deletedPieces] },
+  }));
+  await activity.action('Media consideration', 'historical', () => activityStep('model', 'mediaConsider', async () => {}));
+  const history = activity.report(24).actions.find(row => row.reference === 'historical')!;
+  const calls: string[] = [];
+  for (let i = 0; i < 2; i++) {
+    const reopened = openJournal(path, { ...backend, tutor: async ctx => {
+      calls.push(ctx.trigger);
+      return demoTutor(ctx);
+    } }, activity);
+    try {
+      await settled(() => !reopened.busy());
+      const state = reopened.get();
+      assert.deepEqual(state.board, clean.board);
+      assert.deepEqual(state.settings, clean.settings);
+      assert.deepEqual(JSON.parse(String(stored().body)), clean);
+      assert.equal(stored().revision, Number(cleanRevision) + 1);
+      assert.ok(!calls.includes('mediaConsider'));
+      assert.ok(activity.trace(history.id)?.spans.some(span => span.kind === 'model' && span.label === 'mediaConsider'));
+    } finally { reopened.close(); }
+  }
 });

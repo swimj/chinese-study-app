@@ -251,7 +251,6 @@ test('serialized SDK messages, tools and selected schemas', async t => {
     admission: { origin: 'lookup', forms: [{ ...word, encounters: { ...encounters, lookups } }], sent: text, context: text, replies: [], explanation: text, explicit: true },
     notice: { kind: 'answer', text, respondingTo: text, tutorSaid: text, intended: [], knownInText: [],
       exercise: { prompt: text, reference: text, explanation: text } },
-    media: { term: text, candidates: [], anchor: { id: '1', kind: 'word' } },
     retryTarget: text, partsAvailable: true, previousPrompts: [text], callbackAvailable: true,
     reveal: { prompt: text, expected: text, explanation: text, targets: [], encounter: text },
     writer: { focus: text, earlierTeaching: text }, preparationRetry: { step: 'exercise', reason: text, rejectedDraft: text },

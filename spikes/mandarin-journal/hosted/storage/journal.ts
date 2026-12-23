@@ -1,4 +1,5 @@
 import { initial, type State } from '../../journal.ts';
+import { discardOldPictures } from '../../legacy-pictures.ts';
 import { Unit, type Records } from '../../unit.ts';
 import { evidence } from './relations.ts';
 
@@ -95,7 +96,7 @@ export function encode(db: Unit) {
 export type Dataset = ReturnType<typeof encode> & Omit<Records, 'curation_worker'>;
 export function fresh(zone: string) {
   const state = initial();
-  state.settings = { timeZone: zone, pictures: 'off' };
+  state.settings = { timeZone: zone };
   const rows = Object.fromEntries(recordNames.map((key) => [key, []])) as unknown as Records;
   rows.curation_worker = [worker(null)];
   return new Unit(state, rows);
@@ -135,12 +136,9 @@ export function decode(data: Dataset) {
   const messages = byThread(data.margin_messages);
   const state: State = {
     activeThreadId: head.active_thread,
-    settings: head.preferences,
+    settings: { ...head.preferences },
     board: head.board,
     reading,
-    media: [],
-    mediaJobs: [],
-    mediaDecisions: [],
     saved: data.saved_items.map(({ body, ...item }) => ({ ...item, ...body })),
     wordIntakes: data.word_intakes.map(({ id, status, body }) => ({ id, status, ...body })),
     tutor: data.tutor_messages.map(({ message_id, role, content, body }) => ({
@@ -185,6 +183,8 @@ export function decode(data: Dataset) {
       ...body,
     })),
   };
+  // Earlier hosted imports wrote the retired preference into the journal head.
+  discardOldPictures(state);
   const records = Object.fromEntries(recordNames.map((name) => [name, data[name]])) as Omit<Records, 'curation_worker'>;
   const db = new Unit(state, { ...records, curation_worker: [worker(head.compared)] });
   db.highWater = head.high_water;

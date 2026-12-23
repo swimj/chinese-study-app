@@ -54,7 +54,7 @@ leaves the exercise unassigned.
 
 1. **Talk.** Give threads and turns their own tables and revision. Appending one turn should write one row. Keep the active thread and reflection anchors addressable by their existing IDs.
 2. **Reading.** Store documents, positions and annotations by document ID. A bookmark should update a position row, with the reading revision covering the visible change.
-3. **Remaining surfaces and routes.** Separate the tutor sidebar, scrapbook/board/saved/media, and settings according to the actions that change them. Give each surface a compact read keyed to the revisions that affect its response. Keep full-state assembly available while the client moves to those routes.
+3. **Remaining surfaces and routes.** Separate the tutor sidebar, scrapbook/board/saved, and settings according to the actions that change them. Give each surface a compact read keyed to the revisions that affect its response. Keep full-state assembly available while the client moves to those routes.
 
 For each carve, move existing data and initialize the slice revision in one transaction. Read context from the owning slice. Commit a multi-surface edit under one SQLite transaction and advance each affected revision. Validate a surface’s conditional read against the same snapshot that supplies its response.
 

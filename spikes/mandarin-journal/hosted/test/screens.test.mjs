@@ -67,7 +67,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     await page.getByRole('button', { name: 'Sign in B' }).click();
     await page.locator('#stash-phrase').click();
     await expect(field).toHaveValue('');
-    await expect(page.locator('#dev-note-bubble, .pictures-setting')).toHaveCount(0);
+    await expect(page.locator('#dev-note-bubble')).toHaveCount(0);
     await expect(page.getByText('Model activity')).toHaveCount(0);
     await expect(chat.locator('#gate')).toContainText('Sign-in changed');
     gate.resolve('今天我去图书馆。');

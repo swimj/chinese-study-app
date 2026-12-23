@@ -49,7 +49,6 @@ test('board dispositions persist without changing their sources or learning evid
         { kind: 'annotation', pieceId: takeaway.annotationId },
         { kind: 'saved', pieceId: word.id },
         { kind: 'line', pieceId: before.chat.find(m => m.role === 'user')!.id },
-        { kind: 'media', pieceId: before.media[0].id },
       ] as const;
       for (const piece of pieces) {
         const action = { id: randomUUID(), type: 'deletePiece', ...piece } as const;

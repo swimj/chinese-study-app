@@ -8,9 +8,7 @@ at the next rewrite. Decisions are added to the [log](#decision-log).
 
 This document is for anyone shaping what the learner sees and touches: Home,
 the rooms, the tutor and the conversation partner, and the phone.
-[The learning model](MODEL.md) covers what is practiced and why, and
-[Media on the board](MEDIA.md) covers pictures. This document links to them
-rather than restating them.
+[The learning model](MODEL.md) covers what is practiced and why.
 
 ## Focus now
 
@@ -289,8 +287,8 @@ These are ordered by how often they decide something.
 2. **The memory is what makes it ours.** A piece with a real tie to the past
    is better than any lock-screen widget. Capture can invite a line of
    context without nagging. **Synthetic context must say so:** "a scene for
-   you" is fine; an invented "that night you…" is not. This is the same
-   truthfulness rule as for [pictures](MEDIA.md).
+   you" is fine. Never pass an invented scene off as a real event or a
+   memory from the learner’s life. Label illustrations as illustrations.
 3. **Ambient isn't study.** Seeing something on Home counts as no evidence and
    never becomes a schedule (see [daily practice](MODEL.md#daily-practice)).
    Serious study happens in sessions.
@@ -369,7 +367,6 @@ supersede the November Home layout and build order.
 | --- | --- | --- |
 | 2026-11-22 | Scrapbook direction, three loops, points as means | Design consultation (Steward inbox, Nov 22) |
 | 2026-11-23 | Controls appear on selection; tutor as a side sheet; picker mode | Consultation follow-up |
-| 2026-11-23 | Media: per-case ceilings under a demote-only composition policy | [MEDIA.md](MEDIA.md) |
 | 2026-11-23 | Desktop proves the model first; phone soon; shared philosophy | Consultation follow-up |
 | 2026-11-24 | The conversation partner is a separate character inside the bubble, mostly unaware of the learning system | Justin, review of this document |
 | 2026-11-24 | Home is a town: landmarks with today's offer; what's alive and the collection come later | Justin, design conversation |

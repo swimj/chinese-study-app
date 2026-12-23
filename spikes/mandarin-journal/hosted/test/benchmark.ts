@@ -81,7 +81,7 @@ export async function largeJournal(file: string) {
   const sqlite = new DatabaseSync(file);
   createActivity(sqlite);
   const state: State = JSON.parse(String(sqlite.prepare('select body from journal').get()!.body));
-  state.settings = { pictures: 'off', timeZone: 'America/New_York' };
+  state.settings = { timeZone: 'America/New_York' };
   const attempt = JSON.parse(String(sqlite.prepare('select body from practice_attempts limit 1').get()!.body));
   const save = sqlite.prepare('insert into practice_attempts(id,body) values (?,?)');
   const event = sqlite.prepare(`insert into events(id,at,kind,surface,ref,text,context_json,targets_json)

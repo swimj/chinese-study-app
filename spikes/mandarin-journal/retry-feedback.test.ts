@@ -185,7 +185,7 @@ test('a second opener joins the first tutor verdict and preserves concurrent jou
   t.after(() => other.close());
   const replay = other.act(action);
   try {
-    await other.act({ type: 'settings', id: 'pictures', pictures: 'off' });
+    await other.act({ type: 'timeZone', id: 'zone', timeZone: 'UTC' });
     assert.equal(journal.get().practice.result, null);
     held.resolve();
     const [graded, joined] = await Promise.all([first, replay]);
@@ -193,7 +193,7 @@ test('a second opener joins the first tutor verdict and preserves concurrent jou
     assert.equal(otherCalls, 0);
     assert.equal(graded.practice.result?.correct, true);
     assert.ok(graded.practice.result.feedback.includes('事情 fills the object slot'));
-    assert.equal(graded.settings.pictures, 'off');
+    assert.equal(graded.settings.timeZone, 'UTC');
     assert.deepEqual(joined.attempts, graded.attempts);
   } finally {
     held.resolve();
