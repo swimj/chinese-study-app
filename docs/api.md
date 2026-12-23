@@ -386,6 +386,10 @@ configured hosted smoke learner (`APP_SMOKE_CLERK_USER_ID`) is omitted from the
 inactive-7d count. See [usage metric definitions](operator-panel.md#usage-metrics)
 for units and historical availability.
 
+This GET captures and persists missing completed-day snapshots in its reporting
+window before returning them. For production investigations that must not write
+to the database, use [cloud production observation](ops/cloud-production-observation.md).
+
 The repertoire quality routes accept `view=cues` or `view=repairs`. Lists
 require a one-based `page` and accept an optional `model=sol` or `model=luna`
 for cues. The response carries aggregate counts, the snapshot capture time,
