@@ -33,7 +33,7 @@ async function signIn(page, fixtureURL) {
     if (origin === issuer) return route.fulfill({ contentType: 'text/javascript',
       headers: { 'Access-Control-Allow-Origin': '*' }, body: pathname.endsWith('/clerk.browser.js') ? clerk : '' });
     if (origin !== fixtureURL) {
-      failures.push('Unexpected network request');
+      failures.push('Unexpected ' + request.resourceType() + ' request to ' + origin);
       return route.abort();
     }
     if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: shell });
