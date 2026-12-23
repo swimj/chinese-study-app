@@ -126,7 +126,7 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
     };
   }
 
-  async function openPage({ who = 'A', viewport } = {}) {
+  async function openPage({ who = 'A', viewport = process.env.JOURNAL_PHONE ? { width:390, height:844 } : undefined } = {}) {
     const { firefox } = await import('@playwright/test');
     browser ??= await firefox.launch();
     const context = await browser.newContext({ viewport, serviceWorkers: 'block', timezoneId: zone, reducedMotion: 'reduce' });
@@ -176,8 +176,6 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
       if (all || which === 'worker') worker = await launch('run-worker');
       if (all || which === 'web') {
         web = await launch('web');
-        // A new loopback port changes the authorized party, not the subject.
-        Object.assign(app, await account('A'));
       }
     },
     async at(instant) {

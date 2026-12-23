@@ -24,7 +24,11 @@ unset OPENAI_API_KEY OPENROUTER_API_KEY
 node hosted/test/database.ts
 case "${1:-test}" in
   scenarios) JOURNAL_SCENARIOS=postgres npm run test:scenarios ;;
-  test) node --test hosted/test/*.test.ts ;;
+  test) node --test hosted/test/*.test.ts hosted/test/isolation.test.mjs ;;
+  browser)
+    export JOURNAL_SCENARIOS=postgres
+    JOURNAL_PHONE=1 node --test scenarios/browser.test.mjs
+    node --test hosted/test/screens.test.mjs ;;
   benchmark) node hosted/test/benchmark.ts ;;
   *) echo "Retired rehearsal or unsupported mode. See hosted/RUNBOOK.md." >&2; exit 1 ;;
 esac

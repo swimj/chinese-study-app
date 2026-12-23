@@ -93,6 +93,10 @@ function permitted(method: string | undefined, path: string) {
 
 async function route(req: IncomingMessage, res: ServerResponse) {
   const send = (status: number, data: string | Buffer = '', type = 'text/plain') => {
+    if (!data && status === 400) {
+      type = 'application/json';
+      data = '{"error":"Invalid journal request."}';
+    }
     if (!data && status !== 204) res.setHeader('Content-Length', 0);
     res.writeHead(status, { 'Content-Type': type });
     res.end(data);
@@ -183,7 +187,7 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, conn
   const deadline = setTimeout(() => res.destroy(), 240000);
   res.once('close', () => clearTimeout(deadline));
   res.setHeader('Cache-Control', 'private, no-store');
-  res.setHeader('Referrer-Policy', 'no-referrer');
+  res.setHeader('Referrer-Policy', 'same-origin');
   res.setHeader('X-Content-Type-Options', 'nosniff');
   res.setHeader('Content-Security-Policy', [
     "default-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'",
