@@ -61,7 +61,7 @@ fixtureTest('reading origin follows saved writing through a Reader visit and bot
   await next.click();
   await expect(note).toHaveText('You met 受众 in a reading.');
   await expect(note.locator('a')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Recent feedback' }).click();
+  await page.goto(fixtureURL + '/#practice/attempt/' + state.attempts.at(-1).id);
   await expect(page.locator('#attempt-detail .reading-origin a')).toHaveAttribute('href', url);
   await page.getByRole('link', { name: /Return to current practice/ }).click();
   await reply.fill('一般是我的朋友。');

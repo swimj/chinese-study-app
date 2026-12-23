@@ -29,10 +29,9 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   const open = page.locator('#wall-practice');
   await tabTo(page, open);
   await press('Enter');
-  await expect(button('Review missed exercises')).toBeEnabled();
-
-  await press('m');
-  await expect(button('Start regular practice')).toBeVisible();
+  await expect(practice.locator('.prompt')).toContainText('空荡荡的车站');
+  await expect(practice.getByText(/Review missed exercises|Recent feedback|Review feedback/)).toHaveCount(0);
+  expect(await dispatchKey(practice.locator('.prompt'), 'm')).toBe(true);
   await expect(practice.locator('.prompt')).toContainText('空荡荡的车站');
   await tabTo(page, answer);
   await page.keyboard.type('rang4 ren2 jue2 de5');
@@ -49,9 +48,6 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await press('Enter');
   await expect(feedback).toContainText('Correct');
   await press('Space');
-  await expect(practice.getByText('No missed exercises left to revisit.')).toBeVisible();
-
-  await press('m');
   await expect(practice.locator('.prompt')).toContainText('我＿＿在这儿等人');
   const removals = practice.locator('.practice-removal-choices');
   const removalMenu = removals.locator('summary');
@@ -258,6 +254,11 @@ fixtureTest.describe('daily practice target', () => {
     await button('Step out for some air.').click();
     await practice.getByRole('button', { name: /Finish session/ }).click();
     await expect(practice.getByRole('heading', { name: 'Session complete' })).toBeFocused();
+    await page.reload();
+    await expect(practice.getByRole('heading', { name: 'Session complete' })).toBeVisible();
+    await practice.getByRole('link', { name: 'Back home' }).click();
+    await expect(page.locator('#wall-practice')).toContainText('Revisit your session');
+    await page.locator('#wall-practice').click();
     await button('Practice again').click();
     await expect(meter).toHaveAttribute('aria-valuetext', 'Daily target met');
     await button('观众往出口走，还有人哼着最后一首歌。').click();
@@ -280,7 +281,8 @@ fixtureTest.describe('daily practice target', () => {
     await page.screenshot({ path: info.outputPath('break-home.png'), scale: 'css' });
     await ticket.click();
     await expect(heading).toBeVisible();
-    await practice.getByRole('link', { name: 'Recent feedback' }).click();
+    const { attempts } = await (await page.request.get(fixtureURL + '/api/state')).json();
+    await page.goto(fixtureURL + '/#practice/attempt/' + attempts.at(-1).id);
     const detail = page.locator('#attempt-detail');
     await expect(detail.locator('.prompt')).toBeVisible();
     await detail.getByRole('link', { name: 'Return to session summary' }).click();
@@ -395,7 +397,7 @@ test('choice labels and keycaps fit with enlarged text', async ({ page, request,
   }
   const choices = ['I remember the expression from our conversation at the station.', 'I remember the station itself.'];
   await scenario({ page, request }, {
-    canReviewMisses: true, removalForms: ['车站', '车厢'], session: { id: 'active' },
+    removalForms: ['车站', '车厢'], session: { id: 'active' },
     daily: { spentSeconds: 371, targetSeconds: 600 },
     card: { id: 'long-choice', kind: 'choice', prompt: '你还记得在车站聊过什么吗？', choices },
   });
@@ -482,7 +484,7 @@ function dispatchKey(target, key, flags = {}) {
 test('ignores composition, modifier and repeated keystrokes, and waits for pending work', async ({ page, request }) => {
   const result = { outcome: 'revealed', correct: false, feedback: '明天', hook: { status: 'pending' } };
   const session = { spentMinutes: 5, exercises: 1, wrappingUp: true, last: true };
-  const state = await scenario({ page, request }, { card: recall, result, session, canReviewMisses: true });
+  const state = await scenario({ page, request }, { card: recall, result, session });
   const attempt = { id: 'reveal', card: recall, answer: '', result };
   state.attempts = [attempt];
   const finishHook = Promise.withResolvers();
@@ -560,7 +562,6 @@ test('ignores composition, modifier and repeated keystrokes, and waits for pendi
 test('shortcuts wait while the next card is being prepared', async ({ page, request }) => {
   await scenario({ page, request }, {
     session: { spentMinutes: 1, waiting: true },
-    canReviewMisses: true,
   });
   await page.route('**/api/practice?*', route => route.fulfill({ status: 304 }));
   const actions = [];
@@ -570,7 +571,8 @@ test('shortcuts wait while the next card is being prepared', async ({ page, requ
   });
   await page.goto('/#practice');
   await expect(page.getByRole('status').filter({ hasText: 'Preparing the next exercise' })).toBeVisible();
-  await expect(page.getByRole('button', { name: 'Review missed exercises' })).toBeEnabled();
+  await expect(page.getByRole('button', { name: 'Wrap up' })).toBeEnabled();
+  await page.keyboard.press('w');
   await page.keyboard.press('m');
   await page.keyboard.press('p');
   await page.keyboard.press('Space');
@@ -589,7 +591,8 @@ fixtureTest('S skips unanswered cards through the compact action and leaves the 
   await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
   await footer.screenshot({ path: info.outputPath('skip-enlarged.png') });
   expect(await footer.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
-  await practice.getByRole('button', { name: 'Review missed exercises' }).click();
+  const before = await (await page.request.get(fixtureURL + '/api/state')).json();
+  expect(before.attempts.some(a => a.result.correct === false)).toBe(true);
   const answer = practice.getByRole('textbox', { name: 'Your answer' });
   await expect(answer).toBeVisible();
   await answer.fill('draft');
@@ -601,11 +604,11 @@ fixtureTest('S skips unanswered cards through the compact action and leaves the 
   await page.keyboard.press('s');
   const result = await (await compact).json();
   expect(Object.keys(result).sort()).toEqual(['attempts', 'notice', 'observations', 'practice', 'revision']);
-  expect(result.practice.canReviewMisses).toBe(false);
-  await expect(practice).toContainText('No missed exercises left to revisit.');
+  await expect(practice.locator('.prompt')).toContainText('我＿＿在这儿等人');
   await page.reload();
-  await expect(practice).toContainText('No missed exercises left to revisit.');
-  await practice.getByRole('button', { name: 'Start regular practice' }).click();
+  await expect(practice.locator('.prompt')).toContainText('我＿＿在这儿等人');
+  const after = await (await page.request.get(fixtureURL + '/api/state')).json();
+  expect(after.attempts).toEqual(before.attempts);
   await expect(skip).toBeVisible();
   const prompt = practice.locator('.prompt').first();
   const original = await prompt.textContent();

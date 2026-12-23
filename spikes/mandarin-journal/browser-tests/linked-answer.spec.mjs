@@ -14,7 +14,7 @@ async function journalFixture(page, request, practice) {
   const full = await (await request.get('/api/state')).json();
   full.settings.timeZone = await page.evaluate(() => Intl.DateTimeFormat().resolvedOptions().timeZone);
   full.practiceRevision = 40;
-  full.practice = { mode: 'Daily mix', daily: { targetSeconds: 600, spentSeconds: 60 }, card: null, done: false, session: null, latestFeedbackId: null, reviewFeedbackUntil: null, ...practice };
+  full.practice = { mode: 'Daily mix', daily: { targetSeconds: 600, spentSeconds: 60 }, card: null, done: false, session: null, ...practice };
   full.attempts = [];
   const fullReads = [];
   await page.route(url => url.pathname === '/api/state', route => {
@@ -32,21 +32,16 @@ async function feedbackReads(page, records, revision, respond) {
     expect(route.request().method()).toBe('GET');
     const id = new URL(route.request().url()).searchParams.get('attemptId');
     reads.push(id);
-    const index = records.findIndex(attempt => attempt.id === id);
-    if (index === -1) return route.fulfill({ status: 404, json: { error: 'This practice answer could not be found.' } });
-    const payload = {
-      revision,
-      attempt: records[index],
-      olderId: records[index - 1]?.id ?? null,
-      newerId: records[index + 1]?.id ?? null,
-    };
+    const attempt = records.find(record => record.id === id);
+    if (!attempt) return route.fulfill({ status: 404, json: { error: 'This practice answer could not be found.' } });
+    const payload = { revision, attempt };
     if (respond) return respond(route, payload);
     return route.fulfill({ json: payload });
   });
   return reads;
 }
 
-test('pages recent feedback without changing the current exercise or its draft', async ({ page, request }) => {
+test('opens a linked answer without changing the current exercise or its draft', async ({ page, request }) => {
   const { full, fullReads, compact } = await journalFixture(page, request, { card: tomorrow, session: activeSession });
   const history = [correctAttempt(yesterday), correctAttempt(today)];
   const reads = await feedbackReads(page, history, 42);
@@ -58,71 +53,46 @@ test('pages recent feedback without changing the current exercise or its draft',
       expect(action).toMatchObject({ cardId: tomorrow.id, answer: '明天' });
       const attempt = correctAttempt(tomorrow, action.id);
       history.push(attempt);
-      const practice = { ...full.practice, result: attempt.result, latestFeedbackId: attempt.id };
+      const practice = { ...full.practice, result: attempt.result };
       return route.fulfill({ json: Object.assign(compact, { revision: 41, practice, attempts: [attempt] }) });
     }
     expect(action).toMatchObject({ type: 'next', cardId: tomorrow.id });
-    const practice = { ...full.practice, card: morning, latestFeedbackId: history.at(-1).id };
+    const practice = { ...full.practice, card: morning };
     // The compact response has the latest answer only. Older records never enter the bootstrap state.
     return route.fulfill({ json: Object.assign(compact, { revision: 42, practice, attempts: [history.at(-1)] }) });
   });
 
   await page.goto('/#practice');
   const answer = page.getByRole('textbox', { name: 'Your answer' });
-  const recent = page.getByRole('link', { name: 'Recent feedback', exact: true });
-  await expect(recent).toHaveCount(0);
   await answer.fill('明天');
   await page.getByRole('button', { name: 'Check answer' }).click();
   await page.getByRole('button', { name: 'Continue →', exact: true }).click();
   await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
   await answer.fill('明天早');
 
-  const [oldest, middle, latest] = history;
-  await expect(recent).toHaveAttribute('href', attemptHref(latest.id));
-  await recent.click();
+  const [oldest] = history;
+  await page.goto('/' + attemptHref(oldest.id));
   const detail = page.locator('#attempt-detail');
-  const older = detail.getByRole('link', { name: 'Older', exact: true });
-  const newer = detail.getByRole('link', { name: 'Newer', exact: true });
-  await expect(page).toHaveURL('/' + attemptHref(latest.id));
-  await expect(detail.locator('.prompt')).toHaveText(tomorrow.prompt);
-  await expect(newer).toHaveCount(0);
-  await expect(older).toHaveAttribute('href', attemptHref(middle.id));
-  await older.click();
-  await expect(page).toHaveURL('/' + attemptHref(middle.id));
-  await expect(detail.locator('.prompt')).toHaveText(today.prompt);
-  await expect(newer).toHaveAttribute('href', attemptHref(latest.id));
-  await expect(older).toHaveAttribute('href', attemptHref(oldest.id));
-  await older.click();
   await expect(detail.locator('.prompt')).toHaveText(yesterday.prompt);
-  await expect(older).toHaveCount(0);
-  await expect(newer).toHaveAttribute('href', attemptHref(middle.id));
-
-  await page.goBack();
-  await expect(page).toHaveURL('/' + attemptHref(middle.id));
-  await expect(detail.locator('.prompt')).toHaveText(today.prompt);
-  await page.goForward();
-  await expect(page).toHaveURL('/' + attemptHref(oldest.id));
-  await expect(detail.locator('.prompt')).toHaveText(yesterday.prompt);
-  await newer.click();
-  await expect(detail.locator('.prompt')).toHaveText(today.prompt);
+  await expect(detail.getByRole('link', { name: /Older|Newer/ })).toHaveCount(0);
 
   await detail.getByRole('link', { name: /Return to current practice/ }).click();
   await expect(page).toHaveURL('/#practice');
   await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
   await expect(answer).toHaveValue('明天早');
-  expect(reads.slice(0, 3)).toEqual([latest.id, middle.id, oldest.id]);
+  expect(reads).toEqual([oldest.id]);
   expect(fullReads).toEqual(['']);
   expect(writes.map(({ type }) => type)).toEqual(['answer', 'next']);
 });
 
-test('a tutor-credited slip shows the original and fix beside Correct and in Recent feedback', async ({ page, request, isMobile }) => {
+test('a tutor-credited slip shows the original and fix beside Correct and on the linked answer', async ({ page, request, isMobile }) => {
   await page.setViewportSize({ width: isMobile ? 390 : 560, height: 800 });
   const card = { id: 'meeting', kind: 'recall', prompt: '我们____。', answer: '之所以把会议改到线上，是因为有几位同事没法来办公室' };
   const answer = '之所以把会议改成线上形式是因为某些同时来不了办公室';
   const fix = '同时 should be 同事 here.';
   const result = { correct: true, feedback: card.answer + '\n' + fix };
   const attempt = { id: 'credited', card, answer, result, gradeSource: 'tutor' };
-  const { full, compact } = await journalFixture(page, request, { card, session: activeSession, result, latestFeedbackId: attempt.id });
+  const { full, compact } = await journalFixture(page, request, { card, session: activeSession, result });
   full.attempts = compact.attempts = [attempt];
   await feedbackReads(page, [attempt], 41);
   await page.route('**/api/action', route => {
@@ -144,7 +114,8 @@ test('a tutor-credited slip shows the original and fix beside Correct and in Rec
       const next = view.getByRole('button', { name: 'Continue →', exact: true });
       await expect(next).toHaveAccessibleDescription(`Correct. You wrote “${answer}”. ${fix} Another option “${card.answer}”.`);
       await next.press('Enter');
-      await page.getByRole('link', { name: 'Recent feedback', exact: true }).press('Enter');
+      await expect(view.locator('.prompt')).toHaveText(tomorrow.prompt);
+      await page.goto('/' + attemptHref(attempt.id));
     }
   }
 });
@@ -152,7 +123,7 @@ test('a tutor-credited slip shows the original and fix beside Correct and in Rec
 test('a late feedback read cannot replace a flag committed while the page opens', async ({ page, request }) => {
   const attempt = correctAttempt(today);
   const { full, compact } = await journalFixture(page, request, {
-    card: today, session: activeSession, result: attempt.result, latestFeedbackId: attempt.id,
+    card: today, session: activeSession, result: attempt.result,
   });
   full.attempts = [attempt];
   const opening = Promise.withResolvers();
@@ -170,7 +141,7 @@ test('a late feedback read cannot replace a flag committed while the page opens'
   });
   await page.goto('/#practice');
   await page.getByRole('button', { name: 'Flag as a bad exercise' }).click();
-  await page.locator('#recent-feedback').click();
+  await page.goto('/' + attemptHref(attempt.id));
   await opening.promise;
   await expect(page.locator('#wrap-practice')).toBeEnabled(); // The foreground action has completed.
   release.resolve();
@@ -217,16 +188,16 @@ test('loads a bookmarked reveal, updates its hook, and keeps late feedback off t
   await page.goto('/' + attemptHref(reveal.id));
   const detail = page.locator('#attempt-detail');
   const hook = detail.locator('.reveal-hook');
-  const older = detail.getByRole('link', { name: 'Older', exact: true });
+  const back = detail.getByRole('link', { name: /Return to current practice/ });
   await expect(hook.locator('.practice-wait .sr')).toHaveText('Preparing a memory hook…');
-  await older.focus();
+  await back.focus();
   await page.clock.fastForward(900);
   await hookRead.promise;
   finishHook.resolve();
   await expect(hook).toHaveText('A memory hook for today.');
-  await expect(older).toBeFocused();
+  await expect(back).toBeFocused();
 
-  await older.click();
+  await page.goto('/' + attemptHref(oldest.id));
   await oldRead.promise;
   await page.goBack();
   await expect(page).toHaveURL('/' + attemptHref(reveal.id));
@@ -241,88 +212,50 @@ test('loads a bookmarked reveal, updates its hook, and keeps late feedback off t
   expect(writes).toEqual([]);
 });
 
-test('offers finished feedback on Home and starts more practice when explicitly requested', async ({ page, request }) => {
-  const latest = correctAttempt(tomorrow);
-  const expiry = Date.parse('2030-02-10T16:00:00.000Z');
-  await page.clock.install({ time: new Date(expiry - 60_000) });
-  const { full, fullReads, compact } = await journalFixture(page, request, {
+test('Home offers a fresh session on the next day after a wrapped session', async ({ page, request }) => {
+  const { full, compact } = await journalFixture(page, request, {
     done: true, session: { ...activeSession, ended: true, spentMinutes: 5, exercises: 2 },
-    latestFeedbackId: latest.id, reviewFeedbackUntil: expiry,
   });
-  const reads = await feedbackReads(page, [latest], full.practiceRevision);
   const writes = [];
   await page.route('**/api/action', route => {
     writes.push(route.request().postDataJSON());
-    const practice = { ...full.practice, card: morning, done: false, session: activeSession, reviewFeedbackUntil: null };
-    Object.assign(compact, { revision: 43, practice });
+    const practice = { ...full.practice, card: morning, done: false, session: activeSession };
     return route.fulfill({ json: { ...full, practiceRevision: 43, practice } });
   });
-
   await page.goto('/#home');
   const ticket = page.locator('#wall-practice');
-  await expect(ticket).toContainText('Review feedback');
-  await expect(ticket).toHaveAttribute('href', '#practice');
+  await expect(ticket).toContainText('Revisit your session');
   await ticket.click();
-  await expect(page).toHaveURL('/' + attemptHref(latest.id));
-  const detail = page.locator('#attempt-detail');
-  await expect(detail.locator('.prompt')).toHaveText(tomorrow.prompt);
-  expect(reads).toEqual([latest.id]);
+  await expect(page.getByRole('heading', { name: 'Session complete' })).toBeVisible();
+  await page.reload();
+  await expect(page.getByRole('button', { name: 'Practice again' })).toBeVisible();
   expect(writes).toEqual([]);
-
-  await page.goBack();
-  await expect(ticket).toBeVisible();
-  await expect(ticket).toContainText('Review feedback');
+  // The server hides yesterday's finished deck on the next practice day.
+  full.practice = compact.practice = { ...full.practice, done: false, session: null };
+  await page.getByRole('link', { name: 'Back home' }).click();
+  await expect(ticket).toContainText('Start a session');
   await ticket.click();
-  await detail.getByRole('button', { name: 'Keep practicing', exact: true }).click();
-  await expect(page).toHaveURL('/#practice');
   await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
   expect(writes).toMatchObject([{ type: 'practice', mode: 'Daily mix' }]);
   expect(writes[0]).not.toHaveProperty('continue');
-  expect(fullReads).toEqual(['', '']);
-
-  // Leave a freshly loaded Home ticket open across the one-hour boundary.
-  const reviewReads = reads.length;
-  Object.assign(compact, { revision: full.practiceRevision, practice: full.practice });
-  await page.goto('/#home');
-  await page.reload();
-  await expect(ticket).toContainText('Review feedback');
-  await page.clock.fastForward(60_001);
-  await expect(ticket).toContainText('Start a session');
-  await ticket.click();
-  await expect(page).toHaveURL('/#practice');
-  await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
-  expect(writes).toHaveLength(2);
-  expect(writes[1]).toMatchObject({ type: 'practice', mode: 'Daily mix' });
-  expect(writes[1]).not.toHaveProperty('continue');
-  expect(reads).toHaveLength(reviewReads);
 });
 
-test('Back restores the session summary even when its feedback offer expires during review', async ({ page, request }) => {
-  const latest = correctAttempt(tomorrow);
-  const finished = Date.parse('2030-02-10T16:00:00Z');
-  await page.clock.install({ time: new Date(finished) });
+test('recovery waits for a saved answer to finish grading before starting a new deck', async ({ page, request }) => {
   const { full, compact } = await journalFixture(page, request, {
-    card: tomorrow, result: latest.result, latestFeedbackId: latest.id, session: activeSession,
+    pendingRecall: { id: 'saved', answer: '今天' },
   });
-  full.attempts.push(latest);
-  await feedbackReads(page, [latest], full.practiceRevision + 1);
   const writes = [];
   await page.route('**/api/action', route => {
-    writes.push(route.request().postDataJSON().type);
-    const session = { ...activeSession, ended: true, exercises: 1 };
-    const practice = { ...full.practice, done: true, card: null, result: null, session, reviewFeedbackUntil: finished + 3_600_000 };
-    return route.fulfill({ json: Object.assign(compact, { revision: full.practiceRevision + 1, practice, attempts: [latest] }) });
+    writes.push(route.request().postDataJSON());
+    return route.fulfill({ json: { ...full, practiceRevision: 42, practice: { card: morning, session: activeSession } } });
   });
   await page.goto('/#practice');
-  await page.locator('.practice-next').click();
-  await page.getByRole('link', { name: 'Review feedback', exact: true }).click();
-  await expect(page.locator('#attempt-detail .prompt')).toHaveText(tomorrow.prompt);
-  await page.clock.fastForward(3_600_001);
-  await page.goBack();
-  await expect(page.getByRole('heading', { name: 'Session complete' })).toBeVisible();
-  expect(writes).toEqual(['next']);
-  await page.goForward();
-  await expect(page.locator('#attempt-detail .prompt')).toHaveText(tomorrow.prompt);
+  await expect(page.locator('.session-waiting')).toContainText('Checking your answer');
+  expect(writes).toEqual([]);
+  compact.revision++;
+  delete compact.practice.pendingRecall;
+  await expect(page.locator('#practice-body .prompt')).toHaveText(morning.prompt);
+  expect(writes).toMatchObject([{ type: 'practice', mode: 'Daily mix' }]);
 });
 
 test('a missing attempt bookmark still gives an active learner a way back', async ({ page, request }) => {
@@ -340,27 +273,25 @@ test('a missing attempt bookmark still gives an active learner a way back', asyn
 });
 
 test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes', async ({ page, request }, testInfo) => {
-  const { practice } = await (await request.get('/api/state')).json();
-  const urlFor = id => '/api/practice/attempt?' + new URLSearchParams({ attemptId: id });
-  const latest = await (await request.get(urlFor(practice.latestFeedbackId))).json();
-  const previous = await (await request.get(urlFor(latest.olderId))).json();
+  const { attempts } = await (await request.get('/api/state')).json();
+  const latest = attempts.at(-1);
   await page.setViewportSize({ width: testInfo.project.name === 'webkit-phone' ? 390 : 560, height: 800 });
-  await page.goto('/' + attemptHref(latest.attempt.id));
+  await page.goto('/' + attemptHref(latest.id));
   await page.addStyleTag({ content: ':root { font-size: 150%; }' });
   await expect(page.locator('html')).toHaveCSS('font-size', '24px');
   const detail = page.locator('#attempt-detail');
-  await detail.getByRole('link', { name: 'Older' }).focus();
-  await page.keyboard.press('Enter');
-  await expect(page).toHaveURL('/' + attemptHref(previous.attempt.id));
-  await expect(detail.locator('.prompt')).toContainText(previous.attempt.card.prompt);
-  const next = detail.getByRole('link', { name: 'Newer' });
-  await expect(next).toBeInViewport();
+  await expect(detail.locator('.prompt')).toContainText(latest.card.prompt);
+  const back = detail.getByRole('link', { name: /Return to current practice/ });
+  await back.focus();
+  await expect(back).toBeInViewport();
   expect(await detail.evaluate(el => el.scrollWidth <= el.clientWidth)).toBe(true);
-  await detail.screenshot({ path: testInfo.outputPath('recent-feedback.png') });
+  await detail.screenshot({ path: testInfo.outputPath('linked-answer.png') });
+  await page.keyboard.press('Enter');
+  await expect(page).toHaveURL('/#practice');
 });
 
 for (const legacy of [true, false]) {
-  test((legacy ? 'saved' : 'new') + ' reminder reads the same in practice and recent feedback', async ({ page, request, isMobile }, info) => {
+  test((legacy ? 'saved' : 'new') + ' reminder reads the same in practice and on its answer page', async ({ page, request, isMobile }, info) => {
     if (!isMobile) {
       await page.setViewportSize({ width: 900, height: 800 });
       await page.addInitScript(() => sessionStorage.setItem('mandarin-journal.ui.v1', JSON.stringify({ tutorOpen: true })));
@@ -404,12 +335,12 @@ test('past writing stays readable without offering a topic preference', async ({
       prompt: '你平时怎么记下要买的东西？', choices: [], answer: '我会列个清单。' },
     answer: '我在手机上记下来。', result: { correct: null, landed: true, feedback: '记下来 works well here.' },
   };
-  await journalFixture(page, request, { card: tomorrow, session: activeSession, latestFeedbackId: attempt.id });
+  await journalFixture(page, request, { card: tomorrow, session: activeSession });
   await feedbackReads(page, [attempt], 40);
   if (!isMobile) await page.setViewportSize({ width: 600, height: 800 });
   await page.goto('/#practice');
   await page.addStyleTag({ content: 'html:root { font-size: 150% !important; }' });
-  await page.getByRole('link', { name: 'Recent feedback', exact: true }).click();
+  await page.goto('/' + attemptHref(attempt.id));
   const detail = page.locator('#attempt-detail');
   for (const text of [attempt.card.prompt, attempt.answer, attempt.result.feedback]) await expect(detail).toContainText(text);
   await expect(detail.getByRole('button', { name: 'Less of this topic' })).toHaveCount(0);

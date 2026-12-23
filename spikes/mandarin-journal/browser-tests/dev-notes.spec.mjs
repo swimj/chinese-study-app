@@ -40,11 +40,10 @@ test('the default journal has no shortcut, bubble or renderer', async ({ page, f
 });
 
 test.describe('developer mode', () => {
-  test.use({ devNotes: true });
+  test.use({ fixtureDeck: 'keyboard', devNotes: true });
 
   test('save and cancel preserve a practice answer and its focus', async ({ page, request, fixtureURL, isMobile }, info) => {
     await page.goto(fixtureURL + '/#practice');
-    await page.getByRole('button', { name: 'Review missed exercises' }).click();
     const answer = page.locator('#practice-body').getByRole('textbox');
     await answer.fill('只');
     if (isMobile) {

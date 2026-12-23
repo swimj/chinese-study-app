@@ -70,20 +70,19 @@ test('reload recovers a committed removal with the same ID', async ({ page, fixt
   await expect(page.locator('#session-message')).toHaveText('Undid removal of 分心.');
 });
 
-test('Flag updates the older feedback page and preserves its neighbors', async ({ page, fixtureURL }) => {
-  await page.goto(fixtureURL + '/#practice');
-  await page.locator('#recent-feedback').click();
+test('Flag updates just the linked answer and survives a reload', async ({ page, fixtureURL }) => {
+  const { attempts } = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const id = attempts.at(-2).id;
+  await page.goto(fixtureURL + '/#practice/attempt/' + id);
   const detail = page.locator('#attempt-detail');
-  await detail.getByRole('link', { name: 'Older' }).click();
-  const newer = detail.getByRole('link', { name: 'Newer' });
-  await expect(newer).toBeVisible();
-  const id = decodeURIComponent(new URL(page.url()).hash.split('/').at(-1));
   const response = page.waitForResponse(r => r.url().endsWith('/api/action') && r.request().postDataJSON().type === 'flagExercise');
   await detail.getByRole('button', { name: 'Flag as a bad exercise' }).click();
   const view = await (await response).json();
-  expect(view.attempts.map(a => a.id)).toEqual([id, view.practice.latestFeedbackId]);
+  expect(view.attempts.map(a => a.id)).toEqual([id, attempts.at(-1).id]);
   await expect(detail.locator('.flagged')).toBeVisible();
-  await newer.click();
+  await page.reload();
+  await expect(detail.locator('.flagged')).toBeVisible();
+  await page.goto(fixtureURL + '/#practice/attempt/' + attempts.at(-1).id);
   await expect(detail.getByRole('button', { name: 'Flag as a bad exercise' })).toBeVisible();
 });
 

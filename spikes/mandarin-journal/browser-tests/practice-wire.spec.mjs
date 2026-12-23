@@ -111,7 +111,7 @@ test('leaving during an answer restores the full journal for the destination and
   await page.route('**/api/practice/attempt?*', route => {
     historicalReads++;
     expect(new URL(route.request().url()).searchParams.get('attemptId')).toBe(older.id);
-    return route.fulfill({ json: { revision: full.practiceRevision, attempt: older, olderId: null, newerId: full.attempts.at(-1).id } });
+    return route.fulfill({ json: { revision: full.practiceRevision, attempt: older } });
   });
   const finishAction = Promise.withResolvers();
   await page.route('**/api/action', async route => {

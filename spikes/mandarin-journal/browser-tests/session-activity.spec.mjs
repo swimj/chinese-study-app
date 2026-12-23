@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('a card lookup opens under its session and keeps its context check and flag after a deck change', async ({ page, request, fixtureURL }, info) => {
+test('a card lookup opens under its session and keeps its context check and flag after advancing', async ({ page, request, fixtureURL }, info) => {
   const post = async (path, data) => {
     const response = await request.post(fixtureURL + '/api/' + path, { data, headers: { Origin: fixtureURL } });
     expect(response.ok()).toBe(true);
@@ -22,7 +22,6 @@ test('a card lookup opens under its session and keeps its context check and flag
   await act({ type: 'next', cardId: card.id });
   await act({ type: 'wrapPractice', sessionId: session.id });
   await act({ type: 'practice', mode: 'Daily mix' });
-  await act({ type: 'practice', mode: 'Past mistakes' });
   await post('reader-lookup', tap);
   const checked = await post('reader-lookup', { previousDecisionId: lookup.id });
   await post('reader-lookup/feedback', { id: checked.id });
@@ -33,7 +32,7 @@ test('a card lookup opens under its session and keeps its context check and flag
   const opener = top.getByRole('button', { name: 'Daily mix session' });
   await expect(opener).toBeVisible();
   await expect(top.filter({ hasText: 'Daily mix session' })).toContainText('1 card answered · 5 lookups');
-  for (const name of ['Past mistakes session', 'Tutor lookup', 'Talk lookup', 'Reader lookup', 'Practice lookup'])
+  for (const name of ['Tutor lookup', 'Talk lookup', 'Reader lookup', 'Practice lookup'])
     await expect(top.getByRole('button', { name, exact: true })).toHaveCount(1);
   expect(requests.filter(path => path.includes('/activity/session/'))).toHaveLength(0);
   await opener.press('Enter');

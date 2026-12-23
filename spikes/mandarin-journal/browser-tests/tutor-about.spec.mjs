@@ -120,18 +120,18 @@ async function ask(page, url) {
 test('Ask attaches the attempt once, then only the current prompt', async ({ page, fixtureURL }) => {
   await ask(page, fixtureURL);
   const { attempts, practice } = await state(page);
-  const attempt = attempts.find(a => a.id === practice.latestFeedbackId);
+  const attempt = attempts.findLast(a => a.card.id === practice.card.id);
   const prompt = practice.card.prompt;
   await sendPair(page, { surface: 'practice', sourceLabel: 'your practice answer', referenceId: attempt.id,
     source: [prompt, attempt.answer, attempt.result.feedback].join('\n') }, { surface: 'practice', source: prompt });
 });
 
-test('Recent feedback describes the included answer after × and sends that attempt', async ({ page, fixtureURL, isMobile }, info) => {
+test('A linked answer describes the included answer after × and sends that attempt', async ({ page, fixtureURL, isMobile }, info) => {
   if (!isMobile) await page.setViewportSize({ width: 800, height: 820 });
   await page.goto(fixtureURL + '/#practice');
   await page.addStyleTag({ content: ':root { font-size: 125% }' });
   const read = page.waitForResponse(r => r.url().includes('/api/practice/attempt?'));
-  await page.locator('#recent-feedback').click();
+  await page.goto(fixtureURL + '/#practice/attempt/' + (await state(page)).attempts.at(-1).id);
   const { attempt } = await (await read).json();
   await page.getByRole('button', { name: 'Ask the tutor about this answer' }).press('Enter');
   const cue = page.locator('#tutor-feedback-context');
@@ -148,6 +148,12 @@ test('Recent feedback describes the included answer after × and sends that atte
   const saved = (await state(page)).tutor.at(-2);
   expect(saved.reference).toMatchObject({ kind: 'attempt', id: attempt.id });
   expect(JSON.parse(saved.source).learnerAnswer).toBe(attempt.answer);
+  await back(page);
+  await page.getByRole('link', { name: /Return to current practice/ }).click();
+  await open(page);
+  await page.locator('#tutor-history a[href="#practice/attempt/' + attempt.id + '"]').first().click();
+  await expect(page).toHaveURL(fixtureURL + '/#practice/attempt/' + attempt.id);
+  await expect(page.locator('#attempt-detail .prompt')).toContainText(attempt.card.prompt);
 });
 
 async function attach(page) {
@@ -176,7 +182,7 @@ for (const draft of ['empty', 'text', 'image']) {
     await back(page);
     // Give the empty composer a fresh selection for each transition.
     if (draft === 'empty') {
-      await page.locator('#recent-feedback').click();
+      await page.goto(fixtureURL + '/#practice/attempt/' + (await state(page)).attempts.at(-1).id);
       await page.getByRole('button', { name: 'Ask the tutor about this answer' }).click();
       await back(page);
     }
