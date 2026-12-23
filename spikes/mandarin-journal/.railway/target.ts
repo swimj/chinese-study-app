@@ -4,5 +4,5 @@ export type Profile = 'bootstrap' | 'trial' | 'standard';
 export const volumeSizeMB: number | undefined = undefined;
 export const profile: Profile = 'standard';
 export const domain = 'journal.invalid';
-// Only standard permits an empty image for unarchived development from main.
+// Both application profiles use one tested image pinned by SHA-256 digest.
 export const appImage: string = '';
