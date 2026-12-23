@@ -1,5 +1,5 @@
 import { defineRailway, github, image, preserve, project, service, volume } from 'railway/iac';
-import { appImage, domain, profile, type Profile } from './target.ts';
+import { appImage, domain, profile, volumeSizeMB, type Profile } from './target.ts';
 
 const region = 'asia-southeast1-eqsg3a';
 
@@ -16,9 +16,14 @@ function placement(cpu: number, memoryMiB: number, requiredMountPath?: string) {
   };
 }
 
-export const definitionFor = (releaseImage: string, mode: Profile = 'standard', hostname: string = domain) => defineRailway(() => {
+export const definitionFor = (
+  releaseImage: string, mode: Profile = 'standard', hostname: string = domain, sizeMB?: number,
+) => defineRailway(() => {
   const mount = '/var/lib/postgresql/data';
-  const data = volume('journal-data', { region });
+  if (sizeMB !== undefined && (!Number.isSafeInteger(sizeMB) || sizeMB <= 0)) {
+    throw new Error('Use the existing volume size in whole megabytes');
+  }
+  const data = volume('journal-data', sizeMB === undefined ? { region } : { region, sizeMB });
   const postgres = service('postgres', {
     source: image(postgresImage, { autoUpdates: { type: 'disabled' } }),
     ...placement(1, 1024, mount),
@@ -84,4 +89,4 @@ export const definitionFor = (releaseImage: string, mode: Profile = 'standard', 
   });
 });
 
-export default definitionFor(appImage, profile);
+export default definitionFor(appImage, profile, domain, volumeSizeMB);

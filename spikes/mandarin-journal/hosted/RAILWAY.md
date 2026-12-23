@@ -31,7 +31,9 @@ for failures or skipped checks. Omit identifiers, URLs, screenshots and raw logs
 Review every plan together, including the fresh preview from interactive apply.
 Stop on deletions, changes to an existing volume, credential replacement or
 unexpected public access. Verify generated domains and TCP proxies separately
-in Settings. [Railway IaC](https://docs.railway.com/infrastructure-as-code/reference)
+under each service's **Settings → Networking → Public Networking**. Creation
+buttons alone do not indicate an active endpoint. Private DNS is expected.
+[Railway IaC](https://docs.railway.com/infrastructure-as-code/reference)
 omits generated domains.
 
 ## Worker settings after rehearsal
@@ -85,12 +87,20 @@ values. The synthetic setup below never needs a provider key.
 Before provisioning, run the [local checks](RUNBOOK.md#local-https-rehearsal)
 and the container checks above or verify the matching Linux CI run. Agree on
 image visibility and registry access. Check [pricing](https://docs.railway.com/pricing/plans)
-and usage charges. Hobby supports public pulls. [Private pulls](https://docs.railway.com/builds/private-registries)
-require Pro. Confirm the operator has Buildx, Skopeo and private archive storage.
+and usage charges. [Railway Trial](https://docs.railway.com/pricing/free-plan#trial)
+pulled both the public database image and the public Journal image by digest.
+Trial can restrict networking and provides only 0.5 GB of
+volume storage. Check remaining credit and time before each session. To keep
+the environment running, upgrade before 30 days or the initial $5 runs out,
+whichever comes first. Hobby supports public pulls. [Private pulls](https://docs.railway.com/builds/private-registries)
+require Pro. Use Buildx on the build machine or Linux runner. The operator
+needs Skopeo and private archive storage.
 
 1. Choose a workspace and plan that allow the intended limits, volume and
    operator access. Create an empty project and dedicated environment. Restrict
-   membership and GitHub access. Choose billing alerts. A
+   membership and GitHub access. The new project's default environment
+   is sufficient. Dismiss the service picker and leave the canvas empty.
+   On paid workspaces set a compute email alert under Usage. A
    [compute hard limit](https://docs.railway.com/pricing/cost-control)
    can take **all workloads offline**, including PostgreSQL. This configuration
    sets none. The provisional ceilings are 1 vCPU per service, 512 MiB each
@@ -99,19 +109,34 @@ require Pro. Confirm the operator has Buildx, Skopeo and private archive storage
 2. Use a clean operator checkout at the tested commit for the chosen profile,
    Node 24.24.0 and `npm ci`. Verify the v1 assets. Install the current
    Railway CLI, run `railway login`, `railway link` and `railway status`.
-   Verify project and environment IDs before every change. Register an
-   [SSH key](https://docs.railway.com/cli/ssh). Keep command tracing, session
-   recording and secret previews off.
+   Verify project and environment IDs before every change. Register a
+   [public SSH key](https://docs.railway.com/cli/ssh). For example, if
+   the operator uses the default Ed25519 pair and the public key is
+   missing from `railway ssh keys`, run
+   `railway ssh keys add --key ~/.ssh/id_ed25519.pub`.
+   Keep command tracing, session recording and secret previews off.
 3. **Only on first creation in the empty environment**, set `profile` to
    `'bootstrap'` in [target.ts](../.railway/target.ts). Run
-   `railway config plan`. Expect only the official postgres-ssl:17 major tag, one replica and
+   `railway config plan --verbose`. Expect only two additions, service
+   `postgres` and volume `journal-data`, with no changes or deletions.
+   Even verbose output can omit settings for new resources. Check the
+   [definition](../.railway/railway.ts) for the official postgres-ssl:17 major tag, one replica and
    its Singapore volume. Check the required mount at
    `/var/lib/postgresql/data`, PGDATA subdirectory, sealed generated
    administrator password, SCRAM host authentication and absence of all
-   public endpoints. Review and run `railway config apply`. Confirm the digest,
-   volume capacity, private DNS and ready server. Record the running
+   public endpoints. Run `railway config apply` interactively and pause at
+   confirmation. Proceed only if the fresh preview still matches. Verify
+   the mount, placement, volume capacity, private DNS, absence of public
+   routes and ready server in Railway. Record the running
    linux/amd64 digest privately for step 6. Never apply `bootstrap` again
    over existing services.
+
+   After creation, set `volumeSizeMB` in the local `target.ts` to the
+   **existing** capacity in MB. For example, our Railway Trial volume
+   reported 500 MB. Copy the actual value for the environment. The CLI
+   can plan an update from the current size to `null` if the field is
+   omitted. Stop and correct the declaration before proceeding. A fresh
+   plan must leave the volume untouched.
 4. From the Journal directory verify shell access and database privileges.
    Use the image's local socket inside the private database service.
 
@@ -142,16 +167,26 @@ require Pro. Confirm the operator has Buildx, Skopeo and private archive storage
    without a password for the trial. For standard only, set a fifth with
    `\password journal_dump` for the [copy service](OFFSITE.md). Only this
    read-only Journal login needs BYPASSRLS. Keep journal_owner
-   NOLOGIN. Use `\du journal_*` to confirm only journal_migrator can assume
-   journal_owner, with no inherited membership. Runtime users must have no
+   NOLOGIN. In psql check role attributes with `\du journal_*` and grants
+   with `\drg journal_*`. Only journal_migrator can assume journal_owner,
+   with SET and without INHERIT or ADMIN. Runtime users must have no
    memberships, superuser, BYPASSRLS, replication, role or database creation.
    Quit. Never put passwords in SQL files, URLs, shell arguments or logs.
-5. **Trial** — Create an [empty web service](https://docs.railway.com/cli/add)
-   named `web` without a source. Review and commit that staged change in
-   Railway. [Generate its domain](https://docs.railway.com/cli/domain) with
-   `railway domain --service web --port 8080`. Verify the assigned hostname
-   and target port in Settings. If allocation requires a deployment, stop
-   here and resolve it before preparing the release.
+5. **Trial** — Check the linked environment, then create an
+   [empty web service](https://docs.railway.com/cli/add) without a source
+   and [generate its domain](https://docs.railway.com/cli/domain).
+
+   ```sh
+   railway status
+   railway add --service web
+   railway domain --service web --port 8080
+   railway domain list --service web
+   ```
+
+   The CLI links the directory to the new service. Do not create it again
+   in the dashboard. Check that only web has a public address and that its
+   target port is 8080. **Offline** is expected until the app image is
+   deployed in step 8. Leave PostgreSQL running privately.
 
    **Standard** — [Enable and verify PITR](RECOVERY.md#enable-pitr) on
    postgres and choose the custom hostname.
@@ -200,18 +235,30 @@ require Pro. Confirm the operator has Buildx, Skopeo and private archive storage
    each service's **own** JOURNAL_DB_PASSWORD. Only web gets CLERK_ISSUER,
    CLERK_PUBLISHABLE_KEY, CLERK_PUBLIC_DER and CLERK_KEY_SHA256 from owner
    setup. Standard only, give copy [the writer settings](OFFSITE.md#set-up-once)
-   and the published activation ID. Commit these settings in Railway
-   before planning. The configuration preserves existing
+   and the published activation ID. Review any
+   [staged changes](https://docs.railway.com/deployments/staged-changes)
+   under **Details**. If only the expected variable edits are pending,
+   hold Alt (Option on Mac) while selecting **Deploy** to commit them
+   without redeploying. Confirm each password is sealed before planning.
+   Never re-enter a password because a sealed value is unreadable.
+   The configuration preserves existing
    values. Keep model keys and shared credentials absent. Sealed variables
    can reach builds. Trust only reviewed sources, disable automatic branch
    deployments for maintenance and never echo the environment.
-8. Run `railway config plan`. Expect existing services and volume to stay
+8. Run `railway config plan --verbose`. Expect existing services and volume to stay
    in place, one replica each in [Singapore](https://docs.railway.com/deployments/regions),
    both app services on the same archived image digest, independent ceilings,
    private database references, the exact public HTTPS origin and internal
    web port 8080.
    For the trial, expect `CLERK_INSTANCE=development` on web, zero custom
-   domains and no copy service. For standard, check the private scheduled
+   domains and no copy service. The CLI counts individual variable changes
+   separately from image and deployment settings. With empty web and worker,
+   we expected four web variables, one worker variable, two sources and two
+   deployment updates. Moving those empty services to Singapore is expected.
+   Review every line. Stop on any database or volume change, credential
+   replacement, deletion or unexpected public route. Warnings about unmatched
+   WAL or reply ignore patterns are expected when those variables are absent.
+   For standard, check the private scheduled
    copy build, custom web domain, PITR bucket and postgres-only WAL references.
    Review `railway config apply` before confirming. Configure DNS for standard.
    Verify only web is public, TLS works, HTTP redirects and edge caching is off.
@@ -224,7 +271,9 @@ require Pro. Confirm the operator has Buildx, Skopeo and private archive storage
 ## Live checks
 
 - Verify a foreign Host and a foreign Origin separately. Expect refusal
-  (403 in Node). Record if the edge rejects a Host before it reaches Node.
+  (403 in Node). The public trial returned 404 for a foreign Host and 403
+  for a foreign Origin. A public refusal alone does not identify the layer
+  that rejected it.
   Expect 404 for an unknown route and 413 for a POST to `/api/saves` with
   the correct Origin and a synthetic body over 1,536 KiB.
 - In a fresh browser try an uninvited address. Verify registration and Journal
@@ -232,7 +281,10 @@ require Pro. Confirm the operator has Buildx, Skopeo and private archive storage
   a synthetic JPEG. Wait for its interpretation. Keep the tab active for over
   90 seconds, confirm [token refresh](https://clerk.com/docs/guides/how-clerk-works/overview)
   succeeded and look up text in the saved note. Check for blocked scripts or
-  connections. Investigate any block before changing CSP. Keep browser URLs,
+  connections. The [Clerk browser SDK](https://clerk.com/docs/guides/secure/best-practices/csp-headers)
+  creates timer workers from blob URLs. The trial reproduced two blocked
+  starts on the sign-in page. Keep this permission in `worker-src` only.
+  Investigate any new block before changing CSP. Keep browser URLs,
   network traces and console output private.
 - Sign out. Check the page clears, including on Back and reload. Sign in as
   B in the same browser. Check the empty history, then save a different note

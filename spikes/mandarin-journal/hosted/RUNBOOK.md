@@ -268,12 +268,19 @@ doesn't exercise real Clerk, external providers, a public host or restoration.
    single-session mode and a direct sign-in method such as email code. Use two
    synthetic identities with distinct inbox aliases you control. Complete
    Clerk invitations through the Account Portal and verify each user ID in
-   the dashboard. Only the later Journal `invite` command binds a learner.
+   the dashboard. With the trial web service still offline, accepting an
+   invitation can land on Clerk's default page. Confirm both users appear
+   in Clerk. Only the later Journal `invite` command binds a learner.
+   Test sign-in at the Journal address after deployment.
 2. Use standard [v2 session tokens](https://clerk.com/docs/guides/sessions/session-tokens)
    with the default short lifetime, a matching Frontend API issuer and exact
    Journal authorized party. Avoid custom templates or impersonation. Keep
    server time synchronized. Privately record the matching publishable key and obtain the
    instance's [RSA public key](https://clerk.com/docs/guides/sessions/manual-jwt-verification).
+   In [API keys](https://dashboard.clerk.com/~/api-keys), find **Signing keys**.
+   Click the eye on the **Active** row and copy the public key in PEM
+   format, including its BEGIN and END lines. Leave **Quick copy** closed
+   because it also includes the Clerk secret key.
    Convert the public PEM to single-line base64 DER and check its fingerprint
    against an independently trusted copy. The commands print key material.
    Run them in a private terminal. Repeat on rotation and restart web.

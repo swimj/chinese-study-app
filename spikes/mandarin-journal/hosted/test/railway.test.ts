@@ -15,6 +15,23 @@ test('first creation provisions only private PostgreSQL and its volume', async (
   assert.equal(postgres.networking, undefined);
   assert.equal(postgres.source?.image, postgresImage);
   assert.equal(postgres.volumeAttachments!['journal-data'].mountPath, '/var/lib/postgresql/data');
+  assert.equal(resources.find(r => r.type === 'volume')!.config?.sizeMB, undefined);
+});
+
+test('existing capacity is carried through the volume and mount for either profile', async () => {
+  for (const [mode, sizeMB] of [['trial', 500], ['standard', 5000]] as const) {
+    const host = mode === 'trial' ? generated : 'journal.example.org';
+    const resources = (await plan(definitionFor(image, mode, host, sizeMB))).resources!.flat();
+    const volume = resources.find(r => r.type === 'volume')!;
+    const postgres = resources.find(r => r.name === 'postgres');
+    assert.ok(postgres?.type === 'service');
+    const config = { region: 'asia-southeast1-eqsg3a', sizeMB };
+    assert.deepEqual(volume.config, config);
+    assert.deepEqual(postgres.volumeAttachments!['journal-data'].volumeConfig, config);
+  }
+  for (const size of [0, -1, 0.5]) {
+    await assert.rejects(async () => plan(definitionFor(image, 'trial', generated, size)), /volume size/);
+  }
 });
 
 test('trial refuses a placeholder domain or a fallback to main or an image tag', async () => {
@@ -28,7 +45,9 @@ test('standard Singapore graph with custom domain and copy', () => checkGraph(fa
 test('trial Singapore graph with generated origin and no copy', () => checkGraph(true));
 
 async function checkGraph(trial: boolean) {
-  const definition = await plan(trial ? definitionFor(image, 'trial', generated) : railway);
+  const definition = await plan(trial
+    ? definitionFor(image, 'trial', generated)
+    : definitionFor('', 'standard', 'journal.example.org'));
   assert.match(postgresImage, /postgres-ssl:17$/);
   assert.deepEqual(definition.variables?.ignore, ['postgres/WAL_ARCHIVE_*', 'worker/JOURNAL_REPLIES', 'worker/OPENAI_API_KEY']);
   const resources = definition.resources!.flat();

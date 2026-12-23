@@ -119,9 +119,11 @@ without PITR. On first install the empty web service has no running app.
 Skip copy operations and keep both apps offline through activation.
 
 For a public trial on GitHub Container Registry, use a dedicated package.
-The first push normally creates a private package. After reviewing the image,
-the owner can [make it public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
-and check an anonymous pull. GitHub makes this visibility change permanent.
+Review the build inputs before publishing. Check an anonymous pull after
+publication. An Actions build may already be public. If the package is
+private and public distribution is approved, the owner can
+[make it public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility)
+and retry the anonymous pull. GitHub makes this visibility change permanent.
 For private operation use a new package and verify both services can pull
 from it before [retiring the trial package](https://docs.github.com/en/packages/learn-github-packages/deleting-and-restoring-a-package).
 
@@ -133,6 +135,13 @@ from it before [retiring the trial package](https://docs.github.com/en/packages/
    that `sha256:…` value. If only an index digest is known, inspect that
    exact index with `skopeo inspect --raw` and confirm the platform child.
    Stop if identity cannot be verified.
+
+   In a private terminal, inspect the successful deployment with
+   `railway deployment list -s postgres --limit 1 --json` when it is the
+   latest deployment. This output contains identifiers. Confirm the
+   status and inspect `meta.imageDigest`. With an index, select the single
+   linux/amd64 child. Copy by digest, check the downloaded manifest and
+   retain the child digest for the operator commands.
 
    A one-off GitHub Actions job can run the Buildx command on a standard
    Linux runner. Check out the exact tested commit, verify the clean tree and
@@ -232,6 +241,9 @@ public HTTPS origin. Use a dedicated linked environment and synchronized
 clock. **Trial only** — Run the command below without copy credentials.
 Expect a nonzero exit with missing backup, WAL and offsite evidence. Record
 each state and investigate any storage, web, worker or queue issue separately.
+If the filesystem reports a 500 MB trial volume, even an empty one cannot
+meet the 1 GiB free-space threshold. Check actual free space and Railway
+usage before continuing. Leave the warning and threshold in place.
 **Standard** — Install the AWS CLI. In the operator environment set COPY_ENDPOINT,
 COPY_REGION and COPY_BUCKET plus the [list-only credential](OFFSITE.md#set-up-once).
 Schedule this command externally if desired and watch its exit status.

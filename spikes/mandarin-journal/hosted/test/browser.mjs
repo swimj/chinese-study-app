@@ -256,12 +256,34 @@ async function visit(width, account) {
   return page;
 }
 
+async function clerkTimer(page) {
+  const policy = (await api.get('/')).headers()['content-security-policy'].split(/;\s*/);
+  assert.deepEqual(policy.filter(rule => rule.startsWith('worker-src')), ['worker-src blob:']);
+  assert.ok(!policy.some(rule => /^(script|connect)-src.*blob:/.test(rule)));
+  // Clerk's browser timers start dedicated workers from locally created blobs.
+  await page.evaluate(async () => {
+    const url = URL.createObjectURL(new Blob(['setTimeout(() => postMessage("tick"), 0)'], { type: 'text/javascript' }));
+    const worker = new Worker(url);
+    try {
+      await new Promise((resolve, reject) => {
+        setTimeout(() => reject(new Error('Timer worker timed out')), 5000);
+        worker.onmessage = event => event.data === 'tick' ? resolve() : reject(new Error('Unexpected timer message'));
+        worker.onerror = () => reject(new Error('Timer worker blocked'));
+      });
+    } finally {
+      worker.terminate();
+      URL.revokeObjectURL(url);
+    }
+  });
+}
+
 const note = id => id + ' 在哪儿？' + '很长'.repeat(70);
 const people = [['A', 360], ['B', 1100]];
 const screenshots = new Map();
 async function saveNotes() {
   for (const [id, width] of people) {
     const page = await visit(width, id);
+    if (id === 'A') await clerkTimer(page);
     const field = page.locator('#note');
     await field.fill(note(id));
     await page.reload();
