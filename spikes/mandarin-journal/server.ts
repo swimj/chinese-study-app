@@ -389,7 +389,7 @@ const server = createServer(async (req, res) => {
       const action = actionSchema.parse(payload);
       if (action.type === 'externalLearningMoment') throw new RequestError(403, 'Use the tutor intake endpoint.');
       // The action body stays identical on retries. Apply the latest interval
-      // before Next, Skip or a mode switch makes a budget decision.
+      // before the action advances the deck or ends the session.
       const interval = req.headers['x-practice-interval'];
       if (typeof interval === 'string') {
         let report: unknown;

@@ -84,7 +84,7 @@ type CardLike = {
   skippedLessonForms?: string[];
 };
 type Reservable<C> = CardLike & Partial<Record<Reservation, C>>;
-type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
+type PracticeLike<C extends CardLike> = { cards: C[]; index: number; result: unknown; session?: Session };
 
 export function newSession(now: Date): Session {
   const at = now.toISOString();

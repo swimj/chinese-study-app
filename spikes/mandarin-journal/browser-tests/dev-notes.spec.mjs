@@ -92,6 +92,21 @@ test.describe('developer mode', () => {
     expect((await request.get(fixtureURL + '/api/attachments/' + notes[0].attachmentId)).status()).toBe(404);
   });
 
+  test('a developer note on a linked answer identifies that attempt', async ({ page, request, fixtureURL, isMobile }) => {
+    test.skip(isMobile, 'Desktop shortcut');
+    const { attempts } = await (await request.get(fixtureURL + '/api/state')).json();
+    const earlier = attempts.at(-2);
+    await page.goto(fixtureURL + '/#practice/attempt/' + earlier.id);
+    await expect(page.locator('#attempt-detail .prompt')).toContainText(earlier.card.prompt);
+    await bubble(page).click();
+    await note(page).fill('Check the feedback on this answer.');
+    await note(page).press('Enter');
+    const [saved] = await savedNotes(request, fixtureURL);
+    expect(saved.context.practice).toEqual({
+      cardId: earlier.card.id, kind: earlier.card.kind, attemptId: earlier.id, step: 'feedback',
+    });
+  });
+
   test('a renderer failure still saves the open paragraph and visible Tutor turns', async ({ page, fixtureURL, request, isMobile }) => {
     test.skip(isMobile, 'Desktop shortcut');
     await page.addInitScript(() => { HTMLImageElement.prototype.decode = async () => { throw new Error('decode failed'); }; });

@@ -298,7 +298,12 @@ type Attempt = {
   pendingFeedback?: { sessionId?: string; onRetry: boolean };
 };
 // The persisted pendingRecall slot also holds unlisted sentence revisions while the tutor grades them.
-type PendingTextAnswer = Pick<Attempt, 'id' | 'card' | 'answer' | 'translationOpened'> & { at: string; priorSessionId?: string; grader?: { pid: number; until: number } };
+type PendingTextAnswer = Pick<Attempt, 'id' | 'card' | 'answer' | 'translationOpened'> & {
+  at: string;
+  grader?: { pid: number; until: number };
+  /** Grade a submission from a retired deck without scheduling work in a new one. */
+  priorSessionId?: string;
+};
 type SkipItem = { form: string; attemptId: string };
 type Activity = { id: string; at: string; text: string; source: string; reference?: Reference };
 // rationale is the tutor's reason for choosing this exercise. It stays with the
@@ -1858,10 +1863,8 @@ function startPractice(s: State, retry: boolean, outbox: Outbox) {
   s.pending.unshift(...remaining.filter((c) => !c.curation && c.kind !== 'reminder' && c.kind !== 'read' && !c.everydayQuestion &&
     !c.followUp && !c.followUpTo && !catalogue.some((seed) => seed.id === c.id)));
   s.pending = s.pending.filter(card => !outbox.retiredChoice(card) && supportedQueuedSense(card, outbox));
-  const fresh = newSession(now);
-  s.practice = { started: true, mode: 'Daily mix', cards: [], index: 0, result: null, session: fresh,
-    ...(p.topicPreferences && { topicPreferences: p.topicPreferences }) };
-
+  s.practice = { started: true, mode: 'Daily mix', cards: [], index: 0, result: null, session: newSession(now),
+    topicPreferences: p.topicPreferences };
 }
 
 function resolveReference(s: State, key: string, supplied: string): { reference: Reference; source: string } {
@@ -3693,9 +3696,9 @@ function upgrade(body: string): State {
   // put away without returning those cards, and its cards left in the queue are dropped.
   parsed.pending = parsed.pending.filter((c) => !c.introduction);
   if ((practice.mode as string) === 'Build vocabulary') parsed.practice = { mode: 'Daily mix', cards: [], index: 0, result: null };
-  // A deck saved before practice ran in timed sessions is put away: its personal
-  // cards return to the queue and the next visit starts a session from current material.
-  else if (!retireReplayDeck(parsed) && !practice.session && practice.cards.length) {
+  else if (retireReplayDeck(parsed)) return parsed;
+  // Return personal cards from pre-session decks to the regular queue.
+  else if (!practice.session && practice.cards.length) {
     const remaining = practice.cards.slice(practice.index + (practice.result ? 1 : 0));
     parsed.pending.unshift(...remaining.filter((c) => !catalogue.some((seed) => seed.id === c.id)));
     parsed.practice = { mode: practice.mode, cards: [], index: 0, result: null };
@@ -4014,6 +4017,7 @@ export function inspectSupply(db: DatabaseSync, path: string, now: Date) {
   const { practiceInputs, retirement } = practiceReaders(db, path);
   const inputs = practiceInputs();
   const { s } = readPracticeStorage(db, practiceContext(db));
+  retireReplayDeck(s);
   const p = s.practice;
   const zone = learnerZone(s.settings);
   const rolledOver = rollPracticeDay(p, now, zone);

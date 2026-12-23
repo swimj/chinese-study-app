@@ -235,8 +235,8 @@ export function readingOffer(state) {
   if (latest) return { documentId: latest.id, title: latest.title, href: '#read/source/' + encodeURIComponent(latest.id) };
 }
 
-export function exhaustedDailyMix({ mode, done, session }) {
-  return mode === 'Daily mix' && done && session?.stopped === 'exhausted' && !session.ended;
+export function exhaustedDailyMix({ done, session }) {
+  return done && session?.stopped === 'exhausted' && !session.ended;
 }
 
 export function dailyMixSummary({ availability, finished }) {

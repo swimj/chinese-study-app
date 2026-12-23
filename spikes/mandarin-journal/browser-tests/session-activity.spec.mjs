@@ -22,7 +22,12 @@ test('a card lookup opens under its session and keeps its context check and flag
   await act({ type: 'next', cardId: card.id });
   await act({ type: 'wrapPractice', sessionId: session.id });
   await act({ type: 'practice', mode: 'Daily mix' });
-  await post('reader-lookup', tap);
+  // Resuming keeps the same session. Use a linked answer from the earlier
+  // fixture sitting for the lookup that belongs outside this session.
+  const { attempts } = await (await request.get(fixtureURL + '/api/state')).json();
+  const prior = attempts.find(a => a.card.prompt.startsWith('水壶'));
+  await post('reader-lookup', { ...tap, source: { ...tap.source, cardId: prior.card.id },
+    practiceVisit: { attemptId: prior.id }, text: prior.card.prompt, start: 0, end: 1 });
   const checked = await post('reader-lookup', { previousDecisionId: lookup.id });
   await post('reader-lookup/feedback', { id: checked.id });
   const requests = [];

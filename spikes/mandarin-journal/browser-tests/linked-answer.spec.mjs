@@ -346,3 +346,17 @@ test('past writing stays readable without offering a topic preference', async ({
   await expect(detail.getByRole('button', { name: 'Less of this topic' })).toHaveCount(0);
   await expect(detail.getByRole('link', { name: /Return to current practice/ })).toBeVisible();
 });
+
+test('a linked answer picks up tutor feedback as soon as it is written', async ({ page, request }) => {
+  await journalFixture(page, request, { card: morning, session: activeSession });
+  const attempt = { id: 'unsettled', card: today, answer: '明天', pendingFeedback: true,
+    result: { correct: false, feedback: '今天' } };
+  const records = [attempt];
+  await feedbackReads(page, records, 40);
+  await page.goto('/' + attemptHref(attempt.id));
+  const detail = page.locator('#attempt-detail');
+  await expect(detail.locator('.result')).toHaveText('今天');
+  records[0] = { ...attempt, pendingFeedback: false, result: { correct: false, feedback: '今天 means today.' } };
+  await expect(detail.locator('.result')).toHaveText('今天 means today.');
+  await expect(detail.getByRole('link', { name: /Older|Newer/ })).toHaveCount(0);
+});

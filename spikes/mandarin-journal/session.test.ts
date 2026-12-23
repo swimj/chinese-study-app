@@ -4,7 +4,7 @@ import { promptVersions } from './situations/index.ts';
 import { randomUUID } from 'node:crypto';
 import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
-import { scriptedQueued, seedCatalogue, seedQueued } from './test/queued.ts';
+import { scriptedQueued, seedCatalogue, seedFinishedSession, seedQueued } from './test/queued.ts';
 import { collectCuration } from './curation-pool.ts';
 import { curationView } from './curation-view.ts';
 import { demoCuration } from './demo-curation.ts';
@@ -116,7 +116,7 @@ test('the next card appears and preparation refills the two-card look-ahead even
 
 test('finishing a card needs its session, and Try again resumes a paused session without adding time', () => {
   const now = new Date('2026-11-24T12:00:00Z');
-  assert.throws(() => finishCard({ mode: 'Daily mix', cards: [card('choice')], index: 0, result: null }, now), /No practice session/);
+  assert.throws(() => finishCard({ cards: [card('choice')], index: 0, result: null }, now), /No practice session/);
   const session = newSession(now);
   session.spent = 300;
   session.stopped = 'failed';
@@ -1487,7 +1487,8 @@ test('a later correction for the same expression links its callback to the new a
     if (!j.get().practice.session?.ended) await finishFixtureCard(j, box.path);
     revisit = true;
     seedQueued(box.path, [{ ...catalogue[0], id: randomUUID(), prompt: 'Restore corrupted files.' }]);
-    body(box.path, b => { b.practice.session.lastAt = '2020-01-01T00:00:00Z'; });
+    assert.ok(j.get().practice.session?.ended);
+    seedFinishedSession(box.path);
     const later = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const answerId = randomUUID();
     await j.act({ ...miss, cardId: later.practice.card!.id, id: answerId });
