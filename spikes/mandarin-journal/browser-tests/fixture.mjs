@@ -60,8 +60,7 @@ if (process.argv[2] === 'preparation') {
     journal.close();
   }
 } else if (process.argv[2] === 'daily-target') {
-  // Use three explicit queued cards. Seed time from a
-  // previous sitting and the visible card so the browser can cross the target.
+  // One active second on the first card will reach the daily target.
   const journal = openJournal(process.env.JOURNAL_DB, demo);
   try {
     seedCatalogue(process.env.JOURNAL_DB);
@@ -71,10 +70,8 @@ if (process.argv[2] === 'preparation') {
   }
   const db = new DatabaseSync(process.env.JOURNAL_DB);
   try {
-    const now = new Date();
-    db.prepare(`UPDATE practice_state SET practice_time = ?,
-      practice = json_set(practice, '$.session.shownAt', ?), revision = revision + 1 WHERE id=1`)
-      .run(JSON.stringify([{ at: now.toISOString(), seconds: 540 }]), new Date(now.getTime() - 65_000).toISOString());
+    db.prepare('UPDATE practice_state SET practice_time = ?, revision = revision + 1 WHERE id=1')
+      .run(JSON.stringify([{ at: new Date().toISOString(), seconds: 599 }]));
   } finally {
     db.close();
   }

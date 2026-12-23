@@ -89,11 +89,17 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 **Reminders** require a teaching citation for the focus. [The journal](../../journal.ts) writes a `reminder` event. [Return intervals](../../reminders.ts) use the latest unflagged response per piece, lookup group or taught focus. **Good reminder** sets three days and **I've got this** sets 21. Flags also discount read-check responses.
 
+### Counting active practice
+
+The [browser clock](../../public/practice-clock.js) tracks one continuous stretch of focused practice at a time, including feedback, preparation waits and the Tutor beside a card. It sends the growing interval every five seconds and on pause. Actions carry the interval separately from their receipt fingerprint so the server can check the Past mistakes limit before advancing. A lost final message can cost the last few seconds.
+
+The [server](../../practice-time.ts) clips the start to the current session, rejects future endpoints and merges overlaps from retries and other tabs. Only newly covered time increases `session.spent`. The [daily credits](../practice-storage.md#the-practice-slice) split at local 4 a.m. Card estimates only size the Past mistakes batch.
+
 ### Following through on open work
 
 [`openWork`](../../session.ts) scans the completed deck prefix. Reserved follow-ups and retries match by card ID. An unreserved first recall matches by lesson form unless skipped. [Correction and contrast lessons](../../noticed-lessons.ts) reconstruct waiting recalls and quizzes from events across sessions. Two intervening cards normally separate each pair. Wrap up and exhaustion can shorten the gap.
 
-On **Wrap up**, [the journal](../../journal.ts) saves the unanswered card’s ID in `session.releasedCardId` and keeps its original `shownAt`. This preserves the browser’s draft and the time already spent. A scheduled review stays assigned. The scheduler leaves that card in front even if a background recall arrives or the journal restarts. Finishing or skipping clears the ID before the scheduler selects outstanding follow-ups. Unseen, unrelated cards stay parked. From feedback, Wrap up completes the card immediately.
+On **Wrap up**, [the journal](../../journal.ts) saves the unanswered card’s ID in `session.releasedCardId` and keeps its original `shownAt`. This preserves the draft and identifies the showing that an answer belongs to. A scheduled review stays assigned. The scheduler leaves that card in front even if a background recall arrives or the journal restarts. Finishing or skipping clears the ID before the scheduler selects outstanding follow-ups. Unseen, unrelated cards stay parked. From feedback, Wrap up completes the card immediately.
 
 For a long recall miss, [feedback](../../situations/feedback.ts) can return
 one or two clozes in `callback.parts`. Each expression must occur in the

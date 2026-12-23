@@ -133,6 +133,17 @@ export function writePractice(db: DatabaseSync, snapshot: StorageSnapshot, inval
   const keys = (Object.keys(next) as (keyof typeof next)[]).filter(key => next[key] !== stored[key]);
   if (!keys.length && !changes.added.length && !changes.edited.length && !invalidate) return;
   transaction(db, 'BEGIN IMMEDIATE', () => {
+    // A clock checkpoint may have committed while the action awaited a
+    // grade. It doesn't change the revision. Keep its total on a deck write.
+    const session = s.practice.session;
+    if (keys.includes('practice') && session) {
+      const row = db.prepare(`SELECT practice ->> '$.session.spent' AS spent FROM practice_state
+        WHERE id=1 AND practice ->> '$.session.id' = ?`).get(session.id);
+      if (row && Number(row.spent) > session.spent) {
+        session.spent = Number(row.spent);
+        next.practice = JSON.stringify(s.practice);
+      }
+    }
     const set = [...keys.map(key => key + '=?'), 'revision=revision+1'].join(',');
     const result = db.prepare('UPDATE practice_state SET ' + set + ' WHERE id=1 AND revision=?')
       .run(...keys.map(key => next[key]), snapshot.practiceRevision);
