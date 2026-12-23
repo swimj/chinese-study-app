@@ -29,6 +29,7 @@ function readUi() {
   }
 }
 const ui = readUi();
+delete ui.scrapView; // Discard the old table position on the next session write.
 function persist() {
   try {
     writeDraft(uiKey, JSON.stringify(ui));
@@ -330,10 +331,14 @@ function setPointing(on) {
   pointButton.setAttribute('aria-pressed', String(on));
   pointButton.textContent = on ? 'Choose a scrapbook piece' : 'Point to something';
 }
-pointButton.onclick = () => {
+pointButton.onclick = event => {
   if (pointButton.getAttribute('aria-pressed') === 'true') { scrapbook.stopPicking(); return; }
   setPointing(true);
-  scrapbook.pick((piece) => primeTutor({ label: piece.label, surface: 'home', source: piece.source }), () => setPointing(false));
+  scrapbook.pick({
+    keyboard: event.detail === 0,
+    onPick: piece => primeTutor({ label: piece.label, surface: 'home', source: piece.source }),
+    done: () => setPointing(false),
+  });
 };
 function renderLibrary() {
   const list = get('library-readings');
@@ -357,9 +362,11 @@ function renderLibrary() {
 }
 // Reading snapshots are immutable. Fetch the short excerpts for the visible room once.
 const readingPreviews = new Map();
-function loadReadingPreviews() {
+async function loadReadingPreviews(destination) {
   if (!['home', 'scrapbook'].includes(page)) return;
   const elements = document.querySelectorAll('[data-page="' + page + '"] [data-reading-preview]');
+  const before = destination && window.scrollY;
+  const pending = [];
   for (const element of elements) {
     const url = element.dataset.readingPreview;
     if (!url || element.textContent) continue;
@@ -368,9 +375,15 @@ function loadReadingPreviews() {
         readingPreviews.delete(url);
       }));
     }
-    readingPreviews.get(url).then(excerpt => {
+    pending.push(readingPreviews.get(url).then(excerpt => {
       if (excerpt && element.dataset.readingPreview === url) element.textContent = excerpt;
-    });
+    }));
+  }
+  // Late excerpts above a deep link can push it off the phone screen.
+  // Only correct the original navigation, never a refresh or a learner's scroll.
+  if (destination && pending.length) {
+    await Promise.all(pending);
+    if (document.activeElement === destination && window.scrollY === before) destination.scrollIntoView({ block: 'nearest' });
   }
 }
 function renderPracticeTicket({ practice, practiceTime } = practiceOffer(state.practice)) {
@@ -1745,18 +1758,22 @@ async function navigate(initial = false) {
     try { await refreshScrapbookProgress(); } catch { /* The last loaded scrapbook is still available. */ }
     if (location.hash !== hash) return;
   }
+  let scrapbookTarget;
   if (page === 'scrapbook') {
     if (target.kind === 'piece') {
-      const piece = scrapbook.piece(target.id);
-      focusTarget(piece || get('scrapbook').querySelector('h1'));
-      if (!piece) showError('This piece is no longer in the scrapbook.');
+      scrapbookTarget = scrapbook.piece(target.id);
+      if (!scrapbookTarget) {
+        focusTarget(get('scrapbook').querySelector('h1'));
+        showError('This piece is no longer in the scrapbook.');
+      }
     } else if (target.kind === 'archive') {
       const archive = get('board-archive');
       archive.open = !archive.hidden;
-      focusTarget(archive.hidden ? get('scrapbook').querySelector('h1') : archive.querySelector('summary'));
+      scrapbookTarget = archive.hidden ? get('scrapbook').querySelector('h1') : archive.querySelector('summary');
     } else if (previous === 'read' && !target.kind) {
-      focusTarget(scrapbook.groupTitle('read:' + reader.documentId()));
+      scrapbookTarget = scrapbook.groupTitle('read:' + reader.documentId());
     }
+    focusTarget(scrapbookTarget);
   }
   if (page === 'chat' && target.kind === 'thread' && target.id !== state.activeThreadId) {
     if (!state.threads.some(t => t.id === target.id)) { showError('This conversation could not be found.'); return; }
@@ -1838,7 +1855,7 @@ async function navigate(initial = false) {
     if (el) focusTarget(el);
     else showError('This message could not be found.');
   }
-  loadReadingPreviews();
+  loadReadingPreviews(scrapbookTarget);
   annotations.render();
   if (page === 'practice') {
     if (target.kind === 'attempt') {

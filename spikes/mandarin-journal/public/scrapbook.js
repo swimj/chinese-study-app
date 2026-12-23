@@ -655,11 +655,11 @@ export function createScrapbook({ host, list, node, link, openThread, submit }) 
       restoreFocus?.();
       return clusters;
     },
-    pick(onPick, done) {
+    pick({ keyboard, onPick, done }) {
       stopPicking();
       picking = { onPick, done };
       setPicking(true);
-      (list.querySelector('.scrap') || list.querySelector('.cluster-title'))?.focus();
+      if (keyboard) (list.querySelector('.scrap') || list.querySelector('.cluster-title'))?.focus();
     },
     stopPicking,
     clearAsked,

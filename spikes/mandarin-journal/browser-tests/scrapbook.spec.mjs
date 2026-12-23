@@ -56,7 +56,7 @@ test('old List and archive addresses share the Scrapbook and Back returns direct
   await expect(page.getByRole('heading', { name: 'Scrapbook' })).toBeInViewport();
 
   await title.click();
-  await expect(page.locator('.reader-home')).toBeVisible();
+  await expect(page.locator('#room-actions button').first()).toBeVisible();
   await page.goBack();
   await expect(title).toBeFocused();
   await expect(title).toBeInViewport();
@@ -105,4 +105,28 @@ test('piece links survive reload and a missing piece keeps the learner in the Sc
   await page.goto(fixtureURL + '/#scrapbook/piece/saved%3Amissing');
   await expect(page.getByRole('alert')).toHaveText(/This piece is no longer in the scrapbook/);
   await expect(page.getByRole('heading', { name: 'Scrapbook' })).toBeFocused();
+});
+
+test('a note update keeps focus without scrolling back to the deep link', async ({ page, request, fixtureURL }) => {
+  const state = await (await request.get(fixtureURL + '/api/state')).json();
+  const note = { id: 'waiting', kind: 'Note', title: 'A saved line', detail: 'A tutor note', triage: { status: 'pending' } };
+  state.saved.push(note);
+  const update = Promise.withResolvers();
+  let first = true;
+  await page.route('**/api/state', async route => {
+    if (!first) await update.promise;
+    first = false;
+    await route.fulfill({ json: state });
+  });
+  await page.goto(fixtureURL + '/#scrapbook/piece/saved%3Awaiting');
+  const target = page.locator('[data-piece="saved:waiting"] .scrap');
+  await expect(target).toBeFocused();
+  await expect(target).toBeInViewport();
+  await page.evaluate(() => window.scrollTo(0, 0));
+  await expect(target).not.toBeInViewport();
+  note.triage = { status: 'failed' };
+  update.resolve();
+  await expect(target.getByRole('button', { name: 'Retry note review' })).toBeEnabled();
+  await expect(target).toBeFocused();
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
 });

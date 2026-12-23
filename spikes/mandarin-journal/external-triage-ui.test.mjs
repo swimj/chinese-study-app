@@ -87,9 +87,12 @@ test('the saved note updates in place through retry and links its destinations a
   assert.equal(noteCard().querySelector('.gloss').textContent, detail);
   note.triage = { status: 'failed' };
   const retry = await until(() => outcome()?.querySelector('button:not(:disabled)'));
+  assert.ok(document.activeElement === noteCard());
   assert.equal(retry.textContent, 'Retry note review');
+  retry.focus();
   retry.click();
   await until(() => outcome()?.textContent.includes('Checking where this note fits'));
+  assert.ok(document.activeElement === outcome());
   assert.deepEqual(actions.map(({ type, noteId }) => ({ type, noteId })), [{ type: 'retryExternalTriage', noteId }]);
 
   note.triage = {
@@ -102,10 +105,19 @@ test('the saved note updates in place through retry and links its destinations a
   await until(() => outcome()?.querySelector('ul'));
   assert.equal(noteCard().querySelector('.gloss').textContent, detail);
   assert.deepEqual([...outcome().querySelectorAll('li')].map(li => li.textContent), ['Word intake · 又', 'Noticed correction · 再 → 又', 'Practice material']);
+  assert.ok(document.activeElement === outcome());
   assert.equal(outcome().querySelector('p').textContent, note.triage.reason);
   assert.equal(outcome().querySelector('a').hash, '#scrapbook/piece/saved%3A' + wordId);
   assert.equal(document.querySelector('#saved-items [data-piece="saved:' + wordId + '"] a').hash, noteHref);
   assert.equal(document.querySelector('#tutor-history a').hash, noteHref);
+  const wordCard = () => document.querySelector('[data-piece="saved:' + wordId + '"] .scrap');
+  outcome().querySelector('a').click();
+  await until(() => document.activeElement === wordCard());
+  wordCard().querySelector('a').click();
+  await until(() => document.activeElement === noteCard());
+  const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+  assert.equal(ids.length, new Set(ids).size);
+  assert.equal(document.querySelectorAll('[data-piece]').length, 2);
 
   for (const [route, selector] of [
     ['#practice', '#practice-body'], ['#practice/attempt/correction', '#attempt-detail'], ['#practice/attempt/word', '#attempt-detail'],

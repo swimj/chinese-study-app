@@ -302,7 +302,7 @@ profile, database path and port on its startup line before connecting ChatGPT.
    An explicit request in the same chat recovered a missed moment.
 
 4. Open the fixture’s Scrapbook. Look for **External tutor · ChatGPT** on
-   the note and under **List → Journal activity**. The note contains the
+   the note and under **Journal activity**. The note contains the
    learner’s wording, the difficulty, and any feedback ChatGPT already gave.
    The tool confirms the save after the journal commits it. The journal then
    reviews the new note. For the rain example, look for **Noticed correction · 又**
