@@ -1,0 +1,54 @@
+// Loaded only in the disposable server, before the SDK or any app module.
+import { mock } from 'node:test';
+import { Socket } from 'node:net';
+import dns from 'node:dns';
+import { syncBuiltinESMExports } from 'node:module';
+
+mock.timers.enable({ apis: ['Date'], now: Number(process.env.SCENARIO_TIME) });
+
+function blocked(destination) {
+  const error = 'Unexpected outbound request: ' + destination;
+  process.send({ type: 'violation', error });
+  throw new Error(error);
+}
+
+// Also stop non-fetch clients (including the article importer) before DNS or TCP.
+Socket.prototype.connect = () => blocked('socket');
+for (const api of [dns, dns.promises]) {
+  for (const key of Object.keys(api)) {
+    if (!/^(lookup|resolve|reverse)/.test(key)) continue;
+    const original = api[key];
+    api[key] = (host, ...args) => key === 'lookup' && host === '127.0.0.1'
+      ? original(host, ...args) : blocked('DNS');
+  }
+}
+syncBuiltinESMExports();
+
+const waiting = new Map();
+let sequence = 0;
+process.on('message', ({ type, id, reply, time }) => {
+  if (type === 'time') {
+    mock.timers.setTime(time);
+    process.send({ type: 'clock', time });
+  } else if (type === 'response') {
+    waiting.get(id)(reply);
+    waiting.delete(id);
+  }
+});
+process.on('disconnect', () => process.exit());
+
+// Never fall through to the network, even if a provider retries or the app
+// catches an error in background work. The parent checks every attempted call.
+globalThis.fetch = async (url, init) => {
+  const request = new Request(url, init);
+  const id = ++sequence;
+  if (request.method !== 'POST' || !['https://api.openai.com/v1/responses',
+    'https://openrouter.ai/api/alpha/decisions', 'https://api.openai.com/v1/decisions'].includes(request.url))
+    blocked(request.url);
+  const body = await request.json();
+  const result = new Promise(resolve => waiting.set(id, resolve));
+  process.send({ type: 'request', id, url: request.url, method: request.method, body });
+  const { status = 200, data, stream } = await result;
+  if (stream) return new Response(stream, { headers: { 'content-type': 'text/event-stream' } });
+  return Response.json(data, { status });
+};
