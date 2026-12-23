@@ -362,11 +362,9 @@ function renderLibrary() {
 }
 // Reading snapshots are immutable. Fetch the short excerpts for the visible room once.
 const readingPreviews = new Map();
-async function loadReadingPreviews(destination) {
+function loadReadingPreviews() {
   if (!['home', 'scrapbook'].includes(page)) return;
   const elements = document.querySelectorAll('[data-page="' + page + '"] [data-reading-preview]');
-  const before = destination && window.scrollY;
-  const pending = [];
   for (const element of elements) {
     const url = element.dataset.readingPreview;
     if (!url || element.textContent) continue;
@@ -375,15 +373,9 @@ async function loadReadingPreviews(destination) {
         readingPreviews.delete(url);
       }));
     }
-    pending.push(readingPreviews.get(url).then(excerpt => {
+    readingPreviews.get(url).then(excerpt => {
       if (excerpt && element.dataset.readingPreview === url) element.textContent = excerpt;
-    }));
-  }
-  // Late excerpts above a deep link can push it off the phone screen.
-  // Only correct the original navigation, never a refresh or a learner's scroll.
-  if (destination && pending.length) {
-    await Promise.all(pending);
-    if (document.activeElement === destination && window.scrollY === before) destination.scrollIntoView({ block: 'nearest' });
+    });
   }
 }
 function renderPracticeTicket({ practice, practiceTime } = practiceOffer(state.practice)) {
@@ -1651,6 +1643,22 @@ function focusTarget(el) {
   el.focus({ preventScroll: true });
   el.scrollIntoView({ block: 'center' });
 }
+function focusScrapbookTarget(target) {
+  focusTarget(target);
+  // Photos, reading excerpts and larger type can reflow everything above a
+  // link. Keep it visible until the learner moves away or scrolls elsewhere.
+  let top = window.scrollY;
+  const observer = new ResizeObserver(() => {
+    if (document.activeElement !== target || window.scrollY !== top) {
+      observer.disconnect();
+      return;
+    }
+    target.scrollIntoView({ block: 'nearest' });
+    top = window.scrollY;
+  });
+  observer.observe(get('scrapbook'));
+  target.addEventListener('blur', () => observer.disconnect(), { once: true });
+}
 function routeAnnotation(target) {
   return target.kind === 'annotation' && state.annotationThreads.find(note => note.id === target.id && note.anchor.surface === target.page);
 }
@@ -1723,6 +1731,9 @@ async function navigate(initial = false) {
   annotations.close();
   if (target.page !== 'practice' || target.kind !== 'attempt') attemptPage = undefined;
   page = target.page;
+  // Scrapbook visits have explicit destinations, including Back from a reading.
+  if (page === 'scrapbook') history.scrollRestoration = 'manual';
+  else if (previous === 'scrapbook') history.scrollRestoration = 'auto';
   if (previous === 'read' && page !== 'read') reader.leave();
   if (previous && previous !== page) {
     displayedPracticeCard = undefined;
@@ -1733,7 +1744,7 @@ async function navigate(initial = false) {
   get('tutor-point').hidden = page !== 'scrapbook';
   if (page !== 'scrapbook') scrapbook.stopPicking();
   // A restored full-screen chat would make the linked piece inert on a phone.
-  if (page === 'scrapbook' && get('content').inert) {
+  if (page === 'scrapbook' && target.kind && get('content').inert) {
     ui.quickOpen = [];
     ui.tutorOpen = false;
   }
@@ -1758,8 +1769,8 @@ async function navigate(initial = false) {
     try { await refreshScrapbookProgress(); } catch { /* The last loaded scrapbook is still available. */ }
     if (location.hash !== hash) return;
   }
-  let scrapbookTarget;
   if (page === 'scrapbook') {
+    let scrapbookTarget;
     if (target.kind === 'piece') {
       scrapbookTarget = scrapbook.piece(target.id);
       if (!scrapbookTarget) {
@@ -1773,7 +1784,7 @@ async function navigate(initial = false) {
     } else if (previous === 'read' && !target.kind) {
       scrapbookTarget = scrapbook.groupTitle('read:' + reader.documentId());
     }
-    focusTarget(scrapbookTarget);
+    if (scrapbookTarget) focusScrapbookTarget(scrapbookTarget);
   }
   if (page === 'chat' && target.kind === 'thread' && target.id !== state.activeThreadId) {
     if (!state.threads.some(t => t.id === target.id)) { showError('This conversation could not be found.'); return; }
@@ -1855,7 +1866,7 @@ async function navigate(initial = false) {
     if (el) focusTarget(el);
     else showError('This message could not be found.');
   }
-  loadReadingPreviews(scrapbookTarget);
+  loadReadingPreviews();
   annotations.render();
   if (page === 'practice') {
     if (target.kind === 'attempt') {
