@@ -24,4 +24,4 @@
 .home-header #exit { margin-inline-start: auto; }
 #photo { display: grid; justify-items: center; }
 #photo img { max-width: 100%; height: auto; }
-html.verifying :is(body, dialog) { opacity: 0 !important; pointer-events: none; }
+html.verifying :is(body, dialog) { visibility: hidden !important; opacity: 0 !important; pointer-events: none; }

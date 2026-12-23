@@ -222,6 +222,9 @@ function watchSession() {
     if ((event.key === activeKey || event.key === null) && localStorage.getItem(activeKey) !== session.view)
       closeView('Sign-in changed. Reload to continue.');
   }, { signal });
+  // A frozen document can miss the storage event altogether.
+  document.addEventListener('freeze', mask, { signal });
+  document.addEventListener('resume', resume, { signal });
   addEventListener('pagehide', mask, { signal });
   addEventListener('pageshow', event => { if (event.persisted) location.reload(); });
   document.addEventListener('visibilitychange', () => document.hidden ? mask() : resume(), { signal });

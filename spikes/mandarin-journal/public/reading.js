@@ -1,3 +1,4 @@
+import { session } from './session.js';
 import { setComposerValue, watchComposer } from './composers.js';
 import { withIcon } from './icons.js';
 
@@ -174,7 +175,7 @@ export function createReading({
   url.required = true;
   url.maxLength = 2048;
   url.placeholder = 'https://…';
-  url.autocomplete = 'url';
+  url.autocomplete = session ? 'off' : 'url';
   const urlLabel = node('label', 'Reading URL');
   urlLabel.htmlFor = url.id;
   const importLine = node('div', undefined, 'intake-line');

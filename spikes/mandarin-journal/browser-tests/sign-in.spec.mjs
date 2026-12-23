@@ -116,6 +116,15 @@ test('a returning draft stays in its tab and signing out closes all views before
     expect(await tab.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Ada private');
     await expect(tab.locator('body')).not.toContainText('Private reply');
   }
+  // A frozen page might never observe the storage event from another tab.
+  await page.evaluate(() => document.dispatchEvent(new Event('freeze')));
+  await expect(field).toBeHidden();
+  await page.evaluate(() => {
+    localStorage.setItem('mandarin-journal.active-view', 'changed');
+    document.dispatchEvent(new Event('resume'));
+  });
+  await expect(page.locator('#gate')).toContainText('Sign-in changed');
+  await expect(page.locator('.journal')).toHaveCount(0);
   expect(failures).toEqual([]);
 });
 
@@ -132,6 +141,7 @@ test('a thumbnail and its new-tab original both require the current session', as
   const opened = page.context().waitForEvent('page');
   await image.click();
   const photo = await opened;
+  await photo.bringToFront();
   await expect(photo.locator('#photo img')).toHaveAttribute('src', /^blob:/);
   await expect.poll(() => photo.locator('#photo img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
   await photo.locator('#exit').click();
