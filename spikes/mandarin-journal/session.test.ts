@@ -12,9 +12,9 @@ import { buildFixture } from './fixture.ts';
 import { importHosted, type HostedExport } from './hosted-import.ts';
 import { openJournal, readJournal, type QueuedCard } from './journal.ts';
 import { catalogue, demoTutor } from './practice.ts';
-import { appendEvent, eventById, events, judgments, upsertTarget } from './record.ts';
+import { appendEvent, eventById, events, judgments, skippedPracticeForms, upsertTarget } from './record.ts';
 import {
-  AHEAD, cardsInPracticeDay, cardSeconds, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
+  AHEAD, cardsInPracticeDay, currentCard, DAILY_TARGET_SECONDS, finishCard, finishesSession, formsFor, freshAllowed, needsCard,
   newSession, noteFailure, openWork, pendingWork, resume, rollPracticeDay, scheduleReserved, stale,
   type Purpose,
 } from './session.ts';
@@ -96,81 +96,6 @@ test('a Talk reply and a practice answer on separate connections commit while th
   assert.equal(practice.getPractice(answered.revision), null);
 });
 
-test('feedback follows the last seven learner days, with a one-hour offer for the session that produced it', async t => {
-  const finishedAt = '2026-11-03T05:30:00.000Z';
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse(finishedAt) });
-  const box = sandbox();
-  const journal = openJournal(box.path, demo);
-  const db = new DatabaseSync(box.path);
-  try {
-    await settle(journal);
-    const attempts = ([
-      ['legacy', null],
-      ['outside', '2026-10-28T03:59:59.999Z'], // Oct 27 in New York
-      ['first', '2026-10-28T04:00:00.000Z'],
-      ['middle', '2026-10-31T12:00:00.000Z'],
-      ['latest', '2026-11-03T05:15:00.000Z'], // Nov 3, after the DST transition
-      ['self-report', '2026-11-03T05:20:00.000Z'],
-    ] as const).map(([id, at]) => {
-      const selfReport = id === 'self-report';
-      const card = selfReport ? { ...catalogue[0], kind: 'read' } : catalogue[0];
-      const answer = selfReport ? 'Knew it' : card.answer;
-      appendEvent(db, { id, at, kind: 'answer', surface: 'practice', ref: card.id, text: answer });
-      return { id, card, answer, result: { correct: selfReport ? null : true, feedback: selfReport ? '' : card.answer } };
-    });
-    const session = { ...newSession(new Date('2026-11-03T05:10:00.000Z')), lastAt: finishedAt, ended: true };
-    const practice = { started: true, mode: 'Daily mix', cards: attempts.slice(-2).map(a => a.card), index: 2, session, result: null };
-    db.prepare("UPDATE journal SET body=json_set(body, '$.settings.timeZone', ?), revision=revision+1").run('America/New_York');
-    db.prepare('UPDATE practice_state SET practice=?, revision=revision+1').run(JSON.stringify(practice));
-    const insert = db.prepare('INSERT INTO practice_attempts (id, body) VALUES (?, ?)');
-    for (const attempt of attempts) insert.run(attempt.id, JSON.stringify(attempt));
-    const until = Date.parse(finishedAt) + 60 * 60_000;
-    assert.equal(journal.get().practice.reviewFeedbackUntil, until);
-    assert.equal(journal.getPractice()!.practice.latestFeedbackId, 'latest', 'the last self-report has no feedback');
-    const neighbors = (id: string) => {
-      const page = journal.getAttempt(id)!;
-      assert.equal(page.attempt.id, id);
-      return [page.olderId, page.newerId];
-    };
-    assert.deepEqual(neighbors('latest'), ['middle', null]);
-    assert.deepEqual(neighbors('middle'), ['first', 'latest']);
-    assert.deepEqual(neighbors('first'), [null, 'middle']);
-    for (const id of ['outside', 'legacy', 'self-report']) assert.deepEqual(neighbors(id), [null, null]);
-
-    t.mock.timers.setTime(until + 1);
-    assert.equal(journal.get().practice.session?.id, session.id, 'the wrapped session survives the feedback offer');
-    assert.equal(journal.get().practice.reviewFeedbackUntil, until, 'a cached ticket can recognize the same expiry');
-    t.mock.timers.setTime(Date.parse('2026-11-03T09:00:00Z')); // 04:00 in New York
-    assert.equal(journal.get().practice.session, null, 'a new waking day clears the finished deck');
-    assert.deepEqual(neighbors('latest'), ['middle', null], 'a break from practice keeps the last week browsable');
-
-    body(box.path, s => {
-      s.practice.session.ended = false;
-      s.practice.session.stopped = 'exhausted';
-    });
-    assert.equal(journal.get().practice.reviewFeedbackUntil, until, 'finishing all prepared work also offers review');
-    body(box.path, s => { s.practice.session.stopped = 'failed'; });
-    assert.equal(journal.get().practice.reviewFeedbackUntil, null, 'a paused session takes precedence');
-    body(box.path, s => { s.practice.session = { ...newSession(new Date(until)), ended: true }; });
-    assert.equal(journal.get().practice.reviewFeedbackUntil, null, 'a later session with no own feedback cannot recommend the previous one');
-    db.prepare('DELETE FROM practice_attempts WHERE id<>?').run(attempts[0].id);
-    db.exec('UPDATE practice_state SET revision=revision+1');
-    assert.equal(journal.get().practice.latestFeedbackId, 'legacy', 'an undated legacy journal can still open its latest attempt');
-    assert.deepEqual(neighbors('legacy'), [null, null]);
-  } finally {
-    db.close();
-    journal.close();
-    box.done();
-  }
-});
-
-test('Past mistakes estimates its batch by form', () => {
-  assert.equal(cardSeconds(card('choice')), 20);
-  assert.equal(cardSeconds(card('open')), 90);
-  assert.equal(cardSeconds({ kind: 'lesson', purpose: 'teach' }), 60, 'a lesson is a read');
-  assert.equal(cardSeconds({ kind: 'recall' }), 25);
-});
-
 test('the next card appears and preparation refills the two-card look-ahead even after the target', () => {
   const now = new Date('2026-11-24T12:00:00Z');
   const p = { mode: 'Daily mix', cards: [card('choice')], index: 0, result: null, session: newSession(now) };
@@ -186,7 +111,7 @@ test('the next card appears and preparation refills the two-card look-ahead even
   assert.equal(currentCard(p), p.cards[1]);
   assert.equal(p.session.shownAt, now.toISOString());
   assert.equal(needsCard(p), true);
-  assert.equal(needsCard({ ...p, mode: 'Past mistakes' }), false, 'replays draw on existing cards');
+
 });
 
 test('finishing a card needs its session, and Try again resumes a paused session without adding time', () => {
@@ -341,7 +266,7 @@ function gateForPractice() {
   return { resolve, promise };
 }
 
-test('a slow preparation cannot delay a ready card or overwrite an answer or changed mode', async t => {
+test('a slow preparation cannot delay a ready card or overwrite an answer or a wrapping session', async t => {
   const box = sandbox();
   const gate = gateForPractice();
   const started = gateForPractice();
@@ -361,11 +286,11 @@ test('a slow preparation cannot delay a ready card or overwrite an answer or cha
   const next = await answerAndNext(j, catalogue[0].answer);
   assert.equal(next.practice.card?.id, catalogue[1].id);
   assert.equal(next.practice.session?.waiting, false);
-  await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-  const past = body(box.path).practice.cards;
+  await wrapPractice(j);
+  const wrapping = body(box.path).practice.cards;
   gate.resolve();
   await background;
-  assert.deepEqual(body(box.path).practice.cards, past);
+  assert.deepEqual(body(box.path).practice.cards, wrapping);
   assert.equal(j.get().attempts[0].answer, catalogue[0].answer);
   using db = new DatabaseSync(box.path, { readOnly: true });
   assert.equal(events(db).filter(e => e.kind === 'answer').length, 1);
@@ -1157,7 +1082,6 @@ test('flagging the miss during variant preparation withdraws the open work', { t
     await settle(j);
     const end = await wrapPractice(j);
     assert.ok(end.practice.session?.ended, 'a late variant cannot reopen a flagged miss');
-    assert.equal(end.practice.canReviewMisses, false);
   } finally {
     held.release();
     j.close();
@@ -1230,11 +1154,10 @@ test('skipping an unanswered word variant withholds the original choice for the 
     assert.ok(response.attempts.every(a => a.card.id !== variant.id));
     assert.deepEqual([eventById(db, skip)?.kind, eventById(db, skip)?.ref, eventById(db, skip)?.targets], ['skip', id, ['只是']]);
     assert.deepEqual(eventById(db, skip)?.context.forms, ['只是'], 'the cloze also accepts 只, a separate word');
-    const past = () => j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
-    assert.notEqual((await past()).practice.card?.id, original.id);
-    await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
+    const rests = () => skippedPracticeForms(db, new Date(), 'America/New_York').has('只是');
+    assert.equal(rests(), true);
     t.mock.timers.setTime(Date.parse('2026-11-28T05:00:00Z'));
-    assert.equal((await past()).practice.card?.id, original.id);
+    assert.equal(rests(), false);
   } finally {
     db.close();
     j.close();
@@ -1386,12 +1309,11 @@ test('skipping on a result preserves the reveal and suppresses the expression un
     await wrapPractice(j);
     await finishFixtureCard(j, box.path);
     assert.equal(j.get().practice.session?.ended, true, 'the skipped retry cannot hold the session open');
-    const today = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(today.practice.card, null, 'today’s skip also applies to replaying the choice');
+    const rests = () => skippedPracticeForms(db, new Date(), 'America/New_York').has('修复');
+    assert.equal(rests(), true);
     t.mock.timers.setTime(Date.parse('2026-11-28T05:00:00Z'));
-    const tomorrow = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(tomorrow.practice.card?.id, card.id, 'the original miss is eligible on the next learner day');
-    assert.equal(tomorrow.attempts.find(attempt => attempt.id === id)?.flagged, undefined);
+    assert.equal(rests(), false);
+    assert.equal(j.getAttempt(id)?.attempt.flagged, undefined);
   } finally {
     db.close();
     j.close();
@@ -1403,23 +1325,22 @@ test('Daily mix defers a queued cue for an accepted spelling until the next lear
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-28T04:55:00Z') });
   const box = sandbox();
   const j = openJournal(box.path, demo);
-  const start = (mode: 'Daily mix' | 'Past mistakes') => j.act({ type: 'practice', id: randomUUID(), mode });
+  const start = () => j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   const weddingWish = { ...marriageCard, title: 'Wedding wish', rationale: 'For a couple.' };
   try {
     await j.act({ type: 'timeZone', id: randomUUID(), timeZone: 'America/New_York' });
     seedQueued(box.path, [weddingWish]);
-    const cardId = (await start('Daily mix')).practice.card!.id;
+    const cardId = (await start()).practice.card!.id;
     const attemptId = randomUUID();
     await j.act({ type: 'reveal', id: attemptId, cardId });
     await j.act({ type: 'skipForToday', id: randomUUID(), cardId, attemptId, form: '白首偕老' });
-    await start('Past mistakes');
+    await wrapPractice(j);
     seedQueued(box.path, [{ ...weddingWish, prompt: 'Write a wish for the newlyweds.', answer: '白头偕老', accepted: [] }]);
-    await start('Daily mix');
+    await start();
     await settle(j);
     assert.ok(body(box.path).practice.cards.every(c => c.answer !== '白头偕老'));
-    await start('Past mistakes');
     t.mock.timers.setTime(Date.parse('2026-11-28T05:00:00Z'));
-    const tomorrow = await start('Daily mix');
+    const tomorrow = await start();
     assert.equal(tomorrow.practice.card?.prompt, 'Write a wish for the newlyweds.');
     await settle(j);
   } finally {
@@ -1539,7 +1460,7 @@ for (const firstCloser of ['retry', 'callback'] as const) {
   });
 }
 
-test('a standalone correction can earn a callback on a later attempt at the same card', async () => {
+test('a later correction for the same expression links its callback to the new answer', async () => {
   const box = sandbox();
   let revisit = false;
   const j = openJournal(box.path, { ...demo, tutor: async ctx => {
@@ -1561,13 +1482,17 @@ test('a standalone correction can earn a callback on a later attempt at the same
     assert.match(first.practice.result!.feedback, /修复 is the usual verb/);
     assert.equal(events(db).some(e => e.kind === 'callback'), false);
 
+    await wrapPractice(j);
+    await finishFixtureCard(j, box.path);
+    if (!j.get().practice.session?.ended) await finishFixtureCard(j, box.path);
     revisit = true;
-    const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(replay.practice.card!.id, cardId);
+    seedQueued(box.path, [{ ...catalogue[0], id: randomUUID(), prompt: 'Restore corrupted files.' }]);
+    body(box.path, b => { b.practice.session.lastAt = '2020-01-01T00:00:00Z'; });
+    const later = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     const answerId = randomUUID();
-    await j.act({ ...miss, id: answerId });
-    const next = await j.act({ type: 'next', cardId, id: randomUUID() });
-    assert.match(next.practice.card!.translation!, /painting/, 'the fixed replay deck ran out of intervening cards');
+    await j.act({ ...miss, cardId: later.practice.card!.id, id: answerId });
+    const next = await wrapPractice(j);
+    assert.match(next.practice.card!.translation!, /painting/);
     const revealed = randomUUID();
     await j.act({ type: 'reveal', cardId: next.practice.card!.id, id: revealed });
     assert.deepEqual(eventById(db, revealed)?.context.sourceAnswerId, answerId);
@@ -2127,7 +2052,7 @@ test('a learner who leaves before a taught word’s recall finds it first in lin
   }
 });
 
-test('a flagged exercise is marked on its attempt and recorded, and leaves Past mistakes', async () => {
+test('a flagged exercise is marked on its attempt and recorded', async () => {
   const box = sandbox();
   const j = openJournal(box.path, lessonTutor());
   try {
@@ -2138,16 +2063,12 @@ test('a flagged exercise is marked on its attempt and recorded, and leaves Past 
     const card = j.get().practice.card!;
     assert.equal(card.kind, 'recall');
     await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: '不知道' });
-    assert.equal(j.get().practice.canReviewMisses, true);
     const attempt = j.get().attempts.at(-1)!;
     const s = await j.act({ id: randomUUID(), type: 'flagExercise', attemptId: attempt.id });
     assert.ok(s.attempts.at(-1)!.flagged);
     assert.deepEqual(s.practice.skipItems, [], 'flagging the original miss withdraws its retry');
-    assert.equal(s.practice.canReviewMisses, false);
     const flag = events(new DatabaseSync(box.path, { readOnly: true })).find((e) => e.kind === 'flag')!;
     assert.equal(flag.ref, attempt.id);
-    const past = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(past.practice.card, null, 'a flagged miss is not replayed');
   } finally {
     j.close();
     box.done();
@@ -2229,12 +2150,14 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
     await settle(j);
     const card = j.get().practice.card!;
     assert.equal(card.purpose, 'settle');
+    // Compare a reveal and a typed miss from exactly the same scheduled card.
+    const branch = box.path + '.typed';
+    record.prepare('VACUUM INTO ?').run(branch);
     const id = randomUUID();
     const revealed = await j.act({ id, type: 'reveal', cardId: card.id });
     assert.deepEqual([revealed.practice.result?.correct, revealed.practice.result?.outcome], [false, 'revealed']);
     assert.match(revealed.practice.result!.feedback, /透透气/);
     assert.equal(revealed.attempts.at(-1)?.answer, '');
-    assert.equal(revealed.practice.canReviewMisses, true);
     const event = eventById(record, id)!;
     assert.deepEqual([event.kind, event.text, event.targets, event.context.outcome, event.context.stage],
       ['answer', '', [target], 'revealed', 'scheduled']);
@@ -2248,20 +2171,21 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
     const finished = await wrapPractice(j);
     assert.equal(finished.practice.session?.ended, false);
     assert.equal(finished.practice.card?.prompt, card.prompt, 'the revealed scheduled recall is still owed during wrap-up');
-    const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(replay.practice.card?.id, card.id);
-    assert.equal(replay.practice.result, null);
-    assert.equal(replay.attempts.length, revealed.attempts.length);
-
-    const flagged = await j.act({ id: randomUUID(), type: 'flagExercise', attemptId: id });
-    assert.equal(flagged.practice.canReviewMisses, false);
+    assert.equal(finished.attempts.length, revealed.attempts.length);
+    await j.act({ id: randomUUID(), type: 'flagExercise', attemptId: id });
     assert.deepEqual(priority(), before, 'flagging restores the learner’s clean progress and due recall');
 
-    const wrong = await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: '散步' });
-    assert.equal(wrong.practice.result?.correct, false);
-    assert.equal(wrong.attempts.at(-1)?.answer, '散步');
-    assert.deepEqual(priority(afterMissAt), reset, 'a reveal and a typed miss have the same effect on priority');
-    await settle(j);
+    const typed = openJournal(branch, lessonTutor());
+    try {
+      const wrong = await typed.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: '散步' });
+      assert.equal(wrong.practice.result?.correct, false);
+      assert.equal(wrong.attempts.at(-1)?.answer, '散步');
+      assert.deepEqual(typed.priority(afterMissAt).find(r => r.target.form === target), reset,
+        'a reveal and a typed miss have the same effect on priority');
+      await settle(typed);
+    } finally {
+      typed.close();
+    }
   } finally {
     record.close();
     j.close();
@@ -2273,7 +2197,7 @@ function activeSeconds(j: Journal, seconds: number) {
   j.recordPracticeTime({ sessionId: j.get().practice.session!.id, startMs: Date.now() - seconds * 1000, endMs: Date.now() });
 }
 
-test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waking day', async t => {
+test('short sittings and a reopened journal share the 4 a.m. waking day', async t => {
   const setClock = (at: string) => t.mock.timers.setTime(Date.parse(at));
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T00:00:00Z') });
   const box = sandbox();
@@ -2297,12 +2221,10 @@ test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waki
     setClock('2026-11-25T06:00:20Z');
     activeSeconds(j, 20);
     await j.act({ id: randomUUID(), type: 'answer', cardId: later.practice.card!.id, answer: catalogue[1].choices[1] });
-    const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(replay.practice.daily.spentSeconds, 50, 'switching from feedback retains the active time');
-    assert.equal(replay.practice.card?.id, later.practice.card!.id);
+    assert.equal(j.get().practice.daily.spentSeconds, 50);
     setClock('2026-11-25T06:00:35Z');
     activeSeconds(j, 15);
-    await answerAndNext(j, catalogue[1].answer);
+    await j.act({ type: 'next', id: randomUUID(), cardId: later.practice.card!.id });
     setClock('2026-11-25T08:59:59Z');
     assert.equal(j.get().practice.daily.spentSeconds, 65);
     setClock('2026-11-25T09:00:00Z');
@@ -2312,7 +2234,7 @@ test('short sittings, a reopened journal and Past mistakes share the 4 a.m. waki
     setClock('2026-11-25T09:00:12Z');
     activeSeconds(j, 12);
     const card = j.get().practice.card!;
-    await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: body(box.path).practice.cards[0].answer });
+    await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: body(box.path).practice.cards.find(c => c.id === card.id)!.answer });
     await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
     assert.equal(j.get().practice.daily.spentSeconds, 12);
   } finally {
@@ -2475,14 +2397,9 @@ test('skipping a retry beats a late variant and leaves a fresh recall due tomorr
   await settle(j);
   assert.ok(end.practice.session?.ended);
   assert.equal(j.get().practice.card, null);
-  assert.equal(j.get().practice.canReviewMisses, false);
   assert.deepEqual(j.get().attempts.map(a => a.id), [miss]);
   assert.deepEqual(body(box.path).practice.wordLapses?.[0].variants, []);
   t.mock.timers.tick(86_400_000);
-  const review = await j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
-  assert.equal(review.practice.canReviewMisses, false);
-  assert.equal(review.practice.card, null);
-  await settle(j);
   await daily();
   await settle(j);
   const fresh = j.get().practice.card!;
@@ -2490,11 +2407,10 @@ test('skipping a retry beats a late variant and leaves a fresh recall due tomorr
   assert.notEqual(fresh.id, retry.id);
   await answerAndNext(j, '修复');
   await settle(j);
-  assert.equal(j.get().practice.canReviewMisses, false);
   assert.equal(j.get().practice.card, null);
 });
 
-test('skipping a differently worded retry leaves the original miss available after the rest', async t => {
+test('skipping a differently worded retry records only that cue and preserves the original miss', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-28T17:00:00Z') });
   const box = sandbox();
   const variant = heldWordVariant();
@@ -2508,15 +2424,16 @@ test('skipping a differently worded retry leaves the original miss available aft
   const retry = (await wrapPractice(j)).practice.card!;
   assert.notEqual(retry.prompt, original.prompt);
   const skipped = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: retry.id });
-  assert.equal(skipped.practice.canReviewMisses, false);
+  assert.ok(skipped.practice.session?.ended);
   await settle(j);
-  t.mock.timers.tick(86_400_000);
-  assert.equal(j.get().practice.canReviewMisses, true);
-  const review = await j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
-  assert.equal(review.practice.card?.id, original.id);
+  using db = new DatabaseSync(box.path);
+  const skip = events(db).find(e => e.kind === 'skip')!;
+  assert.equal(skip.ref, retry.id);
+  assert.equal(skip.context.prompt, retry.prompt);
+  assert.equal(j.get().attempts.at(-1)?.card.id, original.id);
 });
 
-test('skipping Past mistakes removes the exercise from review but preserves the miss as tutor evidence', async t => {
+test('skipping a retry preserves active time and the miss as tutor evidence', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-28T17:00:00Z') });
   const box = sandbox();
   let j = openJournal(box.path, demo);
@@ -2528,60 +2445,78 @@ test('skipping Past mistakes removes the exercise from review but preserves the 
   const miss = randomUUID();
   await j.act({ type: 'reveal', cardId: original.id, id: miss });
   await settle(j);
-  const past = () => j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
-  const review = await past();
-  assert.equal(review.practice.card?.id, original.id);
+  const retry = await wrapPractice(j);
   t.mock.timers.tick(10_000);
   activeSeconds(j, 10);
-  const skipped = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: original.id });
-  assert.equal(skipped.practice.daily.spentSeconds, review.practice.daily.spentSeconds + 10);
-  assert.equal(skipped.practice.canReviewMisses, false);
-  assert.equal((await past()).practice.card, null);
+  const skipped = await j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: retry.practice.card!.id });
+  assert.equal(skipped.practice.daily.spentSeconds, retry.practice.daily.spentSeconds + 10);
   await settle(j);
   j.close();
   t.mock.timers.tick(86_400_000);
-  assert.equal(readJournal(box.path).view.practice.canReviewMisses, false);
   j = openJournal(box.path, demo);
-  const tomorrow = await past();
-  assert.equal(tomorrow.practice.canReviewMisses, false);
-  assert.equal(tomorrow.practice.card, null);
-  assert.equal(tomorrow.practice.done, true);
-  assert.deepEqual(tomorrow.attempts, review.attempts);
-  assert.deepEqual(tomorrow.attempts.map(a => [a.id, a.result.correct]), [[miss, false]]);
+  assert.deepEqual(j.get().attempts, retry.attempts);
+  assert.deepEqual(j.get().attempts.map(a => [a.id, a.result.correct]), [[miss, false]]);
   const { input, eventIds } = collectCuration(db, box.path, new Date());
   assert.equal(curationView(input).evidence.find(e => eventIds[e.seq] === miss)?.correct, false);
 });
 
-test('a saved replay under a new ID is discarded while another missed cue for the same word survives', async t => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-28T17:00:00Z') });
-  const box = sandbox();
-  let j = openJournal(box.path, demo);
-  t.after(() => { j.close(); box.done(); });
-  const other = { ...catalogue[0], id: randomUUID(), prompt: '他们想办法＿＿受损的照片。' };
-  const daily = () => j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
-  const past = () => j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
-  for (const card of [other, catalogue[0]]) {
-    seedQueued(box.path, [card]);
-    await daily();
-    await j.act({ type: 'reveal', cardId: card.id, id: randomUUID() });
-    await settle(j);
-    await past();
+for (const layout of ['journal body', 'practice tables']) {
+  for (const phase of ['unanswered', 'feedback', 'grading', 'finished']) {
+    test(`saved Past mistakes in ${layout} retires safely from ${phase}`, async t => {
+      const box = sandbox();
+      let calls = 0;
+      const backend = { ...demo, tutor: async (ctx: TurnContext) => {
+        if (ctx.trigger !== 'miss') return demoTutor(ctx);
+        calls++;
+        return { reply: '', valid_alternative: { answer: ctx.message, reason: 'This wording fits the cue.' } };
+      } };
+      let j = openJournal(box.path, backend);
+      const db = new DatabaseSync(box.path);
+      t.after(() => { db.close(); j.close(); box.done(); });
+      const recall = { ...catalogue[0], kind: 'recall' as const, choices: [], targets: ['修复'] };
+      seedQueued(db, [recall]);
+      const { practice } = await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
+      const cardId = practice.card!.id;
+      const answer = { type: 'answer' as const, id: randomUUID(), cardId, answer: recall.answer };
+      const graded = await j.act(answer);
+      await settle(j);
+      const original = j.get().attempts;
+      const evidence = events(db);
+      j.close();
+
+      const at = new Date().toISOString();
+      const session = { ...newSession(new Date(at)), spent: 37, missedReviewBudget: 600, ended: phase === 'finished' };
+      const pending = { id: randomUUID(), at, card: recall, answer: '修好' };
+      const saved = { started: true, mode: 'Past mistakes', session, cards: [recall],
+        index: session.ended ? 1 : 0, result: phase === 'feedback' ? graded.practice.result : null,
+        ...(phase === 'grading' && { pendingRecall: pending }) };
+      const queued = { ...catalogue[1], id: randomUUID() };
+      db.prepare('UPDATE practice_state SET practice=?, pending=?, practice_time=?').run(
+        JSON.stringify(saved), JSON.stringify([queued]), JSON.stringify([{ at, seconds: 37 }]));
+      if (layout === 'journal body') legacyBody(box.path, state => { delete state.practiceTime; });
+      assert.equal(readJournal(box.path).view.practice.mode, 'Daily mix');
+      j = openJournal(box.path, backend);
+      await settle(j);
+      j.close();
+      j = openJournal(box.path, backend);
+      await settle(j);
+      const state = await j.act(answer); // A pre-update receipt is still idempotent.
+      assert.equal(calls, Number(phase === 'grading'));
+      assert.deepEqual(state.attempts.slice(0, original.length), original);
+      assert.deepEqual(events(db).slice(0, evidence.length), evidence);
+      assert.equal(state.attempts.length, original.length + calls);
+      assert.ok(state.attempts.every(a => a.result.correct));
+      assert.equal(events(db).filter(e => e.kind === 'answer').length, state.attempts.length);
+      if (phase === 'grading') {
+        assert.equal(eventById(db, pending.id)?.context.sessionId, session.id);
+        assert.equal(j.getAttempt(pending.id)?.attempt.tutorVerdict, 'valid_alternative');
+      }
+      assert.equal(state.practice.daily.spentSeconds, 37);
+      assert.equal(state.practice.result, null);
+      assert.equal(state.practice.session, null);
+      const daily = await j.act({ type: 'practice', mode: 'Daily mix', id: randomUUID() });
+      assert.equal(daily.practice.card?.id, queued.id);
+      assert.notEqual(daily.practice.session?.id, session.id);
+    });
   }
-  const skipped = await j.actPractice({ type: 'skipExercise', id: randomUUID(), cardId: catalogue[0].id });
-  assert.equal(skipped.practice.card, null);
-  assert.equal(skipped.practice.canReviewMisses, false);
-  await settle(j);
-  j.close();
-  t.mock.timers.tick(86_400_000);
-  // Older versions could already have a new day's replay batch on disk.
-  const replay = { ...catalogue[0], id: randomUUID(), retryOf: catalogue[0].id };
-  body(box.path, b => Object.assign(b.practice, { session: newSession(new Date()), cards: [replay, other] }));
-  j = openJournal(box.path, demo);
-  assert.equal(j.get().practice.card?.id, other.id);
-  assert.equal(j.get().practice.canReviewMisses, true);
-  await daily();
-  assert.equal((await past()).practice.card?.id, other.id, 'a fresh batch also offers the other cue');
-  await answerAndNext(j, '修复');
-  assert.equal((await past()).practice.card, null);
-  await settle(j);
-});
+}

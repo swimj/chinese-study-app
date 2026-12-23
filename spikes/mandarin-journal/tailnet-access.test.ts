@@ -309,24 +309,22 @@ test('practice actions and revision polls return only the displayed exercise and
   const evidence = () => db.prepare(`SELECT revision, body, (SELECT revision FROM practice_state) AS practiceRevision,
     (SELECT count(*) FROM events) AS events,
     (SELECT count(*) FROM judgments) AS judgments FROM journal`).get();
-  const beforePaging = evidence();
+  const beforeLookup = evidence();
   const shell = JSON.parse((await request('/api/state?view=attempt')).text);
   assert.deepEqual(shell.practice, historical.practice);
   assert.deepEqual(shell.attempts, [], 'the bookmarked page fetches its own attempt');
-  assert.equal(answered.practice.latestFeedbackId, answer.id);
+  const staleTab = await request('/api/action', { id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+  assert.equal(staleTab.status, 400);
   const page = async (id: string) => {
     const response = await request('/api/practice/attempt?attemptId=' + id);
     assert.equal(response.status, 200);
     return JSON.parse(response.text);
   };
-  const older = await page(reveal.id);
-  assert.deepEqual(older, { revision: shell.practiceRevision, attempt: historical.attempts[0], olderId: null, newerId: answer.id });
-  const newer = await page(older.newerId);
-  assert.deepEqual(newer, { revision: shell.practiceRevision, attempt: historical.attempts[1], olderId: reveal.id, newerId: null });
-  assert.deepEqual(await page(newer.olderId), older);
+  assert.deepEqual(await page(reveal.id), { revision: shell.practiceRevision, attempt: historical.attempts[0] });
+  assert.deepEqual(await page(answer.id), { revision: shell.practiceRevision, attempt: historical.attempts[1] });
   assert.equal((await request('/api/practice/attempt')).status, 400);
   assert.equal((await request('/api/practice/attempt?attemptId=missing')).status, 404);
-  assert.deepEqual(evidence(), beforePaging, 'paging preserves the journal, session, Past mistakes evidence and judgments');
+  assert.deepEqual(evidence(), beforeLookup, 'lookup and a stale tab preserve the journal, session, events and judgments');
 
   const flag = { id: randomUUID(), type: 'flagExercise', attemptId: reveal.id };
   const flagged = await compact('/api/action', flag);
