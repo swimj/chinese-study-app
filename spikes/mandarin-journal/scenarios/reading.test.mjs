@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { journal, eventually } from './setup/journal.mjs';
-import { texts } from './conversation.mjs';
+import { send, texts } from './conversation.mjs';
 
 const title = '骑车回家';
 const passage = '听说要绕路，我有点发愁。没想到绕路还能看见荷花。';
@@ -43,7 +43,7 @@ test('an article keeps its bookmark, saved occurrence and margin discussion thro
   assert.equal(input.message, ask.message);
   assert.ok(input.source.includes(passage));
   assert.ok(input.source.includes(save.note));
-  assert.ok(input.source.includes(form));
+  assert.ok(input.source.replace(passage, '').includes(form), 'the selection should accompany the paragraph');
   const readingState = (await app.state()).reading;
   assert.equal(readingState.positions[documentId], middle.id, 'a late scroll report must not move the bookmark back');
   const finished = await app.act(position(last.id));
@@ -54,6 +54,9 @@ test('an article keeps its bookmark, saved occurrence and margin discussion thro
   const later = await app.act({ ...request, id: crypto.randomUUID(), pastedText: replacement });
   assert.notEqual(later.documentId, documentId);
   await app.restart();
+  const reopened = await app.state();
+  assert.equal(reopened.reading.positions[documentId], middle.id);
+  assert.deepEqual(texts(reopened.annotationThreads.find(item => item.id === thread.id).messages), [save.note, ask.message, reply]);
   assert.equal((await app.act(request)).documentId, documentId);
   await app.act(save);
   await app.act(ask);
@@ -69,6 +72,44 @@ test('an article keeps its bookmark, saved occurrence and margin discussion thro
   assert.equal(notes[0].id, thread.id);
   assert.deepEqual(notes[0].anchor, anchor);
   assert.deepEqual(texts(notes[0].messages), [save.note, ask.message, reply]);
+  assert.equal(app.calls('tutor').length, 1);
+});
+
+test('a word promised by Tutor while reading survives a crash before the save finishes', async t => {
+  const message = 'Save 绕路 as it is used here.';
+  const reply = 'I saved 绕路 with its meaning here.';
+  const detail = 'Take a detour around an obstacle.';
+  const gate = Promise.withResolvers();
+  const decision = { admission: { decisions: [{ form, admit: false, reason: 'Recognize it in context.' }] } };
+  let interrupted = false;
+  const app = await journal(t, {
+    tutor: { reply, action: { kind: 'stash', title: form, detail } },
+    admission() {
+      if (interrupted) return decision;
+      interrupted = true;
+      return gate.promise;
+    },
+  });
+  const { documentId, blocks } = await importText(app);
+  const referenceId = documentId + '/' + blocks[1].id;
+  const request = { type: 'tutor', id: crypto.randomUUID(), message, surface: 'read',
+    referenceId, source: passage, expectedLastTurnId: null };
+  const response = await send(app, request);
+  await eventually('admission of the promised word to start', () => app.calls('admission').length);
+  const before = await app.state();
+  assert.deepEqual(texts(before.tutor), [message, reply]);
+  assert.ok(app.calls('tutor')[0].input.source.includes(passage));
+  await response.body.cancel();
+  await app.restart();
+  gate.resolve(decision);
+  const saved = await eventually('word saved without resending', async () => (await app.state()).saved.find(p => p.title === form));
+  assert.equal(saved.detail, detail);
+  assert.equal(saved.reference.id, referenceId);
+  assert.ok(saved.source.includes(passage));
+  const replay = await app.act(request);
+  assert.deepEqual(texts(replay.tutor), [message, reply]);
+  assert.equal(replay.saved.length, 1);
+  assert.equal(replay.saved[0].id, saved.id);
   assert.equal(app.calls('tutor').length, 1);
 });
 

@@ -49,7 +49,8 @@ async function learn(app) {
 test('a saved word returns for first recall, then a fresh review on the next local date', async t => {
   // Learn just before 04:00 in New York. The waking day changes well
   // before the first scheduled review is due at the next local midnight.
-  const app = await journal(t, lesson(), '2026-02-10T08:58:00Z');
+  const reply = '分心 is what can happen when you look at your phone during class.';
+  const app = await journal(t, { ...lesson(), tutor: { reply, action: null } }, '2026-02-10T08:58:00Z');
   await app.act({ type: 'timeZone', timeZone: 'America/New_York' });
   const { card, session, piece } = await learn(app);
   const comparison = app.calls('practice_curation').find(c => c.input.candidates.some(x => x.label === word.title));
@@ -108,6 +109,15 @@ test('a saved word returns for first recall, then a fresh review on the next loc
   assert.equal(attempt.answer, word.title);
   assert.equal(attempt.card.prompt, first.prompt);
   assert.equal(attempt.result.correct, true);
+  const ask = await app.act({ type: 'tutor', surface: 'practice', message: 'Why did this answer work?',
+    source: [attempt.card.prompt, attempt.answer].join('\n'), referenceId: attempt.id,
+    expectedLastTurnId: (await app.state()).tutor.at(-1).id });
+  assert.equal(ask.tutor.at(-1).reference.id, attempt.id);
+  assert.equal(ask.tutor.at(-1).text, reply);
+  const earlier = JSON.parse(app.calls('tutor')[0].input.source);
+  assert.equal(earlier.exercise.prompt, first.prompt);
+  assert.equal(earlier.exercise.hint, first.hint);
+  assert.equal(earlier.learnerAnswer, attempt.answer);
   const current = await app.state();
   assert.equal(current.practice.card.id, fresh.id);
   assert.equal(current.practice.result, null);
@@ -133,7 +143,7 @@ test('a miss interrupted during grading resumes once and Wrap up keeps the retry
   });
   const { card, session } = await learn(app);
   const submission = answer(card, '放心');
-  const lost = assert.rejects(app.act(submission), /fetch failed/);
+  const lost = assert.rejects(app.act(submission));
   await eventually('the grader to receive the submission', () => app.calls('feedback').length);
   const gradedCue = input => {
     assert.equal(input.message, submission.answer);
@@ -188,26 +198,31 @@ test('a miss interrupted during grading resumes once and Wrap up keeps the retry
 });
 
 test('time from two tabs counts once and follows the learner across 4 a.m.', async t => {
-  const start = '2026-02-10T08:59:30Z';
+  const start = '2026-02-10T08:58:40Z';
   const app = await journal(t, lesson(), start);
   await app.act({ type: 'timeZone', timeZone: 'America/New_York' });
   const { card, session } = await learn(app);
   const report = (from, to) => ({ sessionId: session.id,
     startMs: Date.parse(start) + from * 1000, endMs: Date.parse(start) + to * 1000 });
   const post = interval => app.json('/api/practice/time', interval, 204);
-  await app.at('2026-02-10T08:59:55Z');
+  await app.at('2026-02-10T08:59:05Z');
   await Promise.all([post(report(0, 20)), post(report(10, 25)), post(report(0, 20))]);
   assert.equal((await app.practice()).practice.daily.spentSeconds, 25);
   await app.at('2026-02-10T09:00:15Z');
   const submitted = answer(card, word.title);
-  const interval = { 'x-practice-interval': JSON.stringify(report(10, 45)) };
+  // Of the 95 seconds, 80 belong to yesterday. Losing the unreported
+  // 55 seconds before 04:00 would make the session round to one minute.
+  const interval = { 'x-practice-interval': JSON.stringify(report(10, 95)) };
   const graded = await app.act(submitted, 200, interval);
   assert.equal(graded.practice.daily.spentSeconds, 15);
-  await app.act(submitted, 200, interval);
+  assert.equal(graded.practice.session.spentMinutes, 2);
   await app.restart();
+  assert.equal((await app.practice()).practice.daily.spentSeconds, 15);
+  await app.act(submitted, 200, interval);
+  await post(report(10, 95));
   const saved = await app.state();
   assert.equal(saved.practice.daily.spentSeconds, 15);
-  assert.equal(saved.practice.session.spentMinutes, 1);
+  assert.equal(saved.practice.session.spentMinutes, 2);
   assert.equal(saved.attempts.length, 1);
   assert.equal(saved.practice.result.correct, true);
 });

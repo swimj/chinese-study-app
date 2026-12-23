@@ -46,8 +46,7 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z') {
 
   t.after(async () => {
     try {
-      await browser?.close();
-      await stop();
+      try { await browser?.close(); } finally { await stop(); }
       if (failures.length) throw failures[0];
     } finally {
       await rm(folder, { recursive: true, force: true });

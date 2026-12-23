@@ -35,8 +35,17 @@ test('Just keep it preserves a line and a focused screenshot once, without askin
   const attachmentId = await upload(app);
   const photo = { type: 'capture', id: crypto.randomUUID(), captureKind: 'photo',
     attachmentId, focus, text: 'Window by the river', captureIntent: 'keep' };
-  await Promise.all([app.act(photo), app.act(photo)]);
+  for (const receipt of await Promise.all([app.act(photo), app.act(photo)])) {
+    assert.equal(receipt.captureResult.kind, 'kept');
+    assert.equal(receipt.saved.length, 2);
+  }
   await app.restart();
+  const reopened = await app.state();
+  assert.equal(reopened.saved.length, 2);
+  assert.equal(reopened.saved.find(p => p.id === saved.saved[0].id).source, line.context);
+  const original = reopened.saved.find(p => p.title === photo.text);
+  assert.equal(original.attachmentId, attachmentId);
+  await reopen(app, original);
   assert.equal((await app.act(photo)).captureResult.kind, 'kept');
   await app.act({ ...photo, text: 'Replace it' }, 409);
   const { tutor, saved: pieces, wordIntakes } = await app.state();
@@ -44,9 +53,7 @@ test('Just keep it preserves a line and a focused screenshot once, without askin
   assert.deepEqual(wordIntakes, []);
   assert.equal(pieces.length, 2);
   assert.equal(pieces.find(p => p.id === saved.saved[0].id).title, line.text);
-  const original = pieces.find(p => p.title === photo.text);
-  assert.equal(original.attachmentId, attachmentId);
-  await reopen(app, original);
+  assert.equal(pieces.find(p => p.id === original.id).title, photo.text);
 });
 
 test('a question about a photo can wait in Tutor and still refer to the selected region', async t => {
@@ -114,6 +121,10 @@ test('Tutor can lose the reply to a follow-up without losing the promised note o
   });
   assert.deepEqual(texts(after.tutor), [question, explanation, followUp, confirmation]);
   await app.restart();
+  const reopened = await app.state();
+  assert.equal(reopened.saved.length, 1);
+  assert.equal(reopened.saved[0].id, after.saved[0].id);
+  assert.deepEqual(texts(reopened.tutor), texts(after.tutor));
   const retry = await read(await send(app, action));
   assert.equal(retry.draft, '');
   assert.deepEqual(texts(retry.state.tutor), texts(after.tutor));

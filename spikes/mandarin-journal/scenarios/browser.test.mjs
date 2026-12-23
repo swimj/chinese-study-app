@@ -26,11 +26,14 @@ test('open a Home reply, follow up in Tutor and find the saved note in the Scrap
   await draft.press('Enter');
   await expect(page.locator('#tutor-history')).toContainText(confirmation);
   await page.locator('#tutor-back').click();
-  await page.goto(new URL('#saved', page.url()).href);
-  await page.reload();
+  await page.getByRole('link', { name: /^Scrapbook / }).click();
+  await page.locator('#dock-menu summary').click();
+  await page.getByRole('link', { name: 'List', exact: true }).click();
   const list = page.locator('#saved-items');
-  await expect(list).toContainText(note.title);
-  await expect(list).toContainText(note.detail);
+  await expect(list).toBeVisible();
+  await page.reload();
+  await expect(list.getByText(note.title, { exact: true })).toBeVisible();
+  await expect(list.getByText(note.detail, { exact: true })).toBeVisible();
 });
 
 test('bring a word from Home to a lesson, resume a draft, answer and wrap up', async t => {
