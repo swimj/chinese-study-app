@@ -326,7 +326,9 @@ export function openReaderCatalog(databasePath: JournalStorage, release = openLa
             } catch (error) {
               // Closing the connection rolls back any unfinished observation.
               // The catalog file is already durable and must not be retried.
-              console.warn('Reader decision comparison skipped');
+              if (typeof databasePath === 'string')
+                console.warn('Reader decision comparison skipped', receipt.decisionId, error instanceof Error ? error.name : 'Error');
+              else console.warn('Reader decision comparison skipped');
             }
           }
           return receipt;
