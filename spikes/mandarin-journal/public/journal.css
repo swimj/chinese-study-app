@@ -24,17 +24,16 @@ html:root {
     font: inherit;
   }
   & :focus-visible { outline: 2px solid var(--solid); outline-offset: 3px; }
-  & body:is([data-view="library"], [data-view="chat"], [data-view="practice"]),
-  & body[data-view="read"] :is(.page.article, .layout:not(.with-tutor)),
-  & .scrapbook {
+  & body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]),
+  & body[data-view="read"] :is(.page.article, .layout:not(.with-tutor)) {
     background: var(--paper);
   }
-  & :is(.room-home, .reader-home, [data-page="saved"] .back) {
+  & :is(.room-home, .reader-home) {
     color: var(--solid);
     font-size: 1rem;
   }
   & .study-page > .room-home { padding-inline: 0; }
-  & :is(.study-page, [data-page="saved"]) h1,
+  & .study-page h1,
   & .study-page.library .library-index h1 {
     font: bold clamp(2rem, 4vw, 2.75rem)/1.15 var(--serif);
     letter-spacing: normal;
@@ -198,9 +197,8 @@ html:root {
   & .conversation-sheet .reflection-summary { border-inline-start: 1px solid var(--line); }
   & .conversation-sheet .reflection-summary summary { color: var(--solid); }
 
-  /* Scrapbook board and List */
-  & .scrap,
-  & a.scrap:is(:hover, :focus-visible) {
+  /* Scrapbook */
+  & .scrap {
     border: 1px solid var(--line);
     border-radius: 0;
     box-shadow: none;
@@ -211,37 +209,16 @@ html:root {
   & .cluster-head h2 { letter-spacing: normal; }
   & .progress { background: #dedede; border-radius: 0; }
   & :is(.tutor-note, .yours-note:lang(zh)) { color: var(--quiet); }
-  & :is(.seal-mini, .board-action, .board-more, .dock .room-home) {
+  & :is(.seal-mini, .board-action, .board-more) {
     border-radius: 0;
     box-shadow: none;
   }
-  & .dock .room-home { border: 1px solid var(--line); }
-  & .dock-menu .seal {
-    background: var(--ink);
-    color: #fff;
-    border-radius: 0;
-    box-shadow: none;
-  }
-  & .dock-panel {
-    max-width: calc(100vw - 2rem);
-    max-height: calc(var(--visible-height, 100dvh) - 5rem);
-    overflow: auto;
-    overflow-wrap: anywhere;
-  }
-  & .dock-panel :is(a, button) {
-    color: var(--solid);
-    border-radius: 0;
-    text-decoration: underline;
-  }
-  & .dock-panel button { border-top-color: var(--line); }
-  & [data-page="saved"] { width: min(100%, 44rem); }
-  & .scrap-list .pieces { overflow: visible; margin-inline: 0; padding-inline: 0; }
   & .board-archive li { flex-wrap: wrap; }
   & .board-buttons button { border-radius: 0; }
   & #board-delete-action { color: var(--clay); }
 
   /* Shared dialogs and toolbar */
-  & :is(.an-panel, .an-quote-action, .home-import-panel, .dock-panel, .board-dialog) {
+  & :is(.an-panel, .an-quote-action, .home-import-panel, .board-dialog) {
     border: 1px solid var(--line);
     border-radius: 0;
     background: var(--paper);
@@ -250,7 +227,7 @@ html:root {
   & :is(.home-import-panel, .board-dialog)::backdrop { background: #0003; }
   & #tutor,
   & :is(.with-tutor, .layout:not(.with-tutor)) #tutor,
-  & body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor {
+  & body[data-view="home"] .with-tutor #tutor {
     border-radius: 0;
     box-shadow: none;
     background: var(--panel);

@@ -782,7 +782,7 @@ remain in agent history. Request it only for the specific case being investigate
 
 ## Inspect model activity
 
-Open **Model activity** in the scrapbook menu, or visit `/operator/activity` on the running journal. Choose the last hour, 24 hours, or seven days. The summary counts actions and individual provider attempts that started in that period. Use **Time zone** to display times in UTC (the default), this device’s zone or another zone supported by the browser. The browser remembers the selected zone when local storage is available. Changing it leaves the period and the learner’s practice days unchanged.
+Open **Scrapbook → Developer tools → Model activity**, or visit `/operator/activity` on the running journal. Choose the last hour, 24 hours, or seven days. The summary counts actions and individual provider attempts that started in that period. Use **Time zone** to display times in UTC (the default), this device’s zone or another zone supported by the browser. The browser remembers the selected zone when local storage is available. Changing it leaves the period and the learner’s practice days unchanged.
 
 Actions include valid local operations and receipt replays. Saving a reading position updates the bookmark without adding an action to Model activity. After a restart, work queued before recording began can appear under **Previously queued**. Expand **Usage by app behavior** to compare action frequency, total calls, calls per action, and spend for actions started in the period. Use **Refresh** for new activity.
 

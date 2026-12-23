@@ -1,5 +1,5 @@
 import { trackDisplay } from './display.js';
-// Home as a scrapbook: the learner's material, clustered by what it is about.
+// Scrapbook: the learner's material, clustered by what it is about.
 // Everything here is derived from journal state; nothing is invented or stored.
 
 import { importedDocument, readingPreviewUrl } from './reading.js';
@@ -42,16 +42,6 @@ export function libraryReadings(state) {
     shelf.push({ id: doc.id, title: doc.title, ...place });
   }
   return [...inProgress, ...notStarted, ...finished];
-}
-
-function hash(text) {
-  let h = 2166136261;
-  for (const ch of text) h = Math.imul(h ^ ch.codePointAt(0), 16777619);
-  return h >>> 0;
-}
-// A stable tilt and nudge per piece, so the page looks laid by hand but never reshuffles.
-function tilt(id, range) {
-  return ((hash(id) % 1000) / 1000 - 0.5) * 2 * range;
 }
 
 export function buildScrapbook(state) {
@@ -157,7 +147,7 @@ export function buildScrapbook(state) {
   const active = clusters.get('chat:' + state.activeThreadId);
   if (active) active.recency = Infinity;
 
-  // Each reading has a place to open on the table, even before its first save.
+  // Each reading has a heading in the scrapbook, even before its first save.
   for (const doc of documents) readingCluster(doc.id);
   // A conversation can return from the archive while a different chat is open.
   // Its heading remains reachable even when it has no visible notes.
@@ -288,96 +278,14 @@ function pieceKey(piece) {
   return kind + ':' + pieceId;
 }
 
-export function createScrapbook({ host, viewport, world, node, link, getState, openThread, ui, persist, submit }) {
-  const view = { x: 0, y: 0, s: 1, ...(ui.scrapView || {}) };
-  let positioned = false;
-  let drag;
-  const narrow = matchMedia('(max-width: 760px)');
-  const reduced = matchMedia('(prefers-reduced-motion: reduce)');
-
-  function apply(animate = false) {
-    world.style.transition = animate && !reduced.matches ? 'transform 260ms ease' : '';
-    if (narrow.matches) { world.style.transform = ''; host.classList.remove('far'); return; }
-    world.style.transform = `translate(${view.x}px, ${view.y}px) scale(${view.s})`;
-    host.classList.toggle('far', view.s < 0.55);
-    host.style.setProperty('--inv', (1 / view.s).toFixed(3));
-    const label = host.querySelector('[data-zoom-label]');
-    if (label) label.textContent = Math.round(view.s * 100) + '%';
+export function createScrapbook({ host, list, node, link, openThread, submit }) {
+  const archive = document.getElementById('board-archive');
+  const home = host.querySelector('.room-home');
+  function piece(key) {
+    return list.querySelector('[data-piece="' + CSS.escape(key) + '"] .scrap');
   }
-  function remember() { ui.scrapView = { x: Math.round(view.x), y: Math.round(view.y), s: +view.s.toFixed(3) }; persist(); }
-  function zoomAt(px, py, factor) {
-    const s = Math.min(1.6, Math.max(0.3, view.s * factor));
-    view.x = px - ((px - view.x) / view.s) * s;
-    view.y = py - ((py - view.y) / view.s) * s;
-    view.s = s;
-    apply();
-  }
-  // "See everything" shrinks to fit; the opening view stays readable and lets the rest invite panning.
-  function fit(animate = true, readable = false) {
-    const w = world.offsetWidth, h = world.offsetHeight;
-    const vw = viewport.clientWidth, vh = viewport.clientHeight;
-    if (!w || !h || !vw) return;
-    const today = host.querySelector('.dock');
-    const top = (today ? today.offsetTop + today.offsetHeight : 0) + 20, bottom = 130;
-    const whole = Math.max(0.3, Math.min(1, (vw - 48) / w, (vh - top - bottom) / h));
-    view.s = readable ? Math.max(whole, 0.92) : whole;
-    const wide = w * view.s > vw - 48;
-    view.x = wide ? 24 - 24 * view.s : (vw - w * view.s) / 2;
-    view.y = top - 24 * view.s + Math.max(0, (vh - top - bottom - h * view.s) / 2);
-    apply(animate);
-    remember();
-  }
-
-  viewport.addEventListener('pointerdown', (e) => {
-    if (narrow.matches || e.button !== 0 || e.target.closest('a, button, input, textarea, summary')) return;
-    drag = { x: e.clientX, y: e.clientY, vx: view.x, vy: view.y, moved: false };
-    viewport.setPointerCapture(e.pointerId);
-  });
-  viewport.addEventListener('pointermove', (e) => {
-    if (!drag) return;
-    const dx = e.clientX - drag.x, dy = e.clientY - drag.y;
-    if (!drag.moved && Math.hypot(dx, dy) < 4) return;
-    drag.moved = true;
-    host.classList.add('dragging');
-    view.x = drag.vx + dx; view.y = drag.vy + dy;
-    apply();
-  });
-  const endDrag = () => { if (drag?.moved) remember(); drag = undefined; host.classList.remove('dragging'); };
-  viewport.addEventListener('pointerup', endDrag);
-  viewport.addEventListener('pointercancel', endDrag);
-  viewport.addEventListener('wheel', (e) => {
-    if (narrow.matches) return;
-    e.preventDefault();
-    const r = viewport.getBoundingClientRect();
-    if (e.ctrlKey || e.metaKey) zoomAt(e.clientX - r.left, e.clientY - r.top, Math.exp(-e.deltaY * 0.01));
-    else { view.x -= e.deltaX; view.y -= e.deltaY; apply(); }
-    clearTimeout(viewport.wheelTimer);
-    viewport.wheelTimer = setTimeout(remember, 200);
-  }, { passive: false });
-  // Keyboard travel keeps the focused piece on screen.
-  world.addEventListener('focusin', (e) => {
-    if (narrow.matches) return;
-    const r = e.target.getBoundingClientRect(), v = viewport.getBoundingClientRect();
-    const margin = 120;
-    if (r.left >= v.left + 24 && r.right <= v.right - 24 && r.top >= v.top + margin && r.bottom <= v.bottom - margin) return;
-    view.x += v.left + v.width / 2 - (r.left + r.width / 2);
-    view.y += v.top + v.height / 2 - (r.top + r.height / 2);
-    apply(true);
-    remember();
-  });
-  const zoomButton = (name, act) => { const b = host.querySelector('[data-zoom="' + name + '"]'); if (b) b.onclick = act; };
-  zoomButton('in', () => { zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 1.25); remember(); });
-  zoomButton('out', () => { zoomAt(viewport.clientWidth / 2, viewport.clientHeight / 2, 0.8); remember(); });
-  zoomButton('fit', () => fit());
-
-  // The dock menu appears on demand and gets out of the way again.
-  const menu = host.querySelector('.dock-menu');
-  if (menu) {
-    document.addEventListener('pointerdown', (e) => { if (menu.open && !menu.contains(e.target)) menu.open = false; });
-    menu.addEventListener('keydown', (e) => {
-      if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); }
-    });
-    menu.addEventListener('click', (e) => { if (e.target.closest('.dock-panel a, .dock-panel button')) menu.open = false; });
+  function groupTitle(key) {
+    return list.querySelector('[data-key="' + CSS.escape(key) + '"] .cluster-title');
   }
 
   function control(label, action) {
@@ -401,19 +309,15 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
     more.setAttribute('aria-haspopup', 'dialog');
     more.title = name;
     more.onclick = () => {
-      const surface = more.closest('.scrap-world, .scrap-list');
       const parentKey = more.closest('.cluster').dataset.key;
       const neighbor = more.closest('.cluster').nextElementSibling?.dataset.key;
       async function applyChange(action) {
         dialog.close();
-        if (!await submit(action) || !surface.checkVisibility() || document.activeElement !== document.body) return;
-        const clusters = [...surface.querySelectorAll('.cluster')];
-        const next = clusters.find(c => c.dataset.key === parentKey) || clusters.find(c => c.dataset.key === neighbor) || clusters[0];
-        (next?.querySelector('.cluster-title[href], .board-more') ||
-          (surface === world ? menu.querySelector('summary') : document.querySelector('[data-page="saved"] .back'))).focus();
+        if (!await submit(action) || !host.checkVisibility() || document.activeElement !== document.body) return;
+        (groupTitle(parentKey) || (neighbor && groupTitle(neighbor)) || list.querySelector('.cluster-title') || home).focus();
       }
       document.getElementById('board-action-title').textContent = label;
-      let description = 'Archive this board item to restore it later, or delete its scrapbook entry permanently. The source and learning history stay in the journal.';
+      let description = 'Archive this group to restore it later, or delete its scrapbook entry permanently. The source and learning history stay in the journal.';
       if (scrap) {
         description = pieceKinds[scrap.kind] === 'annotation'
           ? 'Delete this note from the scrapbook and its margin.'
@@ -429,23 +333,22 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
     };
     return more;
   }
-  function scrapNode(scrap, list = false) {
-    const holder = node('div', undefined, 'scrap-holder holder-' + scrap.kind);
+  function scrapNode(scrap) {
+    const holder = node('div', undefined, 'scrap-holder');
     holder.dataset.piece = pieceKey(scrap);
-    holder.append(scrapElement(scrap, list));
+    holder.append(scrapElement(scrap));
     holder.append(moreButton(scrap.title || scrap.quote || scrap.text || 'Tutor note', scrap));
     return holder;
   }
   function retryControl(label, action, scrap) {
     const retry = control(label, async () => {
-      const surface = retry.closest('.scrap-world, .scrap-list');
       const restoreFocus = document.activeElement === retry;
       await submit(action);
-      if (restoreFocus && document.activeElement === document.body && surface.checkVisibility()) {
-        const current = surface.querySelector('[data-piece="' + CSS.escape(pieceKey(scrap)) + '"] .external-triage');
-        current?.focus({ preventScroll: true });
+      if (restoreFocus && document.activeElement === document.body && host.checkVisibility()) {
+        piece(pieceKey(scrap))?.querySelector('.external-triage')?.focus({ preventScroll: true });
       }
     });
+    retry.dataset.retry = action.intakeId || action.noteId;
     return retry;
   }
 
@@ -469,7 +372,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
         retryControl('Retry word intake', { type: 'retryWord', intakeId }, scrap));
     }
     if (status === 'ready') {
-      if (!words.length) entry.append(node('span', 'Saved word is off the board.', 'external-intake-status'));
+      if (!words.length) entry.append(node('span', 'Saved word is no longer in the scrapbook.', 'external-intake-status'));
       for (const word of words) {
         const destination = link(word.title, savedPieceHref(word.id), 'external-intake-status');
         destination.lang = 'zh';
@@ -525,12 +428,11 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
     el.append(node('p', 'Original tutor notes', 'small'), choices);
   }
 
-  function scrapElement(scrap, list) {
+  function scrapElement(scrap) {
     const tag = scrap.href ? 'a' : 'article';
     const el = node(tag, undefined, 'scrap scrap-' + scrap.kind);
     if (scrap.href) el.href = scrap.href;
-    else if (!list) el.tabIndex = 0;
-    if (!list) el.style.setProperty('--tilt', tilt(scrap.id, 1.6).toFixed(2) + 'deg');
+    else el.tabIndex = picking ? 0 : -1;
     if (scrap.kind === 'line') {
       el.append(node('q', scrap.quote, 'yours zh-line'));
     } else if (scrap.kind === 'takeaway') {
@@ -565,7 +467,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
         if (scrap.triage) trackDisplay(meaning, { kind: 'external', id: scrap.id });
         el.append(meaning);
       }
-      if (list && scrap.example) {
+      if (scrap.example) {
         const ex = node('p', scrap.example, 'example');
         ex.lang = 'zh';
         el.append(ex);
@@ -593,7 +495,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
     p.firstChild.lang = 'zh';
     return p;
   }
-  function header(c, state) {
+  function header(c) {
     const head = node('header', undefined, 'cluster-head');
     const kinds = { chat: 'Conversation', read: 'Reading', [LOOSE]: '' };
     if (kinds[c.kind]) head.append(node('span', kinds[c.kind], 'small'));
@@ -602,7 +504,10 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
       title = link(c.title, '#chat', 'cluster-title');
       title.onclick = (e) => { e.preventDefault(); openThread(c.id); };
     } else if (c.kind === 'read') title = link(c.title, '#read/source/' + encodeURIComponent(c.id), 'cluster-title');
-    else title = node('span', c.title, 'cluster-title loose-title');
+    else {
+      title = node('span', c.title, 'cluster-title loose-title');
+      title.tabIndex = picking ? 0 : -1;
+    }
     if (hanzi.test(c.title)) title.lang = 'zh';
     const h = node('h2');
     h.append(title);
@@ -630,37 +535,9 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
       }
     }
     if (c.overview) head.append(trackDisplay(tutorLine(c.overview), { kind: 'reflection', id: c.reflectionId }));
-    const count = node('span', c.scraps.length + (c.scraps.length === 1 ? ' piece' : ' pieces'), 'far-count');
-    count.setAttribute('aria-hidden', 'true');
-    head.append(count);
     return head;
   }
 
-  function layout() {
-    if (host.hidden) return;
-    if (narrow.matches) { apply(); return; }
-    const items = [...world.children];
-    if (!items.length) return;
-    const colW = 400, gap = 72;
-    const cols = Math.max(1, Math.min(items.length, Math.ceil(Math.sqrt(items.length * 1.7))));
-    const heights = Array(cols).fill(0);
-    for (const el of items) {
-      el.style.width = colW + 'px';
-      const col = heights.indexOf(Math.min(...heights));
-      const nudgeX = tilt(el.dataset.key, 18), nudgeY = tilt(el.dataset.key + 'y', 14);
-      el.style.left = col * (colW + gap) + nudgeX + 24 + 'px';
-      el.style.top = heights[col] + nudgeY + 24 + 'px';
-      heights[col] += el.offsetHeight + gap;
-    }
-    world.style.width = cols * (colW + gap) + 48 + 'px';
-    world.style.height = Math.max(...heights) + 48 + 'px';
-    if (!positioned) { positioned = true; ui.scrapView ? apply() : fit(false, true); }
-    else apply();
-  }
-  new ResizeObserver(() => layout()).observe(viewport);
-  narrow.addEventListener('change', () => { positioned = false; layout(); });
-
-  // Picking: point at a piece to talk about it. No per-piece controls are drawn.
   let picking;
   function describe(piece) {
     const cluster = piece.closest('.cluster');
@@ -668,20 +545,24 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
     const lead = (piece.querySelector('q, mark, strong, .cluster-title') || piece).textContent.trim();
     const text = [...piece.children].filter(child => child.checkVisibility() && !child.matches('.board-more'))
       .map(child => child.innerText).join(' ').replace(/\s+/g, ' ').trim();
-    return { label: lead.length > 24 ? lead.slice(0, 23) + '…' : lead, source: [title, text].filter(Boolean).join('\n') };
+    return { label: lead.length > 24 ? lead.slice(0, 23) + '…' : lead, source: [title, text].filter(Boolean).join('\n').slice(0, 12000) };
+  }
+  function setPicking(active) {
+    host.classList.toggle('picking', active);
+    document.body.classList.toggle('picking-piece', active);
+    for (const el of list.querySelectorAll('article.scrap, .loose-title')) el.tabIndex = active ? 0 : -1;
   }
   function stopPicking() {
     if (!picking) return;
-    host.classList.remove('picking');
-    document.body.classList.remove('picking-piece');
+    setPicking(false);
     const done = picking.done;
     picking = undefined;
     done?.();
   }
   function clearAsked() {
-    for (const el of world.querySelectorAll('.asked')) el.classList.remove('asked');
+    for (const el of list.querySelectorAll('.asked')) el.classList.remove('asked');
   }
-  world.addEventListener('click', (e) => {
+  list.addEventListener('click', (e) => {
     if (!picking) return;
     const piece = e.target.closest('.scrap, .cluster-head');
     if (!piece) return;
@@ -693,88 +574,68 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
     stopPicking();
     onPick(describe(piece));
   }, true);
-  world.addEventListener('keydown', (e) => {
-    if (picking && e.key === 'Enter' && e.target.matches('.scrap')) { e.preventDefault(); e.target.click(); }
+  list.addEventListener('keydown', (e) => {
+    if (picking && ['Enter', ' '].includes(e.key) && e.target.matches('.scrap, .cluster-title')) {
+      e.preventDefault();
+      e.target.click();
+    }
   });
-  document.addEventListener('keydown', (e) => { if (picking && e.key === 'Escape') { e.preventDefault(); stopPicking(); } });
+  document.addEventListener('keydown', (e) => {
+    if (picking && e.key === 'Escape') {
+      e.preventDefault();
+      stopPicking();
+      document.getElementById('tutor-point').focus({ preventScroll: true });
+    }
+  });
 
-  function clusterNode(c, state, list) {
+  function clusterNode(c) {
     const section = node('section', undefined, 'cluster cluster-' + c.kind);
     section.dataset.key = c.key;
-    section.append(header(c, state));
+    section.append(header(c));
     const pieces = node('div', undefined, 'pieces');
-    pieces.append(...c.scraps.map((s) => scrapNode(s, list)));
+    pieces.append(...c.scraps.map(scrapNode));
     if (c.scraps.length) section.append(pieces);
     return section;
   }
 
+  // Bookmark writes and intake updates can arrive while the learner browses.
+  // Restore the control within its piece or group without revisiting the URL.
+  function rememberFocus() {
+    const active = document.activeElement;
+    if (active.matches('[data-restore]')) {
+      const key = active.dataset.restore;
+      return () => archive.querySelector('[data-restore="' + CSS.escape(key) + '"]')?.focus({ preventScroll: true });
+    }
+    if (!list.contains(active)) return;
+    const key = active.closest('[data-piece]')?.dataset.piece;
+    const group = active.closest('.cluster').dataset.key;
+    return () => {
+      const root = key ? piece(key) : groupTitle(group);
+      if (!root) return;
+      let target;
+      if (active.matches('.board-more')) {
+        target = root.closest('.scrap-holder, .cluster-head').querySelector('.board-more');
+      } else if (active.matches('[data-retry]')) {
+        target = root.querySelector('[data-retry="' + CSS.escape(active.dataset.retry) + '"]') || root.querySelector('.external-triage');
+      } else if (active.matches('.external-triage')) {
+        target = root.querySelector('.external-triage');
+      } else if (active.matches('a')) {
+        target = [...root.querySelectorAll('a')].find(a => a.href === active.href);
+      }
+      (target || root).focus({ preventScroll: true });
+    };
+  }
+
   return {
-    render() {
-      const state = getState();
-      if (!state) return;
-      // A final bookmark write can refresh the board just after returning to the story title.
-      const focused = document.activeElement;
-      const restorePiece = world.contains(focused) && focused.matches('.scrap, .external-triage') && focused.closest('[data-piece]')?.dataset.piece;
-      const restoreTitle = world.contains(focused) && focused.matches('.cluster-title')
-        ? focused.closest('.cluster').dataset.key : undefined;
+    piece, groupTitle,
+    render(state) {
+      const restoreFocus = rememberFocus();
       const clusters = buildScrapbook(state);
-      world.replaceChildren(...clusters.map((c) => clusterNode(c, state, false)));
-      host.querySelector('.board-empty').hidden = Boolean(clusters.length);
-      if (restorePiece) {
-        this.showPiece(restorePiece);
-      } else if (restoreTitle) {
-        layout();
-        const cluster = [...world.children].find(el => el.dataset.key === restoreTitle);
-        cluster?.querySelector('.cluster-title')?.focus({ preventScroll: true });
-      } else requestAnimationFrame(layout);
-      return clusters;
-    },
-    showPiece(key) {
-      const piece = world.querySelector('[data-piece="' + CSS.escape(key) + '"] .scrap');
-      if (!piece) return false;
-      layout();
-      if (!narrow.matches) {
-        view.s = Math.max(view.s, .92);
-        apply();
-        const bounds = piece.getBoundingClientRect();
-        const region = viewport.getBoundingClientRect();
-        const top = Math.max(region.top, host.querySelector('.dock').getBoundingClientRect().bottom) + 24;
-        if (bounds.left < region.left || bounds.right > region.right)
-          view.x += region.left + (region.width - bounds.width) / 2 - bounds.left;
-        if (bounds.top < top || bounds.bottom > region.bottom)
-          view.y += Math.max(top, top + (region.bottom - top - bounds.height) / 2) - bounds.top;
-        apply();
-      }
-      piece.focus({ preventScroll: true });
-      if (narrow.matches) piece.scrollIntoView({ block: 'center', inline: 'center' });
-      return true;
-    },
-    showReading(id) {
-      const cluster = [...world.children].find(el => el.dataset.key === 'read:' + id);
-      if (!cluster) return;
-      layout();
-      const heading = cluster.querySelector('.cluster-title');
-      if (narrow.matches) {
-        heading.scrollIntoView({ block: 'center' });
-      } else {
-        const header = host.querySelector('.dock').getBoundingClientRect();
-        view.s = Math.max(view.s, .92);
-        view.x = (viewport.clientWidth - cluster.offsetWidth * view.s) / 2 - cluster.offsetLeft * view.s;
-        view.y = header.bottom + 24 - cluster.offsetTop * view.s;
-        apply();
-        remember();
-      }
-      heading.focus({ preventScroll: true });
-    },
-    // The same scrapbook read top to bottom, with full word details.
-    renderList(container) {
-      const state = getState();
-      if (!state) return;
-      const clusters = buildScrapbook(state);
-      container.replaceChildren(...clusters.map((c) => clusterNode(c, state, true)));
-      const archive = document.getElementById('board-archive');
+      list.replaceChildren(...clusters.map(clusterNode));
+      document.getElementById('tutor-point').disabled = !clusters.length;
+      if (!clusters.length) list.append(node('p', 'Nothing kept yet.', 'sub'));
       const archived = state.board?.archivedGroups || [];
-      document.getElementById('archive-link').hidden = archive.hidden = !archived.length;
+      archive.hidden = !archived.length;
       archive.querySelector('ul').replaceChildren(...archived.map(key => {
         const chat = key.startsWith('chat:');
         const source = (chat ? state.threads : state.reading.documents).find(item => item.id === key.slice(5));
@@ -782,23 +643,23 @@ export function createScrapbook({ host, viewport, world, node, link, getState, o
         const label = node('span', source.title);
         if (hanzi.test(source.title)) label.lang = 'zh';
         const restore = control('Restore', async () => {
-          if (await submit({ type: 'boardGroup', key, disposition: 'visible' }) && document.activeElement === document.body && container.checkVisibility()) {
-            const restored = [...container.children].find(group => group.dataset.key === key);
-            (restored?.querySelector('.cluster-title') || document.querySelector('[data-page="saved"] .back')).focus();
+          if (await submit({ type: 'boardGroup', key, disposition: 'visible' }) && document.activeElement === document.body && host.checkVisibility()) {
+            (groupTitle(key) || home).focus();
           }
         });
+        restore.dataset.restore = key;
         restore.setAttribute('aria-label', 'Restore ' + source.title);
         row.append(label, restore);
         return row;
       }));
+      restoreFocus?.();
+      return clusters;
     },
-    fit,
     pick(onPick, done) {
       stopPicking();
       picking = { onPick, done };
-      host.classList.add('picking');
-      document.body.classList.add('picking-piece');
-      world.querySelector('.scrap')?.focus({ preventScroll: true });
+      setPicking(true);
+      (list.querySelector('.scrap') || list.querySelector('.cluster-title'))?.focus();
     },
     stopPicking,
     clearAsked,

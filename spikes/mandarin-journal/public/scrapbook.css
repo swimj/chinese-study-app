@@ -1,4 +1,3 @@
-/* Home: an open scrapbook of the learner's material. */
 :root {
   --desk-dots: radial-gradient(#c7d4c9 1.1px, transparent 1.2px);
   --table: #eef3ec;
@@ -7,32 +6,19 @@
   --marker: #f4e6ad;
   --tutor-tint: #fff6f1;
 }
-.scrapbook {
-  position: fixed;
-  inset: 0;
-  z-index: 1;
-  container: scrapbook / inline-size;
-  background-color: var(--table);
-  background-image: var(--desk-dots);
-  background-size: 26px 26px;
-  overflow: hidden;
-}
-/* Home is the table itself: no masthead, frame or footer around it. */
-body:is([data-view="home"], [data-view="scrapbook"]) .masthead,
-body:is([data-view="home"], [data-view="scrapbook"]) .journal > footer { display: none; }
-body:is([data-view="home"], [data-view="scrapbook"]) .journal { padding: 0; }
-body:is([data-view="home"], [data-view="scrapbook"]) .layout,
-body:is([data-view="home"], [data-view="scrapbook"]) .layout.with-tutor { display: block; }
-body:is([data-view="home"], [data-view="scrapbook"]) #notice {
+body[data-view="home"] .masthead,
+body[data-view="home"] .journal > footer { display: none; }
+body[data-view="home"] .journal { padding: 0; }
+body[data-view="home"] .layout,
+body[data-view="home"] .layout.with-tutor { display: block; }
+body[data-view="home"] #notice {
   position: fixed;
   z-index: 20;
   top: 1rem;
   left: 50%;
   transform: translateX(-50%);
 }
-/* The tutor is a sheet beside the table. Opening it narrows the view of the
-   table instead of covering it, so nothing being discussed is hidden. */
-body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor {
+body[data-view="home"] .with-tutor #tutor {
   position: fixed;
   inset: var(--visible-top, 0px) 0 var(--covered-bottom, 0px) auto;
   margin: 0;
@@ -44,11 +30,9 @@ body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor {
   box-shadow: -12px 0 32px -24px #21463780;
   z-index: 10;
 }
-body:is([data-view="home"], [data-view="scrapbook"]) #tutor .tutor-fold { flex: 1; min-height: 0; }
-body:is([data-view="home"], [data-view="scrapbook"]) #tutor-body { display: flex; flex-direction: column; height: 100%; }
-body:is([data-view="home"], [data-view="scrapbook"]) #tutor .thread { flex: 1; height: auto; min-height: 0; }
-.scrapbook { transition: right var(--tutor-duration, 340ms) var(--tutor-ease, ease); }
-.with-tutor .scrapbook { right: min(27rem, 100%); }
+body[data-view="home"] #tutor .tutor-fold { flex: 1; min-height: 0; }
+body[data-view="home"] #tutor-body { display: flex; flex-direction: column; height: 100%; }
+body[data-view="home"] #tutor .thread { flex: 1; height: auto; min-height: 0; }
 .tutor-point {
   align-self: flex-start;
   margin: .4rem .9rem 0;
@@ -59,31 +43,22 @@ body:is([data-view="home"], [data-view="scrapbook"]) #tutor .thread { flex: 1; h
   font-size: .88rem;
 }
 .tutor-point[aria-pressed="true"] { border-style: solid; border-color: var(--solid); background: var(--tint); }
-/* Picking: the table waits for a choice; the chosen piece stays marked while you talk. */
-.scrapbook.picking .scrap-viewport { cursor: crosshair; }
 .scrapbook.picking :is(.scrap, .cluster-head) { cursor: pointer; }
 .scrapbook.picking :is(.scrap, .cluster-head):hover,
 .scrapbook.picking .scrap:focus-visible { outline: 2px solid var(--solid); outline-offset: 4px; }
 .scrap.asked, .cluster-head.asked { outline: 2px solid var(--clay); outline-offset: 4px; }
-.scrap-viewport {
-  position: absolute;
-  inset: 0;
-  cursor: grab;
-  touch-action: none;
-}
-.scrapbook.dragging .scrap-viewport { cursor: grabbing; }
-.scrapbook.dragging .scrap { pointer-events: none; }
-.scrap-world {
-  position: absolute;
-  left: 0;
-  top: 0;
-  transform-origin: 0 0;
-}
 
-/* Clusters: one per thing the learner has been into. */
-.cluster {
-  position: absolute;
+.scrapbook { overflow-wrap: anywhere; }
+.scrap-list { display: grid; grid-template-columns: minmax(0, 1fr); gap: 2.4rem; margin-top: 1.2rem; }
+.pieces {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
+  gap: 1rem .9rem;
 }
+.scrap-holder { position: relative; min-width: 0; }
+.developer-tools { margin-block: 1.2rem; }
+.developer-tools summary { cursor: pointer; margin-bottom: .5rem; }
+
 .cluster-head {
   margin-bottom: 1rem;
 }
@@ -107,7 +82,7 @@ a.cluster-title:hover { text-decoration: underline; text-decoration-thickness: 1
 }
 .progress {
   height: 4px;
-  width: 9rem;
+  width: min(100%, 9rem);
   border-radius: 2px;
   background: #d6e0d7;
   margin: .5rem 0 .7rem;
@@ -120,12 +95,6 @@ a.cluster-title:hover { text-decoration: underline; text-decoration-thickness: 1
   width: var(--done);
   background: var(--solid);
 }
-.far-count {
-  display: none;
-  font: 500 .95rem/1.3 var(--sans);
-  color: var(--quiet);
-}
-
 /* The trainer's voice, wherever it appears. */
 .seal-mini {
   display: inline-flex;
@@ -151,31 +120,10 @@ a.cluster-title:hover { text-decoration: underline; text-decoration-thickness: 1
 }
 .tutor-note .seal-mini { margin-top: .12rem; }
 
-/* Pieces of paper. */
-.pieces {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 1rem .9rem;
-  align-items: flex-start;
-}
 .scrap {
   display: block;
-  flex: 1 1 11rem;
-  max-width: 100%;
   padding: .85rem 1rem .9rem;
-  background: var(--paper);
-  border-radius: 3px;
   color: var(--ink);
-  text-decoration: none;
-  box-shadow: 0 1px 0 #2146370f, 0 8px 18px -10px #21463759;
-  transform: rotate(var(--tilt, 0deg));
-  transition: transform 160ms ease, box-shadow 160ms ease;
-}
-a.scrap:hover,
-a.scrap:focus-visible {
-  text-decoration: none;
-  transform: rotate(0deg) translateY(-2px);
-  box-shadow: 0 1px 0 #2146370f, 0 14px 26px -12px #2146377a;
 }
 .zh-line { font-family: var(--han); }
 .scrap q {
@@ -200,12 +148,6 @@ a.scrap:focus-visible {
 }
 .yours-note:lang(zh) { font-style: normal; font-family: var(--han); color: #3e5548; }
 .scrap small { display: block; margin-top: .45rem; }
-.scrap-word,
-.scrap-saved {
-  flex-basis: 9.5rem;
-  background: var(--card);
-  border-top: 3px solid #d9c58b;
-}
 .saved-photo { display: block; --photo-max-height: 12rem; margin-block: .5rem; }
 .scrap-saved .gloss { white-space: pre-wrap; overflow-wrap: anywhere; }
 .word-head { display: flex; align-items: baseline; gap: .55rem; flex-wrap: wrap; }
@@ -233,7 +175,6 @@ a.scrap:focus-visible {
   letter-spacing: .01em;
 }
 .also::before { content: '↔ '; }
-.scrap-observation { background: var(--tutor-tint); }
 
 .board-action {
   padding: .3rem .75rem;
@@ -243,126 +184,24 @@ a.scrap:focus-visible {
   color: var(--ink);
   font-size: .84rem;
 }
-.scrap-holder { position: relative; display: flex; flex: 1 1 11rem; max-width: 100%; }
-.scrap-holder.holder-word, .scrap-holder.holder-saved { flex-basis: 9.5rem; }
-.scrap-holder > .scrap { flex: 1 1 auto; }
 
-/* Zoomed far out, pieces fold into their cluster. */
-.scrapbook.far .pieces,
-.scrapbook.far .cluster-head .tutor-note,
-.scrapbook.far .cluster-head .excerpt { display: none; }
-.scrapbook.far .far-count { display: block; }
-.scrapbook.far .cluster-head h2 { font-size: calc(1.9rem * min(var(--inv, 1), 1.7)); white-space: nowrap; }
-.scrapbook.far .far-count { font-size: calc(.95rem * var(--inv, 1)); }
-.scrapbook.far .cluster-head .small { font-size: calc(.7rem * var(--inv, 1)); }
-
-/* The dock keeps navigation at the edge of the scrapbook. */
-.dock {
-  position: absolute;
-  z-index: 3;
-  top: 1rem;
-  left: 1rem;
-  display: flex;
-  align-items: center;
-  gap: .55rem;
-  max-width: calc(100% - 2rem);
-}
-.dock .dateline,
-.dock .recent { display: none !important; }
-.dock-menu { position: relative; flex: 0 0 auto; }
-.dock-menu summary {
-  display: flex;
-  list-style: none;
-  cursor: pointer;
-  border-radius: 6px;
-}
-.dock-menu summary::-webkit-details-marker { display: none; }
-.dock-menu .seal {
-  width: 2.5rem;
-  height: 2.5rem;
-  font-size: 1.35rem;
-  box-shadow: 0 8px 20px -12px #6b2a1580;
-}
-.dock-panel {
-  position: absolute;
-  top: calc(100% + .45rem);
-  left: 0;
-  display: grid;
-  min-width: 14rem;
-  padding: .35rem;
-  background: var(--panel);
-  border: 1px solid #c9d5cb;
-  border-radius: .8rem;
-  box-shadow: 0 14px 32px -16px #21463780;
-}
-.dock-panel a,
-.dock-panel button {
-  display: block;
-  padding: .55rem .75rem;
-  border-radius: .5rem;
-  text-align: left;
-  color: var(--ink);
-  font-size: .95rem;
-  text-decoration: none;
-}
-.dock-panel a:hover,
-.dock-panel button:hover { background: var(--tint); text-decoration: none; }
-.dock-panel button { border-top: 1px solid #dfe7e0; border-radius: 0 0 .5rem .5rem; margin-top: .2rem; }
-@media (prefers-reduced-motion: reduce) {
-  .scrap, .scrap-world { transition: none !important; }
-}
-
-/* Phones and narrow panels: the same scrapbook, read top to bottom. */
 @media (max-width: 760px) {
-  .scrapbook {
-    position: static;
-    display: flex;
-    flex-direction: column;
-    min-height: 100dvh;
-    overflow: visible;
-    padding: max(.8rem, env(safe-area-inset-top)) .8rem 9rem;
-    background-size: 22px 22px;
+  body[data-view="home"] .with-tutor #tutor {
+    inset: auto 0 var(--covered-bottom, 0px) 0;
+    width: 100%;
+    height: min(72dvh, calc(var(--visible-height, 100dvh) - .5rem));
+    border-width: 1px 0 0;
+    border-radius: 1.1rem 1.1rem 0 0;
+    transition: transform var(--tutor-duration, 340ms) var(--tutor-ease, ease);
   }
-  .scrap-viewport { position: static; cursor: auto; touch-action: auto; }
-  .scrap-world { position: static; transform: none !important; width: auto !important; height: auto !important; }
-  .cluster { position: static; width: auto !important; margin: 0 0 2.2rem; }
-  .dock { position: sticky; top: max(.6rem, env(safe-area-inset-top)); left: 0; order: -1; margin: 0 0 1.6rem; max-width: none; z-index: 4; }
-  .with-tutor .scrapbook { right: auto; }
-  body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor { inset: auto 0 var(--covered-bottom, 0px) 0; width: 100%; height: min(72dvh, calc(var(--visible-height, 100dvh) - .5rem)); border-width: 1px 0 0; border-radius: 1.1rem 1.1rem 0 0; }
-  body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor { transition: transform var(--tutor-duration, 340ms) var(--tutor-ease, ease); }
-  body.picking-piece[data-view="scrapbook"] #tutor { transform: translateY(calc(100% - 3.1rem)); }
-  .pieces {
-    flex-wrap: nowrap;
-    overflow-x: auto;
-    scroll-snap-type: x proximity;
-    padding: .4rem .3rem 1rem;
-    margin: 0 -.3rem;
-  }
-  .scrap { flex: 0 0 min(17rem, 78vw); scroll-snap-align: start; }
-  .scrap-word, .scrap-saved { flex-basis: min(13rem, 62vw); }
-  .scrap-holder { flex: 0 0 min(17rem, 78vw); scroll-snap-align: start; padding-top: .7rem; }
-  .scrap-holder.holder-word, .scrap-holder.holder-saved { flex-basis: min(13rem, 62vw); }
-  .scrap-holder > .scrap { flex: 1 1 auto; }
   .cluster-head h2 { font-size: 1.7rem; }
-
+  .scrap-holder { padding-top: .7rem; }
 }
-
-/* The scrapbook as a list: same clusters, read top to bottom. */
-.scrap-list { display: grid; gap: 2.4rem; margin-top: 1.2rem; }
-.scrap-list .cluster { position: static; }
-.scrap-list .pieces {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr));
-  gap: .9rem;
-}
-.scrap-list .scrap { transform: none; }
 .scrap-list .example { margin: .55rem 0 0; font: 1.05rem/1.6 var(--han); }
 .scrap-list .translation { margin: .1rem 0 0; font-size: .88rem; color: var(--quiet); }
 
 .cluster-head { position: relative; }
 .cluster-head:has(> .board-more) h2 { padding-inline-end: 2.8rem; overflow-wrap: anywhere; }
-.scrap-holder { min-width: 0; }
-.scrap-holder > .scrap { min-width: 0; overflow-wrap: anywhere; }
 .board-more {
   position: absolute;
   inset: 0 0 auto auto;
@@ -412,14 +251,6 @@ a.scrap:focus-visible {
 .board-archive ul { padding: 0; }
 .board-archive li { display: flex; gap: 1rem; justify-content: space-between; align-items: baseline; margin: .6rem 0; }
 .board-archive li span { min-width: 0; overflow-wrap: anywhere; }
-.board-empty {
-  position: absolute;
-  top: 38vh;
-  inset-inline: 1rem;
-  text-align: center;
-  color: var(--quiet);
-  font: 1.3rem/1.5 var(--serif);
-}
 
 .turn-progress {
   align-self: stretch;

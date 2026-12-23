@@ -1,5 +1,5 @@
 /* The study rooms share the reader's desk and its folding tutor. */
-body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
+body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]) {
   min-height: 100dvh;
   background: var(--desk-dots) 0 0 / 26px 26px var(--table);
 
@@ -27,7 +27,7 @@ body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) {
   & .journal > footer { width: min(100%, 44rem); margin-inline: auto; }
 }
 @media (min-width: 861px) {
-  body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) .journal:has(.with-tutor) {
+  body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]) .journal:has(.with-tutor) {
     width: calc(100% - min(27rem, 35vw));
     margin-inline: 0 auto;
   }
@@ -425,7 +425,7 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
   margin: .65rem 0 0;
 }
 @media (max-width: 860px) {
-  html:has(body:is([data-view="library"], [data-view="chat"], [data-view="practice"])) {
+  html:has(body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"])) {
     scroll-padding-bottom: calc(4.5rem + env(safe-area-inset-bottom));
   }
   .practice-next { scroll-margin-block-end: 3rem; }

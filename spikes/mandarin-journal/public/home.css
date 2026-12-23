@@ -394,8 +394,7 @@ article.home-room > .home-room-link::after {
   .home-grid { grid-template-columns: minmax(0, 1fr); }
 }
 @media (min-width: 761px) {
-  body:is([data-view="home"], [data-view="scrapbook"]) .with-tutor #tutor { width: min(27rem, 42vw); }
-  .with-tutor .scrapbook { right: min(27rem, 42vw); }
+  body[data-view="home"] .with-tutor #tutor { width: min(27rem, 42vw); }
 }
 @media (max-width: 760px) {
   /* Give the compact toolbar its own row below the grid and capture form. */
@@ -417,5 +416,4 @@ article.home-room > .home-room-link::after {
 }
 
 .room-home { display: inline-block; color: var(--solid); padding: .3rem .65rem; font-size: .95rem; }
-.dock .room-home { background: var(--paper); }
-body:is([data-view="library"], [data-view="chat"], [data-view="practice"]) .masthead { display: none; }
+body:is([data-view="library"], [data-view="scrapbook"], [data-view="chat"], [data-view="practice"]) .masthead { display: none; }

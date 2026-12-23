@@ -265,7 +265,7 @@ test('phone tabs open a full screen and return to the room, including picking a 
 
   await page.locator('#tutor-toggle').click();
   await page.getByRole('button', { name: 'Point to something' }).click();
-  await page.locator('#scrap-world .scrap').first().click();
+  await page.locator('#saved-items .scrap').first().tap();
   await expect(page.locator('#tutor-context')).toBeVisible();
   await expect(page.locator('#tutor-draft')).toBeFocused();
   await page.screenshot({ path: info.outputPath('rail-phone-tutor.png') });

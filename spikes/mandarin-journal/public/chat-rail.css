@@ -390,8 +390,7 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
   body[data-view="read"] #layout:not(.with-tutor) { right: var(--tutor-width); }
   body[data-view="read"] .with-tutor .article { right: var(--tutor-width); }
   #layout .home { margin-right: max(var(--tutor-width), (100% - 65rem + var(--tutor-width)) / 2); }
-  #layout.with-tutor .scrapbook { right: var(--tutor-width); }
-  body:is([data-view="library"],[data-view="chat"],[data-view="practice"]) .journal:has(.with-tutor) {
+  body:is([data-view="library"],[data-view="scrapbook"],[data-view="chat"],[data-view="practice"]) .journal:has(.with-tutor) {
     width: calc(100% - var(--tutor-width));
     margin-inline: 0 auto;
   }
@@ -442,9 +441,7 @@ body[data-view="read"] #layout .reader-sheet { padding-top: 1.5rem; padding-bott
   body.picking-piece #layout.with-tutor #tutor { visibility: hidden; transform: none; }
   #layout.with-tutor #tutor-context { flex-shrink: 1; overflow: auto; }
 }
-body[data-view="saved"] .journal { padding-bottom: calc(var(--rail-foot) + 1.5rem); }
 @media (min-width: 761px) {
-  body[data-view="scrapbook"] #scrapbook,
   body[data-view="read"] #layout.with-tutor .article { bottom: var(--rail-foot); }
 }
 @media (max-width: 760px) {

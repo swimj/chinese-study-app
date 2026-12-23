@@ -73,7 +73,7 @@ for (const [width, height] of [[1440, 900], [390, 844]]) {
     ['practice', ['.room-home', 'h1'], '#practice-body .prompt'],
     ['read', ['.reader-home', '.reader-return'], '#room-actions button'],
     ['chat', ['.room-home', 'h1', '.thread-tools'], '#chat-form'],
-    ['scrapbook', ['.dock'], '.scrap'],
+    ['scrapbook', ['.room-home', 'h1'], '.scrap'],
   ]) {
     test(view + ' controls stay put at ' + width + '×' + height, async ({ page, fixtureURL }, info) => {
       await page.setViewportSize({ width, height });

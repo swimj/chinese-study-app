@@ -75,7 +75,7 @@ test('Continue cancels a pending hook poll and resumes conditional polling for t
 
   Object.assign(full, { practiceRevision: ready.revision, practice: ready.practice });
   full.activity.push({ at: new Date().toISOString(), text: 'Finished the fixture exercise.' });
-  await page.evaluate(() => { location.hash = 'saved'; });
+  await page.evaluate(() => { location.hash = 'scrapbook'; });
   await expect(page.locator('#activity-list')).toContainText('Finished the fixture exercise.');
   expect(fullReads).toBe(2);
 });
@@ -93,7 +93,7 @@ test('leaving unchanged practice picks up an unrelated journal edit', async ({ p
   const poll = await unchanged;
   expect(poll.status()).toBe(304);
   expect(new URL(poll.url()).searchParams.get('revision')).toBe(String(full.practiceRevision));
-  await page.evaluate(() => { location.hash = 'saved'; });
+  await page.evaluate(() => { location.hash = 'scrapbook'; });
   await expect(page.locator('#activity-list')).toContainText('Added elsewhere while practicing.');
 });
 
@@ -134,8 +134,8 @@ test('leaving during an answer restores the full journal for the destination and
   await expect(page.locator('.turn-working')).toBeVisible();
   await page.clock.fastForward(15_000);
   await expect(page.locator('.turn-working')).toBeVisible();
-  await page.evaluate(() => { location.hash = 'saved'; });
-  await expect(page.locator('[data-page="saved"]')).toBeVisible();
+  await page.evaluate(() => { location.hash = 'scrapbook'; });
+  await expect(page.locator('[data-page="scrapbook"]')).toBeVisible();
   finishAction.resolve();
   await page.locator('#activity-disclosure summary').click();
   const earlier = page.getByRole('link', { name: /Earlier answer/ });

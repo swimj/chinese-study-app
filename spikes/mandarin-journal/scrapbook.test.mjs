@@ -63,7 +63,7 @@ test('material clusters by what it is about, takeaways once, words where they ap
   assert.deepEqual(c['chat:birds'].scraps.map((s) => s.kind), ['takeaway', 'word']);
   assert.equal(c['chat:birds'].overview, 'You talked about watching birds.');
   assert.equal(c['chat:birds'].scraps[0].href, '#chat/reflection/r1');
-  assert.equal(c['read:encore'].title, '散场以后', 'unopened stories stay reachable from the table');
+  assert.equal(c['read:encore'].title, '散场以后', 'unopened stories stay reachable from the scrapbook');
   const note = c['read:kiosk'].scraps.find((s) => s.kind === 'note');
   assert.deepEqual([note.quote, note.voice, note.replies], ['等什么人', 'yours', 1]);
   const { at, of, percent } = c['read:kiosk'].progress;
@@ -87,7 +87,7 @@ test('a fresh journal still offers its readings and nothing else', () => {
   assert.ok(clusters.every((c) => !c.scraps.length));
 });
 
-test('a historical whole-reading piece keeps its excerpt in the collection shared by table and list', () => {
+test('a historical whole-reading piece keeps its excerpt in the scrapbook', () => {
   const piece = { id: 'old-reading', kind: 'Reading', title: kiosk.title, detail: 'An earlier excerpt', source: kiosk.id };
   const clusters = buildScrapbook(journal({ saved: [piece] }));
   const scrap = clusters.flatMap(c => c.scraps).find(s => s.id === piece.id);
