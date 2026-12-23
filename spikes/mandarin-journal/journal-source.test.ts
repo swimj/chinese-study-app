@@ -332,3 +332,59 @@ test('offline CLI needs no app, worker, model or PostgreSQL entry point', t => {
   const result = command(['check', f.copy, f.manifest], { NODE_OPTIONS: '--import=' + guard });
   assert.equal(result.status, 0, result.stderr);
 });
+
+test('size report counts stored bytes once, dates linked records and prints no private values', t => {
+  const f = fixture(t);
+  const at = new Date(Date.now() - 86400_000).toISOString();
+  const attachmentId = saveAttachment(f.path, image);
+  const db = new DatabaseSync(f.path);
+  createActivity(db);
+  db.prepare(`INSERT INTO activity_spans(id,actionId,kind,label,phase,dependencies,startedAt)
+    VALUES('span','action','model',?,'done','[]',?)`).run(secret, at);
+  db.prepare("INSERT INTO curation_servings VALUES('session','card',1,?,NULL,'reason',?)").run(at, secret);
+  const body = JSON.stringify({ answer: secret, card: { prompt: secret } });
+  for (const [id, time] of [['a', at], ['b', '2001-01-01T00:00:00.000Z'], ['c', null]] as const) {
+    appendEvent(db, { id, at: time, kind: 'answer', surface: 'practice', text: secret });
+    db.prepare('INSERT INTO practice_attempts(id,body) VALUES(?,?)').run(id, body);
+  }
+  appendEvent(db, { id: 'q', at, kind: 'ask', surface: 'home', text: secret, context: { attachmentId } });
+  const messages = [{ role: 'user', id: 'q', text: secret }, { role: 'assistant', text: secret }];
+  db.prepare("UPDATE journal SET body=json_set(body,'$.tutor',json(?))").run(JSON.stringify(messages));
+  const present = db.prepare("SELECT name FROM sqlite_schema WHERE type='table'").all();
+  const stored = present.flatMap(({ name }) => db.prepare('SELECT * FROM "' + name + '"').all());
+  const bytes = stored.reduce((n, row) => n + Buffer.byteLength(Object.values(row).join('')), 0);
+  db.close();
+  mkdirSync(f.path + '.lookups');
+  const lookup = JSON.stringify({ startedAt: at, text: secret });
+  writeFileSync(join(f.path + '.lookups', randomUUID() + '.json'), lookup);
+  const sealed = f.seal();
+  const original = hashes(f.dir);
+  function report() {
+    const result = spawnSync(process.execPath, ['journal-size.ts', f.copy, f.manifest], {
+      cwd: import.meta.dirname, encoding: 'utf8', timeout: 10_000,
+    });
+    for (const value of [secret, attachmentId, f.copy]) assert.ok(!(result.stdout + result.stderr).includes(value));
+    return result;
+  }
+  const result = report();
+  assert.equal(result.status, 0, result.stderr);
+  assert.deepEqual(hashes(f.dir), original);
+  const { total, rowCount, fileCount, fileBytes, sqliteBytes, categories: c } = JSON.parse(result.stdout);
+  assert.equal(rowCount, stored.length);
+  assert.equal(fileCount, sealed.files.length);
+  assert.equal(fileBytes, sealed.files.reduce((sum, file) => sum + file.bytes, 0));
+  assert.equal(sqliteBytes, statSync(f.path).size);
+  assert.equal(total.bytes, bytes + image.length + Buffer.byteLength(lookup));
+  assert.equal(total.count, stored.length + messages.length + 2);
+  const attempt = Buffer.byteLength(body) + 2; // position and id
+  assert.deepEqual(c.attempts, { count: 3, bytes: 3 * attempt, recentCount: 1, recentBytes: attempt,
+    undatedCount: 1, undatedBytes: attempt });
+  assert.equal(c.answerEvents.recentBytes, Buffer.byteLength('1a' + at + 'answerpractice' + secret + '{}[]'));
+  assert.equal(c.messages.recentBytes, messages.reduce((n, m) => n + Buffer.byteLength(JSON.stringify(m)), 0));
+  assert.equal(c.curation.recentCount, 1);
+  assert.equal(c.activity.recentCount, 1);
+  assert.equal(c.lookups.recentBytes, Buffer.byteLength(lookup));
+  assert.equal(c.screenshots.recentBytes, image.length);
+  writeFileSync(f.manifest, secret);
+  assert.equal(report().status, 1);
+});
