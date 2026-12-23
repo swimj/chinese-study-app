@@ -387,11 +387,16 @@ const server = createServer(async (req, res) => {
         return;
       }
       const action = actionSchema.parse(payload);
-      // Timing is outside the action fingerprint. Include the final fraction
-      // before Next, Skip or a mode switch makes a budget decision.
-      if (payload && typeof payload === 'object' && 'practiceInterval' in payload)
-        journal.recordPracticeTime(practiceInterval.parse(payload.practiceInterval));
       if (action.type === 'externalLearningMoment') throw new RequestError(403, 'Use the tutor intake endpoint.');
+      // The action body stays identical on retries. Apply the latest interval
+      // before Next, Skip or a mode switch makes a budget decision.
+      const interval = req.headers['x-practice-interval'];
+      if (typeof interval === 'string') {
+        let report: unknown;
+        try { report = JSON.parse(interval); }
+        catch { throw new RequestError(400, 'Invalid practice interval.'); }
+        journal.recordPracticeTime(practiceInterval.parse(report));
+      }
       // The journal opens an answer activity only once the submission goes to grading.
       if (action.type === 'answer') {
         await json(200, await journal.actPractice(action));

@@ -1985,10 +1985,12 @@ async function sendAction(action, append = text => appendConversationText(action
   const timeout = controller && setTimeout(() => controller.abort(), practiceTimeoutMs);
   try {
     const chat = action.type === 'chat' || action.type === 'tutor';
+    const interval = practiceClock.report();
     const response = await fetch('/api/action', {
       method: 'POST', signal: controller?.signal,
-      headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}) },
-      body: JSON.stringify({ ...action, practiceInterval: practiceClock.report() }),
+      headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}),
+        ...(interval && { 'X-Practice-Interval': JSON.stringify(interval) }) },
+      body: JSON.stringify(action),
     });
     if (chat && response.ok && response.headers.get('content-type')?.startsWith('application/x-ndjson'))
       return await readChatStream(response, append);

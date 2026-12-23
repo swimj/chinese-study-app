@@ -91,7 +91,7 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 ### Counting active practice
 
-The [browser clock](../../public/practice-clock.js) tracks one continuous stretch of focused practice at a time, including feedback, preparation waits and the Tutor beside a card. It sends the growing interval every five seconds and on pause. Actions carry the interval separately from their receipt fingerprint so the server can check the Past mistakes limit before advancing. A lost final message can cost the last few seconds.
+The [browser clock](../../public/practice-clock.js) tracks one continuous stretch of focused practice at a time, including feedback, preparation waits and the Tutor beside a card. It sends the growing interval every five seconds and on pause. The `X-Practice-Interval` header keeps the action body identical on retries. The server checks the Past mistakes limit before advancing. A lost final message can cost the last few seconds.
 
 The [server](../../practice-time.ts) clips the start to the current session, rejects future endpoints and merges overlaps from retries and other tabs. Only newly covered time increases `session.spent`. The [daily credits](../practice-storage.md#the-practice-slice) split at local 4 a.m. Card estimates only size the Past mistakes batch.
 
