@@ -30,7 +30,7 @@ const zone = 'America/New_York';
 
 async function invite(migrator: Pool, operator = true, timeZone = zone) {
   const learner = randomUUID();
-  await provision(migrator, learner, timeZone, undefined, operator, false);
+  await provision(migrator, learner, timeZone, { operator, enabled: false });
   return { learner, confirm: learner, mode: 'load' as const };
 }
 
@@ -271,4 +271,31 @@ test('unsupported events and media cannot disappear into an otherwise valid impo
     seal(copy, manifest, { revision, timeZone, release });
     assert.throws(() => readSource(copy, manifest), reason);
   }
+});
+
+test('a worker without provider settings cannot issue demo grades on a pending import', async t => {
+  const { name, migrator, importer, admin } = await database(t);
+  const source = await sealedJournal('v1');
+  t.after(source.cleanup);
+  const options = await invite(migrator);
+  const owner = options.learner;
+  const previous = process.env.JOURNAL_LANGUAGE_RELEASE;
+  try {
+    process.env.JOURNAL_LANGUAGE_RELEASE = 'v1';
+    await runImport(importer, { ...options, copy: source.copy, manifest: source.manifest });
+  } finally {
+    if (previous) process.env.JOURNAL_LANGUAGE_RELEASE = previous;
+    else delete process.env.JOURNAL_LANGUAGE_RELEASE;
+  }
+  await setEnabled(migrator, owner, true);
+  const before = await versions(admin, owner);
+  const cwd = process.env.JOURNAL_PACKAGE ?? '.';
+  const result = spawnSync(process.env.JOURNAL_PACKAGE ? join(cwd, 'node') : process.execPath,
+    ['hosted/run-worker.ts'], { cwd, encoding: 'utf8', timeout: 15000, env: {
+      PATH: process.env.PATH, JOURNAL_DB_PASSWORD: 'unused', JOURNAL_DATABASE: name,
+      JOURNAL_SOCKET: process.env.JOURNAL_TEST_SOCKET,
+    } });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /requires a live worker/);
+  assert.deepEqual(await versions(admin, owner), before);
 });

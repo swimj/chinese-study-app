@@ -28,7 +28,9 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
   const zone = options.zone ?? 'UTC';
   const ids = { A: crypto.randomUUID(), B: crypto.randomUUID() };
   for (const [name, id] of Object.entries(ids)) {
-    await provision(pools.migrator, id, zone, { issuer, subject: 'user_' + name }, name === 'A', true);
+    await provision(pools.migrator, id, zone, {
+      account: { issuer, subject: 'user_' + name }, operator: name === 'A', synthetic: options.models === 'off',
+    });
   }
   if (options.load) {
     await setEnabled(pools.migrator, ids.A, false);
@@ -160,6 +162,9 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
     page.setDefaultTimeout(10000);
     await page.clock.setFixedTime(new Date(now));
     await page.goto(origin);
+    // The signed-in shell fetches the screen and imports the Journal after
+    // the navigation. Wait for the same ready control as the local fixture.
+    await page.waitForSelector('#thread-picker:enabled', { state: 'attached' });
     return page;
   }
 

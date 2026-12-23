@@ -27,7 +27,9 @@ export async function migrate(migrator: Pool) {
 
 // Offline operations. No runtime login can assume journal_owner.
 export function provision(migrator: Pool, learnerId: string, timeZone: string,
-                          account?: { issuer: string; subject: string }, operator = false, enabled = true): Promise<Identity> {
+                          options: { account?: { issuer: string; subject: string }; operator?: boolean;
+                            enabled?: boolean; synthetic?: boolean } = {}): Promise<Identity> {
+  const { account, operator = false, enabled = true, synthetic = false } = options;
   new Intl.DateTimeFormat('en', { timeZone });
   return transaction(migrator, async client => {
     await client.query('set local role journal_owner');
@@ -35,7 +37,8 @@ export function provision(migrator: Pool, learnerId: string, timeZone: string,
     const { rows } = await client.query<Identity>(`
       insert into control.learners(learner_id, issuer, subject, enabled) values ($1, $2, $3, $4)
       returning learner_id as "learnerId", generation`, [learnerId, account?.issuer, account?.subject, enabled]);
-    await client.query('insert into journal.settings (learner_id,time_zone,operator) values ($1, $2, $3)', [learnerId, timeZone, operator]);
+    await client.query('insert into journal.settings (learner_id,time_zone,operator,synthetic) values ($1, $2, $3, $4)',
+      [learnerId, timeZone, operator, synthetic]);
     return rows[0];
   });
 }

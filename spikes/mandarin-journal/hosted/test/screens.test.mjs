@@ -8,7 +8,7 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     const app = await hostedJournal(t, {}, undefined, { models: 'off', release: 'v1' });
     const page = await app.openPage({ viewport });
     const chooser = page.waitForEvent('filechooser');
-    await page.locator('#stash-photo').press('Enter');
+    await page.locator('#stash-photo').click();
     await (await chooser).setFiles('test/river-postcard.jpg');
     await page.locator('.photo-point').press('Enter');
     await page.locator('#stash-keep').click();

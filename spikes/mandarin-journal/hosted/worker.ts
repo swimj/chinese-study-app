@@ -13,7 +13,7 @@ type Request = {
 type Reply = {
   status: number; headers: Record<string, string | number>; bytes: Buffer;
 };
-type Account = { operator: boolean; initialized: boolean; time_zone: string; waiting: boolean };
+type Account = { operator: boolean; synthetic: boolean; initialized: boolean; time_zone: string; waiting: boolean };
 
 // The SDK, shadow grader and reader share this outbound boundary. Publish
 // the work leading to a provider call (e.g. a promised save or pending grade)
@@ -108,8 +108,14 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
   }
 
   const account = await transact(async db => (await db.query<Account>(`
-    select operator, initialized, time_zone, exists(select from journal.requests where status is null) as waiting
+    select operator, synthetic, initialized, time_zone, exists(select from journal.requests where status is null) as waiting
     from journal.settings where learner_id=$1`, [id])).rows[0]);
+  // Opening an existing Journal can immediately grade a pending answer.
+  // A missing provider setting must never turn that into a demo judgment.
+  if (!account.synthetic && process.env.JOURNAL_DEMO === '1') {
+    console.error('Enabled learner requires a live worker. Check JOURNAL_MODELS.');
+    fatal();
+  }
   if (!account.initialized && !account.waiting) {
     close();
     return;

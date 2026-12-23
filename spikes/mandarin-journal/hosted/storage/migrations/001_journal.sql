@@ -73,6 +73,7 @@ create table journal.settings (
   learner_id uuid primary key references control.learners,
   time_zone text not null,
   operator boolean not null default false,
+  synthetic boolean not null default false,
   initialized boolean not null default false,
   import_digest text
 );
