@@ -697,8 +697,7 @@ test('a tutor-endorsed recall retains its feedback and earns the correct priorit
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
   assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);
-  const retry = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
-  assert.equal(retry.practice.card, null);
+  assert.deepEqual(state.practice.skipItems, []);
 });
 
 for (const scenario of [
@@ -735,21 +734,20 @@ for (const scenario of [
   });
 }
 
-test('a missed card returning in another Past mistakes round gets its own typing pause', async t => {
+test('a retry gets its own typing pause and rejects stale submissions', async t => {
   const { j, practice } = await startTypoCheck(t);
-  const cardId = practice.card!.id;
-  await j.act({ type: 'answer', id: randomUUID(), cardId, answer: '图书馆' });
-  const review = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
-  const first = { type: 'answer' as const, id: randomUUID(), cardId, shownAt: review.practice.card!.shownAt!, answer: '垂' };
+  const first = { type: 'answer' as const, id: randomUUID(), cardId: practice.card!.id,
+    shownAt: practice.card!.shownAt!, answer: '垂' };
   assert.equal((await j.act(first)).recallPaused, true);
   const confirmed = { ...first, id: randomUUID(), afterTypoPause: true as const };
   assert.equal((await j.act(confirmed)).practice.result?.correct, false);
-  await j.act({ type: 'next', id: randomUUID(), cardId });
-  const again = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
-  assert.equal(again.practice.card?.id, cardId);
+  const again = await j.act({ type: 'next', id: randomUUID(), cardId: first.cardId });
+  const retry = again.practice.card!;
+  assert.equal(retry.kind, 'recall');
   await assert.rejects(j.act(first), /exercise changed/);
+  await assert.rejects(j.act({ ...first, cardId: retry.id, shownAt: '2000-01-01T00:00:00.000Z' }), /exercise changed/);
   assert.equal((await j.act(confirmed)).practice.result, null, 'a committed retry still replays its receipt');
-  assert.equal((await j.act({ ...first, id: randomUUID(), shownAt: again.practice.card!.shownAt! })).recallPaused, true);
+  assert.equal((await j.act({ ...first, id: randomUUID(), cardId: retry.id, shownAt: retry.shownAt! })).recallPaused, true);
 });
 
 test('an imported review accepts normalized forms immediately and sends an unlisted answer to the tutor', async () => {

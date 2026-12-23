@@ -14,7 +14,7 @@ import { readerLedger } from './reader-ledger.ts';
 import { eventById, events, judgments } from './record.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
-import { seedQueued } from './test/queued.ts';
+import { seedFinishedSession, seedQueued } from './test/queued.ts';
 
 const known = 'Knew it';
 const notKnown = "Didn't know";
@@ -66,15 +66,14 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
     for (let i = 0; i < 100 && j.busy(); i++) await new Promise(resolve => setTimeout(resolve, 20));
     assert.equal(j.busy(), false, 'background work should finish');
   }
-  async function start(mode: 'Daily mix' | 'Past mistakes' = 'Daily mix') {
-    if (mode === 'Daily mix') await j.curate();
-    await j.act({ id: randomUUID(), type: 'practice', mode });
+  async function start() {
+    await j.curate();
+    await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     await settle();
     return j.get().practice.card;
   }
   async function freshDailyMix() {
-    const past = await start('Past mistakes');
-    assert.equal(past, null, 'the Read responses leave Past mistakes empty');
+    seedFinishedSession(db);
     return start();
   }
   function reveal(cardId: string) {
@@ -168,7 +167,6 @@ test('a Read check needs distinct sources and records recognition only after rev
   const notKnownId = randomUUID();
   const answeredWithoutKnowing = await j.act({ id: notKnownId, type: 'answer', cardId: afterFlag.id, answer: notKnown });
   assert.equal(answeredWithoutKnowing.practice.result?.correct, null);
-  assert.equal(answeredWithoutKnowing.practice.canReviewMisses, false);
   assert.equal(eventById(db, notKnownId)?.context.recognition, 'not_known');
   assert.equal(eventById(db, notKnownId)?.text, notKnown);
   assert.ok(!judgments(db).some(row => row.eventId === notKnownId));

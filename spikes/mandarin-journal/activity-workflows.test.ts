@@ -7,7 +7,7 @@ import { DatabaseSync } from 'node:sqlite';
 import test from 'node:test';
 import { setTimeout as delay } from 'node:timers/promises';
 import { demoCuration } from './demo-curation.ts';
-import { seedCatalogue } from './test/queued.ts';
+import { seedFinishedSession, seedCatalogue } from './test/queued.ts';
 import { decisionResponse, stubDecision } from './test/decision-client.ts';
 import { activityStep, createActivity } from './activity.ts';
 import { openJournal } from './journal.ts';
@@ -381,7 +381,9 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
     const next = await act({ type: 'next', id: randomUUID(), cardId: card.id });
     assert.notEqual(next.practice.card?.id, card.id);
     assert.equal(next.practice.result, null);
-    const replay = await act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
+    seedFinishedSession(activity.db);
+    seedCatalogue(activity.db);
+    const replay = await act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
     assert.equal(replay.practice.card?.id, card.id);
     await activity.action('Practice lookup', 'old-feedback', async () =>
       journal.recordPracticeLookup(card.id, { attemptId: reveal.id }));
@@ -403,7 +405,6 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
     const failed = journal.get();
     assert.deepEqual(failed.practice.result?.hook, { status: 'failed' });
     assert.equal(failed.practice.result?.feedback, first.practice.result?.feedback);
-    assert.equal(failed.practice.canReviewMisses, true);
     assert.deepEqual(failed.attempts.map((attempt) => [attempt.id, attempt.answer]), [[reveal.id, ''], [secondReveal.id, '']]);
     assert.deepEqual(events(activity.db).filter((event) => event.kind === 'answer').map((event) => event.id),
       [reveal.id, secondReveal.id]);
@@ -411,7 +412,7 @@ test('a slow reveal hook belongs to its attempt, even when a receipt or the same
 
     const sessions = activity.report(24).actions.filter(entry => entry.kind === 'session');
     assert.deepEqual(sessions.map(entry => [entry.label, entry.id, entry.answered]), [
-      ['Past mistakes', replay.practice.session!.id, 0], ['Daily mix', started.practice.session!.id, 0],
+      ['Daily mix', replay.practice.session!.id, 0], ['Daily mix', started.practice.session!.id, 0],
     ]);
     for (const reference of ['old-feedback', 'old-tab'])
       assert.ok(activity.report(24).actions.some(entry => entry.reference === reference));
@@ -460,7 +461,9 @@ test('practice follows the committed session through a wrap, resume, deck change
   const wrapped = await act({ type: 'wrapPractice', id: randomUUID(), sessionId: session.id });
   assert.ok(wrapped.practice.session?.ended);
   assert.equal((await start()).practice.session?.id, session.id);
-  const past = await act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
+  seedFinishedSession(activity.db);
+  const fresh = await start();
+  assert.notEqual(fresh.practice.session!.id, session.id);
   await act(answer);
   await act({ type: 'flagExercise', id: randomUUID(), attemptId: answer.id });
   await activity.action('Practice lookup', 'older', async () => journal.recordPracticeLookup(second.id));
@@ -468,7 +471,7 @@ test('practice follows the committed session through a wrap, resume, deck change
   const { actions } = activity.report(1);
   const sessions = actions.filter(entry => entry.kind === 'session');
   assert.deepEqual(sessions.map(entry => [entry.label, entry.id, entry.answered, entry.lookups]),
-    [['Daily mix', session.id, 1, 1], ['Past mistakes', past.practice.session!.id, 0, 0]]);
+    [['Daily mix', session.id, 1, 1], ['Daily mix', fresh.practice.session!.id, 0, 0]]);
   assert.ok(actions.some(entry => entry.reference === 'older'));
   const inside = activity.sessionActions(session.id);
   assert.deepEqual(inside.map(row => row.label), ['practice', 'reveal', 'skipForToday', 'next', 'Answer practice card',

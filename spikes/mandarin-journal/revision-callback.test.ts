@@ -13,7 +13,7 @@ import { demoFriend, demoTutor } from './practice.ts';
 import { eventById, events, judgments } from './record.ts';
 import { validateTurn } from './situations/index.ts';
 import type { TurnContext } from './tutor.ts';
-import { scriptedQueued, seedQueued } from './test/queued.ts';
+import { seedFinishedSession, scriptedQueued, seedQueued } from './test/queued.ts';
 
 const original = '我可不可以先用英文说吗？';
 const flawed = '我可不可以明天再交吗？';
@@ -131,17 +131,14 @@ for (const [submission, correct, gradeSource] of [
     assert.equal(events(db).filter(e => e.kind === 'callback').length, 1);
     assert.ok(judgments(db).filter(row => row.eventId === 'revision').every(row => ['rule', 'tutor'].includes(row.source)));
     assert.doesNotMatch(answerEvidenceReport(path), /我可不可以明天再交/);
-    assert.equal(graded.practice.canReviewMisses, false);
     assert.deepEqual(graded.practice.skipItems, []);
-    const later = await journal.act({ type: 'practice', id: 'past', mode: 'Past mistakes' });
-    assert.equal(later.practice.card, null);
   });
 }
 
 test('replacing the session during the gap leaves the revision behind', async t => {
-  const { journal, db, opener } = await startFixture(t);
+  const { journal, db, opener, path } = await startFixture(t);
   await journal.act({ type: 'next', id: 'gap', cardId: opener.id });
-  await journal.act({ type: 'practice', id: 'replace', mode: 'Past mistakes' });
+  seedFinishedSession(path);
   await journal.act({ type: 'practice', id: 'restart', mode: 'Daily mix' });
   const [reservation] = events(db).filter(e => e.kind === 'callback');
   const row = db.prepare('SELECT practice, pending FROM practice_state').get()!;

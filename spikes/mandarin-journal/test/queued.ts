@@ -33,3 +33,19 @@ export function scriptedQueued(topic: string, source = ''): QueuedFixture {
   assert.ok(action?.exercise, 'expected an offline exercise for ' + topic);
   return { ...action.exercise, title: action.title, rationale: action.detail, source, sourceIsEncounter: true };
 }
+
+/** Exercise Daily mix session replacement without changing the dates of learning evidence. */
+export function seedFinishedSession(target: DatabaseSync | string) {
+  const db = typeof target === 'string' ? new DatabaseSync(target, { timeout: 5000 }) : target;
+  try {
+    const earlierDay = new Date(Date.now() - 2 * 86_400_000).toISOString();
+    const result = db.prepare(`UPDATE practice_state SET revision=revision+1,
+      practice=json_set(practice, '$.session.ended', json('true'), '$.session.shownAt', null,
+        '$.session.startedAt', ?, '$.session.lastAt', ?)
+      WHERE id=1 AND practice->>'$.session.id' IS NOT NULL AND practice->>'$.result' IS NULL
+      AND practice->>'$.pendingRecall' IS NULL`).run(earlierDay, earlierDay);
+    assert.equal(result.changes, 1, 'advance any feedback before ending a fixture session');
+  } finally {
+    if (typeof target === 'string') db.close();
+  }
+}

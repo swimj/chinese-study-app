@@ -9,7 +9,7 @@ import { catalogue, demoTutor } from './practice.ts';
 import { eventById, events, judgments } from './record.ts';
 import { formsFor } from './session.ts';
 import { situations } from './situations/index.ts';
-import { scriptedQueued, seedQueued } from './test/queued.ts';
+import { seedFinishedSession, scriptedQueued, seedQueued } from './test/queued.ts';
 import { answerAndNext, body, demo, finishFixtureCard, legacyLesson, sandbox, settle, wrapPractice } from './test/session.ts';
 import type { TurnContext } from './tutor.ts';
 
@@ -96,9 +96,8 @@ test('a topic nudge survives reopen and reaches the next material call with its 
   const next = calls.slice(before).find(c => c.openWriting)!;
   const expected = [{ description: preference.description, daysAgo: 0 }];
   assert.deepEqual(situations.practiceGen.buildInput(next).openWriting, { ...next.openWriting, preferences: expected });
-  // Starting a different mode replaces the session. A much older preference
-  // is still available, with its age, when the learner returns to Daily mix.
-  await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+  // A later session retains the preference and reports its age.
+  seedFinishedSession(box.path);
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse(preference.at) + 40 * 86_400_000 });
   const beforeNewMix = calls.length;
   await j.curate();

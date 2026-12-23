@@ -6,10 +6,10 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { openJournal } from './journal.ts';
+import { seedFinishedSession } from './test/queued.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { addJudgment, appendEvent, eventById, events, judgments } from './record.ts';
-import { cardSeconds } from './session.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 
 type Journal = ReturnType<typeof openJournal>;
@@ -62,9 +62,8 @@ async function dailyMix(j: Journal) {
   return j.get().practice.card;
 }
 
-async function freshDailyMix(j: Journal) {
-  const past = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-  assert.equal(past.practice.card, null, 'reminders never appear in Past mistakes');
+async function freshDailyMix(j: Journal, record: DatabaseSync) {
+  seedFinishedSession(record);
   return dailyMix(j);
 }
 
@@ -81,7 +80,7 @@ test('a generated reply allows no reminder until its first confirmed display', a
   const receipt = { kind: 'tutor' as const, id: reply.id };
   assert.equal(j.confirmDisplay([receipt]), 1);
   assert.equal(j.confirmDisplay([receipt]), 0, 'a second display does not create new evidence');
-  const card = await freshDailyMix(j);
+  const card = await freshDailyMix(j, record);
   assert.equal(card?.reminder?.form, quietForm);
   const evidence = record.prepare(`SELECT t.excerpt FROM curation_servings s
     JOIN curation_decisions d ON d.id=s.decision
@@ -112,7 +111,6 @@ for (const [response, eligibleAt] of [
     assert.deepEqual(card.reminder, { ...reminder, meaning: 'Imagine training for years to slay dragons. With no dragons to fight, that skill is 屠龙之技.' });
     assert.deepEqual(card.answerReading, { form: quietForm, pinyin: 'túlóngzhījì' });
     assert.deepEqual(card.choices, [good, known]);
-    assert.equal(cardSeconds(card), 15);
     await assert.rejects(j.act({ id: randomUUID(), type: 'reveal', cardId: card.id }), /reminder response/);
     await assert.rejects(j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: quietForm }), /reminder response/);
     const answer = { id: randomUUID(), type: 'answer' as const, cardId: card.id, answer: response };
@@ -122,7 +120,6 @@ for (const [response, eligibleAt] of [
     assert.equal(answered.practice.result.correct ?? null, null, 'neither response has a grade');
     assert.equal(answered.attempts.at(-1)?.id, answer.id, 'the response can be flagged through its attempt');
     assert.equal(answered.attempts.at(-1)?.answer, response);
-    assert.equal(answered.practice.canReviewMisses, false);
     const replayed = await j.act(answer);
     assert.equal(replayed.attempts.length, before.attempts.length + 1);
     await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
@@ -145,9 +142,9 @@ for (const [response, eligibleAt] of [
     assert.notEqual(j.get().practice.card?.kind, 'reminder', 'the session does not repeat its only reminder');
 
     t.mock.timers.setTime(Date.parse(eligibleAt) - 60_000);
-    assert.notEqual((await freshDailyMix(j))?.kind, 'reminder', 'still cooling down a minute before local midnight');
+    assert.notEqual((await freshDailyMix(j, record))?.kind, 'reminder', 'still cooling down a minute before local midnight');
     t.mock.timers.setTime(Date.parse(eligibleAt));
-    const returned = await freshDailyMix(j);
+    const returned = await freshDailyMix(j, record);
     assert.equal(returned?.kind, 'reminder', 'the same saved word returns on its eligible local day');
     assert.equal(returned?.reminder?.pieceId, reminder.pieceId);
   });
@@ -189,7 +186,7 @@ test('a flagged reminder response has no effect on when its piece can return', a
   await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
   await settle(j);
   assert.notEqual(j.get().practice.card?.kind, 'reminder', 'flagging does not repeat the card in the same session');
-  assert.equal((await freshDailyMix(j))?.reminder?.pieceId, piece.pieceId);
+  assert.equal((await freshDailyMix(j, record))?.reminder?.pieceId, piece.pieceId);
   assert.deepEqual(j.priority(), []);
 });
 
@@ -213,7 +210,7 @@ test('skipping a tracked word today excludes an already written reminder with a 
 
 test('a reminder cannot block a lesson earned by a later encounter', async t => {
   let admit = false;
-  const { j } = setup(t, ctx => ctx.trigger === 'admit'
+  const { j, record } = setup(t, ctx => ctx.trigger === 'admit'
     ? { admission: { decisions: [{ form: quietForm, admit, reason: 'Reviewed this encounter.' }] } }
     : demoTutor(ctx));
   await saveQuietWord(j);
@@ -225,7 +222,7 @@ test('a reminder cannot block a lesson earned by a later encounter', async t => 
   admit = true;
   await j.act({ id: randomUUID(), type: 'addWord', text: quietForm, context: '我们又聊到了屠龙之技。' });
   await settle(j);
-  const lesson = await freshDailyMix(j);
+  const lesson = await freshDailyMix(j, record);
   assert.equal(lesson?.kind, 'lesson');
   assert.equal(lesson?.prompt, quietForm);
 });
@@ -300,22 +297,23 @@ test('a due recall comes first and the newly taught word’s read check preserve
   const priority = j.priority(nextDue);
   assert.equal(priority.find(row => row.target.form === form)?.life?.clean, 1);
   assert.equal(j.priority().find(row => row.target.form === form), undefined);
-  const read = await freshDailyMix(j);
+  const read = await freshDailyMix(j, record);
   assert.ok(read?.kind === 'read');
   assert.equal(read.readCheck?.form, form);
   assert.equal(read.readCheck.context, undefined, 'the lesson has no recorded encounter sentence');
   await j.act({ id: randomUUID(), type: 'reveal', cardId: read.id });
   await j.act({ id: randomUUID(), type: 'answer', cardId: read.id, answer: "Didn't know" });
   await settle(j);
-  assert.equal(j.get().practice.canReviewMisses, false);
   assert.equal(j.priority().find(row => row.target.form === form), undefined);
   assert.deepEqual(j.priority(nextDue), priority, 'recognition changes neither priority nor lifecycle when the recall is due');
   // A later session can offer a missed word, but a known word also rests from reminders.
-  const again = await freshDailyMix(j);
+  await j.act({ id: randomUUID(), type: 'next', cardId: read.id });
+  const again = await freshDailyMix(j, record);
   assert.ok(again?.kind === 'read');
   await j.act({ id: randomUUID(), type: 'reveal', cardId: again.id });
   await j.act({ id: randomUUID(), type: 'answer', cardId: again.id, answer: 'Knew it' });
-  const reminder = await freshDailyMix(j);
+  await j.act({ id: randomUUID(), type: 'next', cardId: again.id });
+  const reminder = await freshDailyMix(j, record);
   assert.notEqual(reminder?.reminder?.form, form);
   assert.notEqual(reminder?.readCheck?.form, form);
   assert.deepEqual(j.priority(nextDue), priority);
