@@ -112,6 +112,11 @@ create table journal.lookup_receipts (
   learner_id uuid references journal.settings, id uuid, fingerprint text not null,
   status integer not null, result text not null, primary key (learner_id, id)
 );
+create table journal.reading_previews (
+  learner_id uuid references journal.settings, ordinal bigint,
+  token uuid not null, created_at text not null, body text not null,
+  primary key (learner_id, ordinal), unique (learner_id, token)
+);
 create table journal.catalog (
   learner_id uuid primary key references journal.settings, body text not null
 );

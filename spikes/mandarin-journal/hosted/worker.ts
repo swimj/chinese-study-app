@@ -204,8 +204,16 @@ async function openAccount(pool: Pool, scope: WorkerScope, release: LanguageRele
     generation: scope.generation, close, alive: () => alive,
     wake: () => { void scan().catch(onError); },
     flush: () => { if (alive) void publish().catch(onError); },
-    clean: () => { void transact(db => db.query(`delete from journal.requests where learner_id=$1
-      and finished_at < clock_timestamp() - interval '5 minutes'`, [id])).catch(onError); },
+    clean: () => { void transact(async db => {
+      await db.query(`delete from journal.requests where learner_id=$1
+        and finished_at < clock_timestamp() - interval '5 minutes'`, [id]);
+      // Never expire a preview underneath an accepted confirmation. The
+      // learner lock serializes this test with admission of new requests.
+      if (!(await db.query('select from journal.requests where status is null limit 1')).rowCount) {
+        storage.db.prepare('delete from reading_previews where created_at < ?')
+          .run(new Date(Date.now() - 86400000).toISOString());
+      }
+    }).catch(onError); },
   };
 }
 

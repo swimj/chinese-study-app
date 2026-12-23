@@ -17,6 +17,7 @@ const relations = [
   { name: 'images', columns: ['kind', 'id', 'bytes'], keys: ['kind', 'id'] },
   { name: 'lookups', columns: ['id', 'body'], keys: ['id'] },
   { name: 'lookup_receipts', columns: ['id', 'fingerprint', 'status', 'result'], keys: ['id'] },
+  { name: 'reading_previews', columns: ['token', 'created_at', 'body'], keys: ['ordinal'] },
   { name: 'catalog', columns: ['body'], keys: [] },
 ];
 type Relation = typeof relations[number];
@@ -51,7 +52,8 @@ export async function insertSource(client: PoolClient, owner: string, rows: RawT
       case 'lookups':
         await write(client, owner, table, Array.from(sidecars.lookups, ([id, row]) => ({ id, body: JSON.stringify(row) })), true);
         break;
-      case 'lookup_receipts': break; // Local lookups do not issue transport receipts.
+      case 'reading_previews':
+      case 'lookup_receipts': break; // These are hosted transport records.
       case 'catalog':
         if (sidecars.catalog) await write(client, owner, table, [{ body: JSON.stringify(sidecars.catalog) }], true);
         break;
@@ -75,6 +77,7 @@ function projectionSchema(db: DatabaseSync, zone: string) {
     CREATE TABLE images(kind TEXT, id TEXT, bytes BLOB NOT NULL, PRIMARY KEY(kind,id));
     CREATE TABLE lookups(id TEXT PRIMARY KEY, body TEXT NOT NULL);
     CREATE TABLE lookup_receipts(id TEXT PRIMARY KEY, fingerprint TEXT, status INTEGER, result TEXT);
+    CREATE TABLE reading_previews(token TEXT PRIMARY KEY, created_at TEXT NOT NULL, body TEXT NOT NULL);
     CREATE TABLE catalog(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
     CREATE TEMP TABLE changed(relation TEXT, ordinal INTEGER);`);
   const known = new Set(relations.map(r => r.name));
@@ -98,12 +101,21 @@ export async function hydrate(client: PoolClient, owner: string, zone: string, i
         // SQLite maintains this small counter table while restoring rowids.
         if (table.name === 'sqlite_sequence') db.exec('DELETE FROM sqlite_sequence');
         const fields = names(table);
-        const result = await client.query<Row>(`select ${fields.map(quote).join()} from journal.${quote(table.name)}
-          where learner_id=$1 ${ordered(table) ? 'order by ordinal' : ''}`, [owner]);
+        const sql = `select ${fields.map(quote).join()} from journal.${quote(table.name)}
+          where learner_id=$1 ${ordered(table) ? 'order by ordinal' : ''}`;
         const insert = db.prepare(`insert into ${quote(table.name)} (${fields.map(f => f === 'ordinal' ? 'rowid' : quote(f)).join()})
           values (${fields.map(() => '?').join()})`);
-        for (const row of result.rows) insert.run(...fields.map(key =>
-          table.name === 'sqlite_sequence' && key === 'seq' ? Number(row[key]) : row[key]));
+        // Limit temporary pg wire buffers while copying large JPEGs.
+        const images = table.name === 'images';
+        if (images) await client.query('declare pictures no scroll cursor for ' + sql, [owner]);
+        for (;;) {
+          const result = images ? await client.query<Row>('fetch forward 8 from pictures')
+            : await client.query<Row>(sql, [owner]);
+          for (const row of result.rows) insert.run(...fields.map(key =>
+            table.name === 'sqlite_sequence' && key === 'seq' ? Number(row[key]) : row[key]));
+          if (!images || result.rows.length < 8) break;
+        }
+        if (images) await client.query('close pictures');
       }
       db.exec('COMMIT');
       if (storedZone(db) !== zone) throw new Error('Inconsistent learning zone');

@@ -38,7 +38,7 @@ function prepare(source: Source) {
 }
 
 async function requireEmpty(db: PoolClient, owner: string) {
-  const checks = [...tables, 'images', 'lookups', 'lookup_receipts', 'catalog'].map(table =>
+  const checks = [...tables, 'images', 'lookups', 'lookup_receipts', 'reading_previews', 'catalog'].map(table =>
     `select from journal."${table}" where learner_id=$1`);
   if ((await db.query(checks.join(' union all ') + ' limit 1', [owner])).rowCount)
     throw new Error('Populated destination');
@@ -61,8 +61,8 @@ async function compare(db: PoolClient, owner: string, source: Source) {
     if (result.rowCount !== expected.size || result.rows.some(row => !expected.get(row.id)?.equals(row.bytes)))
       throw new Error('Image comparison failed');
   }
-  if ((await db.query('select from journal.lookup_receipts where learner_id=$1 limit 1', [owner])).rowCount)
-    throw new Error('Unexpected hosted lookup receipt');
+  if ((await db.query('select from journal.lookup_receipts where learner_id=$1 union all select from journal.reading_previews where learner_id=$1 limit 1', [owner])).rowCount)
+    throw new Error('Unexpected hosted transport records');
   const decisions = await db.query<{ id: string; body: string }>(
     'select id, body from journal.lookups where learner_id=$1', [owner]);
   if (decisions.rowCount !== lookups.size || decisions.rows.some(

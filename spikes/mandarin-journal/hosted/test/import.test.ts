@@ -37,7 +37,7 @@ async function invite(migrator: Pool, operator = true, timeZone = zone) {
 // Catch replay writes even when a replacement row would look identical.
 async function versions(admin: Pool, id: string) {
   const revision = [];
-  for (const name of [...tables, 'settings', 'images', 'lookups', 'lookup_receipts', 'catalog']) {
+  for (const name of [...tables, 'settings', 'images', 'lookups', 'lookup_receipts', 'reading_previews', 'catalog']) {
     const result = await admin.query(`select xmin::text, ctid from journal."${name}" where learner_id=$1 order by ctid`, [id]);
     revision.push([name, result.rows]);
   }
@@ -206,7 +206,7 @@ test('import checks the destination and rolls every table back on failure or cor
   await runImport(importer, { ...learner, copy: other.copy, manifest: other.manifest });
   await transaction(importer, async db => {
     await bind(db, learner.learner);
-    for (const table of [...tables, 'images', 'lookups', 'lookup_receipts', 'catalog']) {
+    for (const table of [...tables, 'images', 'lookups', 'lookup_receipts', 'reading_previews', 'catalog']) {
       const result = await db.query(`select distinct learner_id from journal."${table}"`);
       assert.ok(result.rows.every(row => row.learner_id === learner.learner));
     }

@@ -3122,8 +3122,9 @@ async function mutate(
           document = { ...pasted, importMethod: 'paste', id: previous ? randomUUID() : pasted.id };
           s.reading.imports.push(document);
         }
-      } else if (!document || legacyImportWarning(document)) {
+      } else if (a.acceptPreview || !document || legacyImportWarning(document)) {
         document = await reviewImport(url, a.acceptPreview);
+        if (previous && matchesPaste(previous, document)) return { documentId: previous.id };
         // Keep earlier snapshots intact so their notes retain their original anchors.
         if (previous) document = { ...document, id: randomUUID() };
         s.reading.imports.push(document);
@@ -4063,7 +4064,8 @@ export function initializeJournalStorage(db: DatabaseSync, timeZone?: string) {
 
 export function openJournal(path: JournalStorage, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
   practiceReadings?: () => ReadingFor) {
-  const reviewImport = createImportReviewer(backend.importReading ?? importArticle, backend.mode === 'live' ? judgeImport : undefined);
+  const reviewImport = createImportReviewer(backend.importReading ?? importArticle,
+    backend.mode === 'live' ? judgeImport : undefined, typeof path === 'string' ? undefined : path.db);
   const db = activity?.db ?? (typeof path === 'string' ? new DatabaseSync(path) : path.db);
   const recallShadow = process.env.JOURNAL_TYPED_RECALL_SHADOW === '0' ? undefined
     : backend.recallShadow ?? (backend.mode === 'live' ? runRecallShadow : undefined);
@@ -5249,6 +5251,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       }
       if (a.type === 'importReading' && imported) {
         db.prepare('INSERT INTO reading_import_receipts VALUES (?,?)').run(a.id, imported.documentId);
+        if (a.acceptPreview && typeof path !== 'string')
+          db.prepare('DELETE FROM reading_previews WHERE token=?').run(a.acceptPreview);
       }
       if (activity) {
         if (a.type === 'answer' && s.practice.pendingRecall?.id === a.id) {

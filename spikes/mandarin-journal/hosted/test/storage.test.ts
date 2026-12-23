@@ -88,3 +88,48 @@ test('a late failure discards the complete journal write and access generations 
     assert.equal((await client.query('select from journal.receipts')).rowCount, 0);
   });
 });
+
+test('confirm exactly the preview from each tab across worker replacement without refetching', async t => {
+  const { worker, migrator } = await database(t);
+  const owner = randomUUID();
+  await provision(migrator, owner, 'UTC');
+  const [scope] = await queue(worker);
+  const { openJournal } = await import('../../journal.ts');
+  const { createActivity } = await import('../../activity.ts');
+  const { extractArticle } = await import('../../article.ts');
+  const { ImportPreview } = await import('../../import-validation.ts');
+  let downloads = 0;
+  async function open(initialized: boolean) {
+    const projection = await scoped(worker, scope, db => hydrate(db, owner, 'UTC', initialized));
+    const journal = openJournal(projection, {
+      mode: 'demo', tutor: async () => ({ reply: '', action: null }), friend: async () => '',
+      importReading: async url => extractArticle('<h1>Archive ' + ++downloads + '</h1><p>Please sign in if you want more.</p>', 'text/html', url),
+    }, createActivity(projection.db));
+    return { journal, async saveAndClose() {
+      const write = detach(projection);
+      if (write) await scoped(worker, scope, write);
+      journal.close();
+      projection.db.close();
+    } };
+  }
+  const request = () => ({ id: randomUUID(), type:'importReading' as const, url:'https://example.org/review' });
+  const first = await open(false);
+  const tokens: string[] = [];
+  for (let i=0; i<2; i++) {
+    await assert.rejects(first.journal.act(request()), error => {
+      assert.ok(error instanceof ImportPreview);
+      tokens.push(error.preview.token);
+      return true;
+    });
+  }
+  await first.saveAndClose();
+  const second = await open(true);
+  const actions = tokens.map(acceptPreview => ({ ...request(), acceptPreview }));
+  for (const action of actions) await second.journal.act(action);
+  await second.saveAndClose();
+  const third = await open(true);
+  for (const action of actions) await third.journal.act(action);
+  assert.deepEqual(third.journal.get().reading.documents.slice(-2).map(doc => doc.title), ['Archive 1', 'Archive 2']);
+  assert.equal(downloads, 2);
+  await third.saveAndClose();
+});
