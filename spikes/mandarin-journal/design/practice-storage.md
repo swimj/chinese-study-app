@@ -12,11 +12,14 @@ Clock checkpoints update `session.spent` and `practice_time` together without ad
 
 On first open, a single transaction upgrades the old state, inserts the practice row and ordered attempts, and removes their fields from the journal body. The presence of the practice row marks a completed migration. New journals start with both singleton rows.
 
+A journal last saved in **Past mistakes** opens in Daily mix. Saved attempts,
+daily time credits, serving history and activity retain their original records.
+
 ![Practice action and worker flow from a snapshot and optional context to an atomic write of practice, evidence and any tutor observation.](practice-storage-flow.svg)
 
 Practice actions and workers fetch the journal fields they need, such as saved material for a hint. They can grade or prepare a card outside the write transaction. At commit, a stale exercise or mismatched practice revision still causes a conflict. A reading bookmark can advance the journal revision independently.
 
-Some features span both owners. Feedback that yields a tutor observation appends it to the current tutor conversation in the same transaction as the attempt update. Changing the learner’s time zone updates settings and invalidates practice’s daily progress view. Admission decisions and changes to target readings also invalidate practice. Language notices can change which historical misses are eligible for review. Non-practice actions that clear the current notice or change the eligible deck also commit those practice changes with the action.
+Some features span both owners. Feedback that yields a tutor observation appends it to the current tutor conversation in the same transaction as the attempt update. Changing the learner’s time zone updates settings and invalidates practice’s daily progress view. Admission decisions and changes to target readings also invalidate practice. Non-practice actions that clear the current notice or change the eligible deck also commit those practice changes with the action.
 
 ## Prepared openings and their history
 
@@ -35,7 +38,7 @@ On upgrade, validated cards keep their decisions and IDs. Legacy `reserve` becom
 
 `GET /api/practice?revision=P` reconciles the active deck, including a waking-day rollover or a retired card, before comparing its practice revision with `P`. An equal revision returns 304. A changed revision returns the compact card, relevant attempts and their tutor observations. A bookmark in another tab leaves that comparison unchanged.
 
-Answer, Reveal, Next, Skip exercise, Skip for today, contrast and refresh choices, removal and Undo, Flag and Wrap up return the same compact view. It includes the latest attempt, the current card’s feedback and the specific attempt being answered, revealed, refreshed or flagged when those differ. The browser merges by practice revision and updates an open feedback page by attempt ID. New observations also appear in the Tutor column.
+Answer, Reveal, Next, Skip exercise, Skip for today, contrast and refresh choices, removal and Undo, Flag and Wrap up return the same compact view. It includes the current card’s feedback and the relevant attempts, including the one being answered, revealed, refreshed or flagged. The browser merges by practice revision and updates an open [linked answer](architecture/practice.md#opening-a-saved-answer) by attempt ID. New observations also appear in the Tutor column.
 
 If a compact action takes ten seconds, the browser stops waiting and offers Retry. Answer is exempt because grading can wait on a model. Retry sends the original action ID. If the action already committed, the server recognizes its receipt and returns the current practice view without applying the action again.
 

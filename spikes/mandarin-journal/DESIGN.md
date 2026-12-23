@@ -30,11 +30,11 @@ and keeps **Tutor** at the far right.
    it, the way a MySpace page did, even in its chaos. Today's dominant
    platforms rarely allow that.
 
-## Home and the rooms (observed Dec 14, 2026)
+## Home and the rooms
 
 | Room | What Home offers |
 | --- | --- |
-| **Practice** | Start or resume a session, see the Daily mix status or review recent feedback. |
+| **Practice** | Start or resume Daily mix or see when practice is ready. |
 | **Read** | Resume a reading, open the latest visible import or bring a reading. **Library** opens the full list. |
 | **Talk** | Continue the conversation shown or start talking without naming a topic. |
 | **Scrapbook** | Open the collection. When a piece is available, **Revisit** goes straight to it. |
@@ -90,25 +90,28 @@ differently. Each gives the learner a way back and access to the same tutor.
   [browse readings](design/library/browse.png) or import one.
 - **Practice** shows one card at a time. A quiet progress mark with an
   accessible name shows how much of the [daily target](MODEL.md#daily-practice)
-  the learner has reached. It reflects progress across short visits,
-  including Past mistakes. Reaching the mark leaves the next card available
-  when there is useful work. The learner can wrap up open work when ready to
-  leave. [Before the target](design/practice/before-target-phone.png)
-  · [Target met](design/practice/target-met-phone.png)
+  the learner has reached across short visits. Reaching the mark leaves the
+  next card available when there is useful work. **Wrap up** finishes open
+  work and shows a session summary with **Practice again**.
+  [Before the target](design/practice/before-target-phone.png) ·
+  [Target met](design/practice/target-met-phone.png)
 
   After the last prepared exercise and its follow-ups, **Good time for a
   break** explains how the pause helps the tutor plan the next exercises.
   **Back home** is the main action. **Check again**, **Open Library** and
-  today’s practice time stay in view. Home’s ticket echoes the status, even
-  when recent feedback is available. Both surfaces distinguish exercises
-  saved for later, preparation failure and a first visit with no exercises.
-  When an exercise becomes available, **Continue practice** or the Home
-  ticket starts it.
+  today’s practice time stay in view. Home’s ticket echoes the status.
+  Both surfaces distinguish exercises saved for later, preparation failure
+  and a first visit with no exercises. When an exercise becomes available,
+  **Continue practice** or the Home ticket starts it.
 
   | After Daily mix | Desktop | Phone |
   | --- | --- | --- |
   | Practice | [Break](design/practice/break-desktop.png) | [Break](design/practice/break-phone.png) |
   | Home | [Ticket](design/practice/break-home-desktop.png) | [Ticket](design/practice/break-home-phone.png) |
+
+  A link from Tutor opens one answer with its original prompt and feedback.
+  The learner can **Ask** or flag it, attach a developer note and return to
+  the current practice view.
 
 - **Scrapbook** groups pieces around readings and conversations. The
   learner can browse the table, open a piece or switch to **List** from

@@ -435,13 +435,18 @@ tutor for practice or add learning material. Wait for background curation or res
 1. Open **Practice** and finish a few cards. Note the progress mark. Go Home and
    return to Practice. The mark carries over, and an unfinished card stays in
    place.
-2. Miss or reveal a typed recall, then open **Review missed exercises**. Finish
-   a card in Past mistakes and return to Daily mix. Both views use the same
-   progress toward the daily target.
+2. Miss or reveal a typed recall and check its feedback. If a retry is
+   reserved, advance through Daily mix until it appears. Follow a link to
+   the original answer from Tutor. Check the prompt, feedback, **Ask** and
+   flag controls, then return to the current card. On the disposable
+   fixture with [developer notes enabled](#collect-developer-notes), save
+   a note from the linked answer. Check that the note’s
+   `context.practice.attemptId` in `GET /api/dev-notes` matches the link.
 3. With a retry pending, type part of an answer on another recall and open
    its translation. Choose **Wrap up**. Check that the card, draft and
    translation stay in place, including after reload. Finish the card and
-   check that the session closes after the outstanding follow-ups.
+   check that the session summary appears after the outstanding follow-ups.
+   Choose **Practice again** to resume Daily mix.
 4. With useful work available beyond ten minutes, verify that reaching the
    target leaves another card available. Finish the last prepared exercise
    and its follow-ups. Look for **Good time for a break**, today’s time,
@@ -521,7 +526,7 @@ review writer can run alongside a refill.
 For example, with three tutor-picked openings yesterday and no other history,
 a day's worth is (3 + 4 × 10) / 5 = 8.6. Nine prepared openings suffice.
 Eight trigger a refill toward 18. Count a lesson and its quiz once and
-ignore resumed copies, requests, owed cards, retries and Past mistakes.
+ignore resumed copies, requests, owed cards and retries.
 Valid cards on hold count. Subtract pending selections from vacancies.
 On upgrade the worker keeps validated cards, including old reserves,
 and sets aside the unwritten tail of earlier rankings.
@@ -778,7 +783,7 @@ Open **Model activity** in the scrapbook menu, or visit `/operator/activity` on 
 
 Actions include valid local operations and receipt replays. Saving a reading position updates the bookmark without adding an action to Model activity. After a restart, work queued before recording began can appear under **Previously queued**. Expand **Usage by app behavior** to compare action frequency, total calls, calls per action, and spend for actions started in the period. Use **Refresh** for new activity.
 
-In **App actions**, open a **Daily mix session** or **Past mistakes session** to see its actions oldest first. Open an action for its trace, including later work such as feedback on an answer. Wrapping up and resuming the same session keeps one entry. A new session gets its own entry. Activity recorded before session tracking stays separate.
+In **App actions**, open a **Daily mix session** to see its actions oldest first. Saved activity from the former review mode appears as **Past mistakes session**. Open an action for its trace, including later work such as feedback on an answer. Wrapping up and resuming the same session keeps one entry. A new session gets its own entry. Activity recorded before session tracking stays separate.
 
 - **Newest first** orders a session by its latest action. **Start** shows the first recorded action. **First to last activity** includes breaks, from the first request through the last reply.
 - **Cards answered** counts submitted answers once, even if the browser resends one. Revealing an answer or advancing a card adds no answer. Each initial lookup on a card in the current session counts once. Its **Check in context** and **Something seems off** actions stay with it. Lookups on older cards and in Reader, Talk and Tutor stay separate.
@@ -791,7 +796,7 @@ Opening the row reads the saved records. It runs no writers and assigns no cards
 - Each card shows its review due date or the tutor’s reason for selecting it. Expand recorded deferrals to see why other selections waited.
 - **Rejected** is the Journal’s verdict on a draft. A model call can complete and still produce a repeated prompt. Open **Rejection reason and draft** to inspect it, then look at the next attempt. A missing retry result leaves the preparation incomplete.
 - Check the writer and writing time beside each prepared prompt, including follow-ups. Open **Show expected answer** to reveal an unanswered card’s reference, including the review word when it gives away the answer. After a recorded answer the reference is visible. Expand **Explanation and source** for context. For the learner’s submission and grading, open **Answer practice card**.
-- **Since then** separates assignment, confirmed display and recorded answers, including separate visits in Past mistakes. Reopen the row to pick up later activity. The time zone changes displayed times while the original due day stays fixed.
+- **Since then** separates assignment, confirmed display and recorded answers, including visits saved by earlier versions under **Past mistakes**. Reopen the row to pick up later activity. The time zone changes displayed times while the original due day stays fixed.
 - **Show call details** opens the full timeline. Call numbers on each attempt point to its steps. Selecting a call in **Model calls** opens that timeline with the call highlighted. Older rows can cover one writer alone. Where links are missing, a match by order is marked uncertain.
 
 The [curation trace](#trace-practice-curation) and practice supply diagnostic keep `trigger` set to `schedule` and report the cause separately as `reviewCause`. Older checks show **Trigger not recorded** there. Existing ledger rows keep their original grouping. In the private JSON trace, each new preparation attempt’s `activitySpanId` identifies its **Prepare curated practice** job, including a separate job for each retry. Older attempts and attempts made while recording was unavailable can lack this link.

@@ -163,8 +163,8 @@ uses the expression. A learner can express the idea another way.
 [Comparison cases](../../../docs/evaluation/trials/2026-12-19-writing-origin/README.md)
 
 The journal keeps the selected form and document ID together in the card’s
-optional `readingOrigin`. Practice and Recent feedback link the note when
-that ID is in the Reader’s document list. An unavailable reading leaves a
+optional `readingOrigin`. The practice card and its linked answer show a
+link to the note when that ID is in the Reader’s document list. An unavailable reading leaves a
 plain note. Older cards without this record keep their original wording,
 even when their prompt quotes the saved sentence.
 
@@ -260,8 +260,8 @@ valid cards.
 opening at its first assignment in `curation_servings`. Combine sittings
 on the same practice day and include today. Ignore days without such
 openings. A resumed card contributes once. Lessons include their first
-recall or contrast quiz. Scheduled reviews, owed work, retries, explicit requests and Past
-mistakes are excluded. Average the last five such days, substituting
+recall or contrast quiz. Scheduled reviews, owed work, retries and explicit
+requests are excluded. Average the last five such days, substituting
 `INITIAL_DAILY_OPENINGS` (10) for each missing day.
 
 The target is twice that average, rounded up to a whole card. Below one
@@ -321,8 +321,7 @@ allowed while fewer than `1 + floor(n / 2)` have been assigned. For
 example, with only reviews ready, an empty deck can serve one. Only one
 lesson can await its first recall or quiz. Each assignment checks exact
 forms, cooldowns, duplicates, outstanding work and deck limits. When no opening is
-ready, the session finishes any remaining obligations. Past mistakes replays
-earlier attempts independently.
+ready, the session finishes any remaining obligations.
 
 A skipped exercise leaves the deck without entering the completed cards.
 The journal detaches its reservation so wrap-up can finish. The schedule

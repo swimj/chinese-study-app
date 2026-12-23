@@ -69,7 +69,7 @@ and distinct presentation and teaching receipts. [Local attempts](../practice-st
 and [answerEvent](../journal.ts) already share an ID.
 
 * **Narrow event and attempt rows.** Keep sequence, UTC instant (legacy
-  unknown stays unknown), learner zone, session, mode, card version, kind,
+  unknown stays unknown), learner zone, session, card version, kind,
   target/sense links, purpose, stage, taught, recognition, correctness,
   reveal, landed, check outcome, grade source, verdict, flags and preferences.
   Link append-only judgments and corrections. [Priority](../priority.ts)
@@ -77,10 +77,9 @@ and [answerEvent](../journal.ts) already share an ID.
   checks. [Contrast](../contrast.ts) also needs the exact response and options.
 * **Scheduling edges and live state.** Keep comparison, retry root, first
   miss, policy, callback, follow-up and source answer IDs, skips, timing,
-  pending grading/feedback and remaining obligations. [recordAttempt and
-  missedExercises](../journal.ts) credit the comparison only on its Daily mix
-  path and select the latest attempt per retry root **before** testing failure,
-  flags, skips and retirement. Keep the replayable card and original objective.
+  pending grading and feedback, and remaining obligations. Preserve the
+  comparison event on the graded opening that settles its scheduled review.
+  Keep the original card and objective for linked answers and scheduled work.
 * **Immutable content by reference.** Store exact typed text once, freeze
   each distinct cue, hint, translation, choices, accepted answers, reference,
   explanation, source and curation revision once, and link exact feedback and
@@ -93,7 +92,7 @@ and [answerEvent](../journal.ts) already share an ID.
   [shadow comparisons](../recall-shadow-activity.ts) and debug metadata could
   later be shortened, sampled or removed if unreferenced. Preserve provenance
   and allow reports to show missing detail. First prove identical priority,
-  scheduling, History links, feedback and Past mistakes with diagnostics absent.
+  scheduling, History links and feedback with diagnostics absent.
   No retention period or pruning is proposed.
 
 ## Cheap follow-ups, only if the readings warrant them

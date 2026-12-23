@@ -61,9 +61,9 @@ after that boundary can earn a [one-time recall](../../MODEL.md#typed-recall-and
 For targets without a vocabulary policy, the earliest eligible retirement
 supplies the due date and choice event ID. The schedule decision and card
 keep that ID so the worker and deck can recheck them against replay. The
-graded review records it as `comparisonEvent`. A retry or a replay in Past
-mistakes can earn correct recall credit without a miss there settling a
-later review.
+graded opening records it as `comparisonEvent`. Correct recalls on retries
+and in saved **Past mistakes** attempts can earn recall credit. Misses on
+those attempts cannot settle a later comparison review.
 
 [Contrast lessons](../practice-curation.md#contrast-lessons) have their own
 pair on the lesson and answer events. Both leave the vocabulary target list
@@ -91,9 +91,9 @@ New cards mark `sourceIsEncounter` and store the original encounter in `source`,
 
 ### Counting active practice
 
-The [browser clock](../../public/practice-clock.js) tracks one continuous stretch of focused practice at a time, including feedback, preparation waits and the Tutor beside a card. It sends the growing interval every five seconds and on pause. The `X-Practice-Interval` header keeps the action body identical on retries. The server checks the Past mistakes limit before advancing. A lost final message can cost the last few seconds.
+The [browser clock](../../public/practice-clock.js) tracks one continuous stretch of focused practice at a time, including feedback, preparation waits and the Tutor beside a card. It sends the growing interval every five seconds and on pause. The `X-Practice-Interval` header keeps the action body identical on retries. A lost final message can cost the last few seconds.
 
-The [server](../../practice-time.ts) clips the start to the current session, rejects future endpoints and merges overlaps from retries and other tabs. Only newly covered time increases `session.spent`. The [daily credits](../practice-storage.md#the-practice-slice) split at local 4 a.m. Card estimates only size the Past mistakes batch.
+The [server](../../practice-time.ts) clips the start to the current session, rejects future endpoints and merges overlaps from retries and other tabs. Only newly covered time increases `session.spent`. The [daily credits](../practice-storage.md#the-practice-slice) split at local 4 a.m.
 
 ### Following through on open work
 
@@ -116,4 +116,14 @@ Skip controls. The session tests cover [restart and dismissal](../../phrase-part
 
 [`takeReady`](../../curation-worker.ts) checks ready requests first, then alternates eligible scheduled openings with tutor picks in rank order. Assignment closes the request in the same transaction as the deck change. `planGap` checks validity. `planHold` checks cooldowns, duplicates and deck limits. Only one lesson can await its first recall or quiz. The scheduled review limit is roughly half the cards in the current deck for this waking day. With no eligible opening, Daily mix finishes outstanding work and stops.
 
-[`curation_servings`](../practice-curation.md#following-a-decision-back-from-practice) records the assignment reason, decision when applicable and bypassed plans. **Past mistakes** groups each exercise with its retries in `practice_attempts`. It offers eligible exercises whose latest attempt was an unflagged miss or reveal. [Trace a session](../../RUNBOOK.md#trace-practice-curation)
+[`curation_servings`](../practice-curation.md#following-a-decision-back-from-practice) records the assignment reason, decision when applicable and bypassed plans. Earlier assignments can carry the **Past mistakes** reason. [Trace a session](../../RUNBOOK.md#trace-practice-curation)
+
+### Opening a saved answer
+
+Tutor links use `#practice/attempt/<id>`. The browser reads the specific
+attempt through `GET /api/practice/attempt?attemptId=<id>` and renders its saved
+card, answer and feedback. The deck stays in place and the practice clock
+pauses while the answer is open.
+The displayed attempt supplies the context for **Ask**, flagging and
+[developer notes](../../RUNBOOK.md#collect-developer-notes). The return link
+leads to the active card or session summary.

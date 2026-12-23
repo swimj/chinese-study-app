@@ -93,15 +93,14 @@ clean days, cooldowns and **Skip for today**. The waking day starts at
 
 [Practice time](practice-time.ts) counts while the learner has a visible,
 focused Practice window on a card, its feedback or the wait for the next
-card. Asking the Tutor there counts. Leaving the room, reviewing an older
+card. Asking the Tutor there counts. Leaving the room, opening a linked
 answer or losing focus pauses the clock. After two minutes without input
 the clock pauses until the next activity. A session crossing 4 a.m. gives
 each waking day its share, even within one card.
 
-Daily mix and Past mistakes share the ten-minute target. Daily mix can
-continue past it or run out of work earlier. Past mistakes uses the same
-active time for its own limit, then finishes the current card and owed
-follow-ups. Estimates size the review batch. There is no per-card time cap.
+Daily mix has a ten-minute daily target. A learner can continue past it when
+exercises are ready and take a break earlier when the prepared work runs out.
+The learner can take as much time as needed on an exercise.
 
 When the learner asks the tutor for focused practice, the journal records
 the aim and attempts to prepare a card in the background. While open writing
@@ -114,8 +113,8 @@ creates no request.
 Daily mix keeps about two days of tutor picks ready. A day’s worth is the
 mean number of distinct tutor-picked openings on the last five practice
 days with such openings, counting ten for each missing day. Scheduled
-reviews, requests, follow-ups, retries and Past mistakes contribute nothing
-to the supply or its daily average.
+reviews, requests, follow-ups and retries contribute nothing to the supply
+or its daily average.
 Below one day’s worth, the next check outside a sitting prompts a refill.
 [A valid card](design/practice-curation.md#background-comparison-local-serving)
 keeps its place even when temporarily unavailable.
@@ -143,7 +142,8 @@ Normally two cards intervene before a follow-up. **Wrap up** keeps the
 unanswered card on screen and parks unseen, unrelated cards. After the learner
 finishes or skips that card, Daily mix finishes outstanding work, including
 any retry or first recall the card just earned. The gap can shorten on
-wrap-up or exhaustion. The deck and its reservations survive a restart. See
+wrap-up or exhaustion. After a voluntary finish, the session summary offers
+**Practice again**. The deck and its reservations survive a restart. See
 [how the session matches follow-ups](design/architecture/practice.md#following-through-on-open-work).
 
 ## Teaching and follow-ups
@@ -223,9 +223,11 @@ both 一概而论 and 把事情看得太绝对 work. If the hint explicitly asks
 把…看得太绝对, only the second meets that requirement.
 [Grading comparison](../../docs/evaluation/trials/2026-12-22-typed-recall/README.md)
 
-In both immediate and Recent feedback, **Correct** confirms what the learner
-wrote. Any tutor comment follows it, then the card’s answer appears as another
-option for this cue. Spacing or punctuation alone never calls for a second option.
+**Correct** confirms what the learner wrote. Any tutor comment follows it,
+then the card’s answer appears as another option for this cue. Spacing or
+punctuation alone never calls for a second option. A Tutor link can reopen
+the specific answer with the same feedback. Opening the link records no new
+attempt.
 
 On a typed miss, the tutor's comment starts with how the learner's own
 words sound and what they convey in the visible cue. Give one useful
@@ -273,34 +275,27 @@ rule qualify. Earlier correct days still count toward an unfinished pair.
 The [contrast lesson](design/practice-curation.md#contrast-lessons) checks
 recognition of one difference. Its lesson and quiz create no vocabulary
 targets, graduation schedules or word retries. The quiz records the
-chosen answer and grade. The quiz itself opens no typed review. A miss
-can return in Past mistakes.
+chosen answer and grade. The quiz itself opens no typed review.
 
 **Show me** on recall or choice records an incorrect attempt with outcome
 `revealed`. It differs from a submitted wrong answer but has the same
-effect on priority, the recall schedule and eligibility for Past mistakes.
+effect on priority and the recall schedule.
 A flag discounts the named attempt as learning evidence without deleting it.
 
 **Skip exercise** moves past any unanswered card, including a partially
 viewed lesson or a revealed read check awaiting self-assessment. A `skip`
 event identifies the exercise, its kind and the expressions it practises.
-Those expressions rest across all practice modes until the next waking day.
-A card without an expression simply goes away. Time spent before skipping or leaving a card unfinished counts.
-A skip adds no attempt, teaching, grade or schedule credit. A prior reveal stays
-on record. Skipping a lesson opens no first recall, and the tutor can
-select the lesson again later.
-
-Past mistakes permanently excludes the skipped exercise, even if a retry
-uses the same prompt under a different card ID. The original miss remains
-evidence for the tutor. After the rest, a different missed exercise on the
-same expression can return, including the original when the learner skipped
-a differently worded retry. Review is offered only when an eligible miss
-remains.
+Those expressions rest until the next waking day.
+A card without an expression simply goes away. Time spent before skipping
+or leaving a card unfinished counts. A skip adds no attempt, teaching,
+grade or schedule credit. Earlier misses and reveals stay on record.
+Skipping a lesson opens no first recall, and the tutor can select the
+lesson again later.
 
 Daily mix can return to owed work, including a first recall after a
 completed lesson, with a fresh cue. On answer feedback, **Skip for today**
-sets aside the chosen retry until local midnight. The original grade stays
-on record and the exercise can return in Past mistakes the next day.
+sets aside the chosen retry until local midnight and keeps the original grade
+on record.
 
 ### Retries and corrections
 
@@ -324,8 +319,7 @@ its own target and follows the usual gap and **Wrap up** rules. The parts
 replace the full retry for this session unless the tutor deliberately
 keeps it for a separate purpose. If the follow-up cannot be reserved, the
 ordinary retry stands. The learner can set aside either part independently.
-This option applies to the initial Daily mix miss. It adds no follow-up
-on credit, **Show me** or a Past mistakes replay.
+The tutor can choose this follow-up for an initial submitted miss.
 
 A [single-word lapse](word-lapse.ts) needs two successes after the latest
 miss unless released or set aside. The original exercise remains available
@@ -355,8 +349,8 @@ graduation.
 - **Sentence revision.** Feedback on an answered open card can reserve a
   fresh sentence with the same flaw. A natural edit that preserves the meaning and fixes
   the point earns credit. The revision has its own grade within the session,
-  separate from the original answer's aptness. It has no word target and
-  does not enter graduation or Past mistakes.
+  separate from the original answer's aptness. It has no word target or
+  graduation schedule.
 
 ## Recall and graduation
 
