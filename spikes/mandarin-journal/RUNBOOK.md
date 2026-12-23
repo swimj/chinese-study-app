@@ -87,7 +87,7 @@ from `.local/live-copy.sqlite.attachments/`.
 
 ## Seal and check a stopped copy for hosted import
 
-Use this offline check before a [personal import](design/hosted-service.md#produce-and-load-a-consistent-set).
+Use this offline check before a [personal import](hosted/IMPORT.md).
 Only the operator on the source machine takes the copy. Agents use synthetic
 fixtures only. Keep the copy, its manifest and temporary storage private.
 
@@ -1067,6 +1067,6 @@ without opening the journal for work.
 
 - Backups stay on this Mac. Copy the journal home to another disk or cloud
   folder if losing the machine matters.
-- Fly deployment, hosted backups and more than one learner.
+- This runbook covers local use. For multiple learners see the [hosted Journal](hosted/RUNBOOK.md) and [recovery limitations](hosted/RECOVERY.md).
 - `demo.sqlite` in the journal home came from the earlier setup. No profile
   uses it any more.

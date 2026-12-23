@@ -1,6 +1,6 @@
 # Mandarin Journal gaps for the invited pilot
 
-**Two accounts would share one journal.** Follow the [hosted service design](hosted-service.md) for identity, learner isolation and build order. Offline tests show that an unavailable grader can record a miss and failed preparation can look like exhaustion.
+**Historical audit of the local app before hosting.** The findings and proposed sequence below describe that baseline. See the [hosted service design](hosted-service.md) for current identity, isolation and deployment boundaries. Offline tests show that an unavailable grader can record a miss and failed preparation can look like exhaustion.
 
 At `84fb4d7c`, **partial** means a working path leaves a gap and **missing** means the central guarantee is absent. S, M and L indicate small, medium and large next steps. Paths start in [the journal](../) or at the repository root for leading `/`.
 
@@ -108,6 +108,6 @@ At `84fb4d7c`, **partial** means a working path leaves a gap and **missing** mea
 3. Run concurrent captures with colliding IDs and distinct markers. Swap links and JPEG IDs. Delay saved-text lookup work, inspect stubbed model inputs and verify neither account reads or changes the other.
 4. Exercise provider stop and restart before enabling real calls.
 
-After personal deployment and before beta invitations, [restore one learner](hosted-service.md#restore-learner-a-without-rewinding-b) while the other writes.
+Selective restore was proposed in this audit. See the [current recovery limits](../hosted/RECOVERY.md).
 
 **Evidence limits** — 168 focused offline Node tests passed. A simulated DOM retained a failed upload and submitted once on retry. Replaying a photo save over offline HTTP produced one item. Browser launches failed before rendering. Hosted isolation, full recovery, real outages and live-model image judgment remain unverified.

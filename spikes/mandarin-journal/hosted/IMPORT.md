@@ -7,7 +7,7 @@ reads a stopped copy. Later edits made locally will stay local. For a final
 switch, finish or save browser drafts first and keep local writers stopped.
 
 For a rehearsal, `npm run test:hosted` uses a private PostgreSQL 17 cluster,
-the bundled seed language release, [a synthetic week](test/sealed.ts) and
+the seed and pinned v1 language assets, [a synthetic week](test/sealed.ts) and
 the [real import commands](test/import.test.ts). It needs no invitation,
 model, outside connection or personal data.
 
@@ -83,8 +83,12 @@ release privately. For an older SQLite layout, upgrade a separate duplicate
 with the current local app before taking a fresh stopped copy. Never edit
 the seal, reset the import receipt or clear a destination to force a retry.
 
-After both checks succeed, enable the account. This lets the hosted Journal
-resume work and change the records, ending the comparison window.
+After both checks succeed, keep the real account disabled until the
+[worker is running in live mode](RUNBOOK.md#operate-the-worker). Never use
+the `--synthetic` flag for an actual journal. An offline worker refuses to
+open enabled real accounts because the demo tutor can grade pending work.
+Enabling lets background work resume immediately, including model calls
+before sign-in, and ends the comparison window.
 
 ```sh
 node --env-file=/etc/journal/migrator.env hosted/operator.ts enable "$DEST"

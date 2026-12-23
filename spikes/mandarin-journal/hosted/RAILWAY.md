@@ -25,8 +25,9 @@ Start either profile with `bootstrap` for the initial database only. Edit
 [target.ts](../.railway/target.ts) in the deployment checkout, keep the
 checked-in placeholders out of the live settings and leave local values out
 of Git. Plan for one replica per service with the initial limits of one vCPU
-each, 512 MiB for web and 1 GiB each for worker and PostgreSQL. Check capacity
-against the intended number and size of journals. Allow headroom on the
+each, 512 MiB for web and 1 GiB each for worker and PostgreSQL. Check [capacity](../design/hosted-service.md#capacity)
+against all enabled journals, including idle users and the total size of
+their screenshots. Allow headroom on the
 database volume for image bytes and write traffic.
 
 ## Build one image
@@ -146,7 +147,9 @@ from `spikes/mandarin-journal` in the matching operator checkout.
    ```
 
    Follow the [runbook](RUNBOOK.md) for verified invitations, operator access,
-   learner time zones and any sealed import. Run these commands locally with
+   learner time zones and any sealed import. Use `--synthetic` for made-up
+   accounts. Keep real accounts disabled until a live worker is ready.
+   Run these commands locally with
    the tunnel open. Keep the sealed copy on the operator machine. Stop the
    tunnel with Ctrl+C when finished.
 6. Set the following service-specific variables before applying the graph.
@@ -161,7 +164,9 @@ from `spikes/mandarin-journal` in the matching operator checkout.
    | worker | Its own `JOURNAL_DB_PASSWORD` |
 
    Keep the Clerk secret key and shared credentials out of both services.
-   Leave model settings absent on first startup. The graph supplies
+   Leave model settings absent for the synthetic smoke test. An offline
+   worker refuses to open enabled accounts without the synthetic flag.
+   The graph supplies
    `JOURNAL_DB_HOST` from the private database service to both processes.
    It supplies web with `PORT=8080`, `JOURNAL_ORIGIN=https://` followed by
    the exact domain and, for trial only, `CLERK_INSTANCE=development`.
@@ -180,7 +185,7 @@ from `spikes/mandarin-journal` in the matching operator checkout.
 Use synthetic accounts first. A 200 response with body `ok` from
 `GET /health` confirms web startup. Check that worker is running the
 same digest and can finish work. Save a line and JPEG, reopen both after
-reloading, paste an article and set a bookmark. Switch accounts in the same
+reloading, import an article and set a bookmark. Switch accounts in the same
 browser and inspect the second journal, including after Back. Check that a
 learner cannot access Model activity, the dictionary tools or developer
 notes. Restart each process and verify the entries and bookmark again.
@@ -195,8 +200,9 @@ and `OPENROUTER_API_KEY` together. The graph leaves these three values
 under operator control. Starting a live worker can immediately send
 previously saved material to providers for pending work and practice
 preparation. Verify Tutor follow-up, a lookup and a full Practice session
-after enabling. To turn calls off stop the live worker, remove both keys
-and the mode setting, and restart it.
+after enabling. To turn calls off stop all workers and suspend web intake. Keep real
+accounts disabled before restarting in demo mode. Removing credentials
+while a real account is enabled makes the worker fail closed.
 
 For later releases rebuild from the tested revision, set the new image
 digest and inspect the plan. Stop web and worker before any schema change.

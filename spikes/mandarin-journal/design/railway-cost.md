@@ -1,5 +1,12 @@
 # What will grow the Journal’s Railway bill?
 
+**Historical estimate for the hosted prototype.** The figures and monitoring
+ideas below assume its separate workflows, heartbeat, backups and copy jobs.
+For the deployed design, budget for every resident journal, image bytes,
+and PostgreSQL queue writes. See [capacity](hosted-service.md#capacity)
+and [recovery compatibility](../hosted/RECOVERY.md). The previous monitoring
+commands are retired.
+
 Ranked by likely impact during personal use and the pilot. USD per 30 days,
 from the idle Singapore trial to ten heavy learners after a year. These are
 **scenario estimates**. No Railway account or private journal was measured.
@@ -33,17 +40,17 @@ and restore drills. Short container runs cannot predict sustained cost.
 ## What deserves a look?
 
 Use these investigation thresholds weekly and after a change. Keep the
-[recovery checks](../hosted/RECOVERY.md#routine-checks) unchanged.
+[recovery checks](../hosted/RECOVERY.md) unchanged.
 Unknown means no evidence. The trial lacks recovery evidence by design.
 
 | Question | Reading and trigger |
 | --- | --- |
 | Is fixed spend rising? | Usage → project run rate above $11 idle or up 25% at comparable load. Check credit and days remaining before each trial session. At $0.17/day a fresh $5 lasts under 30 days. |
 | Which process is responsible? | Service Metrics → Memory and CPU. Investigate a sustained extra 0.10 GB or 0.05 vCPU across services ($1/month each), especially worker plus postgres while quiet. |
-| Are copies getting expensive or unsafe? | After setup, `node hosted/recovery/cli.ts status` with the runbook environment. Each 100 MB increase in `offsiteBytes` adds $0.15/month. At 4 GB review staging space, duration and [single PUT capacity](../hosted/OFFSITE.md#set-up-once) before further growth. |
+| Are copies getting expensive or unsafe? | The former status command reported copy bytes. Each 100 MB increase in `offsiteBytes` adds $0.15/month. At 4 GB review staging space, duration and [single PUT capacity](../hosted/OFFSITE.md) before further growth. |
 | Is the database growing faster than expected? | Postgres Metrics → Volume Usage versus Railway capacity and status `freeMiB`. Investigate at 80% used, under 1 GiB free, or growth over 80 MB/active learner/month. A 500 MB trial volume cannot clear the free-space check. |
 | Is backup churn high despite stable data? | Postgres Metrics → public outbound GB/month and Railway Usage → bucket GB-month. After a full cycle, investigate either above twice K below at current size. Check full backup days separately from steady WAL traffic. |
-| Are pages or provider requests expensive? | Service Metrics → web + worker public outbound above 1 GB/active learner/month. Check repeated image downloads and [pending replies](../hosted/public/journal.js) first. |
+| Are pages or provider requests expensive? | Service Metrics → web + worker public outbound above 1 GB/active learner/month. Check repeated image downloads and pending replies first. |
 
 Only on a disk surprise, compare these byte readings a week apart in the
 operator’s private `psql` session on `journal`. If only the volume jumps,
@@ -62,7 +69,7 @@ alone predict neither compressed traffic nor billed CPU. Backup age tracks recov
 
 ## Store one answer, preserve its uses
 
-For the [hosted practice port](hosted-service.md#originals-and-history),
+For the [hosted practice port](hosted-service.md#what-travels-with-a-learner),
 commit the ordered attempt, event, evidence links and session change together.
 Use learner-scoped foreign keys, a unique submission receipt for retries
 and distinct presentation and teaching receipts. [Local attempts](../practice-storage.ts)
@@ -97,8 +104,8 @@ and [answerEvent](../journal.ts) already share an ID.
 
 ## Cheap follow-ups, only if the readings warrant them
 
-* [runWorker](../hosted/worker.ts) waits 250 ms between passes (up to
-  10.4 million/month) and [updates one row](../hosted/storage/migrations/009_restore.sql)
+* The prototype worker waited 250 ms between passes (up to
+  10.4 million/month) and updated one row
   about every 15 seconds (173,000 writes/month). Try backing off empty polls
   to 1 s while preserving heartbeat and testing pickup latency. Up to 75%
   fewer checks save $0.30/month if polling alone uses 0.02 vCPU. Assume
@@ -176,7 +183,7 @@ Use decimal GB for rough arithmetic.
 
 Start with one owner import of 50 MB each for T and J, even at ten learners.
 Replace with the same split on all-time bytes. Local image files count once
-per digest. [Hosted saves](../hosted/storage/captures.ts) can store the same JPEG again.
+per digest. Prototype hosted saves could store the same JPEG again.
 
 * Use cumulative T and J in GB at 0.5 and 12 months for monthly run rates.
   Volume V = 0.20 + 1.5T + 1.1J including indexes. Dump D = 0.01 + 0.5T + J.
