@@ -29,9 +29,9 @@ export async function availablePort() {
   return port;
 }
 
-export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z') {
+export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', options = {}) {
   if (process.env.JOURNAL_SCENARIOS === 'postgres')
-    return (await import('./hosted.mjs')).hostedJournal(t, scripts, start);
+    return (await import('./hosted.mjs')).hostedJournal(t, scripts, start, options);
   const folder = await mkdtemp(join(tmpdir(), 'journal-scenario-'));
   const models = providers(scripts);
   const failures = [];
@@ -64,7 +64,9 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z') {
         PATH: process.env.PATH, HOME: folder, TZ: 'UTC', JOURNAL_HOME: folder,
         JOURNAL_DB: join(folder, 'journal.sqlite'), JOURNAL_PORT: String(port),
         JOURNAL_LANGUAGE_RELEASE: 'seed', SCENARIO_TIME: String(now),
-        OPENAI_API_KEY: 'offline-openai', OPENROUTER_API_KEY: 'offline-router', OPENAI_AGENTS_DISABLE_TRACING: '1',
+        ...(options.models === 'off' ? { JOURNAL_DEMO: '1' }
+          : { OPENAI_API_KEY: 'offline-openai', OPENROUTER_API_KEY: 'offline-router' }),
+        OPENAI_AGENTS_DISABLE_TRACING: '1',
       },
       stdio: ['ignore', 'ignore', 'inherit', 'ipc'],
     });
@@ -117,8 +119,9 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z') {
     if (res.status !== 204 && res.status !== 304) return res.json();
   }
   const act = (action, status, headers) => json('/api/action', { id: crypto.randomUUID(), ...action }, status, headers);
+  if (options.load) await options.load(join(folder, 'journal.sqlite'));
   await launch();
-  await act({ type: 'settings', pictures: 'off' });
+  if (!options.load) await act({ type: 'settings', pictures: 'off' });
   return {
     act, request, json, calls: models.calls,
     state: () => json('/api/state'),

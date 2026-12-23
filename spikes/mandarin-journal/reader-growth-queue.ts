@@ -43,7 +43,7 @@ export function startReaderGrowth(ledger: ReturnType<typeof readerLedger>, catal
           attempts.delete(id);
         } catch (error) {
           // Keep this decision pending on disk while allowing later decisions through.
-          console.error('Reader catalog could not process decision', id, error instanceof Error ? error.name : 'Error');
+          console.error('Reader catalog could not process decision');
           const attempt = attempts.get(id) ?? 0;
           const delay = retryDelays[attempt];
           if (delay !== undefined) {

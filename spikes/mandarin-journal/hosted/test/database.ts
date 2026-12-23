@@ -28,7 +28,10 @@ export async function database(t: { after: (f: () => Promise<void>) => void }) {
   const importer = connect('journal_importer', name), web = connect('journal_web', name), worker = connect('journal_worker', name);
   t.after(async () => {
     await Promise.all([admin, migrator, importer, web, worker].map(pool => pool.end()));
-    try { await root.query('drop database ' + name + ' with (force)'); }
+    // pg-pool may resolve end() before the backend has received Terminate.
+    // Let DROP wait for those connections. FORCE races closing sockets and
+    // can conceal a server left running by the test.
+    try { await root.query('drop database ' + name); }
     finally { await root.end(); }
   });
   return { name, admin, migrator, importer, web, worker };

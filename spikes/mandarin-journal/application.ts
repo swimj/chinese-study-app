@@ -191,7 +191,8 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         if (req.headers['content-type']?.split(';')[0] !== 'application/json')
           throw new RequestError(415, 'Expected JSON.');
         const input = devNoteInput.safeParse(await body(req));
-        if (!input.success) throw new RequestError(400, 'Invalid developer note.');
+        if (!input.success || (typeof storage !== 'string' && !input.data.clientId))
+          throw new RequestError(400, 'Invalid developer note.');
         await json(201, notes.save(input.data));
         return;
       }

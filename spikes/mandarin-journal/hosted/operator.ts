@@ -14,6 +14,7 @@ try {
   } else throw new Error('Expected migrate | invite or operator user_ID timeZone [--disabled] | disable UUID | enable UUID');
 } catch (error) {
   if (error instanceof Error && 'code' in error && error.code === '23505') throw new Error('Already bound');
+  if (error instanceof Error && 'code' in error) throw new Error('Journal administration failed. Check the database, account and role.');
   throw error;
 } finally {
   await pool.end();

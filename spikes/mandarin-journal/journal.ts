@@ -4424,7 +4424,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
                   showSaved(latest.board, items.map(item => item.id), deleted => receiptPrecedes(deleted, visibilityRequest));
                 }
                 // The practice line names what is admitted now, by this judgment or before.
-                const admittedNow = admittedOf(db);
+                const admittedNow = practiceInputs().admitted();
                 reply = intakeReply(explanation, titles.filter((title) => admittedNow.has(title)));
               }
               activityOutcome(failure ? 'Failed' : reuse ? 'Reused' : intake.question ? 'Needs clarification' : 'Applied');
@@ -5452,7 +5452,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     actPractice: (a: Answer | QuickPracticeAction) =>
       act(a, () => transaction(db, 'BEGIN', () => recentPracticeView(read('practice'), a.type === 'flagExercise' ? a.attemptId : a.id))),
     /** Legacy target diagnostics, independent of the tutor's selections. */
-    priority: (now?: Date) => priorityOf(db, now),
+    priority: (now?: Date) => priorityOf(db, now, zoneOf(db), practiceInputs().lookupOutcomes()),
     close() {
       curation.close();
       releaseRecallClaim();

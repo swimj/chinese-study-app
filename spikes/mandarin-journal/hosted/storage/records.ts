@@ -151,8 +151,8 @@ export function detach({ db }: Projection) {
     if (!touched.has(name)) continue;
     const rows = db.prepare(`select rowid as rowid,* from ${quote(name)}
       where rowid in (select ordinal from changed where relation=?)`).all(name);
-    const removed = db.prepare(`select ordinal from changed where relation=?
-      except select rowid from ${quote(name)}`).all(name).map(row => row.ordinal);
+    const removed = db.prepare(`select distinct ordinal from changed where relation=?
+      and not exists (select 1 from ${quote(name)} where rowid=changed.ordinal)`).all(name).map(row => row.ordinal);
     if (!ordered(table) && removed.length) throw new Error('Unexpected sidecar deletion');
     batch.push({ table, rows, removed });
   }

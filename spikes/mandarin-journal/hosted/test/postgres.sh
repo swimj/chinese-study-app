@@ -29,6 +29,6 @@ case "${1:-test}" in
     export JOURNAL_SCENARIOS=postgres
     JOURNAL_PHONE=1 node --test scenarios/browser.test.mjs
     node --test hosted/test/screens.test.mjs ;;
-  benchmark) node hosted/test/benchmark.ts ;;
+  benchmark) node hosted/test/benchmark.ts && node --test hosted/test/benchmark-http.mjs ;;
   *) echo "Retired rehearsal or unsupported mode. See hosted/RUNBOOK.md." >&2; exit 1 ;;
 esac

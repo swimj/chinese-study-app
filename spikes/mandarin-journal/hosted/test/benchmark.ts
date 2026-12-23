@@ -17,12 +17,65 @@ import { queue, scoped } from '../storage/transaction.ts';
 import { insertSource, detach, hydrate } from '../storage/records.ts';
 import { database } from './database.ts';
 
-const dir = mkdtempSync(join(tmpdir(), 'large-journal-'));
-const file = join(dir, 'synthetic.sqlite');
-let cleanup: () => Promise<void>;
-const pools = await database({ after(f) { cleanup = async () => { await f(); }; } });
-const owner = crypto.randomUUID();
-try {
+if (import.meta.main) await compareRules();
+
+async function compareRules() {
+  const dir = mkdtempSync(join(tmpdir(), 'large-journal-'));
+  const file = join(dir, 'synthetic.sqlite');
+  let cleanup: () => Promise<void>;
+  const pools = await database({ after(f) { cleanup = async () => { await f(); }; } });
+  const owner = crypto.randomUUID();
+  try {
+    const { sqlite, rows, state, lookups } = await largeJournal(file);
+    console.log({ bytes: Buffer.byteLength(JSON.stringify(rows)), attempts: rows.practice_attempts.length,
+      events: rows.events.length, saved: state.saved.length, turns: state.threads.flatMap(t => t.turns).length });
+    await provision(pools.migrator, owner, state.settings.timeZone!);
+    const [scope] = await queue(pools.worker);
+    await scoped(pools.worker, scope, async client => {
+      await insertSource(client, owner, rows, { attachments: new Map(), devNotes: new Map(), lookups,
+        catalog: undefined, previousCatalog: undefined, historicalSenses: [] });
+      await client.query('update journal.settings set initialized=true');
+    });
+    const start = performance.now();
+    const projection = await scoped(pools.worker, scope, client => hydrate(client, owner, state.settings.timeZone!, true));
+    console.log('cold load (ms)', Math.round(performance.now() - start));
+    for (const storage of [file, projection]) {
+      const db = typeof storage === 'string' ? sqlite : storage.db;
+      const journal = openJournal(storage, undefined, createActivity(db));
+      const publish = async () => {
+        const batch = typeof storage !== 'string' && detach(storage);
+        if (batch) await scoped(pools.worker, scope, batch);
+      };
+      await journal.curate();
+      await publish();
+      const timings: Record<string, number> = {};
+      for (const [name, work] of Object.entries({
+        state: () => journal.get(),
+        practice: () => journal.getPractice(),
+        save: () => journal.act({ id: crypto.randomUUID(), type: 'capture', captureKind: 'phrase', text: '合影', captureIntent: 'keep' }),
+        selection: () => demoCuration(curationView(collectCuration(db, storage, new Date()).input)),
+        curate: () => journal.curate(),
+      })) {
+        const samples = [];
+        for (let i = 0; i < 6; i++) {
+          const start = performance.now();
+          JSON.stringify(await work());
+          await publish();
+          if (i) samples.push(performance.now() - start);
+        }
+        timings[name] = Math.round(samples.sort((a,b) => a-b)[2] * 10) / 10;
+      }
+      console.log(typeof storage === 'string' ? 'SQLite' : 'PostgreSQL', timings);
+      journal.close();
+      db.close();
+    }
+  } finally {
+    await cleanup!();
+    rmSync(dir, { recursive: true, force: true });
+  }
+}
+
+export async function largeJournal(file: string) {
   await buildFixture(file);
   const sqlite = new DatabaseSync(file);
   createActivity(sqlite);
@@ -44,49 +97,5 @@ try {
   sqlite.exec('commit');
   const rows = readTables(sqlite);
   const lookups = new Map([...readerLedger(file).rows()].map(row => [row.id, row]));
-  console.log({ bytes: Buffer.byteLength(JSON.stringify(rows)), attempts: rows.practice_attempts.length,
-    events: rows.events.length, saved: state.saved.length, turns: state.threads.flatMap(t => t.turns).length });
-  await provision(pools.migrator, owner, state.settings.timeZone!);
-  const [scope] = await queue(pools.worker);
-  await scoped(pools.worker, scope, async client => {
-    await insertSource(client, owner, rows, { attachments: new Map(), devNotes: new Map(), lookups,
-      catalog: undefined, previousCatalog: undefined, historicalSenses: [] });
-    await client.query('update journal.settings set initialized=true');
-  });
-  const start = performance.now();
-  const projection = await scoped(pools.worker, scope, client => hydrate(client, owner, state.settings.timeZone!, true));
-  console.log('cold load (ms)', Math.round(performance.now() - start));
-  for (const storage of [file, projection]) {
-    const db = typeof storage === 'string' ? sqlite : storage.db;
-    const journal = openJournal(storage, undefined, createActivity(db));
-    const publish = async () => {
-      const batch = typeof storage !== 'string' && detach(storage);
-      if (batch) await scoped(pools.worker, scope, batch);
-    };
-    await journal.curate();
-    await publish();
-    const timings: Record<string, number> = {};
-    for (const [name, work] of Object.entries({
-      state: () => journal.get(),
-      practice: () => journal.getPractice(),
-      save: () => journal.act({ id: crypto.randomUUID(), type: 'capture', text: '合影', captureIntent: 'keep' }),
-      selection: () => demoCuration(curationView(collectCuration(db, storage, new Date()).input)),
-      curate: () => journal.curate(),
-    })) {
-      const samples = [];
-      for (let i = 0; i < 6; i++) {
-        const start = performance.now();
-        JSON.stringify(await work());
-        await publish();
-        if (i) samples.push(performance.now() - start);
-      }
-      timings[name] = Math.round(samples.sort((a,b) => a-b)[2] * 10) / 10;
-    }
-    console.log(typeof storage === 'string' ? 'SQLite' : 'PostgreSQL', timings);
-    journal.close();
-    db.close();
-  }
-} finally {
-  await cleanup!();
-  rmSync(dir, { recursive: true, force: true });
+  return { sqlite, rows, state, lookups };
 }
