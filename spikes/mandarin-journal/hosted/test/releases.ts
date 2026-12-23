@@ -48,10 +48,11 @@ export async function releases(pool: Pool, admin: Pool) {
   const a = await activate(root, pool, one);
   const wrongRoot = mkdtempSync(process.env.JOURNAL_TEST_SOCKET + '/unmounted-');
   await assert.rejects(prepare(wrongRoot, pool, dir, one, dir), /history/);
-  const two = fixture(dir, 2);
+  const two = { ...fixture(dir, 2), profile: 'trial' as const, domain: 'example.up.railway.app' };
   const pending = await prepare(root, pool, dir, two, dir);
   assert.match((await lookup(root, pending.maintenance)).error!, /pending/);
   await assert.rejects(activate(root, pool, one), /differs/);
+  await assert.rejects(activate(root, pool, { ...two, profile: 'standard' }), /differs/);
   const b = await activate(root, pool, two);
   const rows = (await admin.query('select deployment, manifest_sha256 from control.activations order by sequence')).rows;
   assert.deepEqual(rows, [a,b].map(entry => ({ deployment: entry.deployment, manifest_sha256: entry.sha256 })));
@@ -67,6 +68,7 @@ export async function releases(pool: Pool, admin: Pool) {
     assert.equal(output.status, 0);
     assert.deepEqual(output.language, release.language);
     assert.equal(output.git, release.git);
+    assert.equal(output.profile, release === one ? 'standard' : 'trial');
     assert.equal(output.manifestSha256, entry.sha256);
     assert.equal(output.appImage, release.appImage);
     assert.doesNotMatch(readFileSync(join(root, entry.deployment,'release.json'),'utf8'), /SECRET_NOTE|\.env/);

@@ -17,11 +17,14 @@ export function origin(key: string) {
 }
 
 export function browserConfig() {
+  const instance = process.env.CLERK_INSTANCE ?? 'production';
+  if (instance !== 'production' && instance !== 'development') throw new Error('Invalid CLERK_INSTANCE');
   const issuer = origin('CLERK_ISSUER');
   const publishable = required('CLERK_PUBLISHABLE_KEY');
-  if (!/^pk_live_[A-Za-z0-9_-]+={0,2}$/.test(publishable) ||
-      Buffer.from(publishable.slice(8), 'base64url').toString() !== new URL(issuer).host + '$') {
-    throw new Error('CLERK_PUBLISHABLE_KEY must match the production CLERK_ISSUER');
+  const parts = /^pk_(live|test)_([A-Za-z0-9_-]+={0,2})$/.exec(publishable);
+  if (!parts || parts[1] !== (instance === 'development' ? 'test' : 'live') ||
+      Buffer.from(parts[2], 'base64url').toString() !== new URL(issuer).host + '$') {
+    throw new Error('CLERK_PUBLISHABLE_KEY must match CLERK_INSTANCE and CLERK_ISSUER');
   }
   const bytes = Buffer.from(required('CLERK_PUBLIC_DER'), 'base64');
   if (createHash('sha256').update(bytes).digest('hex') !== required('CLERK_KEY_SHA256')) {

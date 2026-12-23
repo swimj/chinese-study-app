@@ -246,20 +246,44 @@ doesn't exercise real Clerk, external providers, a public host or restoration.
 
 ## Owner setup
 
-1. Point a fresh hostname at the server. Allow inbound HTTP and HTTPS for
-   Caddy and restrict SSH to operators. Keep port 8787 and PostgreSQL private.
-   Configure a dedicated production Clerk instance, its DNS records, the
-   Journal HTTPS origin and return URL `/`. Use
-   [restricted access](https://clerk.com/docs/guides/secure/restricting-access),
-   single-session mode and a direct sign-in method such as email code. Complete
-   invitations through Clerk. Verify each resulting user ID in the dashboard.
+1. For Railway start at [step 5](RAILWAY.md#owner-checklist-for-a-new-project)
+   with the selected web hostname. For Linux point a fresh hostname at the
+   server, allow inbound HTTP and HTTPS for Caddy and restrict SSH to operators.
+   Keep port 8787 and PostgreSQL private.
+
+   **Railway trial only** — Use a dedicated Clerk development instance.
+   The trial profile sets `CLERK_INSTANCE=development` on web and requires
+   its development publishable key. Use the instance's Frontend API origin
+   for `CLERK_ISSUER` and the generated HTTPS origin for `JOURNAL_ORIGIN`.
+   [Development sessions](https://clerk.com/docs/guides/development/managing-environments)
+   can carry sensitive information in query strings. Use the embedded sign-in
+   form at the Journal root and check redirects and logs privately.
+
+   **Standard and Linux** — Use a dedicated production Clerk instance, its DNS
+   records and live publishable key. Web defaults to production.
+
+   **Both** — Use the exact Journal HTTPS origin and return to `/`. Development
+   [home origin detection](https://clerk.com/docs/guides/account-portal/getting-started)
+   depends on the browser. Choose [Invite-only](https://clerk.com/docs/guides/secure/restricting-access),
+   single-session mode and a direct sign-in method such as email code. Use two
+   synthetic identities with distinct inbox aliases you control. Complete
+   Clerk invitations through the Account Portal and verify each user ID in
+   the dashboard. With the trial web service still offline, accepting an
+   invitation can land on Clerk's default page. Confirm both users appear
+   in Clerk. Only the later Journal `invite` command binds a learner.
+   Test sign-in at the Journal address after deployment.
 2. Use standard [v2 session tokens](https://clerk.com/docs/guides/sessions/session-tokens)
    with the default short lifetime, a matching Frontend API issuer and exact
    Journal authorized party. Avoid custom templates or impersonation. Keep
-   server time synchronized. Record the live publishable key and obtain the
+   server time synchronized. Privately record the matching publishable key and obtain the
    instance's [RSA public key](https://clerk.com/docs/guides/sessions/manual-jwt-verification).
+   In [API keys](https://dashboard.clerk.com/~/api-keys), find **Signing keys**.
+   Click the eye on the **Active** row and copy the public key in PEM
+   format, including its BEGIN and END lines. Leave **Quick copy** closed
+   because it also includes the Clerk secret key.
    Convert the public PEM to single-line base64 DER and check its fingerprint
-   against an independently trusted copy. Repeat on rotation and restart web.
+   against an independently trusted copy. The commands print key material.
+   Run them in a private terminal. Repeat on rotation and restart web.
 
 ```sh
 openssl pkey -pubin -in clerk.pem -outform DER | openssl base64 -A

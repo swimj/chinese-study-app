@@ -199,6 +199,8 @@ const server = createServer({ requestTimeout: 30000, headersTimeout: 10000, conn
     "default-src 'none'", "base-uri 'none'", "frame-ancestors 'none'", "form-action 'self'",
     "style-src 'self' 'unsafe-inline'", "img-src 'self' blob: data: https://img.clerk.com",
     "font-src 'self' data:", 'frame-src https://challenges.cloudflare.com ' + config.issuer,
+    // Clerk starts its browser timers from locally generated worker scripts.
+    'worker-src blob:',
     "script-src 'self' https://challenges.cloudflare.com https://*.protect.clerk.com " + config.issuer,
     "connect-src 'self' https://*.protect.clerk.com:* " + config.issuer,
   ].join('; '));

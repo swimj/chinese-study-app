@@ -14,13 +14,15 @@ const imageDigest = z.string().regex(/^sha256:[a-f0-9]{64}$/);
 const descriptor = z.object({ digest: imageDigest });
 const image = z.object({ schemaVersion: z.literal(2), config: descriptor, layers: z.array(descriptor).min(1) });
 const metadata = z.strictObject({
+  // Releases before the trial option always used custom DNS, production Clerk and copy.
+  profile: z.enum(['standard', 'trial']).default('standard'),
   git: z.string().regex(/^[a-f0-9]{40}$/),
   domain: z.hostname(),
   appImage: z.string().regex(/^[a-z0-9.-]+\/[a-z0-9._/-]+@sha256:[a-f0-9]{64}$/),
   postgresImage: imageDigest,
   language: z.strictObject({ id: z.string().regex(/^v[1-9]\d*$/), digest }),
 });
-export type Metadata = z.infer<typeof metadata>;
+export type Metadata = z.input<typeof metadata>;
 const manifest = metadata.extend({
   postgresVersion: z.int().min(170000).max(179999),
   migrations: z.array(z.string().regex(/^\d{3}_[a-z_]+$/)).min(1),
@@ -215,9 +217,9 @@ export async function lookup(root: string, target: string, from?: string, throug
     return { window, error: entry ? 'Maintenance or activation pending' : 'No recorded activation' };
   }
   try {
-    const { git, domain, language, appImage, postgresImage, postgresVersion, migrations } = await verify(root, entry);
+    const { profile, git, domain, language, appImage, postgresImage, postgresVersion, migrations } = await verify(root, entry);
     return { window, deployment: entry.deployment, manifestSha256: entry.sha256, git, language,
-      domain, appImage, postgresImage, postgresVersion, migrations, migration: migrations.at(-1) };
+      profile, domain, appImage, postgresImage, postgresVersion, migrations, migration: migrations.at(-1) };
   } catch (error) {
     return { window, error: error instanceof RecoveryError ? error.message : 'Invalid release record' };
   }
@@ -247,6 +249,7 @@ export async function restoredRelease(root: string, db: PoolClient,
   if (result.postgresVersion !== server.version || result.postgresImage !== input.postgresImage) {
     throw new RecoveryError('Restored PostgreSQL build mismatch');
   }
+  if (result.profile !== (input.profile ?? 'standard')) throw new RecoveryError('Railway profile mismatch');
   if (result.appImage !== input.appImage || result.git !== input.git || result.domain !== input.domain) {
     throw new RecoveryError('Application build, revision or domain mismatch');
   }
