@@ -139,13 +139,14 @@ test('point at a photo and reopen the original from the Scrapbook List', async (
   const listed = page.locator('#saved-items .saved-photo');
   await expect(listed.locator('.photo-mark')).toBeVisible();
   await expect(listed).toHaveAttribute('href', path);
-  await listed.scrollIntoViewIfNeeded();
-  await page.screenshot({ path: info.outputPath('scrapbook-list.png'), scale: 'css' });
   const opened = page.waitForEvent('popup');
-  await listed.press('Enter');
+  // Entering List refreshes progress and can replace the initial link.
+  // Click re-resolves the locator during scrolling if that happens.
+  await listed.click();
   const original = await opened;
   await expect(original).toHaveURL(fixtureURL + path);
   await original.close();
+  await page.screenshot({ path: info.outputPath('scrapbook-list.png'), scale: 'css' });
 });
 
 test('point and ask about the situation in the whole picture', async ({ page }) => {
