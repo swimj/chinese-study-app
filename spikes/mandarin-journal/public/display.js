@@ -1,3 +1,4 @@
+import { journalRequest } from './session.js';
 // A projected card can sit in a hidden room indefinitely. Report committed
 // content only after a frame on screen, using the stored IDs, never its text.
 const sent = new Set();
@@ -31,7 +32,7 @@ function confirmVisible() {
 
 async function report(displays) {
   try {
-    const response = await fetch('/api/display', {
+    const response = await journalRequest('/api/display', {
       method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(displays), keepalive: true,
     });

@@ -1,17 +1,16 @@
-import { attachmentUrl, prepareScreenshot } from './images.js';
+import { showScreenshot, attachmentUrl, prepareScreenshot } from './images.js';
 import { withIcon } from './icons.js';
 
 export function thumbnail(id) {
   const url = attachmentUrl(id);
   if (!url) return;
   const open = document.createElement('a');
-  open.href = url;
   open.className = 'message-attachment';
   open.target = '_blank';
   open.rel = 'noopener';
   open.ariaLabel = 'Open screenshot in a new tab';
   const image = document.createElement('img');
-  image.src = url;
+  showScreenshot(image, url, open);
   image.alt = 'Screenshot';
   open.append(image);
   return open;
@@ -95,8 +94,7 @@ export function createChatImages({ ui, persist, uploadScreenshot }) {
       add.hidden = attached(id);
       add.disabled = !id || Boolean(pending(id));
       image.hidden = !url;
-      if (url && image.getAttribute('src') !== url) image.src = url;
-      if (!url) image.removeAttribute('src');
+      showScreenshot(image, url);
       remove.hidden = !attached(id);
       retry.hidden = !draft?.failed;
       const message = draft?.status || (url ? 'Image attached.' : '');

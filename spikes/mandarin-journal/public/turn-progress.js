@@ -1,4 +1,4 @@
-import { attachmentUrl } from './images.js';
+import { showScreenshot, attachmentUrl } from './images.js';
 
 // Practice shows the same small ellipsis for routine waits. The live region
 // enclosing it still announces what the learner is waiting for.
@@ -42,8 +42,7 @@ export function createTurnProgress({ get, retryPending }) {
     if (box.parentElement !== container) container.insertBefore(box, before);
     const screenshot = attachmentUrl(attachmentId);
     image.hidden = !screenshot;
-    if (screenshot && image.getAttribute('src') !== screenshot) image.src = screenshot;
-    else if (!screenshot) image.removeAttribute('src');
+    showScreenshot(image, screenshot);
     if (submitted.textContent !== text) submitted.textContent = text;
     submitted.hidden = !text;
     if (source.textContent !== context) source.textContent = context;

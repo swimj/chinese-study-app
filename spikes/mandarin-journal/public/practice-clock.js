@@ -1,3 +1,4 @@
+import { journalRequest } from './session.js';
 export const IDLE_MS = 2 * 60_000;
 const CHECKPOINT_MS = 5_000;
 
@@ -37,7 +38,7 @@ export function practiceClock(save) {
 
 export function trackPractice() {
   const clock = practiceClock(interval => {
-    void fetch('/api/practice/time', {
+    void journalRequest('/api/practice/time', {
       method: 'POST', keepalive: true, headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(interval),
     }).catch(() => {}); // The next checkpoint or action includes the same interval.

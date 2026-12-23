@@ -1,4 +1,6 @@
-import { preparationStory } from './preparation-story.js';
+const root = import.meta.url.startsWith('blob:') ? location.origin : import.meta.url;
+const { operatorModule, journalRequest, session, readDraft, writeDraft } = await import(new URL('./session.js', root));
+const { preparationStory } = await operatorModule('preparation-story.js');
 
 // Costs are often a fraction of a cent. Keep metered zero and unknown distinct.
 const dollars = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD', maximumFractionDigits: 6 });
@@ -32,7 +34,7 @@ function setupTimeZone(select) {
     select.append(new Option(label, zone));
   }
   try {
-    const saved = localStorage.getItem(zoneKey);
+    const saved = session ? readDraft(zoneKey) : localStorage.getItem(zoneKey);
     if (zones.has(saved)) select.value = saved;
   } catch {
     // Storage may be blocked. UTC is the first option.
@@ -145,7 +147,7 @@ function comparisonNote(comparison) {
 }
 function receiptLink(label, decisionId) {
   const link = node('a', label);
-  link.href = '/operator/dictionary?' + new URLSearchParams({ view: 'changes', q: decisionId });
+  link.href = (session ? '/?operator=dictionary#' : '/operator/dictionary?') + new URLSearchParams({ view: 'changes', q: decisionId });
   return link;
 }
 function lookupComparison(comparison, recheckId) {
@@ -518,7 +520,8 @@ function startPage() {
     clock = activityClock(zone.value);
     paintTimes(byId('activity-data'));
     try {
-      localStorage.setItem(zoneKey, zone.value);
+      if (session) writeDraft(zoneKey, zone.value);
+      else localStorage.setItem(zoneKey, zone.value);
     } catch {
       // The selection still works for this visit.
     }
@@ -872,7 +875,7 @@ function startPage() {
     status.textContent = session ? 'Loading session…' : 'Loading action…';
     try {
       const path = session ? 'session/' + encodeURIComponent(session) : encodeURIComponent(button.dataset.action);
-      const response = await fetch('/api/operator/activity/' + path, { signal });
+      const response = await journalRequest('/api/operator/activity/' + path, { signal });
       if (!response.ok) throw Error(String(response.status));
       const detail = await response.json();
       if (signal.aborted) return;
@@ -915,7 +918,7 @@ function startPage() {
     byId('status').textContent = 'Loading activity…';
     byId('activity-data').hidden = true;
     try {
-      const response = await fetch('/api/operator/activity?hours=' + hours, { signal: request.signal });
+      const response = await journalRequest('/api/operator/activity?hours=' + hours, { signal: request.signal });
       if (!response.ok) throw Error(String(response.status));
       const snapshot = await response.json();
       if (request.signal.aborted) return;
@@ -968,4 +971,4 @@ function startPage() {
   void load();
 }
 
-if (typeof document !== 'undefined') startPage();
+if (typeof document !== 'undefined' && !session?.signal.aborted) startPage();

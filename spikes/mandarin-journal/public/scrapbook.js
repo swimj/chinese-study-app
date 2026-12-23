@@ -3,7 +3,7 @@ import { trackDisplay } from './display.js';
 // Everything here is derived from journal state; nothing is invented or stored.
 
 import { importedDocument, readingPreviewUrl } from './reading.js';
-import { attachmentUrl } from './images.js';
+import { showScreenshot, attachmentUrl } from './images.js';
 import { createPhotoFocus } from './photo-focus.js';
 
 const hanzi = /[㐀-鿿]/;
@@ -646,7 +646,7 @@ export function createScrapbook({ host, viewport, world, node, link, getState, r
         open.rel = 'noopener';
         open.ariaLabel = 'Open saved photo in a new tab';
         const image = node('img');
-        image.src = photo;
+        showScreenshot(image, photo, open);
         image.alt = 'Saved photo';
         open.append(image);
         createPhotoFocus(open).set(scrap.focus);

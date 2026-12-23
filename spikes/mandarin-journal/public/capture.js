@@ -1,7 +1,7 @@
 import { createPhotoFocus } from './photo-focus.js';
 import { createCaptureChoices } from './capture-choices.js';
 import { setComposerValue } from './composers.js';
-import { attachmentUrl, prepareScreenshot } from './images.js';
+import { showScreenshot, attachmentUrl, prepareScreenshot } from './images.js';
 
 export function replyTarget(state, message) {
   if (message?.role !== 'assistant') return;
@@ -380,8 +380,7 @@ export function createCapture({ get, submit, canSubmit, ui, persist, refresh, op
     if (id) ui.wordAttachmentId = id;
     else delete ui.wordAttachmentId;
     const url = previewUrl || attachmentUrl(id);
-    if (url) image.src = url;
-    else image.removeAttribute('src');
+    showScreenshot(image, url);
   }
   function setDraft(item, blob) {
     actions.close();
