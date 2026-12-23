@@ -117,7 +117,7 @@ test('wall offers point to the current session, exact paragraph, conversation an
   const wall = offers(state);
   assert.equal(wall.practice, 'Resume practice');
   assert.equal(wall.practiceTime, '8 min to target');
-  assert.equal(wall.reading.href, '#read/source/kiosk%2Fp2');
+  assert.equal(wall.reading.href, '#read/source/kiosk');
   assert.equal(wall.reading.paragraphId, 'p2');
   assert.equal(wall.reading.progress.percent, 81);
   assert.equal(wall.conversation.id, 'library');

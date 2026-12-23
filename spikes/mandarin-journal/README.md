@@ -78,6 +78,8 @@ Keyboard users can reach the room controls with **Jump to room tools** at the st
 
 In Read, **Set bookmark** saves the paragraph at your current scroll position. **Go to bookmark** returns there. The bookmark also advances automatically as you scroll further. To resume at an earlier paragraph, scroll back and choose **Set bookmark**. Reaching the last paragraph marks the reading finished, including when you open a one-paragraph reading. It stays finished when you reread it or move its bookmark.
 
+When you open a reading from Home or Library, reloading takes you to your latest bookmark. A link to a passage or margin note keeps opening there on reload until you read past your bookmark or save a new one with **Set bookmark**.
+
 You can answer a practice card as soon as you return from Read. The journal saves your place in the background and retries after a connection failure, even if you reload the same tab with session storage enabled. When you choose **Set bookmark**, look for **Bookmark set** or use **Retry** if the connection fails.
 
 Choose **Scrapbook** on Home to open the table. Each conversation and reading has its own cluster of pieces. A check by a reading means you’ve reached its end. Whole readings saved in older journals still appear among your pieces. Words without a source collect under Loose ends. Drag or scroll to move around the desktop table, pinch or Ctrl/⌘-scroll to zoom, or choose **See everything** from its menu. The phone lays out the clusters vertically.
