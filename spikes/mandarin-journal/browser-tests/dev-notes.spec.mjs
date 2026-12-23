@@ -43,7 +43,11 @@ test.describe('developer mode', () => {
   test.use({ fixtureDeck: 'keyboard', devNotes: true });
 
   test('save and cancel preserve a practice answer and its focus', async ({ page, request, fixtureURL, isMobile }, info) => {
+    // The note describes the rendered snapshot. Reporting the browser's
+    // time zone can advance the server revision after that initial read.
+    const loaded = page.waitForResponse(fixtureURL + '/api/state');
     await page.goto(fixtureURL + '/#practice');
+    const state = await (await loaded).json();
     const answer = page.locator('#practice-body').getByRole('textbox');
     await answer.fill('只');
     if (isMobile) {
@@ -52,7 +56,6 @@ test.describe('developer mode', () => {
       await expect(note(page)).toBeHidden();
       return;
     }
-    const state = await (await request.get(fixtureURL + '/api/state')).json();
     const posts = [];
     page.on('request', req => {
       // The practice card can independently confirm its first paint.

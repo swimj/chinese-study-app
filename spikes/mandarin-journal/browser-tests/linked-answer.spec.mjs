@@ -355,8 +355,14 @@ test('a linked answer picks up tutor feedback as soon as it is written', async (
   await feedbackReads(page, records, 40);
   await page.goto('/' + attemptHref(attempt.id));
   const detail = page.locator('#attempt-detail');
-  await expect(detail.locator('.result')).toHaveText('今天');
+  // The feedback also contains keyboard shortcuts for looking up Han characters.
+  const feedback = () => detail.locator('.result').evaluate(el => {
+    const copy = el.cloneNode(true);
+    copy.querySelectorAll('[data-lookup-ignore]').forEach(node => node.remove());
+    return copy.textContent;
+  });
+  await expect.poll(feedback).toBe('今天');
   records[0] = { ...attempt, pendingFeedback: false, result: { correct: false, feedback: '今天 means today.' } };
-  await expect(detail.locator('.result')).toHaveText('今天 means today.');
+  await expect.poll(feedback).toBe('今天 means today.');
   await expect(detail.getByRole('link', { name: /Older|Newer/ })).toHaveCount(0);
 });
