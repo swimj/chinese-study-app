@@ -115,8 +115,6 @@ test('the browser’s zone becomes the learner’s setting; without one the serv
     assert.equal(j.get().settings.timeZone, NY);
     assert.equal(actionSchema.safeParse({ id: randomUUID(), type: 'timeZone', timeZone: 'Mars/Olympus' }).success, false);
     await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'Asia/Shanghai' });
-    await j.act({ id: randomUUID(), type: 'settings', pictures: 'quiet' });
-    assert.deepEqual(j.get().settings, { pictures: 'quiet', timeZone: 'Asia/Shanghai' }, 'other settings keep the zone');
   } finally {
     j.close();
   }

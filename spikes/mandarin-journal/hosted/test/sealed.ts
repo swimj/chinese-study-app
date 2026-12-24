@@ -42,7 +42,7 @@ function scheduleReview(db: DatabaseSync) {
 
 // A week of ordinary offline practice plus history and interrupted work that
 // a running journal would immediately resume. No provider or network required.
-export async function sealedJournal(release = 'seed', { pending = true, marker = 80, operator = true } = {}) {
+export async function sealedJournal(release = 'seed', { pending = true, marker = 80, operator = true, legacyPictures = false } = {}) {
   const root = mkdtempSync(join(realpathSync(tmpdir()), 'sealed-'));
   const copy = join(root, 'copy'), manifest = join(root, 'manifest.json');
   mkdirSync(copy);
@@ -184,21 +184,22 @@ export async function sealedJournal(release = 'seed', { pending = true, marker =
       db.prepare("insert into tutor_action_confirmations values (?,'note',?,null)").run(interrupted.id,
         JSON.stringify({ request: interrupted, reply: 'Pending', source: '', action: { kind: 'note', title: 'Held', detail: '' } }));
     }
-    const anchor = { kind: 'word' as const, id: word };
-    const judgment = { referent: 'concrete', senseMatch: 'entity', addedValue: 'recognition', truthfulness: 'real',
-      tone: 'fits', reasons: { referent: 'a', senseMatch: 'b', addedValue: 'c', truthfulness: 'd', tone: 'e' } } as const;
-    state.media.push({ id: media, anchor, kind: 'image', origin: 'system', caption: '伞', createdAt: at,
-      source: { provider: 'wikidata-commons', pageUrl: 'https://example.test/source', thumbUrl: 'https://example.test/image' },
-      credit: { author: 'Example', text: 'Example photographer' }, license: { code: 'CC0', url: 'https://example.test/license' },
-      reactions: { kept: at }, ceiling: 'placed', judgment });
-    const removed = randomUUID();
-    state.media.push({ ...state.media.at(-1)!, id: removed, caption: 'Removed media' });
-    state.board.deletedPieces.unshift({ kind: 'media', pieceId: removed, actionId: randomUUID() });
-    state.mediaDecisions.push({ at, anchor, judgment, ceiling: 'placed', mediaId: media },
-      { at, anchor: { kind: 'reading', id: 'riverside-kiosk' }, judgment, ceiling: 'none' });
-    state.mediaJobs.push({ id: work, anchor, status: 'pending', queuedAt: at });
     state.learning = [{ text: 'Early lesson', source: 'Archive' }];
-    state.settings.pictures = 'quiet';
+    if (legacyPictures) {
+      const anchor = { kind: 'word', id: word };
+      const picture = { id: media, anchor, kind: 'image', origin: 'system', caption: 'PRIVATE_SYNTHETIC',
+        source: { provider: 'wikidata-commons', pageUrl: 'https://example.test/source' }, reactions: { kept: at } };
+      const removed = randomUUID();
+      Object.assign(state, {
+        media: [picture, { ...picture, id: removed }],
+        mediaDecisions: [{ at, anchor, mediaId: media }, { at, anchor: { kind: 'reading', id: 'riverside-kiosk' } }],
+        mediaJobs: [{ id: work, anchor, status: 'pending', queuedAt: at }],
+        settings: { ...state.settings, pictures: 'quiet' },
+        board: { ...state.board, deletedPieces: [
+          { kind: 'media', pieceId: removed, actionId: randomUUID() }, ...state.board.deletedPieces,
+        ] },
+      });
+    }
     db.prepare('update journal set body=?').run(JSON.stringify(state));
     db.prepare('update events set at=null where id=?').run(hidden);
     appendEvent(db, { id: randomUUID(), at, kind: 'admissionWithdrawn', surface: 'practice',

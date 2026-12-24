@@ -51,5 +51,5 @@ resulting work. They cannot judge the real tutor's Mandarin or choices.
 These are small, single-learner journals with the bundled seed dictionary.
 Large histories, long graduation schedules, every card type, external
 intake, web fetching and PDF extraction need separate checks. Pasting text
-exercises reading without a live site. The tests omit automatic pictures
-and the Scrapbook table, and make no claims about migration or user isolation.
+exercises reading without a live site. The tests omit the Scrapbook table
+and make no claims about migration or user isolation.

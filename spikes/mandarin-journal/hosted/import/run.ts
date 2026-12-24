@@ -18,11 +18,7 @@ function prepare(source: Source) {
   const { rows, state } = source;
   rows.journal[0].body = serializeJournal({
     ...state,
-    settings: { ...state.settings, timeZone: source.manifest.timeZone, pictures: 'off' },
-    board: { ...state.board, deletedPieces: state.board.deletedPieces.filter((piece) => piece.kind !== 'media') },
-    media: [],
-    mediaJobs: [],
-    mediaDecisions: [],
+    settings: { ...state.settings, timeZone: source.manifest.timeZone },
   });
   // Copy the pending work itself. Only a process in the destination can own it.
   if (state.practice.pendingRecall?.grader) {

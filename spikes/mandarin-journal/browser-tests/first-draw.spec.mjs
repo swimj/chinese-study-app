@@ -114,7 +114,6 @@ test('Long offers and empty rooms share the same slots on a phone', async ({ pag
       if (empty) {
         state.saved = [];
         state.tutor = [];
-        state.media = [];
         state.wordIntakes = [];
         state.board.archivedGroups = [...state.threads.map(t => 'chat:' + t.id),
           ...state.reading.documents.map(d => 'read:' + d.id)];

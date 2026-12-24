@@ -36,7 +36,7 @@ async function journal(t, { page, initial, onAction, onReading }) {
   reading.documents = [];
   reading.recentIds = [];
   const state = {
-    mode: 'demo', settings: { pictures: 'off', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
+    mode: 'demo', settings: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone },
     activeThreadId: 'first', threads: [{ id: 'first', title: 'First' }], chat: [], tutor: [],
     activity: [], annotationThreads: [], reflections: [], board: { deletedPieces: [] }, reading,
     saved: [], wordIntakes: [], practice: { mode: 'Daily mix', done: false }, attempts: [],

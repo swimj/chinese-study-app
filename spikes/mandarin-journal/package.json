@@ -25,7 +25,6 @@
     "journal:backup": "node journal-cli.ts backup",
     "journal:copy-live": "node journal-cli.ts copy-live",
     "journal:fixture": "node journal-cli.ts fixture",
-    "journal:media-report": "node media-report.ts",
     "check": "tsc --noEmit",
     "test:scenarios": "node --test --test-concurrency=3 scenarios/*.test.mjs",
     "test:browser": "playwright test",

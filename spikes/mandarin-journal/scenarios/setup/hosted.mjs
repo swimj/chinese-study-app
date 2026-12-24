@@ -171,7 +171,6 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
   worker = await launch('run-worker');
   web = await launch('web');
   const app = await account('A');
-  if (!options.load) await app.act({ type: 'settings', pictures: 'off' });
   return {
     ...app, pools, ids, token, account, openPage, calls: models.calls,
     secondWorker: () => launch('run-worker'),

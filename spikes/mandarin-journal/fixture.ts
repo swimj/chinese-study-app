@@ -28,7 +28,7 @@ const offline = {
 type Journal = ReturnType<typeof openJournal>;
 type State = Awaited<ReturnType<Journal['act']>>;
 
-// Waits for background word preparation, picture considerations and practice cards.
+// Waits for background word preparation and practice cards.
 async function settle(j: Journal) {
   for (let i = 0; i < 100; i++) {
     if (!j.busy()) return;

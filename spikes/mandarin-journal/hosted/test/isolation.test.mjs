@@ -51,7 +51,7 @@ test('only an invited account and the pinned session can open a view, including 
     assert.equal((await b.request('/api/action', { ...post, headers })).status, 403);
   await b.act({ ...keep('transfer'), learnerId:a.ids.A }, 400);
   await b.act({ type:'settings', pictures:'normal' }, 400);
-  assert.equal((await b.state()).settings.pictures, 'off');
+  assert.ok(!('pictures' in (await b.state()).settings));
   await setEnabled(a.pools.migrator, a.ids.B, false);
   assert.equal((await b.request('/api/state')).status, 403);
   await setEnabled(a.pools.migrator, a.ids.B, true);

@@ -121,7 +121,6 @@ export async function journal(t, scripts = {}, start = '2026-02-10T15:00:00Z', o
   const act = (action, status, headers) => json('/api/action', { id: crypto.randomUUID(), ...action }, status, headers);
   if (options.load) await options.load(join(folder, 'journal.sqlite'));
   await launch();
-  if (!options.load) await act({ type: 'settings', pictures: 'off' });
   return {
     act, request, json, calls: models.calls,
     state: () => json('/api/state'),

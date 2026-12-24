@@ -132,7 +132,7 @@ function journalRequest(port: number, host: string, path: string, options: {
 }
 
 async function send(port: number, host: string, options: { origin?: string; write?: boolean; forwardedHost?: string } = {}) {
-  const payload = options.write ? { id: randomUUID(), type: 'settings', pictures: 'off' } : undefined;
+  const payload = options.write ? { id: randomUUID(), type: 'timeZone', timeZone: 'UTC' } : undefined;
   return (await journalRequest(port, host, options.write ? '/api/action' : '/', { ...options, payload })).status;
 }
 
@@ -240,6 +240,24 @@ test('JSON negotiates compression for state and errors and reports its encoded l
   assert.equal(missing.status, 404);
   assert.equal(missing.headers.get('content-encoding'), 'br');
   assert.equal((await missing.json()).error, 'Page not found.');
+});
+
+test('stale picture controls cannot change the journal or claim a receipt', async t => {
+  const { port } = await start(t, 'copy', tailscale, '');
+  const db = new DatabaseSync(join(spike, '.local', 'live-copy.sqlite'), { readOnly: true });
+  t.after(() => db.close());
+  const snapshot = () => db.prepare('SELECT body, revision, (SELECT count(*) FROM receipts) AS receipts FROM journal').get();
+  const before = snapshot();
+  for (const action of [
+    { type: 'settings', pictures: 'normal' },
+    { type: 'mediaReaction', mediaId: 'old', reaction: 'keep' },
+    { type: 'mediaReaction', mediaId: 'old', reaction: 'notForMe' },
+    { type: 'deletePiece', kind: 'media', pieceId: 'old' },
+  ]) {
+    const response = await journalRequest(port, '127.0.0.1:' + port, '/api/action', { payload: { id: randomUUID(), ...action } });
+    assert.equal(response.status, 400);
+  }
+  assert.deepEqual(snapshot(), before);
 });
 
 test('practice actions and revision polls return only the displayed exercise and relevant attempts', async t => {
@@ -443,7 +461,7 @@ test('only an authenticated extension can post a rendered reading on an allowed 
     ...valid, method, payload: method === 'GET' ? undefined : payload,
   })).status, 403, method + ' ' + route);
   assert.equal((await journalRequest(port, 'other.host', path, valid)).status, 403);
-  assert.equal((await post({ ...valid, payload: { type: 'settings', pictures: 'off' } })).status, 400);
+  assert.equal((await post({ ...valid, payload: { type: 'timeZone', timeZone: 'UTC' } })).status, 400);
   assert.equal((await post({ ...valid, payload: { ...payload, paragraphs: [] } })).status, 422);
   assert.equal((await post({ ...valid, payload: { ...payload, paragraphs: [{ text: '字'.repeat(120001) }] } })).status, 413);
   const imported = await post(valid);

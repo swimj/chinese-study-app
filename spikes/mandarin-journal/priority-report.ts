@@ -3,7 +3,7 @@
 // Its output quotes the learner's words, so treat a report on real data like a copy.
 import { fileURLToPath } from 'node:url';
 import { DatabaseSync } from 'node:sqlite';
-import { reportPath } from './media-report.ts';
+import { copyPath, fixturePath, livePath } from './storage.ts';
 import { isAdmission, type AdmissionBody } from './admission.ts';
 import { lookupReviews } from './lookup-admission.ts';
 import { CONTRAST_CORRECT_DAYS } from './contrast.ts';
@@ -206,7 +206,10 @@ export function priorityReport(path: string, now = new Date(), limit = 25) {
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
   try {
     const limit = Number(process.argv.find((a) => a.startsWith('--limit='))?.split('=')[1]) || 25;
-    const report = priorityReport(reportPath(), new Date(), limit);
+    const profile = process.argv.includes('--live') ? 'live' : process.argv.includes('--copy') ? 'copy' : process.env.JOURNAL_PROFILE;
+    const checkout = import.meta.dirname;
+    const path = process.env.JOURNAL_DB || (profile === 'live' ? livePath() : profile === 'copy' ? copyPath(checkout) : fixturePath(checkout));
+    const report = priorityReport(path, new Date(), limit);
     if (process.argv.includes('--json')) {
       const { retired, contrasts, readChecks, experiment } = report;
       const ranked = report.ranked.slice(0, limit).map(({ life, ...r }) => r);

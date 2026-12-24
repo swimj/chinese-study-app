@@ -238,10 +238,6 @@ for (const [name, sql, expected] of [
   ['rewired external word', `UPDATE journal SET body=json_set(body,
     '$.saved',json('[{"id":"a","triage":{"status":"done","words":[{"intakeId":"i"}]}},{"id":"b"}]'),
     '$.wordIntakes',json('[{"id":"i","externalNoteId":"b"}]'))`, /triageIntake/],
-  ['rewired media decision', `UPDATE journal SET body=json_set(body,
-    '$.saved',json('[{"id":"a"},{"id":"b"}]'),
-    '$.media',json('[{"id":"m","anchor":{"kind":"word","id":"a"}}]'),
-    '$.mediaDecisions',json('[{"mediaId":"m","anchor":{"kind":"word","id":"b"}}]'))`, /media/],
   ['missing note image', "INSERT INTO dev_notes(created_at,text,context,attachment_id) VALUES('now','text','{}','absent')", /developerScreenshot/],
 ] as const) {
   test('refuse ' + name, t => {
@@ -391,4 +387,21 @@ test('size report counts stored bytes once, dates linked records and prints no p
   assert.equal(c.screenshots.recentBytes, image.length);
   writeFileSync(f.manifest, secret);
   assert.equal(report().status, 1);
+});
+
+test('the sealed reader counts excluded pictures without following stale anchors or editing the source', t => {
+  const f = fixture(t);
+  const db = new DatabaseSync(f.path);
+  db.prepare(`update journal set body=json_set(body,
+    '$.media',json(?), '$.mediaJobs',json('[{"status":"pending"}]'),
+    '$.board.deletedPieces',json('[{"kind":"media","pieceId":"gone"}]'),
+    '$.settings.pictures','quiet')`).run(JSON.stringify([{ origin: 'system', source: { provider: 'wikidata-commons' }, caption: secret, anchor: { kind: 'word', id: 'gone' } }]));
+  db.close();
+  f.seal();
+  const before = hashes(f.copy);
+  const report = inventory(f.read());
+  assert.deepEqual(hashes(f.copy), before);
+  assert.doesNotMatch(JSON.stringify(report), new RegExp(secret));
+  assert.equal(report.journal.hiddenPieces, 0);
+  assert.deepEqual(report.exclusions.automaticPictures, { items: 1, jobs: 1, decisions: 0, hiddenPieces: 1, settings: 1 });
 });

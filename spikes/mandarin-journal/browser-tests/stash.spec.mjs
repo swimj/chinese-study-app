@@ -108,7 +108,7 @@ test('slow suggestions leave the buttons alone and cannot interrupt free input',
   expect(free.action.captureIntent).toBeUndefined();
 });
 
-test('point at a photo and reopen the original with the same selection', async ({ page }, info) => {
+test('point at a photo and reopen the original from the Scrapbook List', async ({ page, fixtureURL }, info) => {
   const chooser = page.waitForEvent('filechooser');
   await page.locator('#stash-photo').press('Enter');
   await (await chooser).setFiles('test/river-postcard.jpg');
@@ -125,7 +125,28 @@ test('point at a photo and reopen the original with the same selection', async (
     x: expect.closeTo(.44), y: expect.closeTo(.41), width: expect.closeTo(.16), height: expect.closeTo(.18),
   } });
   await page.locator('#stash-receipt a').click();
-  await expect(page.locator('.saved-photo .photo-mark').first()).toBeVisible();
+  const path = '/api/attachments/' + saved.action.attachmentId;
+  const photo = page.locator('#scrap-world .saved-photo');
+  await expect(photo.locator('.photo-mark')).toBeVisible();
+  await expect(photo).toHaveAttribute('href', path);
+  await page.addStyleTag({ content: ':root { font-size: 125% }' });
+  await page.locator('#dock-menu summary').press('Enter');
+  const menu = page.locator('#dock-menu nav');
+  await expect(menu).toBeVisible();
+  await expect(menu.getByRole('radio')).toHaveCount(0);
+  await page.screenshot({ path: info.outputPath('scrapbook-menu.png'), scale: 'css' });
+  await menu.getByRole('link', { name: 'List', exact: true }).press('Enter');
+  const listed = page.locator('#saved-items .saved-photo');
+  await expect(listed.locator('.photo-mark')).toBeVisible();
+  await expect(listed).toHaveAttribute('href', path);
+  const opened = page.waitForEvent('popup');
+  // Entering List refreshes progress and can replace the initial link.
+  // Click re-resolves the locator during scrolling if that happens.
+  await listed.click();
+  const original = await opened;
+  await expect(original).toHaveURL(fixtureURL + path);
+  await original.close();
+  await page.screenshot({ path: info.outputPath('scrapbook-list.png'), scale: 'css' });
 });
 
 test('point and ask about the situation in the whole picture', async ({ page }) => {

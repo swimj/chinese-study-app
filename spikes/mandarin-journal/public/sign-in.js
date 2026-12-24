@@ -135,7 +135,6 @@ async function showJournal() {
   const activity = html.querySelector('a[href="/operator/activity"]');
   if (session.operator && activity) activity.href = '/?operator=activity';
   else activity?.remove();
-  html.querySelector('.pictures-setting')?.remove();
   await mount(html, html.querySelector('.home-header'));
   await import('./app.js');
 }

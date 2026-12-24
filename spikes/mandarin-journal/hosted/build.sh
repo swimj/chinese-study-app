@@ -14,7 +14,7 @@ app="$out/spikes/mandarin-journal"
 mkdir -p "$app"
 cp "$(node -p process.execPath)" "$app/node"
 cp hosted/deploy/{Caddyfile,journal@.service,worker-network.conf} "$app/"
-for file in package.json package-lock.json *.ts media/*.ts situations/*.ts \
+for file in package.json package-lock.json *.ts situations/*.ts \
     public/*.{js,css,html} hosted/*.ts hosted/storage/*.ts \
     lookup-experiment/{decision-provider.ts,decision-questions.ts,models.ts,reader-dictionary.sample.u8,sense-catalog.sample.json} \
     language-assets/releases/{index.json,seed/manifest.json,v1/{manifest.json,LICENSE.txt,NOTICE.md}} \

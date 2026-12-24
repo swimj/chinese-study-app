@@ -7,7 +7,6 @@
 !spikes/mandarin-journal/package.json
 !spikes/mandarin-journal/package-lock.json
 !spikes/mandarin-journal/*.ts
-!spikes/mandarin-journal/media/*.ts
 !spikes/mandarin-journal/situations/*.ts
 !spikes/mandarin-journal/public/*.html
 !spikes/mandarin-journal/public/*.js

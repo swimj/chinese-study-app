@@ -84,10 +84,7 @@ import {
   admittedWithLookups, retiredAdmissionForms, lookupCandidates, lookupKey, lookupOutcomes, lookupRequest, lookupReviews,
   storeLookupReview, type LookupOutcome, type LookupReview,
 } from './lookup-admission.ts';
-import { withMediaDefaults, type MediaState } from './media/model.ts';
-import { anchorIds, applyOutcome, DAILY_LIMIT, finishJob, mediaRequestFor, queueMediaJobs, ranToday } from './media/job.ts';
-import { OfflineMediaUnavailable } from './media/demo.ts';
-import type { MediaOutcome } from './situations/media.ts';
+import { discardOldPictures } from './legacy-pictures.ts';
 import { correctionForms, correctionPractice, type CorrectionPractice, type PreparedCorrectionRecall } from './noticed-lessons.ts';
 import { OfflineCorrectionUnavailable } from './situations/correction-lesson.ts';
 import { citationAnchors, citedSpan, recallsForm, recordNoticedTargets } from './noticed-targets.ts';
@@ -117,7 +114,7 @@ function hasMessage(a: { message: string; attachmentId?: string }) {
 }
 const source = z.string().max(12000);
 const id = z.string().uuid();
-const pieceKind = z.enum(['annotation', 'saved', 'line', 'observation', 'media']);
+const pieceKind = z.enum(['annotation', 'saved', 'line', 'observation']);
 type PieceKind = z.infer<typeof pieceKind>;
 type Board = {
   archivedGroups: string[];
@@ -234,10 +231,8 @@ export const actionSchema = z.discriminatedUnion('type', [
   z.object({ id, type: z.literal('flagExercise'), attemptId: text }),
   z.object({ id, type: z.literal('lessOfThisTopic'), attemptId: text }),
   z.object({ id, type: z.literal('saveReading'), title: text, detail: text, source }),
-  z.object({ id, type: z.literal('mediaReaction'), mediaId: text, reaction: z.enum(['keep', 'notForMe']) }),
   z.object({ id, type: z.literal('boardGroup'), key: text, disposition: z.enum(['visible', 'archived', 'deleted']) }),
   z.object({ id, type: z.literal('deletePiece'), kind: pieceKind, pieceId: text }),
-  z.object({ id, type: z.literal('settings'), pictures: z.enum(['off', 'quiet', 'normal']) }),
   // The browser reports its IANA zone; learning days follow it (day.ts).
   z.object({ id, type: z.literal('timeZone'), timeZone: z.string().max(64).refine(validZone, 'Unknown time zone.') }),
 ]);
@@ -441,7 +436,8 @@ export type State = {
   practice: Practice;
   practiceTime: PracticeCredit[];
   notice: string;
-} & MediaState;
+  settings: { timeZone?: string };
+};
 export const initial = (): State => ({
   board: emptyBoard(),
   wordIntakes: [],
@@ -458,10 +454,7 @@ export const initial = (): State => ({
   practice: { mode: 'Daily mix', cards: [], index: 0, result: null },
   practiceTime: [],
   notice: '',
-  media: [],
-  mediaDecisions: [],
-  mediaJobs: [],
-  settings: { pictures: 'normal' },
+  settings: {},
 });
 /** Model reads of the learner's language per learner day. */
 const NOTICE_DAILY_LIMIT = 150;
@@ -724,7 +717,6 @@ function publicState<V extends ReturnType<typeof publicPractice>>(s: State, mode
     },
     annotationThreads,
     saved: s.saved,
-    media: s.media,
     settings: s.settings,
     ...practice,
   };
@@ -746,7 +738,6 @@ function pieceExists(s: State, kind: PieceKind, id: string) {
     case 'saved': return s.saved.some(item => item.id === id);
     case 'line': return s.threads.some(t => t.turns.some(m => m.role === 'user' && m.id === id));
     case 'observation': return s.tutor.some(m => m.kind === 'observation' && m.reference?.kind !== 'reflection' && m.id === id);
-    case 'media': return s.media.some(item => item.id === id);
   }
 }
 
@@ -3297,21 +3288,12 @@ async function mutate(
       }
       return;
     }
-    case 'mediaReaction': {
-      const item = s.media.find((m) => m.id === a.mediaId);
-      if (!item) throw new JournalConflict('This picture is no longer on the board.');
-      item.reactions[a.reaction === 'keep' ? 'kept' : 'notForMe'] = new Date().toISOString();
-      return;
-    }
     case 'boardGroup':
       return setBoardGroup(s, a);
     case 'deletePiece':
       if (deletedPiece(s.board, a.kind, a.pieceId)) return;
       if (!pieceExists(s, a.kind, a.pieceId)) throw new JournalConflict('This piece is unavailable.');
       s.board.deletedPieces.push({ kind: a.kind, pieceId: a.pieceId, actionId: a.id });
-      return;
-    case 'settings':
-      s.settings.pictures = a.pictures;
       return;
     case 'timeZone':
       // Day keys are recomputed from stored instants, so a new zone rewrites no history.
@@ -3621,7 +3603,7 @@ function upgradeJournalFields(parsed: State & { chat?: Message[] }) {
       recordWordOutcome(parsed, intake);
     }
   }
-  withMediaDefaults(parsed);
+  parsed.settings ??= {};
   if (!parsed.threads) {
     const turns = (parsed.chat ?? []).map((turn, i) => ({ ...turn, id: 'legacy-turn-' + i }));
     const birds = turns.some((m) => /鸟|bird|Audubon/i.test(m.text));
@@ -3897,7 +3879,8 @@ export function readJournal(path: string) {
     if (recorded) discardRetiredPractice(s, { ...practiceRetirement(db, () => priorities().retired),
       states: () => new Map(priorities().states().map(row => [row.target.form, row])) });
     const practice = publicPractice(s, s.attempts, () => priorities().learnerWithdrawals);
-    return { view: publicState(s, engine.mode, practice), mediaDecisions: s.mediaDecisions, mediaJobs: s.mediaJobs };
+    discardOldPictures(s);
+    return { view: publicState(s, engine.mode, practice) };
   });
 }
 
@@ -4022,14 +4005,14 @@ export function initializeJournalStorage(db: Store, timeZone?: string) {
   repository.createJournalTables(db);
   initializePractice(db, () => {
     const s = initial();
-    if (timeZone) s.settings = { pictures: 'off', timeZone };
+    if (timeZone) s.settings = { timeZone };
     return s;
   }, upgrade);
 }
 
 export function openJournal(path: JournalStorage, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
   practiceReadings?: () => ReadingFor) {
-  const { db, previews, automaticPictures } = repository.connect(path, activity?.db);
+  const { db, previews } = repository.connect(path, activity?.db);
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle,
     backend.mode === 'live' ? judgeImport : undefined, previews);
   const recallShadow = process.env.JOURNAL_TYPED_RECALL_SHADOW === '0' ? undefined
@@ -4066,6 +4049,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   }
   createRecordTables(db);
   atomic(db, () => {
+    repository.removeLegacyPictures(db);
     const upgrading = repository.predatesCuration(db);
     initializeCuration(db);
     initializeTeaching(db);
@@ -4212,13 +4196,6 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   }
 
   const background: ActivityStore['background'] = activity?.background ?? ((_kind, _reference, work) => work());
-  function queueMedia(s: State, before: Set<string>) {
-    if (!automaticPictures) return;
-    const first = s.mediaJobs.length;
-    queueMediaJobs(s, before);
-    for (const job of s.mediaJobs.slice(first)) activity?.link('Media consideration', job.id);
-  }
-
   // Each newly opened position in the prepare-ahead window belongs to the
   // action that made it available. Multiple attempts at that card share its
   // reference, even across a restart or while the learner advances again.
@@ -4335,9 +4312,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
                 intake.savedIds = [reuse.id];
               } else if (decision) {
                 try {
-                  const before = anchorIds(latest);
                   finishWord(intake, latest.saved, decision);
-                  queueMedia(latest, before);
                   syncTargets(db, latest);
                 } catch {
                   failure = 'The tutor returned an incomplete word. Try again.';
@@ -4373,60 +4348,6 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
               }
               activityOutcome(failure ? 'Failed' : reuse ? 'Reused' : intake.question ? 'Needs clarification' : 'Applied');
               recordWordOutcome(latest, intake, reply);
-              writeJournal(latest, journalRevision);
-            } else activityOutcome('Discarded');
-          });
-        });
-        wakeMedia();
-      });
-    }
-  }
-  // One background consideration at a time, at most DAILY_LIMIT model turns a
-  // day. Jobs over the limit stay pending until activity wakes the worker again.
-  async function prepareMedia() {
-    while (!closed) {
-      const { s } = read();
-      const job = s.mediaJobs.find((item) => item.status === 'pending');
-      if (!job) return;
-      const request = mediaRequestFor(s, job.anchor);
-      if (s.settings.pictures !== 'off' && request && ranToday(s) >= DAILY_LIMIT) return;
-      await background('Media consideration', job.id, async () => {
-        let outcome: MediaOutcome | undefined;
-        let skipped: string | undefined;
-        let failure: string | undefined;
-        if (s.settings.pictures === 'off') skipped = 'pictures-off';
-        else if (!request) skipped = 'anchor-gone';
-        else {
-          const ctx = context(s, 'mediaConsider', request.term, 'media', request.context ?? '');
-          ctx.media = request;
-          try {
-            outcome = await consult(backend, 'mediaConsider', ctx);
-          } catch (error) {
-            if (error instanceof OfflineMediaUnavailable) skipped = 'offline';
-            else failure = 'failed: ' + String((error as Error)?.message ?? error).slice(0, 200);
-          }
-        }
-        await enqueue(() => {
-          if (closed) {
-            activityOutcome('Discarded');
-            return;
-          }
-          atomic(db, () => {
-            const { s: latest, journalRevision } = read();
-            const current = latest.mediaJobs.find((item) => item.id === job.id);
-            if (current?.status === 'pending') {
-              const now = new Date();
-              if (outcome && request && mediaRequestFor(latest, job.anchor)) {
-                const mediaId = applyOutcome(latest, request, outcome, now);
-                activityOutcome(mediaId ? 'Attached' : 'No attachment');
-                finishJob(latest, current, 'done', now);
-              } else if (outcome) {
-                finishJob(latest, current, 'skipped', now, 'anchor-gone');
-                activityOutcome('Discarded');
-              } else {
-                finishJob(latest, current, failure ? 'failed' : 'skipped', now, failure ?? skipped);
-                activityOutcome(failure ? 'Failed' : 'Skipped');
-              }
               writeJournal(latest, journalRevision);
             } else activityOutcome('Discarded');
           });
@@ -4966,7 +4887,6 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   });
   const triage = worker(triageExternalNotes);
   const words = worker(prepareWords);
-  const media = worker(prepareMedia);
   const notices = worker(prepareNotices);
   const practice = worker(preparePractice);
   const variants = worker(prepareWordVariants);
@@ -4994,7 +4914,6 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (failed) throw new Error('Tutor action delivery will retry.');
   });
   const wakeWords = words.wake;
-  const wakeMedia = media.wake;
 
   function finished(p: Practice) {
     return !!p.session && (p.session.ended || (!currentCard(p) && p.session.stopped === 'exhausted'));
@@ -5065,7 +4984,6 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       if (deck.session && original?.session === deck.session.id) activity?.practice(deck.session.id, deck.mode);
       else activity?.followPractice('receipt', a.attemptId);
     } else if (practiceAction && a.type !== 'practice' && deck.session) activity?.practice(deck.session.id, deck.mode);
-    const before = practiceAction ? undefined : anchorIds(s);
     const previousZone = a.type === 'timeZone' ? s.settings.timeZone : undefined;
     const priorSlots = new Set(openSlots(s.practice));
     let formerlyShown = currentCard(s.practice)?.id;
@@ -5100,8 +5018,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (delivery && closed) throw new Error('Journal closed during tutor action delivery.');
     atomic(db, () => {
       let practiceSnapshot: StorageSnapshot = snapshot;
-      if (before) {
-        queueMedia(s, before);
+      if (!practiceAction) {
         writeJournal(s, snapshot.journalRevision);
         syncTargets(db, s);
         // An unrelated action may have been waiting on the tutor while another
@@ -5163,7 +5080,6 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (practiceAction) activity?.link('Practice receipt', a.id);
     if (a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') triage.wake();
     if (!practiceAction && s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
-    if (!practiceAction && s.mediaJobs.some((job) => job.status === 'pending')) wakeMedia();
     if (outbox.events.length) notices.wake();
     if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length || ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
       curation.dirty();
@@ -5252,7 +5168,6 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   if (repository.undelivered(db).length) tutorActions.wake();
   triage.wake();
   wakeWords();
-  wakeMedia();
   notices.wake();
   practice.wake();
   variants.wake();
@@ -5317,10 +5232,9 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       const { s } = read();
       return (
         tutorActions.busy() || !!repository.undelivered(db).length ||
-        curation.busy() || shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || triage.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() ||
+        curation.busy() || shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || triage.busy() || words.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() ||
         (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
-        s.saved.some(item => item.triage?.status === 'pending') || s.wordIntakes.some((item) => item.status === 'pending') ||
-        (s.mediaJobs.some((job) => job.status === 'pending') && ranToday(s) < DAILY_LIMIT && s.settings.pictures !== 'off')
+        s.saved.some(item => item.triage?.status === 'pending') || s.wordIntakes.some((item) => item.status === 'pending')
       );
     },
     readingParagraphs(documentId: string) {

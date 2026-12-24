@@ -144,7 +144,8 @@ Use a machine with the same byte order as the source. The
 fields. Only the inventory is suitable for sharing. Outstanding counts can
 overlap and do not authorize replay. Historical sources without a surviving
 anchor remain unknown. Unreferenced images remain in the set. Broken required
-links block import. Exclusions identify recovery-only and operational state.
+links block import. Exclusions identify recovery-only and operational state,
+plus [counts of retired picture records](hosted/IMPORT.md#what-the-inventory-covers).
 
 Run `node --test journal-source.test.ts` for synthetic rehearsals. The command
 starts no server, job or model and makes no PostgreSQL connection.
@@ -404,23 +405,25 @@ configured location before the next start.
    title and paragraph count, choose **Import**, then **Open in journal**.
    Sending the same URL and paragraphs again opens the existing reading.
 
+## Opening an older journal
+
+On first open, the Journal removes automatic pictures (including ones kept
+on the board), their deletion markers, decisions, jobs and the Pictures
+setting. Reload any open tabs. Learner attachments, the time zone and past
+model activity stay in place. The sealed-copy checker never writes this
+change back to its source.
+
 ## Agents and branches
 
 - **Default:** [Fetch v1](#fetch-the-language-assets) in the branch’s checkout, then run `npm start`. On first start it builds
   the fixture by replaying a short week through the offline tutor, so the
   fixture always matches the branch's code. That week is two conversations with
-  reflections, a queued practice request, five words (including 屠龙之技), reading progress with margin notes, seven lookups (including 一群 for a read check), practice in progress, and two offline pictures (报刊亭 placed,
-  鸟食 latent). `npm run journal:fixture` rebuilds it
+  reflections, a queued practice request, five words (including 屠龙之技), reading progress with margin notes, seven lookups (including 一群 for a read check), and practice in progress. `npm run journal:fixture` rebuilds it
   after it has been changed or after the journal shape changes.
 - **Against real data:** `npm run journal:copy-live` makes a consistent copy
   of the live journal and leaves the original untouched; it is safe while the
   live server runs. Then run `npm run start:copy`. Everything written there
   stays in the copy. To refresh the copy, pass `--force`.
-- `npm run journal:media-report` lists what the picture job decided and what
-  the board shows, with reasons. It reads the fixture by default;
-  `-- --copy` or `-- --live` reads the copy or the live journal without
-  opening it for work, and `-- --json` prints the data. Its output quotes the
-  journal, so treat a report on real data like a copy.
 - Set `JOURNAL_PORT` when several checkouts run at once. `JOURNAL_DB=<path>`
   opens an arbitrary file for one-off investigations.
 - Treat copies as personal data. Don't commit them or paste them into issues,

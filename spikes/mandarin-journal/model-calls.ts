@@ -59,8 +59,6 @@ const decision = { answers: { selection: {
   type: 'decision parser', noul: 'binary winner selection', choice: 'option matching', probabilities: 'winner confidence and trace',
   confidence: 'unused',
 } } };
-const reasons = { referent: 'media report', senseMatch: 'media report', addedValue: 'media report',
-  truthfulness: 'media report', tone: 'media report' };
 
 export const modelCalls = {
   friendTurn: {
@@ -229,14 +227,6 @@ export const modelCalls = {
     input: { target: { form: 'answer', gloss: 'sense', pinyin: 'reading', original: { ...cue, explanation: 'original usage' }, previousPrompts } },
     output: { wordVariant: { sentence: 'local blanking', hint: 'card cue', translation: 'translation disclosure',
       pinyin: 'reading check', accepted: 'recall grader', explanation: 'answer review' } },
-  },
-  mediaConsider: {
-    purpose: 'Assess a picture or article for a scrapbook piece.',
-    input: { trigger: 'unused', piece: { kind: 'piece type', term: 'subject', gloss: 'sense', note: 'learner interest',
-      context: 'usage', source: 'provenance', lookups: 'unused' } },
-    tools: ['find_image'],
-    output: { media: { pick: 'candidate selection', judgment: { referent: 'visibility policy', senseMatch: 'visibility policy',
-      addedValue: 'visibility policy', truthfulness: 'visibility policy', tone: 'visibility policy', reasons } } },
   },
   curate: {
     purpose: 'Choose additions to Daily mix within available vacancies.',

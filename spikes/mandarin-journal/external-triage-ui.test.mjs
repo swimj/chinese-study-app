@@ -39,7 +39,7 @@ test('the saved note updates in place through retry and links its destinations a
   const card = { id: 'card', externalNoteId: noteId, kind: 'open', format: 'express', prompt: 'Tell a friend what happened again.' };
   const note = { id: noteId, kind: 'Note', title: 'Repeat visits', source: 'External tutor · ChatGPT', detail, triage: { status: 'pending' } };
   const state = {
-    mode: 'demo', settings: { pictures: 'off', timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, notice: '',
+    mode: 'demo', settings: { timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone }, notice: '',
     activeThreadId: 'first', threads: [{ id: 'first', title: 'Conversation' }], chat: [], tutor: [],
     activity: [], annotationThreads: [], reflections: [],
     board: { deletedPieces: [] }, reading: initialReading(), saved: [note], wordIntakes: [],

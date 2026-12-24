@@ -31,7 +31,6 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
   const notes = new Map(s.annotationThreads.map(thread => [thread.id, thread.anchor]));
   const threads = new Map(s.threads.map(thread => [thread.id, thread]));
   const documents = new Map(documentsFor(s.reading).map(doc => [doc.id, doc.paragraphs]));
-  const media = new Map(s.media.map(item => [item.id, item.anchor]));
   const attempts = new Set(s.attempts.map(attempt => attempt.id));
   const eventIds = new Map(events.map(event => [event.id, event]));
   const shots = new Set<string>();
@@ -108,21 +107,11 @@ export function checkLinks(s: State, rows: RawTables, events: RecordedEvent[], f
       (key.startsWith('read:') && documents.has(key.slice(5))));
   }
   const pieces = {
-    saved, annotation: notes, media,
+    saved, annotation: notes,
     line: new Set(s.threads.flatMap(t => t.turns.filter(m => m.role === 'user').map(m => m.id))),
     observation: new Set(s.tutor.filter(m => m.kind === 'observation').map(m => m.id)),
   };
   for (const piece of s.board.deletedPieces) link('hiddenPiece', pieces[piece.kind]?.has(piece.pieceId));
-  for (const { anchor } of [...s.media, ...s.mediaJobs, ...s.mediaDecisions]) {
-    link('mediaAnchor', anchor.kind === 'word' ? saved.has(anchor.id) :
-      anchor.kind === 'annotation' ? notes.has(anchor.id) : documents.has(anchor.id));
-  }
-  for (const { anchor, mediaId } of s.mediaDecisions) {
-    if (!mediaId) continue;
-    const target = media.get(mediaId);
-    link('media', target && target.kind === anchor.kind && target.id === anchor.id);
-  }
-
   for (const { document_id } of rows.reading_import_receipts) {
     link('readingImport', s.reading.imports.some(doc => doc.id === document_id));
   }

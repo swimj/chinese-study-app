@@ -8,9 +8,8 @@ function publicView(state) {
   const documents = state.reading.documents.map(doc => readingSummary(doc, state.reading, state.saved));
   return { ...state, reading: { ...state.reading, documents } };
 }
-const buildScrapbook = (state, options) => scrapbook.buildScrapbook(publicView(state), options);
+const buildScrapbook = (state) => scrapbook.buildScrapbook(publicView(state));
 const libraryReadings = state => scrapbook.libraryReadings(publicView(state));
-const readingLabel = (state, id) => state.reading.documents.find((d) => d.id === id)?.title || id;
 const kiosk = { id: 'kiosk', title: '河边的报刊亭', paragraphs: [{ id: 'p1', text: '每次路过，我总觉得亭子在等什么人。' }, { id: 'p2', text: '窗台上搁着半杯茶。' }, { id: 'p3', text: '窗子还开着。' }] };
 const encore = { id: 'encore', title: '散场以后', paragraphs: [{ id: 'e1', text: '演唱会散场了。' }] };
 
@@ -45,7 +44,7 @@ test('board edits hide groups and pieces in place while keeping their sources av
   const state = journal({ board: {
     archivedGroups: ['read:kiosk'], deletedGroups: ['chat:library'], deletedPieces: [{ kind: 'annotation', pieceId: 'r1-takeaway-0' }],
   } });
-  const visible = byKey(buildScrapbook(state, { readingLabel }));
+  const visible = byKey(buildScrapbook(state));
   assert.deepEqual(Object.keys(visible).sort(), ['chat:birds', 'loose', 'read:encore']);
   assert.deepEqual(visible['chat:birds'].scraps.map(s => [s.title, s.also]), [['等', []]]);
   assert.deepEqual(visible.loose.scraps.map(s => s.title), ['报备']);
@@ -53,13 +52,13 @@ test('board edits hide groups and pieces in place while keeping their sources av
   assert.equal(state.reflections[0].takeaways.length, 1);
   assert.equal(offers(state).reading, undefined);
   state.board.archivedGroups = [];
-  const restored = byKey(buildScrapbook(state, { readingLabel }))['read:kiosk'];
+  const restored = byKey(buildScrapbook(state))['read:kiosk'];
   assert.equal(restored.scraps[0].id, 'n1');
   assert.equal(restored.progress.at, 2);
 });
 
 test('material clusters by what it is about, takeaways once, words where they appeared', () => {
-  const clusters = buildScrapbook(journal(), { readingLabel });
+  const clusters = buildScrapbook(journal());
   const c = byKey(clusters);
   assert.deepEqual(c['chat:birds'].scraps.map((s) => s.kind), ['takeaway', 'word']);
   assert.equal(c['chat:birds'].overview, 'You talked about watching birds.');
@@ -83,14 +82,14 @@ test('a fresh journal still offers its readings and nothing else', () => {
   const clusters = buildScrapbook(journal({
     threads: [{ id: 'first', title: 'Conversation' }], activeThreadId: 'first', chat: [],
     reflections: [], annotationThreads: [], saved: [], reading: { positions: {}, documents: [kiosk, encore] },
-  }), { readingLabel });
+  }));
   assert.deepEqual(clusters.map((c) => c.key), ['read:kiosk', 'read:encore']);
   assert.ok(clusters.every((c) => !c.scraps.length));
 });
 
 test('a historical whole-reading piece keeps its excerpt in the collection shared by table and list', () => {
   const piece = { id: 'old-reading', kind: 'Reading', title: kiosk.title, detail: 'An earlier excerpt', source: kiosk.id };
-  const clusters = buildScrapbook(journal({ saved: [piece] }), { readingLabel });
+  const clusters = buildScrapbook(journal({ saved: [piece] }));
   const scrap = clusters.flatMap(c => c.scraps).find(s => s.id === piece.id);
   assert.deepEqual([scrap.kind, scrap.title, scrap.meaning], ['saved', piece.title, piece.detail]);
 });
@@ -99,14 +98,14 @@ test('an unreflected conversation restored while another thread is open has a bo
   const state = journal();
   state.threads.push({ id: 'other', title: 'Another topic', hasTurns: true });
   state.board = { archivedGroups: ['chat:other'] };
-  assert.equal(byKey(buildScrapbook(state, { readingLabel }))['chat:other'], undefined);
+  assert.equal(byKey(buildScrapbook(state))['chat:other'], undefined);
   state.board.archivedGroups = [];
-  assert.deepEqual(byKey(buildScrapbook(state, { readingLabel }))['chat:other'].scraps, []);
+  assert.deepEqual(byKey(buildScrapbook(state))['chat:other'].scraps, []);
 });
 
 function offers(state) {
   state.reading.recentIds = recentReadingIds(state.reading);
-  return scrapbook.wallOffers(publicView(state), buildScrapbook(state, { readingLabel }));
+  return scrapbook.wallOffers(publicView(state), buildScrapbook(state));
 }
 
 test('wall offers point to the current session, exact paragraph, conversation and visible piece', () => {
@@ -232,7 +231,7 @@ test('scrolling back and explicitly moving the bookmark both keep a finished rea
     assert.equal(stored.positions[doc.id], doc.paragraphs.at(index).id);
     assert.deepEqual(libraryReadings(state).at(-1), { id: doc.id, title: doc.title, finished: true });
     assert.equal(offers(state).reading.documentId, other.id);
-    assert.equal(byKey(buildScrapbook(state, { readingLabel }))['read:' + doc.id].finished, true);
+    assert.equal(byKey(buildScrapbook(state))['read:' + doc.id].finished, true);
   }
   assertFinishedAt(-1);
   visit(0, true);
@@ -290,24 +289,4 @@ test('wall skips hidden pieces and invalid bookmarks and can open on a fresh jou
   assert.equal(fresh.conversation, undefined);
   assert.ok(!fresh.piece);
   assert.equal(fresh.pieceCount, 0);
-});
-
-test('placed pictures become clippings beside their piece; latent ones wait on it, in table and list alike', () => {
-  const picture = (id, anchorId, ceiling) => ({
-    id, kind: 'image', origin: 'system', caption: id, anchor: { kind: 'annotation', id: anchorId }, ceiling,
-    source: { provider: 'wikidata-commons', pageUrl: 'https://commons.wikimedia.org/wiki/File:' + id, thumbUrl: 'https://upload.wikimedia.org/' + id },
-    createdAt: '2026-11-01T00:00:00Z', reactions: {},
-  });
-  const state = journal({ media: [picture('kiosk-photo', 'n1', 'placed'), picture('word-photo', 'w2', 'latent'), picture('hidden', 'n1', 'latent')] });
-  state.media[1].anchor = { kind: 'word', id: 'w2' };
-  const levels = { 'kiosk-photo': { level: 'placed', reasons: [] }, 'word-photo': { level: 'latent', reasons: [] }, hidden: { level: 'none', reasons: ['setting'] } };
-  const c = byKey(buildScrapbook(state, { readingLabel, media: levels }));
-  const kiosk = c['read:kiosk'].scraps;
-  const at = kiosk.findIndex((s) => s.id === 'n1');
-  assert.equal(kiosk[at + 1].kind, 'media');
-  assert.equal(kiosk[at + 1].item.id, 'kiosk-photo');
-  assert.equal(kiosk[at].latent, undefined, 'a hidden item leaves no cue');
-  assert.deepEqual(c.loose.scraps.find((s) => s.id === 'w2').latent.map((m) => m.id), ['word-photo']);
-  // Without a verdict, the board is text only, as composition sees it.
-  assert.ok(!buildScrapbook(state, { readingLabel }).flatMap((x) => x.scraps).some((s) => s.kind === 'media' || s.latent));
 });
