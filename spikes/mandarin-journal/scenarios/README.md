@@ -24,7 +24,7 @@ runs the same scenarios against the production package. See the
 | [Look up an expression](reading.test.mjs) | The models receive the pointed occurrence and its context. A meaning learned from a selection helps on a later tap. Check that answer in context and flag it. After restart the earlier decision and feedback remain distinct. |
 | [Learn a word and come back](practice.test.mjs) | Carry a sentence through selection, teaching, recall and a fresh scheduled review. Resume the unfinished card. Ask about yesterday’s answer without changing today’s question. Remove a word from practice and undo without losing the original. |
 | [Finish a few minutes of practice](practice.test.mjs) | A restart during grading preserves the submission and an unrelated save. The grader gets the cue the learner saw. Two tabs can retry a valid alternative for one credit. Wrap up keeps both successes owed after a miss. Recall eligibility follows local midnight and overlapping time counts once across 4 a.m. |
-| [Use the screens](browser.test.mjs) | Follow a Home preview into Tutor and find the note in the Scrapbook list. Save a word, return to its lesson, reload mid-answer, submit and finish. |
+| [Use the screens](browser.test.mjs) | Follow a Home preview into Tutor and find the note in the Scrapbook before and after reload. Save a word, return to its lesson, reload mid-answer, submit and finish. |
 
 The separate browser suite already checks [photo selection](../browser-tests/stash.spec.mjs),
 [chat drafts](../browser-tests/chat-rail.spec.mjs), [reading and bookmarks](../browser-tests/reading.spec.mjs)
@@ -51,5 +51,5 @@ resulting work. They cannot judge the real tutor's Mandarin or choices.
 These are small, single-learner journals with the bundled seed dictionary.
 Large histories, long graduation schedules, every card type, external
 intake, web fetching and PDF extraction need separate checks. Pasting text
-exercises reading without a live site. The tests omit the Scrapbook table
-and make no claims about migration or user isolation.
+exercises reading without a live site. The tests make no claims about
+migration or user isolation.
