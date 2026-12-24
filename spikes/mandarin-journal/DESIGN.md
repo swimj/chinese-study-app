@@ -111,9 +111,10 @@ differently. Each gives the learner a way back and access to the same tutor.
   The learner can **Ask** or flag it, attach a developer note and return to
   the current practice view.
 
-- **Scrapbook** groups pieces around readings and conversations. The
-  learner can browse the table, open a piece or switch to **List** from
-  the journal menu.
+- **Scrapbook** groups pieces around readings and conversations on one
+  scrolling page, with **Loose ends** last. A link to a piece brings it
+  into view and focuses it. **Archived items** and **Journal activity**
+  appear below the groups.
 - **Talk** holds conversation threads. **Topic** switches threads,
   **New conversation** starts one with a title and **Reflect with tutor**
   reviews the exchange. [Projects and scenes](#projects-and-scenes) are

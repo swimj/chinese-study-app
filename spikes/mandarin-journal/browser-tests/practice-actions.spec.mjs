@@ -104,7 +104,7 @@ test('removal and Undo preserve Tutor and refresh the Scrapbook on exit', async 
     await expect(draft).toHaveValue('Try another example');
     expect(await page.locator('#tutor-history').textContent()).toBe(history);
     await expect(page.locator('#saved-items')).not.toContainText(note);
-    await page.evaluate(() => { location.hash = 'saved'; });
+    await page.evaluate(() => { location.hash = 'scrapbook'; });
     await expect(page.locator('#saved-items')).toContainText(note);
     await expect(page.locator('#saved-items')).toContainText('分心');
     if (!undo) await page.evaluate(() => { location.hash = 'practice'; });

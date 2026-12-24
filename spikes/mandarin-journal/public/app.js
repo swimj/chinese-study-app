@@ -19,7 +19,7 @@ import { appendMarkedText, createTeaching } from './teaching.js';
 import { pinyinDisclosure } from './pinyin-disclosure.js';
 
 const get = (id) => document.getElementById(id);
-const labels = { home: 'Journal', library: 'Library', scrapbook: 'Scrapbook', read: 'Reading', chat: 'Conversation', practice: 'Practice', saved: 'List' };
+const labels = { home: 'Journal', library: 'Library', scrapbook: 'Scrapbook', read: 'Reading', chat: 'Conversation', practice: 'Practice' };
 const uiKey = document.body.dataset.uiKey;
 function readUi() {
   try {
@@ -29,6 +29,7 @@ function readUi() {
   }
 }
 const ui = readUi();
+delete ui.scrapView; // Discard the old table position on the next session write.
 function persist() {
   try {
     writeDraft(uiKey, JSON.stringify(ui));
@@ -66,7 +67,8 @@ function link(title, href, cls) {
   return a;
 }
 function route() {
-  const [page, kind, value] = location.hash.slice(1).split('/');
+  const [name, kind, value] = location.hash.slice(1).split('/');
+  const page = name === 'saved' ? 'scrapbook' : name;
   let id;
   try { id = decodeURIComponent(value || ''); } catch { /* Malformed IDs stay distinct from an omitted ID. */ }
   return { page: Object.hasOwn(labels, page) ? page : 'home', kind, id };
@@ -236,8 +238,7 @@ async function refreshScrapbookProgress() {
   renderTutor();
   annotations.render();
   watchScrapbookProgress();
-  renderSaved();
-  renderWall(scrapbook.render());
+  renderScrapbook();
   loadReadingPreviews();
 }
 // A pending request from an older tab cannot start a retired session type.
@@ -276,8 +277,7 @@ const reader = createReading({
     }
     state.reading = readingFrom(updated);
     reader.render(state);
-    renderSaved();
-    renderWall(scrapbook.render());
+    renderScrapbook();
     if (page === 'library') renderLibrary();
     loadReadingPreviews();
     return 'saved';
@@ -307,9 +307,7 @@ get('close-import').onclick = dismissImport;
 importDialog.oncancel = event => { event.preventDefault(); dismissImport(); };
 
 const scrapbook = createScrapbook({
-  host: get('scrapbook'), viewport: get('scrap-viewport'), world: get('scrap-world'),
-  node, link, ui, persist, submit,
-  getState: () => state,
+  host: get('scrapbook'), list: get('saved-items'), node, link, submit,
   openThread: async (id) => {
     if (id === state.activeThreadId || await submit({ type: 'selectThread', threadId: id })) location.hash = 'chat';
   },
@@ -331,12 +329,16 @@ const pointButton = get('tutor-point');
 function setPointing(on) {
   rail.roomAccess(on);
   pointButton.setAttribute('aria-pressed', String(on));
-  pointButton.textContent = on ? 'Pick a piece on the table' : 'Point to something';
+  pointButton.textContent = on ? 'Choose a scrapbook piece' : 'Point to something';
 }
-pointButton.onclick = () => {
+pointButton.onclick = event => {
   if (pointButton.getAttribute('aria-pressed') === 'true') { scrapbook.stopPicking(); return; }
   setPointing(true);
-  scrapbook.pick((piece) => primeTutor({ label: piece.label, surface: 'home', source: piece.source }), () => setPointing(false));
+  scrapbook.pick({
+    keyboard: event.detail === 0,
+    onPick: piece => primeTutor({ label: piece.label, surface: 'home', source: piece.source }),
+    done: () => setPointing(false),
+  });
 };
 function renderLibrary() {
   const list = get('library-readings');
@@ -361,7 +363,7 @@ function renderLibrary() {
 // Reading snapshots are immutable. Fetch the short excerpts for the visible room once.
 const readingPreviews = new Map();
 function loadReadingPreviews() {
-  if (!['home', 'scrapbook', 'saved'].includes(page)) return;
+  if (!['home', 'scrapbook'].includes(page)) return;
   const elements = document.querySelectorAll('[data-page="' + page + '"] [data-reading-preview]');
   for (const element of elements) {
     const url = element.dataset.readingPreview;
@@ -1601,11 +1603,10 @@ function renderExercise(card, result, attempt, continueLabel) {
   }
   return body;
 }
-function renderSaved() {
-  const list = get('saved-items');
-  scrapbook.renderList(list);
-  if (!list.childElementCount) list.append(node('p', 'Nothing kept yet.', 'sub'));
+function renderScrapbook() {
+  renderWall(scrapbook.render(state));
   const activity = get('activity-list');
+  const focused = activity.contains(document.activeElement) && document.activeElement.href;
   activity.replaceChildren();
   for (const item of [...state.activity].reverse()) {
     const row = node('li');
@@ -1620,6 +1621,7 @@ function renderSaved() {
     else if (item.source) row.append(node('span', item.source, 'sub'));
     activity.append(row);
   }
+  if (focused) [...activity.querySelectorAll('a')].find(a => a.href === focused)?.focus({ preventScroll: true });
   if (!state.activity.length) activity.append(node('li', 'No activity yet.', 'sub'));
 }
 function renderState() {
@@ -1628,10 +1630,9 @@ function renderState() {
   renderTutor();
   renderChat();
   renderPractice();
-  renderSaved();
   watchScrapbookProgress();
   reader.render(state);
-  renderWall(scrapbook.render());
+  renderScrapbook();
   if (page === 'library') renderLibrary();
   markBusy(busy);
   loadReadingPreviews();
@@ -1641,6 +1642,22 @@ function focusTarget(el) {
   if (!el.matches('summary, a[href], button, input, textarea, select')) el.tabIndex = -1;
   el.focus({ preventScroll: true });
   el.scrollIntoView({ block: 'center' });
+}
+function focusScrapbookTarget(target) {
+  focusTarget(target);
+  // Photos, reading excerpts and larger type can reflow everything above a
+  // link. Keep it visible until the learner moves away or scrolls elsewhere.
+  let top = window.scrollY;
+  const observer = new ResizeObserver(() => {
+    if (document.activeElement !== target || window.scrollY !== top) {
+      observer.disconnect();
+      return;
+    }
+    target.scrollIntoView({ block: 'nearest' });
+    top = window.scrollY;
+  });
+  observer.observe(get('scrapbook'));
+  target.addEventListener('blur', () => observer.disconnect(), { once: true });
 }
 function routeAnnotation(target) {
   return target.kind === 'annotation' && state.annotationThreads.find(note => note.id === target.id && note.anchor.surface === target.page);
@@ -1657,7 +1674,7 @@ async function navigate(initial = false) {
   attemptRequest?.abort();
   cancelPracticePoll();
   practiceWaiting = false;
-  if (previous === 'read' && !ui.pending && !loadFailed) showError('');
+  if ((previous === 'read' || previous === 'scrapbook') && !ui.pending && !loadFailed) showError('');
   if (get('board-actions').open) get('board-actions').close();
   if (location.hash === '#read/import' || location.hash === '#read/import/') {
     history.replaceState(null, '', '#home/import');
@@ -1714,6 +1731,9 @@ async function navigate(initial = false) {
   annotations.close();
   if (target.page !== 'practice' || target.kind !== 'attempt') attemptPage = undefined;
   page = target.page;
+  // Scrapbook visits have explicit destinations, including Back from a reading.
+  if (page === 'scrapbook') history.scrollRestoration = 'manual';
+  else if (previous === 'scrapbook') history.scrollRestoration = 'auto';
   if (previous === 'read' && page !== 'read') reader.leave();
   if (previous && previous !== page) {
     displayedPracticeCard = undefined;
@@ -1723,13 +1743,17 @@ async function navigate(initial = false) {
   document.body.dataset.view = page;
   get('tutor-point').hidden = page !== 'scrapbook';
   if (page !== 'scrapbook') scrapbook.stopPicking();
+  // A restored full-screen chat would make the linked piece inert on a phone.
+  if (page === 'scrapbook' && target.kind && get('content').inert) {
+    ui.quickOpen = [];
+    ui.tutorOpen = false;
+  }
   setTutor(Boolean(ui.tutorOpen), false, false);
   if (initial && page === 'home' && !target.kind && !ui.tutorOpen && !get('word-context').hidden
       && document.activeElement === document.body) get('word-context').focus();
   renderTutorContext();
-  get('saved-link').setAttribute('aria-current', page === 'saved' ? 'page' : 'false');
   persist();
-  if (!initial && previous !== page && !target.kind) {
+  if (!initial && (previous !== page || page === 'scrapbook') && !target.kind) {
     window.scrollTo(0, 0);
     const heading = document.querySelector('[data-page="' + page + '"] h1');
     if (heading) { heading.tabIndex = -1; heading.focus({ preventScroll: true }); }
@@ -1740,21 +1764,31 @@ async function navigate(initial = false) {
     zoneReportDue = false;
     reportTimeZone();
   }
-  if (!refreshed && !initial && previous !== page && (page === 'scrapbook' || page === 'saved') && !busy && !ui.pending) {
+  if (!refreshed && !initial && previous !== page && page === 'scrapbook' && !busy && !ui.pending) {
     const hash = location.hash;
     try { await refreshScrapbookProgress(); } catch { /* The last loaded scrapbook is still available. */ }
     if (location.hash !== hash) return;
   }
-  if (page === 'scrapbook' && target.kind === 'piece' && !scrapbook.showPiece(target.id)) {
-    focusTarget(document.querySelector('#scrapbook h1'));
-    showError('This piece is no longer in the scrapbook.');
+  if (page === 'scrapbook') {
+    let scrapbookTarget;
+    if (target.kind === 'piece') {
+      scrapbookTarget = scrapbook.piece(target.id);
+      if (!scrapbookTarget) {
+        focusTarget(get('scrapbook').querySelector('h1'));
+        showError('This piece is no longer in the scrapbook.');
+      }
+    } else if (target.kind === 'archive') {
+      const archive = get('board-archive');
+      archive.open = !archive.hidden;
+      scrapbookTarget = archive.hidden ? get('scrapbook').querySelector('h1') : archive.querySelector('summary');
+    } else if (previous === 'read' && !target.kind) {
+      scrapbookTarget = scrapbook.groupTitle('read:' + reader.documentId());
+    }
+    if (scrapbookTarget) focusScrapbookTarget(scrapbookTarget);
   }
   if (page === 'chat' && target.kind === 'thread' && target.id !== state.activeThreadId) {
     if (!state.threads.some(t => t.id === target.id)) { showError('This conversation could not be found.'); return; }
     if (!await submit({ type: 'selectThread', threadId: target.id }) || location.hash !== href('chat', 'thread', target.id)) return;
-  }
-  if (page === 'scrapbook' && previous === 'read' && !target.kind) {
-    scrapbook.showReading(reader.documentId());
   }
   if (page === 'library') {
     renderLibrary();
@@ -1788,13 +1822,6 @@ async function navigate(initial = false) {
     if (page === 'read') reader.enter('', false);
     showError('This annotation could not be found.');
     return;
-  }
-  if (page === 'saved') {
-    renderSaved();
-    if (target.kind === 'archive' && !get('board-archive').hidden) {
-      get('board-archive').open = true;
-      focusTarget(get('board-archive').querySelector('summary'));
-    }
   }
   if (page === 'chat' && target.kind === 'thread') chatDraft.focus({ preventScroll: true });
   if (page === 'read') {

@@ -99,7 +99,7 @@ test('Point to something attaches one scrapbook piece once', async ({ page, fixt
   await field(page).fill('Tell me about this');
   await expect(about(page)).toBeHidden();
   await page.locator('#tutor-point').click();
-  const piece = page.locator('#scrap-world .scrap').first();
+  const piece = page.locator('#saved-items .scrap').first();
   const title = await piece.evaluate(el => el.closest('.cluster').querySelector('.cluster-title').textContent);
   const text = (await piece.innerText()).replace(/\s+/g, ' ').trim();
   await piece.click();

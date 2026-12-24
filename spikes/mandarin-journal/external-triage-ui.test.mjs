@@ -81,15 +81,18 @@ test('the saved note updates in place through retry and links its destinations a
   });
 
   await import('./public/app.js');
-  const noteCard = () => document.querySelector('#scrap-world [data-piece="saved:' + noteId + '"] .scrap');
+  const noteCard = () => document.querySelector('#saved-items [data-piece="saved:' + noteId + '"] .scrap');
   const outcome = () => noteCard()?.querySelector('.external-triage');
   await until(() => outcome()?.textContent.includes('Checking where this note fits'));
   assert.equal(noteCard().querySelector('.gloss').textContent, detail);
   note.triage = { status: 'failed' };
   const retry = await until(() => outcome()?.querySelector('button:not(:disabled)'));
+  assert.ok(document.activeElement === noteCard());
   assert.equal(retry.textContent, 'Retry note review');
+  retry.focus();
   retry.click();
   await until(() => outcome()?.textContent.includes('Checking where this note fits'));
+  assert.ok(document.activeElement === outcome());
   assert.deepEqual(actions.map(({ type, noteId }) => ({ type, noteId })), [{ type: 'retryExternalTriage', noteId }]);
 
   note.triage = {
@@ -102,10 +105,19 @@ test('the saved note updates in place through retry and links its destinations a
   await until(() => outcome()?.querySelector('ul'));
   assert.equal(noteCard().querySelector('.gloss').textContent, detail);
   assert.deepEqual([...outcome().querySelectorAll('li')].map(li => li.textContent), ['Word intake · 又', 'Noticed correction · 再 → 又', 'Practice material']);
+  assert.ok(document.activeElement === outcome());
   assert.equal(outcome().querySelector('p').textContent, note.triage.reason);
   assert.equal(outcome().querySelector('a').hash, '#scrapbook/piece/saved%3A' + wordId);
-  assert.equal(document.querySelector('#scrap-world [data-piece="saved:' + wordId + '"] a').hash, noteHref);
+  assert.equal(document.querySelector('#saved-items [data-piece="saved:' + wordId + '"] a').hash, noteHref);
   assert.equal(document.querySelector('#tutor-history a').hash, noteHref);
+  const wordCard = () => document.querySelector('[data-piece="saved:' + wordId + '"] .scrap');
+  outcome().querySelector('a').click();
+  await until(() => document.activeElement === wordCard());
+  wordCard().querySelector('a').click();
+  await until(() => document.activeElement === noteCard());
+  const ids = [...document.querySelectorAll('[id]')].map(el => el.id);
+  assert.equal(ids.length, new Set(ids).size);
+  assert.equal(document.querySelectorAll('[data-piece]').length, 2);
 
   for (const [route, selector] of [
     ['#practice', '#practice-body'], ['#practice/attempt/correction', '#attempt-detail'], ['#practice/attempt/word', '#attempt-detail'],
@@ -117,30 +129,31 @@ test('the saved note updates in place through retry and links its destinations a
     await until(() => window.location.hash === noteHref && document.activeElement === noteCard());
   }
 
+  async function revisitScrapbook() {
+    window.location.hash = '#home';
+    await until(() => document.body.dataset.view === 'home');
+    window.location.hash = '#scrapbook';
+    await until(() => document.body.dataset.view === 'scrapbook');
+  }
   for (const material of [false, true]) {
     note.triage = { status: 'done', words: [], corrections: [], material, reason: 'A place for this moment.' };
-    window.location.hash = '#saved';
-    const listOutcome = () => document.querySelector('#saved-items [data-piece="saved:' + noteId + '"] .external-triage');
-    await until(() => document.body.dataset.view === 'saved' &&
-      listOutcome()?.querySelector('li')?.textContent === (material ? 'Practice material' : 'Scrapbook note'));
-    assert.equal(listOutcome().querySelectorAll('li').length, 1);
-    window.location.hash = noteHref;
-    await until(() => document.body.dataset.view === 'scrapbook');
+    await revisitScrapbook();
+    await until(() => outcome()?.querySelector('li')?.textContent === (material ? 'Practice material' : 'Scrapbook note'));
+    assert.equal(outcome().querySelectorAll('li').length, 1);
   }
 
   const intake = state.wordIntakes[0];
   Object.assign(intake, { text: '行', status: 'pending', savedIds: [] });
   note.triage = { status: 'done', words: [{ form: '行', intakeId: intake.id }], corrections: [],
     material: false, reason: 'The learner asked about 行.' };
-  const listNote = () => document.querySelector('#saved-items [data-piece="saved:' + noteId + '"] .external-triage');
-  window.location.hash = '#saved';
-  await until(() => listNote()?.textContent.includes('Preparing…'));
+  await revisitScrapbook();
+  await until(() => outcome()?.textContent.includes('Preparing…'));
 
   intake.status = 'failed';
-  const retryIntake = await until(() => listNote()?.querySelector('button'));
+  const retryIntake = await until(() => outcome()?.querySelector('button'));
   assert.equal(retryIntake.textContent, 'Retry word intake');
   retryIntake.click();
-  await until(() => listNote()?.textContent.includes('Preparing…'));
+  await until(() => outcome()?.textContent.includes('Preparing…'));
   assert.equal(actions.at(-1).type, 'retryWord');
   assert.equal(actions.at(-1).intakeId, intake.id);
 
@@ -150,7 +163,7 @@ test('the saved note updates in place through retry and links its destinations a
     { role: 'assistant', wordIntakeId: intake.id, wordRequestId: intake.requestId, text: 'Which sense of 行?' },
     { role: 'assistant', wordIntakeId: 'other-intake', wordRequestId: 'other-request', text: 'Which sense of 场?' },
   );
-  const reply = await until(() => [...listNote().querySelectorAll('a')].find(a => a.textContent === 'Reply to tutor'));
+  const reply = await until(() => [...outcome().querySelectorAll('a')].find(a => a.textContent === 'Reply to tutor'));
   assert.equal(reply.hash, '#home/words/intake');
   reply.click();
   const draft = document.getElementById('tutor-draft');
@@ -173,8 +186,8 @@ test('the saved note updates in place through retry and links its destinations a
     { id: bankId, kind: 'Word', title: '银行', word: { meaning: 'bank' } },
     { id: industryId, kind: 'Word', title: '行业', word: { meaning: 'industry' } },
   );
-  window.location.hash = '#saved';
-  const forward = () => [...listNote().querySelectorAll('a')];
+  await revisitScrapbook();
+  const forward = () => [...outcome().querySelectorAll('a')];
   const backToNotes = () => [...document.querySelectorAll('#saved-items [data-piece="saved:' + bankId + '"] a')];
   await until(() => forward().some(a => a.textContent === '银行'));
   assert.deepEqual(forward().map(a => a.textContent), ['银行', '行业']);
@@ -182,6 +195,7 @@ test('the saved note updates in place through retry and links its destinations a
   assert.deepEqual(backToNotes().map(a => a.textContent), ['Repeat visits (1) ↗', 'Repeat visits (2) ↗']);
 
   state.board.deletedPieces.push({ kind: 'saved', pieceId: secondNoteId }, { kind: 'saved', pieceId: industryId });
+  await revisitScrapbook();
   window.location.hash = noteHref;
   await until(() => window.location.hash === noteHref && document.activeElement === noteCard());
   assert.deepEqual(forward().map(a => a.textContent), ['银行']);

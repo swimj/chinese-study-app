@@ -24,7 +24,6 @@
         >
         <nav aria-label="Journal">
           <a href="#home/words" id="tutor-attention" hidden>Tutor has a question</a>
-          <a href="#saved" id="saved-link">List</a>
         </nav>
       </header>
       <div id="notice" class="notice" role="alert" hidden>
@@ -137,29 +136,6 @@
               <ul id="library-readings" aria-label="Readings" role="list"></ul>
             </div>
           </section>
-          <section data-page="scrapbook" hidden class="scrapbook" id="scrapbook">
-            <h1 class="sr">Your scrapbook</h1>
-            <div class="scrap-viewport" id="scrap-viewport">
-              <div class="scrap-world" id="scrap-world" aria-label="Your scrapbook" role="region"></div>
-            </div>
-            <p class="board-empty" hidden>Your scrapbook is empty.</p>
-            <div class="dock">
-              <details class="dock-menu" id="dock-menu">
-                <summary aria-label="Journal menu"><span class="seal" lang="zh" aria-hidden="true">记</span></summary>
-                <nav class="dock-panel" aria-label="Journal">
-                  <a data-icon="read" href="#read">Read</a>
-                  <a href="#home/import">Import reading</a>
-                  <a data-icon="talk" href="#chat">Talk</a>
-                  <a data-icon="practice" href="#practice">Practice</a>
-                  <a data-icon="scrapbook" href="#saved">List</a>
-                  <a id="archive-link" href="#saved/archive" hidden>Archive</a>
-                  <a href="/operator/activity">Model activity</a>
-                  <button type="button" data-zoom="fit">See everything</button>
-                </nav>
-              </details>
-              <a class="room-home" href="#home">← Home</a>
-            </div>
-          </section>
           <section data-page="read" hidden class="page article"></section>
           <section data-page="chat" hidden class="page study-page">
             <a class="room-home" href="#home">← Home</a>
@@ -208,8 +184,8 @@
               <div id="practice-body" class="practice-paper"></div>
             </div>
           </section>
-          <section data-page="saved" hidden class="page">
-            <a class="back" href="#scrapbook">← Scrapbook</a>
+          <section data-page="scrapbook" hidden class="page study-page scrapbook" id="scrapbook">
+            <a class="room-home" href="#home">← Home</a>
             <h1>Scrapbook</h1>
             <div id="saved-items" class="scrap-list"></div>
             <details id="board-archive" class="board-archive" hidden>
@@ -220,14 +196,19 @@
               <summary>Journal activity</summary>
               <ol id="activity-list"></ol>
             </details>
+            <details class="developer-tools">
+              <summary>Developer tools</summary>
+              <a href="/operator/activity">Model activity</a>
+            </details>
           </section>
         </main>
         <script>
           // Select the shell before the module graph arrives. Keep every other room out of the first paint.
           {
             const name = /^#read\/import\/?$/.test(location.hash) ? 'home' : location.hash.slice(1).split('/')[0];
+            const page = name === 'saved' ? 'scrapbook' : name;
             const rooms = Array.from(document.querySelectorAll('[data-page]'));
-            const room = rooms.find(section => section.dataset.page === name) || rooms[0];
+            const room = rooms.find(section => section.dataset.page === page) || rooms[0];
             document.body.dataset.view = room.dataset.page;
             room.hidden = false;
 

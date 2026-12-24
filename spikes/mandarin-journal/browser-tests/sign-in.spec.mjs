@@ -161,7 +161,7 @@ test('the operator can save a developer note and open both private reports', asy
     expect(notes[0].text).toBe('Inspect spacing');
   }
   await page.getByRole('link', { name: /^Scrapbook / }).click();
-  await page.locator('#dock-menu summary').click();
+  await page.getByText('Developer tools', { exact: true }).click();
   await page.getByRole('link', { name: 'Model activity' }).click();
   await page.getByRole('link', { name: 'Reader dictionary' }).click();
   const search = page.getByRole('searchbox');

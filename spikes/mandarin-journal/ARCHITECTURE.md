@@ -70,7 +70,7 @@ The automatic snapshots and the copy command cover SQLite alone. To recover the 
 
 ## Model activity
 
-To follow the cost or latency of a lookup, open **Scrapbook → journal menu → Model activity** and expand its action. One gesture can produce a foreground decision, a contextual answer and a later job to update the word catalog. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](activity.ts) · [SDK instrumentation](agent-activity.ts)
+To follow the cost or latency of a lookup, open **Scrapbook → Developer tools → Model activity** and expand its action. One gesture can produce a foreground decision, a contextual answer and a later job to update the word catalog. The root span ID groups them in `activity_spans.actionId`. The request ID is a separate reference. Parent IDs nest work. Dependency IDs connect tools to the calls that requested them and later calls to the results they used. Durable links let a worker find its originating action after the HTTP reply. [Activity store](activity.ts) · [SDK instrumentation](agent-activity.ts)
 
 ```mermaid
 flowchart TD
