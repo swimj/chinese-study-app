@@ -16,12 +16,13 @@ the locked dependencies, browser and checked language assets. No credentials
 are required. Keep model keys unset. Never use a personal journal for tests.
 
 ```sh
-unset OPENAI_API_KEY OPENROUTER_API_KEY JOURNAL_DB JOURNAL_PROFILE
+unset OPENAI_API_KEY OPENROUTER_API_KEY JOURNAL_DB JOURNAL_PROFILE JOURNAL_DEMO JOURNAL_LANGUAGE_RELEASE
 npm ci
 npx playwright install --with-deps firefox
 out=$(mktemp -d)
 bash hosted/build.sh "$out/release"
 export JOURNAL_PACKAGE="$out/release/spikes/mandarin-journal"
+python3 language-assets/tools/fetch_release.py v1
 npm run check
 npm test
 npm run test:scenarios
@@ -46,7 +47,10 @@ Expect Home, saved photos, Talk, Tutor, the reader and Practice to work
 through the existing UI. Confirm that signing out with another tab open
 clears both views, a new sign-in has an empty draft, and an already accepted
 turn still completes for its sender. Test losses of web and worker separately.
-The production release contains no fixture credentials or provider stubs.
+The release contains no fixture credentials, provider stubs or SQLite
+databases. Both production entry points run with `--no-experimental-sqlite`.
+The test harness and the offline operator tools use the matching source
+checkout, which can read SQLite for conversion and local comparisons.
 Real Clerk interaction, model quality, public networking and Railway capacity
 still require operator observation in the intended environment.
 
@@ -96,9 +100,16 @@ and a mode 0600 `/etc/journal/migrator.env` outside Git. Include the same
 `CLERK_ISSUER`, `JOURNAL_TUNNEL_PORT=15432` and the migrator's
 `JOURNAL_DB_PASSWORD`. Start with a clean environment. Set `SUBJECT` to
 the verified Clerk ID and `ZONE` to the confirmed zone. Run migration
-before starting either process.
+before starting either process. Use the matching operator checkout in
+`spikes/mandarin-journal` with Node 24.24.0 and Python 3. Prepare the
+pinned assets in this checkout before migration. The command applies
+the SQL migrations and then loads and verifies the shared dictionary.
+If conversion fails, correct the source assets and repeat the migration
+before starting the services.
 
 ```sh
+npm ci
+python3 language-assets/tools/fetch_release.py v1
 node --env-file=/etc/journal/migrator.env hosted/operator.ts migrate
 node --env-file=/etc/journal/migrator.env hosted/operator.ts invite "$SUBJECT" "$ZONE" --synthetic
 ```
@@ -181,8 +192,9 @@ See [capacity](../design/hosted-service.md#capacity) before adding people.
 Use the same Node and build steps on the target platform. Copy the entire
 release directory to `/opt/journal`, retaining its relative layout. Create
 unprivileged service accounts `journal-web` and `journal-run-worker`.
-Create the empty UTF-8 `journal` database in PostgreSQL 17 and, from
-`/opt/journal/spikes/mandarin-journal`, run the bootstrap once as administrator.
+Create the empty UTF-8 `journal` database in PostgreSQL 17. From the
+matching operator checkout in `spikes/mandarin-journal`, run the bootstrap
+once as administrator.
 
 ```sh
 sudo -u postgres psql -X -v ON_ERROR_STOP=1 -1 -d journal -f - < hosted/storage/bootstrap.sql
@@ -194,10 +206,12 @@ rule and reload PostgreSQL. In separate root-owned mode 0600 files under
 `/etc/journal` named `web.env`, `run-worker.env`, `migrator.env` and
 `importer.env`, use `JOURNAL_SOCKET=/var/run/postgresql` in place of the
 tunnel or host. Add the corresponding role password, Clerk values and worker
-settings above. From the release use `./node` for operator commands.
-Run the migration, then install the included systemd files.
+settings above. Run the asset preparation and migration commands above
+from the operator checkout. Then install the included systemd files
+from the release.
 
 ```sh
+cd /opt/journal/spikes/mandarin-journal
 sudo install -m 644 journal@.service /etc/systemd/system/
 sudo install -D -m 644 worker-network.conf /etc/systemd/system/journal@run-worker.service.d/network.conf
 sudo systemctl daemon-reload

@@ -2,7 +2,7 @@
 
 Run this once from the operator's machine. Use the same checkout as the
 [hosted service](RUNBOOK.md), with its Node version, installed dependencies
-and `v1` language assets. Work from `spikes/mandarin-journal`. The import
+and [verified v1 language assets](RUNBOOK.md#create-or-suspend-an-account). Work from `spikes/mandarin-journal`. The import
 reads a stopped copy. Later edits made locally will stay local. For a final
 switch, finish or save browser drafts first and keep local writers stopped.
 
@@ -75,6 +75,13 @@ In one transaction it inserts the records, saves the manifest digest and
 checks every stored row, screenshot, lookup and catalog against the
 prepared source. A failed check rolls the writes back.
 
+The [offline conversion](import/translate.ts) separates conversations and
+turns, documents and reading progress, practice cards and attempts, and
+catalog entries and receipts into [PostgreSQL records](storage/journal.ts).
+It preserves order and the highest allocated sequence numbers. It checks
+the result through the same decoder used by the worker, including the
+full historical traces and image bytes for this comparison.
+
 If the connection drops, repeat the identical `load`. A committed import
 makes a repeat load verify only. A different seal, changed destination or
 missing data causes refusal. On refusal leave the account disabled. Run
@@ -103,7 +110,8 @@ practice history and scheduling evidence, active sessions, pending answers,
 delivery confirmations and background work. The confirmed zone fills any
 missing local setting. The same rules compute due dates and the 4 a.m.
 practice day. Lookup decisions and wrong flags travel together. The current
-word catalog includes learned senses and growth receipts. Unreferenced
+word catalog includes learned senses and growth receipts. Empty and absent
+catalogs both have zero entries and zero receipts. Unreferenced
 screenshots and historical lookups without a surviving target stay available
 as records. Inventory counts overlap.
 
@@ -111,6 +119,6 @@ as records. Inventory counts overlap.
 | --- | --- |
 | Automatic Wikimedia pictures, links and reactions, decisions, jobs and associated hidden pieces. Pictures are set to off. | Hosted Journal omits automatic pictures. Screenshots are separate. Historical action receipts and activity stay intact. An unrecognized media origin stops the import. |
 | The previous word catalog (`.catalog.json.bak`) | This is a local recovery copy. Only the current catalog represents the learner's active vocabulary. |
-| SQLite files and their shared memory index | PostgreSQL receives the rows, including committed WAL changes recovered on a disposable duplicate. |
+| SQLite files, physical row addresses and the shared memory index | PostgreSQL receives records in source order, including committed WAL changes recovered on a disposable duplicate. |
 | Curation, review, activity, shadow and grading process ownership | Local processes cannot continue on the service. Unfinished owned spans without an outcome are marked interrupted. Pending work and its inputs remain. |
 | Sign-in state, unsent drafts and browser preferences | These are outside the saved journal. The hosted account starts with its own browser storage. |

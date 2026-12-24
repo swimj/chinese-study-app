@@ -28,13 +28,18 @@ notes, Model activity and dictionary diagnostics for their own journal.
   hosted API paths explicit in [web.ts](web.ts). Check the role in the
   worker too. Diagnostics, ChatGPT intake and browser extension import
   stay on the local server.
-* PostgreSQL is the hosted system of record. The worker takes ownership
-  with one dedicated connection per initialized learner. See
-  [storage](storage/records.ts) for loading, change tracking and writing
-  ordered batches, [worker](worker.ts) for execution and recovery, and
-  [the initial migration](storage/migrations/001_journal.sql) for forced
-  row security and role grants. Never let an unverified request choose a
-  learner. Never block a database transaction on a provider.
+* Web and worker run exclusively on PostgreSQL 17 with SQLite disabled.
+  [Single-resource reads](storage/content.ts) use the verified learner's
+  transaction. [Commands](worker.ts) claim a learner temporarily and
+  [commit changed rows](storage/records.ts) with their replies. Always
+  derive the learner from the verified binding. Finish database transactions
+  before calling a provider.
+* Extend the appropriate repository operation for both stores. The
+  [hosted schema](storage/migrations/002_domain.sql) is independent of
+  local storage. Pair new [relations](storage/relations.ts) with a versioned
+  migration, [record mapping](storage/journal.ts) and a populated
+  [import check](test/import.test.ts). The [read-only dictionary](language.ts)
+  has its own interface. Keep learned words inside the learner boundary.
 * Extend [scenarios](../scenarios/README.md) for behavior both apps
   should preserve. Add [hosted checks](test/) for concurrent sessions,
   database boundaries, import fidelity or process failures. Use synthetic

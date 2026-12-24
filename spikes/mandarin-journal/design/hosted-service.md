@@ -15,51 +15,76 @@ are incompatible with this service.
 
 ## One application
 
-[server.ts](../server.ts) wires the local file to
-[application.ts](../application.ts). Hosted [web](../hosted/web.ts)
-serves sign-in, authenticates the browser and accepts work. The
-[worker](../hosted/worker.ts) calls that same application with a private
-in-memory SQLite database reconstructed from PostgreSQL. Both use
-[the screens](../public/index.html), [journal.ts](../journal.ts), the
-[practice rules](../ARCHITECTURE.md), reader and model clients directly.
-The browser still gets the full state response. Opening the Journal or
-polling Practice can reconcile a deck, start jobs or advance a learning
-day. Both GETs go through the same commit path as a save.
+The hosted web and worker processes run with Node's SQLite module disabled.
+The [release build](../hosted/build.sh) checks that both can load this way.
+PostgreSQL 17 holds the learner records, work queue, images and dictionary.
+The [local server](../server.ts) continues to open the same SQLite file.
+The two schemas evolve independently.
 
-We chose the memory database because the rules consult the record many
-times during one decision. A new lesson can involve admissions, withdrawals,
-priority, matching occurrences, preparation history and a current deck.
-Keeping those reads synchronous preserves transaction boundaries and lets
-one rule change reach both apps. Translating each query into a remote
-round trip would also put network latency inside selection loops. The
-cost is loading and retaining whole journals and maintaining the mapping
-between two database schemas. Only the worker needs SQLite to run these
-queries. Its copy can be destroyed at any point. Only PostgreSQL holds
-durable hosted learner data. The packaged SQLite dictionaries are common
-read-only language assets.
+Both use [the screens](../public/index.html), [application.ts](../application.ts),
+[journal.ts](../journal.ts), the [practice rules](../ARCHITECTURE.md) and
+the same reader and model clients. There are two ways to reach data.
+
+* A single [content read](../content.ts) asks for an image, a conversation
+  or a document's paragraphs. [Web](../hosted/web.ts) can answer with a
+  [scoped query](../hosted/storage/content.ts) in the same transaction as
+  the session check. The worker also requests specific JPEGs when preparing
+  a model input. Neither path loads the image library.
+* Opening full state or Practice can reconcile the deck, assign work or
+  advance the learning day. Those requests use the same durable command
+  path as saving an answer. The [worker](../hosted/worker.ts) loads a
+  [typed working set](../unit.ts) for one learner and reuses it through
+  a burst of actions. Selecting practice repeatedly consults admissions,
+  withdrawals, target history, recent preparation and the deck. The
+  decision runs synchronously on those records, without a network trip
+  for each question. Database reads and commits happen asynchronously
+  around those decisions.
+
+To change a rule, use the named operations for the area, for example
+[Journal receipts](../journal-repository.ts), [learning evidence](../evidence-storage.ts),
+[practice selection](../curation-storage.ts) or [activity](../activity-ledger.ts).
+These modules also adapt local SQLite to the same operations. Some include
+both implementations and distinguish them by the supplied store. SQL, driver
+calls and local file conventions belong behind that boundary. There is no
+SQLite query interpreter or SQL translation layer in the worker.
+[Architecture checks](../hosted/test/architecture.test.ts) exercise the
+restricted runtime and guard the main rule modules.
 
 ### What travels with a learner
 
-The [first migration](../hosted/storage/migrations/001_journal.sql) uses
-one typed PostgreSQL table for each of the [29 local record tables](../hosted/source/tables.ts).
-Every primary key starts with the learner. An ordinal preserves source
-row order, including relative receipt order, and existing identifiers
-keep links to conversations, answers, exercises and snapshots intact.
-Nested serialized values keep their original representation. The journal
-body and practice state still have distinct revisions. Updating either can
-rewrite a large value. Normalizing conversations, saved items, activity
-payloads and reading bodies separately can follow measurements and parity
-tests for each area. Splitting those now would also have changed the
-meaning of the local snapshots during migration.
+The [domain migration](../hosted/storage/migrations/002_domain.sql)
+replaces the initial mirror tables on a fresh installation. It refuses an
+already provisioned service. The [46 domain relations](../hosted/storage/relations.ts)
+use learner-first keys, explicit order and same-learner references where the
+parent must exist. An annotation can still refer to a built-in reading.
+A conversation has individual turns. A saved piece, a word intake, a
+document and its reading progress have separate identities. The current
+session, ordered cards, attempts, time credits, teaching events, judgments
+and preparation records are separate. The learned catalog has entries and
+decision receipts. A bookmark change leaves both the article and unrelated
+conversation rows untouched. A [storage test](../hosted/test/storage.test.ts)
+checks this using PostgreSQL row versions.
 
-The hosted schema separately models identities, access generations,
-revoked sessions, operator and synthetic flags, zone, import digest, requests
-and replies, private JPEGs by kind and checksum, lookup decisions, lookup
-receipts, the learner's word catalog and provisional URL previews.
-Only an identical image within the same learner and kind shares bytes.
-Schema installers and [projection checks](../hosted/storage/records.ts)
-reject missing table mappings or changed columns. Add a migration,
-update the mappings and extend the populated import fixture together.
+[Encoding and decoding](../hosted/storage/journal.ts) keep the board,
+structured card content, historical model inputs and other fields that
+travel together as JSON. Many evidence fields retain their existing text
+representation, including timestamp strings and serialized trace details.
+That preserves exact historical inputs and ordering. Split these further
+when a query, constraint or independent write needs it. The current
+[read and write adapter](../hosted/storage/records.ts) batches ordered
+reads, skips old comparison prompts during ordinary work and appends new
+immutable evidence. It compares mutable records by key and writes changed
+rows or deletions in batches. Committing also checks the learner's version.
+On failure the entire working set must be discarded.
+
+The [read-only language interface](../reader-language.ts) offers spellings,
+senses and search. The [operator](../hosted/language-import.ts) verifies
+the published v1 assets and installs the public indexes in the
+[dictionary schema](../hosted/storage/migrations/003_language.sql).
+Each [worker](../hosted/language.ts) verifies the converted entries and
+builds immutable lookup indexes once. A static indexed file could supply
+this same interface later. Personal definitions, lookup history and
+feedback always belong to the learner's journal.
 
 The [importer](../hosted/import/run.ts) checks a sealed, stopped copy,
 locks a disabled, empty destination, restores every classified row and
@@ -79,19 +104,20 @@ are local only. No local stored format change is required.
    verifies access. Row security is forced for all journal tables. Offline
    migration and import roles have separate privileges. Database roles are
    trusted service credentials. End users never get a database login.
-2. PostgreSQL commits a request before web waits for the result or starts
-   streaming. Request IDs, fields and attachments come from the caller.
-   Account selection always comes from the binding. Only selected HTTP
-   headers enter the queue. Wakeups use notifications with a two-second
-   discovery scan to recover missed notifications.
-3. One worker connection holds a session advisory lock per learner.
-   Every write uses that same connection and rechecks the generation.
-   One short transaction loads the initial rows. Local triggers track
-   changes inside the rules' own transactions. A synchronous snapshot
-   detaches changed records and deletions for ordered PostgreSQL commits.
-   A failed commit invalidates the worker. Its replacement reopens the
-   committed rows and outstanding requests. A disconnected former owner
-   cannot acquire a new connection to publish an old result.
+2. For commands, PostgreSQL commits a request before web waits for the
+   result or starts streaming. Request IDs, fields and attachments come
+   from the caller. Account selection always comes from the binding.
+   Only selected headers enter the queue. Notifications wake the worker.
+   A one-second scan covers missed notifications and scheduled work.
+3. A worker claims the learner under lock with a renewable four-second
+   lease. A short pooled transaction loads the initial records. Every
+   commit checks the account generation and claim token. A replacement
+   can take over after expiry. A late result from the displaced worker
+   cannot be published. After five idle seconds with no jobs running, the
+   worker saves the next quiet check, schedules a wake for the earliest
+   of that check, local midnight and 4 a.m., and releases the working set.
+   An ordinary return resumes the saved schedule. Crash recovery instead
+   rechecks unfinished work.
 4. Multiple actions can proceed while one waits on a provider. The
    Journal checks revisions, expected turns, request fingerprints and
    card identities. It returns a conflict for a stale operation that
@@ -104,11 +130,11 @@ are local only. No local stored format change is required.
 5. A reply is deliverable only after its associated changes commit.
    Deltas are provisional. The final response carries the authoritative
    state. Web checks the session at delivery, deletes collected replies
-   and leaves abandoned ones for cleanup after five minutes. The action
+   and allows cleanup of abandoned replies after five minutes at idle. The action
    receipts last beyond delivery. The client retries with the same action
    ID. Repeated uploads use content IDs. A deliberate new lookup carries
    a fresh ID. Accepted URL previews use the exact reviewed snapshot.
-   Abandoned previews expire after a day when the queue is clear.
+   Idle cleanup removes day-old previews when the queue is clear.
 6. Signing out revokes the session in PostgreSQL and closes the browser
    view across tabs. Requests already accepted still run for their owner.
    Disabling an account increments its generation, fences old workers and
@@ -126,27 +152,28 @@ including the separate midnight boundary. UTC timestamps remain instants.
 
 ## Size and timing evidence
 
-The early experiment measured whether the complete record could be loaded
-and the many reads in background selection could stay local. A synthetic
-journal had 5,006 attempts, 5,032 events, 1,005 saved items and 4,014
-conversation turns. The first run serialized 9,338,698 bytes of rows.
-A cold projection loaded in 49 ms. The median selection took 37.1 ms on
-SQLite and 37.5 ms with PostgreSQL. A full demo curation pass took 217
-and 212.5 ms. This was an isolated macOS development build of PostgreSQL
-17.7 using anonymous shared memory for the sandbox.
+The risk was the cost of loading a learner's history and running
+selection without a local SQL engine. The synthetic journal had 5,006
+attempts, 5,032 events, 1,005 saved items and 4,014 conversation turns
+in 9,338,698 bytes of serialized source rows. The first PostgreSQL
+experiment loaded it in 66 ms. In-process state, Practice and phrase
+save took 39.4, 30.4 and 62 ms compared with 16.6, 9.5 and 34.6 ms
+locally. Selection took 120.4 ms against 39.5 ms. This led to skipping
+unchanged attempts and old comparison inputs and tracking appended
+evidence separately.
 
-The [repeat on stock PostgreSQL 17](https://github.com/swimj/chinese-study-app/actions/runs/51403229704/job/158827812832)
-used Ubuntu, Node 24.24.0 and the same counts, with 9,338,646 serialized
-bytes and a 91 ms cold load. Times below are medians in milliseconds
-after one warmup, five samples per operation.
+The repeat below used the standalone release for HTTP. The cold command
+load took 81 ms. Both runs used Node 24.24.0 on macOS, a private socket
+and PostgreSQL 17.7 built with anonymous shared memory for the sandbox.
+Values are medians in milliseconds after one warmup, five samples each.
 
 | Work | Local SQLite | Hosted PostgreSQL |
 | --- | ---: | ---: |
-| Open full state over loopback HTTP | 92.7 | 150.5 |
-| Open Practice over HTTP | 20.3 | 27.2 |
-| Keep a phrase over HTTP | 147.6 | 249.9 |
-| Collect evidence and choose practice in process | 80.2 | 78.1 |
-| Full offline curation pass including persistence | 436.2 | 445.8 |
+| Open full state over loopback HTTP | 42.6 | 85.0 |
+| Open Practice over HTTP | 10.6 | 17.7 |
+| Keep a phrase over HTTP | 75.0 | 106.9 |
+| Collect evidence and choose practice in process | 47.2 | 93.3 |
+| Full offline curation pass including persistence | 255.4 | 238.2 |
 
 Run `bash hosted/test/postgres.sh benchmark` as described in the
 [runbook](../hosted/RUNBOOK.md). [HTTP timings](../hosted/test/benchmark-http.mjs)
@@ -159,18 +186,17 @@ journal at a time and establishes no production latency guarantee.
 
 ### Capacity
 
-This design targets several invited people. Count **all enabled initialized
-journals**, including idle learners with background work. Each costs a
-PostgreSQL connection and a memory database with all image bytes. JPEGs
-load in batches of eight to bound transient transfer buffers. Budget extra
-memory for indexes, language assets, concurrent state serialization and
-model inputs. The worker pool of 32 needs a listener and discovery capacity.
-Keep below 30 accounts per worker and check memory well before that.
-Synchronous work can delay other learners. Full state and temporary reply
-writes add network and database traffic. Measure cold start, peak worker
-memory, database volume, request duration and queue delay against the
-intended workload before increasing enrollment. On-demand image reads and
-partitioning long histories are useful next steps if these dominate.
+Budget for active learners, concurrent replies, model inputs and the
+shared dictionary. A worker uses a pool of up to 32 connections including
+a notification listener. Idle accounts release their working sets and
+hold no dedicated connection. A cold command still loads much of one
+learner's lifetime history, including attempts, activity and lookup
+receipts. The cost of comparing mutable collections and serializing the
+full state grows with that history. Synchronous decisions can delay
+other people in the same process. This is sized for several invited
+people. Measure peak memory, queue delay, cold start, volume and
+request latency before increasing enrollment. Narrowing command reads
+by area and paging long histories are the next useful scaling work.
 
 ## When SQLite can be removed
 
@@ -182,10 +208,10 @@ been verified for everyday use. Preserve a readable source until migration
 and any outstanding work are accounted for. One location should then own
 new writes.
 
-Removing SQLite from hosted execution also requires replacing the memory
-query engine. Move each area to explicit input records and transactional
-writes while keeping a single rule implementation. Prove ordering, retries,
-isolation, day boundaries, curation and crash recovery with the same
-scenarios, import comparisons and size tests before removing its mapping.
-If the goal includes the SQLite library itself, replace the released
-dictionary readers and any remaining offline import tools as well.
+After the switch remove the local adapter branches, server and local-only
+tools when no remaining workflow depends on them. Preserve tests for
+ordering, retries, isolation, day boundaries, selection and recovery on
+PostgreSQL. The offline importer still needs SQLite to read old journals.
+The operator also uses it to convert the published dictionary. Retire those
+dependencies separately once no old imports remain and the release process
+can provide the verified dictionary indexes directly.

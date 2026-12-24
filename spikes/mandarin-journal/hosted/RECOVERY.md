@@ -1,7 +1,7 @@
 # Recovery compatibility
 
 The prototype recovery commands depend on tables, roles, worker leases and
-release records absent from the [Journal schema](storage/migrations/001_journal.sql).
+release records absent from the [Journal schema](storage/migrations/).
 They cannot certify a backup or a restored service. The CLI and the copy,
 load and probe scripts exit unsuccessfully. Status reports unknown. The
 old PostgreSQL rehearsal modes also refuse to run. Do not install scheduled

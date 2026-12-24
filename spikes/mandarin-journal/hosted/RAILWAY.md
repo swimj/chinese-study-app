@@ -26,9 +26,9 @@ Start either profile with `bootstrap` for the initial database only. Edit
 checked-in placeholders out of the live settings and leave local values out
 of Git. Plan for one replica per service with the initial limits of one vCPU
 each, 512 MiB for web and 1 GiB each for worker and PostgreSQL. Check [capacity](../design/hosted-service.md#capacity)
-against all enabled journals, including idle users and the total size of
-their screenshots. Allow headroom on the
-database volume for image bytes and write traffic.
+against concurrent active journals, background work and the shared
+dictionary. Allow headroom on the database volume for every learner’s
+images, history and write traffic.
 
 ## Build one image
 
@@ -55,9 +55,10 @@ belong in the build or its arguments.
 The [Dockerfile](../Dockerfile) uses its
 [own allowlist](../Dockerfile.dockerignore) for the
 [repository-root context](https://docs.docker.com/build/concepts/context/#dockerignore-files).
-The [build script](build.sh) installs locked production dependencies, fetches
-and verifies the pinned language assets, includes the shared pinyin and
-dictionary helpers and checks module loading. The final image runs as
+The [build script](build.sh) installs locked production dependencies,
+includes the language manifests and shared pinyin and dictionary helpers,
+and checks module loading with SQLite disabled. The operator installs the
+verified dictionary in PostgreSQL before starting the services. The final image runs as
 `node` from `/journal/spikes/mandarin-journal`. The following commands run
 from `spikes/mandarin-journal` in the matching operator checkout.
 
@@ -140,9 +141,12 @@ from `spikes/mandarin-journal` in the matching operator checkout.
 
    Check that only loopback is listening on the chosen port. In a separate
    terminal with no inherited PostgreSQL, Journal, model or Clerk variables,
-   run the offline migration.
+   run the offline migration. Use Python 3 and Node 24.24.0 in the
+   operator checkout. The migration converts the verified release and
+   checks both public indexes. Repeating it verifies the existing data.
 
    ```sh
+   python3 language-assets/tools/fetch_release.py v1
    node --env-file=/etc/journal/migrator.env hosted/operator.ts migrate
    ```
 
@@ -174,7 +178,8 @@ from `spikes/mandarin-journal` in the matching operator checkout.
 7. Run `railway config plan --verbose` then review `railway config apply`
    before confirming. Expect the same image digest for web and worker with
    [start commands](https://docs.railway.com/deployments/start-command)
-   `./node hosted/web.ts` and `./node hosted/run-worker.ts`.
+   `./node --no-experimental-sqlite hosted/web.ts` and
+   `./node --no-experimental-sqlite hosted/run-worker.ts`.
    Stop if the database or volume would change. Confirm the web health check
    uses `/health`. For standard complete the DNS records shown in the web
    service's domain settings. Check that only web is public, the port is
