@@ -224,3 +224,22 @@ test('live service refuses an incomplete provider configuration without printing
   assert.match(result.stderr, /both provider keys/);
   assert.doesNotMatch(result.stderr, /private-test-key/);
 });
+
+test('an idle handoff keeps the photo behind a Talk follow-up and does not repeat selection', async t => {
+  const app = await hostedJournal(t, { chat: 'A photo.' });
+  const attachmentId = await upload(app,image(9));
+  const threadId = randomUUID();
+  await app.act({type:'newThread',quick:true,title:'Picture',id:threadId});
+  const chat = {type:'chat',target:'thread',threadId,source:'Picture'};
+  await app.act({...chat,attachmentId,message:'First',expectedLastTurnId:null});
+  const last = (await app.json('/api/threads/'+threadId)).lastTurnId;
+  const count = async () => (await app.pools.admin.query('select count(*) from journal.curation_passes')).rows[0].count;
+  await eventually('release of idle worker',async () => (await app.pools.admin.query(
+    'select initialized and claim is null and wake_at is not null as idle from journal.settings where learner_id=$1',
+    [app.ids.A])).rows[0].idle);
+  const before = await count();
+  await app.state();
+  await app.act({...chat,message:'Again',expectedLastTurnId:last});
+  assert.deepEqual(app.calls('chat').at(-1).images,['data:image/jpeg;base64,'+image(9).toString('base64')]);
+  assert.equal(await count(),before);
+});

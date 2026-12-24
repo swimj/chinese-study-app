@@ -90,7 +90,7 @@ async function checkGraph(trial: boolean) {
     assert.deepEqual(host, { type: 'reference', resource: 'service.postgres', output: 'RAILWAY_PRIVATE_DOMAIN' });
     edges.push({ from, to: host.resource, type: 'variable' });
     assert.equal(deploy.cronSchedule, undefined);
-    assert.equal(deploy.startCommand, name === 'web' ? './node hosted/web.ts' : './node hosted/run-worker.ts');
+    assert.equal(deploy.startCommand, name === 'web' ? './node --no-experimental-sqlite hosted/web.ts' : './node --no-experimental-sqlite hosted/run-worker.ts');
     assert.deepEqual(Object.keys(variables).sort(), [
       ...(trial && name === 'web' ? ['CLERK_INSTANCE'] : []),
       ...(name === 'web' ? ['CLERK_ISSUER', 'CLERK_KEY_SHA256', 'CLERK_PUBLIC_DER',

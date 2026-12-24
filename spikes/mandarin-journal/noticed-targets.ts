@@ -1,7 +1,7 @@
 // A notice can describe the same slip twice: the expression the learner used
 // and the construction that would express their meaning. Attribute targets to
 // the particular words the notice identifies, including in multi-line reflections.
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
 import { targetByForm, upsertTarget, type NoticedCorrection, type RecordedEvent } from './record.ts';
 import type { Notice } from './situations/notice.ts';
 
@@ -50,7 +50,7 @@ export function recallsForm(prompt: string, answer: string, form: string): boole
     (i === anchors.length - 1 || anchorSpan(right, anchors.slice(i + 1))));
 }
 
-export function recordNoticedTargets(db: DatabaseSync, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string,
+export function recordNoticedTargets(db: Store, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string,
   options: { teachAttributedSlips?: boolean } = {}) {
   const flaws = notice.uses.filter(use => use.quality === 'flawed');
   const entries = [...notice.needs, ...flaws];

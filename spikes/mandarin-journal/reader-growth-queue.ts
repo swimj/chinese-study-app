@@ -49,7 +49,7 @@ export function startReaderGrowth(ledger: ReturnType<typeof readerLedger>, catal
           if (delay !== undefined) {
             attempts.set(id, attempt + 1);
             setTimeout(() => { if (attempts.get(id) === attempt + 1) enqueue(id); }, delay).unref();
-          }
+          } else attempts.delete(id);
         }
       }
     } finally {
@@ -59,5 +59,5 @@ export function startReaderGrowth(ledger: ReturnType<typeof readerLedger>, catal
   // Previously completed and offline decisions are cheap to skip. Restore FIFO order
   // so a second occurrence can use what the first one taught the catalog.
   for (const row of [...ledger.rows()].sort((a, b) => a.completedAt.localeCompare(b.completedAt))) enqueue(row.id);
-  return enqueue;
+  return Object.assign(enqueue, { busy: () => running || attempts.size > 0 });
 }

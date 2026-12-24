@@ -1,3 +1,4 @@
+import { names } from '../storage/relations.ts';
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import { randomUUID } from 'node:crypto';
@@ -37,7 +38,7 @@ async function invite(migrator: Pool, operator = true, timeZone = zone) {
 // Catch replay writes even when a replacement row would look identical.
 async function versions(admin: Pool, id: string) {
   const revision = [];
-  for (const name of [...tables, 'settings', 'images', 'lookups', 'lookup_receipts', 'reading_previews', 'catalog']) {
+  for (const name of [...names,'settings','images','lookup_receipts']) {
     const result = await admin.query(`select xmin::text, ctid from journal."${name}" where learner_id=$1 order by ctid`, [id]);
     revision.push([name, result.rows]);
   }
@@ -92,44 +93,45 @@ test('a complete import reopens in the Journal with the same records, lookup evi
   assert.equal(review?.life?.due, '2026-02-10');
 
   await setEnabled(migrator, owner, true);
-  const projection = await transaction(worker, async client => {
+  const workspace = await transaction(worker, async client => {
     await bind(client, owner);
     return hydrate(client, owner, zone, true);
   });
-  const { db } = projection;
+  const { db } = workspace;
   try {
-    const owner = db.prepare('select pid, owner, review_pid, review_owner from curation_worker').get()!;
-    assert.deepEqual(Object.values(owner), [null, null, null, null]);
-    assert.equal(db.prepare('select ownerPid from activity_recall_shadows').get()?.ownerPid, null);
-    assert.equal(db.prepare("select outcome from activity_spans where kind='model'").get()?.outcome, 'interrupted');
-    const practice = JSON.parse(String(db.prepare('select practice from practice_state').get()!.practice));
+    const {pid,owner,review_pid,review_owner} = db.rows.curation_worker[0];
+    assert.deepEqual([pid,owner,review_pid,review_owner], [null, null, null, null]);
+    assert.equal(db.rows.activity_recall_shadows[0].ownerPid, null);
+    assert.equal(db.rows.activity_spans.find(span => span.kind === 'model')?.outcome, 'interrupted');
+    const practice = db.practice;
+    assert.ok(practice.pendingRecall);
     assert.equal(practice.pendingRecall.id, original.state.practice.pendingRecall!.id);
     assert.equal(practice.pendingRecall.answer, original.state.practice.pendingRecall!.answer);
     assert.equal(practice.pendingRecall.grader, undefined);
-    const stored = JSON.parse(String(db.prepare('select body from journal').get()!.body));
+    const stored = db.journal;
     assert.deepEqual(stored.media, []);
     assert.deepEqual(stored.mediaJobs, []);
     assert.deepEqual(stored.mediaDecisions, []);
     assert.deepEqual(stored.settings, { timeZone: zone, pictures: 'off' });
     assert.deepEqual(stored.board.deletedPieces, original.state.board.deletedPieces.filter(piece => piece.kind !== 'media'));
-    const actual = practiceAdmission(db, readingEvidence(projection));
+    const actual = practiceAdmission(db, readingEvidence(workspace));
     assert.deepEqual(actual.outcomes, outcomes);
     assert.deepEqual(actual.learnerWithdrawals, original.withdrawals);
     assert.ok(isDeepStrictEqual(times.map(time => practicePriorities(db, time, undefined, actual.outcomes).states()), expected));
-    assert.ok(readAttachment(projection, source.attachmentId).equals(source.jpeg));
-    assert.ok(readAttachment(projection, source.tutorShot).equals(source.tutorJpeg));
+    assert.ok(readAttachment(workspace, source.attachmentId).equals(source.jpeg));
+    assert.ok(readAttachment(workspace, source.tutorShot).equals(source.tutorJpeg));
     assert.ok(readJpeg({ db, kind: 'developer' }, source.devShot!).equals(source.devJpeg));
-    assert.throws(() => readAttachment(projection, source.devShot!));
+    assert.throws(() => readAttachment(workspace, source.devShot!));
     assert.equal(devNotes(db).after(0).notes[0].attachmentId, source.devShot);
-    const lookup = readerLedger(projection);
+    const lookup = readerLedger(workspace);
     assert.deepEqual(new Map([...lookup.rows()].map(row => [row.id, row])), original.sidecars.lookups);
     assert.equal(lookup.get(source.flaggedId)?.feedback?.type, 'marked_wrong');
     assert.equal(lookup.get(source.lookupId)?.feedback, null);
-    const catalog = openReaderCatalog(projection);
+    const catalog = openReaderCatalog(workspace);
     assert.deepEqual(catalog.receipts(), original.sidecars.catalog!.receipts);
     assert.ok(catalog.snapshot().sensesFor('伞').some(s => s.label === 'rain umbrella'));
     const unexpected = async (): Promise<never> => { throw new Error('Unexpected provider call'); };
-    const journal = openJournal(projection, { mode: 'demo', tutor: unexpected, friend: unexpected }, createActivity(db));
+    const journal = openJournal(workspace, { mode: 'demo', tutor: unexpected, friend: unexpected }, createActivity(db));
     try {
       const state = journal.getForAttempt();
       // Both views normalize pre-ID messages and surface unanswered word
@@ -176,7 +178,7 @@ test('import checks the destination and rolls every table back on failure or cor
   }), /disabled learner/);
   await setEnabled(migrator, owner, false);
   for (const sql of ['set role journal_owner', 'select * from control.learners',
-    'delete from journal.events', 'update journal.settings set operator=true', 'update journal.journal set body=null']) {
+    'delete from journal.events', 'update journal.settings set operator=true', 'update journal.journal_head set board=null']) {
     await assert.rejects(importer.query(sql), { code: '42501' });
   }
   await admin.query("insert into control.migrations(version) values ('999_unknown')");
@@ -194,7 +196,7 @@ test('import checks the destination and rolls every table back on failure or cor
   assert.deepEqual(await versions(admin, owner), empty);
   await admin.query(`
     create function journal.damage() returns trigger language plpgsql as $$
-    begin new.body := 'altered'; return new; end $$;
+    begin new.answer := 'altered'; return new; end $$;
     create trigger damage before insert on journal.practice_attempts for each row execute function journal.damage()`);
   try { await assert.rejects(load(), /comparison failed/); }
   finally { await admin.query('drop function journal.damage() cascade'); }
@@ -206,7 +208,7 @@ test('import checks the destination and rolls every table back on failure or cor
   await runImport(importer, { ...learner, copy: other.copy, manifest: other.manifest });
   await transaction(importer, async db => {
     await bind(db, learner.learner);
-    for (const table of [...tables, 'images', 'lookups', 'lookup_receipts', 'reading_previews', 'catalog']) {
+    for (const table of [...names,'images','lookup_receipts']) {
       const result = await db.query(`select distinct learner_id from journal."${table}"`);
       assert.ok(result.rows.every(row => row.learner_id === learner.learner));
     }

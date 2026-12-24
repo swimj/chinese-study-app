@@ -1,6 +1,7 @@
 import { createHash, createPublicKey } from 'node:crypto';
 import { Pool } from 'pg';
-import { openLanguageRelease } from '../reader-language-release.ts';
+import type { LanguageRelease } from '../reader-language.ts';
+import { hostedRelease, openHostedRelease } from './language.ts';
 import { versions } from './storage/admin.ts';
 
 function required(key: string) {
@@ -82,9 +83,7 @@ export async function database(role: 'web' | 'worker' | 'migrator' | 'importer')
   return pool;
 }
 
-export const hostedRelease = {
-  id: 'v1', digest: '0a562e35c65f1bb8bd265d5cff41d3b9d5d741b3fe07b19f4b6f970bb863ef31',
-} as const;
+export { hostedRelease };
 
 export function checkLanguageRelease() {
   if (process.env.JOURNAL_SOCKET && process.env.JOURNAL_LANGUAGE_RELEASE === 'seed') return;
@@ -93,13 +92,10 @@ export function checkLanguageRelease() {
   }
 }
 
+export function start(role: 'web'): Promise<{ pool: Pool }>;
+export function start(role: 'worker'): Promise<{ pool: Pool; release: LanguageRelease }>;
 export async function start(role: 'web' | 'worker') {
   checkLanguageRelease();
-  const seed = process.env.JOURNAL_LANGUAGE_RELEASE === 'seed';
-  const release = openLanguageRelease(seed ? 'seed' : hostedRelease.id);
-  if (!seed && release.identity.digest !== hostedRelease.digest) {
-    throw new Error('Unexpected v1 language manifest');
-  }
   const pool = await database(role);
   try {
     const { rows } = await pool.query('select journal.schema_versions() as versions');
@@ -108,5 +104,10 @@ export async function start(role: 'web' | 'worker') {
     await pool.end();
     throw new Error('Missing or incompatible Journal migrations. Run the offline migrator.');
   }
-  return { pool, release };
+  if (role === 'web') return { pool };
+  try { return { pool, release: await openHostedRelease(pool) }; }
+  catch (error) {
+    await pool.end();
+    throw error;
+  }
 }

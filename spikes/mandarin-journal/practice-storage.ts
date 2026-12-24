@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { isUnit, type Store } from './unit.ts';
 import { JournalConflict } from './annotations.ts';
 import type { State } from './journal.ts';
 
@@ -19,8 +19,20 @@ export function serializeJournal(s: State) {
 
 // Every callback is synchronous. Callers doing model work take a snapshot, await
 // outside SQLite, then open a fresh write transaction to commit their decision.
-export function transaction<T>(db: DatabaseSync, begin: 'BEGIN' | 'BEGIN IMMEDIATE', work: () => T): T {
+export function transaction<T>(db: Store, begin: 'BEGIN' | 'BEGIN IMMEDIATE', work: () => T): T {
   if (db.isTransaction) return work();
+  if (isUnit(db)) {
+    if (begin === 'BEGIN') return work();
+    db.begin();
+    try {
+      const result = work();
+      db.finish(true);
+      return result;
+    } catch (error) {
+      db.finish(false);
+      throw error;
+    }
+  }
   db.exec(begin);
   try {
     const value = work();
@@ -32,7 +44,8 @@ export function transaction<T>(db: DatabaseSync, begin: 'BEGIN' | 'BEGIN IMMEDIA
   }
 }
 
-export function initializePractice(db: DatabaseSync, initial: () => State, upgrade: (body: string) => State) {
+export function initializePractice(db: Store, initial: () => State, upgrade: (body: string) => State) {
+  if (isUnit(db)) return;
   transaction(db, 'BEGIN IMMEDIATE', () => {
     db.exec(`CREATE TABLE IF NOT EXISTS practice_state(
         id INTEGER PRIMARY KEY CHECK(id=1), revision INTEGER NOT NULL,
@@ -51,19 +64,32 @@ export function initializePractice(db: DatabaseSync, initial: () => State, upgra
   });
 }
 
-export function hasPracticeSlice(db: DatabaseSync) {
-  return !!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='practice_state'").get();
+export function hasPracticeSlice(db: Store) {
+  return isUnit(db) || !!db.prepare("SELECT 1 FROM sqlite_schema WHERE type='table' AND name='practice_state'").get();
 }
 
 // Some visible practice controls depend on admission and target evidence even
 // when the stored deck stays put. Advance the same poll token in that commit.
-export function invalidatePractice(db: DatabaseSync) {
+export function invalidatePractice(db: Store) {
+  if (isUnit(db)) { db.practiceRevision++; return; }
   db.exec('UPDATE practice_state SET revision=revision+1 WHERE id=1');
 }
 
 // Practice borrows source material on demand. Reading a time zone or a tutor
 // observation does not deserialize Talk, reading documents, or the board.
-export function practiceContext(db: DatabaseSync): JournalBody {
+function lazyJournal(journal: JournalBody): JournalBody {
+  const context = {} as JournalBody;
+  for (const key of Object.keys(journal) as (keyof JournalBody)[]) {
+    Object.defineProperty(context, key, {enumerable: true, configurable: true, get() {
+      const value = structuredClone(journal[key]);
+      Object.defineProperty(context, key, {value, writable: true, enumerable: true});
+      return value;
+    }});
+  }
+  return context;
+}
+export function practiceContext(db: Store): JournalBody {
+  if (isUnit(db)) return lazyJournal(db.journal);
   const select = db.prepare('SELECT body -> ? AS value FROM journal WHERE id=1');
   function field<K extends keyof JournalBody>(key: K): JournalBody[K] {
     const raw = select.get('$.' + key)!.value;
@@ -91,12 +117,16 @@ export function practiceContext(db: DatabaseSync): JournalBody {
   return context;
 }
 
-export function readAttempts(db: DatabaseSync): Attempt[] {
+export function readAttempts(db: Store): Attempt[] {
+  if (isUnit(db)) return structuredClone(db.attempts);
   return db.prepare('SELECT body FROM practice_attempts ORDER BY position').all().map(row => JSON.parse(String(row.body)));
 }
 
-export function readPracticeStorage(db: DatabaseSync, context: JournalBody) {
-  const row = db.prepare(`SELECT p.revision, p.practice, p.pending, p.practice_time, p.notice,
+export function readPracticeStorage(db: Store, context: JournalBody) {
+  const row = isUnit(db) ? {
+    revision: db.practiceRevision, journal_revision: db.journalRevision, practice: JSON.stringify(db.practice),
+    pending: JSON.stringify(db.pending), practice_time: JSON.stringify(db.practiceTime), notice: db.notice,
+  } : db.prepare(`SELECT p.revision, p.practice, p.pending, p.practice_time, p.notice,
     j.revision AS journal_revision FROM practice_state p JOIN journal j USING(id) WHERE p.id=1`).get()!;
   const added: Attempt[] = [];
   const edited: Attempt[] = [];
@@ -126,7 +156,7 @@ export type StorageSnapshot = ReturnType<typeof readPracticeStorage>;
 
 // Only the touched attempt is inserted or updated. The position preserves the
 // original submission order across feedback edits, flags, and migration.
-export function writePractice(db: DatabaseSync, snapshot: StorageSnapshot, invalidate = false) {
+export function writePractice(db: Store, snapshot: StorageSnapshot, invalidate = false) {
   const { s, stored, changes } = snapshot;
   const next = { practice: JSON.stringify(s.practice), pending: JSON.stringify(s.pending),
     practice_time: JSON.stringify(s.practiceTime), notice: s.notice };
@@ -137,12 +167,30 @@ export function writePractice(db: DatabaseSync, snapshot: StorageSnapshot, inval
     // grade. It doesn't change the revision. Keep its total on a deck write.
     const session = s.practice.session;
     if (keys.includes('practice') && session) {
-      const row = db.prepare(`SELECT practice ->> '$.session.spent' AS spent FROM practice_state
+      const row = isUnit(db) ? (db.practice.session?.id === session.id ? db.practice.session : undefined)
+        : db.prepare(`SELECT practice ->> '$.session.spent' AS spent FROM practice_state
         WHERE id=1 AND practice ->> '$.session.id' = ?`).get(session.id);
       if (row && Number(row.spent) > session.spent) {
         session.spent = Number(row.spent);
         next.practice = JSON.stringify(s.practice);
       }
+    }
+    if (isUnit(db)) {
+      if (db.practiceRevision !== snapshot.practiceRevision) throw new JournalConflict('Practice changed. Refresh the session.');
+      if (keys.includes('practice')) db.practice = JSON.parse(next.practice);
+      if (keys.includes('pending')) db.pending = JSON.parse(next.pending);
+      if (keys.includes('practice_time')) db.practiceTime = JSON.parse(next.practice_time);
+      db.notice = next.notice;
+      db.practiceRevision++;
+      if (changes.added.length || changes.edited.length) {
+        db.attempts = [...db.attempts, ...structuredClone(changes.added)];
+        for (const attempt of changes.edited) {
+          const index = db.attempts.findIndex(a => a.id === attempt.id);
+          if (index < 0) throw new Error('Missing stored attempt for feedback or flag');
+          db.attempts[index] = structuredClone(attempt);
+        }
+      }
+      return;
     }
     const set = [...keys.map(key => key + '=?'), 'revision=revision+1'].join(',');
     const result = db.prepare('UPDATE practice_state SET ' + set + ' WHERE id=1 AND revision=?')

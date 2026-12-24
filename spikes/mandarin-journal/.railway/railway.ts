@@ -52,12 +52,12 @@ export const definitionFor = (
   const app = { source: image(releaseImage) };
   const worker = service('worker', {
     ...app, ...placement(1, 1024),
-    start: './node hosted/run-worker.ts',
+    start: './node --no-experimental-sqlite hosted/run-worker.ts',
     env: { JOURNAL_DB_HOST: postgres.env.RAILWAY_PRIVATE_DOMAIN, JOURNAL_DB_PASSWORD: preserve() },
   });
   const web = service('web', {
     ...app, ...placement(1, 512),
-    start: './node hosted/web.ts',
+    start: './node --no-experimental-sqlite hosted/web.ts',
     healthcheck: '/health',
     domains: trial ? undefined : [{ domain: hostname, port: 8080 }],
     env: {

@@ -1,9 +1,9 @@
 import type { JournalStorage } from './journal-storage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, readFileSync, renameSync, statSync, unlinkSync, writeFileSync } from 'node:fs';
-import { DatabaseSync } from 'node:sqlite';
+import { isUnit, type Store, openLocal, beginWrite, commitWrite, rollbackWrite } from './unit.ts';
 import { z } from 'zod';
-import { openLanguageRelease, type HistoricalSense, type LanguageRelease } from './reader-language-release.ts';
+import { openSeedRelease, type HistoricalSense, type LanguageRelease } from './reader-language.ts';
 
 const text = z.string().trim().min(1);
 const entrySchema = z.strictObject({
@@ -58,7 +58,7 @@ export type GrowthReceipt = z.infer<typeof receiptSchema>;
 const fileSchema = z.strictObject({
   version: z.literal(1), entries: entriesSchema, receipts: z.array(receiptSchema),
 });
-type CatalogFile = z.infer<typeof fileSchema>;
+export type CatalogFile = z.infer<typeof fileSchema>;
 
 // Historical comparisons need only the recorded IDs, even after a release is uninstalled.
 export function readGrowthReceipts(databasePath: string) {
@@ -175,7 +175,7 @@ type CatalogCommit = {
   id: string; previousDecisionId?: string; selected?: { senseId: string; release?: ReleaseIdentity }; form: string; choice: GrowthChoice;
   instantMatch: boolean; expectedHash: string; flagged: () => boolean; model: string | null; promptHash: string | null;
 };
-export type ReceiptObserver = (db: DatabaseSync, receipt: GrowthReceipt) => void;
+export type ReceiptObserver = (db: Store, receipt: GrowthReceipt) => void;
 
 function seedEntries(release: LanguageRelease) {
   const seedFile = new URL('./lookup-experiment/sense-catalog.sample.json', import.meta.url);
@@ -189,17 +189,17 @@ export function inspectCatalog(source: unknown, release: LanguageRelease) {
   return { file, resolveSense };
 }
 
-export function openReaderCatalog(databasePath: JournalStorage, release = openLanguageRelease('seed')) {
-  const projection = typeof databasePath !== 'string' ? databasePath : undefined;
+export function openReaderCatalog(databasePath: JournalStorage, release = openSeedRelease()) {
+  const workspace = typeof databasePath !== 'string' ? databasePath : undefined;
   const path = typeof databasePath === 'string' ? databasePath + '.catalog.json' : '';
   const seed = seedEntries(release);
   let cached: { stamp: string; file: CatalogFile; view: ReturnType<typeof readCatalog> } | undefined;
 
   function current() {
-    if (projection) {
+    if (workspace) {
       if (!cached) {
-        const body = projection.db.prepare('SELECT body FROM catalog').get()?.body;
-        const file = body ? fileSchema.parse(JSON.parse(String(body))) : { version: 1 as const, entries: [], receipts: [] };
+        const body = workspace.db.catalog;
+        const file = body ? fileSchema.parse(body) : { version: 1 as const, entries: [], receipts: [] };
         cached = { stamp: '', file, view: readCatalog(file, seed, release) };
       }
       return cached;
@@ -218,8 +218,8 @@ export function openReaderCatalog(databasePath: JournalStorage, release = openLa
   function publish(file: CatalogFile) {
     const persisted = fileSchema.parse(file);
     readCatalog(persisted, seed, release);
-    if (projection) {
-      projection.db.prepare('INSERT OR REPLACE INTO catalog VALUES(1,?)').run(JSON.stringify(persisted));
+    if (workspace) {
+      workspace.db.catalog = persisted;
       cached = undefined;
       return;
     }
@@ -308,9 +308,10 @@ export function openReaderCatalog(databasePath: JournalStorage, release = openLa
     // receipt under the same lock, before a concurrent flag can withdraw it.
     // Model judgment runs before acquiring it and retries against a changed inventory.
     commit(input: CatalogCommit, onPublished?: ReceiptObserver): GrowthReceipt | 'retry' {
-      const db = typeof databasePath === 'string' ? new DatabaseSync(databasePath) : databasePath.db;
+      const db = typeof databasePath === 'string' ? openLocal(databasePath) : databasePath.db;
       try {
-        db.exec('PRAGMA busy_timeout=5000; BEGIN IMMEDIATE');
+        if (!isUnit(db)) db.exec('PRAGMA busy_timeout=5000');
+        beginWrite(db);
         const { file, view } = current();
         const flagged = input.flagged();
         const existing = view.receipts.get(input.id);
@@ -318,11 +319,11 @@ export function openReaderCatalog(databasePath: JournalStorage, release = openLa
         const next = structuredClone(file);
         function publishReceipt(receipt: GrowthReceipt) {
           publish(next);
-          if (projection) db.exec('COMMIT');
+          if (workspace) commitWrite(db);
           if (onPublished) {
             try {
               onPublished(db, receipt);
-              if (!projection) db.exec('COMMIT');
+              if (!workspace) commitWrite(db);
             } catch (error) {
               // Closing the connection rolls back any unfinished observation.
               // The catalog file is already durable and must not be retried.
@@ -365,8 +366,8 @@ export function openReaderCatalog(databasePath: JournalStorage, release = openLa
         next.receipts.push(receipt);
         return publishReceipt(receipt);
       } finally {
-        if (!projection) db.close();
-        else if (db.isTransaction) db.exec('ROLLBACK');
+        if (!workspace) db.close();
+        else if (db.isTransaction) rollbackWrite(db);
       }
     },
   };

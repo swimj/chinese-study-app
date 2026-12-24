@@ -63,12 +63,12 @@ export function validateJpeg(bytes: Buffer, maxDimension = Infinity): void {
   if (!isJpeg(bytes, maxDimension)) throw new AttachmentError(400, 'Invalid JPEG screenshot.');
 }
 
-export type ImageStore = string | { db: import('node:sqlite').DatabaseSync; kind: 'attachment' | 'developer' };
+export type ImageStore = string | { db: import('./unit.ts').Unit; kind: 'attachment' | 'developer' };
 export function saveJpeg(directory: ImageStore, bytes: Buffer): string {
   validateJpeg(bytes);
   const id = createHash('sha256').update(bytes).digest('hex');
   if (typeof directory !== 'string') {
-    directory.db.prepare('INSERT OR IGNORE INTO images(kind,id,bytes) VALUES(?,?,?)').run(directory.kind, id, bytes);
+    directory.db.images.set(directory.kind + '/' + id, bytes);
     return id;
   }
   mkdirSync(directory, { recursive: true, mode: 0o700 });
@@ -94,9 +94,9 @@ export function readAttachment(journalPath: JournalStorage, id: string): Buffer 
 export function readJpeg(directory: ImageStore, id: string): Buffer {
   if (!attachmentIdSchema.safeParse(id).success) throw new AttachmentError(400, 'Invalid screenshot ID.');
   if (typeof directory !== 'string') {
-    const row = directory.db.prepare('SELECT bytes FROM images WHERE kind=? AND id=?').get(directory.kind, id);
+    const row = directory.db.images.get(directory.kind + '/' + id);
     if (!row) throw new AttachmentError(404, 'Screenshot unavailable.');
-    return Buffer.from(row.bytes as Uint8Array);
+    return Buffer.from(row);
   }
   try {
     return readFileSync(join(directory, id + '.jpg'));
@@ -105,4 +105,14 @@ export function readJpeg(directory: ImageStore, id: string): Buffer {
       throw new AttachmentError(404, 'Screenshot unavailable.');
     throw err;
   }
+}
+
+// The caller chooses the exact image from conversation history before
+// requesting bytes. A hosted lookup runs in its own scoped transaction.
+export async function fetchAttachment(storage:JournalStorage, id:string) {
+  if (typeof storage === 'string' || !storage.image) return readAttachment(storage,id);
+  if (!attachmentIdSchema.safeParse(id).success) throw new AttachmentError(400,'Invalid screenshot ID.');
+  const bytes = await storage.image('attachment',id);
+  if (!bytes) throw new AttachmentError(404,'Screenshot unavailable.');
+  return bytes;
 }

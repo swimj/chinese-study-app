@@ -1,9 +1,10 @@
-import { DatabaseSync } from 'node:sqlite';
+import { consistentRead } from './journal-repository.ts';
+import type { DatabaseSync } from 'node:sqlite';
+import { openLocal } from './unit.ts';
 import { callbackWriting, pairedExercise, preparedWriting, type CardWriting } from './card-writing.ts';
 import { reviewTriggerLabel } from './curation-history.ts';
 import { preparationWorkers, type Plan } from './curation-worker.ts';
 import { inspectSupply, removablePracticeForms, type QueuedCard, type State } from './journal.ts';
-import { transaction } from './practice-storage.ts';
 
 const maxBytes = 64 * 1024;
 const idPattern = /^[A-Za-z0-9][A-Za-z0-9._:-]{0,127}$/;
@@ -38,8 +39,8 @@ export function diagnostics(path: string, url: string) {
 
   const now = new Date();
   const output = responseBudget(now);
-  using db = new DatabaseSync(path, { readOnly: true });
-  const body = transaction(db, 'BEGIN', () => {
+  using db = openLocal(path, { readOnly: true });
+  const body = consistentRead(db, () => {
     switch (name) {
       case 'activity': return activity(db, output, now, hours, limit, query.get('before'));
       case 'trace': return trace(db, output, id!);

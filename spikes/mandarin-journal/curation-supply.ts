@@ -1,6 +1,8 @@
 // Supply is measured in tutor-picked openings. A lesson and its closer share
 // a decision, and switching decks can assign the same opening more than once.
-import type { DatabaseSync } from 'node:sqlite';
+import { previewRows, type LocalSnapshot } from './curation-local.ts';
+import type { Store } from './unit.ts';
+import { assignedOpenings } from './curation-storage.ts';
 import type { Candidate } from './curation-pool.ts';
 import type { Plan, Selection } from './curation-worker.ts';
 import { practiceDay } from './day.ts';
@@ -10,17 +12,16 @@ import { scheduledOpening } from './session.ts';
 export const INITIAL_DAILY_OPENINGS = 10;
 const DAYS = 5;
 
-export function dailyOpenings(db: DatabaseSync, zone: string) {
+export function dailyOpenings(db: Store, zone: string) {
   const days = new Map<string, number>();
-  const requests = db.prepare("SELECT 1 FROM sqlite_schema WHERE name='practice_requests'").get();
-  const first = db.prepare(`SELECT at, detail->>'$.day' AS day FROM curation_servings
-    WHERE rowid IN (SELECT min(rowid) FROM curation_servings s
-      WHERE reason='Prepared opening' AND decision IS NOT NULL
-      AND coalesce(detail->>'$.actual.purpose','') != 'settle'
-      ${requests ? 'AND NOT EXISTS (SELECT 1 FROM practice_requests r WHERE r.decision=s.decision)' : ''}
-      GROUP BY card)
-    ORDER BY at DESC`);
-  for (const row of first.iterate()) {
+  const seen = new Set<string>();
+  const first = [];
+  for (const row of assignedOpenings(db)) {
+    if (row.purpose === 'settle' || seen.has(String(row.card))) continue;
+    first.push(row);
+    seen.add(String(row.card));
+  }
+  for (const row of first.sort((a, b) => String(b.at).localeCompare(String(a.at)))) {
     const day = String(row.day ?? practiceDay(String(row.at), zone));
     if (!days.has(day) && days.size === DAYS) break;
     days.set(day, (days.get(day) ?? 0) + 1);
@@ -86,14 +87,13 @@ export type Planning = { vacancies: number; prepared: ReturnType<typeof coverage
 export const emptySupply = (): Planning => ({ vacancies: 2 * INITIAL_DAILY_OPENINGS, prepared: [] });
 
 // Preview older snapshots without opening them for upgrade.
-export function previewSupply(db: DatabaseSync, zone: string, candidates: Candidate[]): Planning {
-  const columns = new Set(db.prepare('PRAGMA table_info(curation_preparations)').all().map(row => row.name));
-  if (!columns.size) return emptySupply();
+export function previewSupply(db: LocalSnapshot, zone: string, candidates: Candidate[]): Planning {
+  const snapshot = previewRows(db);
+  if (!snapshot) return emptySupply();
   const rows: Stock[] = [];
-  for (const row of db.prepare(`SELECT plan,card,${columns.has('attempts') ? 'json_array_length(attempts)' : '0'} AS attempts
-    FROM curation_preparations WHERE status IN ('ready','reserve','selected')`).iterate()) {
+  for (const row of snapshot.preparations) {
     const plan: Plan = JSON.parse(String(row.plan));
-    if (!row.card && !columns.has('retired_in') && !row.attempts && !requested(plan)) continue;
+    if (!row.card && !snapshot.hasRetirement && !row.attempts && !requested(plan)) continue;
     rows.push({ plan, card: row.card ? JSON.parse(String(row.card)) : null });
   }
   return { vacancies: inventory(rows, dailyOpenings(db, zone)).vacancies, prepared: coverage(rows, candidates) };

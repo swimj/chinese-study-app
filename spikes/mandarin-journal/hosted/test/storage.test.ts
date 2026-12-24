@@ -23,7 +23,7 @@ test('every private relation forces row security, with learner-first keys and di
       'update journal.settings set operator=true'])
       await assert.rejects(pool.query(sql), { code: '42501' });
   }
-  for (const sql of ['select from journal.journal','select * from journal.work_queue()',
+  for (const sql of ['select from journal.receipts','select * from journal.work_queue()',
     'insert into journal.images values (null,null,null,null)', 'update journal.requests set status=200'])
     await assert.rejects(web.query(sql), { code:'42501' });
   await assert.rejects(worker.query("select * from journal.resolve_identity('a','b')"), { code:'42501' });
@@ -35,21 +35,21 @@ test('a reused connection cannot read or write another learner and recovers afte
   const a = randomUUID(), b = randomUUID();
   for (const id of [a,b]) await provision(migrator, id, 'UTC');
   const client = await worker.connect();
-  const select = () => client.query('select learner_id from journal.journal');
+  const select = () => client.query('select learner_id from journal.receipts');
   try {
     for (const id of [a,b]) {
       await client.query('begin');
       await bind(client,id);
       assert.equal((await select()).rowCount, 0);
-      await client.query("insert into journal.journal values($1,1,1,0,'{}')", [id]);
+      await client.query("insert into journal.receipts values($1,0,'first','hash')", [id]);
       await client.query('commit');
       assert.equal((await select()).rowCount, 0);
     }
     await client.query('begin');
     await bind(client, a);
     assert.deepEqual((await select()).rows, [{ learner_id:a }]);
-    assert.equal((await client.query('delete from journal.journal where learner_id=$1', [b])).rowCount, 0);
-    await assert.rejects(client.query("insert into journal.journal values($1,2,2,0,'{}')", [b]), {code:'42501'});
+    assert.equal((await client.query('delete from journal.receipts where learner_id=$1', [b])).rowCount, 0);
+    await assert.rejects(client.query("insert into journal.receipts values($1,1,'second','hash')", [b]), {code:'42501'});
     await client.query('rollback');
     assert.equal((await select()).rowCount, 0);
     await client.query('begin');
@@ -68,7 +68,7 @@ test('a late failure discards the complete journal write and access generations 
   await provision(migrator, id, 'Asia/Shanghai');
   const [scope] = await queue(worker);
   const view = await scoped(worker, scope, client => hydrate(client, id, 'Asia/Shanghai', false));
-  view.db.prepare('insert into receipts values(?,?)').run(randomUUID(), 'fixture');
+  view.db.rows.receipts.push({id:randomUUID(),fingerprint:'fixture'});
   const save = detach(view)!;
   view.db.close();
   await assert.rejects(scoped(worker, scope, async client => {
@@ -76,7 +76,7 @@ test('a late failure discards the complete journal write and access generations 
     throw new Error('interrupted');
   }), /interrupted/);
   await scoped(worker, scope, async client => {
-    for (const table of ['journal','receipts','practice_state'])
+    for (const table of ['journal_head','receipts','practice_session'])
       assert.equal((await client.query('select from journal.' + table)).rowCount, 0);
     assert.equal((await client.query('select initialized from journal.settings')).rows[0].initialized, false);
   });
@@ -100,16 +100,16 @@ test('confirm exactly the preview from each tab across worker replacement withou
   const { ImportPreview } = await import('../../import-validation.ts');
   let downloads = 0;
   async function open(initialized: boolean) {
-    const projection = await scoped(worker, scope, db => hydrate(db, owner, 'UTC', initialized));
-    const journal = openJournal(projection, {
+    const workspace = await scoped(worker, scope, db => hydrate(db, owner, 'UTC', initialized));
+    const journal = openJournal(workspace, {
       mode: 'demo', tutor: async () => ({ reply: '', action: null }), friend: async () => '',
       importReading: async url => extractArticle('<h1>Archive ' + ++downloads + '</h1><p>Please sign in if you want more.</p>', 'text/html', url),
-    }, createActivity(projection.db));
+    }, createActivity(workspace.db));
     return { journal, async saveAndClose() {
-      const write = detach(projection);
+      const write = detach(workspace);
       if (write) await scoped(worker, scope, write);
       journal.close();
-      projection.db.close();
+      workspace.db.close();
     } };
   }
   const request = () => ({ id: randomUUID(), type:'importReading' as const, url:'https://example.org/review' });
@@ -132,4 +132,36 @@ test('confirm exactly the preview from each tab across worker replacement withou
   assert.deepEqual(third.journal.get().reading.documents.slice(-2).map(doc => doc.title), ['Archive 1', 'Archive 2']);
   assert.equal(downloads, 2);
   await third.saveAndClose();
+});
+
+test('a bookmark only rewrites progress, and a stale worker cannot publish over it', async t => {
+  const { worker, migrator, admin } = await database(t);
+  const id = randomUUID();
+  await provision(migrator, id, 'UTC');
+  const [scope] = await queue(worker);
+  const open = (initialized = true) => scoped(worker, scope, client => hydrate(client,id,'UTC',initialized,{workingSet:true}));
+  const save = (view: Awaited<ReturnType<typeof open>>) => scoped(worker,scope,detach(view)!);
+  const seed = await open(false);
+  seed.db.journal.threads[0].turns.push({id:'greeting',role:'user',text:'你好'});
+  seed.db.journal.reading.imports.push({id:'book',title:'Test',kind:'Article',sourceUrl:'https://example.org',
+    paragraphs:[{id:'p1',text:'第一段'},{id:'p2',text:'第二段'}]});
+  seed.db.journal.reading.positions.book = 'p1';
+  await save(seed);
+  const versions = async () => (await admin.query(`
+    select 'turns' as source,xmin::text as version,ctid from journal.turns
+    union all select 'documents',xmin::text,ctid from journal.documents order by source`)).rows;
+  const before = await versions();
+  assert.equal(before.length,2);
+  const first = await open(), second = await open();
+  first.db.journal.reading.positions.book = 'p2';
+  first.db.journalRevision++;
+  await save(first);
+  second.db.journal.reading.finished.book = true;
+  second.db.rows.receipts.push({id:'stale',fingerprint:'stale'});
+  await assert.rejects(save(second),/Stale journal write/);
+  const {db} = await open();
+  assert.equal(db.journal.reading.positions.book,'p2');
+  assert.deepEqual(db.journal.reading.finished,{});
+  assert.deepEqual(db.rows.receipts,[]);
+  assert.deepEqual(await versions(),before);
 });

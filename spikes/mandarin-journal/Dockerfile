@@ -9,4 +9,4 @@ FROM node:24.24.0-bookworm-slim@sha256:57701ab7c5e907b8a28c043c4ae5dad66156fc201
 COPY --from=build /release/ /journal/
 WORKDIR /journal/spikes/mandarin-journal
 USER node
-CMD ["./node", "hosted/web.ts"]
+CMD ["./node", "--no-experimental-sqlite", "hosted/web.ts"]

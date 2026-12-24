@@ -4,7 +4,7 @@ import test from 'node:test';
 import { journal } from '../../scenarios/setup/journal.mjs';
 import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
 import { bind, transaction } from '../storage/transaction.ts';
-import { insertSource } from '../storage/records.ts';
+import { insertSource } from '../import/translate.ts';
 import { largeJournal } from './benchmark.ts';
 
 test('measure warm learner requests with the same large journal', async t => {

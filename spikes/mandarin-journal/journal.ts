@@ -1,12 +1,17 @@
+import { threadSummary } from './content.ts';
+import { flaggedTeaching as flaggedIds } from './teaching-events.ts';
 import type { JournalStorage } from './journal-storage.ts';
 import { creditPracticeTime, type PracticeCredit, type PracticeInterval } from './practice-time.ts';
 import { openWritingEnabled } from './open-writing.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { isDeepStrictEqual } from 'node:util';
 import { setTimeout as delay } from 'node:timers/promises';
-import { DatabaseSync } from 'node:sqlite';
-import { hasPracticeSlice, initializePractice, invalidatePractice, serializeJournal, practiceContext, readPracticeStorage,
-  transaction, writePractice, type StorageSnapshot } from './practice-storage.ts';
+import type { Store } from './unit.ts';
+import * as repository from './journal-repository.ts';
+import { atomic, consistentRead, storedZone } from './journal-repository.ts';
+export { storedZone };
+import { initializePractice, invalidatePractice, practiceContext, readPracticeStorage,
+  writePractice, type StorageSnapshot } from './practice-storage.ts';
 import { contentGap, curationWorker, finalGap, initializeCuration, retireOpenWriting, inspectPool, invalidatePlans, recordServing, takeReady, waitingExercises,
   type Availability, type Compare, type Gap, type Plan, type Preparation, type ReviewCandidate, type Selection, type WriterAttempt } from './curation-worker.ts';
 import { requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
@@ -18,7 +23,7 @@ import { initializeTeaching, syncTeaching, confirmDisplay, recordReadReveal, tea
 import { z } from 'zod';
 import type { PracticeVisit } from './reader-lookup-input.ts';
 import { activityOutcome, activityStep, observeActivityWrite, type ActivityStore } from './activity.ts';
-import { AttachmentError, attachmentIdSchema, readAttachment } from './attachments.ts';
+import { AttachmentError, attachmentIdSchema, fetchAttachment } from './attachments.ts';
 import { captureFocusSchema, captureIntentSchema, captureKindSchema, intentLabels, type CaptureDecision, type CaptureFocus } from './situations/capture.ts';
 import { checkReadingSize, createImportReviewer, legacyImportWarning } from './import-validation.ts';
 import { extractArticle, ImportError } from './article.ts';
@@ -275,9 +280,6 @@ type Thread = {
   id: string; title: string; source?: string; quickChatAt?: string; hiddenFromBar?: true;
   turns: (Message & { id: string })[];
 };
-function threadSummary(thread: Thread) {
-  return { id: thread.id, title: thread.title, lastTurnId: thread.turns.at(-1)?.id ?? null };
-}
 type Reflection = {
   id: string;
   threadId: string;
@@ -396,7 +398,7 @@ type Outbox = PracticeInputs & {
   tutorDelivery?: TutorDelivery;
   practiceRequest?: PracticeRequest;
   lookupPractice: NonNullable<TurnContext['lookupPractice']>;
-  readAttachment: (id: string) => Buffer;
+  readAttachment: (id: string) => Promise<Buffer>;
   attemptChanges: StorageSnapshot['changes'];
   observations: Message[];
   recentExternalMoments: (since: string, until: string) => RecordedEvent[];
@@ -440,7 +442,7 @@ export type State = {
   practiceTime: PracticeCredit[];
   notice: string;
 } & MediaState;
-const initial = (): State => ({
+export const initial = (): State => ({
   board: emptyBoard(),
   wordIntakes: [],
   tutor: [],
@@ -2053,9 +2055,9 @@ function isReadingLink({ text, attachmentId, captureKind }: HomeCapture) {
   return (!captureKind || captureKind === 'anything') && !attachmentId && /^https?:\/\/\S+$/i.test(text);
 }
 
-function keepCapture(s: State, a: HomeCapture, outbox: Outbox, now: string) {
+async function keepCapture(s: State, a: HomeCapture, outbox: Outbox, now: string) {
   const { id, text, context, attachmentId, focus } = a;
-  if (attachmentId) outbox.readAttachment(attachmentId);
+  if (attachmentId) await outbox.readAttachment(attachmentId);
   const longNote = text.length > 72 || text.includes('\n');
   const title = longNote ? Array.from(text.split('\n')[0]!).slice(0, 48).join('') + '…' : text || 'Photo';
   appendSaved(s, {
@@ -2078,15 +2080,15 @@ async function routeCapture(backend: Backend, ctx: TurnContext, a: HomeCapture):
 
 // Only the answering model gets pixels. Reuse at most one earlier picture,
 // from the same inline history as the text, or from an explicitly selected capture.
-function conversationImages(outbox: Outbox, attachmentId: string | undefined, recent: Message[], origin?: Message, referenceId?: string) {
-  const image = attachmentId ? outbox.readAttachment(attachmentId) : undefined;
+async function conversationImages(outbox: Outbox, attachmentId: string | undefined, recent: Message[], origin?: Message, referenceId?: string) {
+  const image = attachmentId ? await outbox.readAttachment(attachmentId) : undefined;
   const index = recent.findLastIndex(turn => turn.role === 'user' && turn.attachmentId !== undefined
     && (!referenceId || turn.reference?.id === referenceId));
   const earlierId = origin ? origin.attachmentId : recent[index]?.attachmentId;
   if (!earlierId) return { image };
   const label = origin ? 'Original capture' : 'Earlier image from turn ' + (index + 1) + ' of ' + recent.length;
   try {
-    return { image, earlierImage: { label, bytes: outbox.readAttachment(earlierId) } };
+    return { image, earlierImage: { label, bytes: await outbox.readAttachment(earlierId) } };
   } catch (error) {
     // A database restored without its sidecar must still accept new turns.
     if (error instanceof AttachmentError && error.status === 404) return { image };
@@ -2106,7 +2108,7 @@ async function handleHomeCapture(
     ? taskContext('capture', 'home', a.text, source)
     : context(s, 'capture', a.text, 'home', source);
   const attachmentId = original?.attachmentId ?? a.attachmentId;
-  if (attachmentId) ctx.image = outbox.readAttachment(attachmentId);
+  if (attachmentId) ctx.image = await outbox.readAttachment(attachmentId);
   ctx.focus = original?.focus ?? a.focus;
   if (a.captureIntent) ctx.captureTask = { intent: a.captureIntent, question: a.question, response: a.response };
   if (followUpTo && original) {
@@ -3198,7 +3200,7 @@ async function mutate(
       if (a.type === 'reflect') return reflect(s, backend, discussion ?? a.source, outbox);
       const reply = await backend.friend({
         ...context(s, 'ask', a.message, 'chat', discussion ?? source, thread),
-        ...conversationImages(outbox, a.attachmentId, thread.turns.slice(-partnerTurnLimit)),
+        ...await conversationImages(outbox, a.attachmentId, thread.turns.slice(-partnerTurnLimit)),
       }, onChatText);
       outbox.events.push({
         id: a.id, at: now, kind: 'chat', surface: 'chat', ref: thread.id, text: a.message,
@@ -3249,7 +3251,7 @@ async function mutate(
       const anchor = a.referenceId ? resolveReference(s, a.referenceId, a.source) : undefined;
       const ctx: TurnContext = {
         ...context(s, 'ask', a.message, a.surface, anchor?.source ?? origin?.source ?? a.source),
-        ...conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : s.tutor.slice(-tutorTurnLimit), origin, a.referenceId),
+        ...await conversationImages(outbox, a.attachmentId, a.wordReplyTo ? [] : s.tutor.slice(-tutorTurnLimit), origin, a.referenceId),
         captureFollowUp: clarification, lookupPractice: outbox.lookupPractice,
       };
       const response = await consult(backend, 'ask', ctx, onChatText);
@@ -3744,23 +3746,18 @@ function convertHistory(s: State) {
 }
 
 /** Saved words are targets the learner chose. */
-function syncTargets(db: DatabaseSync, s: State) {
+function syncTargets(db: Store, s: State) {
   const at = new Date().toISOString();
   for (const item of s.saved)
     if (item.kind === 'Word')
       upsertTarget(db, { form: item.title, gloss: item.word?.meaning ?? item.detail, pinyin: item.word?.pinyin ?? null, origin: 'saved', at });
 }
 
-/** The learner's zone stored in a journal database's settings, if the browser has reported one. */
-export function storedZone(db: DatabaseSync): string | undefined {
-  const row = db.prepare("SELECT json_extract(body, '$.settings.timeZone') zone FROM journal WHERE id=1").get();
-  return row?.zone ? String(row.zone) : undefined;
-}
 /** The zone of the learner's days: the stored one, or the server's (day.ts). */
-export const zoneOf = (db: DatabaseSync) => learnerZone({ timeZone: storedZone(db) });
+export const zoneOf = (db: Store) => learnerZone({ timeZone: storedZone(db) });
 
-function currentLookupOutcomes(db: DatabaseSync, reviews = lookupReviews(db), readEvidence?: ReturnType<typeof readingEvidence>) {
-  const path = db.location();
+function currentLookupOutcomes(db: Store, reviews = lookupReviews(db), readEvidence?: ReturnType<typeof readingEvidence>) {
+  const path = repository.lookupSource(db);
   if ((!path && !readEvidence) || !reviews.length) return [];
   const read = readEvidence ?? readingEvidence(path!);
   return lookupOutcomes(read(), reviews, read.supports);
@@ -3768,26 +3765,21 @@ function currentLookupOutcomes(db: DatabaseSync, reviews = lookupReviews(db), re
 
 /** Older choice events omitted the options, but the journal kept the card as
  * answered. Recover only that attempt's options, without writing to the record. */
-function priorityEvents(db: DatabaseSync) {
+function priorityEvents(db: Store) {
   const byId = new Map(recordEvents(db).map(e => [e.id, e]));
   const missing = new Map([...byId].filter(([, e]) => e.context.kind === 'choice' &&
     e.kind === 'answer' && e.targets.length <= 1 && e.context.choices === undefined && e.at));
   if (missing.size) {
-    const attempts = hasPracticeSlice(db) ? 'SELECT body FROM practice_attempts'
-      : "SELECT value AS body FROM journal, json_each(body, '$.attempts') WHERE journal.id=1";
-    const rows = db.prepare(`SELECT body ->> '$.id' AS id, body ->> '$.card.id' AS cardId,
-      body ->> '$.card.answer' AS answer, body -> '$.card.choices' AS choices
-      FROM (${attempts}) WHERE body ->> '$.card.kind'='choice'`).all();
-    for (const row of rows) {
-      const event = missing.get(String(row.id));
-      if (event && event.ref === row.cardId && event.context.reference === row.answer && typeof row.choices === 'string')
-        event.context.choices = JSON.parse(row.choices);
+    for (const row of repository.historicalChoices(db)) {
+      const event = missing.get(row.id);
+      if (event && event.ref === row.cardId && event.context.reference === row.answer && row.choices)
+        event.context.choices = row.choices;
     }
   }
   return byId;
 }
 
-export function practiceAdmission(db: DatabaseSync, readEvidence?: ReturnType<typeof readingEvidence>, outcomes?: LookupOutcome[]) {
+export function practiceAdmission(db: Store, readEvidence?: ReturnType<typeof readingEvidence>, outcomes?: LookupOutcome[]) {
   const reviews = lookupReviews(db);
   outcomes ??= currentLookupOutcomes(db, reviews, readEvidence);
   const judgmentList = recordJudgments(db, 'admission');
@@ -3799,11 +3791,11 @@ export function practiceAdmission(db: DatabaseSync, readEvidence?: ReturnType<ty
   return { allowed, retired, intakeGrants, outcomes, learnerWithdrawals };
 }
 
-export function practicePriorities(db: DatabaseSync, now = new Date(), zone = zoneOf(db), outcomes?: LookupOutcome[]) {
+export function practicePriorities(db: Store, now = new Date(), zone = zoneOf(db), outcomes?: LookupOutcome[]) {
   return prioritiesFrom(db, now, zone, practiceAdmission(db, undefined, outcomes));
 }
 
-function prioritiesFrom(db: DatabaseSync, now: Date, zone: string, admission: ReturnType<typeof practiceAdmission>) {
+function prioritiesFrom(db: Store, now: Date, zone: string, admission: ReturnType<typeof practiceAdmission>) {
   const byId = priorityEvents(db);
   const judgmentList = recordJudgments(db);
   const targetList = recordTargets(db);
@@ -3858,39 +3850,33 @@ function prioritiesFrom(db: DatabaseSync, now: Date, zone: string, admission: Re
 }
 
 /** The current priority ranking over a journal database, on the learner's days. */
-export function priorityOf(db: DatabaseSync, now = new Date(), zone = zoneOf(db), outcomes?: LookupOutcome[]) {
+export function priorityOf(db: Store, now = new Date(), zone = zoneOf(db), outcomes?: LookupOutcome[]) {
   return practicePriorities(db, now, zone, outcomes).ranked();
 }
 /** Forms admitted as targets to teach, derived from the record. */
-export function admittedOf(db: DatabaseSync, pending: JudgmentRecord[] = [], outcomes = currentLookupOutcomes(db),
+export function admittedOf(db: Store, pending: JudgmentRecord[] = [], outcomes = currentLookupOutcomes(db),
   pendingEvents: NewEvent[] = []) {
   const withdrawn = activeWithdrawals([...recordEvents(db, 'withdrawals'), ...pendingEvents]);
   return admittedWithLookups(admitted([...recordJudgments(db, 'admission'), ...pending], legacySaves(db)), outcomes, withdrawn);
 }
 
 /** Read the original learner evidence, including words hidden from the board. */
-export function readAdmissionHistory(db: DatabaseSync): Pick<State, 'wordIntakes' | 'saved' | 'tutor'> {
-  const row = db.prepare('SELECT body FROM journal WHERE id=1').get();
-  if (!row) throw new Error('No journal state to rejudge');
-  const { wordIntakes, saved, tutor } = upgradeJournalFields(JSON.parse(String(row.body)));
+export function readAdmissionHistory(db: Store): Pick<State, 'wordIntakes' | 'saved' | 'tutor'> {
+  const { wordIntakes, saved, tutor } = upgradeJournalFields(repository.history(db));
   return { wordIntakes, saved, tutor };
 }
 
 /** A feedback contrast records the competing answer on the miss, and the new
  * target and cue on its callback. Match the cue even when a word lapse copied
  * it onto another retry. An ordinary recall of the target remains eligible. */
-function practiceRetirement(db: DatabaseSync, retiredForms: Retirement['retiredForms']): Retirement {
+function practiceRetirement(db: Store, retiredForms: Retirement['retiredForms']): Retirement {
   let cues: Set<string> | undefined;
   function retiredContrastCue(answer: string, prompt: string) {
     if (!cues) {
       const retired = retiredForms();
       if (!retired.size) return false;
-      const rows = db.prepare(`SELECT callback.targets_json ->> 0 AS form, callback.context_json ->> 'prompt' AS prompt
-        FROM events callback JOIN events miss ON miss.id=callback.ref
-        JOIN judgments j ON j.event_id=miss.id AND j.source='tutor'
-        WHERE callback.kind='callback' AND miss.kind='answer' AND miss.text IN (SELECT value FROM json_each(?))
-        AND j.body_json ->> 'kind'='retry'
-        AND coalesce(j.body_json ->> 'effectiveChoice', j.body_json ->> 'choice')='contrast'`).all(JSON.stringify([...retired]));
+      const rows = repository.retryCallbacks(db, retired).filter(({ judgment }) =>
+        judgment.kind === 'retry' && (judgment.effectiveChoice ?? judgment.choice) === 'contrast');
       cues = new Set(rows.map(row => JSON.stringify([row.form, row.prompt])));
     }
     return cues.has(JSON.stringify([answer, prompt]));
@@ -3903,14 +3889,7 @@ function practiceRetirement(db: DatabaseSync, retiredForms: Retirement['retiredF
  * writes. For reports over a live journal or a copy.
  */
 export function readJournal(path: string) {
-  const db = new DatabaseSync(path, { readOnly: true });
-  try {
-    db.exec('BEGIN');
-    const row = db.prepare('SELECT body FROM journal WHERE id=1').get();
-    if (!row) throw new Error('No journal in ' + path);
-    const s = hasPracticeSlice(db)
-      ? upgradeJournalFields(readPracticeStorage(db, JSON.parse(String(row.body))).s)
-      : upgrade(String(row.body));
+  return repository.inspectFile(path, upgrade, upgradeJournalFields, (db, s) => {
     const recorded = hasRecord(db);
     let history: ReturnType<typeof practicePriorities> | undefined;
     const priorities = () => history ??= practicePriorities(db);
@@ -3919,9 +3898,7 @@ export function readJournal(path: string) {
       states: () => new Map(priorities().states().map(row => [row.target.form, row])) });
     const practice = publicPractice(s, s.attempts, () => priorities().learnerWithdrawals);
     return { view: publicState(s, engine.mode, practice), mediaDecisions: s.mediaDecisions, mediaJobs: s.mediaJobs };
-  } finally {
-    db.close();
-  }
+  });
 }
 
 type Scope = 'journal' | 'practice';
@@ -3931,7 +3908,7 @@ type ActionResult<V> = V & {
   captureResult?: CaptureResult; documentId?: string; recallPaused?: true;
 };
 
-function practiceReaders(db: DatabaseSync, path: JournalStorage, practiceReadings?: () => ReadingFor) {
+function practiceReaders(db: Store, path: JournalStorage, practiceReadings?: () => ReadingFor) {
   const readEvidence = readingEvidence(path);
   function practiceInputs(): PracticeInputs {
     // A single card selection can consult priority, reminders and admission.
@@ -3974,13 +3951,9 @@ function practiceReaders(db: DatabaseSync, path: JournalStorage, practiceReading
   // Validate the original sources, independent of candidate ordering,
   // newly appended evidence, changing prompt versions and temporary waits.
   function retirement(inputs: PracticeInputs) {
-    const flags = new Set(db.prepare("SELECT ref FROM events WHERE kind='flag'").all().map(row => row.ref));
-    const flaggedTeaching = new Set(db.prepare(`SELECT t.id FROM teaching_events t JOIN events a
-      ON a.id=t.event_id OR (t.event_id IS NULL AND a.ref=t.card_id)
-      JOIN events f ON f.kind='flag' AND f.ref=a.id`).all().map(row => row.id));
-    const withdrawals = new Map(db.prepare(`SELECT f.value AS form, max(e.seq) AS seq
-      FROM events e, json_each(e.targets_json) f WHERE e.kind='admissionWithdrawn' GROUP BY f.value`)
-      .all().map(row => [row.form, Number(row.seq)]));
+    const flags = repository.flaggedAnswers(db);
+    const flaggedTeaching = flaggedIds(db);
+    const withdrawals = repository.lastWithdrawals(db);
     return (plan: Selection) => {
       for (const form of plan.forms) {
         if (inputs.retiredForms().has(form) || (withdrawals.get(form) ?? 0) > (plan.cutoff ?? Infinity))
@@ -3997,7 +3970,7 @@ function practiceReaders(db: DatabaseSync, path: JournalStorage, practiceReading
         } else if (row?.stage !== review.stage || row.life?.due !== review.due)
           return 'Scheduled recall no longer due';
       }
-      if (plan.events.some(id => flags.has(id)) || flaggedTeaching.has(plan.group.taughtAt)) return 'Flagged evidence';
+      if (plan.events.some(id => flags.has(id)) || (plan.group.taughtAt !== null && flaggedTeaching.has(plan.group.taughtAt))) return 'Flagged evidence';
       if (!requested(plan) && plan.group.objectives.includes('contrast') &&
           knowsPair(inputs.corrections().knownContrasts, plan.forms)) return 'Learner already knows this contrast';
       for (const member of plan.members) {
@@ -4015,7 +3988,7 @@ function practiceReaders(db: DatabaseSync, path: JournalStorage, practiceReading
 }
 
 // Evaluate eligibility on a detached deck. Never deal, persist a repair, or wake a worker.
-export function inspectSupply(db: DatabaseSync, path: string, now: Date) {
+export function inspectSupply(db: Store, path: string, now: Date) {
   const { practiceInputs, retirement } = practiceReaders(db, path);
   const inputs = practiceInputs();
   const { s } = readPracticeStorage(db, practiceContext(db));
@@ -4045,16 +4018,8 @@ export function inspectSupply(db: DatabaseSync, path: string, now: Date) {
   return { day: practiceDay(now, zone), deck, pool };
 }
 
-export function initializeJournalStorage(db: DatabaseSync, timeZone?: string) {
-  db.exec(`PRAGMA busy_timeout=5000; PRAGMA journal_mode=WAL;
-    CREATE TABLE IF NOT EXISTS journal(id INTEGER PRIMARY KEY CHECK (id=1),revision INTEGER NOT NULL,body TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS receipts(id TEXT PRIMARY KEY, fingerprint TEXT NOT NULL);
-    CREATE TABLE IF NOT EXISTS tutor_action_confirmations(
-      id TEXT PRIMARY KEY REFERENCES receipts(id), kind TEXT NOT NULL, pending TEXT, confirmed_at TEXT,
-      CHECK ((pending IS NULL) != (confirmed_at IS NULL))
-    );
-    CREATE INDEX IF NOT EXISTS pending_tutor_actions ON tutor_action_confirmations(id) WHERE pending IS NOT NULL;
-    CREATE TABLE IF NOT EXISTS reading_import_receipts(action_id TEXT PRIMARY KEY REFERENCES receipts(id), document_id TEXT NOT NULL);`);
+export function initializeJournalStorage(db: Store, timeZone?: string) {
+  repository.createJournalTables(db);
   initializePractice(db, () => {
     const s = initial();
     if (timeZone) s.settings = { pictures: 'off', timeZone };
@@ -4064,18 +4029,17 @@ export function initializeJournalStorage(db: DatabaseSync, timeZone?: string) {
 
 export function openJournal(path: JournalStorage, backend: Backend = engine, activity?: ActivityStore, recallLexicon?: () => RecallLexicon,
   practiceReadings?: () => ReadingFor) {
+  const { db, previews, automaticPictures } = repository.connect(path, activity?.db);
   const reviewImport = createImportReviewer(backend.importReading ?? importArticle,
-    backend.mode === 'live' ? judgeImport : undefined, typeof path === 'string' ? undefined : path.db);
-  const db = activity?.db ?? (typeof path === 'string' ? new DatabaseSync(path) : path.db);
+    backend.mode === 'live' ? judgeImport : undefined, previews);
   const recallShadow = process.env.JOURNAL_TYPED_RECALL_SHADOW === '0' ? undefined
     : backend.recallShadow ?? (backend.mode === 'live' ? runRecallShadow : undefined);
   const { practiceInputs, retirement } = practiceReaders(db, path, practiceReadings);
   initializeJournalStorage(db);
   function read(scope: Scope = 'journal'): StorageSnapshot {
     if (scope === 'practice') return readPracticeStorage(db, practiceContext(db));
-    return transaction(db, 'BEGIN', () => {
-      const row = db.prepare('SELECT body FROM journal WHERE id=1').get()!;
-      const snapshot = readPracticeStorage(db, JSON.parse(String(row.body)));
+    return consistentRead(db, () => {
+      const snapshot = readPracticeStorage(db, repository.readBody(db));
       upgradeJournalFields(snapshot.s);
       return snapshot;
     });
@@ -4085,9 +4049,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     for (const message of s.tutor) {
       if (message.role === 'assistant') message.id ??= randomUUID();
     }
-    const result = db.prepare('UPDATE journal SET body=?,revision=revision+1 WHERE id=1 AND revision=?')
-      .run(serializeJournal(s), revision);
-    if (!result.changes) throw new JournalConflict('Another session updated the journal. Please retry.');
+    repository.writeBody(db, s, revision);
   }
   function record(outbox: Pick<Outbox, 'events' | 'judgments'>) {
     for (const e of outbox.events) {
@@ -4103,8 +4065,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (outbox.events.length) syncTeaching(db);
   }
   createRecordTables(db);
-  transaction(db, 'BEGIN IMMEDIATE', () => {
-    const upgrading = !db.prepare("SELECT 1 FROM sqlite_master WHERE name='curation_worker'").get();
+  atomic(db, () => {
+    const upgrading = repository.predatesCuration(db);
     initializeCuration(db);
     initializeTeaching(db);
     const snapshot = read('practice');
@@ -4124,7 +4086,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (p.session && !p.session.ended && currentCard(p)) recordServing(db, s, currentCard(p)!, { resumed: true });
   });
   if (!activity) initializeRecallShadows(db);
-  const targetReading = db.prepare('SELECT pinyin FROM targets WHERE form=?');
+
   // An operator can apply a rejudge between requests, including while a deck
   // is parked. Persist a changed presentation so its card and shownAt stay stable.
   function inspectPractice(scope: Scope) {
@@ -4140,12 +4102,12 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   // Pure polls share a WAL snapshot with their projection. When the deck
   // needs repair, acquire the writer lock and recheck against current inputs.
   function reconciled<T>(scope: Scope, project: (snapshot: ReturnType<typeof inspectPractice>['snapshot']) => T): T {
-    const probe = transaction(db, 'BEGIN', () => {
+    const probe = consistentRead(db, () => {
       const { snapshot, changed } = inspectPractice(scope);
       if (!changed) return { value: project(snapshot) };
     });
     if (probe) return probe.value;
-    return transaction(db, 'BEGIN IMMEDIATE', () => {
+    return atomic(db, () => {
       const { snapshot, changed, wasFinished } = inspectPractice(scope);
       if (changed) {
         deal(snapshot.s, snapshot.inputs);
@@ -4165,7 +4127,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const readings = new Map<string, string | undefined>();
     return practiceCardView(s, (form, targeted) => {
       if (targeted) {
-        const target = targetReading.get(form)?.pinyin;
+        const target = targetByForm(db,form)?.pinyin;
         if (typeof target === 'string' && target.trim()) return target.trim();
       }
       if (!readings.has(form)) readings.set(form, catalog?.(form));
@@ -4199,38 +4161,27 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   // The first open with a record converts earlier activity. Only events from
   // then on are read by the model.
   if (!meta(db, 'judge_from')) {
-    db.exec('BEGIN IMMEDIATE');
-    try {
+    atomic(db, () => {
       const { s } = read();
       record(convertHistory(s));
       syncTargets(db, s);
       setMeta(db, 'judge_from', new Date().toISOString());
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
   // Only new retirements create work. Keep earlier choices as evidence
   // toward an unfinished pair, including history converted above.
-  db.exec(`INSERT OR IGNORE INTO record_meta(key,value)
-    SELECT 'comparison_recall_after', coalesce(max(seq),0) FROM events`);
+  repository.setInitialEventCursor(db, 'comparison_recall_after');
   // Admission is judged from this version on. Words saved before it were saved under
   // the old rule that every save is studied, until reviewed (admission.ts).
   if (!meta(db, 'legacy_admission_ids')) {
-    db.exec('BEGIN IMMEDIATE');
-    try {
+    atomic(db, () => {
       if (!meta(db, 'admit_from')) {
         syncTargets(db, read().s);
         setMeta(db, 'admit_from', new Date().toISOString());
       }
       const legacy = legacySaves(db, recordTargets(db));
       setMeta(db, 'legacy_admission_ids', JSON.stringify(legacy.map(t => t.id)));
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
+    });
   }
   syncTeaching(db);
   async function judge(eventId: string, input: AdmissionInput): Promise<JudgmentRecord> {
@@ -4238,10 +4189,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const body = await judgeAdmission(request, backend);
     return { id: randomUUID(), eventId, at: new Date().toISOString(), source: admissionSource(backend.mode), body };
   }
-  const precedingReceipt = db.prepare('SELECT 1 FROM receipts a, receipts b WHERE a.id=? AND b.id=? AND a.rowid < b.rowid');
-  function receiptPrecedes(earlier: string, later: string) {
-    return !!precedingReceipt.get(earlier, later);
-  }
+  const receiptPrecedes = (earlier: string, later: string) => repository.receiptPrecedes(db, earlier, later);
   // A deliberate save reverses the learner's withdrawal. Word preparation can
   // finish after another action, so compare the learner actions' receipt order.
   function reopenSavedForms(forms: string[], requestId: string, committed: boolean): NewEvent[] {
@@ -4265,7 +4213,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
 
   const background: ActivityStore['background'] = activity?.background ?? ((_kind, _reference, work) => work());
   function queueMedia(s: State, before: Set<string>) {
-    if (typeof path !== 'string') return;
+    if (!automaticPictures) return;
     const first = s.mediaJobs.length;
     queueMediaJobs(s, before);
     for (const job of s.mediaJobs.slice(first)) activity?.link('Media consideration', job.id);
@@ -4311,8 +4259,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         }
         await enqueue(() => {
           if (closed) return;
-          db.exec('BEGIN IMMEDIATE');
-          try {
+          atomic(db, () => {
             const { s, journalRevision } = read();
             const current = s.saved.find(item => item.id === note.id);
             if (current?.triage?.status === 'pending' && current.triage.requestId === requestId) {
@@ -4327,11 +4274,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
               writeJournal(s, journalRevision);
               activityOutcome(decision ? 'Applied' : 'Failed');
             } else activityOutcome('Discarded');
-            db.exec('COMMIT');
-          } catch (error) {
-            db.exec('ROLLBACK');
-            throw error;
-          }
+          });
         });
         if (decision?.words.length) wakeWords();
       });
@@ -4383,8 +4326,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
             activityOutcome('Discarded');
             return;
           }
-          db.exec('BEGIN IMMEDIATE');
-          try {
+          atomic(db, () => {
             const { s: latest, journalRevision } = read();
             const intake = latest.wordIntakes.find((item) => item.id === job.id);
             if (intake?.status === 'pending' && intake.requestId === job.requestId) {
@@ -4433,11 +4375,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
               recordWordOutcome(latest, intake, reply);
               writeJournal(latest, journalRevision);
             } else activityOutcome('Discarded');
-            db.exec('COMMIT');
-          } catch (error) {
-            db.exec('ROLLBACK');
-            throw error;
-          }
+          });
         });
         wakeMedia();
       });
@@ -4473,8 +4411,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
             activityOutcome('Discarded');
             return;
           }
-          db.exec('BEGIN IMMEDIATE');
-          try {
+          atomic(db, () => {
             const { s: latest, journalRevision } = read();
             const current = latest.mediaJobs.find((item) => item.id === job.id);
             if (current?.status === 'pending') {
@@ -4492,11 +4429,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
               }
               writeJournal(latest, journalRevision);
             } else activityOutcome('Discarded');
-            db.exec('COMMIT');
-          } catch (error) {
-            db.exec('ROLLBACK');
-            throw error;
-          }
+          });
         });
       });
     }
@@ -4533,17 +4466,12 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
             activityOutcome('Discarded');
             return;
           }
-          db.exec('BEGIN IMMEDIATE');
-          try {
+          atomic(db, () => {
             const at = new Date().toISOString();
             addJudgment(db, { id: randomUUID(), eventId: event.id, at, source: noticeSources[0], body });
             if (!('failed' in body)) recordNoticedTargets(db, event, body, at);
             activityOutcome('failed' in body ? 'Failed' : 'Applied');
-            db.exec('COMMIT');
-          } catch (error) {
-            db.exec('ROLLBACK');
-            throw error;
-          }
+          });
         });
       });
     }
@@ -4566,7 +4494,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       plan.push({ encounter, source, at: new Date().toISOString(), body });
     }
     if (!plan.length || closed) return;
-    transaction(db, 'BEGIN IMMEDIATE', () => {
+    atomic(db, () => {
       // Feedback or an operator review can arrive while the model is working.
       const current = new Map(lookupEncounters(path).map(e => [lookupKey(e), e]));
       const reviewedSince = new Set(lookupReviews(db).slice(reviews.length).map(r => lookupKey(r.encounter)));
@@ -4691,7 +4619,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       const pick = legacySlot(s, inputs);
       if (!pick) {
         if (!currentCard(s.practice) && needsCard(s.practice)) {
-          transaction(db, 'BEGIN IMMEDIATE', () => {
+          atomic(db, () => {
             const snapshot = readPractice();
             deal(snapshot.s, snapshot.inputs);
             writePractice(db, snapshot);
@@ -4706,7 +4634,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         catch (failed) { outcome = { failed }; }
         await enqueue(() => {
           if (closed) return;
-          transaction(db, 'BEGIN IMMEDIATE', () => {
+          atomic(db, () => {
             const snapshot = readPractice();
             const { s: latest, inputs: current } = snapshot;
             if (latest.practice.session?.id !== session.id || legacySlot(latest, current)?.key !== pick.key ||
@@ -4795,7 +4723,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (running) return running;
     const task = background('Practice miss feedback', id, () => prepareMissFeedback(id))
       .catch(error => {
-        if (!closed && ownedRecall === id) releaseRecallClaim();
+        if (!closed) recallLease.release(id);
         feedbackRecovery.wake();
         throw error;
       })
@@ -4804,39 +4732,13 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     return task;
   }
 
-  // Multiple local servers may open the same journal. Claim only the pending
-  // submission, leaving SQLite and the action queue free during the tutor turn.
-  let ownedRecall: string | undefined;
-  function releaseRecallClaim() {
-    if (!ownedRecall) return;
-    db.prepare(`UPDATE practice_state SET practice=json_remove(practice,'$.pendingRecall.grader'), revision=revision+1
-      WHERE json_extract(practice,'$.pendingRecall.id')=? AND json_extract(practice,'$.pendingRecall.grader.pid')=?`)
-      .run(ownedRecall, process.pid);
-    ownedRecall = undefined;
-  }
-  function claimRecall({ id, grader }: PendingTextAnswer) {
-    if (grader) {
-      try {
-        process.kill(grader.pid, 0);
-        // A restored snapshot can retain the PID of a server working on a
-        // different copy. Allow the SDK's one-minute turn time plus commit time.
-        return Date.now() > grader.until ? 'timed out' : 'waiting';
-      } catch (err) {
-        if ((err as NodeJS.ErrnoException).code !== 'ESRCH') throw err;
-      }
-    }
-    const claim = db.prepare(`UPDATE practice_state SET practice=json_set(practice,'$.pendingRecall.grader',json_object('pid',?,'until',?)), revision=revision+1
-      WHERE json_extract(practice,'$.pendingRecall.id')=? AND json_extract(practice,'$.pendingRecall.grader.pid') IS ?`)
-      .run(process.pid, Date.now() + 90_000, id, grader?.pid ?? null);
-    if (claim.changes) ownedRecall = id;
-    return claim.changes ? 'claimed' : 'waiting';
-  }
+  const recallLease = repository.recallLease(db);
   async function feedbackInput(id: string) {
     while (!closed) {
       const { s } = read('practice');
       const pending = s.practice.pendingRecall;
       if (pending?.id === id) {
-        const claim = await enqueue(() => closed ? undefined : claimRecall(pending));
+        const claim = await enqueue(() => closed ? undefined : recallLease.claim(pending));
         if (!claim || claim === 'timed out') return claim;
         if (claim === 'waiting') {
           await delay(100);
@@ -4871,14 +4773,12 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     }
     await enqueue(() => {
       if (closed) return;
-      let shadowClaimed = false;
-      let current: Attempt | undefined;
-      db.exec('BEGIN IMMEDIATE');
-      try {
+      const { current, latest, shadowClaimed } = atomic(db, () => {
+        let shadowClaimed = false;
         const snapshot = readPractice();
         const { s: latest, inputs } = snapshot;
         const outbox: PracticeOutbox = { ...inputs, events: [], judgments: [], observations: [], attemptChanges: snapshot.changes };
-        current = applyGradedFeedback(latest, id, response, backend, outbox);
+        const current = applyGradedFeedback(latest, id, response, backend, outbox);
         if (current) {
           record(outbox);
           writePractice(db, snapshot);
@@ -4887,14 +4787,11 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
           if (recallShadow && current.card.kind === 'recall')
             shadowClaimed = observeActivityWrite(() => beginRecallShadow(db, id, recallShadowPolicy.version, !!response)) ?? false;
         }
-        db.exec('COMMIT');
-        if (ownedRecall === id) ownedRecall = undefined;
-        if (latest.practice.wordLapses?.some(l => l.pending.length)) variants.wake();
-        if (needsCard(latest.practice)) practice.wake();
-      } catch (error) {
-        db.exec('ROLLBACK');
-        throw error;
-      }
+        return { current, latest, shadowClaimed };
+      });
+      recallLease.complete(id);
+      if (latest.practice.wordLapses?.some(l => l.pending.length)) variants.wake();
+      if (needsCard(latest.practice)) practice.wake();
       if (shadowClaimed && recallShadow && current) {
         const { card, answer, translationOpened } = current;
         shadowJobs++;
@@ -5054,7 +4951,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       };
     },
     prepare: preparation => {
-      const { s, inputs } = transaction(db, 'BEGIN', () => {
+      const { s, inputs } = consistentRead(db, () => {
         const { s } = read();
         const inputs = practiceInputs();
         inputs.states();
@@ -5085,11 +4982,11 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   // Each recorded decision gets a chance even when another delivery keeps failing.
   const tutorActions = worker(async () => {
     let failed = false;
-    for (const { id } of db.prepare('SELECT id FROM tutor_action_confirmations WHERE pending IS NOT NULL ORDER BY rowid').all()) {
+    for (const id of repository.undelivered(db)) {
       if (closed) return;
       try {
-        await enqueue(() => closed ? undefined : background('Deliver tutor action', String(id), () =>
-          deliverTutorAction(String(id), () => transaction(db, 'BEGIN', () => recentPracticeView(read('practice'))))));
+        await enqueue(() => closed ? undefined : background('Deliver tutor action', id, () =>
+          deliverTutorAction(id, () => consistentRead(db, () => recentPracticeView(read('practice'))))));
       } catch {
         failed = true;
       }
@@ -5110,14 +5007,11 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     curation.sessionEnd(exhausted);
   }
   function appendObservations(observations: Message[]) {
-    for (const message of observations)
-      db.prepare("UPDATE journal SET body=json_insert(body,'$.tutor[#]',json(?)),revision=revision+1 WHERE id=1")
-        .run(JSON.stringify(message));
+    for (const message of observations) repository.appendTutorMessage(db, message);
   }
   async function deliverTutorAction<V extends PracticeView>(id: string, render: () => V) {
-    const row = db.prepare('SELECT pending FROM tutor_action_confirmations WHERE id=? AND pending IS NOT NULL').get(id);
-    if (!row) return;
-    const delivery: TutorDelivery = JSON.parse(String(row.pending));
+    const delivery = repository.pendingDelivery(db, id);
+    if (!delivery) return;
     return perform(delivery.request, render, undefined, readPractice('journal'), delivery);
   }
   async function perform<V extends PracticeView>(a: Action, render: () => V,
@@ -5127,7 +5021,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const { inputs } = snapshot;
     const practiceAction = practiceActions.has(a.type);
     const hash = createHash('sha256').update(JSON.stringify(a)).digest('hex');
-    const old = db.prepare('SELECT fingerprint FROM receipts WHERE id=?').get(a.id);
+    const old = repository.receiptFor(db, a.id);
     const result = (documentId?: string): ActionResult<V> => {
       const state = render();
       if (documentId) return { ...state, documentId };
@@ -5148,8 +5042,8 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       activityOutcome('Receipt replay');
       if (a.type === 'importPdf') return result('pdf-' + a.fingerprint);
       if (a.type === 'importReading') {
-        const receipt = db.prepare('SELECT document_id FROM reading_import_receipts WHERE action_id=?').get(a.id);
-        if (receipt) return result(String(receipt.document_id));
+        const documentId = repository.importedDocument(db, a.id);
+        if (documentId) return result(documentId);
         // Earlier receipts only kept a fingerprint. Recover the link when it identifies one snapshot.
         const url = articleUrl(a.url);
         const pasted = a.pastedText !== undefined ? extractArticle(a.pastedText, 'text/plain', url) : undefined;
@@ -5157,7 +5051,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
           (pasted ? matchesPaste(doc, pasted) : doc.importMethod !== 'extension'));
         if (matches.length !== 1)
           throw new JournalConflict('This import was saved before the journal kept its reading link. Open it from the Library.');
-        db.prepare('INSERT OR IGNORE INTO reading_import_receipts VALUES (?,?)').run(a.id, matches[0].id);
+        repository.rememberImport(db, a.id, matches[0].id);
         return result(matches[0].id);
       }
       return result();
@@ -5167,8 +5061,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const deck = s.practice;
     if (a.type === 'flagExercise' || a.type === 'lessOfThisTopic') {
       // A linked answer can target an attempt from another deck.
-      const original = activity && observeActivityWrite(() => db.prepare(
-        "SELECT context_json->>'$.sessionId' AS session FROM events WHERE id=?").get(a.attemptId));
+      const original = activity && observeActivityWrite(() => ({session:eventById(db,a.attemptId)?.context.sessionId}));
       if (deck.session && original?.session === deck.session.id) activity?.practice(deck.session.id, deck.mode);
       else activity?.followPractice('receipt', a.attemptId);
     } else if (practiceAction && a.type !== 'practice' && deck.session) activity?.practice(deck.session.id, deck.mode);
@@ -5179,7 +5072,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const wasEnded = s.practice.session?.ended;
     const wasFinished = finished(s.practice);
     const outbox: Outbox = {
-      lookupPractice: () => transaction(db, 'BEGIN', () => {
+      lookupPractice: () => consistentRead(db, () => {
         const { s } = read('practice');
         const describe = (card: QueuedCard) => ({
           title: card.curation?.forms.join(' / ') || card.title || cardEncounter(card) || card.prompt, ...cueContext(card),
@@ -5190,7 +5083,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
           requests: awaitingPreparation(db),
         };
       }),
-      readAttachment: id => readAttachment(path, id),
+      readAttachment: id => fetchAttachment(path, id),
       recentExternalMoments: (since, until) => recentExternalMoments(db, since, until),
       ...inputs, events: [], judgments: [], observations: [], attemptChanges: snapshot.changes, currentPracticeInputs: practiceInputs,
       judge: async (eventId, input) => {
@@ -5205,8 +5098,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       : await mutate(s, a, backend, reviewImport, outbox, onChatText);
     // A stash admission can finish after shutdown. Leave its delivery for the next open.
     if (delivery && closed) throw new Error('Journal closed during tutor action delivery.');
-    db.exec('BEGIN IMMEDIATE');
-    try {
+    atomic(db, () => {
       let practiceSnapshot: StorageSnapshot = snapshot;
       if (before) {
         queueMedia(s, before);
@@ -5238,22 +5130,10 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       const admissionChanged = !practiceAction && outbox.judgments.length > 0;
       writePractice(db, practiceSnapshot, zoneChanged || admissionChanged);
       appendObservations(outbox.observations);
-      if (delivery) {
-        const confirmed = db.prepare('UPDATE tutor_action_confirmations SET confirmed_at=?,pending=NULL WHERE id=? AND pending IS NOT NULL')
-          .run(new Date().toISOString(), a.id);
-        if (!confirmed.changes) throw new JournalConflict('Tutor action was already delivered.');
-      } else {
-        db.prepare('INSERT INTO receipts VALUES (?,?)').run(a.id, hash);
-        if (outbox.tutorDelivery) {
-          db.prepare('INSERT INTO tutor_action_confirmations(id,kind,pending) VALUES (?,?,?)')
-            .run(a.id, outbox.tutorDelivery.action.kind, JSON.stringify(outbox.tutorDelivery));
-        }
-      }
-      if (a.type === 'importReading' && imported) {
-        db.prepare('INSERT INTO reading_import_receipts VALUES (?,?)').run(a.id, imported.documentId);
-        if (a.acceptPreview && typeof path !== 'string')
-          db.prepare('DELETE FROM reading_previews WHERE token=?').run(a.acceptPreview);
-      }
+      if (delivery) repository.confirmDelivery(db, a.id);
+      else repository.recordReceipt(db, a.id, hash, outbox.tutorDelivery);
+      if (a.type === 'importReading' && imported)
+        repository.rememberImport(db, a.id, imported.documentId, a.acceptPreview);
       if (activity) {
         if (a.type === 'answer' && s.practice.pendingRecall?.id === a.id) {
           activity.link('Practice miss feedback', a.id);
@@ -5275,11 +5155,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
           if (!priorSlots.has(slot)) activity.link('Prepare practice card', slot);
         }
       }
-      db.exec('COMMIT');
-    } catch (error) {
-      db.exec('ROLLBACK');
-      throw error;
-    }
+    });
     // Only a committed submission counts. Keep the activity write outside
     // the learner transaction so an observer failure cannot roll it back.
     if (a.type === 'practice' && s.practice.session) activity?.practice(s.practice.session.id, s.practice.mode);
@@ -5312,7 +5188,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
   function needsTypoPause(a: Answer, p: Practice) {
     const card = p.session ? currentCard(p) : p.cards[p.index];
     if (!recallLexicon || card?.kind !== 'recall' || card.id !== a.cardId || p.result || p.pendingRecall ||
-        db.prepare('SELECT 1 FROM receipts WHERE id=?').get(a.id)) return false;
+        repository.receiptFor(db, a.id)) return false;
     const shownAt = p.session?.shownAt;
     if (a.shownAt && a.shownAt !== shownAt) throw new JournalConflict('This exercise changed. Refresh the session.');
     if (pausedRecall?.cardId === card.id && pausedRecall.shownAt === shownAt) {
@@ -5325,7 +5201,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     const typed = normalized(a.answer);
     if (forms.includes(typed)) return false;
     const target = card.targets?.find(form => forms.includes(normalized(form))) ?? card.answer;
-    const pinyin = db.prepare('SELECT pinyin FROM targets WHERE form=?').get(target)?.pinyin;
+    const pinyin = targetByForm(db,target)?.pinyin;
     const reading = typeof pinyin === 'string' ? { form: normalized(target), pinyin } : undefined;
     if (!likelyRecallTypo(typed, forms, recallLexicon(), reading)) return false;
     pausedRecall = { cardId: card.id, shownAt, requestId: a.id, answer: a.answer };
@@ -5356,7 +5232,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     return closed ? result : render();
   }
 
-  if (!openWritingEnabled) transaction(db, 'BEGIN IMMEDIATE', () => {
+  if (!openWritingEnabled) atomic(db, () => {
     const snapshot = read('practice');
     const { s } = snapshot;
     const p = s.practice;
@@ -5373,7 +5249,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     writePractice(db, snapshot);
   });
 
-  if (db.prepare('SELECT 1 FROM tutor_action_confirmations WHERE pending IS NOT NULL LIMIT 1').get()) tutorActions.wake();
+  if (repository.undelivered(db).length) tutorActions.wake();
   triage.wake();
   wakeWords();
   wakeMedia();
@@ -5387,12 +5263,11 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     curate: () => curation.wake('manual'),
     lookupFlagged: () => curation.recheck(),
     recordPracticeTime(interval: PracticeInterval) {
-      transaction(db, 'BEGIN IMMEDIATE', () => {
+      atomic(db, () => {
         const { s } = read('practice');
         if (!creditPracticeTime(s, interval, Date.now())) return;
         // Do not invalidate a poll or an answer awaiting its grade.
-        db.prepare(`UPDATE practice_state SET practice=json_set(practice,'$.session.spent',?), practice_time=? WHERE id=1`)
-          .run(s.practice.session!.spent, JSON.stringify(s.practiceTime));
+        repository.savePracticeClock(db, s);
       });
     },
     recordPracticeLookup(cardId: string, visit?: PracticeVisit) {
@@ -5403,8 +5278,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
         // A replay can reuse the same card ID. Feedback identifies the visit.
         if (visit && 'sessionId' in visit && visit.sessionId !== p.session.id) return;
         const belongs = visit && 'attemptId' in visit
-          ? db.prepare("SELECT context_json->>'$.sessionId' AS session FROM events WHERE id=? AND ref=?")
-              .get(visit.attemptId, cardId)?.session === p.session.id
+          ? eventById(db,visit.attemptId)?.ref === cardId && eventById(db,visit.attemptId)?.context.sessionId === p.session.id
           : p.cards.some((card, i) => i <= p.index && card.id === cardId);
         if (belongs) activity?.practice(p.session.id, p.mode, 'lookup');
       });
@@ -5417,12 +5291,12 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
       return thread ? { ...threadSummary(thread), turns: thread.turns, revision: journalRevision + practiceRevision } : null;
     },
     // Opening an attempt from a bookmark needs the journal shell, without reconciling the active deck.
-    getForAttempt: () => transaction(db, 'BEGIN', () => {
+    getForAttempt: () => consistentRead(db, () => {
       const snapshot = read();
       return { ...publicState(snapshot.s, backend.mode, practiceView(snapshot, [])), practiceRevision: snapshot.practiceRevision,
         revision: snapshot.journalRevision + snapshot.practiceRevision };
     }),
-    getAttempt: (id: string) => transaction(db, 'BEGIN', () => {
+    getAttempt: (id: string) => consistentRead(db, () => {
       const { s, practiceRevision: revision } = read('practice');
       const attempt = s.attempts.find(a => a.id === id);
       if (!attempt) return null;
@@ -5442,7 +5316,7 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     busy() {
       const { s } = read();
       return (
-        tutorActions.busy() || !!db.prepare('SELECT 1 FROM tutor_action_confirmations WHERE pending IS NOT NULL LIMIT 1').get() ||
+        tutorActions.busy() || !!repository.undelivered(db).length ||
         curation.busy() || shadowJobs > 0 || feedbackCalls.size > 0 || feedbackRecovery.busy() || triage.busy() || words.busy() || media.busy() || notices.busy() || practice.busy() || reveals.busy() || variants.busy() ||
         (!!nextUnjudged(db, noticeSources, judgeFrom) && (backend.mode !== 'live' || judgedToday(db, learnerZone(s.settings)) < NOTICE_DAILY_LIMIT)) ||
         s.saved.some(item => item.triage?.status === 'pending') || s.wordIntakes.some((item) => item.status === 'pending') ||
@@ -5452,14 +5326,14 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     readingParagraphs(documentId: string) {
       return documentsFor(read().s.reading).find(doc => doc.id === documentId)?.paragraphs;
     },
-    act: (a: Action, onChatText?: (text: string) => void) => act(a, () => transaction(db, 'BEGIN', () => fullView(read())), onChatText),
+    act: (a: Action, onChatText?: (text: string) => void) => act(a, () => consistentRead(db, () => fullView(read())), onChatText),
     actPractice: (a: Answer | QuickPracticeAction) =>
-      act(a, () => transaction(db, 'BEGIN', () => recentPracticeView(read('practice'), a.type === 'flagExercise' ? a.attemptId : a.id))),
+      act(a, () => consistentRead(db, () => recentPracticeView(read('practice'), a.type === 'flagExercise' ? a.attemptId : a.id))),
     /** Legacy target diagnostics, independent of the tutor's selections. */
     priority: (now?: Date) => priorityOf(db, now, zoneOf(db), practiceInputs().lookupOutcomes()),
     close() {
       curation.close();
-      releaseRecallClaim();
+      recallLease.release();
       closed = true;
       if (!activity && !shadowJobs) db.close();
     },

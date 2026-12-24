@@ -14,7 +14,8 @@ import { readerLedger } from '../../reader-ledger.ts';
 import { readTables } from '../source/tables.ts';
 import { provision } from '../storage/admin.ts';
 import { queue, scoped } from '../storage/transaction.ts';
-import { insertSource, detach, hydrate } from '../storage/records.ts';
+import { insertSource } from '../import/translate.ts';
+import { detach, hydrate } from '../storage/records.ts';
 import { database } from './database.ts';
 
 if (import.meta.main) await compareRules();
@@ -37,9 +38,9 @@ async function compareRules() {
       await client.query('update journal.settings set initialized=true');
     });
     const start = performance.now();
-    const projection = await scoped(pools.worker, scope, client => hydrate(client, owner, state.settings.timeZone!, true));
+    const workspace = await scoped(pools.worker, scope, client => hydrate(client, owner, state.settings.timeZone!, true, {workingSet:true}));
     console.log('cold load (ms)', Math.round(performance.now() - start));
-    for (const storage of [file, projection]) {
+    for (const storage of [file, workspace]) {
       const db = typeof storage === 'string' ? sqlite : storage.db;
       const journal = openJournal(storage, undefined, createActivity(db));
       const publish = async () => {

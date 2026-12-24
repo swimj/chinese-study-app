@@ -17,6 +17,11 @@ if (import.meta.main) {
   await template.end();
   const migrator = connect('journal_migrator', 'journal');
   await migrate(migrator);
+  // Seed-only scenarios can run without the offline v1 binaries.
+  if (process.argv[2] === 'v1') {
+    const { installLanguage } = await import('../language-import.ts');
+    await installLanguage(migrator);
+  }
   await migrator.end();
 }
 

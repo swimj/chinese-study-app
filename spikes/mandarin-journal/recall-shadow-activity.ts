@@ -1,11 +1,21 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { isUnit, type Store, type Unit } from './unit.ts';
 import type { RecallShadowResult } from './recall-shadow-provider.ts';
 import { recallShadowPolicy } from './decision-policy.ts';
 import { hasRecord } from './record.ts';
 
 export const recallShadowJob = 'Typed recall shadow';
 
-export function initializeRecallShadows(db: DatabaseSync) {
+export function initializeRecallShadows(db: Store) {
+  if (isUnit(db)) {
+    // The worker acquired a fresh lease. Leave previous results intact and
+    // never resubmit an interrupted call, which might have been billed.
+    for (const shadow of db.rows.activity_recall_shadows) {
+      if (shadow.ownerPid === null) continue;
+      db.dirty = true;
+      shadow.ownerPid = null;
+    }
+    return;
+  }
   db.exec(`CREATE TABLE IF NOT EXISTS activity_recall_shadows (
     answerId TEXT PRIMARY KEY REFERENCES events(id), version TEXT NOT NULL,
     tutorAvailable INTEGER NOT NULL, ownerPid INTEGER, binary TEXT, fourWay TEXT)`);
@@ -19,22 +29,46 @@ export function initializeRecallShadows(db: DatabaseSync) {
   }
 }
 
-export function hasRecallShadows(db: DatabaseSync) {
-  return !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='activity_recall_shadows'").get();
+export function hasRecallShadows(db: Store) {
+  return isUnit(db) || !!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='activity_recall_shadows'").get();
 }
 
-export function beginRecallShadow(db: DatabaseSync, answerId: string, version: string, tutorAvailable: boolean) {
+export function beginRecallShadow(db: Store, answerId: string, version: string, tutorAvailable: boolean) {
+  if (isUnit(db)) {
+    const shadows = db.rows.activity_recall_shadows;
+    if (shadows.some(row => row.answerId === answerId)) return false;
+    db.dirty = true;
+    shadows.push({ answerId, version, tutorAvailable: Number(tutorAvailable), ownerPid: process.pid, binary: null, fourWay: null });
+    return true;
+  }
   return db.prepare(`INSERT INTO activity_recall_shadows (answerId,version,tutorAvailable,ownerPid)
     VALUES (?,?,?,?) ON CONFLICT(answerId) DO NOTHING`).run(answerId, version, Number(tutorAvailable), process.pid).changes === 1;
 }
 
-export function interruptRecallShadow(db: DatabaseSync, answerId: string, version: string) {
+export function interruptRecallShadow(db: Store, answerId: string, version: string) {
+  if (isUnit(db)) {
+    const row = db.rows.activity_recall_shadows.find(r => r.answerId === answerId);
+    if (row?.version === version && row.ownerPid === process.pid) {
+      db.dirty = true;
+      row.ownerPid = null;
+    }
+    return;
+  }
   db.prepare('UPDATE activity_recall_shadows SET ownerPid=NULL WHERE answerId=? AND version=? AND ownerPid=?')
     .run(answerId, version, process.pid);
 }
 
-export function finishRecallShadowCall(db: DatabaseSync, answerId: string, result: RecallShadowResult) {
-  const [arm, peer] = result.arm === 'meaning-binary' ? ['binary', 'fourWay'] : ['fourWay', 'binary'];
+export function finishRecallShadowCall(db: Store, answerId: string, result: RecallShadowResult) {
+  const [arm, peer]: ['binary', 'fourWay'] | ['fourWay', 'binary'] = result.arm === 'meaning-binary' ? ['binary', 'fourWay'] : ['fourWay', 'binary'];
+  if (isUnit(db)) {
+    const row = db.rows.activity_recall_shadows.find(r => r.answerId === answerId);
+    if (!row || row.version !== result.policyVersion || row.ownerPid !== process.pid || row[arm] !== null)
+      throw new Error('No matching unfinished recall shadow call');
+    db.dirty = true;
+    row[arm] = JSON.stringify(result);
+    if (row[peer] !== null) row.ownerPid = null;
+    return;
+  }
   const updated = db.prepare(`UPDATE activity_recall_shadows SET ${arm}=?,
     ownerPid=CASE WHEN ${peer} IS NULL THEN ownerPid ELSE NULL END
     WHERE answerId=? AND version=? AND ${arm} IS NULL AND ownerPid=?`)
@@ -69,9 +103,30 @@ function decode(row: Record<string, unknown>): Shadow {
   };
 }
 
-export function recallShadowTrace(db: DatabaseSync, answerId: string) {
-  if (!hasRecord(db) || !hasRecallShadows(db)) return null;
-  const row = db.prepare(`SELECT ${selectEvidence},e.text AS submission,
+function shadowEvidence(db: Unit, query: { answerId: string } | { since: string }) {
+  const shadows = new Map(db.rows.activity_recall_shadows.map(row => [row.answerId, row]));
+  const links = new Map(db.rows.activity_links.filter(l => l.kind === recallShadowJob).map(l => [l.reference, l.spanId]));
+  const alternatives = new Set<string>();
+  const ambiguities = new Set<string>();
+  for (const judgment of db.rows.judgments) {
+    if (judgment.source !== 'tutor' || !shadows.has(judgment.event_id)) continue;
+    const { kind } = JSON.parse(judgment.body_json);
+    if (kind === 'valid_alternative') alternatives.add(judgment.event_id);
+    if (kind === 'ambiguous_cue') ambiguities.add(judgment.event_id);
+  }
+  return db.rows.events.filter(e => e.kind === 'answer' && shadows.has(e.id) &&
+    ('answerId' in query ? e.id === query.answerId : e.at !== null && e.at >= query.since))
+    .sort((a, b) => (b.at ?? '').localeCompare(a.at ?? '') || b.seq - a.seq)
+    .map(event => {
+      const { prompt, reference } = JSON.parse(event.context_json);
+      return { ...shadows.get(event.id)!, alternative: alternatives.has(event.id), ambiguity: ambiguities.has(event.id),
+        actionId: links.get(event.id) ?? null, cue: prompt ?? null, reference: reference ?? null, submission: event.text };
+    });
+}
+
+export function recallShadowTrace(db: Store, answerId: string) {
+  if (!isUnit(db) && (!hasRecord(db) || !hasRecallShadows(db))) return null;
+  const row = isUnit(db) ? shadowEvidence(db, { answerId })[0] : db.prepare(`SELECT ${selectEvidence},e.text AS submission,
     json_extract(e.context_json,'$.prompt') AS cue, json_extract(e.context_json,'$.reference') AS reference
     ${fromAnswer} WHERE r.answerId=?`).get(answerId);
   return row ? { ...decode(row), cue: row.cue, submission: row.submission, reference: row.reference } : null;
@@ -139,9 +194,9 @@ function summarizeVersion(version: string, rows: (Shadow & { actionId: string | 
     ...differences, probabilityBands, topLabels, examples };
 }
 
-export function recallShadowSummary(db: DatabaseSync, since: string) {
-  if (!hasRecord(db)) return [];
-  const rows = db.prepare(`SELECT ${selectEvidence},
+export function recallShadowSummary(db: Store, since: string) {
+  if (!isUnit(db) && !hasRecord(db)) return [];
+  const rows = isUnit(db) ? shadowEvidence(db, { since }) : db.prepare(`SELECT ${selectEvidence},
     l.spanId AS actionId ${fromAnswer}
     LEFT JOIN activity_links l ON l.kind=? AND l.reference=r.answerId
     WHERE e.at>=? ORDER BY e.at DESC,e.seq DESC`).all(recallShadowJob, since);

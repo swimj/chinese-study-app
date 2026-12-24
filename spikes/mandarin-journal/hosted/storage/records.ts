@@ -1,181 +1,214 @@
-import { DatabaseSync, type SQLInputValue } from 'node:sqlite';
 import type { PoolClient } from 'pg';
-import { createActivity } from '../../activity.ts';
-import { initializeCuration } from '../../curation-worker.ts';
-import { devNotes } from '../../dev-notes.ts';
-import { initializeJournalStorage, storedZone } from '../../journal.ts';
-import type { Projection } from '../../journal-storage.ts';
-import { createRecordTables } from '../../record.ts';
-import { initializeTeaching } from '../../teaching-events.ts';
-import type { Sidecars } from '../source/sidecars.ts';
-import { classification, type RawTables, type Table } from '../source/tables.ts';
+import type { JournalWorkspace } from '../../journal-storage.ts';
+import { appendOnly, type Unit } from '../../unit.ts';
+import { decode, encode, fresh, type Dataset } from './journal.ts';
+import { names, relations, type Relation } from './relations.ts';
 
-// Only these compile-time descriptors can supply identifiers. Values, even
-// source row numbers, always travel as parameters.
-const relations = [
-  ...classification.map(({ name, columns }) => ({ name, columns, keys: ['ordinal'] })),
-  { name: 'images', columns: ['kind', 'id', 'bytes'], keys: ['kind', 'id'] },
-  { name: 'lookups', columns: ['id', 'body'], keys: ['id'] },
-  { name: 'lookup_receipts', columns: ['id', 'fingerprint', 'status', 'result'], keys: ['id'] },
-  { name: 'reading_previews', columns: ['token', 'created_at', 'body'], keys: ['ordinal'] },
-  { name: 'catalog', columns: ['body'], keys: [] },
-];
-type Relation = typeof relations[number];
-const quote = (name: string) => '"' + name + '"';
-const ordered = (table: Relation) => table.keys[0] === 'ordinal';
-const names = (table: Relation) => ordered(table) ? ['ordinal', ...table.columns] : table.columns;
-type Row = Record<string, SQLInputValue>;
-
-async function write(client: PoolClient, owner: string, table: Relation, rows: Row[], insertOnly = false) {
-  const fields = names(table);
-  const conflict = insertOnly ? '' : ` on conflict (${['learner_id', ...table.keys].join()}) do update set ` +
-    table.columns.map(key => `${quote(key)}=excluded.${quote(key)}`).join();
-  for (let i = 0; i < rows.length; i += 500) {
-    const params: SQLInputValue[] = [owner];
-    const values = rows.slice(i, i + 500).map(row => '($1,' + fields.map(field => {
-      const value = row[field === 'ordinal' ? 'rowid' : field];
-      if (value === undefined) throw new Error('Missing column in ' + table.name);
-      return '$' + params.push(value);
-    }).join() + ')');
-    await client.query(`insert into journal.${quote(table.name)} (learner_id,${fields.map(quote).join()})
-      values ${values.join()}${conflict}`, params);
+// All identifiers below come from the closed schema, never from journal content.
+// Postgres validates each batch against the destination composite type. Keep
+// evidence JSON in its original representation when presenting it to the rules.
+const quote = (key: string) => '"' + key + '"';
+function readStatement(audit: boolean) {
+  return (
+    names
+      .map((name) => {
+        const { columns, serialized } = relations[name];
+        const fields = !audit && name === 'curation_passes' ? 'id seq at trigger failure review_cause' : columns;
+        const json: readonly string[] = serialized;
+        const select = fields
+          .split(' ')
+          .map((key) => (json.includes(key) ? `${quote(key)}::text as ${quote(key)}` : quote(key)));
+        return `select '${name}' as name, v.sequence, row_to_json(v) as value from
+      (select sequence,${select.join()} from journal.${name} where learner_id=$1) v`;
+      })
+      .join(' union all ') + ' order by name, sequence'
+  );
+}
+const workingRead = readStatement(false),
+  auditRead = readStatement(true);
+async function read(client: PoolClient, owner: string, audit: boolean) {
+  const data = Object.fromEntries(names.map((name) => [name, []])) as unknown as Dataset;
+  const result = await client.query<{ name: Relation; value: Record<string, unknown> }>(
+    audit ? auditRead : workingRead,
+    [owner],
+  );
+  for (const { name, value } of result.rows) {
+    delete value.sequence;
+    (data[name] as object[]).push(value);
   }
+  return decode(data);
 }
 
-export async function insertSource(client: PoolClient, owner: string, rows: RawTables, sidecars: Sidecars) {
-  for (const table of relations) {
-    switch (table.name) {
-      case 'images':
-        for (const [kind, images] of [['attachment', sidecars.attachments], ['developer', sidecars.devNotes]] as const)
-          for (const [id, bytes] of images) await write(client, owner, table, [{ kind, id, bytes }], true);
-        break;
-      case 'lookups':
-        await write(client, owner, table, Array.from(sidecars.lookups, ([id, row]) => ({ id, body: JSON.stringify(row) })), true);
-        break;
-      case 'reading_previews':
-      case 'lookup_receipts': break; // These are hosted transport records.
-      case 'catalog':
-        if (sidecars.catalog) await write(client, owner, table, [{ body: JSON.stringify(sidecars.catalog) }], true);
-        break;
-      default:
-        await write(client, owner, table, rows[table.name as Table], true);
-    }
-  }
-}
-
-function projectionSchema(db: DatabaseSync, zone: string) {
-  // Run only the shared schema installers. Start recovery and model work
-  // through openJournal *after* the private projection is complete.
-  db.exec('PRAGMA temp_store=MEMORY; PRAGMA recursive_triggers=ON');
-  initializeJournalStorage(db, zone);
-  createActivity(db);
-  devNotes(db);
-  createRecordTables(db);
-  initializeCuration(db);
-  initializeTeaching(db);
-  db.exec(`CREATE TABLE lookup_admissions(at TEXT NOT NULL, source TEXT NOT NULL, body_json TEXT NOT NULL);
-    CREATE TABLE images(kind TEXT, id TEXT, bytes BLOB NOT NULL, PRIMARY KEY(kind,id));
-    CREATE TABLE lookups(id TEXT PRIMARY KEY, body TEXT NOT NULL);
-    CREATE TABLE lookup_receipts(id TEXT PRIMARY KEY, fingerprint TEXT, status INTEGER, result TEXT);
-    CREATE TABLE reading_previews(token TEXT PRIMARY KEY, created_at TEXT NOT NULL, body TEXT NOT NULL);
-    CREATE TABLE catalog(id INTEGER PRIMARY KEY CHECK(id=1), body TEXT NOT NULL);
-    CREATE TEMP TABLE changed(relation TEXT, ordinal INTEGER);`);
-  const known = new Set(relations.map(r => r.name));
-  for (const { name } of db.prepare("select name from sqlite_schema where type='table'").all())
-    if (!known.has(String(name))) throw new Error('Unmapped Journal table');
-  for (const table of relations) {
-    const columns = db.prepare(`pragma table_info(${quote(table.name)})`).all().map(c => c.name);
-    if (table.name === 'catalog') columns.shift();
-    if (columns.sort().join() !== [...table.columns].sort().join())
-      throw new Error('Unmapped Journal column in ' + table.name);
-  }
-}
-
-export async function hydrate(client: PoolClient, owner: string, zone: string, initialized: boolean): Promise<Projection> {
-  const db = new DatabaseSync(':memory:');
-  try {
-    projectionSchema(db, zone);
-    if (initialized) {
-      db.exec('BEGIN; PRAGMA defer_foreign_keys=ON; DELETE FROM journal; DELETE FROM practice_state; DELETE FROM curation_worker;');
-      for (const table of relations) {
-        // SQLite maintains this small counter table while restoring rowids.
-        if (table.name === 'sqlite_sequence') db.exec('DELETE FROM sqlite_sequence');
-        const fields = names(table);
-        const sql = `select ${fields.map(quote).join()} from journal.${quote(table.name)}
-          where learner_id=$1 ${ordered(table) ? 'order by ordinal' : ''}`;
-        const insert = db.prepare(`insert into ${quote(table.name)} (${fields.map(f => f === 'ordinal' ? 'rowid' : quote(f)).join()})
-          values (${fields.map(() => '?').join()})`);
-        // Limit temporary pg wire buffers while copying large JPEGs.
-        const images = table.name === 'images';
-        if (images) await client.query('declare pictures no scroll cursor for ' + sql, [owner]);
-        for (;;) {
-          const result = images ? await client.query<Row>('fetch forward 8 from pictures')
-            : await client.query<Row>(sql, [owner]);
-          for (const row of result.rows) insert.run(...fields.map(key =>
-            table.name === 'sqlite_sequence' && key === 'seq' ? Number(row[key]) : row[key]));
-          if (!images || result.rows.length < 8) break;
-        }
-        if (images) await client.query('close pictures');
-      }
-      db.exec('COMMIT');
-      if (storedZone(db) !== zone) throw new Error('Inconsistent learning zone');
-    }
-    // Write tracking belongs to the same transaction as the rule that
-    // changed the row. ROLLBACK discards the markers too.
-    for (const { name } of relations) {
-      if (name === 'sqlite_sequence') continue;
-      for (const [event, ref] of [['insert', 'new'], ['update', 'new'], ['delete', 'old']]) {
-        db.exec(`create temp trigger track_${name}_${event} after ${event} on ${quote(name)}
-          begin insert into changed values ('${name}', ${ref}.rowid); end;`);
-      }
-      if (!initialized) db.exec(`insert into changed select '${name}', rowid from ${quote(name)}`);
-    }
-    // No PID from a former owner (including a container with the same PID)
-    // can still own work once we hold the PostgreSQL advisory lock.
-    db.exec(`UPDATE curation_worker SET pid=NULL,owner=NULL,review_pid=NULL,review_owner=NULL
-        WHERE pid IS NOT NULL OR review_pid IS NOT NULL;
-      UPDATE activity_spans SET "ownerPid"=NULL,outcome=coalesce(outcome,'interrupted') WHERE "ownerPid" IS NOT NULL;
-      UPDATE activity_recall_shadows SET "ownerPid"=NULL WHERE "ownerPid" IS NOT NULL;
-      UPDATE practice_state SET practice=json_remove(practice,'$.pendingRecall.grader')
-        WHERE json_type(practice,'$.pendingRecall.grader') IS NOT NULL;`);
-    return { db, lookupRevision: 0n };
-  } catch (error) {
-    db.close();
-    throw error;
-  }
-}
-
-// Take a consistent batch synchronously. No JS callback can interleave a
-// second action until the batch has detached. A failed PostgreSQL commit
-// must discard the entire projection and reopen from the previous commit.
-export function detach({ db }: Projection) {
-  if (db.isTransaction) throw new Error('Cannot publish an unfinished transaction');
-  const touched = new Set(db.prepare('select distinct relation from changed').all().map(row => row.relation));
-  if (!touched.size) return;
-  const batch: { table: Relation; rows: Row[]; removed: SQLInputValue[] }[] = [];
-  for (const table of relations) {
-    const name = table.name;
-    if (name === 'sqlite_sequence') {
-      if (['events','targets','dev_notes','curation_passes'].some(t => touched.has(t)))
-        batch.push({ table, rows: db.prepare('select rowid as rowid,* from sqlite_sequence').all(), removed: [] });
+type Batch = { count: number; source?: object; rows: Map<string, string>; keys: Map<string, unknown[]> };
+type Baseline = Map<Relation, Batch>;
+function snapshot(unit: Unit, previous?: Baseline, loading = false) {
+  const encoded = encode(unit);
+  const result: Baseline = new Map();
+  for (const name of names) {
+    const prior = previous?.get(name);
+    const source = name === 'practice_attempts' ? unit.attempts : undefined;
+    if (prior && source && prior.source === source) {
+      result.set(name, prior);
       continue;
     }
-    if (!touched.has(name)) continue;
-    const rows = db.prepare(`select rowid as rowid,* from ${quote(name)}
-      where rowid in (select ordinal from changed where relation=?)`).all(name);
-    const removed = db.prepare(`select distinct ordinal from changed where relation=?
-      and not exists (select 1 from ${quote(name)} where rowid=changed.ordinal)`).all(name).map(row => row.ordinal);
-    if (!ordered(table) && removed.length) throw new Error('Unexpected sidecar deletion');
-    batch.push({ table, rows, removed });
-  }
-  db.exec('delete from changed');
-  const zone = touched.has('journal') ? storedZone(db) : undefined;
-  return async (client: PoolClient, owner: string) => {
-    for (const { table, rows, removed } of batch) {
-      if (removed.length) await client.query(`delete from journal.${quote(table.name)}
-        where learner_id=$1 and ordinal=any($2::bigint[])`, [owner, removed]);
-      await write(client, owner, table, rows);
+    const { keys } = relations[name];
+    const collection: object[] =
+      name in encoded ? encoded[name as keyof typeof encoded] : unit.rows[name as keyof typeof unit.rows];
+    const batch: Batch = { count: collection.length, source, rows: new Map(), keys: new Map() };
+    let sequence = appendOnly.has(name) ? (loading ? collection.length : (prior?.count ?? 0)) : 0;
+    if (sequence > collection.length) throw new Error('Truncated evidence in ' + name);
+    while (sequence < collection.length) {
+      const value = collection[sequence];
+      const row: Record<string, unknown> = { ...value, sequence: sequence++ };
+      const parts = keys.map((key) => row[key]);
+      const id = JSON.stringify(parts);
+      if (batch.rows.has(id)) throw new Error('Duplicate identity in ' + name);
+      batch.rows.set(id, JSON.stringify(row));
+      batch.keys.set(id, parts);
     }
-    if (zone) await client.query('update journal.settings set initialized=true, time_zone=$2 where learner_id=$1', [owner, zone]);
+    result.set(name, batch);
+  }
+  return result;
+}
+
+type Save = (client: PoolClient, owner: string) => Promise<void>;
+function changes(previous: Baseline, current: Baseline, insertOnly: boolean): Save[] {
+  const work: Save[] = [];
+  for (const name of names) {
+    const before = previous.get(name),
+      after = current.get(name)!;
+    if (after === before) continue;
+    const keys = relations[name].keys;
+    const table = 'journal.' + name;
+    const removed = before && !appendOnly.has(name) ? [...before.keys].filter(([id]) => !after.rows.has(id)) : [];
+    if (removed.length) {
+      const rows = removed.map(([, parts]) => Object.fromEntries(keys.map((key, i) => [key, parts[i]])));
+      const match = keys.map((key) => `t.${quote(key)}=d.${quote(key)}`).join(' and ');
+      work.push(async (client, owner) => {
+        await client.query(
+          `delete from ${table} t using json_populate_recordset(null::${table},$2) d
+          where t.learner_id=$1 and ${match}`,
+          [owner, JSON.stringify(rows)],
+        );
+      });
+    }
+    const updated = [...after.rows].filter(([id, row]) => before?.rows.get(id) !== row).map(([, row]) => row);
+    if (!updated.length) continue;
+    // Only fields declared by the codec are columns. The codec places any
+    // open-ended data under a fixed JSON field.
+    const columns = ['sequence', ...relations[name].columns.split(' ')];
+    const cols = columns.map(quote).join();
+    const serialized: readonly string[] = relations[name].serialized;
+    const values = columns.map((key) => (serialized.includes(key) ? `(v.item->>'${key}')::json` : 'r.' + quote(key)));
+
+    const conflict =
+      insertOnly || appendOnly.has(name)
+        ? ''
+        : `on conflict (${['learner_id', ...keys.map(quote)].join()})
+      do update set (${cols}) = row(${columns.map((key) => 'excluded.' + quote(key)).join()})`;
+    work.push(async (client, owner) => {
+      await client.query(
+        `insert into ${table}(learner_id,${cols})
+        select $1,${values.join()} from json_array_elements($2) v(item)
+        cross join lateral json_populate_record(null::${table},v.item) r ${conflict}`,
+        [owner, '[' + updated.join() + ']'],
+      );
+    });
+  }
+  return work;
+}
+
+export type Workspace = JournalWorkspace & {
+  version: number;
+  before: Baseline;
+  knownImages: Set<string>;
+  knownReceipts: Set<string>;
+};
+export async function hydrate(
+  client: PoolClient,
+  owner: string,
+  zone: string,
+  initialized: boolean,
+  options: { version?: number; workingSet?: boolean } = {},
+): Promise<Workspace> {
+  const db = initialized ? await read(client, owner, !options.workingSet) : fresh(zone);
+  if (!options.workingSet) {
+    const images = await client.query('select kind,id,bytes from journal.images where learner_id=$1', [owner]);
+    for (const { kind, id, bytes } of images.rows) db.images.set(kind + '/' + id, bytes);
+  }
+  for (const { id, fingerprint, status, result } of (
+    await client.query('select id,fingerprint,status,result from journal.lookup_receipts where learner_id=$1', [owner])
+  ).rows)
+    db.lookupReceipts.set(id, { fingerprint, status, result });
+  db.dirty = false;
+  return {
+    db,
+    lookupRevision: 0n,
+    version:
+      options.version ??
+      Number((await client.query('select version from journal.settings where learner_id=$1', [owner])).rows[0].version),
+    before: initialized ? snapshot(db, undefined, true) : new Map(),
+    knownImages: new Set(db.images.keys()),
+    knownReceipts: new Set(db.lookupReceipts.keys()),
   };
+}
+
+function appendImages(db: Unit, known: Set<string>): Save[] {
+  const writes: Save[] = [];
+  for (const [key, bytes] of db.images) {
+    if (known.has(key)) continue;
+    const [kind, id] = key.split('/');
+    known.add(key);
+    writes.push(async (client, owner) => {
+      await client.query('insert into journal.images values ($1,$2,$3,$4) on conflict do nothing', [
+        owner,
+        kind,
+        id,
+        bytes,
+      ]);
+    });
+  }
+  return writes;
+}
+
+// Capture immutable parameters before yielding to another action. Failure
+// invalidates the workspace. Never retry a delta against a newer baseline.
+export function detach(ws: Workspace): Save | undefined {
+  const { db } = ws;
+  if (db.isTransaction) throw new Error('Cannot publish an incomplete action');
+  const after = snapshot(db, ws.before);
+  const writes = changes(ws.before, after, false);
+  writes.push(...appendImages(db, ws.knownImages));
+  for (const [id, { fingerprint, status, result }] of db.lookupReceipts) {
+    if (ws.knownReceipts.has(id)) continue;
+    ws.knownReceipts.add(id);
+    writes.push(async (client, owner) => {
+      await client.query('insert into journal.lookup_receipts values ($1,$2,$3,$4,$5)', [
+        owner,
+        id,
+        fingerprint,
+        status,
+        result,
+      ]);
+    });
+  }
+  db.dirty = false;
+  if (!writes.length) return;
+  ws.before = after;
+  const version = ws.version++,
+    zone = db.journal.settings.timeZone;
+  return async (client, owner) => {
+    const claim = await client.query(
+      `update journal.settings set initialized=true,time_zone=$2,version=version+1
+      where learner_id=$1 and version=$3`,
+      [owner, zone, version],
+    );
+    if (!claim.rowCount) throw new Error('Stale journal write');
+    for (const write of writes) await write(client, owner);
+  };
+}
+
+export async function insertJournal(client: PoolClient, owner: string, db: Unit) {
+  for (const write of [...changes(new Map(), snapshot(db), true), ...appendImages(db, new Set())])
+    await write(client, owner);
 }

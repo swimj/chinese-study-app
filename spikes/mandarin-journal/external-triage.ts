@@ -1,7 +1,7 @@
 // Routing is committed with the note's review status. The capture event always
 // retains what the outside tutor sent, including on a failed or retried review.
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
 import { learningMomentSchema } from './external-learning-moment.ts';
 import { recordNoticedTargets } from './noticed-targets.ts';
 import { appendEvent, type RecordedEvent } from './record.ts';
@@ -34,7 +34,7 @@ export function correctionNotice({ corrections }: ExternalTriage): Notice {
 }
 
 export function routeExternalMoment(
-  db: DatabaseSync, state: { wordIntakes: WordIntake[]; saved: SavedWordItem[] },
+  db: Store, state: { wordIntakes: WordIntake[]; saved: SavedWordItem[] },
   event: RecordedEvent, moment: ExternalMoment, decision: ExternalTriage, at: string,
 ): Extract<NoteTriage, { status: 'done' }> {
   const intent = moment.explicitSave ? 'save' : 'ask';

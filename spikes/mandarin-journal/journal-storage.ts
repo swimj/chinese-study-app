@@ -1,7 +1,14 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Unit } from './unit.ts';
+import type { Content } from './content.ts';
 
-// A local journal has a filesystem base name. A worker owns a private,
-// disposable query projection of the learner's PostgreSQL rows. There are
-// no paths to resolve or sidecar files to share between hosted journals.
-export type Projection = { db: DatabaseSync; lookupRevision: bigint };
-export type JournalStorage = string | Projection;
+export type Continuation = { calendar: string; day: string; quietAt?: number };
+
+export type JournalStorage = string | JournalWorkspace;
+
+export type JournalWorkspace = {
+  db: Unit;
+  lookupRevision: bigint;
+  image?: Content['image'];
+  continuation?: Continuation;
+  park?: () => Continuation;
+};

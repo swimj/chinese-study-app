@@ -68,7 +68,7 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
     const cwd = resolve(process.env.JOURNAL_PACKAGE ?? '.');
     const child = fork(resolve(cwd, 'hosted/' + name + '.ts'), [], {
       cwd, execPath: process.env.JOURNAL_PACKAGE ? resolve(cwd, 'node') : process.execPath,
-      execArgv: ['--import', new URL('./preload.mjs', import.meta.url).href],
+      execArgv: ['--no-experimental-sqlite', '--import', new URL('./preload.mjs', import.meta.url).href],
       env: {
         PATH: process.env.PATH, TZ: 'UTC', PORT: String(port), SCENARIO_TIME: String(now),
         JOURNAL_SOCKET: process.env.JOURNAL_TEST_SOCKET, JOURNAL_DATABASE: pools.name,

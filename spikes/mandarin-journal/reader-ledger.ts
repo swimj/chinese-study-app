@@ -50,13 +50,13 @@ function publish(directory: string, name: string, value: unknown) {
 }
 
 export function readerLedger(databasePath: JournalStorage) {
-  const projection = typeof databasePath !== 'string' ? databasePath : undefined;
+  const workspace = typeof databasePath !== 'string' ? databasePath : undefined;
   const directory = typeof databasePath === 'string' ? databasePath + '.lookups' : '';
   function get(id: string): ReaderDecisionRow | null {
     feedbackRequest.parse({ id });
-    if (projection) {
-      const row = projection.db.prepare('SELECT body FROM lookups WHERE id=?').get(id);
-      return row ? JSON.parse(String(row.body)) : null;
+    if (workspace) {
+      const row = workspace.db.lookups.get(id);
+      return row ? structuredClone(row) : null;
     }
     const path = join(directory, id + '.json');
     if (!existsSync(path)) return null;
@@ -70,9 +70,9 @@ export function readerLedger(databasePath: JournalStorage) {
       const id = randomUUID();
       beforePublish?.(id);
       const row = { version:1, id, completedAt:new Date().toISOString(), ...decision };
-      if (projection) {
-        projection.db.prepare('INSERT INTO lookups VALUES(?,?)').run(id, JSON.stringify({ ...row, feedback: null }));
-        projection.lookupRevision++;
+      if (workspace) {
+        workspace.db.lookups.set(id, { ...row, version: 1, feedback: null });
+        workspace.lookupRevision++;
       } else if (!publish(directory, id + '.json', row)) {
         throw new Error('Duplicate reader decision ID');
       }
@@ -80,13 +80,13 @@ export function readerLedger(databasePath: JournalStorage) {
     },
     flag(id: string) {
       feedbackRequest.parse({id});
-      if (projection) {
+      if (workspace) {
         const row = get(id);
         if (!row) return false;
         if (!row.feedback) {
           row.feedback = { type:'marked_wrong', at:new Date().toISOString() };
-          projection.db.prepare('UPDATE lookups SET body=? WHERE id=?').run(JSON.stringify(row), id);
-          projection.lookupRevision++;
+          workspace.db.lookups.set(id, row);
+          workspace.lookupRevision++;
         }
         return true;
       }
@@ -95,9 +95,8 @@ export function readerLedger(databasePath: JournalStorage) {
       return true;
     },
     *rows() {
-      if (projection) {
-        for (const row of projection.db.prepare('SELECT body FROM lookups').iterate())
-          yield JSON.parse(String(row.body)) as ReaderDecisionRow;
+      if (workspace) {
+        yield* workspace.db.lookups.values();
         return;
       }
       if (!existsSync(directory)) return;

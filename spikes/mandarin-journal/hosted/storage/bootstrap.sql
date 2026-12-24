@@ -12,6 +12,7 @@ end $$;
 revoke create on schema public from public;
 create schema control authorization journal_owner;
 create schema journal authorization journal_owner;
+create schema dictionary authorization journal_owner;
 set local role journal_owner;
 alter default privileges revoke execute on functions from public;
 create table control.migrations (

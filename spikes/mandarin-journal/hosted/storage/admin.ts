@@ -9,7 +9,7 @@ export async function bootstrap(admin: Pool) {
   await transaction(admin, async client => { await client.query(setup); });
 }
 
-export const versions = ['001_journal'];
+export const versions = ['001_journal','002_domain','003_language','004_content'];
 
 export async function migrate(migrator: Pool) {
   await transaction(migrator, async client => {

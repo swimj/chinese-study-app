@@ -40,6 +40,7 @@ jobs:
         run: |
           bash hosted/build.sh "$RUNNER_TEMP/package"
           echo "JOURNAL_PACKAGE=$RUNNER_TEMP/package/spikes/mandarin-journal" >> "$GITHUB_ENV"
+      - run: python3 language-assets/tools/fetch_release.py v1
       - run: npm run test:hosted
       - name: Run learner scenarios against the release and PostgreSQL 17
         run: bash hosted/test/postgres.sh scenarios

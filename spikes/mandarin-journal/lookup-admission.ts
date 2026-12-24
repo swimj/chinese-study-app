@@ -1,6 +1,7 @@
 // Admission judgments for reader encounters have no corresponding learner event.
+import { appendLookupAdmission, lookupAdmissions } from './evidence-storage.ts';
 import { isDeepStrictEqual } from 'node:util';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
 import { isAdmission, withEncounterEvidence, type AdmissionBody, type AdmissionDecision } from './admission.ts';
 import { distinctLookupSources, type LookupEncounter } from './lookup-encounters.ts';
 import { upsertTarget, type JudgmentRecord, type RecordedEvent, type Target } from './record.ts';
@@ -11,20 +12,17 @@ export type LookupReview = { encounter: LookupEncounter; source: string; body: A
 export type LookupOutcome = { encounter: LookupEncounter; decision: AdmissionDecision };
 export const lookupKey = (e: LookupEncounter) => JSON.stringify([e.form, e.acceptedSenseId]);
 
-export function lookupReviews(db: DatabaseSync): LookupReview[] {
-  if (!db.prepare("SELECT 1 FROM sqlite_master WHERE type='table' AND name='lookup_admissions'").get()) return [];
-  return db.prepare('SELECT source, body_json, at FROM lookup_admissions ORDER BY rowid').all().map(row => {
-    const body: AdmissionBody = JSON.parse(String(row.body_json));
+export function lookupReviews(db: Store): LookupReview[] {
+  return lookupAdmissions(db).map(({ at, source, body }) => {
     const encounter = body.request?.forms[0]?.encounters?.lookups?.[0];
     if (!encounter) throw new Error('Lookup admission is missing its encounter');
-    return { encounter, source: String(row.source), body, at: String(row.at) };
+    return { encounter, source, body, at };
   });
 }
 
-/** Commit within the caller's SQLite transaction alongside any admitted target. */
-export function storeLookupReview(db: DatabaseSync, encounter: LookupEncounter, source: string, body: AdmissionBody, at: string) {
-  db.exec('CREATE TABLE IF NOT EXISTS lookup_admissions(at TEXT NOT NULL, source TEXT NOT NULL, body_json TEXT NOT NULL)');
-  db.prepare('INSERT INTO lookup_admissions(at,source,body_json) VALUES (?,?,?)').run(at, source, JSON.stringify(body));
+/** Commit within the caller's transaction alongside any admitted target. */
+export function storeLookupReview(db: Store, encounter: LookupEncounter, source: string, body: AdmissionBody, at: string) {
+  appendLookupAdmission(db, source, body, at);
   if (body.decisions[0]?.admit)
     upsertTarget(db, { form: encounter.form, pinyin: encounter.pinyin, gloss: encounter.gloss, at, origin: 'lookup' });
 }

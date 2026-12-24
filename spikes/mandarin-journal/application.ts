@@ -1,7 +1,8 @@
+import { contentPath, contentResponse } from './content.ts';
 import { practiceInterval } from './practice-time.ts';
 import { displayInput } from './teaching-events.ts';
 import { randomUUID } from 'node:crypto';
-import { DatabaseSync } from 'node:sqlite';
+import { openLocal } from './unit.ts';
 import { diagnostics } from './diagnostics.ts';
 import { createActivity } from './activity.ts';
 import { ImportPreview } from './import-validation.ts';
@@ -18,7 +19,7 @@ import { learningMomentRequest } from './external-learning-moment.ts';
 import { createLookupService } from './reader-lookup-service.ts';
 import { dictionaryPage } from './reader-catalog-report.ts';
 import { openReaderCatalog } from './reader-catalog.ts';
-import { openLanguageRelease } from './reader-language-release.ts';
+import type { LanguageRelease } from './reader-language.ts';
 import { startReaderGrowth } from './reader-growth-queue.ts';
 import { readerWorkflow, ReaderRequestError } from './reader-workflow.ts';
 import { lookupShownRequest } from './reader-lookup-input.ts';
@@ -27,9 +28,9 @@ import { devNoteInput, devNotes } from './dev-notes.ts';
 import { AttachmentError, maxAttachmentBytes, readJpeg, saveJpeg } from './attachments.ts';
 import { captureGuideRequest, guideCapture } from './capture-guide.ts';
 
-export function createApplication(storage: JournalStorage, release: ReturnType<typeof openLanguageRelease>,
+export function createApplication(storage: JournalStorage, release: LanguageRelease,
   developer: boolean, fixturePracticeExamples = false) {
-  const connection = () => typeof storage === 'string' ? new DatabaseSync(storage) : storage.db;
+  const connection = () => typeof storage === 'string' ? openLocal(storage) : storage.db;
   const activity = createActivity(connection());
   const notes = developer ? devNotes(connection()) : undefined;
   const catalog = openReaderCatalog(storage, release);
@@ -37,14 +38,15 @@ export function createApplication(storage: JournalStorage, release: ReturnType<t
   const lookups = createLookupService({ release, catalogSnapshot: catalog.snapshot, fixturePracticeExamples });
   const journal = openJournal(storage, undefined, activity, lookups.recallLexicon, lookups.practiceReadings);
   const ledger = readerLedger(storage);
-  const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, startReaderGrowth(ledger, catalog, activity),
+  const growth = startReaderGrowth(ledger, catalog, activity);
+  const reader = readerWorkflow(ledger, lookups, journal.readingParagraphs, growth,
     activity, journal.recordPracticeLookup);
   const imageRoutes: { url: string; directory: ImageStore }[] = [
     { url: '/api/attachments', directory: typeof storage === 'string' ? storage + '.attachments' : { db: storage.db, kind: 'attachment' } },
   ];
   if (notes) imageRoutes.push({ url: '/api/dev-notes/screenshots',
     directory: typeof storage === 'string' ? storage + '.dev-notes' : { db: storage.db, kind: 'developer' } });
-  return { storage, journal, notes, reader, activity, catalog, imageRoutes };
+  return { storage, journal, growth, notes, reader, activity, catalog, imageRoutes };
 }
 
 export type JournalRequest = {
@@ -205,8 +207,14 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
       await json(200, { attachmentId: saveJpeg(imageRoute.directory, bytes) });
       return;
     }
-    if (imageRoute && req.method === 'GET' && route.startsWith(imageRoute.url + '/')) {
-      const bytes = readJpeg(imageRoute.directory, route.slice(imageRoute.url.length + 1));
+    if (req.method === 'GET' && contentPath(route)) {
+      const {status,body:value} = await contentResponse({
+        thread:async id => journal.getThread(id),
+        paragraphs:async id => journal.readingParagraphs(id),
+        image:async (_,id) => imageRoute ? readJpeg(imageRoute.directory,id) : undefined,
+      },req.url!,!!notes);
+      if (!Buffer.isBuffer(value)) return json(status,value);
+      const bytes = value;
       res.writeHead(200, {
         'Content-Type': 'image/jpeg',
         'Content-Length': bytes.length,
@@ -262,31 +270,6 @@ export async function handle(app: ReturnType<typeof createApplication>, req: Jou
         res.end();
       }
       else await json(200, view);
-      return;
-    }
-    if (req.method === 'GET' && req.url?.startsWith('/api/reading/')) {
-      const url = new URL(req.url, 'http://localhost');
-      const paragraphs = journal.readingParagraphs(url.pathname.slice('/api/reading/'.length));
-      if (!paragraphs) throw new RequestError(404, 'This reading is unavailable.');
-      const preview = url.searchParams.get('preview');
-      if (preview !== null) {
-        // Home shows the bookmark and the scrapbook shows the opening lines.
-        const passage = preview ? paragraphs.find(p => p.id === preview) : paragraphs[0];
-        if (!passage) throw new RequestError(404, 'This passage is unavailable.');
-        const limit = preview ? 140 : 70;
-        const characters = Array.from(passage.text.slice(0, limit * 2 + 2));
-        const excerpt = characters.length > limit ? characters.slice(0, limit).join('') + '…' : passage.text;
-        await json(200, { excerpt });
-      } else await json(200, { paragraphs });
-      return;
-    }
-    if (req.method === 'GET' && route.startsWith('/api/threads/')) {
-      let id;
-      try { id = decodeURIComponent(route.slice('/api/threads/'.length)); }
-      catch { throw new RequestError(400, 'Invalid conversation link.'); }
-      const thread = journal.getThread(id);
-      if (!thread) throw new RequestError(404, 'This conversation is unavailable.');
-      await json(200, thread);
       return;
     }
     if (req.method === 'GET' && (req.url === '/api/state' || req.url === '/api/state?view=attempt')) {

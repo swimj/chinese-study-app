@@ -1,3 +1,5 @@
+import { contentPath, contentResponse } from '../content.ts';
+import { content } from './storage/content.ts';
 import { randomUUID } from 'node:crypto';
 import { readFileSync } from 'node:fs';
 import { createServer, type IncomingMessage, type ServerResponse } from 'node:http';
@@ -12,7 +14,7 @@ import { AccessDenied, scoped, type RequestScope } from './storage/transaction.t
 const config = browserConfig();
 const address = webAddress();
 const maxBody = 1024 * 1024;
-const { pool, release } = await start('web');
+const { pool } = await start('web');
 const asset = (name: string) => readFileSync(new URL('../public/' + name, import.meta.url), 'utf8');
 const shell = asset('sign-in.html').replaceAll('ISSUER', config.issuer).replaceAll('PUBLISHABLE', config.publishable);
 const client = asset('sign-in.js'), style = asset('sign-in.css');
@@ -140,6 +142,14 @@ async function route(req: IncomingMessage, res: ServerResponse) {
     if (resource) return send(200, resource.bytes, resource.type);
   }
   if (!permitted(req.method, path)) return send(404);
+  if (req.method === 'GET' && contentPath(path)) {
+    const result = await scoped(pool,scope,async (db,id) => {
+      await requireSession(db,sid);
+      return contentResponse(content(db,id),url,operator);
+    });
+    if (Buffer.isBuffer(result.body)) return send(200,result.body,'image/jpeg');
+    return journalResponse(req,res,performance.now()).json(result.status,result.body);
+  }
   const chunks: Buffer[] = [];
   let size = 0;
   for await (const chunk of req.iterator({ destroyOnReturn: false })) {
@@ -217,6 +227,6 @@ server.on('request', req => awaitingRequest.delete(req.socket));
 
 server.listen(address, () => { console.log('Journal web ready'); process.send?.({ type: 'listening' }); });
 for (const signal of ['SIGTERM', 'SIGINT']) process.once(signal, () => {
-  server.close(async () => { listener.release(true); await pool.end(); release.close(); });
+  server.close(async () => { listener.release(true); await pool.end(); });
   for (const socket of awaitingRequest) socket.destroy();
 });

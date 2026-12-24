@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { isUnit, type Store, type Unit } from './unit.ts';
 import type { GrowthReceipt } from './reader-catalog.ts';
 import {
   comparedReaderDecisionCategories, readerDecisionComparison, readerDecisionMatchedCategory, type ReaderDecisionComparison,
@@ -9,7 +9,8 @@ import type { ReaderDecisionRow } from './reader-ledger.ts';
 // recheck in that class. A recheck takes precedence over the equally ranked original.
 const answerOrder = 'answerPriority DESC,(answerId<>decisionId) DESC,completedAt DESC,answerId DESC';
 
-export function initializeReaderComparisons(db: DatabaseSync) {
+export function initializeReaderComparisons(db: Store) {
+  if (isUnit(db)) return;
   db.exec(`CREATE TABLE IF NOT EXISTS activity_reader_comparisons (
     answerId TEXT PRIMARY KEY, decisionId TEXT NOT NULL, answerPriority INTEGER NOT NULL,
     completedAt TEXT NOT NULL, comparison TEXT NOT NULL);
@@ -17,22 +18,26 @@ export function initializeReaderComparisons(db: DatabaseSync) {
       (decisionId,${answerOrder})`);
 }
 
-export function recordReaderComparison(db: DatabaseSync, original: ReaderDecisionRow, answer: ReaderDecisionRow, receipt: GrowthReceipt) {
+export function recordReaderComparison(db: Store, original: ReaderDecisionRow, answer: ReaderDecisionRow, receipt: GrowthReceipt) {
   const result = readerDecisionComparison(original, answer, receipt);
   if (!result) return;
   // A standalone growth worker may run before activity is initialized.
   initializeReaderComparisons(db);
   // Keep each settled answer so flagging the newest recheck can restore an earlier one.
+  const fields = { answerPriority: result.answerPriority, comparison: JSON.stringify(result.comparison) };
+  if (isUnit(db)) {
+    db.dirty = true;
+    const entries = db.rows.activity_reader_comparisons;
+    const existing = entries.find(row => row.answerId === answer.id);
+    if (existing) Object.assign(existing, fields);
+    else entries.push({ answerId: answer.id, decisionId: original.id, completedAt: answer.completedAt, ...fields });
+    return;
+  }
   db.prepare(`INSERT INTO activity_reader_comparisons (answerId,decisionId,answerPriority,completedAt,comparison)
     VALUES (?,?,?,?,?) ON CONFLICT(answerId) DO UPDATE SET
     answerPriority=excluded.answerPriority,comparison=excluded.comparison`).run(
-    answer.id, original.id, result.answerPriority, answer.completedAt, JSON.stringify(result.comparison));
+    answer.id, original.id, fields.answerPriority, answer.completedAt, fields.comparison);
 }
-
-// The original action owns one decision even if multiple rechecks finished in a different order.
-const preferredAnswer = `SELECT answerId FROM activity_reader_comparisons
-  WHERE decisionId=json_extract(s.lookupLatency,'$.decisionId')
-  ORDER BY ${answerOrder} LIMIT 1`;
 
 function readComparison(json: string): ReaderDecisionComparison {
   const comparison = JSON.parse(json) as ReaderDecisionComparison;
@@ -44,15 +49,32 @@ function readComparison(json: string): ReaderDecisionComparison {
   return comparison;
 }
 
-export function comparisonsForActions(db: DatabaseSync, filter: 's.startedAt>=?' | 's.id=?' | 's.practiceSessionId=?', value: string) {
-  const rows = db.prepare(`SELECT s.id,c.comparison,c.answerId,c.decisionId FROM activity_spans s
-    JOIN activity_reader_comparisons c ON c.answerId=(${preferredAnswer})
-    WHERE s.kind='action' AND s.lookupLatency IS NOT NULL AND ${filter}
-    ORDER BY s.startedAt DESC,s.rowid DESC`).all(value);
-  return new Map(rows.map(row => [String(row.id), {
-    comparison: readComparison(String(row.comparison)),
-    ...(row.answerId !== row.decisionId && { comparisonRecheckId: String(row.answerId) }),
-  }]));
+type Comparison = Unit['rows']['activity_reader_comparisons'][number];
+
+// The original action owns one decision even if multiple rechecks finished in a different order.
+export function comparisonsForActions(db: Store, actions: readonly { id: string; lookupLatency: string | null }[]) {
+  const lookups = actions.flatMap(row => row.lookupLatency ?
+    [{ id: row.id, decision: JSON.parse(row.lookupLatency).decisionId as string }] : []);
+  const decisions = new Set(lookups.map(row => row.decision));
+  const preferred = new Map<string, Comparison>();
+  if (decisions.size) {
+    const records = isUnit(db) ? db.rows.activity_reader_comparisons
+      : db.prepare('SELECT * FROM activity_reader_comparisons WHERE decisionId IN (SELECT value FROM json_each(?))')
+        .all(JSON.stringify([...decisions])) as Comparison[];
+    const recheck = (row: Comparison) => Number(row.answerId !== row.decisionId);
+    for (const row of records.filter(row => decisions.has(row.decisionId)).sort((a, b) =>
+      b.answerPriority - a.answerPriority || recheck(b) - recheck(a) ||
+      b.completedAt.localeCompare(a.completedAt) || b.answerId.localeCompare(a.answerId))) {
+      if (!preferred.has(row.decisionId)) preferred.set(row.decisionId, row);
+    }
+  }
+  return new Map(lookups.flatMap(({ id, decision }) => {
+    const row = preferred.get(decision);
+    return row ? [[id, {
+      comparison: readComparison(row.comparison),
+      ...(row.answerId !== row.decisionId && { comparisonRecheckId: row.answerId }),
+    }] as const] : [];
+  }));
 }
 
 type ComparisonGroup = Pick<ReaderDecisionComparison, 'policyVersion' | 'outcome' | 'category' | 'contextModel'> & {

@@ -4,7 +4,6 @@ import { execFileSync } from 'node:child_process';
 import { existsSync, mkdirSync, readdirSync, rmSync, statSync } from 'node:fs';
 import { homedir, platform } from 'node:os';
 import { dirname, join } from 'node:path';
-import { backup, DatabaseSync } from 'node:sqlite';
 
 export type Profile = 'live' | 'fixture' | 'copy' | 'custom';
 type Env = Record<string, string | undefined>;
@@ -33,6 +32,7 @@ const stamp = (date = new Date()) => date.toISOString().replace(/[:.]/g, '-');
 
 // A consistent SQLite copy, read from the source without writing to it.
 export async function copyDatabase(source: string, target: string) {
+  const { backup, DatabaseSync } = await import("node:sqlite");
   mkdirSync(dirname(target), { recursive: true });
   const db = new DatabaseSync(source, { readOnly: true });
   try {

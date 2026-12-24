@@ -27,8 +27,6 @@
 !spikes/mandarin-journal/lookup-experiment/models.ts
 !spikes/mandarin-journal/lookup-experiment/reader-dictionary.sample.u8
 !spikes/mandarin-journal/lookup-experiment/sense-catalog.sample.json
-!spikes/mandarin-journal/language-assets/tools/fetch_release.py
-!spikes/mandarin-journal/language-assets/tools/frozen_v1/*.py
 !spikes/mandarin-journal/language-assets/releases/index.json
 !spikes/mandarin-journal/language-assets/releases/seed/manifest.json
 !spikes/mandarin-journal/language-assets/releases/v1/manifest.json
@@ -36,5 +34,4 @@
 !spikes/mandarin-journal/language-assets/releases/v1/NOTICE.md
 !spikes/mandarin-journal/language-assets/registry/v1.json
 !spikes/mandarin-journal/language-assets/registry/transitions/seed-to-v1.jsonl
-!spikes/mandarin-journal/language-assets/briefs/catalog-v1.md
 **/*.test.ts

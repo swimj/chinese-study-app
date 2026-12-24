@@ -1,5 +1,5 @@
 import { randomUUID } from 'node:crypto';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Unit } from './unit.ts';
 import type { ReadingDocument, WebReading } from './reading.ts';
 
 export type Verdict = 'reading' | 'verification' | 'access' | 'unavailable' | 'uncertain';
@@ -93,7 +93,7 @@ export class ImportPreview extends ImportError {
 export function createImportReviewer(
   download: (url: URL) => Promise<WebReading>,
   judge?: (sample: Sample) => Promise<Verdict>,
-  previews?: DatabaseSync,
+  previews?: Unit,
 ) {
   // Locally the latest preview lives for the server session. Hosted tabs
   // can confirm independent snapshots, even on a replacement worker.
@@ -101,7 +101,7 @@ export function createImportReviewer(
   let latest: Preview | undefined;
   function find(token: string): Preview | undefined {
     if (!previews) return latest;
-    const row = previews.prepare('SELECT body FROM reading_previews WHERE token=?').get(token);
+    const row = previews.previews.get(token);
     if (row) return JSON.parse(String(row.body));
   }
   return async (url: URL, acceptPreview?: string) => {
@@ -132,8 +132,7 @@ export function createImportReviewer(
       unavailable: 'This looks like a notice that the page is unavailable. Is this the text you wanted?',
     }[verdict];
     const pending = { url: url.href, token: randomUUID(), document: doc };
-    if (previews) previews.prepare('INSERT INTO reading_previews VALUES(?,?,?)')
-      .run(pending.token, new Date().toISOString(), JSON.stringify(pending));
+    if (previews) previews.previews.set(pending.token, { created_at: new Date().toISOString(), body: JSON.stringify(pending) });
     else latest = pending;
     throw new ImportPreview(doc, pending.token, message, verdict === 'verification' ? true : undefined);
   };

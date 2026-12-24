@@ -1,4 +1,4 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
 import { activityStep } from './activity.ts';
 import { finishRecallShadowCall } from './recall-shadow-activity.ts';
 import {
@@ -21,7 +21,7 @@ function recallInput({ prompt, hint, translation }: Cue, accepted: string[], ans
   };
 }
 
-export async function runPracticeRecallShadow(db: DatabaseSync, provider: RecallShadowProvider,
+export async function runPracticeRecallShadow(db: Store, provider: RecallShadowProvider,
   answerId: string, cue: Cue, forms: string[], answer: string) {
   const input = recallInput(cue, forms, answer);
   const calls = recallShadowArms.map(arm => activityStep('model', 'Typed recall · ' + arm, async span => {

@@ -18,10 +18,19 @@ pg_ctl -D "$dir/db" -l "$dir/log" -o "-c listen_addresses='' -k $dir -p 5432" -w
   cat "$dir/log"
   exit 1
 }
-export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
+if [[ $(uname) == Darwin ]]; then
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/Library/Caches/ms-playwright}"
+else
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
+fi
 export HOME="$dir/home" JOURNAL_HOME="$dir/home" JOURNAL_LANGUAGE_RELEASE=seed
+mkdir -p "$HOME"
+if [[ $(uname) == Darwin ]]; then export CFFIXED_USER_HOME="$HOME"; fi
 unset OPENAI_API_KEY OPENROUTER_API_KEY
-node hosted/test/database.ts
+case "${1:-test}" in
+  test|browser) node hosted/test/database.ts v1 ;;
+  *) node hosted/test/database.ts ;;
+esac
 case "${1:-test}" in
   scenarios) JOURNAL_SCENARIOS=postgres npm run test:scenarios ;;
   test) node --test hosted/test/*.test.ts hosted/test/isolation.test.mjs ;;
