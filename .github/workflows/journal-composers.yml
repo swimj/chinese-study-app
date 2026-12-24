@@ -15,6 +15,27 @@ on:
     branches: [main]
     paths: *journal_paths
 jobs:
+  scenarios:
+    name: Journal learner scenarios
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: read
+    defaults:
+      run:
+        working-directory: spikes/mandarin-journal
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '26'
+          cache: npm
+          cache-dependency-path: spikes/mandarin-journal/package-lock.json
+      - run: npm ci
+      - run: npx playwright install --with-deps firefox
+      - run: npm run test:scenarios
+      - name: Repeat with fresh journals
+        run: npm run test:scenarios
   composers:
     runs-on: ubuntu-latest
     defaults:

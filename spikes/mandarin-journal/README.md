@@ -269,6 +269,11 @@ The journal stores UTC ISO timestamps. `day.ts` derives the day keys using the l
 
 ## Checks
 
+Run the [learner scenarios](scenarios/README.md) with `npm run test:scenarios`.
+Install Firefox once with `npx playwright install --with-deps firefox`.
+Each scenario uses its own temporary journal, the bundled seed dictionary
+and offline model replies.
+
 ```sh
 npm run check
 npm test
