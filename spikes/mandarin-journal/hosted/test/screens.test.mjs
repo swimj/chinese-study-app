@@ -10,13 +10,19 @@ for (const viewport of [{ width: 1280, height: 900 }, { width: 390, height: 844 
     const chooser = page.waitForEvent('filechooser');
     await page.locator('#stash-photo').click();
     await (await chooser).setFiles('test/river-postcard.jpg');
-    await page.locator('.photo-point').press('Enter');
+    // The point button exists while the file is still decoding. A key
+    // press at that point can submit the form instead of selecting a region.
+    const point = page.locator('#photo-focus .photo-point');
+    await expect(point).toBeVisible();
+    await point.press('Enter');
+    await expect(page.locator('#photo-focus .photo-mark')).toBeVisible();
     await page.locator('#stash-keep').click();
     await page.locator('#stash-receipt a').click();
     await page.reload();
     const photo = page.locator('.saved-photo img').first();
     await expect(photo).toHaveAttribute('src', /^blob:/);
     await expect.poll(() => photo.evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(page.locator('.saved-photo .photo-mark').first()).toBeVisible();
 
     await page.goto(new URL('/#library', page.url()).href);
     await page.locator('#library-reading-after-the-show').click();
