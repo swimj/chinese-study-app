@@ -257,7 +257,8 @@ test('a pending correction holds a covered form until its recall closes', async 
   assert.equal(calls.length, 2, 'only the original draft and its retry');
 });
 
-test('a grouped contrast keeps the teaching receipt and comparison out of the encounter', async t => {
+for (const response of ['answer', 'reveal'] as const) test(
+  'a grouped contrast keeps the teaching receipt and comparison out of the encounter on ' + response, async t => {
   const focus = 'Restore damaged files';
   const earlierTeaching = '修理 is common for appliances.';
   const encounter = 'Can I say 修理 for damaged data?';
@@ -294,6 +295,12 @@ test('a grouped contrast keeps the teaching receipt and comparison out of the en
   assert.deepEqual(JSON.parse(JSON.stringify(input.target)), { form: '修复' });
   const card = (await start(j)).practice.card!;
   assert.equal(card.kind, 'recall');
+  if (response === 'reveal') {
+    await j.act({ type: 'reveal', id: randomUUID(), cardId: card.id });
+    await idle(j);
+    assert.equal(calls.find(c => c.reveal)?.reveal?.encounter, encounter);
+    return;
+  }
   await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '修理' });
   await idle(j);
   assert.equal(j.get().attempts.at(-1)?.card.source, encounter);
@@ -305,10 +312,6 @@ test('a grouped contrast keeps the teaching receipt and comparison out of the en
   await j.act({ type: 'reveal', id: randomUUID(), cardId: retry.id });
   await idle(j);
   assert.equal(j.get().attempts.at(-1)?.card.source, encounter);
-  const replay = (await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' })).practice.card!;
-  await j.act({ type: 'reveal', id: randomUUID(), cardId: replay.id });
-  await idle(j);
-  assert.equal(calls.find(c => c.reveal)?.reveal?.encounter, encounter);
 });
 
 test('an older prepared recall grades and reopens without republishing its mixed source', async t => {
@@ -688,7 +691,12 @@ test('full supply survives prompt change, restart, rollover, quiet, manual and s
   seedTargets(db);
   t.mock.timers.tick(12 * 60_000);
   await idle(j);
-  await j.act({ type: 'practice', mode: 'Past mistakes', id: randomUUID() });
+  seedQueued(db, [catalogue[0]]);
+  const { practice } = await start(j);
+  assert.equal(practice.card?.id, catalogue[0].id);
+  await j.act({ type: 'answer', cardId: practice.card.id, answer: catalogue[0].answer, id: randomUUID() });
+  const wrapped = await j.act({ type: 'wrapPractice', sessionId: practice.session!.id, id: randomUUID() });
+  assert.ok(wrapped.practice.session?.ended);
   await idle(j);
   assert.equal(db.prepare('SELECT count(*) n FROM curation_passes').get()?.n, 1);
   await j.curate();
@@ -1735,18 +1743,15 @@ test('wrap-up keeps a scheduled review assigned through restart and credits it o
   assert.deepEqual(reviewRows(db).map(r => r.status), ['assigned']);
 });
 
-test('a parked check-up survives a mode change, skip for today and restart with its original card', async t => {
+test('a prepared check-up survives a skip for today and restart with its original card', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-26T16:00:00Z') });
   const backend: Backend = { ...demo, compare: async () => [] };
   const { j, db, path } = fixture(t, backend);
   scheduledWord(db, '窗台', 'windowsill');
   cleanRecall(db, '窗台', '2026-12-12T12:00:00.000Z');
   await idle(j);
-  const { practice } = await start(j);
-  const card = practice.card!;
-  assert.equal(JSON.parse(String(reviewRows(db)[0].card)).stage, 'checkup');
-  await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-  await idle(j);
+  const card = JSON.parse(String(reviewRows(db)[0].card));
+  assert.equal(card.stage, 'checkup');
   appendEvent(db, { id: randomUUID(), at: new Date().toISOString(), kind: 'skip', surface: 'practice', targets: ['窗台'], text: '' });
   assert.ok((await start(j)).practice.done);
   await idle(j);
@@ -1759,7 +1764,8 @@ test('a parked check-up survives a mode change, skip for today and restart with 
   assert.equal(reviewRows(db).length, 1);
 });
 
-test('the schedule can serve while a discretionary comparison is blocked and checks withdrawal at assignment', async t => {
+for (const withdrawn of [false, true]) test(
+  'a blocked comparison allows a scheduled review to be ' + (withdrawn ? 'withdrawn' : 'served'), async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-12T16:00:00Z') });
   const entered = gate(), release = gate();
   const { j, db } = fixture(t, { ...demo, async compare() {
@@ -1771,13 +1777,15 @@ test('the schedule can serve while a discretionary comparison is blocked and che
   await entered.promise;
   try {
     assert.equal(reviewRows(db)[0].status, 'ready');
-    const first = (await start(j)).practice.card!;
-    assert.equal(first.prompt, 'windowsill.');
-    await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    appendEvent(db, { id: randomUUID(), at: new Date().toISOString(), kind: 'admissionWithdrawn',
-      surface: 'practice', targets: ['窗台'], text: '' });
-    assert.ok((await start(j)).practice.done);
-    assert.equal(reviewRows(db)[0].status, 'invalidated');
+    if (!withdrawn) {
+      assert.equal((await start(j)).practice.card?.prompt, 'windowsill.');
+      assert.equal(reviewRows(db)[0].status, 'assigned');
+    } else {
+      appendEvent(db, { id: randomUUID(), at: new Date().toISOString(), kind: 'admissionWithdrawn',
+        surface: 'practice', targets: ['窗台'], text: '' });
+      assert.ok((await start(j)).practice.done);
+      assert.equal(reviewRows(db)[0].status, 'invalidated');
+    }
   } finally { release.resolve(); }
   await idle(j);
 });
@@ -1938,8 +1946,10 @@ test('preparation detail keeps both writer verdicts, isolates each serving and n
   await idle(j);
   assert.deepEqual(servings()[0].events, [{ kind: 'answer', at: '2026-12-13T16:00:03.000Z' }]);
   assert.doesNotMatch(JSON.stringify(read()), /PRIVATE RESPONSE|correct|feedback/);
-  const replay = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
-  assert.equal(replay.practice.card?.id, card.id);
+  // History can contain a second, unshown assignment of this card in a retired session.
+  db.prepare(`INSERT INTO curation_servings
+    SELECT 'old-review',card,0,?,decision,'Past mistakes',detail FROM curation_servings WHERE card=?`)
+    .run(new Date().toISOString(), card.id);
   checkWriting(path, card.id, promptVersions.practiceGen, '2026-12-13T16:00:00.000Z');
   assert.equal(servings()[1].reason, 'Past mistakes');
   assert.equal(servings()[1].shown, null);

@@ -174,16 +174,3 @@ test('a deliberately kept retry already covering a part gives one Skip control f
   assert.equal((await answerAndNext(j, visibility.form)).practice.card?.prompt, original.prompt);
   assert.equal((await answerAndNext(j, phrase)).practice.session?.ended, true);
 });
-
-test('a replay in Past mistakes cannot open new part recalls', async t => {
-  const { journal: j, db, calls } = await start(t);
-  await wrapPractice(j);
-  await answerAndNext(j, upgrade.form);
-  await answerAndNext(j, visibility.form);
-  const replay = (await j.act({ type: 'practice', id: 'review', mode: 'Past mistakes' })).practice.card!;
-  assert.equal(replay.prompt, original.prompt);
-  const reviewed = await j.act({ type: 'answer', cardId: replay.id, id: 'replay', answer: context.message });
-  assert.equal(calls[1].partsAvailable, undefined);
-  assert.deepEqual(reviewed.practice.skipItems, []);
-  assert.ok(!events(db).some(e => e.kind === 'callback' && e.ref === 'replay'));
-});

@@ -158,7 +158,6 @@ function supply(db: DatabaseSync, { reply, page }: Output, path: string, now: Da
   const reason = deck.current ? 'The current deck has a card.'
     : deck.wrappingUp ? 'Only owed follow-ups are eligible during wrap-up.'
     : deck.stopped === 'failed' ? 'The session stopped after preparation failures.'
-    : deck.mode === 'Past mistakes' ? 'Past mistakes draws from missed exercises, outside the Daily mix pool.'
     : pool.ready || deck.queueEligible ? 'Cards are available for Daily mix.'
     : workers.tutor || workers.schedule ? 'A practice worker is active.'
     : pool.preparing ? 'Selections await preparation.'
@@ -248,7 +247,7 @@ function findCard(db: DatabaseSync, id: string) {
   const pending = !exact && (p.pendingRecall?.id === id || p.pendingRecall?.card.id === id) ? p.pendingRecall : undefined;
   const current = p.cards[p.index];
   const unanswered = current?.id === id && !p.result && !p.session?.ended;
-  // Past mistakes reuses a card ID. Bind a specific answer to its original
+  // Historical replays reused card IDs. Bind a specific answer to its original
   // serving and never borrow that answer for a later unanswered assignment.
   const answer = exact ?? (!pending && !unanswered && db.prepare(`SELECT body FROM practice_attempts
     WHERE body->>'$.card.id'=? ORDER BY position DESC LIMIT 1`).get(id));

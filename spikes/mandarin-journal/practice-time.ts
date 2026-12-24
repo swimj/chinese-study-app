@@ -31,7 +31,7 @@ export function creditPracticeTime(s: Pick<State, 'practice' | 'settings' | 'pra
   const p = s.practice;
   const session = p.session;
   if (!session || session.id !== sessionId || session.ended ||
-      (!currentCard(p) && (p.mode === 'Past mistakes' || session.stopped))) return false;
+      (!currentCard(p) && session.stopped)) return false;
 
   // A report can grow back to the start of a continuous visit, never before
   // this session or into the future. Reject future endpoints even on retry.

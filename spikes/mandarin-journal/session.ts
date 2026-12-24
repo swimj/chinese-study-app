@@ -30,9 +30,6 @@ export function formsFor(purpose: TutorPurpose, contrast = false): CardKind[] {
 
 /** A floor shared by all practice on the learner’s waking day. */
 export const DAILY_TARGET_SECONDS = 10 * 60;
-/** Past mistakes replays a bounded batch, independently of Daily mix. */
-export const MISSED_REVIEW_SECONDS = 10 * 60;
-export const MORE_MISSED_SECONDS = 5 * 60;
 /** Cards kept ready beyond the one in front of the learner. */
 export const AHEAD = 2;
 /** Usual number of other cards before a follow-up. Finishing owed work takes precedence. */
@@ -47,7 +44,6 @@ export type Session = {
   startedAt: string;
   /** The learner asked to finish only the work already opened. */
   wrapRequested?: boolean;
-  missedReviewBudget?: number;
   /** Active practice seconds, including unfinished presentations and earlier saved credit. */
   spent: number;
   /** When the card in front of the learner appeared; null while waiting for one. */
@@ -88,19 +84,11 @@ type CardLike = {
   skippedLessonForms?: string[];
 };
 type Reservable<C> = CardLike & Partial<Record<Reservation, C>>;
-type PracticeLike<C extends CardLike> = { mode: string; cards: C[]; index: number; result: unknown; session?: Session };
+type PracticeLike<C extends CardLike> = { cards: C[]; index: number; result: unknown; session?: Session };
 
 export function newSession(now: Date): Session {
   const at = now.toISOString();
   return { id: randomUUID(), startedAt: at, spent: 0, shownAt: null, lastAt: at, failures: 0, attempts: 0, skipped: [], uses: {} };
-}
-
-/** Expected seconds for a card: a choice is quick, open production slower, a lesson is a read. */
-export function cardSeconds(c: CardLike): number {
-  if (c.kind === 'read' || c.kind === 'reminder') return 15;
-  if (c.kind === 'lesson') return 60;
-  if (c.kind === 'choice' || c.kind === 'refresh') return 20;
-  return c.kind === 'recall' || c.kind === 'revision' ? 25 : 90;
 }
 
 /** Work opened in this prefix of the session, with its closer still outside the prefix. */
@@ -168,7 +156,7 @@ export function scheduleReserved<C extends Reservable<C>>(p: PracticeLike<C>, ea
     if (!closer) throw new Error('Missing reserved practice card');
     const start = p.cards.indexOf(opener);
     if (start >= p.index) continue;
-    if (ready || session.wrapRequested || session.stopped || p.mode === 'Past mistakes') {
+    if (ready || session.wrapRequested || session.stopped) {
       // Wrap up parks the spacers. A finite deck uses as much of the gap as it has.
       const spaced = Math.min(start + 1 + RECALL_GAP, p.cards.length);
       const next = session.wrapRequested ? earliest : Math.max(earliest, spaced);
@@ -200,7 +188,7 @@ export function currentCard<C extends CardLike>(p: PracticeLike<C>): C | undefin
 /** Whether the background worker should prepare another card now. */
 export function needsCard<C extends CardLike>(p: PracticeLike<C>): boolean {
   const s = p.session;
-  if (!s || s.ended || s.stopped || p.mode === 'Past mistakes') return false;
+  if (!s || s.ended || s.stopped) return false;
   // During wrap-up only an outstanding lesson recall may need generation.
   if (wrappingUp(p)) {
     const prepared = p.cards.slice(p.index);
@@ -209,18 +197,11 @@ export function needsCard<C extends CardLike>(p: PracticeLike<C>): boolean {
   return p.cards.length - (p.index + 1) < AHEAD;
 }
 
-export function checkReviewLimit<C extends CardLike>(p: PracticeLike<C>) {
-  const session = p.session;
-  if (p.mode === 'Past mistakes' && session?.missedReviewBudget !== undefined && session.spent >= session.missedReviewBudget)
-    session.wrapRequested = true;
-}
-
 /** Advance the deck. The clock runs independently of grading and completion. */
 export function finishCard<C extends Reservable<C>>(p: PracticeLike<C>, now: Date): void {
   const session = p.session;
   if (!session) throw new Error('No practice session for this card');
   if (!p.cards[p.index]) throw new Error('No card to finish');
-  checkReviewLimit(p);
   session.lastAt = now.toISOString();
   delete session.undoRemoval;
   delete session.releasedCardId;
@@ -296,7 +277,7 @@ export function cardsInPracticeDay<C extends CardLike>(p: PracticeLike<C>): C[] 
 /** A learner returning to an active deck can finish the card on screen and get today's due work. */
 export function rollPracticeDay<C extends CardLike>(p: PracticeLike<C>, now: Date, zone: string): boolean {
   const s = p.session;
-  if (!s || p.mode !== 'Daily mix' || s.ended || (s.stopped === 'exhausted' && p.index >= p.cards.length) ||
+  if (!s || s.ended || (s.stopped === 'exhausted' && p.index >= p.cards.length) ||
       practiceDay(s.lastAt, zone) === practiceDay(now, zone)) return false;
   s.dayStartIndex = p.index;
   s.lastAt = now.toISOString();

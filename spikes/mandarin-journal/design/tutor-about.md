@@ -13,7 +13,7 @@ The learner chooses a subject to start a thread. Once the first message goes out
 
 Opening Tutor or reading a completed preview adds no subject. The [preview](../public/tutor-previews.js) highlights the exchange. Opening a waiting question can still select **Reply about …** in an empty composer. Home can also suggest a reply to the latest waiting question.
 
-**×** removes the selection, keeps the draft and focuses the composer. It can suppress the automatic Home reply. The waiting question remains available. Room context still goes along. On **Recent feedback**, the composer describes the included answer and feedback because the room itself supplies the attempt ID. On a current practice card the fallback is just the prompt.
+**×** removes the selection, keeps the draft and focuses the composer. It can suppress the automatic Home reply. The waiting question remains available. Room context still goes along. On a linked practice answer, the composer describes the included answer and feedback because the room itself supplies the attempt ID. On a current practice card the fallback is just the prompt.
 
 ## Drafts and delivery
 

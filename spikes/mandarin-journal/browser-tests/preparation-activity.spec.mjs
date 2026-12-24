@@ -85,7 +85,7 @@ test('a scheduled pair opens in place, with a rejected draft, protected answers 
   await expect(timeline).toBeHidden();
 });
 
-test('reopening keeps the run result while display, answer and replay receipts change', async ({ page, request, fixtureURL }) => {
+test('reopening keeps the run result while display and answer receipts change', async ({ page, request, fixtureURL }) => {
   const act = async data => {
     const response = await request.post(fixtureURL + '/api/action', {
       data: { ...data, id: crypto.randomUUID() }, headers: { Origin: fixtureURL },
@@ -122,12 +122,6 @@ test('reopening keeps the run result while display, answer and replay receipts c
   await expect(first).not.toContainText('PRIVATE RESPONSE');
   await page.getByLabel('Time zone').selectOption('Asia/Tokyo');
   await expect(since.locator('time')).toHaveText([/Asia\/Tokyo/, /Asia\/Tokyo/, /Asia\/Tokyo/]);
-  const replay = await act({ type: 'practice', mode: 'Past mistakes' });
-  expect(replay.card.id).toBe(card.id);
-  await reopen();
-  const later = since.getByText(/Past mistakes/);
-  await expect(later).toContainText('Display not recorded');
-  await expect(later).not.toContainText(/Shown|Answered/);
 });
 
 test('older, interrupted, withdrawn and failed preparations explain gaps above the timeline', async ({ page, fixtureURL }) => {

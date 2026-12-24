@@ -246,20 +246,3 @@ test('the first choice can predate rollout, and another pair can keep the shared
   assert.equal(j.get().practice.card, null);
   assert.equal(state(db), undefined);
 });
-
-test('a miss in Past mistakes on an earlier review does not settle a new retirement', async t => {
-  const { j, db, retire } = await setup(t);
-  retire();
-  await j.curate();
-  const cardId = (await start(j)).practice.card!.id;
-  await j.act({ type: 'reveal', id: randomUUID(), cardId });
-  await idle(j);
-  mixup(db, '2026-12-11T06:00:00Z');
-  choice(db, '2026-12-11T07:00:00Z');
-  const next = choice(db, '2026-12-12T06:00:00Z');
-  t.mock.timers.tick(2 * 86_400_000);
-  const replay = await j.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
-  assert.equal(replay.practice.card?.id, cardId);
-  await j.act({ type: 'reveal', id: randomUUID(), cardId });
-  assert.equal(state(db)?.comparisonRecall?.eventId, next);
-});

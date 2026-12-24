@@ -40,11 +40,14 @@ test('the default journal has no shortcut, bubble or renderer', async ({ page, f
 });
 
 test.describe('developer mode', () => {
-  test.use({ devNotes: true });
+  test.use({ fixtureDeck: 'keyboard', devNotes: true });
 
   test('save and cancel preserve a practice answer and its focus', async ({ page, request, fixtureURL, isMobile }, info) => {
+    // The note describes the rendered snapshot. Reporting the browser's
+    // time zone can advance the server revision after that initial read.
+    const loaded = page.waitForResponse(fixtureURL + '/api/state');
     await page.goto(fixtureURL + '/#practice');
-    await page.getByRole('button', { name: 'Review missed exercises' }).click();
+    const state = await (await loaded).json();
     const answer = page.locator('#practice-body').getByRole('textbox');
     await answer.fill('只');
     if (isMobile) {
@@ -53,7 +56,6 @@ test.describe('developer mode', () => {
       await expect(note(page)).toBeHidden();
       return;
     }
-    const state = await (await request.get(fixtureURL + '/api/state')).json();
     const posts = [];
     page.on('request', req => {
       // The practice card can independently confirm its first paint.
@@ -91,6 +93,21 @@ test.describe('developer mode', () => {
     expect(bytes.length).toBeLessThanOrEqual(1024 * 1024);
     await writeFile(info.outputPath('rendered.jpg'), bytes);
     expect((await request.get(fixtureURL + '/api/attachments/' + notes[0].attachmentId)).status()).toBe(404);
+  });
+
+  test('a developer note on a linked answer identifies that attempt', async ({ page, request, fixtureURL, isMobile }) => {
+    test.skip(isMobile, 'Desktop shortcut');
+    const { attempts } = await (await request.get(fixtureURL + '/api/state')).json();
+    const earlier = attempts.at(-2);
+    await page.goto(fixtureURL + '/#practice/attempt/' + earlier.id);
+    await expect(page.locator('#attempt-detail .prompt')).toContainText(earlier.card.prompt);
+    await bubble(page).click();
+    await note(page).fill('Check the feedback on this answer.');
+    await note(page).press('Enter');
+    const [saved] = await savedNotes(request, fixtureURL);
+    expect(saved.context.practice).toEqual({
+      cardId: earlier.card.id, kind: earlier.card.kind, attemptId: earlier.id, step: 'feedback',
+    });
   });
 
   test('a renderer failure still saves the open paragraph and visible Tutor turns', async ({ page, fixtureURL, request, isMobile }) => {

@@ -656,7 +656,7 @@ export function recordServing(db: DatabaseSync, s: State, card: QueuedCard, deta
   const decision = card.curation?.decision ?? opener?.curation?.decision ??
     db.prepare('SELECT decision FROM curation_servings WHERE card=? AND decision IS NOT NULL ORDER BY rowid DESC LIMIT 1')
       .get(parent ?? card.id)?.decision ?? null;
-  const reason = p.mode === 'Past mistakes' ? 'Past mistakes' : card.retryOf ? 'Retry' :
+  const reason = card.retryOf ? 'Retry' :
     parent || card.stage === 'first' ? 'Owed follow-up' :
     card.purpose === 'settle' && !db.prepare('SELECT 1 FROM practice_requests WHERE decision=?').get(decision)
       ? 'Review schedule' : card.curation ? 'Prepared opening' :

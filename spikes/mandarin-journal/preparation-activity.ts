@@ -31,7 +31,7 @@ type Event = { kind: string; at: string | null };
 type Serving = { reason: string; assigned: string; shown: string | null; events: Event[] };
 
 function servingHistory(db: DatabaseSync, decision: string, card: string) {
-  // Follow-ups inherit the decision. Past mistakes can reuse the card ID.
+  // Follow-ups inherit the decision. Historical replays can reuse the card ID.
   // Display receipts and answers identify a card within one session.
   const rows = db.prepare(`SELECT s.session,s.reason,s.at AS assigned,p.at AS shown
     FROM curation_servings s LEFT JOIN practice_presentations p ON p.session_id=s.session AND p.card_id=s.card

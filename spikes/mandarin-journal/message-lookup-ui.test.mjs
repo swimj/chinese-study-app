@@ -264,7 +264,7 @@ test('accepted recall confirms the learner’s wording and keeps each lookup tie
     current,
   ];
   const initial = { attempts, practiceRevision: 1, practice: {
-    mode: 'Daily mix', card, result: { ...result, oneCorrectLeft: true }, latestFeedbackId: current.id,
+    mode: 'Daily mix', card, result: { ...result, oneCorrectLeft: true },
   } };
   const { query, lookups } = await journal(t, { page: 'practice', initial });
   const live = query('#practice-body .feedback');

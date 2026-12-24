@@ -7,7 +7,7 @@ import { openJournal } from '../journal.ts';
 import { demoFriend, demoTutor } from '../practice.ts';
 import { comparePair, lookupPair } from '../test/contrast.ts';
 import { upsertTarget } from '../record.ts';
-import { seedCatalogue, seedQueued } from '../test/queued.ts';
+import { scriptedQueued, seedCatalogue, seedQueued } from '../test/queued.ts';
 import { createActivity } from '../activity.ts';
 import { preparePair, reviewWriter } from '../test/preparation-run.ts';
 import { buildFixture } from '../fixture.ts';
@@ -20,8 +20,7 @@ function lessonDeck(...picks) {
   return async input => {
     const candidates = picks.map(pick => input.candidates.find(c => c.label === pick || c.observation?.line === pick));
     if (candidates.includes(undefined)) return [];
-    // Fill out the week behind them so finishing Past mistakes doesn't
-    // trigger another comparison with its own ranking.
+    // Fill out the week behind them to keep the ranking stable.
     const rest = input.candidates.filter(c => !candidates.includes(c));
     return demoCuration({ ...input, candidates: [...candidates, ...rest] });
   };
@@ -147,6 +146,12 @@ if (process.argv[2] === 'preparation') {
   } finally {
     journal.close();
   }
+  // Start the keyboard journey with a typed cloze before the week's choice.
+  using db = new DatabaseSync(process.env.JOURNAL_DB);
+  const deck = JSON.parse(db.prepare('SELECT practice FROM practice_state').get().practice);
+  deck.cards.unshift({ ...scriptedQueued('让人觉得'), id: crypto.randomUUID(),
+    hint: 'makes you feel', translation: 'The empty station makes you feel a little uneasy.' });
+  db.prepare('UPDATE practice_state SET practice=?, revision=revision+1 WHERE id=1').run(JSON.stringify(deck));
 } else await buildFixture(process.env.JOURNAL_DB);
 if (process.argv[2] === 'practice-history') {
   // Keep the week's current deck and feedback links, with older synthetic history behind them.

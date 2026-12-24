@@ -4,7 +4,7 @@ import { writeFile } from 'node:fs/promises';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
 // Record timings without imposing a machine-dependent pass threshold.
-test.use({ devNotes: true, viewport: { width: 1440, height: 900 } });
+test.use({ fixtureDeck: 'keyboard', devNotes: true, viewport: { width: 1440, height: 900 } });
 test('developer note screenshot timings', async ({ page, browser, fixtureURL }, info) => {
   test.skip(info.project.name !== 'chrome');
   test.setTimeout(90_000);
@@ -15,7 +15,6 @@ test('developer note screenshot timings', async ({ page, browser, fixtureURL }, 
   for (const screen of ['Home', 'Practice', 'Tutor']) {
     if (screen === 'Practice') {
       await page.goto(fixtureURL + '/#practice');
-      await page.getByRole('button', { name: 'Review missed exercises' }).click();
       await page.locator('#practice-body').getByRole('textbox').fill('只');
     }
     if (screen === 'Tutor') {

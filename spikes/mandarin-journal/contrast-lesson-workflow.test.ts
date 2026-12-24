@@ -163,20 +163,15 @@ for (const quiz of [false, true]) test('already known on ' + (quiz ? 'the quiz' 
   assert.ok(!direct.canDismissContrast);
 });
 
-test('a missed quiz can be reviewed, but the pair can be closed there without adding a word lapse', async t => {
+test('a missed quiz records the answer without adding a word lapse', async t => {
   const { j, db } = await fixture(t);
   await start(j);
   const quiz = (await next(j)).practice.card!;
   assert.equal(quiz.kind, 'choice');
   const miss = await j.act({ id: randomUUID(), type: 'answer', cardId: quiz.id, answer: '只' });
   assert.equal(miss.practice.result?.correct, false);
-  assert.equal(miss.practice.canReviewMisses, true);
   assert.equal((await next(j)).practice.card, null);
-  const replay = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-  assert.equal(replay.practice.card!.id, quiz.id);
-  const end = await feedback(j, 'known');
-  assert.equal(end.practice.canReviewMisses, false);
-  assert.equal(end.attempts.length, 1);
+  assert.equal(j.get().attempts.length, 1);
   assert.equal(db.prepare('SELECT count(*) AS n FROM targets').get()!.n, 0);
 });
 

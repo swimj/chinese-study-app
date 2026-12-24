@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import test, { type TestContext } from 'node:test';
 import { openJournal } from './journal.ts';
+import { seedFinishedSession } from './test/queued.ts';
 import { LOOKUP_REVIEWS_PER_PASS, lookupReviews } from './lookup-admission.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { readerLedger } from './reader-ledger.ts';
@@ -41,9 +42,9 @@ function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demo
     for (let i = 0; j.busy() && i < 200; i++) await new Promise(r => setTimeout(r, 10));
     assert.ok(!j.busy());
   }
-  async function start(mode: 'Daily mix' | 'Past mistakes' = 'Daily mix') {
-    if (mode === 'Daily mix') await j.curate();
-    await j.act({ type: 'practice', id: randomUUID(), mode });
+  async function start() {
+    await j.curate();
+    await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
     await settle();
     return j.get().practice.card;
   }
@@ -98,11 +99,9 @@ test('a capped review continues on the next comparison and reuses completed judg
   assert.equal(lookupReviews(db).length, LOOKUP_REVIEWS_PER_PASS);
   await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' }); // resume without a fresh comparison
   assert.equal(lookupReviews(db).length, LOOKUP_REVIEWS_PER_PASS);
-  await start('Past mistakes');
-  await start();
+  await j.curate();
   assert.equal(new Set(lookupReviews(db).map(r => r.encounter.form)).size, 4);
-  await start('Past mistakes');
-  await start();
+  await j.curate();
   assert.equal(lookupReviews(db).length, 4);
 });
 
@@ -134,8 +133,7 @@ test('mixed and practice-only candidates share the pass cap and a read check quo
   const next = await j.act({ type: 'next', cardId: lesson.id, id: randomUUID() });
   assert.equal(next.practice.card?.kind, 'read');
   assert.equal(next.practice.card.readCheck?.context, sentence);
-  await start('Past mistakes');
-  await start();
+  await j.curate();
   const rotated = lookupReviews(db);
   assert.equal(rotated.length, 4);
   assert.equal(rotated[3].encounter.form, '兰花');
@@ -185,20 +183,19 @@ test('teaching and recall keep the admitted reading sense when a homograph is a 
   const taught = events(db).find(e => e.kind === 'lesson')!;
   assert.equal(taught.context.savedWordId, undefined);
   assert.equal(j.priority()[0]?.readingSense?.acceptedSenseId, 'line-of-work');
-  await start('Past mistakes');
   const recall = await start();
   assert.equal(recall?.kind, 'recall');
   assert.equal(calls.findLast(ctx => ctx.practiceWord?.title === '行')?.practiceWord?.meaning, 'A line of business.');
 });
 
 test('a later wrong flag withdraws a lookup grant and its unfinished lesson from the next session', async t => {
-  const { tap, ledger, start, j } = setup(t);
+  const { tap, ledger, start, j, db } = setup(t);
   tap('值得', 'first');
   const flagged = tap('值得', 'second');
   assert.equal((await start())?.kind, 'lesson');
   ledger.flag(flagged);
   assert.equal(j.priority().length, 0);
-  await start('Past mistakes');
+  seedFinishedSession(db);
   assert.equal(await start(), null);
   assert.equal(j.get().practice.done, true);
   assert.equal(j.get().practice.session?.stopped, 'exhausted');

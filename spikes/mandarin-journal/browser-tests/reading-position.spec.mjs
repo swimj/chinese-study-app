@@ -9,7 +9,6 @@ fixtureTest.describe('return to typed recall', () => {
       const practice = page.locator('#active-practice');
       const answer = practice.getByRole('textbox', { name: 'Your answer' });
       await page.goto(fixtureURL + '/#practice');
-      await practice.getByRole('button', { name: 'Review missed exercises' }).click();
       await answer.fill('让人觉得');
 
       const position = Promise.withResolvers();

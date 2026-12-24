@@ -353,8 +353,10 @@ test('unanswered Past mistakes replay and the original miss keep their own servi
   const miss = randomUUID();
   await journal.act({ id: miss, type: 'answer', cardId, answer: '修理' });
   await idle();
-  const replay = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-  assert.equal(replay.practice.card?.id, cardId);
+  // The retired mode reused the exercise ID under a different session.
+  db.prepare(`INSERT INTO curation_servings
+    SELECT ?,card,0,?,decision,'Past mistakes',detail FROM curation_servings WHERE card=?`)
+    .run(randomUUID(), new Date().toISOString(), cardId);
   const current = read('card?id=' + cardId);
   assert.equal(current.answer, null);
   assert.equal(current.card.selection, 'Past mistakes');

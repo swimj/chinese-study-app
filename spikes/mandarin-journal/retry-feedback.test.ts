@@ -114,7 +114,6 @@ test('an unlisted rendering stays pending until the tutor accepts it and earns f
     assert.equal(events(db).some(row => row.kind === 'callback' && row.ref === action.id), false);
     assert.equal(answerEvidenceReport(path), 'No recall answer evidence recorded.');
     assert.deepEqual(pending.practice.skipItems, []);
-    assert.equal(pending.practice.canReviewMisses, false);
     const row = db.prepare('SELECT practice FROM practice_state WHERE id=1').get()!;
     const practice = JSON.parse(String(row.practice)) as {
       index: number; cards: { retry?: unknown; followUp?: unknown }[]; wordLapses?: unknown[];
@@ -135,7 +134,7 @@ test('an unlisted rendering stays pending until the tutor accepts it and earns f
     await assert.rejects(next(card.id));
     await assert.rejects(journal.act({ ...action, id: 'another-answer', answer: expected }));
     await assert.rejects(journal.act({ type: 'reveal', id: 'reveal', cardId: card.id }));
-    await assert.rejects(journal.act({ type: 'practice', mode: 'Past mistakes', id: 'change-mode' }));
+    await assert.rejects(journal.act({ type: 'practice', mode: 'Daily mix', id: 'resume' }));
     assert.equal(calls.length, 1, 'replaying the submission joins the in-flight call');
 
     held.resolve();
@@ -144,7 +143,6 @@ test('an unlisted rendering stays pending until the tutor accepts it and earns f
     assert.deepEqual(joined.practice.result, completed.practice.result);
     assert.equal(completed.practice.pendingRecall, undefined);
     assert.deepEqual(completed.practice.skipItems, []);
-    assert.equal(completed.practice.canReviewMisses, false);
     const event = eventById(db, action.id);
     assert.equal(event?.context.correct, true);
     assert.equal(event.context.gradeSource, 'tutor');
@@ -247,7 +245,6 @@ test('a broken construction misses and a natural paraphrase earns credit on retr
   assert.equal(missed.practice.result?.correct, false);
   assert.match(missed.practice.result.feedback, /把.{1,20}看得太绝对/);
   assert.deepEqual(missed.practice.skipItems, [{ form: construction, attemptId: action.id }]);
-  assert.equal(missed.practice.canReviewMisses, true);
   const miss = eventById(db, action.id);
   assert.equal(miss?.context.gradeSource, 'tutor');
   assert.equal(miss.context.tutorVerdict, 'miss');

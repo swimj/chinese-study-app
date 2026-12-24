@@ -14,7 +14,7 @@ import { addJudgment, appendEvent, eventById, events, targetByForm } from './rec
 import { RECALL_GAP } from './session.ts';
 import type { TurnContext } from './tutor.ts';
 import { createActivity } from './activity.ts';
-import { seedQueued } from './test/queued.ts';
+import { seedFinishedSession, seedQueued } from './test/queued.ts';
 
 const demo = {
   mode: 'demo' as const,
@@ -238,17 +238,15 @@ test('an older miss on a filled-in construction waits for its noticed lesson', a
   await journal.curate();
   const original = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   await journal.act({ id: randomUUID(), type: 'reveal', cardId: original.practice.card!.id });
-  assert.ok(journal.get().practice.canReviewMisses);
 
   await journal.act({ id: randomUUID(), type: 'chat', message: '下乡这个事情并不能看待得那么绝对。', source: '' });
   await journal.act({ id: randomUUID(), type: 'reflect', source: '' });
   await settle(journal);
-  assert.equal(journal.get().practice.canReviewMisses, false);
-  const replay = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-  assert.equal(replay.practice.card, null);
+  await journal.act({ type: 'next', id: randomUUID(), cardId: original.practice.card!.id });
+  seedFinishedSession(db);
   await journal.curate();
   const reset = await journal.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   assert.equal(reset.practice.card?.kind, 'lesson');
-  await journal.act({ id: randomUUID(), type: 'next', cardId: reset.practice.card!.id });
-  assert.equal(journal.get().practice.canReviewMisses, false, 'the prepared first recall still owns the gap');
+  const next = await journal.act({ id: randomUUID(), type: 'next', cardId: reset.practice.card!.id });
+  assert.notEqual(next.practice.card?.prompt, original.practice.card!.prompt);
 });

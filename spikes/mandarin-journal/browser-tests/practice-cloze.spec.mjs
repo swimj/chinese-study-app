@@ -9,7 +9,6 @@ fixtureTest('translation is optional, preserves the draft and follows the attemp
   const toggle = practice.locator('[aria-keyshortcuts="T"]');
   const translation = 'The empty station makes you feel a little uneasy.';
   await page.goto(fixtureURL + '/#practice');
-  await practice.getByRole('button', { name: 'Review missed exercises' }).click();
   await expect(practice.locator('.cloze-hint + .prompt')).toContainText('这座空荡荡的车站____有点不安。');
   await expect(practice.locator('.cloze-hint')).toHaveText('makes you feel');
   await expect(practice.getByText(translation)).toBeHidden();

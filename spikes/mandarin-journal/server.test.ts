@@ -9,7 +9,7 @@ import { createActivity } from './activity.ts';
 import { actionSchema, openJournal } from './journal.ts';
 import { catalogue, demoFriend, demoTutor } from './practice.ts';
 import { upsertTarget } from './record.ts';
-import { seedCatalogue, seedQueued } from './test/queued.ts';
+import { seedFinishedSession, seedCatalogue, seedQueued } from './test/queued.ts';
 import type { TurnContext } from './tutor.ts';
 const demo = {
   mode: 'demo' as const,
@@ -62,7 +62,7 @@ test('chat streams provisional text, commits once, and replays only the receipt'
   }
 });
 
-test('stash and past mistakes use this learner’s own actions', async () => {
+test('a saved word leads to a lesson, a recall and a retry after a miss', async () => {
   const j = openJournal(':memory:', demo);
   try {
     const src = '散场以后 · 我本来只想出去透透气。';
@@ -76,9 +76,7 @@ test('stash and past mistakes use this learner’s own actions', async () => {
     assert.equal(j.get().saved[0].title, '分心');
     await settle(j);
     await j.curate();
-    let s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(s.practice.card, null);
-    s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
+    const s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     // The saved word is taught first, on a lesson card that asks nothing.
     assert.deepEqual([s.practice.card?.kind, s.practice.card?.prompt], ['lesson', '分心']);
     await j.act({ id: randomUUID(), type: 'next', cardId: s.practice.card!.id });
@@ -93,12 +91,12 @@ test('stash and past mistakes use this learner’s own actions', async () => {
     const c = j.get().practice.card!;
     assert.equal(c.kind, 'recall');
     await j.act({ id: randomUUID(), type: 'answer', cardId: c.id, answer: '放心' });
-    s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(s.practice.card?.id, c.id);
-    await j.act({ id: randomUUID(), type: 'answer', cardId: c.id, answer: '分心' });
-    await j.act({ id: randomUUID(), type: 'next', cardId: c.id });
-    s = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-    assert.equal(s.practice.card, null);
+    await settle(j);
+    const retry = await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: s.practice.session!.id });
+    assert.equal(retry.practice.card?.kind, 'recall');
+    const corrected = await j.act({ id: randomUUID(), type: 'answer', cardId: retry.practice.card.id, answer: '分心' });
+    assert.equal(corrected.practice.result?.correct, true);
+    assert.deepEqual(corrected.attempts.slice(-2).map(a => a.result.correct), [false, true]);
   } finally {
     j.close();
   }
@@ -704,8 +702,9 @@ test('a generated exercise matching a card from the replaced session is served, 
     db.prepare("UPDATE practice_state SET pending = json_set(pending, '$[0].prompt', ?)").run(catalogueCard.prompt);
     const starter = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(starter.practice.card?.id, catalogueCard.id);
+    seedFinishedSession(db);
+    await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     upsertTarget(db, { form: '修复', origin: 'noticed', at: new Date().toISOString() });
-    await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
     await j.curate();
     const next = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(next.notice, '');

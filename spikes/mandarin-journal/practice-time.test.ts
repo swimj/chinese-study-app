@@ -5,10 +5,8 @@ import test, { type TestContext } from 'node:test';
 import { openJournal } from './journal.ts';
 import { practiceContext, readPracticeStorage, writePractice } from './practice-storage.ts';
 import { practiceInterval } from './practice-time.ts';
-import { currentCard, finishCard, MISSED_REVIEW_SECONDS, newSession } from './session.ts';
-import { catalogue } from './practice.ts';
-import { seedCatalogue, seedQueued } from './test/queued.ts';
-import { answerAndNext, body, demo, sandbox, settle } from './test/session.ts';
+import { seedQueued } from './test/queued.ts';
+import { body, demo, sandbox, settle } from './test/session.ts';
 
 async function recall(t: TestContext, at = '2026-11-25T18:00:00Z') {
   const start = Date.parse(at);
@@ -82,46 +80,4 @@ test('a single interval crossing 4 a.m. splits on the local wall clock even on t
   const { s } = readPracticeStorage(db, practiceContext(db));
   assert.deepEqual(s.practiceTime.map(c => c.seconds), [2.5, 4]);
   assert.equal(s.practice.session!.spent, 6.5);
-});
-
-test('at the Past mistakes limit, finish the current exercise and its retry before stopping', () => {
-  const now = new Date();
-  const session = newSession(now);
-  session.missedReviewBudget = MISSED_REVIEW_SECONDS;
-  const retry = { id: 'owed', kind: 'recall' as const, targets: ['也'] };
-  const p = { mode: 'Past mistakes', index: 0, result: null, session,
-    cards: [{ id: 'current', kind: 'recall' as const, retry }, { id: 'parked', kind: 'recall' as const }] };
-  session.spent = MISSED_REVIEW_SECONDS;
-  assert.equal(currentCard(p)?.id, 'current');
-  finishCard(p, now);
-  assert.equal(currentCard(p)?.id, 'owed');
-  finishCard(p, now);
-  assert.equal(session.ended, true);
-  assert.equal(currentCard(p), undefined);
-});
-
-test('Past mistakes ignores away time and stops on a skip at the active limit', async t => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-25T18:00:00Z') });
-  const box = sandbox();
-  const j = openJournal(box.path, demo);
-  t.after(() => { j.close(); box.done(); });
-  seedCatalogue(box.path);
-  await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-  for (const card of catalogue.slice(0, 3)) await answerAndNext(j, card.choices.find(c => c !== card.answer)!);
-  const review = await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
-  const sessionId = review.practice.session!.id;
-  assert.equal(review.practice.session!.ready, 2);
-  t.mock.timers.tick(3_600_000);
-  const skip = () => j.actPractice({ id: randomUUID(), type: 'skipExercise', cardId: j.get().practice.card!.id });
-  const next = await skip();
-  assert.ok(next.practice.card);
-  assert.equal(next.practice.daily.spentSeconds, 0);
-  const startMs = Date.now();
-  t.mock.timers.tick(MISSED_REVIEW_SECONDS * 1000);
-  j.recordPracticeTime({ sessionId, startMs, endMs: Date.now() });
-  assert.deepEqual(j.get().practice.card, next.practice.card);
-  const end = await skip();
-  assert.equal(end.practice.daily.spentSeconds, MISSED_REVIEW_SECONDS);
-  assert.equal(end.practice.session?.ended, true);
-  assert.equal(end.practice.card, null);
 });

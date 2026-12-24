@@ -60,7 +60,7 @@ test('the saved note updates in place through retry and links its destinations a
       const id = new URL(path, window.location.href).searchParams.get('attemptId');
       const attempt = state.attempts.find(a => a.id === id);
       assert.ok(attempt);
-      return { ok: true, json: async () => ({ revision: 0, attempt, olderId: null, newerId: null }) };
+      return { ok: true, json: async () => ({ revision: 0, attempt }) };
     }
     if (path === '/api/action') {
       const action = JSON.parse(options.body);

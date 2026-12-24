@@ -235,8 +235,8 @@ export function readingOffer(state) {
   if (latest) return { documentId: latest.id, title: latest.title, href: '#read/source/' + encodeURIComponent(latest.id) };
 }
 
-export function exhaustedDailyMix({ mode, done, session }) {
-  return mode === 'Daily mix' && done && session?.stopped === 'exhausted' && !session.ended;
+export function exhaustedDailyMix({ done, session }) {
+  return done && session?.stopped === 'exhausted' && !session.ended;
 }
 
 export function dailyMixSummary({ availability, finished }) {
@@ -263,18 +263,16 @@ export function dailyMixSummary({ availability, finished }) {
 
 // The ticket and a bare Practice URL make the same offer, even on a tab left open overnight.
 export function practiceOffer(view) {
-  const { card, result, session, done, daily, latestFeedbackId, reviewFeedbackUntil } = view;
+  const { card, result, session, done, daily, pendingRecall } = view;
   const remaining = daily && Math.ceil((daily.targetSeconds - daily.spentSeconds) / 60);
   const practiceTime = !done && remaining > 0 ? remaining + ' min to target' : '';
   if (card) return { practice: result ? 'Continue after feedback' : 'Resume practice', practiceTime };
-  if (session?.waiting) return { practice: 'Return to your session', practiceTime };
+  if (session?.waiting || pendingRecall) return { practice: 'Return to your session', practiceTime };
   if (exhaustedDailyMix(view)) {
     const { heading, ticket, start } = dailyMixSummary(session);
     return { practice: ticket || heading, start };
   }
-  if (latestFeedbackId && Date.now() < reviewFeedbackUntil)
-    return { practice: 'Review feedback', feedbackId: latestFeedbackId };
-  if (done && !reviewFeedbackUntil) return { practice: 'Revisit your session' };
+  if (done) return { practice: 'Revisit your session' };
   return { practice: 'Start a session', practiceTime, start: true };
 }
 

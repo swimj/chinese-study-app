@@ -123,8 +123,7 @@ test('the tutor can confirm a queued exercise, discuss its exact attempt and con
     assert.match(continued.practice.card!.prompt, /你在哪儿等？/);
     assert.equal(continued.practice.card?.id, JSON.parse(String(prepared[0].card)).id);
     assert.ok(inputs.find((ctx) => ctx.trigger === 'practice')?.previousPrompts?.includes('Where did you wait?'));
-    // Changing mode keeps unattempted generated cards.
-    await j.act({ id: randomUUID(), type: 'practice', mode: 'Past mistakes' });
+    // Returning to practice keeps the unattempted generated card.
     const back = await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
     assert.equal(back.practice.card?.id, continued.practice.card?.id);
   } finally {

@@ -1,5 +1,6 @@
 // The default journal for development: a short, realistic week replayed through
 // the offline tutor, so the fixture always matches the current journal shape.
+import { DatabaseSync } from 'node:sqlite';
 import { randomUUID } from 'node:crypto';
 import { existsSync, mkdirSync, rmSync } from 'node:fs';
 import { dirname } from 'node:path';
@@ -85,34 +86,32 @@ export async function buildFixture(path: string, compare?: Compare) {
   const j = openJournal(path, { ...offline, compare });
   const act = (a: Record<string, unknown>) => j.act({ id: randomUUID(), ...a } as Parameters<Journal['act']>[0]);
   try {
-    // An earlier session includes a listed alternative, a tutor credit and an ambiguous cue.
-    const recalls = [['责任分配', '分工'], ['毫无关系', '毫不相关'], ['让人觉得', '让我感觉']] as const;
-    for (const [form] of recalls)
-      await act({ type: 'tutor', message: 'Can you queue some practice for ' + form + '?', surface: 'home', source: '' });
-    await j.curate();
-    await act({ type: 'practice', mode: 'Daily mix' });
-    for (const [, answer] of recalls) {
-      const card = j.get().practice.card;
-      if (card?.kind !== 'recall') throw new Error('Expected a queued fixture recall for ' + answer);
-      await act({ type: 'answer', cardId: card.id, answer });
-      await act({ type: 'next', cardId: card.id });
+    async function answerRequests(recalls: [string, string][]) {
+      for (const [form] of recalls)
+        await act({ type: 'tutor', message: 'Can you queue some practice for ' + form + '?', surface: 'home', source: '' });
+      await j.curate();
+      await act({ type: 'practice', mode: 'Daily mix' });
+      for (const [index, [, answer]] of recalls.entries()) {
+        const card = j.get().practice.card;
+        if (card?.kind !== 'recall') throw new Error('Expected a queued fixture recall for ' + answer);
+        const graded = await act({ type: 'answer', cardId: card.id, answer });
+        for (const item of graded.practice.skipItems)
+          await act({ type: 'skipForToday', cardId: card.id, ...item });
+        if (index === recalls.length - 1) await act({ type: 'wrapPractice', sessionId: graded.practice.session!.id });
+        else await act({ type: 'next', cardId: card.id });
+      }
     }
-    await act({ type: 'practice', mode: 'Past mistakes' });
+    // Include a listed alternative, a tutor credit and an ambiguous cue.
+    await answerRequests([['责任分配', '分工'], ['毫无关系', '毫不相关'], ['让人觉得', '让我感觉']]);
+    await answerRequests(['被认为是', '有所', '烛芯剪'].map(form => [form, form]));
 
-    // A second sitting gives Recent feedback a few more completed cards.
-    const expressions = ['被认为是', '有所', '烛芯剪'];
-    for (const form of expressions)
-      await act({ type: 'tutor', message: 'Queue practice for ' + form + '.', surface: 'home', source: '' });
-    await j.curate();
-    await act({ type: 'practice', mode: 'Daily mix' });
-    for (const answer of expressions) {
-      const card = j.get().practice.card;
-      if (card?.kind !== 'recall') throw new Error('Expected a queued fixture recall for ' + answer);
-      await act({ type: 'answer', cardId: card.id, answer });
-      await act({ type: 'next', cardId: card.id });
+    // Simulate the next practice day so the demo opens on a fresh deck.
+    {
+      using db = new DatabaseSync(path);
+      const earlier = new Date(Date.now() - 2 * 86_400_000).toISOString();
+      db.prepare(`UPDATE practice_state SET practice=json_set(practice,'$.session.startedAt',?,'$.session.lastAt',?),
+        revision=revision+1 WHERE id=1`).run(earlier, earlier);
     }
-    await act({ type: 'practice', mode: 'Past mistakes' });
-
     for (const message of ['我最近在阳台上放了一些鸟食。', '每天早上我都等着鸟来喂，但是它们很小心。', '我只在早上等，因为下午太热了。', '昨天来了两只麻雀，我很开心！'])
       await act({ type: 'chat', message, source: '', threadId: 'first' });
     await act({ type: 'reflect', source: '', threadId: 'first' });

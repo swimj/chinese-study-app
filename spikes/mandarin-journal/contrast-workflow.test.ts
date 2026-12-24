@@ -8,6 +8,7 @@ import test from 'node:test';
 import { promptVersions } from './situations/index.ts';
 import { checkWriting } from './test/card-writing.ts';
 import { openJournal } from './journal.ts';
+import { seedFinishedSession } from './test/queued.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { priorityReport } from './priority-report.ts';
 import { addJudgment, appendEvent, eventById, upsertTarget } from './record.ts';
@@ -139,7 +140,6 @@ test('Daily mix retires a practised contrast across learner days and offers it a
 
   let journal = openJournal(path, backend);
   const start = () => journal.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
-  const switchMode = () => journal.act({ type: 'practice', id: randomUUID(), mode: 'Past mistakes' });
   try {
     await journal.act({ type: 'timeZone', id: randomUUID(), timeZone: 'America/New_York' });
     await settle(journal);
@@ -192,7 +192,7 @@ test('Daily mix retires a practised contrast across learner days and offers it a
     assert.notEqual(following.practice.card?.id, prepared, 'a retired choice prepared earlier stays out of the deck');
 
     t.mock.timers.setTime(Date.parse(laterPractice));
-    await switchMode();
+    seedFinishedSession(path);
     await journal.curate();
     const recall = (await start()).practice.card;
     assert.equal(recall?.kind, 'recall');
@@ -207,13 +207,14 @@ test('Daily mix retires a practised contrast across learner days and offers it a
     const flagged = await journal.act({ type: 'flagExercise', id: randomUUID(), attemptId: missId });
     assert.notEqual(flagged.practice.card?.id, waiting, 'flagging restores retirement before advancing past the canceled retry');
 
-    await switchMode();
+    seedFinishedSession(path);
     await journal.curate();
     const anotherRecall = (await start()).practice.card;
     assert.equal(anotherRecall?.kind, 'recall');
     await journal.act({ type: 'answer', id: randomUUID(), cardId: anotherRecall.id, answer: distractor });
     await settle(journal);
-    await switchMode();
+    await journal.act({ type: 'next', id: randomUUID(), cardId: anotherRecall.id });
+    seedFinishedSession(path);
     await journal.curate();
     const reopened = (await start()).practice.card;
     assert.equal(reopened?.kind, 'choice', 'the matching recall miss reopened choice practice');

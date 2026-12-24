@@ -170,7 +170,7 @@ async function postJson(path, body, signal) {
 const annotations = createAnnotations({
   getPending, retryPending, onViewChange: displayPendingError,
   lookupPassage(body) {
-    // Past mistakes can display the same card as an older feedback page.
+    // Distinguish a saved answer from a live visit to the same card.
     if (body.source?.kind === 'practice') {
       const target = route();
       const practiceVisit = target.kind === 'attempt' ? { attemptId: target.id }
@@ -239,6 +239,11 @@ async function refreshScrapbookProgress() {
   renderSaved();
   renderWall(scrapbook.render());
   loadReadingPreviews();
+}
+// A pending request from an older tab cannot start a retired session type.
+if (ui.pending?.type === 'practice' && ui.pending.mode !== 'Daily mix') {
+  delete ui.pending;
+  persist();
 }
 // Older tabs stored even automatic visits in the foreground retry slot.
 ui.readingPositions ??= [];
@@ -372,17 +377,11 @@ function loadReadingPreviews() {
     });
   }
 }
-let practiceTicketTimer;
-function renderPracticeTicket({ practice, practiceTime, feedbackId } = practiceOffer(state.practice)) {
+function renderPracticeTicket({ practice, practiceTime } = practiceOffer(state.practice)) {
   const ticket = get('wall-practice');
   const offer = ticket.querySelector('.offer');
   if (offer.textContent !== (practiceTime || practice)) offer.textContent = practiceTime || practice;
   ticket.querySelector('.offer-detail').textContent = practiceTime ? practice : '';
-  clearTimeout(practiceTicketTimer);
-  if (feedbackId) practiceTicketTimer = setTimeout(() => {
-    renderPracticeTicket();
-    if (page === 'practice') renderPractice();
-  }, state.practice.reviewFeedbackUntil - Date.now() + 1);
 }
 let readingFadeTimer;
 function renderReadingProgress(bar, progress) {
@@ -1042,11 +1041,11 @@ function attemptContent(attempt, card, result, next) {
   box.append(actions);
   return box;
 }
-function renderSessionProgress({ daily, mode, done, session, pendingRecall }) {
+function renderSessionProgress({ daily, done, session, pendingRecall }) {
   const bar = get('session-progress');
   const wrap = get('wrap-practice');
   bar.hidden = !daily || !session || done;
-  wrap.hidden = !session || done || mode === 'Past mistakes' || session.wrappingUp;
+  wrap.hidden = !session || done || session.wrappingUp;
   wrap.disabled = busy || Boolean(ui.pending || pendingRecall);
   get('wrapping-practice').hidden = !session?.wrappingUp || done;
   if (bar.hidden) return;
@@ -1077,22 +1076,16 @@ function updateDailyMixSummary(end, session) {
 }
 
 // The state of practice with no card in front of the learner. Returns the element to focus.
-function renderSessionEnd(body, mode, done, session) {
-  if (session?.waiting) {
+function renderSessionEnd(body, done, session, pendingRecall) {
+  if (session?.waiting || pendingRecall) {
     const waiting = node('p', undefined, 'session-waiting');
     waiting.setAttribute('role', 'status');
-    waiting.append(practiceWait('Preparing the next exercise…'));
+    waiting.append(practiceWait(pendingRecall ? 'Checking your answer…' : 'Preparing the next exercise…'));
     body.append(waiting);
     return waiting;
   }
-  const emptyReview = done && mode === 'Past mistakes' && !state.practice.canReviewMisses;
-  if (emptyReview) {
-    const text = node('p', 'No missed exercises left to revisit.');
-    body.append(text);
-    return text;
-  }
   if (!done || !session) {
-    const start = practiceButton('P', 'Start practice', () => startPractice(mode), 'primary', true);
+    const start = practiceButton('P', 'Start practice', () => startPractice(), 'primary', true);
     body.append(start);
     return start;
   }
@@ -1120,11 +1113,11 @@ function renderSessionEnd(body, mode, done, session) {
   const actions = node('div', undefined, 'session-actions');
   if (exhausted) actions.append(link('Back home', '#home'),
     practiceButton('P', 'Check again', async () => {
-      if (await startPractice(mode) && heading.isConnected && page === 'practice') focusTarget(heading);
+      if (await startPractice() && heading.isConnected && page === 'practice') focusTarget(heading);
     }, 'text-button', true), link('Open Library', '#library'));
-  else if (failed) actions.append(practiceButton('P', 'Try again', () => startPractice(mode, true), 'primary', true));
+  else if (failed) actions.append(practiceButton('P', 'Try again', () => startPractice(true), 'primary', true));
   else actions.append(link('Back home', '#home'),
-    practiceButton('P', 'Practice again', () => startPractice(mode, mode === 'Past mistakes'), 'text-button', true));
+    practiceButton('P', 'Practice again', () => startPractice(), 'text-button', true));
   end.append(actions);
   if (exhausted) updateDailyMixSummary(end, session);
   body.append(end);
@@ -1146,7 +1139,7 @@ function readAttempt(id, signal) {
 }
 function displayedAttempt(id) {
   if (attemptPage?.attempt?.id !== id) return;
-  // Flag can land before or after a paged read. A newer deck alone says
+  // Flag can land before or after an attempt read. A newer deck alone says
   // nothing about this answer unless its response included the attempt.
   if (state.practiceRevision > attemptPage.revision) {
     const cached = state.attempts.find(a => a.id === id);
@@ -1156,7 +1149,7 @@ function displayedAttempt(id) {
   return attemptPage.attempt;
 }
 
-async function openAttemptPage(id, pagingDirection) {
+async function openAttemptPage(id) {
   const hash = location.hash;
   const controller = new AbortController();
   attemptRequest = controller;
@@ -1174,9 +1167,7 @@ async function openAttemptPage(id, pagingDirection) {
   renderPractice();
   if (!ui.tutorOpen && document.activeElement === document.body) {
     const record = get('attempt-detail');
-    const pager = Array.from(record.querySelectorAll('.attempt-paging a')).find(a => a.textContent === pagingDirection);
-    if (pager) pager.focus();
-    else focusTarget(record.querySelector('h2, p'));
+    focusTarget(record.querySelector('h2, p'));
   }
   return true;
 }
@@ -1225,21 +1216,24 @@ function schedulePracticePoll() {
     if (controller.signal.aborted || location.hash !== hash) return;
     practicePoll = undefined;
     if (updated) {
+      const recovering = state.practice.pendingRecall && !state.practice.card;
       if (target.kind === 'attempt') attemptPage = updated;
       else mergePracticeView(updated);
       renderPractice();
+      if (recovering && page === 'practice' && !target.kind && practiceOffer(state.practice).start)
+        startPractice();
     } else schedulePracticePoll();
   }, refill && state.practice.session.availability === 'preparing' ? 5000 : 900);
   practicePoll = { hash, revision, timer, controller };
 }
-// A missed exercise can return with the same card ID in a later review.
+// A draft belongs to a particular showing of a card.
 function currentPracticeDraft(card) {
   const draft = ui.practiceDraft;
   return card && draft?.id === card.id && (!draft.shownAt || draft.shownAt === card.shownAt) ? draft : {};
 }
 const practiceClock = trackPractice();
 function renderPractice() {
-  const { mode, card, result, done, skipItems = [], removalForms = [], undoRemoval } = state.practice;
+  const { card, result, done, skipItems = [], removalForms = [], undoRemoval } = state.practice;
   const notice = get('session-notice');
   const message = [state.notice, undoRemoval && `Removed ${undoRemoval.form} from practice.`].filter(Boolean).join(' ');
   if (get('session-message').textContent !== message) get('session-message').textContent = message;
@@ -1257,18 +1251,6 @@ function renderPractice() {
   const record = get('attempt-detail');
   get('active-practice').hidden = historical;
   record.hidden = !historical;
-  const reviewing = mode === 'Past mistakes';
-  const switchSession = get('practice-switch');
-  switchSession.hidden = !reviewing && !state.practice.canReviewMisses;
-  switchSession.textContent = reviewing ? 'Start regular practice' : 'Review missed exercises';
-  const preferredFeedback = practiceOffer(state.practice).feedbackId;
-  const recentFeedback = get('recent-feedback');
-  recentFeedback.hidden = !state.practice.latestFeedbackId;
-  if (!recentFeedback.hidden) {
-    recentFeedback.href = href('practice', 'attempt', state.practice.latestFeedbackId);
-    recentFeedback.textContent = preferredFeedback ? 'Review feedback' : 'Recent feedback';
-    recentFeedback.className = preferredFeedback ? 'primary' : 'text-button';
-  }
   const attempt = historical ? displayedAttempt(target.id)
     : result && state.attempts.findLast((a) => a.card.id === card?.id);
   const session = state.practice.session;
@@ -1287,8 +1269,8 @@ function renderPractice() {
   const attemptError = attemptPage?.error;
   const canResume = Boolean(card || session?.waiting);
   const exhausted = exhaustedDailyMix(state.practice);
-  const content = historical ? [target.id, attempt, originalNote, attemptPage?.olderId, attemptPage?.newerId, attemptError, canResume, exhausted]
-    : [mode, card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, preferredFeedback, currentPracticeDraft(card).pausedAnswer,
+  const content = historical ? [target.id, attempt, originalNote, attemptError, canResume, exhausted]
+    : [card, result, done, attempt, originalNote, pendingRecall, skipItems, removalForms, currentPracticeDraft(card).pausedAnswer,
       session && { ...session, ready: undefined, availability: undefined, spentMinutes: done ? session.spentMinutes : undefined }];
   const stamp = JSON.stringify([content, readingLink], (key, value) => key === 'hook' ? undefined : value);
   if (renderedPractice === stamp) {
@@ -1300,15 +1282,7 @@ function renderPractice() {
   if (historical) {
     record.replaceChildren();
     if (attempt) {
-      const header = node('div', undefined, 'attempt-heading');
-      header.append(node('p', 'Earlier attempt', 'small'));
-      const paging = node('nav', undefined, 'attempt-paging');
-      paging.setAttribute('aria-label', 'Recent feedback');
-      for (const [label, id] of [['Newer', attemptPage.newerId], ['Older', attemptPage.olderId]]) {
-        if (id) paging.append(link(label, href('practice', 'attempt', id), 'text-button'));
-      }
-      if (paging.childElementCount) header.append(paging);
-      record.append(header);
+      record.append(node('p', 'Earlier attempt', 'small'));
       if (attempt.card.kind === 'revision') record.append(node('p', attempt.card.instruction, 'sub'));
       record.append(
         attempt.card.kind === 'reminder' ? reminderContent(attempt.card, 'h2')
@@ -1323,7 +1297,7 @@ function renderPractice() {
     }
     if (canResume) record.append(link('Return to current practice →', '#practice', 'text-button'));
     else if (exhausted) record.append(link('Return to session summary', '#practice/session', 'text-button'));
-    else record.append(button('Keep practicing', resumeFromFeedback, 'text-button', true));
+    else record.append(link('Return to practice', '#practice', 'text-button'));
     return;
   }
   const body = get('practice-body');
@@ -1341,7 +1315,7 @@ function renderPractice() {
     });
   };
   if (!card) {
-    settleFocus(renderSessionEnd(body, mode, done, session));
+    settleFocus(renderSessionEnd(body, done, session, pendingRecall));
     return;
   }
   renderPracticeCard(body, card, result, attempt, session, hadFocus, settleFocus);
@@ -1686,7 +1660,6 @@ function readingReference(target, note) {
 async function navigate(initial = false) {
   const previous = page;
   const previousAttempt = attemptPage?.attempt?.id;
-  const pagingDirection = document.activeElement?.closest('.attempt-paging a')?.textContent;
   attemptRequest?.abort();
   cancelPracticePoll();
   practiceWaiting = false;
@@ -1735,13 +1708,6 @@ async function navigate(initial = false) {
       const offer = readingOffer(state);
       const kind = target.kind === 'library' ? 'library' : 'source';
       history.replaceState(null, '', offer ? href('read', kind, offer.documentId) : '#home/import');
-      target = route();
-    }
-  }
-  if (state && target.page === 'practice' && !target.kind) {
-    const { feedbackId } = practiceOffer(state.practice);
-    if (feedbackId && history.state?.reviewedFromSession !== feedbackId) {
-      history.replaceState(null, '', href('practice', 'attempt', feedbackId));
       target = route();
     }
   }
@@ -1883,12 +1849,10 @@ async function navigate(initial = false) {
   annotations.render();
   if (page === 'practice') {
     if (target.kind === 'attempt') {
-      if (!await openAttemptPage(target.id, pagingDirection)) return;
+      if (!await openAttemptPage(target.id)) return;
     } else {
       renderPractice();
-      const returnToSession = history.state?.reviewedFromSession && history.state.reviewedFromSession === state.practice.latestFeedbackId;
-      if (!target.kind && !returnToSession && practiceOffer(state.practice).start && !ui.pending && !busy)
-        startPractice(nextPracticeMode());
+      if (!target.kind && practiceOffer(state.practice).start && !ui.pending && !busy) startPractice();
     }
   }
   renderPending();
@@ -2172,48 +2136,10 @@ get('retry').onclick = () => {
   if (loadFailed || !state) load();
   else if (ui.pending) runAction(ui.pending);
 };
-function startPractice(mode, retry = false) {
-  return submit({ type: 'practice', mode, ...(retry ? { continue: true } : {}) });
-}
-function nextPracticeMode() {
-  const { mode, canReviewMisses } = state.practice;
-  return mode === 'Past mistakes' && !canReviewMisses ? 'Daily mix' : mode;
-}
-async function resumeFromFeedback() {
-  const hash = location.hash;
-  // Today's deck may have changed while the learner was reading feedback.
-  try {
-    const updated = await responseJson(await fetch('/api/practice', { cache: 'no-store' }));
-    if (location.hash !== hash) return;
-    if (updated.revision >= state.practiceRevision) mergePracticeView(updated);
-  } catch (err) {
-    if (location.hash === hash) showError(err.message);
-    return;
-  }
-  if (exhaustedDailyMix(state.practice)) {
-    location.hash = 'practice/session';
-    return;
-  }
-  const { card, done, session } = state.practice;
-  const mode = nextPracticeMode();
-  const retry = done && (mode === 'Past mistakes' || session?.stopped === 'failed');
-  if (!card && !session?.waiting && !await startPractice(mode, retry)) return;
-  if (location.hash === hash) location.hash = 'practice';
+function startPractice(retry = false) {
+  return submit({ type: 'practice', mode: 'Daily mix', ...(retry ? { continue: true } : {}) });
 }
 get('wrap-practice').onclick = () => submit({ type: 'wrapPractice', sessionId: state.practice.session.id });
-get('practice-switch').onclick = async () => {
-  const mode = state.practice.mode === 'Past mistakes' ? 'Daily mix' : 'Past mistakes';
-  if (await startPractice(mode) && page === 'practice') {
-    const body = get('practice-body');
-    focusTarget(body.querySelector('.teaching-next, .prompt, h2, p') || body);
-  }
-};
-get('recent-feedback').onclick = event => {
-  // Back from the end screen's feedback link should restore the end screen itself.
-  const { feedbackId } = practiceOffer(state.practice);
-  if (feedbackId && !event.metaKey && !event.ctrlKey)
-    history.replaceState({ reviewedFromSession: feedbackId }, '');
-};
 document.addEventListener('keydown', (e) => {
   if (page !== 'practice' || e.defaultPrevented) return;
   const session = get('active-practice');
