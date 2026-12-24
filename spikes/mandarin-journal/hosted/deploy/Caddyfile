@@ -4,7 +4,6 @@
 		timeouts {
 			read_header 10s
 			read_body 30s
-			write 45s
 		}
 	}
 }
@@ -14,13 +13,10 @@
 	request_body {
 		max_size 1536KiB
 	}
-	@journal path_regexp journal ^/($|health$|journal\.(js|css)$|api/(view|sign-out|readings(/[0-9a-f-]{36}(/position)?)?|quick(/[0-9a-f-]{36}(/(close|retry))?)?|saves(/[0-9a-f-]{36}(/image|/tutor(/retry)?|/lookups(/[0-9a-f-]{36}(/wrong(/[0-9a-f-]{36})?)?)?)?)?)$)
-	handle @journal {
-		reverse_proxy 127.0.0.1:8787 {
-			header_up -Cookie
-		}
-	}
-	handle {
-		respond 404
+	# Node owns the route list and role checks. Flush Tutor and chat deltas
+	# immediately, including through a slow provider response.
+	reverse_proxy 127.0.0.1:8787 {
+		header_up -Cookie
+		flush_interval -1
 	}
 }

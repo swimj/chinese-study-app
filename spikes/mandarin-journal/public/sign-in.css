@@ -1,0 +1,27 @@
+#access {
+  max-width: 28rem;
+  margin: 8vh auto;
+  padding: 1rem;
+  font: 1.1rem/1.45 'Times New Roman', serif;
+}
+#access h1 {
+  font: 700 clamp(2rem, 9vw, 3.6rem)/1 'Times New Roman', serif;
+  letter-spacing: -.055em;
+}
+#gate { margin-bottom: 1rem; overflow-wrap: anywhere; }
+#exit, #reload {
+  background: transparent;
+  color: var(--solid, #142cdb);
+  text-decoration: underline;
+  text-underline-offset: .15em;
+  border: 0;
+  padding: .4rem .1rem;
+  font: inherit;
+  cursor: pointer;
+}
+#access #reload { margin-right: 1.25rem; }
+.home-header:has(#exit) { display: flex; align-items: center; flex-wrap: wrap; column-gap: 1.25rem; }
+.home-header #exit { margin-inline-start: auto; }
+#photo { display: grid; justify-items: center; }
+#photo img { max-width: 100%; height: auto; }
+html.verifying :is(body, dialog) { visibility: hidden !important; opacity: 0 !important; pointer-events: none; }

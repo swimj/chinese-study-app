@@ -1,10 +1,16 @@
+import { atomic } from './journal-repository.ts';
 // Delivery is separate from the tutor's inferences and from exercise assignment.
 // A browser receipt identifies a stored reply. The browser never supplies its
 // contents, learner, objective, timestamp or apparent teaching history.
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
+import {
+  attemptForDisplay, createTeachingTables, deckForDisplay, deliveryEventId, eventsAfter, insertPresentation, insertTeaching,
+  latestEventSequence, linkTeaching, matchingTeaching, revisionForCard,
+} from './evidence-storage.ts';
+export { flaggedTeaching } from './evidence-storage.ts';
 import { z } from 'zod';
 import type { State } from './journal.ts';
-import { practiceContext, transaction } from './practice-storage.ts';
+import { practiceContext } from './practice-storage.ts';
 import { eventById, meta, setMeta } from './record.ts';
 import { currentCard } from './session.ts';
 import type { Beat } from './teaching.ts';
@@ -17,17 +23,9 @@ export const displayInput = z.array(z.discriminatedUnion('kind', [
 ])).min(1).max(100);
 type Display = z.infer<typeof displayInput>[number];
 
-export function initializeTeaching(db: DatabaseSync) {
-  transaction(db, 'BEGIN IMMEDIATE', () => {
-    db.exec(`
-      CREATE TABLE IF NOT EXISTS practice_presentations(
-        session_id TEXT NOT NULL, card_id TEXT NOT NULL, at TEXT NOT NULL, PRIMARY KEY(session_id,card_id));
-      CREATE TABLE IF NOT EXISTS teaching_events(
-        id INTEGER PRIMARY KEY, receipt TEXT NOT NULL UNIQUE,
-        event_id TEXT REFERENCES events(id), card_id TEXT, kind TEXT NOT NULL,
-        at TEXT NOT NULL, objective TEXT NOT NULL, excerpt TEXT NOT NULL, forms_json TEXT NOT NULL);
-      CREATE INDEX IF NOT EXISTS teaching_card ON teaching_events(card_id);
-      CREATE INDEX IF NOT EXISTS teaching_event ON teaching_events(event_id);`);
+export function initializeTeaching(db: Store) {
+  atomic(db, () => {
+    createTeachingTables(db);
     syncTeaching(db);
   });
 }
@@ -42,47 +40,39 @@ type Teaching = {
   forms?: string[];
 };
 
-function record(db: DatabaseSync, teaching: Teaching, at: string) {
-  const { receipt, event, card, kind, objective, excerpt, forms = [] } = teaching;
+function record(db: Store, teaching: Teaching, at: string) {
+  const { card, kind, objective, excerpt } = teaching;
   if (!excerpt.trim()) return 0;
-  const inserted = db.prepare(`INSERT INTO teaching_events(receipt,event_id,card_id,kind,at,objective,excerpt,forms_json)
-    VALUES (?,?,?,?,?,?,?,?) ON CONFLICT(receipt) DO NOTHING`)
-    .run(receipt, event ?? null, card ?? null, kind, at, objective, excerpt, JSON.stringify(forms));
-  if (inserted.changes && card && db.prepare("SELECT 1 FROM sqlite_schema WHERE name='opportunity_teaching'").get()) {
-    // A reply may be displayed after its session ends. Resolve the card's
-    // assignment in the log rather than inferring today's revision by spelling.
-    db.prepare(`INSERT INTO opportunity_teaching(revision,teaching_id,objective)
-      SELECT r.id,?,CASE WHEN ?='lesson' THEN r.focus ELSE ? END
-        FROM curation_servings s JOIN curation_preparations p ON s.decision=p.decision
-        JOIN curation_revisions r ON r.id=p.revision WHERE s.card=? ORDER BY s.at LIMIT 1`)
-      .run(inserted.lastInsertRowid, kind, objective, card);
-  }
-  return Number(inserted.changes);
+  const teachingId = insertTeaching(db, teaching, at);
+  if (teachingId === undefined) return 0;
+  // A reply may be displayed after its session ends. Resolve the card's
+  // assignment in the log rather than inferring today's revision by spelling.
+  const revision = card && revisionForCard(db, card);
+  if (revision) linkTeaching(db, revision.id, teachingId, kind === 'lesson' ? revision.focus : objective);
+  return 1;
 }
 
 // Only finished lessons and explicit help choices are provable from the
 // activity log alone. Historical tutorSaid text has no display receipt.
 const cursor = 'teaching.through';
-export function syncTeaching(db: DatabaseSync) {
+export function syncTeaching(db: Store) {
   const after = Number(meta(db, cursor) ?? 0);
-  const through = Number(db.prepare('SELECT max(seq) AS n FROM events').get()!.n);
+  const through = latestEventSequence(db);
   if (through <= after) return;
-  for (const row of db.prepare(`SELECT id FROM events WHERE seq>? AND at IS NOT NULL AND
-      (kind IN ('lesson','refresh') OR (kind='answer' AND context_json->>'outcome'='revealed'))
-      ORDER BY seq`).all(after)) {
-    const { id, ref, at, targets, kind, context } = eventById(db, String(row.id))!;
+  for (const { id, ref, at, targets, kind, context } of eventsAfter(db, after, ['lesson', 'refresh', 'answer'])) {
+    if (!at || (kind === 'answer' && context.outcome !== 'revealed')) continue;
     const base = { receipt: 'event:' + id, event: id, card: ref ?? undefined, forms: targets };
     if (kind === 'lesson') {
       const beats = context.teaching as Beat[] | undefined;
       const sentences = context.sentences as string[] | undefined;
       const excerpt = beats?.flatMap(b => b.parts.map(p => p.text)).join('\n') || sentences?.join('\n');
       const forms = Array.isArray(context.contrastPair) ? context.contrastPair : targets;
-      if (excerpt) record(db, { ...base, forms, kind: 'lesson', objective: 'Lesson · ' + forms.join('、'), excerpt }, at!);
+      if (excerpt) record(db, { ...base, forms, kind: 'lesson', objective: 'Lesson · ' + forms.join('、'), excerpt }, at);
     } else if (kind === 'refresh') {
       if (context.choice !== 'remembered' && typeof context.note === 'string')
-        record(db, { ...base, kind: 'reveal', objective: 'Meaning · ' + targets.join('、'), excerpt: context.note }, at!);
+        record(db, { ...base, kind: 'reveal', objective: 'Meaning · ' + targets.join('、'), excerpt: context.note }, at);
     } else if (typeof context.reference === 'string') {
-      record(db, { ...base, kind: 'reveal', objective: 'Expected answer only', excerpt: context.reference }, at!);
+      record(db, { ...base, kind: 'reveal', objective: 'Expected answer only', excerpt: context.reference }, at);
     }
   }
   setMeta(db, cursor, String(through));
@@ -90,7 +80,7 @@ export function syncTeaching(db: DatabaseSync) {
 
 // Read checks reveal the note before the learner makes a self-assessment.
 // Leaving at that point must preserve the teaching without inventing a grade.
-export function recordReadReveal(db: DatabaseSync, practice: State['practice']) {
+export function recordReadReveal(db: Store, practice: State['practice']) {
   const card = currentCard(practice);
   if (card?.kind !== 'read' || !card.readRevealed) return;
   const { form, meaning } = card.readCheck;
@@ -98,7 +88,7 @@ export function recordReadReveal(db: DatabaseSync, practice: State['practice']) 
     objective: 'Meaning · ' + form, excerpt: meaning }, new Date().toISOString());
 }
 
-function displayedReply(db: DatabaseSync, context: ReturnType<typeof practiceContext>, display: Exclude<Display, { kind: 'card' }>): Teaching | undefined {
+function displayedReply(db: Store, context: ReturnType<typeof practiceContext>, display: Exclude<Display, { kind: 'card' }>): Teaching | undefined {
   const { kind, id } = display;
   const receipt = kind + ':' + id;
   if (kind === 'external') {
@@ -107,10 +97,8 @@ function displayedReply(db: DatabaseSync, context: ReturnType<typeof practiceCon
     return { receipt, event: id, kind, objective: 'External tutor · ChatGPT feedback', excerpt: event.context.tutorSaid };
   }
   if (kind === 'feedback' || kind === 'hook') {
-    const row = db.prepare('SELECT body FROM practice_attempts WHERE id=?').get(id);
-    if (!row) return;
-    const attempt: State['attempts'][number] = JSON.parse(String(row.body));
-    if (attempt.pendingFeedback || attempt.flagged) return;
+    const attempt = attemptForDisplay(db, id);
+    if (!attempt || attempt.pendingFeedback || attempt.flagged) return;
     const { card, result } = attempt;
     const base = { receipt, event: id, card: card.id, forms: card.targets };
     if (kind === 'hook') {
@@ -163,17 +151,20 @@ function displayedReply(db: DatabaseSync, context: ReturnType<typeof practiceCon
     return { receipt, event: question, kind: 'reply', objective: 'Tutor reply', excerpt: reply.text };
 }
 
-export function confirmDisplay(db: DatabaseSync, displays: z.infer<typeof displayInput>) {
-  return transaction(db, 'BEGIN IMMEDIATE', () => {
+export function confirmDisplay(db: Store, displays: z.infer<typeof displayInput>) {
+  return atomic(db, () => {
     const context = practiceContext(db);
     const at = new Date().toISOString();
     let added = 0;
+    let practice: State['practice'] | undefined;
     for (const display of displays) {
       if (display.kind === 'card') {
         const { id, session } = display;
-        const practice: State['practice'] = JSON.parse(String(db.prepare('SELECT practice FROM practice_state WHERE id=1').get()!.practice));
-        if (practice.session?.id === session && (currentCard(practice)?.id === id || practice.cards.slice(0, practice.index).some(c => c.id === id)))
-          db.prepare('INSERT OR IGNORE INTO practice_presentations(session_id,card_id,at) VALUES (?,?,?)').run(session, id, at);
+        practice ??= deckForDisplay(db);
+        if (practice.session?.id === session && (currentCard(practice)?.id === id ||
+            practice.cards.slice(0, practice.index).some(c => c.id === id))) {
+          insertPresentation(db, session, id, at);
+        }
       } else {
         const reply = displayedReply(db, context, display);
         if (reply) added += record(db, reply, at);
@@ -185,28 +176,19 @@ export function confirmDisplay(db: DatabaseSync, displays: z.infer<typeof displa
 
 // Offer excerpts, not blanket permission to remind: the comparison must
 // establish that the specific sense or refinement appears in the delivered text.
-export function evidenceOfTeaching(db: DatabaseSync, forms: string[], eventIds: string[]) {
-  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='teaching_events'").get()) return [];
-  const evidence = db.prepare(`SELECT id,kind,event_id,forms_json,objective,excerpt FROM teaching_events t
-    WHERE (event_id IN (SELECT value FROM json_each(?)) OR EXISTS (
-      SELECT 1 FROM json_each(t.forms_json) WHERE value IN (SELECT value FROM json_each(?))))
-      AND NOT EXISTS (SELECT 1 FROM events f JOIN events a ON f.ref=a.id WHERE f.kind='flag'
-        AND (a.id=t.event_id OR (t.event_id IS NULL AND a.ref=t.card_id)))
-    ORDER BY id`).all(JSON.stringify(eventIds), JSON.stringify(forms));
-  return evidence.flatMap(row => {
-    const excerpt = String(row.excerpt);
-    const taught: string[] = JSON.parse(String(row.forms_json));
+export function evidenceOfTeaching(db: Store, forms: string[], eventIds: string[]) {
+  return matchingTeaching(db, forms, eventIds).flatMap(({ id, objective, excerpt, taught }) => {
     if (forms.length && !forms.some(form => taught.includes(form) || excerpt.includes(form))) return [];
-    return [{ id: Number(row.id), objective: String(row.objective), excerpt }];
+    return [{ id, objective, excerpt }];
   });
 }
 
 /** The question or attempt behind this particular explanation, even when
  * other encounters with the same spelling belong to the group. */
-export function teachingEncounter(db: DatabaseSync, teachingId: number): string | undefined {
-  const row = db.prepare('SELECT event_id FROM teaching_events WHERE id=?').get(teachingId);
-  if (typeof row?.event_id !== 'string') return;
-  const event = eventById(db, row.event_id);
+export function teachingEncounter(db: Store, teachingId: number): string | undefined {
+  const eventId = deliveryEventId(db, teachingId);
+  if (!eventId) return;
+  const event = eventById(db, eventId);
   if (!event) return;
   const prompt = event.context.respondingTo ?? event.context.prompt;
   return [typeof prompt === 'string' && prompt, event.text].filter(Boolean).join('\n') || undefined;

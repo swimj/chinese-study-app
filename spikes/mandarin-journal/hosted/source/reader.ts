@@ -5,7 +5,7 @@ import { collectLookups } from '../../lookup-encounters.ts';
 import { lookupOutcomes, lookupReviews, MIN_LOOKUPS } from '../../lookup-admission.ts';
 import { readPracticeStorage } from '../../practice-storage.ts';
 import { openLanguageRelease } from '../../reader-language-release.ts';
-import { events, judgments, productionKinds, targets } from '../../record.ts';
+import { events, judgments, productionKinds, targets, type EventKind } from '../../record.ts';
 import { openWork } from '../../session.ts';
 import { checked, requireSource } from './errors.ts';
 import { checkLinks } from './links.ts';
@@ -16,8 +16,14 @@ import { classification, readTables } from './tables.ts';
 
 // Validate collection boundaries before using their lengths in a public report.
 // The original bodies and all nested fields stay in the private result.
+const knownEvents = {
+  externalLearningMoment: true, chat: true, ask: true, annotation: true, answer: true, addWord: true, capture: true,
+  reflect: true, lesson: true, refresh: true, reminder: true, callback: true, flag: true, knownContrast: true, skip: true,
+  admissionWithdrawn: true, admissionWithdrawalUndone: true,
+} satisfies Record<EventKind, true>;
 const records = z.array(z.looseObject({}));
 const collections = z.object({
+  settings: z.object({ pictures: z.enum(['off', 'quiet', 'normal']).optional(), timeZone: z.string().optional() }),
   board: z.object({ archivedGroups: z.array(z.string()), deletedGroups: z.array(z.string()), deletedPieces: records }),
   wordIntakes: records, saved: records, activity: records, learning: records.optional(), tutor: records,
   media: records, mediaJobs: records, mediaDecisions: records,
@@ -48,7 +54,12 @@ export function readSource(copy: string, path: string) {
         requireSource(!state.settings.timeZone || state.settings.timeZone === manifest.timeZone,
           'Learner time zone differs from source');
         const ledger = events(db);
+        requireSource(ledger.every(event => Object.hasOwn(knownEvents, event.kind)), 'Unsupported event kind');
         const { pendingDeliveries, ...links } = checkLinks(state, rows, ledger, sidecars);
+        // The only media records the app writes are automatic Wikimedia
+        // references. A new kind must never be swept into that exclusion.
+        requireSource(state.media.every(item => item.origin === 'system' &&
+          item.source?.provider === 'wikidata-commons'), 'Unsupported media origin');
         return { manifest, manifestDigest, rows, state, sidecars, links, pendingDeliveries, events: ledger,
           withdrawals: activeWithdrawals(ledger), judgments: judgments(db), targets: targets(db),
           lookupReviews: lookupReviews(db) };
@@ -123,8 +134,15 @@ export function inventory(source: Source) {
       eventTimes: source.events.filter(event => event.at === null).length },
     unreferenced: { attachments: links.unreferencedAttachments, developerScreenshots: links.unreferencedDeveloperScreenshots },
     exclusions: {
-      recoveryCatalog: Number(!!sidecars.previousCatalog), sqliteSequences: rows.sqlite_sequence.length,
-      sharedMemory: Number(manifest.states.shm !== 'absent'), workerState: rows.curation_worker.length,
+      recoveryCatalog: Number(!!sidecars.previousCatalog),
+      sharedMemory: Number(manifest.states.shm !== 'absent'),
+      curationOwners: rows.curation_worker.filter(row => row.pid !== null || row.owner !== null).length,
+      reviewOwners: rows.curation_worker.filter(row => row.review_pid !== null || row.review_owner !== null).length,
+      automaticPictures: {
+        items: s.media.length, decisions: s.mediaDecisions.length, jobs: s.mediaJobs.length,
+        hiddenPieces: s.board.deletedPieces.filter(piece => piece.kind === 'media').length,
+        settings: Number(s.settings.pictures !== undefined && s.settings.pictures !== 'off'),
+      },
       activityOwners: rows.activity_spans.filter(row => row.ownerPid !== null).length,
       shadowOwners: rows.activity_recall_shadows.filter(row => row.ownerPid !== null).length,
       graderLeases: Number(!!practice.pendingRecall?.grader),

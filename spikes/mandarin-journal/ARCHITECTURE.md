@@ -26,7 +26,7 @@ The [situation registry](situations/index.ts) defines each tutor task’s inputs
 
 ## Storage and revisions
 
-`storage.ts` selects the database path. At startup, `server.ts` creates the model-activity store and `openJournal` reuses its SQLite connection. The default worktree journal is `.local/fixture.sqlite`. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](practice-storage.ts)
+Locally, `storage.ts` selects the database path. [application.ts](application.ts) creates the model-activity store and `openJournal` reuses its SQLite connection. The [hosted service](design/hosted-service.md) runs the same rules on a typed working set with its own [PostgreSQL schema](hosted/storage/migrations/002_domain.sql). The following tables describe local storage only. The default worktree journal is `.local/fixture.sqlite`. In write-ahead logging (WAL) mode a reader can see a consistent snapshot while another connection commits. These three tables hold the journal and practice state the browser can resume. The lines describe how the application reads them together. Both singleton rows have ID 1, and one practice revision covers the ordered attempt history. [Server wiring](server.ts) · [Journal reads and writes](journal.ts) · [Practice serialization](practice-storage.ts)
 
 ```mermaid
 erDiagram

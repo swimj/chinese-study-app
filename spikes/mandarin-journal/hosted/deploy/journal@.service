@@ -4,16 +4,16 @@ After=postgresql.service
 
 [Service]
 User=journal-%i
-WorkingDirectory=/opt/journal
+WorkingDirectory=/opt/journal/spikes/mandarin-journal
 EnvironmentFile=/etc/journal/%i.env
-ExecStart=/opt/journal/node hosted/%i.ts
+ExecStart=/opt/journal/spikes/mandarin-journal/node --no-experimental-sqlite hosted/%i.ts
 Restart=on-failure
 RestartSec=5
 NoNewPrivileges=yes
 ProtectSystem=strict
 ProtectHome=yes
 PrivateTmp=yes
-RestrictAddressFamilies=AF_UNIX AF_INET
+RestrictAddressFamilies=AF_UNIX AF_INET AF_INET6
 IPAddressDeny=any
 IPAddressAllow=127.0.0.1/32
 

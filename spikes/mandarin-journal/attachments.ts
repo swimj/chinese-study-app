@@ -1,3 +1,4 @@
+import type { JournalStorage } from './journal-storage.ts';
 import { createHash, randomUUID } from 'node:crypto';
 import { linkSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -62,9 +63,14 @@ export function validateJpeg(bytes: Buffer, maxDimension = Infinity): void {
   if (!isJpeg(bytes, maxDimension)) throw new AttachmentError(400, 'Invalid JPEG screenshot.');
 }
 
-export function saveJpeg(directory: string, bytes: Buffer): string {
+export type ImageStore = string | { db: import('./unit.ts').Unit; kind: 'attachment' | 'developer' };
+export function saveJpeg(directory: ImageStore, bytes: Buffer): string {
   validateJpeg(bytes);
   const id = createHash('sha256').update(bytes).digest('hex');
+  if (typeof directory !== 'string') {
+    directory.db.images.set(directory.kind + '/' + id, bytes);
+    return id;
+  }
   mkdirSync(directory, { recursive: true, mode: 0o700 });
   const path = join(directory, id + '.jpg');
   const temp = join(directory, randomUUID() + '.tmp');
@@ -80,12 +86,18 @@ export function saveJpeg(directory: string, bytes: Buffer): string {
   return id;
 }
 
-export function readAttachment(journalPath: string, id: string): Buffer {
+export function readAttachment(journalPath: JournalStorage, id: string): Buffer {
+  if (typeof journalPath !== 'string') return readJpeg({ db: journalPath.db, kind: 'attachment' }, id);
   return readJpeg(journalPath + '.attachments', id);
 }
 
-export function readJpeg(directory: string, id: string): Buffer {
+export function readJpeg(directory: ImageStore, id: string): Buffer {
   if (!attachmentIdSchema.safeParse(id).success) throw new AttachmentError(400, 'Invalid screenshot ID.');
+  if (typeof directory !== 'string') {
+    const row = directory.db.images.get(directory.kind + '/' + id);
+    if (!row) throw new AttachmentError(404, 'Screenshot unavailable.');
+    return Buffer.from(row);
+  }
   try {
     return readFileSync(join(directory, id + '.jpg'));
   } catch (err) {
@@ -93,4 +105,14 @@ export function readJpeg(directory: string, id: string): Buffer {
       throw new AttachmentError(404, 'Screenshot unavailable.');
     throw err;
   }
+}
+
+// The caller chooses the exact image from conversation history before
+// requesting bytes. A hosted lookup runs in its own scoped transaction.
+export async function fetchAttachment(storage:JournalStorage, id:string) {
+  if (typeof storage === 'string' || !storage.image) return readAttachment(storage,id);
+  if (!attachmentIdSchema.safeParse(id).success) throw new AttachmentError(400,'Invalid screenshot ID.');
+  const bytes = await storage.image('attachment',id);
+  if (!bytes) throw new AttachmentError(404,'Screenshot unavailable.');
+  return bytes;
 }

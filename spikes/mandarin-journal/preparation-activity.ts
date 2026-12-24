@@ -1,6 +1,7 @@
 // Read the selecting pass only on disclosure. Keep the private snapshot, plans,
 // learner submissions and judgments out of the activity response.
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
+import { assignments, assignmentEvents, hasComparisons, decisionPass, comparisonOutcome } from './curation-storage.ts';
 import type { ActivityRow } from './activity.ts';
 import { passDecisions, reviewTriggerLabel, tutorTriggers, type RecordedAttempt } from './curation-history.ts';
 import { pairedExercise, preparedWriting } from './card-writing.ts';
@@ -30,21 +31,10 @@ function writerHistory(attempts: RecordedAttempt[], jobs: ActivityRow[]) {
 type Event = { kind: string; at: string | null };
 type Serving = { reason: string; assigned: string; shown: string | null; events: Event[] };
 
-function servingHistory(db: DatabaseSync, decision: string, card: string) {
+function servingHistory(db: Store, decision: string, card: string) {
   // Follow-ups inherit the decision. Historical replays can reuse the card ID.
   // Display receipts and answers identify a card within one session.
-  const rows = db.prepare(`SELECT s.session,s.reason,s.at AS assigned,p.at AS shown
-    FROM curation_servings s LEFT JOIN practice_presentations p ON p.session_id=s.session AND p.card_id=s.card
-    WHERE s.decision=? AND s.card=? ORDER BY s.rowid`).all(decision, card);
-  if (!rows.length) return [];
-  const actions = db.prepare(`SELECT e.at, CASE
-      WHEN e.kind='answer' AND e.context_json->>'$.outcome'='revealed' THEN 'revealed'
-      ELSE e.kind END AS kind, undo.at AS undone
-    FROM events e LEFT JOIN events undo ON e.kind='admissionWithdrawn'
-      AND undo.kind='admissionWithdrawalUndone' AND undo.ref=e.id
-    WHERE (e.ref=? OR (e.kind='skip' AND e.context_json->>'$.cardId'=?))
-      AND e.kind IN ('answer','lesson','refresh','reminder','knownContrast','skip','admissionWithdrawn')
-      AND e.context_json->>'$.sessionId'=? ORDER BY e.seq`);
+  const rows = assignments(db, decision, card);
   return rows.map(({ session, reason, assigned, shown }, i): Serving => {
     // A second assignment within the same session needs a timestamp as
     // well. Don't repeat the session's single display receipt on a replay.
@@ -52,7 +42,7 @@ function servingHistory(db: DatabaseSync, decision: string, card: string) {
     const repeated = !!next || rows.slice(0, i).some(row => row.session === session);
     const belongs = (at: string | null) => !repeated || !!at && at >= String(assigned) && (!next || at < String(next.assigned));
     const events: Event[] = [];
-    for (const row of actions.all(card, card, session)) {
+    for (const row of assignmentEvents(db, card, String(session))) {
       const at = row.at === null ? null : String(row.at);
       if (!belongs(at)) continue;
       events.push({ kind: String(row.kind), at });
@@ -64,7 +54,7 @@ function servingHistory(db: DatabaseSync, decision: string, card: string) {
   });
 }
 
-function preparedExercises(db: DatabaseSync, decision: string, card: QueuedCard, attempts: RecordedAttempt[]) {
+function preparedExercises(db: Store, decision: string, card: QueuedCard, attempts: RecordedAttempt[]) {
   const exercise = (c: QueuedCard) => ({
     ...preparedWriting(db, decision, card, c, attempts),
     kind: c.kind, prompt: c.prompt, hint: c.hint, translation: c.translation, choices: c.choices,
@@ -78,19 +68,19 @@ function preparedExercises(db: DatabaseSync, decision: string, card: QueuedCard,
   return paired ? [exercise(card), exercise(paired)] : [exercise(card)];
 }
 
-export function preparationTrace(db: DatabaseSync, action: ActivityRow, spans: ActivityRow[]) {
+export function preparationTrace(db: Store, action: ActivityRow, spans: ActivityRow[]) {
   const legacyWriter = action.label === 'Previously queued · Prepare curated practice';
   const legacyComparison = action.label === 'Previously queued · Curate practice';
   if (!legacyWriter && !legacyComparison && !action.label.startsWith('Scheduled reviews · ') &&
       !action.label.startsWith('Curate practice · ')) return;
   const writers = spans.filter(s => s.kind === 'job' && s.label.startsWith('Prepare curated practice'));
   const reference = action.reference ?? writers[0]?.reference;
-  if (!reference || !db.prepare("SELECT 1 FROM sqlite_schema WHERE name='curation_passes'").get()) return null;
+  if (!reference || !hasComparisons(db)) return null;
   // Before scheduled checks had a row, the fallback action covered just one
   // decision. Don't attribute its costs or calls to the rest of that pass.
-  const single = legacyWriter && db.prepare('SELECT pass FROM curation_decisions WHERE id=?').get(reference);
+  const single = legacyWriter && decisionPass(db, reference);
   const id = single ? String(single.pass) : reference;
-  const pass = db.prepare('SELECT trigger,review_cause,failure FROM curation_passes WHERE id=?').get(id);
+  const pass = comparisonOutcome(db, id);
   if (!pass) return null;
   const scheduled = pass.trigger === 'schedule';
   const trigger = scheduled ? reviewTriggerLabel(pass.review_cause)

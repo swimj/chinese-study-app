@@ -1,6 +1,7 @@
 import { createHash, createPublicKey } from 'node:crypto';
 import { Pool } from 'pg';
-import { openLanguageRelease } from '../reader-language-release.ts';
+import type { LanguageRelease } from '../reader-language.ts';
+import { hostedRelease, openHostedRelease } from './language.ts';
 import { versions } from './storage/admin.ts';
 
 function required(key: string) {
@@ -34,7 +35,9 @@ export function browserConfig() {
   if (key.asymmetricKeyType !== 'rsa' || (key.asymmetricKeyDetails?.modulusLength ?? 0) < 2048) {
     throw new Error('Expected Clerk RSA public key');
   }
-  return { issuer, publishable, key, origin: origin('JOURNAL_ORIGIN') };
+  const local = instance === 'development' && process.env.JOURNAL_SOCKET &&
+    process.env.JOURNAL_ORIGIN === 'http://127.0.0.1:' + webAddress().port;
+  return { issuer, publishable, key, origin: local ? required('JOURNAL_ORIGIN') : origin('JOURNAL_ORIGIN') };
 }
 
 function portNumber(value: string) {
@@ -44,11 +47,11 @@ function portNumber(value: string) {
 
 export function webAddress() {
   return process.env.JOURNAL_DB_HOST === undefined
-    ? { host: '127.0.0.1', port: 8787 }
+    ? { host: '127.0.0.1', port: portNumber(process.env.PORT ?? '8787') }
     : { host: '::', port: portNumber(required('PORT')) };
 }
 
-export async function database(role: 'web' | 'worker' | 'migrator' | 'importer' | 'restore') {
+export async function database(role: 'web' | 'worker' | 'migrator' | 'importer') {
   const { JOURNAL_SOCKET: socket, JOURNAL_DB_HOST: tcp, JOURNAL_TUNNEL_PORT: tunnel } = process.env;
   if ([socket, tcp, tunnel].filter(value => value !== undefined).length !== 1) {
     throw new Error('Choose one database transport');
@@ -60,9 +63,9 @@ export async function database(role: 'web' | 'worker' | 'migrator' | 'importer' 
   if (tunnel !== undefined && (role === 'web' || role === 'worker')) throw new Error('Operator tunnel only');
   const host = socket ?? tcp ?? '127.0.0.1';
   const port = tunnel === undefined ? 5432 : portNumber(tunnel);
-  if (role === 'restore' && tcp !== undefined) throw new Error('Use the offline operator tunnel');
-  const user = role === 'restore' ? 'postgres' : 'journal_' + role;
-  const pool = new Pool({ user, host, port, database: 'journal',
+  const user = 'journal_' + role;
+  const name = socket && process.env.JOURNAL_DATABASE || 'journal';
+  const pool = new Pool({ user, host, port, database: name, max: role === 'worker' ? 32 : 10,
     password: required('JOURNAL_DB_PASSWORD'), connectionTimeoutMillis: 5000, statement_timeout: 10000 });
   // pg removes broken idle clients and reports them on the pool. Without
   // a listener the error event alone would terminate a healthy process.
@@ -80,23 +83,19 @@ export async function database(role: 'web' | 'worker' | 'migrator' | 'importer' 
   return pool;
 }
 
-export const hostedRelease = {
-  id: 'v1', digest: '0a562e35c65f1bb8bd265d5cff41d3b9d5d741b3fe07b19f4b6f970bb863ef31',
-} as const;
+export { hostedRelease };
 
 export function checkLanguageRelease() {
+  if (process.env.JOURNAL_SOCKET && process.env.JOURNAL_LANGUAGE_RELEASE === 'seed') return;
   if (process.env.JOURNAL_LANGUAGE_RELEASE && process.env.JOURNAL_LANGUAGE_RELEASE !== hostedRelease.id) {
     throw new Error('Expected language release v1');
   }
 }
 
+export function start(role: 'web'): Promise<{ pool: Pool }>;
+export function start(role: 'worker'): Promise<{ pool: Pool; release: LanguageRelease }>;
 export async function start(role: 'web' | 'worker') {
-  if (process.versions.node !== '24.24.0') throw new Error('Use Node 24.24.0');
   checkLanguageRelease();
-  const release = openLanguageRelease(hostedRelease.id);
-  if (release.identity.digest !== hostedRelease.digest) {
-    throw new Error('Unexpected v1 language manifest');
-  }
   const pool = await database(role);
   try {
     const { rows } = await pool.query('select journal.schema_versions() as versions');
@@ -105,5 +104,10 @@ export async function start(role: 'web' | 'worker') {
     await pool.end();
     throw new Error('Missing or incompatible Journal migrations. Run the offline migrator.');
   }
-  return { pool, release };
+  if (role === 'web') return { pool };
+  try { return { pool, release: await openHostedRelease(pool) }; }
+  catch (error) {
+    await pool.end();
+    throw error;
+  }
 }

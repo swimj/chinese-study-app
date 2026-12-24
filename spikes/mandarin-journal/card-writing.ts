@@ -1,4 +1,5 @@
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
+import { successfulCalls, callbackSource, retryJudgment } from './curation-storage.ts';
 import type { RecordedAttempt } from './curation-history.ts';
 import type { QueuedCard } from './journal.ts';
 
@@ -10,13 +11,9 @@ export function pairedExercise(card: QueuedCard): QueuedCard | undefined {
   });
 }
 
-function hasActivity(db: DatabaseSync) {
-  return db.prepare("SELECT 1 FROM sqlite_schema WHERE name='activity_spans'").get();
-}
-
 // A successful provider response can still be a rejected draft. Start at the
 // committed attempt and follow only its exact job link, never timeline order.
-export function preparedWriting(db: DatabaseSync, decision: string, root: QueuedCard,
+export function preparedWriting(db: Store, decision: string, root: QueuedCard,
   card: QueuedCard, attempts: RecordedAttempt[]): Partial<CardWriting> | undefined {
   const saved = root.id === card.id ? root : pairedExercise(root);
   if (saved?.id !== card.id || saved.prompt !== card.prompt || saved.answer !== card.answer) return;
@@ -32,13 +29,9 @@ export function preparedWriting(db: DatabaseSync, decision: string, root: Queued
   const writer = root.kind === 'reminder' ? 'reminder' : root.kind === 'refresh' ? 'refresh'
     : root.correction ? 'correctionLesson' : root.contrastPair ? 'contrastLesson'
     : lesson ? 'teach' : 'practiceGen';
-  if (receipt.activitySpanId && hasActivity(db)) {
-    const calls = db.prepare(`SELECT r.label,r.finishedAt FROM activity_spans j JOIN activity_spans r
-      ON r.actionId=j.actionId AND r.parentId=j.id
-      WHERE j.id=? AND j.reference=? AND j.kind='job' AND r.kind IN ('run','model') AND r.outcome='ok'
-        AND r.finishedAt IS NOT NULL`)
-      .all(receipt.activitySpanId, decision)
-      .filter(r => String(r.label).split('-')[0] === writer);
+  if (receipt.activitySpanId) {
+    const calls = successfulCalls(db, decision, receipt.activitySpanId)
+      .filter(r => r.finishedAt !== null && String(r.label).split('-')[0] === writer);
     if (calls.length === 1)
       return { writerVersion: String(calls[0].label), writtenAt: String(calls[0].finishedAt) };
   }
@@ -49,20 +42,14 @@ export function preparedWriting(db: DatabaseSync, decision: string, root: Queued
 
 // An old callback event identifies both the actual cue and the answer whose
 // feedback wrote it. A retry can share that answer ID while showing another cue.
-export function callbackWriting(db: DatabaseSync, card: QueuedCard): Partial<CardWriting> | undefined {
+export function callbackWriting(db: Store, card: QueuedCard): Partial<CardWriting> | undefined {
   if (!card.sourceAnswerId) return;
-  const event = db.prepare(`SELECT ref FROM events WHERE kind='callback'
-    AND context_json->>'$.cardId'=? AND context_json->>'$.prompt'=?`).get(card.id, card.prompt);
+  const event = callbackSource(db, card);
   if (!event?.ref) return;
-  if (hasActivity(db)) {
-    const calls = db.prepare(`SELECT r.label,r.finishedAt FROM activity_spans a JOIN activity_spans r
-      ON r.actionId=a.actionId AND r.parentId=a.id
-      WHERE a.reference=? AND a.kind IN ('action','job') AND r.kind IN ('run','model') AND r.outcome='ok'
-        AND (r.label='feedback' OR r.label GLOB 'feedback-v[0-9]*')`).all(event.ref);
-    if (calls.length === 1 && calls[0].finishedAt)
-      return { writerVersion: String(calls[0].label), writtenAt: String(calls[0].finishedAt) };
-  }
-  const judgment = db.prepare(`SELECT at,body_json->>'$.prompt' AS prompt FROM judgments
-    WHERE event_id=? AND source='tutor' AND body_json->>'$.kind'='retry'`).get(event.ref);
+  const calls = successfulCalls(db, String(event.ref))
+    .filter(r => r.label === 'feedback' || /^feedback-v[0-9]/u.test(String(r.label)));
+  if (calls.length === 1 && calls[0].finishedAt)
+    return { writerVersion: String(calls[0].label), writtenAt: String(calls[0].finishedAt) };
+  const judgment = retryJudgment(db, String(event.ref));
   if (judgment?.prompt) return { writerVersion: String(judgment.prompt), writtenAt: String(judgment.at) };
 }

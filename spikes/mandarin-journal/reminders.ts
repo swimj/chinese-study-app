@@ -1,4 +1,5 @@
-import type { DatabaseSync } from 'node:sqlite';
+import { unflagged } from './record.ts';
+import type { Store } from './unit.ts';
 import { addDays, learningDay } from './day.ts';
 
 const daysAfterResponse = new Map([['Good reminder', 3], ["I've got this", 21]]);
@@ -6,16 +7,13 @@ export const reminderResponses = [...daysAfterResponse.keys()];
 export type Reminder = { pieceId: string; form: string; meaning: string; context?: string };
 
 /** Each piece keeps its own sense and return window. Flags discount the response they name. */
-export function reminderDays(db: DatabaseSync, zone: string): Map<string, string> {
+export function reminderDays(db: Store, zone: string): Map<string, string> {
   const days = new Map<string, string>();
-  const rows = db.prepare(`SELECT json_extract(context_json, '$.pieceId') piece, at, text FROM events
-    WHERE kind = 'reminder' AND at IS NOT NULL
-    AND id NOT IN (SELECT ref FROM events WHERE kind = 'flag' AND ref IS NOT NULL)
-    ORDER BY seq`).all();
-  for (const { piece, at, text } of rows) {
-    const interval = daysAfterResponse.get(String(text));
+  for (const { context, at, text } of unflagged(db, 'reminder')) {
+    const piece = context.pieceId;
+    const interval = daysAfterResponse.get(text);
     if (typeof piece !== 'string' || interval === undefined) throw new Error('Invalid recorded reminder response');
-    days.set(piece, addDays(learningDay(String(at), zone), interval));
+    days.set(piece, addDays(learningDay(at!, zone), interval));
   }
   return days;
 }

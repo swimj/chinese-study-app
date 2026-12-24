@@ -1,7 +1,8 @@
+import type { JournalStorage } from './journal-storage.ts';
 import { Agent, user } from '@openai/agents';
 import { z } from 'zod';
 import { agentRun, journalRunner } from './agent-activity.ts';
-import { attachmentIdSchema, readAttachment } from './attachments.ts';
+import { attachmentIdSchema, fetchAttachment } from './attachments.ts';
 import { captureFocusSchema, captureIntentSchema } from './situations/capture.ts';
 import { TUTOR_MODEL } from './tutor.ts';
 
@@ -57,8 +58,8 @@ function validateGuide(input: GuideRequest, result: Guide | undefined): Guide {
   };
 }
 
-export async function guideCapture(input: GuideRequest, mode: 'demo' | 'live', storage: string): Promise<Guide> {
-  const image = input.kind === 'photo' ? readAttachment(storage, input.attachmentId) : undefined;
+export async function guideCapture(input: GuideRequest, mode: 'demo' | 'live', storage: JournalStorage): Promise<Guide> {
+  const image = input.kind === 'photo' ? await fetchAttachment(storage, input.attachmentId) : undefined;
   if (mode === 'demo') return validateGuide(input, demoGuide(input));
   const text = JSON.stringify({
     kind: input.kind, text: input.text, focus: input.kind === 'photo' ? input.focus : undefined,

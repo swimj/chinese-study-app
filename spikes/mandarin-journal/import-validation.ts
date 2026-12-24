@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import type { Unit } from './unit.ts';
 import type { ReadingDocument, WebReading } from './reading.ts';
 
 export type Verdict = 'reading' | 'verification' | 'access' | 'unavailable' | 'uncertain';
@@ -92,12 +93,20 @@ export class ImportPreview extends ImportError {
 export function createImportReviewer(
   download: (url: URL) => Promise<WebReading>,
   judge?: (sample: Sample) => Promise<Verdict>,
+  previews?: Unit,
 ) {
-  // Only the single learner's latest review is outstanding. Confirmation saves
-  // exactly what was previewed, even when the source changes between clicks.
-  let pending: { url: string; token: string; document: WebReading } | undefined;
+  // Locally the latest preview lives for the server session. Hosted tabs
+  // can confirm independent snapshots, even on a replacement worker.
+  type Preview = { url: string; token: string; document: WebReading };
+  let latest: Preview | undefined;
+  function find(token: string): Preview | undefined {
+    if (!previews) return latest;
+    const row = previews.previews.get(token);
+    if (row) return JSON.parse(String(row.body));
+  }
   return async (url: URL, acceptPreview?: string) => {
     if (acceptPreview) {
+      const pending = find(acceptPreview);
       if (!pending || pending.token !== acceptPreview || pending.url !== url.href)
         throw new ImportError(422, 'That preview expired. Import the URL again to review its current text.');
       return pending.document;
@@ -122,7 +131,9 @@ export function createImportReviewer(
       access: 'This looks like an access or sign-in notice. Is this the text you wanted?',
       unavailable: 'This looks like a notice that the page is unavailable. Is this the text you wanted?',
     }[verdict];
-    pending = { url: url.href, token: randomUUID(), document: doc };
+    const pending = { url: url.href, token: randomUUID(), document: doc };
+    if (previews) previews.previews.set(pending.token, { created_at: new Date().toISOString(), body: JSON.stringify(pending) });
+    else latest = pending;
     throw new ImportPreview(doc, pending.token, message, verdict === 'verification' ? true : undefined);
   };
 }

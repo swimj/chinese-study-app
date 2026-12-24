@@ -56,4 +56,4 @@ After × the request had `source: "Journal"` and no `sourceLabel`. The demo answ
 - **Record.** For ordinary asks both `journal.body.tutor` turns kept the resolved `source` and any `reference`. The learner turn also kept `sourceLabel`. The `ask` event kept surface, optional `ref`, text, `context.respondingTo` and `tutorSaid`. `respondingTo` takes the first 600 characters.
 - **Practice.** Running [collectCuration](../curation-pool.ts) and [curationView](../curation-view.ts) on the fixture put 透透气 in both the 散场 question’s evidence and candidate material. Curation takes up to 400 characters of `respondingTo`. [Language notices](../situations/notice.ts) use it to interpret learner text. A save can copy the source, as can a practice request’s `encounter`. Whether this changes a judgment or exercise is untested.
 
-[Hosted](../hosted/public/journal.js) scopes Tutor follow-ups to a saved piece and lacks this shared selection.
+The [hosted Journal](hosted-service.md) uses the same Tutor selection and follow-up code.

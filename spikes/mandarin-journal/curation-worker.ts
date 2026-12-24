@@ -1,11 +1,15 @@
-import { materialOnly, openWritingEnabled } from './open-writing.ts';
+import { atomic } from './journal-repository.ts';
+import type { JournalStorage } from './journal-storage.ts';
+import { materialOnly } from './open-writing.ts';
 // Comparisons only add plans. The original decision owns the card through
 // preparation, temporary holds, assignment or concrete retirement.
 import { randomUUID } from 'node:crypto';
 import { statSync } from 'node:fs';
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
+import * as storage from './curation-storage.ts';
+export { initializeCuration, waitingExercises } from './curation-storage.ts';
 import type { ActivityStore } from './activity.ts';
-import { addPrior, appendPass, initializeHistory, reviewTriggerLabel, tutorTriggers,
+import { addPrior, appendPass, reviewTriggerLabel, tutorTriggers,
   type HistoricalDecision, type ReviewTrigger } from './curation-history.ts';
 import { collectCuration, type Candidate } from './curation-pool.ts';
 import { curate, honorRequests, instructions, version, type Group } from './curation-report.ts';
@@ -13,8 +17,6 @@ import { coverage, dailyOpenings, inventory, requested, scheduled, scheduledTarg
 import { curationView, type CurationView } from './curation-view.ts';
 import { learningDay, practiceDay } from './day.ts';
 import type { QueuedCard, State } from './journal.ts';
-import { initializeRequests } from './practice-requests.ts';
-import { transaction } from './practice-storage.ts';
 import type { CardKind } from './session.ts';
 import { TUTOR_MODEL, type PreparationRetry } from './tutor.ts';
 
@@ -43,8 +45,8 @@ export type ReviewCandidate = Candidate & {
   practice: NonNullable<Candidate['practice']> & { stage: 'scheduled' | 'checkup' | 'comparison'; due: string };
 };
 type Options = {
-  db: DatabaseSync;
-  path: string;
+  db: Store;
+  path: JournalStorage;
   zone: () => string;
   compare?: Compare;
   review: (passId: string) => Promise<void>;
@@ -71,52 +73,6 @@ function reviewBatch(id: string, at: string, cause: unknown) {
 }
 const QUIET_MS = 10 * 60_000;
 const inFlight = new Set<string>();
-
-export function initializeCuration(db: DatabaseSync) {
-  initializeHistory(db);
-  db.exec(`
-    CREATE TABLE IF NOT EXISTS curation_preparations(
-      decision TEXT PRIMARY KEY REFERENCES curation_decisions(id), revision TEXT NOT NULL,
-      status TEXT NOT NULL, at TEXT NOT NULL, detail TEXT NOT NULL, card TEXT, plan TEXT NOT NULL,
-      attempts TEXT NOT NULL DEFAULT '[]');
-    CREATE INDEX IF NOT EXISTS curation_prepared ON curation_preparations(status);
-    CREATE TABLE IF NOT EXISTS curation_servings(
-      session TEXT NOT NULL, card TEXT NOT NULL, position INTEGER NOT NULL, at TEXT NOT NULL,
-      decision TEXT REFERENCES curation_decisions(id), reason TEXT NOT NULL, detail TEXT NOT NULL,
-      PRIMARY KEY(session,card,position));
-    CREATE TABLE IF NOT EXISTS curation_worker(
-      id INTEGER PRIMARY KEY CHECK (id=1), pid INTEGER, owner TEXT, compared TEXT);
-    INSERT OR IGNORE INTO curation_worker(id) VALUES (1);
-  `);
-  initializeRequests(db);
-  // An older server may still own a comparison or request writer outside
-  // SQLite. Its publication must obey the new policy even on that connection.
-  if (openWritingEnabled) db.exec('DROP TRIGGER IF EXISTS pause_open_writing');
-  else db.exec(`CREATE TRIGGER IF NOT EXISTS pause_open_writing
-    AFTER UPDATE OF status ON curation_preparations
-    WHEN NEW.status='ready' AND NEW.card->>'kind'='open'
-    BEGIN
-      UPDATE practice_requests SET decision=NULL WHERE decision=NEW.decision;
-      UPDATE curation_preparations SET status='invalidated',detail='Open writing paused' WHERE decision=NEW.decision;
-    END`);
-  // A review writer can be running when Daily mix needs its next tutor batch.
-  // Keep both claims on the same singleton, independent across server handles.
-  if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_worker') WHERE name='review_owner'").get())
-    db.exec('ALTER TABLE curation_worker ADD COLUMN review_pid INTEGER; ALTER TABLE curation_worker ADD COLUMN review_owner TEXT');
-  // Remember the first rejection if we restart mid-retry.
-  if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_preparations') WHERE name='attempts'").get())
-    db.exec("ALTER TABLE curation_preparations ADD COLUMN attempts TEXT NOT NULL DEFAULT '[]'");
-  if (!db.prepare("SELECT 1 FROM pragma_table_info('curation_preparations') WHERE name='retired_in'").get()) {
-    // Only the old speculative tail expires. Preserve requests, attempts
-    // awaiting retry and every validated card, including a legacy fallback.
-    db.exec(`ALTER TABLE curation_preparations ADD COLUMN retired_in TEXT;
-      UPDATE curation_preparations SET retired_in='legacy' WHERE status='invalidated';
-      UPDATE curation_preparations SET status='ready',detail='Kept on upgrade' WHERE status='reserve';
-      UPDATE curation_preparations SET status='deferred',detail='Unwritten legacy ranking'
-        WHERE status='selected' AND card IS NULL AND json_array_length(attempts)=0
-        AND NOT EXISTS (SELECT 1 FROM practice_requests r WHERE r.decision=curation_preparations.decision)`);
-  }
-}
 
 function selection(group: Selection['group'], members: Candidate[], data: Snapshot): Selection {
   return { group, members, cutoff: data.input.cutoff, forms: group.pair ?? [...new Set(members.flatMap(c => c.forms))],
@@ -166,23 +122,19 @@ function resumeAttempt(json: string, plan: Plan): Rejection {
 }
 
 type Row = Stock & { rejection?: Rejection };
-function pool(db: DatabaseSync): Row[] {
-  return db.prepare(`SELECT p.plan,p.card,
-      CASE WHEN p.status='selected' THEN p.attempts->0 END AS rejection FROM curation_preparations p
-    JOIN curation_decisions d ON d.id=p.decision
-    WHERE p.status IN ('selected','ready')
-    ORDER BY EXISTS(SELECT 1 FROM practice_requests r WHERE r.decision=p.decision) DESC, d.rank, p.rowid`).all().map(row => {
-      const plan: Plan = JSON.parse(String(row.plan));
-      return { plan,
-        rejection: row.rejection ? resumeAttempt(String(row.rejection), plan) : undefined,
-        card: row.card ? JSON.parse(String(row.card)) : null,
-      };
-    });
+function pool(db: Store): Row[] {
+  return storage.currentPreparations(db).map(row => {
+    const plan: Plan = JSON.parse(String(row.plan));
+    return { plan,
+      rejection: row.rejection ? resumeAttempt(String(row.rejection), plan) : undefined,
+      card: row.card ? JSON.parse(String(row.card)) : null,
+    };
+  });
 }
 
 // Tutor ranks are local to a comparison. A new batch's first review
 // must not jump ahead of an older review still waiting from another batch.
-function orderedPool(db: DatabaseSync, preferReview: boolean) {
+function orderedPool(db: Store, preferReview: boolean) {
   const priority = ({ plan, card }: Row) => requested(plan) ? 0 : scheduled(plan, card) === preferReview ? 1 : 2;
   return pool(db).sort((a, b) => {
     const order = priority(a) - priority(b);
@@ -194,20 +146,13 @@ function orderedPool(db: DatabaseSync, preferReview: boolean) {
   });
 }
 
-export function waitingExercises(db: DatabaseSync) {
-  return db.prepare("SELECT card FROM curation_preparations WHERE status='ready' AND card IS NOT NULL")
-    .all().map(row => JSON.parse(String(row.card)) as QueuedCard);
-}
-
-function change(db: DatabaseSync, id: string, status: string, detail: string, card?: QueuedCard) {
-  db.prepare('UPDATE curation_preparations SET status=?, at=?, detail=?, card=coalesce(?,card) WHERE decision=?')
-    .run(status, new Date().toISOString(), detail, card ? JSON.stringify(card) : null, id);
+function change(db: Store, id: string, status: string, detail: string, card?: QueuedCard) {
+  storage.changeStatus(db, id, status, detail, card);
   if (status === 'failed' || status === 'invalidated') {
-    for (const row of db.prepare('SELECT title FROM practice_requests WHERE decision=?').all(id)) {
+    for (const row of storage.requestTitles(db, id)) {
       const activity = { id: randomUUID(), at: new Date().toISOString(), source: 'Practice',
         text: 'Couldn’t prepare the practice you requested for ' + row.title + '.' };
-      db.prepare("UPDATE journal SET body=json_insert(body,'$.activity[#]',json(?)),revision=revision+1 WHERE id=1")
-        .run(JSON.stringify(activity));
+      storage.addActivity(db, activity);
     }
   }
 }
@@ -216,37 +161,34 @@ function change(db: DatabaseSync, id: string, status: string, detail: string, ca
 // outside SQLite will see the changed status before publishing its result.
 // Return unanswered requests to comparison, retaining the original decision,
 // card and attempt log. Never detach a request from an answered card.
-export function retireOpenWriting(db: DatabaseSync, removed: Set<string>) {
+export function retireOpenWriting(db: Store, removed: Set<string>) {
   for (const { plan, card, rejection } of pool(db)) {
     if (card?.kind === 'open' || !card && !requested(plan) &&
         (rejection?.kind === 'open' || materialOnly(plan.group, plan.members))) removed.add(plan.id);
   }
   for (const decision of removed) {
-    db.prepare('UPDATE practice_requests SET decision=NULL WHERE decision=?').run(decision);
+    storage.releaseRequests(db, decision);
     change(db, decision, 'invalidated', 'Open writing paused');
   }
 }
 
-export function invalidatePlans(db: DatabaseSync, forms: string[], event?: string) {
+export function invalidatePlans(db: Store, forms: string[], event?: string) {
   for (const { plan } of pool(db)) {
     if (event ? plan.events.includes(event) : forms.some(form => plan.forms.includes(form)))
       change(db, plan.id, 'invalidated', event ? 'Flagged evidence' : 'Withdrawn form');
   }
 }
 
-function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[], retired: ReturnType<Options['retirement']>) {
+function publish(db: Store, data: Snapshot, history: HistoricalDecision[], retired: ReturnType<Options['retirement']>) {
   const selected = history.filter(item => item.group.decision === 'selected').map((item): Plan => ({
     ...item, ...selection(item.group, item.members, data),
   }));
-  const insert = db.prepare(`INSERT INTO curation_preparations(decision,revision,status,at,detail,plan)
-    VALUES (?,?,'selected',?,'Awaiting preparation',?)`);
   for (const plan of selected) {
-    insert.run(plan.id, plan.revision, new Date().toISOString(), JSON.stringify(plan));
+    storage.addPreparation(db, plan);
     for (const member of plan.members) {
       if (!member.request) continue;
-      const bound = db.prepare('UPDATE practice_requests SET decision=? WHERE event=? AND decision IS NULL')
-        .run(plan.id, member.request.eventId);
-      if (!bound.changes) throw new Error('Practice request already bound to a preparation');
+      if (!storage.bindRequest(db, member.request.eventId, plan.id))
+        throw new Error('Practice request already bound to a preparation');
     }
     const reason = retired(plan);
     if (reason) change(db, plan.id, requested(plan) ? 'failed' : 'invalidated', reason);
@@ -254,16 +196,16 @@ function publish(db: DatabaseSync, data: Snapshot, history: HistoricalDecision[]
   return selected;
 }
 
-function alive(pid: number, owner: string) {
-  if (pid === process.pid) return inFlight.has(owner);
+function alive(lease: ReturnType<typeof storage.holder>) {
+  if (!lease) return false;
+  const { pid, owner } = lease;
+  if (pid === null || pid === process.pid) return inFlight.has(owner);
   try { process.kill(pid, 0); return true; }
   catch (e) { return (e as NodeJS.ErrnoException).code !== 'ESRCH'; }
 }
 
-export function preparationWorkers(db: DatabaseSync) {
-  const row = db.prepare('SELECT pid,owner,review_pid,review_owner FROM curation_worker').get()!;
-  return { tutor: !!row.owner && alive(Number(row.pid), String(row.owner)),
-    schedule: !!row.review_owner && alive(Number(row.review_pid), String(row.review_owner)) };
+export function preparationWorkers(db: Store) {
+  return { tutor: alive(storage.holder(db, '')), schedule: alive(storage.holder(db, 'review_')) };
 }
 
 export function curationWorker(options: Options) {
@@ -273,22 +215,22 @@ export function curationWorker(options: Options) {
   const running: Partial<Record<Work, Promise<void>>> = {};
   let reviewsPending: ReviewTrigger | undefined;
   let trigger: Trigger | undefined;
-  let dirtyAt: number | undefined;
-  let day = practiceDay(new Date(), options.zone());
+  const previous = typeof path === 'string' ? undefined : path.continuation;
+  let dirtyAt = previous?.quietAt === undefined ? undefined : previous.quietAt - QUIET_MS;
+  let day = previous?.day ?? practiceDay(new Date(), options.zone());
   // Moving through the deck may open room for another review, but should
   // never keep retrying a failed writer. A later routine check can try again.
   const deferredReviews = new Set<string>();
-  let calendar = learningDay(new Date(), options.zone());
-  const write = <T>(work: () => T) => transaction(db, 'BEGIN IMMEDIATE', work);
+  let calendar = previous?.calendar ?? learningDay(new Date(), options.zone());
+  const write = <T>(work: () => T) => atomic(db, work);
 
   // The SQLite row coordinates all handles, including another server. A dead
   // owner cannot strand the queue after a crash. No wall-clock lease can lapse
   // in the middle of an unusually long comparison.
   function claim(owner: string, prefix: '' | 'review_') {
     return write(() => {
-      const row = db.prepare(`SELECT ${prefix}pid AS pid, ${prefix}owner AS owner FROM curation_worker`).get()!;
-      if (row.owner && alive(Number(row.pid), String(row.owner))) return false;
-      db.prepare(`UPDATE curation_worker SET ${prefix}pid=?,${prefix}owner=?`).run(process.pid, owner);
+      if (alive(storage.holder(db, prefix))) return false;
+      storage.acquire(db, prefix, owner);
       inFlight.add(owner);
       return true;
     });
@@ -318,17 +260,15 @@ export function curationWorker(options: Options) {
       if (scheduled(row.plan, row.card)) reviewHeld = true;
       else held = true;
     }
-    const worker = db.prepare('SELECT pid,owner FROM curation_worker').get()!;
-    if (!held && worker.owner && alive(Number(worker.pid), String(worker.owner))) return 'preparing';
+    if (!held && alive(storage.holder(db, ''))) return 'preparing';
     if (!held && trigger) return 'checking';
     // A short or empty selection is a valid judgment. A batch that tried to
     // write cards and produced none is different, including rejected retries.
-    const latest = db.prepare("SELECT id,failure FROM curation_passes WHERE trigger!='schedule' ORDER BY seq DESC LIMIT 1").get();
+    const latest = storage.latestComparison(db);
     if (latest) {
-      const failed = db.prepare(`SELECT count(*) FROM curation_decisions d
-        JOIN curation_preparations p ON p.decision=d.id WHERE d.pass=?
-        HAVING count(p.card)=0 AND
-          sum(p.status='failed' OR (p.status='deferred' AND json_array_length(p.attempts)>0))>0`).get(latest.id);
+      const attempts = storage.preparationResults(db, String(latest.id));
+      const failed = !attempts.some(row => row.prepared) &&
+        attempts.some(row => row.status === 'failed' || row.status === 'deferred' && Number(row.attempts) > 0);
       if (latest.failure !== null || failed) return 'failed';
     }
     return held || reviewHeld ? 'later' : 'empty';
@@ -336,8 +276,7 @@ export function curationWorker(options: Options) {
 
   function due(why: Trigger) {
     const { supply, pending, daily, vacancies } = recheck();
-    const request = db.prepare('SELECT 1 FROM practice_requests WHERE decision IS NULL LIMIT 1').get();
-    if (request) return { review: true };
+    if (storage.hasWaitingRequest(db)) return { review: true };
     if (why === 'manual') return { review: vacancies > 0 };
     if (why !== 'request' && supply + pending < daily && !options.sitting()) return { review: true };
   }
@@ -406,12 +345,10 @@ export function curationWorker(options: Options) {
     const now = new Date(), zone = options.zone();
     const input: Snapshot['input'] = {
       asOf: now.toISOString(), today: learningDay(now, zone), zone,
-      cutoff: Number(db.prepare('SELECT max(seq) AS n FROM events').get()!.n),
+      cutoff: storage.latestEvent(db),
       candidates, excluded: {}, evidence: [], lookupLedger: false,
     };
-    const eventIds: Snapshot['eventIds'] = {};
-    for (const seq of candidates.flatMap(c => c.events))
-      eventIds[seq] = String(db.prepare('SELECT id FROM events WHERE seq=?').get(seq)!.id);
+    const eventIds = storage.eventReferences(db, candidates.flatMap(c => c.events));
     const data = { input, eventIds };
     const groups = candidates.map((c, i): Group => {
       const rationale = c.practice.stage === 'comparison'
@@ -434,8 +371,7 @@ export function curationWorker(options: Options) {
   // The queue can contain unfinished selections from several checks, even
   // when this wake selected nothing. Never infer ownership from the wake.
   function selectingCheck(decision: string) {
-    const pass = db.prepare(`SELECT c.id,c.at,c.review_cause FROM curation_decisions d
-      JOIN curation_passes c ON c.id=d.pass WHERE d.id=? AND c.trigger='schedule'`).get(decision);
+    const pass = storage.selectingPass(db, decision);
     if (pass) return reviewBatch(String(pass.id), String(pass.at), pass.review_cause);
   }
 
@@ -471,10 +407,9 @@ export function curationWorker(options: Options) {
       if (closed) return;
       write(() => {
         function record(outcome: string, reason: string, attempt?: WriterAttempt) {
-          db.prepare(`UPDATE curation_preparations SET attempts=json_insert(attempts,'$[#]',json(?)) WHERE decision=?`)
-            .run(JSON.stringify({ at: new Date().toISOString(), outcome, reason, ...attempt, activitySpanId }), plan.id);
+          storage.recordAttempt(db, plan.id, { at: new Date().toISOString(), outcome, reason, ...attempt, activitySpanId });
         }
-        const row = db.prepare('SELECT status,detail FROM curation_preparations WHERE decision=?').get(plan.id)!;
+        const row = storage.selectionStatus(db, plan.id);
         if (row.status !== 'selected') return record(String(row.status), String(row.detail));
         const reason = options.retirement()(plan);
         if (reason) {
@@ -531,13 +466,12 @@ export function curationWorker(options: Options) {
         if (!closed && run) write(() => {
           // A source for a different card may have changed during a writer call.
           recheck();
-          db.prepare(`UPDATE curation_preparations SET retired_in=?
-            WHERE status='invalidated' AND retired_in IS NULL`).run(id);
+          storage.markRetired(db, id);
         });
       }
     } finally {
       inFlight.delete(owner);
-      if (!closed) db.prepare(`UPDATE curation_worker SET ${prefix}pid=NULL,${prefix}owner=NULL WHERE ${prefix}owner=?`).run(owner);
+      if (!closed) storage.release(db, prefix, owner);
     }
   }
 
@@ -564,12 +498,8 @@ export function curationWorker(options: Options) {
   // Monitor committed evidence, including judgments made on other connections
   // and the immutable lookup directory. Reading positions also call dirty().
   function stamp() {
-    const counts = db.prepare(`SELECT (SELECT max(seq) FROM events) AS e,
-      (SELECT max(rowid) FROM judgments) AS j, (SELECT max(id) FROM teaching_events) AS t,
-      (SELECT max(id) FROM targets) AS f, (SELECT revision FROM journal) AS journal`).get();
-    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='lookup_admissions'").get())
-      Object.assign(counts!, db.prepare('SELECT max(rowid) AS admission FROM lookup_admissions').get());
-    return JSON.stringify(counts) + '/' + statSync(path + '.lookups', { throwIfNoEntry: false, bigint: true })?.mtimeNs;
+    const counts = storage.evidenceStamp(db);
+    return JSON.stringify(counts) + '/' + (typeof path === 'string' ? statSync(path + '.lookups', { throwIfNoEntry: false, bigint: true })?.mtimeNs : path.lookupRevision);
   }
   let observed = stamp();
   function tick() {
@@ -598,15 +528,20 @@ export function curationWorker(options: Options) {
   // A crash may have left a committed selection without its action. Repair
   // it before the first check can retire the pick without calling a writer.
   if (options.linkBatch) {
-    const pending = db.prepare(`SELECT c.id,c.at,c.review_cause,p.decision FROM curation_preparations p
-      JOIN curation_decisions d ON d.id=p.decision JOIN curation_passes c ON c.id=d.pass
-      WHERE p.status='selected' AND c.trigger='schedule' AND c.review_cause IS NOT NULL`).all();
+    const pending = storage.pendingCheckLinks(db);
     for (const row of pending) options.linkBatch(reviewBatch(String(row.id), String(row.at), row.review_cause),
       preparationKind, [String(row.decision)]);
   }
   const timer = setInterval(tick, 15_000);
   timer.unref();
-  void wake('restart');
+  // Releasing an idle working set isn't a restart. Carry the quiet
+  // deadline and both learner-local day keys across the handoff.
+  if (typeof path !== 'string') path.park = () => {
+    if (observed !== stamp()) dirtyAt = Date.now();
+    return {calendar,day,quietAt:dirtyAt === undefined ? undefined : dirtyAt + QUIET_MS};
+  };
+  if (previous) tick();
+  else void wake('restart');
   return {
     recheck() { write(recheck); observed = stamp(); dirtyAt = Date.now(); },
     dirty() { observed = stamp(); dirtyAt = Date.now(); },
@@ -623,7 +558,7 @@ export function curationWorker(options: Options) {
 
 export type Availability = 'checking' | 'preparing' | 'failed' | 'later' | 'ready' | 'empty';
 
-export function* inspectPool(db: DatabaseSync, retired: ReturnType<Options['retirement']>, check: ReturnType<Options['checks']>,
+export function* inspectPool(db: Store, retired: ReturnType<Options['retirement']>, check: ReturnType<Options['checks']>,
   preferReview = true) {
   for (const row of orderedPool(db, preferReview)) {
     const { plan, card } = row;
@@ -634,7 +569,7 @@ export function* inspectPool(db: DatabaseSync, retired: ReturnType<Options['reti
 }
 
 type Bypass = { decision: string; reason: string };
-export function takeReady(db: DatabaseSync, retired: ReturnType<Options['retirement']>,
+export function takeReady(db: Store, retired: ReturnType<Options['retirement']>,
   check: ReturnType<Options['checks']>, bypassed: Bypass[], preferReview: boolean) {
   for (const { row: { plan, card }, reason, wait } of inspectPool(db, retired, check, preferReview)) {
     if (reason) change(db, plan.id, 'invalidated', reason);
@@ -647,21 +582,19 @@ export function takeReady(db: DatabaseSync, retired: ReturnType<Options['retirem
   }
 }
 
-export function recordServing(db: DatabaseSync, s: State, card: QueuedCard, detail: object) {
+export function recordServing(db: Store, s: State, card: QueuedCard, detail: object) {
   const p = s.practice;
   const session = p.session!;
   const opener = p.cards.slice(0, p.index).find(c => c.followUp?.id === card.id || c.retry?.id === card.id ||
     c.correctionRecall?.id === card.id || c.id === card.followUpTo);
   const parent = opener?.id ?? card.followUpTo ?? card.retryOf;
   const decision = card.curation?.decision ?? opener?.curation?.decision ??
-    db.prepare('SELECT decision FROM curation_servings WHERE card=? AND decision IS NOT NULL ORDER BY rowid DESC LIMIT 1')
-      .get(parent ?? card.id)?.decision ?? null;
+    storage.parentDecision(db, parent ?? card.id) ?? null;
   const reason = card.retryOf ? 'Retry' :
     parent || card.stage === 'first' ? 'Owed follow-up' :
-    card.purpose === 'settle' && !db.prepare('SELECT 1 FROM practice_requests WHERE decision=?').get(decision)
+    card.purpose === 'settle' && (!decision || !storage.requestTitles(db, decision).length)
       ? 'Review schedule' : card.curation ? 'Prepared opening' :
       card.purpose ? 'Resumed deck' : 'Explicit queue';
-  db.prepare('INSERT OR IGNORE INTO curation_servings VALUES (?,?,?,?,?,?,?)')
-    .run(session.id, card.id, p.index, new Date().toISOString(), decision, reason,
-      JSON.stringify({ ...detail, parent, sourceAnswerId: card.sourceAnswerId, actual: card }));
+  storage.saveServing(db, { session: session.id, card: card.id, position: p.index, at: new Date().toISOString(),
+    decision, reason, detail: JSON.stringify({ ...detail, parent, sourceAnswerId: card.sourceAnswerId, actual: card }) });
 }

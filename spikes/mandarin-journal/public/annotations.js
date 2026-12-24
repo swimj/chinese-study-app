@@ -1,3 +1,4 @@
+import { readDraft, writeDraft } from './session.js';
 import { trackDisplay } from './display.js';
 import { setComposerValue, watchComposer } from './composers.js';
 import { passageLookups } from './reader-lookup.js';
@@ -231,12 +232,12 @@ export function createAnnotations({ submit, getState, canSubmit, getPending, ret
   }
   const draftKey = 'mandarin-journal.annotation-drafts.v1';
   let drafts;
-  try { drafts = new Map(JSON.parse(sessionStorage.getItem(draftKey) || '[]')); }
+  try { drafts = new Map(JSON.parse(readDraft(draftKey) || '[]')); }
   catch { drafts = new Map(); }
   function setDraft(key, value) {
     if (value) drafts.set(key, value);
     else drafts.delete(key);
-    try { sessionStorage.setItem(draftKey, JSON.stringify([...drafts])); }
+    try { writeDraft(draftKey, JSON.stringify([...drafts])); }
     catch { /* In-memory drafts remain available. */ }
   }
   let current, candidate, lookup, lookupTrigger, inFlight, hoverTimer, frame, confirmationTimer;

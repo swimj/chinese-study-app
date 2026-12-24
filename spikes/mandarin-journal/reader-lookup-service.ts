@@ -10,7 +10,7 @@ import type { DecisionPresentation } from './lookup-experiment/decision-question
 import { readProviderMetadata } from './provider-metadata.ts';
 import { characterLookup, passageLookups } from './public/reader-lookup.js';
 import { createReaderCatalog, type ReaderSense } from './reader-catalog.ts';
-import { openLanguageRelease, type LanguageRelease } from './reader-language-release.ts';
+import { openSeedRelease, type LanguageRelease } from './reader-language.ts';
 import type { RecallLexicon } from './recall-typo.ts';
 import { loadDictionary, lookupLocal, withCatalogForms, type LookupInput, type LookupAnswer } from './reader-dictionary.ts';
 import { insideBounds, type TextLookupSource } from './reader-lookup-input.ts';
@@ -88,7 +88,7 @@ function seedDictionary(path: string) {
 export function createLookupService(options: ServiceOptions = {}) {
   // Standalone experiments supply their own seed/pilot snapshot. The server
   // passes the same startup release to the journal catalog and the matcher.
-  const release = options.release ?? openLanguageRelease('seed');
+  const release = options.release ?? openSeedRelease();
   const { dictionary, sources } = release.generated
     ? { dictionary: release.generated.dictionary, sources: { dictionarySource: 'lex', dictionarySha256: release.generated.lexDigest } }
     : seedDictionary(options.dictionaryPath ?? process.env.LOOKUP_DICTIONARY ?? dictionarySample);

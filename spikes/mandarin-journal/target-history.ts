@@ -1,13 +1,13 @@
 // Private, exact-form evidence. Keep event order separate from judgment
 // completion time: a later notice can interpret an earlier answer.
-import type { DatabaseSync } from 'node:sqlite';
+import type { Store } from './unit.ts';
 import type { AdmissionBody } from './admission.ts';
 import { lookupReviews } from './lookup-admission.ts';
 import { eventById, events, judgments, targetByForm } from './record.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
 import type { Notice } from './situations/notice.ts';
 
-export function targetHistory(db: DatabaseSync, form: string) {
+export function targetHistory(db: Store, form: string) {
   const target = targetByForm(db, form) ?? null;
   const evidence = judgments(db).flatMap(({ body, ...record }) => {
     const { needs, uses, corrections, decisions } = body as Partial<Notice & ExternalTriage & AdmissionBody>;

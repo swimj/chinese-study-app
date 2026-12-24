@@ -3,7 +3,7 @@ set -euo pipefail
 [[ "$(postgres --version)" == *" 17."* ]] || { echo 'Put PostgreSQL 17 bin on PATH' >&2; exit 1; }
 dir=$(mktemp -d /tmp/journal.XXXXXXXX)
 cleanup() {
-  for cluster in db restored gap unreachable final; do
+  for cluster in db; do
     if [[ -e "$dir/$cluster/postmaster.pid" ]]; then
       pg_ctl -D "$dir/$cluster" -m immediate -w stop || return 1
     fi
@@ -12,23 +12,32 @@ cleanup() {
 }
 trap cleanup EXIT
 # Private socket only. Never connect to a developer's existing database.
-initdb -U postgres -A trust --no-locale -E UTF8 -D "$dir/db" >/dev/null
+initdb -c dynamic_shared_memory_type=mmap -U postgres -A trust --no-locale -E UTF8 -D "$dir/db" >/dev/null
 export JOURNAL_TEST_SOCKET="$dir"
-if [[ ${1:-} == restore || ${1:-} == offsite ]]; then
-  node hosted/test/restore.ts "$1"
-  exit
-fi
-if [[ ${1:-} == pitr ]]; then
-  node hosted/test/pitr.ts
-  exit
-fi
 pg_ctl -D "$dir/db" -l "$dir/log" -o "-c listen_addresses='' -k $dir -p 5432" -w start || {
   cat "$dir/log"
   exit 1
 }
-if [[ ${1:-} == browser ]]; then
-  bash hosted/build.sh "$dir/package"
-  node hosted/test/browser.mjs
+if [[ $(uname) == Darwin ]]; then
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/Library/Caches/ms-playwright}"
 else
-  node --test hosted/test/*.test.ts
+  export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/.cache/ms-playwright}"
 fi
+export HOME="$dir/home" JOURNAL_HOME="$dir/home" JOURNAL_LANGUAGE_RELEASE=seed
+mkdir -p "$HOME"
+if [[ $(uname) == Darwin ]]; then export CFFIXED_USER_HOME="$HOME"; fi
+unset OPENAI_API_KEY OPENROUTER_API_KEY
+case "${1:-test}" in
+  test|browser) node hosted/test/database.ts v1 ;;
+  *) node hosted/test/database.ts ;;
+esac
+case "${1:-test}" in
+  scenarios) JOURNAL_SCENARIOS=postgres npm run test:scenarios ;;
+  test) node --test hosted/test/*.test.ts hosted/test/isolation.test.mjs ;;
+  browser)
+    export JOURNAL_SCENARIOS=postgres
+    JOURNAL_PHONE=1 node --test scenarios/browser.test.mjs
+    node --test hosted/test/screens.test.mjs ;;
+  benchmark) node hosted/test/benchmark.ts && node --test hosted/test/benchmark-http.mjs ;;
+  *) echo "Retired rehearsal or unsupported mode. See hosted/RUNBOOK.md." >&2; exit 1 ;;
+esac

@@ -208,4 +208,18 @@ if (process.argv[2] === 'legacy-reading') {
     db.close();
   }
 }
+// The local demo includes Wikimedia URLs. Keep the cards and their sizes,
+// but give the browser an offline thumbnail, even outside routed tests.
+{
+  using db = new DatabaseSync(process.env.JOURNAL_DB);
+  const state = JSON.parse(db.prepare('SELECT body FROM journal').get().body);
+  for (const item of state.media) {
+    if (item.kind !== 'image') continue;
+    const { width, height } = item.source;
+    const svg = `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}"><rect width="100%" height="100%" fill="#ccdfda"/></svg>`;
+    item.source.thumbUrl = 'data:image/svg+xml,' + encodeURIComponent(svg);
+  }
+  state.settings.pictures = 'off';
+  db.prepare('UPDATE journal SET body=?').run(JSON.stringify(state));
+}
 await import('../server.ts');

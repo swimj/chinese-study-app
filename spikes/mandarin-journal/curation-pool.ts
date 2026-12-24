@@ -1,9 +1,11 @@
+import type { JournalStorage } from './journal-storage.ts';
 import { openWritingEnabled } from './open-writing.ts';
 // The same evidence cutoff feeds background curation and the private preview.
 import { lstatSync, readdirSync, realpathSync, statSync } from 'node:fs';
 import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import { pathToFileURL } from 'node:url';
+import type { Store } from './unit.ts';
+import { hasComparisons, topicPreferences } from './curation-storage.ts';
+import { openSnapshot } from './curation-local.ts';
 import { isAdmission, type AdmissionBody } from './admission.ts';
 import { describeAnnotation, JournalConflict } from './annotations.ts';
 import { addPrior } from './curation-history.ts';
@@ -14,7 +16,7 @@ import { lookupOutcomes, lookupReviews } from './lookup-admission.ts';
 import { readingEvidence, type LookupEncounter } from './lookup-encounters.ts';
 import { requestsForCuration, type PracticeRequest } from './practice-requests.ts';
 import { practiceHistoryByForm } from './practice.ts';
-import { hasPracticeSlice, practiceContext } from './practice-storage.ts';
+import { practiceContext } from './practice-storage.ts';
 import { requireJournalCopy } from './private-report.ts';
 import { signalsFrom, type Signal } from './priority.ts';
 import { coolingReadForms, readCheckCandidates, type ReadCheck } from './read-checks.ts';
@@ -92,7 +94,7 @@ function evidence(event: RecordedEvent, signals: Signal[], admission?: Admission
   };
 }
 
-function learningRecord(db: DatabaseSync) {
+function learningRecord(db: Store) {
   const ledger = events(db);
   const flagged = new Set(ledger.filter(e => e.kind === 'flag').map(e => e.ref));
   const history = practiceHistoryByForm(ledger.filter(e => !flagged.has(e.id)));
@@ -144,8 +146,8 @@ function candidatePool(excluded: ReadonlyMap<string, string>) {
 
 // Model commit checks and local serving revisit the same ledger. Share the
 // reader's directory-version cache for the lifetime of this journal handle.
-const readers = new WeakMap<DatabaseSync, { path: string; read: ReturnType<typeof readingEvidence> }>();
-function lookupReader(db: DatabaseSync, path: string) {
+const readers = new WeakMap<Store, { path: JournalStorage; read: ReturnType<typeof readingEvidence> }>();
+function lookupReader(db: Store, path: JournalStorage) {
   let reader = readers.get(db);
   if (!reader || reader.path !== path) {
     reader = { path, read: readingEvidence(path) };
@@ -156,7 +158,7 @@ function lookupReader(db: DatabaseSync, path: string) {
 
 const sentences = new Intl.Segmenter('zh', { granularity: 'sentence' });
 
-export function collectCuration(db: DatabaseSync, path: string, now: Date, lookupLedger = !!statSync(path + '.lookups', { throwIfNoEntry: false })) {
+export function collectCuration(db: Store, path: JournalStorage, now: Date, lookupLedger = typeof path !== 'string' || !!statSync(path + '.lookups', { throwIfNoEntry: false })) {
   if (!hasRecord(db)) throw new Error('Use a snapshot with a journal learning record.');
   const zone = zoneOf(db);
   const reading = lookupReader(db, path);
@@ -416,10 +418,7 @@ export function collectCuration(db: DatabaseSync, path: string, now: Date, looku
     }
   }
   // An everyday question is itself a contender, never a source-free fallback.
-  const preferences = hasPracticeSlice(db)
-    ? db.prepare("SELECT practice -> '$.topicPreferences' AS prefs FROM practice_state WHERE id=1").get()?.prefs
-    : null;
-  const topics: Candidate['topicPreferences'] = preferences ? JSON.parse(String(preferences)) : undefined;
+  const topics = topicPreferences(db);
   if (openWritingEnabled && (topics?.length || candidates.some(c => c.material))) {
     const item = create('everyday', 'Start a fresh everyday conversation with an open question');
     item.material = { source: '' };
@@ -479,10 +478,10 @@ export function curationPool(snapshot: string, now: Date) {
     if (statSync(path + suffix, { throwIfNoEntry: false })?.size)
       throw new Error('Use a standalone SQLite snapshot without pending journal or WAL data.');
   }
-  const db = new DatabaseSync(pathToFileURL(path).href + '?immutable=1', { readOnly: true });
+  const db = openSnapshot(path, true);
   try {
     const snapshot = collectCuration(db, path, now, lookupLedger);
-    if (db.prepare("SELECT 1 FROM sqlite_schema WHERE name='curation_passes'").get()) addPrior(db, snapshot.input);
+    if (hasComparisons(db)) addPrior(db, snapshot.input);
     const planning = previewSupply(db, snapshot.input.zone, snapshot.input.candidates);
     return { ...snapshot, planning };
   } finally {

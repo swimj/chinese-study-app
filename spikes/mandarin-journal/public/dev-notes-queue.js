@@ -22,8 +22,8 @@ async function transaction(action) {
   }
 }
 
-async function post(path, body, type, signal) {
-  const response = await fetch('/api/dev-notes' + path, {
+async function post(path, body, type, signal, request) {
+  const response = await request('/api/dev-notes' + path, {
     method: 'POST', headers: { 'Content-Type': type }, body, signal,
     mode: 'same-origin', redirect: 'error', priority: 'low',
   });
@@ -31,17 +31,17 @@ async function post(path, body, type, signal) {
   return response.json();
 }
 
-async function upload({ note, jpeg }) {
+async function upload({ note, jpeg }, request = fetch) {
   const signal = AbortSignal.timeout(10000);
   let attachmentId;
   if (jpeg) {
-    const receipt = await post('/screenshots', jpeg, 'image/jpeg', signal);
+    const receipt = await post('/screenshots', jpeg, 'image/jpeg', signal, request);
     attachmentId = receipt.attachmentId;
     if (typeof attachmentId !== 'string' || !/^[a-f0-9]{64}$/.test(attachmentId)) {
       throw new Error('Invalid screenshot receipt');
     }
   }
-  const { id } = await post('', JSON.stringify({ ...note, attachmentId }), 'application/json', signal);
+  const { id } = await post('', JSON.stringify({ ...note, attachmentId }), 'application/json', signal, request);
   if (!Number.isSafeInteger(id) || id <= 0) throw new Error('Invalid developer note receipt');
 }
 
@@ -82,7 +82,17 @@ function updateWaiting(key, deadline, changes) {
   });
 }
 
-export function devNoteQueue() {
+export function devNoteQueue(authorizedRequest) {
+  // A hosted browser may be shared with a learner. Never leave private notes
+  // or screenshots in its origin-wide IndexedDB. Wait for the server receipt
+  // before dismissing the editor and reuse the same ID after a lost reply.
+  if (authorizedRequest) return async (text, context, capture) => {
+    if (capture.note?.text !== text) {
+      capture.note = { clientId: crypto.randomUUID(), createdAt: new Date().toISOString(), text, context };
+    }
+    await upload({ note: capture.note, jpeg: await capture.promise }, authorizedRequest);
+  };
+
   // A closing page may not get another IndexedDB callback. Mirror only the
   // small JSON payloads and leave all deletions to the acknowledged sender.
   const pending = new Map();

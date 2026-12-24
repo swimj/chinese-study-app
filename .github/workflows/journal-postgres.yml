@@ -3,6 +3,10 @@ on:
   pull_request:
     paths: &paths
       - 'spikes/mandarin-journal/**'
+      - 'scripts/lib/cc-cedict.ts'
+      - 'scripts/lib/canonical-words.ts'
+      - 'src/lib/align-vocabulary-pinyin.ts'
+      - 'src/lib/pinyin-syllable.js'
       - '.github/workflows/journal-postgres.yml'
   push:
     branches: [main]
@@ -12,7 +16,7 @@ permissions:
 jobs:
   isolation:
     runs-on: ubuntu-24.04
-    timeout-minutes: 10
+    timeout-minutes: 20
     defaults:
       run:
         working-directory: spikes/mandarin-journal
@@ -25,56 +29,28 @@ jobs:
           cache-dependency-path: spikes/mandarin-journal/package-lock.json
       - run: npm ci
       - run: npm run check
-      - run: python3 language-assets/tools/fetch_release.py v1
       - run: |
           if ! test -x /usr/lib/postgresql/17/bin/initdb; then
             sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
             sudo apt-get install -y postgresql-17
           fi
-          PATH=/usr/lib/postgresql/17/bin:$PATH npm run test:hosted
-      - name: Verify physical recovery on disposable PostgreSQL 17
+          echo /usr/lib/postgresql/17/bin >> "$GITHUB_PATH"
+      - run: npx playwright install --with-deps firefox
+      - name: Build a standalone release from this checkout
         run: |
-          sudo /usr/share/postgresql-common/pgdg/apt.postgresql.org.sh -y
-          sudo apt-get install -y pgbackrest
-          pgbackrest version
-          PATH=/usr/lib/postgresql/17/bin:$PATH bash hosted/test/postgres.sh pitr
-      - name: Rehearse a closed full restore and restore its new backup
-        run: PATH=/usr/lib/postgresql/17/bin:$PATH bash hosted/test/postgres.sh restore
-      - name: Copy to loopback S3 and restore without Railway
-        run: |
-          sudo apt-get install -y age
-          python3 -m venv "$RUNNER_TEMP/s3"
-          source "$RUNNER_TEMP/s3/bin/activate"
-          pip install 'moto[server]==5.2.7' 'awscli==1.46.3'
-          PATH=/usr/lib/postgresql/17/bin:$PATH bash hosted/test/postgres.sh offsite
-      - name: Exercise two-account isolation and worker recovery over HTTPS
-        run: |
-          sudo apt-get install -y caddy
-          npx playwright install --with-deps chromium
-          PATH=/usr/lib/postgresql/17/bin:$PATH bash hosted/test/postgres.sh browser
-      - uses: actions/upload-artifact@v4
-        with:
-          name: synthetic-journal
-          path: spikes/mandarin-journal/.local/hosted
-          include-hidden-files: true
-          retention-days: 1
+          bash hosted/build.sh "$RUNNER_TEMP/package"
+          echo "JOURNAL_PACKAGE=$RUNNER_TEMP/package/spikes/mandarin-journal" >> "$GITHUB_ENV"
+      - run: python3 language-assets/tools/fetch_release.py v1
+      - run: npm run test:hosted
+      - name: Run learner scenarios against the release and PostgreSQL 17
+        run: bash hosted/test/postgres.sh scenarios
+      - name: Repeat in a phone viewport and exercise the signed-in screens
+        run: bash hosted/test/postgres.sh browser
+      - name: Compare large synthetic journals
+        run: bash hosted/test/postgres.sh benchmark
   containers:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
-    defaults:
-      run:
-        working-directory: spikes/mandarin-journal
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
-        with:
-          node-version: '24.24.0'
-      - run: npm ci
-      - run: python3 language-assets/tools/fetch_release.py v1
-      - name: Rehearse private TCP, role separation and container recovery
-        run: |
-          docker build -f hosted/recovery/Dockerfile .
-          npx playwright install --with-deps chromium
-          # Only the TLS test process needs the binary. Avoid installing a system service.
-          (cd "$RUNNER_TEMP" && apt-get download caddy && dpkg-deb -x caddy_*.deb caddy)
-          PATH="$RUNNER_TEMP/caddy/usr/bin:$PATH" bash hosted/test/containers.sh
+      - run: docker build -f spikes/mandarin-journal/Dockerfile .

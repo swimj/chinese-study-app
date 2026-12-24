@@ -68,6 +68,7 @@ export type RawTables = { [K in Table]: Array<z.infer<z.ZodObject<typeof columns
 // All unlisted columns of mixed records are learner data. A nested field
 // identifies the lease inside the JSON value, never the whole answer.
 const transient = {
+  curation_worker: ['pid', 'owner', 'review_pid', 'review_owner'],
   activity_spans: ['ownerPid'],
   activity_recall_shadows: ['ownerPid'],
   practice_state: ['practice.pendingRecall.grader'],
@@ -76,8 +77,7 @@ const transient = {
 export const tables = Object.keys(columns) as Table[];
 export const classification = tables.map(name => ({
   name, columns: Object.keys(columns[name]),
-  category: name === 'curation_worker' || name === 'sqlite_sequence' ? 'rebuildable' :
-    Object.hasOwn(transient, name) ? 'mixed' : 'learner',
+  category: Object.hasOwn(transient, name) ? 'mixed' : 'learner',
   transient: transient[name as keyof typeof transient] ?? [],
 }));
 

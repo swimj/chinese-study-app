@@ -1,3 +1,4 @@
+import { journalRequest, operatorModule, readDraft, writeDraft, session as account } from './session.js';
 import { trackPractice } from './practice-clock.js';
 import { trackDisplay } from './display.js';
 import { followKeyboardViewport, sendOnEnter, setComposerValue, watchComposer } from './composers.js';
@@ -23,7 +24,7 @@ const labels = { home: 'Journal', library: 'Library', scrapbook: 'Scrapbook', re
 const uiKey = document.body.dataset.uiKey;
 function readUi() {
   try {
-    return JSON.parse(sessionStorage.getItem(uiKey) || '{}') || {};
+    return JSON.parse(readDraft(uiKey) || '{}') || {};
   } catch {
     return {};
   }
@@ -31,7 +32,7 @@ function readUi() {
 const ui = readUi();
 function persist() {
   try {
-    sessionStorage.setItem(uiKey, JSON.stringify(ui));
+    writeDraft(uiKey, JSON.stringify(ui));
   } catch {
     /* The journal can still run when browser storage is disabled. */
   }
@@ -163,7 +164,7 @@ function writeChatDraft(id, value) {
 chatDraft.oninput = () => { if (state) writeChatDraft(state.activeThreadId, chatDraft.value); };
 
 async function postJson(path, body, signal) {
-  return responseJson(await fetch(path, {
+  return responseJson(await journalRequest(path, {
     method: 'POST', signal, headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
   }));
 }
@@ -182,7 +183,7 @@ const annotations = createAnnotations({
   flagLookup: id => postJson('/api/reader-lookup/feedback', { id }),
   async reportLookupShown(id, clientMs) {
     try {
-      await fetch('/api/reader-lookup/shown', {
+      await journalRequest('/api/reader-lookup/shown', {
         method: 'POST', mode: 'same-origin', keepalive: true,
         headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id, clientMs }),
       });
@@ -193,7 +194,7 @@ const annotations = createAnnotations({
   canSubmit: () => Boolean(state && !busy && !ui.pending),
 });
 async function uploadScreenshot(blob) {
-  const response = await fetch('/api/attachments', {
+  const response = await journalRequest('/api/attachments', {
     method: 'POST', headers: { 'Content-Type': 'image/jpeg' }, body: blob,
   }).catch(() => { throw new Error('Could not upload the screenshot. Try sending again.'); });
   const { attachmentId } = await responseJson(response);
@@ -223,7 +224,7 @@ function watchScrapbookProgress() {
 }
 async function refreshScrapbookProgress() {
   const revision = requestRevision;
-  const updated = await responseJson(await fetch('/api/state', { cache: 'no-store' }));
+  const updated = await responseJson(await journalRequest('/api/state', { cache: 'no-store' }));
   if (revision !== requestRevision || busy || ui.pending) return;
   if (['saved', 'wordIntakes', 'board', 'activity', 'tutor']
     .every(key => JSON.stringify(state[key]) === JSON.stringify(updated[key]))) return;
@@ -290,7 +291,7 @@ const reader = createReading({
   canSubmit: () => Boolean(state && !busy && !ui.pending),
   submit, chatAboutReading,
   async loadParagraphs(id, signal) {
-    const response = await fetch('/api/reading/' + encodeURIComponent(id), { signal });
+    const response = await journalRequest('/api/reading/' + encodeURIComponent(id), { signal });
     return (await responseJson(response)).paragraphs;
   },
   openImported: id => { location.hash = href('read', page === 'library' ? 'library' : 'source', id); },
@@ -368,7 +369,7 @@ function loadReadingPreviews() {
     const url = element.dataset.readingPreview;
     if (!url || element.textContent) continue;
     if (!readingPreviews.has(url)) {
-      readingPreviews.set(url, fetch(url).then(responseJson).then(body => body.excerpt).catch(() => {
+      readingPreviews.set(url, journalRequest(url).then(responseJson).then(body => body.excerpt).catch(() => {
         readingPreviews.delete(url);
       }));
     }
@@ -454,9 +455,9 @@ async function justTalk() {
 const rail = createChatRail({
   get, node, ui, images, persist, setTutor, sendAction, writeDraft: writeChatDraft, acceptState: acceptRailState,
   async readThread(id) {
-    const response = await fetch('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' });
+    const response = await journalRequest('/api/threads/' + encodeURIComponent(id), { cache: 'no-store' });
     if (response.status === 404) {
-      acceptRailState(await responseJson(await fetch('/api/state', { cache: 'no-store' })), id);
+      acceptRailState(await responseJson(await journalRequest('/api/state', { cache: 'no-store' })), id);
     }
     return responseJson(response);
   },
@@ -603,6 +604,7 @@ function clearTutorTarget() {
 get('clear-context').onclick = clearTutorTarget;
 get('clear-reply').onclick = clearTutorTarget;
 function showError(message) {
+  if (account?.signal.aborted) return;
   get('error-message').textContent = message;
   get('notice').hidden = !message;
   get('retry').hidden = !(loadFailed || ui.pending);
@@ -614,6 +616,7 @@ function renderPending() {
   turnProgress.render({ ...getPending(), state });
 }
 function markBusy(value) {
+  if (account?.signal.aborted) return;
   busy = value;
   schedulePracticePoll();
   const waiting = value || !state || Boolean(ui.pending);
@@ -1135,7 +1138,7 @@ let attemptPage;
 let attemptRequest;
 function readAttempt(id, signal) {
   const params = new URLSearchParams({ attemptId: id });
-  return fetch('/api/practice/attempt?' + params, { cache: 'no-store', signal }).then(responseJson);
+  return journalRequest('/api/practice/attempt?' + params, { cache: 'no-store', signal }).then(responseJson);
 }
 function displayedAttempt(id) {
   if (attemptPage?.attempt?.id !== id) return;
@@ -1190,6 +1193,7 @@ function mergePracticeView({ revision, practice, attempts, notice, observations 
   }
 }
 function schedulePracticePoll() {
+  if (account?.signal.aborted) return cancelPracticePoll();
   const target = route();
   const refill = (page === 'home' || page === 'practice' && target.kind !== 'attempt') &&
     ['checking', 'preparing'].includes(state?.practice.session?.availability);
@@ -1209,7 +1213,7 @@ function schedulePracticePoll() {
       else {
         // Pool writes are independent of the deck revision. Only watch an active refill.
         const url = refill ? '/api/practice' : '/api/practice?revision=' + revision;
-        const response = await fetch(url, { cache: 'no-store', signal: controller.signal });
+        const response = await journalRequest(url, { cache: 'no-store', signal: controller.signal });
         if (response.status !== 304) updated = await responseJson(response);
       }
     } catch { /* Retry while this card still needs a result. */ }
@@ -1658,6 +1662,7 @@ function readingReference(target, note) {
   if (target.kind === 'source' || target.kind === 'library') return target.id;
 }
 async function navigate(initial = false) {
+  if (account?.signal.aborted) return;
   const previous = page;
   const previousAttempt = attemptPage?.attempt?.id;
   attemptRequest?.abort();
@@ -1689,7 +1694,7 @@ async function navigate(initial = false) {
     const hash = location.hash;
     const before = state;
     try {
-      const fresh = await responseJson(await fetch(revisitPractice ? '/api/practice' : '/api/state', { cache: 'no-store' }));
+      const fresh = await responseJson(await journalRequest(revisitPractice ? '/api/practice' : '/api/state', { cache: 'no-store' }));
       if (location.hash !== hash) return;
       if (state !== before) return navigate();
       if (revisitPractice) mergePracticeView(fresh);
@@ -1888,7 +1893,7 @@ async function load() {
   try {
     const target = route();
     const history = target.page === 'practice' && target.kind === 'attempt' && !ui.pending;
-    const response = await fetch(history ? '/api/state?view=attempt' : '/api/state', { cache: 'no-store' });
+    const response = await journalRequest(history ? '/api/state?view=attempt' : '/api/state', { cache: 'no-store' });
     practiceClock.align(response.headers.get('X-Journal-Time'));
     setFullState(await responseJson(response), history);
     if (ui.chatDraft) {
@@ -1961,7 +1966,7 @@ async function sendAction(action, append = text => appendConversationText(action
   try {
     const chat = action.type === 'chat' || action.type === 'tutor';
     const interval = practiceClock.report();
-    const response = await fetch('/api/action', {
+    const response = await journalRequest('/api/action', {
       method: 'POST', signal: controller?.signal,
       headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}),
         ...(interval && { 'X-Practice-Interval': JSON.stringify(interval) }) },
@@ -2072,6 +2077,7 @@ async function runAction(action) {
     }
     return true;
   } catch (err) {
+    if (account?.signal.aborted) return false;
     if (isImport && err.status) {
       delete ui.pending;
       persist();
@@ -2141,7 +2147,7 @@ function startPractice(retry = false) {
 }
 get('wrap-practice').onclick = () => submit({ type: 'wrapPractice', sessionId: state.practice.session.id });
 document.addEventListener('keydown', (e) => {
-  if (page !== 'practice' || e.defaultPrevented) return;
+  if (account?.signal.aborted || page !== 'practice' || e.defaultPrevented) return;
   const session = get('active-practice');
   const target = e.target instanceof Element ? e.target : document.activeElement;
   const current = route();
@@ -2274,7 +2280,7 @@ navigate(true);
 load();
 
 if (get('dev-notes-style')) {
-  import('./dev-notes.js').then(({ mountDevNotes }) => mountDevNotes(() => {
+  operatorModule('dev-notes.js').then(({ mountDevNotes }) => mountDevNotes(() => {
     const target = route();
     return {
       room: page || target.page, screen: target.kind,

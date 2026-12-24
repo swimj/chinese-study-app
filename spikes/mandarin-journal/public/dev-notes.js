@@ -1,6 +1,9 @@
-import { sendOnEnter } from './composers.js';
-import { devNoteQueue } from './dev-notes-queue.js';
-import { withIcon } from './icons.js';
+// Hosted private modules load from blob URLs, which have no relative base.
+const root = import.meta.url.startsWith('blob:') ? location.origin : import.meta.url;
+const { operatorModule, journalRequest, session } = await import(new URL('./session.js', root));
+const [{ sendOnEnter }, { withIcon }, { devNoteQueue }] = await Promise.all([
+  import(new URL('./composers.js', root)), import(new URL('./icons.js', root)), operatorModule('dev-notes-queue.js'),
+]);
 
 function practiceSnapshot(practice, attempt, screen) {
   if (!practice) return;
@@ -52,7 +55,7 @@ function snapshot({ room, screen, revision, practiceRevision, reading, practice,
 }
 
 // Clone before the dialog takes focus and dismisses transient UI like pinyin.
-const renderer = import('/html2canvas.js').then(module => module.default).catch(() => undefined);
+const renderer = operatorModule('html2canvas.js').then(module => module.default).catch(() => undefined);
 // On text screens the browser can paint the journal's existing CSS in one
 // SVG image, without an iframe load, stylesheet refetches or per-node style
 // reconstruction. Use an inert document so cloning never loads remote images.
@@ -137,8 +140,9 @@ function startCapture(render) {
 }
 
 export async function mountDevNotes(currentView) {
-  const enqueue = devNoteQueue();
+  const enqueue = devNoteQueue(session && journalRequest);
   const render = await renderer;
+  if (session?.signal.aborted) return;
   const bubble = withIcon(document.createElement('button'), 'practice');
   bubble.id = 'dev-note-bubble';
   bubble.append('Dev');
@@ -213,7 +217,8 @@ export async function mountDevNotes(currentView) {
       await enqueue(text, context, capture);
       close();
     } catch {
-      error.textContent = 'Could not save on this device. Check browser storage and try again.';
+      error.textContent = session ? 'Save unconfirmed. Try saving this note again.' :
+        'Could not save on this device. Check browser storage and try again.';
     } finally {
       save.disabled = cancel.disabled = field.readOnly = false;
       save.textContent = 'Save ↵';

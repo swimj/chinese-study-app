@@ -1,4 +1,3 @@
-import type { DatabaseSync } from 'node:sqlite';
 import type { ReaderLookupDecision } from './reader-lookup-service.ts';
 
 type Evidence = ReaderLookupDecision['evidence'];
@@ -38,11 +37,11 @@ function stageSummary(rows: Measurement[]) {
   }));
 }
 
-export function lookupLatencyReport<Call>(db: DatabaseSync, since: string, callsFor: (id: string) => Call[]) {
-  const samples: Measurement[] = db.prepare(`SELECT id,startedAt,lookupLatency FROM activity_spans
-    WHERE kind='action' AND startedAt>=? AND lookupLatency IS NOT NULL ORDER BY startedAt DESC,rowid DESC`).all(since).map(row => ({
-      actionId: String(row.id), startedAt: String(row.startedAt), ...lookupBreakdown(String(row.lookupLatency)),
-    }));
+export function lookupLatencyReport<Call>(actions: readonly { id: string; startedAt: string; lookupLatency: string | null }[],
+  callsFor: (id: string) => Call[]) {
+  const samples: Measurement[] = actions.flatMap(row => row.lookupLatency ? [{
+    actionId: row.id, startedAt: row.startedAt, ...lookupBreakdown(row.lookupLatency),
+  }] : []);
   const groups = new Map<string, Measurement[]>();
   for (const sample of samples) {
     const group = groups.get(sample.route);

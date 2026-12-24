@@ -7,7 +7,10 @@ how the Journal stores work.
 
 From `spikes/mandarin-journal`, install dependencies with `npm ci` and Firefox
 with `npx playwright install --with-deps firefox`. Run **`npm run test:scenarios`**.
-CI runs the command twice on Journal code changes.
+CI runs the command twice against SQLite on Journal code changes.
+The [PostgreSQL job](../../../.github/workflows/journal-postgres.yml)
+runs the same scenarios against the production package. See the
+[setup commands](../hosted/RUNBOOK.md#verify-a-release-without-outside-services).
 
 ## Coverage plan
 
@@ -30,8 +33,12 @@ It still has its own fixture.
 
 ## Running against a different server
 
-Replace [the launcher](setup/journal.mjs) to supply an empty journal, HTTP
-client and browser context (including sign-in if needed). Each test builds its
+[The launcher](setup/journal.mjs) defaults to SQLite.
+`bash hosted/test/postgres.sh scenarios` uses [the hosted setup](setup/hosted.mjs)
+with a disposable PostgreSQL 17 cluster, two invited accounts and real
+web and worker processes. The browser uses a simulated Clerk session.
+`bash hosted/test/postgres.sh browser` repeats the browser paths at phone
+width and runs [additional journeys](../hosted/test/screens.test.mjs). Each test builds its
 own history through the screens' requests. Restart waits for process exit,
 then opens the same temporary storage on a fresh loopback port. Preparation
 waits on Model activity because reading the practice deck can change it.

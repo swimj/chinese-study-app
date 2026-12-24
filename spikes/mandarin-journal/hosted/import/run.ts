@@ -1,105 +1,118 @@
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool, PoolClient } from 'pg';
 import { z } from 'zod';
-import { checkLanguageRelease, hostedRelease } from '../config.ts';
+import { serializeJournal } from '../../practice-storage.ts';
+import { hostedRelease } from '../config.ts';
 import { inventory, readSource, type Source } from '../source/reader.ts';
+import { names } from '../storage/relations.ts';
 import { versions } from '../storage/admin.ts';
+import { hydrate } from '../storage/records.ts';
+import { insertSource, translate } from './translate.ts';
 import { bind, transaction } from '../storage/transaction.ts';
-import { compareRows, mappings, type Area, type Counts } from './area.ts';
-import { foundation } from './foundation.ts';
-import { conversations, conversationTables } from './conversations.ts';
-import { board, boardTables } from './board.ts';
-import { readings, readingTables } from './readings.ts';
-
-const converter = 'readings-v4';
-const areas: Area[] = [foundation, board, readings, conversations];
-const deferredTables = ['jobs','interpretations','trace','reply_usage','lookups','wrong_flags','growth'];
-const loadedTables = [...readingTables, ...conversationTables, ...boardTables, 'attachments','originals','pieces','encounters','actions','action_encounters','receipts','import_ids'];
-
-export const destinationTables = [...loadedTables, ...deferredTables, 'imports', 'settings'];
-
-async function requireEmpty(db: PoolClient, owner: string, tables: string[]) {
-  for (const table of tables) {
-    const result = await db.query(`select learner_id from journal.${table} where learner_id=$1 limit 1`, [owner]);
-    if (result.rowCount) throw new Error('Populated destination');
-  }
-}
-
-function report(source: Source, plans: ReturnType<Area>[]) {
-  const { journal, tables, sidecars, outstanding, unknown: historical, exclusions, unreferenced } = inventory(source);
-  const loaded: Counts = {}, unknown: Counts = { ...historical };
-  for (const plan of plans) {
-    Object.assign(loaded, plan.loaded);
-    Object.assign(unknown, plan.unknown);
-  }
-  // Physical table counts overlap the logical collections in the journal blob.
-  const physical: Counts = { receipts: loaded.receipts, reading_import_receipts: loaded.readingReceipts };
-  const waitingTables = Object.fromEntries(Object.entries(tables)
-    .filter(([, t]) => t.category !== 'rebuildable')
-    .map(([name, t]) => [name, t.rows - (physical[name] ?? 0)]));
-  const remaining = Object.fromEntries(Object.entries(journal).filter(([name, total]) => {
-    const converted = name === 'hiddenPieces' ? loaded.hiddenPieces + loaded.hiddenItems : loaded[name];
-    if (converted === undefined) return true;
-    if (converted !== total) throw new Error('Incomplete journal area');
-    return false;
-  }));
-  return {
-    foundation: plans[0].loaded, board: plans[1].loaded, readings: plans[2].loaded, conversations: plans[3].loaded,
-    held: outstanding, unknown, exclusions, unreferenced,
-    waiting: {
-      tables: waitingTables,
-      journal: remaining,
-      sidecars: { ...sidecars, attachments: sidecars.attachments - loaded.attachments },
-    },
-  };
-}
 
 type Options = { copy: string; manifest: string; learner: string; confirm: string; mode: 'load' | 'compare' };
+
+// A learner's IDs and row order have meaning, including the order of receipts
+// relative to a deletion. Preserve them under the new account's composite keys.
+function prepare(source: Source) {
+  const { rows, state } = source;
+  rows.journal[0].body = serializeJournal({
+    ...state,
+    settings: { ...state.settings, timeZone: source.manifest.timeZone, pictures: 'off' },
+    board: { ...state.board, deletedPieces: state.board.deletedPieces.filter((piece) => piece.kind !== 'media') },
+    media: [],
+    mediaJobs: [],
+    mediaDecisions: [],
+  });
+  // Copy the pending work itself. Only a process in the destination can own it.
+  if (state.practice.pendingRecall?.grader) {
+    delete state.practice.pendingRecall.grader;
+    rows.practice_state[0].practice = JSON.stringify(state.practice);
+  }
+  for (const worker of rows.curation_worker) {
+    worker.pid = worker.review_pid = null;
+    worker.owner = worker.review_owner = null;
+  }
+  for (const span of rows.activity_spans) {
+    if (span.ownerPid !== null && !span.finishedAt) span.outcome ??= 'interrupted';
+    span.ownerPid = null;
+  }
+  for (const shadow of rows.activity_recall_shadows) shadow.ownerPid = null;
+}
+
+async function requireEmpty(db: PoolClient, owner: string) {
+  const checks = [...names, 'images', 'lookup_receipts'].map(
+    (table) => `select from journal."${table}" where learner_id=$1`,
+  );
+  if ((await db.query(checks.join(' union all ') + ' limit 1', [owner])).rowCount)
+    throw new Error('Populated destination');
+}
+
+// Re-read using the application decoder. Compare every logical collection
+// (including empty ones) and each byte of both sets of images before commit.
+async function compare(client: PoolClient, owner: string, source: Source) {
+  const expected = translate(source.rows, source.sidecars);
+  const { db } = await hydrate(client, owner, source.manifest.timeZone, true);
+  for (const name of Object.keys(expected.rows) as (keyof typeof expected.rows)[]) {
+    if (!isDeepStrictEqual(db.rows[name], expected.rows[name])) throw new Error('Evidence comparison failed: ' + name);
+  }
+  for (const key of Object.keys(expected) as (keyof typeof expected)[]) {
+    if (key === 'dirty' || key === 'isOpen' || key === 'rows') continue;
+    if (!isDeepStrictEqual(expected[key], db[key]))
+      throw new Error(key === 'lookups' ? 'Lookup comparison failed' : 'Journal comparison failed: ' + key);
+  }
+}
 
 export async function runImport(pool: Pool, options: Options) {
   const owner = z.uuid().parse(options.learner);
   if (owner !== owner.toLowerCase() || options.confirm !== owner) throw new Error('Unconfirmed learner');
-  checkLanguageRelease();
+  // Read only the sealed bytes and a disposable duplicate. Validation, WAL
+  // recovery and count reporting all happen before taking a database lock.
   const source = readSource(options.copy, options.manifest);
-  if (!isDeepStrictEqual(source.manifest.release, hostedRelease)) throw new Error('Wrong language release');
+  const release = source.manifest.release;
+  if (
+    release.id !== (process.env.JOURNAL_LANGUAGE_RELEASE ?? hostedRelease.id) ||
+    (release.id !== 'seed' && !isDeepStrictEqual(release, hostedRelease))
+  )
+    throw new Error('Wrong language release');
+  const report = inventory(source);
+  prepare(source);
 
-  const { ids, resolve } = mappings(owner);
-  const plans = areas.map(area => area(source, resolve));
-  const counts = report(source, plans);
-  const binding = { manifest_digest: source.manifestDigest, converter, migrations: versions,
-    language_release: hostedRelease, report: counts };
-
-  return transaction(pool, async db => {
+  return transaction(pool, async (db) => {
     await bind(db, owner);
     const lock = await db.query('select current_user, journal.lock_import() as versions');
-    if (lock.rows[0].current_user !== 'journal_importer' || !isDeepStrictEqual(lock.rows[0].versions, versions)) {
+    if (lock.rows[0].current_user !== 'journal_importer' || !isDeepStrictEqual(lock.rows[0].versions, versions))
       throw new Error('Unexpected importer or migrations');
-    }
-    const receipt = async () => (await db.query(`
-      select manifest_digest,converter,migrations,language_release,report from journal.imports where learner_id=$1`,
-    [owner])).rows[0];
-    const prior = await receipt();
-    if (prior) {
-      if (!isDeepStrictEqual(prior, binding)) throw new Error('Different import');
+    const {
+      rows: [account],
+    } = await db.query<{
+      operator: boolean;
+      time_zone: string;
+      initialized: boolean;
+      import_digest: string | null;
+    }>('select operator, time_zone, initialized, import_digest from journal.settings where learner_id=$1 for update', [
+      owner,
+    ]);
+    if (!account || account.time_zone !== source.manifest.timeZone) throw new Error('Wrong learner time zone');
+    if (!account.operator && (source.rows.dev_notes.length || source.sidecars.devNotes.size))
+      throw new Error('Developer notes require an operator destination');
+    if (account.import_digest !== null) {
+      if (!account.initialized || account.import_digest !== source.manifestDigest) throw new Error('Different import');
     } else {
       if (options.mode !== 'load') throw new Error('No completed import');
-      await requireEmpty(db, owner, [...loadedTables, ...deferredTables]);
-      for (const entry of ids.values()) {
-        await db.query('insert into journal.import_ids values ($1,$2,$3,$4)',
-          [owner, entry.kind, entry.source_id, entry.hosted_id]);
-      }
-      for (const plan of plans) await plan.load(db, owner);
+      if (account.initialized) throw new Error('Populated destination');
+      await requireEmpty(db, owner);
+      await insertSource(db, owner, source.rows, source.sidecars);
+      const receipt = await db.query(
+        `
+        update journal.settings set initialized=true, import_digest=$2 where learner_id=$1
+        returning initialized, import_digest`,
+        [owner, source.manifestDigest],
+      );
+      if (!receipt.rows[0]?.initialized || receipt.rows[0].import_digest !== source.manifestDigest)
+        throw new Error('Receipt mismatch');
     }
-
-    const actual = await db.query('select kind,source_id,hosted_id from journal.import_ids where learner_id=$1', [owner]);
-    compareRows([...ids.values()], actual.rows, row => row.hosted_id);
-    for (const plan of plans) await plan.compare(db, owner);
-    await requireEmpty(db, owner, deferredTables);
-    if (!prior) {
-      await db.query('insert into journal.imports values ($1,$2,$3,$4,$5,$6)',
-        [owner, binding.manifest_digest, converter, versions, hostedRelease, counts]);
-      if (!isDeepStrictEqual(await receipt(), binding)) throw new Error('Receipt mismatch');
-    }
-    return counts;
+    await compare(db, owner, source);
+    return report;
   });
 }

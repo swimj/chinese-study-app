@@ -1,8 +1,8 @@
 # Mandarin Journal prototype
 
-A local, single-learner app for practising Mandarin, reading, talking with a conversation partner and keeping pieces in a scrapbook. The same tutor is available across all four rooms. It has its own package, server, and SQLite journal. Readings, actions, and study records stay separate from the hosted study app.
+Practise Mandarin, read, talk with a conversation partner and keep pieces in a scrapbook. The same tutor is available across all four rooms. The local Journal uses SQLite and adjacent files. The [hosted Journal](hosted/README.md) runs the same screens and rules with invitation-only sign-in and PostgreSQL 17. Both are separate from the older hosted study app.
 
-For the separate hosted capture service and two-account HTTPS rehearsal, see the [hosted Journal runbook](hosted/RUNBOOK.md).
+For deployment and operator access see the [hosted runbook](hosted/RUNBOOK.md). For a one-time transfer see [Import](hosted/IMPORT.md). The following setup is for the local app.
 
 The [project context named in AGENTS.md](../../AGENTS.md#project-context) holds the product vision and principles. [The learning model](MODEL.md) explains the journal's records, practice rules and grading. [The journal's interface](DESIGN.md) records the design direction, current observations and open questions for what the learner sees.
 

@@ -1,0 +1,173 @@
+import { expect } from '@playwright/test';
+import { readFile } from 'node:fs/promises';
+import { fixtureTest as test } from './isolated-fixture.mjs';
+
+const asset = name => readFile(new URL('../public/' + name, import.meta.url), 'utf8');
+const issuer = 'https://clerk.fixture.invalid';
+const shell = (await asset('sign-in.html')).replaceAll('ISSUER', issuer).replaceAll('PUBLISHABLE', 'fixture');
+const clerk = `
+  const who = localStorage.getItem('fixture-user');
+  window.Clerk = {
+    load: async () => {}, addListener: () => {},
+    session: who && { id: 'session-' + who, getToken: async () => 'token-' + who },
+    signOut: async () => localStorage.removeItem('fixture-user'),
+    mountSignIn: host => {
+      for (const name of ['Ada', 'Bo']) {
+        const button = document.createElement('button');
+        button.textContent = 'Sign in ' + name;
+        button.onclick = () => { localStorage.setItem('fixture-user', name); location.reload(); };
+        host.append(button);
+      }
+    },
+  };
+`;
+
+// Exercise the browser boundary against the existing offline Journal fixture.
+// The PostgreSQL scenarios exercise actual server authorization separately.
+async function signIn(page, fixtureURL) {
+  const failures = [];
+  const context = page.context();
+  await context.route('**/*', async route => {
+    const request = route.request();
+    const { origin, pathname } = new URL(request.url());
+    if (origin === issuer) return route.fulfill({ contentType: 'text/javascript',
+      headers: { 'Access-Control-Allow-Origin': '*' }, body: pathname.endsWith('/clerk.browser.js') ? clerk : '' });
+    if (origin !== fixtureURL) {
+      failures.push('Unexpected ' + request.resourceType() + ' request to ' + origin);
+      return route.abort();
+    }
+    if (pathname === '/') return route.fulfill({ contentType: 'text/html', body: shell });
+    if (/^\/(sign-in\.(css|js)|session\.js)$/.test(pathname))
+      return route.fulfill({ contentType: pathname.endsWith('js') ? 'text/javascript' : 'text/css',
+        body: await asset(pathname.slice(1)) });
+    const headers = await request.allHeaders();
+    const account = /^Bearer token-(Ada|Bo)$/.exec(headers.authorization)?.[1];
+    const operator = account === 'Ada';
+    const view = 'view-' + account;
+    const tools = /^\/(?:api\/)?(?:operator|dev-notes|model-activity|preparation-story|html2canvas)/.test(pathname);
+    if (tools || pathname.startsWith('/api/')) {
+      if (!account || (tools && !operator) ||
+          (pathname === '/api/sign-out' ? headers['x-journal-session'] !== 'session-' + account :
+            pathname !== '/api/view' && headers['x-journal-view'] !== view)) {
+        failures.push(pathname);
+        return route.fulfill({ status: 403 });
+      }
+      if (pathname === '/api/view') return route.fulfill({ json: { sid: 'session-' + account, view, operator } });
+      if (pathname === '/api/sign-out') return route.fulfill({ status: 204 });
+      if (pathname === '/api/screen') {
+        const response = await route.fetch({ url: fixtureURL });
+        return route.fulfill({ response });
+      }
+    }
+    return route.continue();
+  });
+  await page.goto(fixtureURL);
+  await page.getByRole('button', { name: 'Sign in Ada' }).click();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  return failures;
+}
+
+test.use({ devNotes: true });
+
+test('a returning draft stays in its tab and signing out closes all views before a late reply', async ({ page, fixtureURL }) => {
+  const failures = await signIn(page, fixtureURL);
+  await page.addStyleTag({ content: ':root { font-size: 125%; }' });
+  await expect(page.locator('#exit')).toBeInViewport();
+  await page.locator('#stash-phrase').click();
+  const field = page.locator('#word-text');
+  await field.fill('Ada private draft');
+  await page.reload();
+  await expect(field).toHaveValue('Ada private draft');
+
+  const other = await page.context().newPage();
+  await other.goto(fixtureURL);
+  await expect(other.locator('#new-quick-chat')).toBeEnabled();
+  await other.locator('#stash-question').click();
+  await expect(other.locator('#word-text')).toHaveValue('');
+  const snapshot = await (await page.request.get(fixtureURL + '/api/state')).json();
+  const gate = Promise.withResolvers();
+  const sent = Promise.withResolvers();
+  await other.route('**/api/action', async route => {
+    const action = route.request().postDataJSON();
+    if (action.type !== 'capture') return route.fallback();
+    sent.resolve();
+    await gate.promise;
+    const tutor = [...snapshot.tutor, { id: action.id, role: 'user', text: action.text },
+      { id: 'late', role: 'assistant', text: 'Private reply' }];
+    await route.fulfill({ json: { ...snapshot, tutor, captureResult: { id: action.id, kind: 'tutor' } } })
+      .catch(() => {}); // The view may have already cancelled the request.
+  });
+  await other.locator('#word-text').fill('Ada private question');
+  await other.locator('#word-text').press('Enter');
+  await sent.promise;
+  other.on('pageerror', error => failures.push(error.name));
+  await page.bringToFront();
+  await page.locator('#exit').press('Enter');
+  await page.getByRole('button', { name: 'Sign in Bo' }).click();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  gate.resolve();
+  await expect(other.locator('#gate')).toContainText('Sign-in changed');
+  await expect(other.locator('.journal')).toHaveCount(0);
+  await expect(page.locator('#dev-note-bubble, .pictures-setting')).toHaveCount(0);
+  await expect(page.getByText('Model activity')).toHaveCount(0);
+  await page.locator('#stash-phrase').click();
+  await expect(field).toHaveValue('');
+  for (const tab of [page, other]) {
+    expect(await tab.evaluate(() => JSON.stringify(sessionStorage))).not.toContain('Ada private');
+    await expect(tab.locator('body')).not.toContainText('Private reply');
+  }
+  // A frozen page might never observe the storage event from another tab.
+  await page.evaluate(() => document.dispatchEvent(new Event('freeze')));
+  await expect(field).toBeHidden();
+  await page.evaluate(() => {
+    localStorage.setItem('mandarin-journal.active-view', 'changed');
+    document.dispatchEvent(new Event('resume'));
+  });
+  await expect(page.locator('#gate')).toContainText('Sign-in changed');
+  await expect(page.locator('.journal')).toHaveCount(0);
+  expect(failures).toEqual([]);
+});
+
+test('a thumbnail and its new-tab original both require the current session', async ({ page, fixtureURL, request }) => {
+  const jpeg = await readFile(new URL('../test/river-postcard.jpg', import.meta.url));
+  const uploaded = await request.post(fixtureURL + '/api/attachments', { data: jpeg, headers: { 'Content-Type': 'image/jpeg' } });
+  const { attachmentId } = await uploaded.json();
+  await request.post(fixtureURL + '/api/action', { data: { type: 'capture', id: crypto.randomUUID(),
+    captureKind: 'photo', captureIntent: 'keep', attachmentId, text: 'Postcard' } });
+  const failures = await signIn(page, fixtureURL);
+  await page.goto(fixtureURL + '/#saved');
+  const image = page.locator('#saved-items .saved-photo img').first();
+  await expect(image).toHaveAttribute('src', /^blob:/);
+  const opened = page.context().waitForEvent('page');
+  await image.click();
+  const photo = await opened;
+  await photo.bringToFront();
+  await expect(photo.locator('#photo img')).toHaveAttribute('src', /^blob:/);
+  await expect.poll(() => photo.locator('#photo img').evaluate(img => img.naturalWidth)).toBeGreaterThan(0);
+  await photo.locator('#exit').click();
+  await expect(page.locator('#gate')).toContainText('Sign-in changed');
+  await expect(page.locator('#saved-items')).toHaveCount(0);
+  expect(failures).toEqual([]);
+});
+
+test('the operator can save a developer note and open both private reports', async ({ page, fixtureURL, request, isMobile }) => {
+  const failures = await signIn(page, fixtureURL);
+  if (!isMobile) {
+    await page.locator('#dev-note-bubble').click();
+    await page.locator('#dev-note-text').fill('Inspect spacing');
+    await page.locator('#dev-note-text').press('Enter');
+    await expect(page.locator('#dev-note')).toBeHidden();
+    const { notes } = await (await request.get(fixtureURL + '/api/dev-notes')).json();
+    expect(notes[0].text).toBe('Inspect spacing');
+  }
+  await page.getByRole('link', { name: /^Scrapbook / }).click();
+  await page.locator('#dock-menu summary').click();
+  await page.getByRole('link', { name: 'Model activity' }).click();
+  await page.getByRole('link', { name: 'Reader dictionary' }).click();
+  const search = page.getByRole('searchbox');
+  await search.fill('你好');
+  await search.press('Enter');
+  await expect(page.locator('pre')).toBeVisible();
+  await expect(search).toHaveValue('你好');
+  expect(failures).toEqual([]);
+});

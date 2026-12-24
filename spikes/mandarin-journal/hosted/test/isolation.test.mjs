@@ -1,0 +1,245 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { spawnSync } from 'node:child_process';
+import { randomUUID } from 'node:crypto';
+import { hostedJournal } from '../../scenarios/setup/hosted.mjs';
+import { eventually } from '../../scenarios/setup/journal.mjs';
+import { send } from '../../scenarios/conversation.mjs';
+import { image } from './fixture.ts';
+import { runImport } from '../import/run.ts';
+import { sealedJournal } from './sealed.ts';
+import { setEnabled } from '../storage/admin.ts';
+
+const keep = text => ({ type:'capture', id:randomUUID(), captureKind:'phrase', captureIntent:'keep', text });
+const ask = message => ({ type:'tutor', id:randomUUID(), surface:'home', message, source:'', expectedLastTurnId:null });
+
+async function upload(app, bytes, path = '/api/attachments') {
+  const response = await app.request(path, { method: 'POST', headers: { 'content-type': 'image/jpeg' }, body: bytes });
+  assert.equal(response.status, 200);
+  return (await response.json()).attachmentId;
+}
+
+test('only an invited account and the pinned session can open a view, including private assets', async t => {
+  const a = await hostedJournal(t);
+  const b = await a.account('B');
+  assert.ok(a.operator && !b.operator);
+  for (const [token, expected] of [
+    ['', 401], ['broken', 401], [await a.token('Unknown'), 403],
+    [await a.token('A', 1, { v: 1 }), 401], [await a.token('A', 1, { sts: 'pending' }), 401],
+    [await a.token('A', 1, { act: {} }), 401], [await a.token('A', 1, { exp: 1 }), 401],
+    [await a.token('A', 1, { azp:'https://other.invalid' }), 401],
+  ]) {
+    const response = await a.request('/api/view', { headers: { authorization:'Bearer ' + token } });
+    assert.equal(response.status, expected);
+  }
+  for (const path of ['/api/screen','/api/state','/api/practice','/operator/activity','/api/attachments/' + '0'.repeat(64)]) {
+    const denied = await b.request(path, { headers: { 'x-journal-view': a.view } });
+    assert.equal(denied.status, 403);
+  }
+  for (const path of ['/operator/activity','/operator/dictionary','/api/operator/activity',
+    '/dev-notes.js','/dev-notes-queue.js','/dev-notes.css','/html2canvas.js','/model-activity.js',
+    '/model-activity.css','/preparation-story.js','/api/dev-notes']) {
+    assert.equal((await a.request(path)).status, 200, path);
+    assert.equal((await b.request(path)).status, 404, path);
+  }
+  for (const path of ['/api/dev-notes/screenshots','/api/dev-notes','/api/extension/import','/api/tutor-mcp/moments'])
+    assert.equal((await b.request(path, { method:'POST' })).status, 404);
+  for (const path of ['/api/diagnostics/practice','/api/operator/activity/session/unknown','/api/operator/activity/unknown'])
+    assert.equal((await b.request(path)).status, 404);
+  const post = { method:'POST', body: JSON.stringify(keep('transfer')) };
+  for (const headers of [{ origin:'https://other.invalid' }, { 'x-journal-view':a.view }])
+    assert.equal((await b.request('/api/action', { ...post, headers })).status, 403);
+  await b.act({ ...keep('transfer'), learnerId:a.ids.A }, 400);
+  await b.act({ type:'settings', pictures:'normal' }, 400);
+  assert.equal((await b.state()).settings.pictures, 'off');
+  await setEnabled(a.pools.migrator, a.ids.B, false);
+  assert.equal((await b.request('/api/state')).status, 403);
+  await setEnabled(a.pools.migrator, a.ids.B, true);
+  assert.equal((await b.request('/api/state')).status, 403);
+  assert.deepEqual((await (await a.account('B',2)).state()).saved, []);
+});
+
+test('identical request and thread IDs stay independent across images, conversations, jobs, reads and models', async t => {
+  const gate = Promise.withResolvers();
+  const app = await hostedJournal(t, {
+    chat: ({ message }) => message.includes('AMBER') ? gate.promise : 'BLUE answer',
+  }, undefined, { release:'v1' });
+  const b = await app.account('B');
+  const shared = randomUUID(), threadId = randomUUID();
+  async function seed(who, name, bytes) {
+    const attachmentId = await upload(who, bytes);
+    await who.act({ id:shared, type:'capture', captureKind:'photo', captureIntent:'keep', attachmentId, text:name });
+    await who.act({ type:'newThread', quick:true, title:'New chat', id:threadId });
+    return attachmentId;
+  }
+  const [amber, blue] = await Promise.all([seed(app, 'AMBER', image(1)), seed(b, 'BLUE', image(2))]);
+  const attempt = randomUUID();
+  const post = (message, attachmentId) => ({ id:attempt, type:'chat', target:'thread', threadId,
+    message, attachmentId, source:'New chat', expectedLastTurnId:null });
+  const slow = app.act(post('AMBER first', amber));
+  await eventually('first private picture', () => app.calls('chat').length);
+  const waiting = await app.pools.admin.query(`select count(*)::int as n from pg_stat_activity where
+    usename='journal_worker' and datname=current_database() and state='idle in transaction'`);
+  assert.equal(waiting.rows[0].n, 0);
+  await b.act(post('BLUE first', blue));
+  const bThread = await b.json('/api/threads/' + threadId);
+  assert.deepEqual(bThread.turns.map(turn => turn.text), ['BLUE first', 'BLUE answer']);
+  gate.resolve('AMBER answer');
+  await slow;
+  for (const [n, owner, name, other, foreign, own] of [[1,app,'AMBER','BLUE',blue,amber],[2,b,'BLUE','AMBER',amber,blue]]) {
+    const state = await owner.state();
+    assert.equal(state.saved[0].title, name);
+    assert.ok(!JSON.stringify(state).includes(other));
+    const call = app.calls('chat').find(c => c.input.message.startsWith(name));
+    assert.ok(!JSON.stringify(call.input).includes(other));
+    assert.deepEqual(call.images, ['data:image/jpeg;base64,' + image(n).toString('base64')]);
+    const imagePath = '/api/attachments/';
+    const missing = await owner.request(imagePath + '0'.repeat(64));
+    const denied = await owner.request(imagePath + foreign);
+    assert.equal(denied.status, 404);
+    assert.equal(await denied.text(), await missing.text());
+    assert.deepEqual(Buffer.from(await (await owner.request(imagePath + own)).arrayBuffer()), image(n));
+    await owner.act({ type:'capture', captureIntent:'keep', captureKind:'photo', attachmentId:foreign }, 404);
+  }
+  const privateChat = randomUUID();
+  await app.act({type:'newThread', quick:true, title:'Private', id:privateChat});
+  assert.equal((await b.request('/api/threads/' + privateChat)).status, 404);
+  const {documentId} = await app.act({ type:'importReading', url:'https://example.org/passage', pastedText:'读书\n今天在图书馆读书。' });
+  assert.equal((await b.request('/api/reading/' + documentId)).status, 404);
+  const photo = await upload(app, image(3), '/api/dev-notes/screenshots');
+  const note = { clientId:randomUUID(), text:'Operator only', context:{}, attachmentId:photo };
+  await app.json('/api/dev-notes', note, 201);
+  await app.json('/api/dev-notes', note, 201);
+  await app.restart();
+  assert.equal((await app.json('/api/dev-notes')).notes.length, 1);
+  assert.equal((await b.request('/api/dev-notes/screenshots/' + photo)).status, 404);
+  assert.equal((await app.request('/api/attachments/' + photo)).status, 404);
+  assert.equal((await b.state()).saved.length, 1);
+});
+
+test('two workers, lost HTTP delivery and sign-out leave one accepted save with its sender', async t => {
+  const gate = Promise.withResolvers();
+  const a = await hostedJournal(t, { tutor: () => gate.promise });
+  const b = await a.account('B');
+  const turn = ask('Hold my note');
+  await a.secondWorker();
+  const response = await send(a, turn);
+  await eventually('provider to receive the turn', () => a.calls('tutor').length);
+  await response.body.cancel();
+  assert.equal((await a.signOut()).status, 204);
+  assert.equal((await a.request('/api/view')).status, 403);
+  await a.restart('web');
+  assert.equal((await a.request('/api/state')).status, 403);
+  await b.act(keep('BLUE'));
+  gate.resolve({ reply:'Saved once.', action:{ kind:'note', title:'AMBER', detail:'First journal.' } });
+  const next = await a.account('A',2);
+  await eventually('accepted work to survive sign-out', async () => (await next.state()).saved.length);
+  const replay = await next.act(turn);
+  assert.deepEqual(replay.saved.map(p => p.title), ['AMBER']);
+  assert.equal(replay.tutor.length, 2);
+  assert.deepEqual((await b.state()).saved.map(p => p.title), ['BLUE']);
+  assert.equal(a.calls('tutor').length, 1);
+});
+
+test('worker death before a reply replays a committed request without a browser resend', async t => {
+  const gate = Promise.withResolvers();
+  let first = true;
+  const a = await hostedJournal(t, { tutor: () => {
+    if (first) { first = false; return gate.promise; }
+    return { reply:'Kept', action:{ kind:'note', title:'Checkpoint', detail:'Once.' } };
+  } });
+  const turn = ask('Remember');
+  const sent = await send(a, turn);
+  await eventually('provider to receive the turn', () => a.calls('tutor').length);
+  await sent.body.cancel();
+  await a.restart('worker');
+  gate.resolve({ reply:'Old result', action:null });
+  await eventually('request recovered by the new owner', async () => (await a.state()).saved.length === 1);
+  const state = await a.act(turn);
+  assert.deepEqual(state.tutor.map(t => t.text), ['Remember','Kept']);
+  assert.equal(state.saved.length, 1);
+  assert.equal(a.calls('tutor').length, 2);
+});
+
+test('lost lookup replies are one encounter, and lookup evidence belongs only to its reader', async t => {
+  const a = await hostedJournal(t, {
+    reading_lookup: { span:'绕路', pinyin:'rào lù', gloss:'detour', chunks:[] },
+    reader_catalog_growth: { decision:{ kind:'add', pinyin:'rào lù', label:'take a detour', notes:[], reason:'Reusable.' } },
+  });
+  const b = await a.account('B');
+  const {documentId} = await a.act({type:'importReading', url:'https://example.org/route', pastedText:'今天绕路回家。'});
+  const request = { documentId, blockId:'p1', kind:'selection', start:2, end:4 };
+  const headers = { 'x-journal-request':randomUUID() };
+  const lookup = () => a.json('/api/reader-lookup', request, 200, headers);
+  const [first, second] = await Promise.all([lookup(), lookup()]);
+  assert.deepEqual(first, second);
+  await eventually('learner dictionary', async () => (await a.json('/api/operator/activity')).catalog.learnedSenses === 1);
+  await a.restart();
+  assert.deepEqual(await lookup(), first);
+  await a.json('/api/reader-lookup', {...request, end:5}, 409, headers);
+  await b.json('/api/reader-lookup/feedback', {id:first.id}, 404);
+  await b.json('/api/reader-lookup', {previousDecisionId:first.id}, 404);
+  assert.equal(a.calls('reading_lookup').length, 1);
+  assert.equal(a.calls('reader_catalog_growth').length, 1);
+});
+
+test('the sealed private journal reopens through HTTP after import and restart', async t => {
+  const fixture = await sealedJournal('seed', { pending:false });
+  t.after(fixture.cleanup);
+  const a = await hostedJournal(t, {}, undefined, {
+    models:'off', zone:'America/New_York',
+    async load(pool, learner) {
+      const input = { mode:'load', copy:fixture.copy, manifest:fixture.manifest, learner, confirm:learner };
+      await runImport(pool, input);
+      await runImport(pool, input);
+    },
+  });
+  await a.restart();
+  const state = await a.state();
+  assert.equal(state.settings.timeZone, 'America/New_York');
+  assert.deepEqual(state.saved.map(p => p.id), fixture.view.saved.map(p => p.id));
+  assert.deepEqual(state.tutor.map(t => t.text), fixture.view.tutor.map(t => t.text));
+  assert.deepEqual(state.attempts.map(t => t.id), fixture.view.attempts.map(t => t.id));
+  assert.equal(state.reading.positions.web, 'body2');
+  assert.equal((await a.json('/api/reading/doc')).paragraphs[0].id, 'p1');
+  assert.ok(state.saved.some(p => p.id === fixture.external));
+  assert.equal((await a.json('/api/operator/activity')).catalog.learnedSenses, 1);
+  assert.match(await (await a.request('/operator/dictionary?view=changes&q=' + fixture.flaggedId)).text(), /marked wrong/);
+  for (const [path, bytes] of [['attachments/' + fixture.attachmentId, fixture.jpeg],
+    ['attachments/' + fixture.tutorShot, fixture.tutorJpeg], ['dev-notes/screenshots/' + fixture.devShot, fixture.devJpeg]]) {
+    const response = await a.request('/api/' + path);
+    assert.equal(response.status, 200);
+    assert.deepEqual(Buffer.from(await response.arrayBuffer()), bytes);
+  }
+  const b = await a.account('B');
+  assert.equal((await b.request('/api/practice/attempt?attemptId=' + state.attempts[0].id)).status, 404);
+  assert.equal((await b.request('/api/reading/doc')).status, 404);
+  assert.deepEqual((await b.state()).saved, []);
+});
+
+test('live service refuses an incomplete provider configuration without printing credentials', () => {
+  const result = spawnSync(process.execPath, ['hosted/run-worker.ts'], { encoding:'utf8',
+    env:{ JOURNAL_MODELS:'live', OPENAI_API_KEY:'private-test-key' } });
+  assert.equal(result.status, 1);
+  assert.match(result.stderr, /both provider keys/);
+  assert.doesNotMatch(result.stderr, /private-test-key/);
+});
+
+test('an idle handoff keeps the photo behind a Talk follow-up and does not repeat selection', async t => {
+  const app = await hostedJournal(t, { chat: 'A photo.' });
+  const attachmentId = await upload(app,image(9));
+  const threadId = randomUUID();
+  await app.act({type:'newThread',quick:true,title:'Picture',id:threadId});
+  const chat = {type:'chat',target:'thread',threadId,source:'Picture'};
+  await app.act({...chat,attachmentId,message:'First',expectedLastTurnId:null});
+  const last = (await app.json('/api/threads/'+threadId)).lastTurnId;
+  const count = async () => (await app.pools.admin.query('select count(*) from journal.curation_passes')).rows[0].count;
+  await eventually('release of idle worker',async () => (await app.pools.admin.query(
+    'select initialized and claim is null and wake_at is not null as idle from journal.settings where learner_id=$1',
+    [app.ids.A])).rows[0].idle);
+  const before = await count();
+  await app.state();
+  await app.act({...chat,message:'Again',expectedLastTurnId:last});
+  assert.deepEqual(app.calls('chat').at(-1).images,['data:image/jpeg;base64,'+image(9).toString('base64')]);
+  assert.equal(await count(),before);
+});

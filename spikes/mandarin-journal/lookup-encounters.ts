@@ -1,3 +1,4 @@
+import type { JournalStorage } from './journal-storage.ts';
 // Derived from the reader's immutable decisions and their current feedback.
 import { statSync } from 'node:fs';
 import { readerLedger, type ReaderDecisionRow } from './reader-ledger.ts';
@@ -173,7 +174,7 @@ export function collectLookups(rows: Iterable<ReaderDecisionRow>, includeRead: b
     read: Array.from(readGroups.values(), group => group.evidence) };
 }
 
-export function lookupEncounters(path: string): LookupEncounter[] {
+export function lookupEncounters(path: JournalStorage): LookupEncounter[] {
   return collectLookups(readerLedger(path).rows(), false).encounters;
 }
 
@@ -186,11 +187,11 @@ function sampleKey(hit: Occurrence | LookupEncounter) {
 
 /** Published decisions and feedback are immutable directory entries. Share the
  * aggregate across card selections until a lookup or flag changes the directory. */
-export function readingEvidence(path: string) {
+export function readingEvidence(path: JournalStorage) {
   const directory = readerLedger(path).directory;
   let cached: { modified?: bigint } & ReturnType<typeof collectLookups> | undefined;
   function evidence() {
-    const modified = statSync(directory, { throwIfNoEntry: false, bigint: true })?.mtimeNs;
+    const modified = typeof path !== 'string' ? path.lookupRevision : statSync(directory, { throwIfNoEntry: false, bigint: true })?.mtimeNs;
     if (!cached || cached.modified !== modified) cached = { modified, ...collectLookups(readerLedger(path).rows(), true) };
     return cached;
   }
