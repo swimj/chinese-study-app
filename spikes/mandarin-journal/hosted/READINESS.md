@@ -7,8 +7,10 @@ load, comparison and repeat load agreed on the inventory. The load took
 separate comparison took 373 ms and the repeated load took 363 ms. Both
 verified the completed import. These are local timings for one snapshot.
 
-The stop window included the time zone correction and ended before the
-PostgreSQL load. Its duration has not yet been confirmed.
+The Journal was stopped for **at least 4 minutes 44 seconds**. The operator
+measured 284 seconds from the first seal to the local server restart.
+That interval includes the time zone correction and omits the earlier
+shutdown and initial copy. The PostgreSQL load ran after restart.
 
 ## What came across
 
@@ -48,9 +50,9 @@ the imported data through the app. Enabling an account with a live worker
 could send pending work to model providers immediately, before sign-in.
 A synthetic account would allow the scripted tutor to grade real work.
 
-The operator confirmed the original local Journal worked after restart
-and the temporary database and its scratch space were removed.
-The operator chose to delete both sealed sets. Removal is awaiting confirmation.
+The operator confirmed that the original local Journal worked after restart
+and removed the temporary database, its scratch space and both sealed sets,
+including their manifests.
 
 ## Before the move
 
