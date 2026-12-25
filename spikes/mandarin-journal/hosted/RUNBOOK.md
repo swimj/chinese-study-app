@@ -166,6 +166,15 @@ socket checks.
   demo tutor and can save scripted grades. Even one enabled real account
   makes the worker refuse to run. The web health endpoint alone cannot
   detect this condition.
+* Before the first live trial, review saved material and outstanding work
+  in **every enabled account** with the owner. Include unfinished imports,
+  word requests and background Practice preparation. Check provider spending
+  controls before entering either key. For a dedicated trial key, check
+  [OpenAI hard limit enforcement](https://developers.openai.com/api/docs/guides/spend-limits)
+  and set an [OpenRouter key credit limit](https://openrouter.ai/docs/api_reference/authentication)
+  without automatic reset. An alert alone allows further calls. If enforcement
+  is unavailable, agree on how to cap spending before proceeding. Allow for
+  calls already underway and delays in reporting and enforcement.
 * Before real use, stop all demo workers. Set `JOURNAL_MODELS=live`,
   `OPENAI_API_KEY` and `OPENROUTER_API_KEY` together on **worker only**.
   Leave `JOURNAL_DEMO` unset. See [the local model choices](../RUNBOOK.md#switch-contextual-lookups-or-casual-chat).
@@ -173,7 +182,10 @@ socket checks.
   a worker or enabling a learner can immediately send pending work, images,
   reading context and practice evidence to providers. Verify consent and
   billing limits before enabling. Confirm worker startup and use a synthetic
-  account for the first sign-in and save.
+  account for the first sign-in and save. Scripted cards and grades persist.
+  For the live Practice check, verify that the live worker both prepared and
+  graded the cards in the session. Check provider usage and the account’s
+  Model activity where available.
 * To stop provider traffic, stop every worker and suspend web intake.
   Calls already dispatched may have reached providers. Preserve the queue.
   Restart in live mode to resume. To run a demo again, first disable all
