@@ -23,11 +23,11 @@ export const cleanEnv = {
   GIT_TERMINAL_PROMPT: '0', NO_COLOR: '1',
 };
 export function run(cwd: string, file: string, args: string[], failure: string,
-                    env: NodeJS.ProcessEnv = cleanEnv, timeout = 120_000) {
+                    env: NodeJS.ProcessEnv = cleanEnv, timeout = 120_000, input = '') {
   return new Promise<string>((resolve, reject) => {
     const child = execFile(file, args, { cwd, env, timeout, signal: interrupted.signal, maxBuffer: 16 * 1024 ** 2 },
       (error, stdout) => error ? reject(new Stop(failure)) : resolve(stdout.trim()));
-    child.stdin?.end();
+    child.stdin?.on('error', () => reject(new Stop(failure))).end(input);
   });
 }
 

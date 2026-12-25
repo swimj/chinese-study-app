@@ -50,7 +50,7 @@ if (process.argv[1].endsWith('main.ts')) {
     const edges = [...services, 'postgres'].map(serviceName => {
       const image = state[serviceName];
       const down = state.down.includes(serviceName);
-      const failed = problem === 'crash' && serviceName === 'worker' && state.applied;
+      const failed = problem === 'crash' && serviceName === 'worker' && state.applied && image !== state.images[0].ref;
       const wrong = problem === 'digest' && serviceName === 'worker' && state.applied;
       const active = { id: serviceName + '-' + image.slice(-12), deploymentStopped: down,
         status: down ? 'REMOVED' : failed ? 'CRASHED' : 'SUCCESS',
@@ -124,9 +124,12 @@ if (process.argv[1].endsWith('main.ts')) {
     state.down = state.down.filter(s => s !== name);
     save();
     json({ success: true });
-  } else if (args[0] === 'logs') {
-    assert.equal(args[1], 'worker-' + state.worker.slice(-12));
-    if (problem !== 'ready') json({ message: 'Journal worker ready' });
+  } else if (args[0] === 'api') {
+    assert.equal(value('--variables'), '@-');
+    const input = JSON.parse(readFileSync(0, 'utf8'));
+    assert.equal(input.id, 'worker-' + state.worker.slice(-12));
+    assert.equal(input.filter, '"Journal worker ready"');
+    json({ data: { deploymentLogs: problem === 'ready' ? [] : [{ message: 'Journal worker ready' }] } });
   } else {
     process.exit(1);
   }

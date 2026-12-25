@@ -94,6 +94,8 @@ what is running and what PostgreSQL has committed. It skips completed work.
 A stopped service already configured for the new image can restart from
 that pinned source. A successful check moves the record to `last.json`.
 
+If an image-only rollout fails, `npm run update:hosted -- --previous`
+can restore the last working image while that update is pending.
 If migration fails, leave both services stopped. The schema can advance
 before dictionary installation fails. Resolve the cause and retry the same
 release. Never force the previous image, edit the migration history or

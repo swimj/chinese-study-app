@@ -183,9 +183,16 @@ export default definitionFor(image, profile, domain, volumeSizeMB);
           redirect: 'error', signal: AbortSignal.timeout(5_000),
         }).then(async r => r.status === 200 && await r.text() === 'ok').catch(() => false);
         const id = now.worker.activeDeployments[0].id;
-        const logs = await cli(['logs', id, '--service', 'worker', '--filter', '"Journal worker ready"', '--lines', '1', '--json'],
-          'Cannot check worker readiness. Check access to deployment logs.');
-        if (healthy && logs && JSON.parse(logs).message === 'Journal worker ready') {
+        const query = `query Ready($id: String!, $filter: String) {
+          deploymentLogs(deploymentId: $id, filter: $filter, limit: 1) { message }
+        }`;
+        const logs = await run(directory, 'railway', ['api', query, '--variables', '@-'],
+          'Cannot check worker readiness. Check access to deployment logs.', env, 30_000,
+          JSON.stringify({ id, filter: '"Journal worker ready"' }));
+        const { data } = z.object({ data: z.object({
+          deploymentLogs: z.array(z.object({ message: z.string() })),
+        }) }).parse(JSON.parse(logs));
+        if (healthy && data.deploymentLogs[0]?.message === 'Journal worker ready') {
           const final = await status();
           if (apps.every(name => onImage(final[name], image) &&
               final[name].activeDeployments[0].id === now[name].activeDeployments[0].id)) return;

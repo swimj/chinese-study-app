@@ -12,7 +12,7 @@ const directory = join(homedir(), '.config', 'mandarin-journal');
 const pending = join(directory, 'pending.json'), last = join(directory, 'last.json');
 const receipt = z.object({
   projectId: z.string(), environmentId: z.string(), from: release, to: release,
-  offline: z.boolean(), rollback: z.boolean(),
+  offline: z.boolean(), restoring: z.boolean(), previous: z.boolean(),
 });
 
 function privateFile(path: string): unknown {
@@ -24,7 +24,9 @@ function privateFile(path: string): unknown {
 }
 
 async function ask() {
+  interrupted.signal.throwIfAborted();
   const input = createInterface({ input: process.stdin, output: process.stdout });
+  interrupted.signal.addEventListener('abort', () => input.close(), { once: true });
   input.on('SIGINT', () => input.close());
   try {
     process.stdout.write('Proceed? [y/N] ');
@@ -64,7 +66,11 @@ async function update(work: string, args: string[]) {
     requireThat(apps.every(name => onImage(start[name], start.web.source.image)),
       'Cannot confirm one running digest for web and worker. Check Railway deployments before updating.');
   }
-  const from = prior?.from ?? await identify(start.web.source.image);
+  const undo = previous && prior && !prior.previous;
+  requireThat(!undo || !prior.offline,
+    'Cannot go back after starting an offline update. Rerun without --previous to finish the saved commit.');
+  const restoring = Boolean(undo || prior?.restoring);
+  const from = undo ? prior.to : prior?.from ?? await identify(start.web.source.image);
   const repo = join(work, 'repo');
   mkdirSync(repo);
   const main = await history(repo);
@@ -72,8 +78,8 @@ async function update(work: string, args: string[]) {
   if (prior) {
     requireThat(!requested || previous || prior.to.commit.startsWith(requested),
       'An update is unfinished. Rerun without a commit to finish it first.');
-    to = prior.to;
-    console.log('Resuming the unfinished update.');
+    to = undo ? prior.from : prior.to;
+    console.log(restoring ? 'Restoring the last working image.' : 'Resuming the unfinished update.');
   } else if (previous) {
     requireThat(completed && completed.to.image === from.image, 'No previous update recorded for this deployment.');
     to = completed.from;
@@ -88,9 +94,14 @@ async function update(work: string, args: string[]) {
   for (const name of apps) {
     const s = start[name];
     const active = [from, to].find(r => onImage(s, r.image));
-    requireThat(active || (prior && stopped(s) && [from.image, to.image].includes(s.source.image)),
-      name + ' has an unexpected or unfinished deployment. Check its status and retry after it settles.');
-    console.log(name + (active ? ' running ' + active.commit.slice(0, 12) : ' stopped'));
+    const failed = ['FAILED', 'CRASHED'].includes(s.latestDeployment?.status ?? '');
+    const known = [from.image, to.image].includes(s.source.image);
+    const failedRollout = restoring && failed && s.activeDeployments.every(d =>
+      [from, to].some(r => d.meta?.imageDigest === r.image.split('@')[1]));
+    requireThat(active || (prior && known && (stopped(s) || failedRollout)),
+      name + ' has an unexpected or unfinished deployment. Check Railway and retry after it settles.' +
+      (prior && !prior.offline ? ' Use --previous for a failed image-only update.' : ''));
+    console.log(name + (active ? ' running ' + active.commit.slice(0, 12) : failed ? ' failed to start' : ' stopped'));
   }
   console.log('Target ' + to.commit.slice(0, 12) + ' for web and worker');
   const backwards = await main.describe(from, to);
@@ -99,7 +110,7 @@ async function update(work: string, args: string[]) {
   await withDatabase(rail.env, directory, target.migratorPassword, contract, async db => {
     const before = await db.inspect();
     const offline = before.pending > 0 || before.install;
-    requireThat(!(backwards && offline) &&
+    requireThat(!((backwards || restoring) && offline) &&
       !(completed?.offline && from.image === completed.to.image && to.image === completed.from.image),
       'Cannot go back across a database or shared dictionary change. Select a compatible newer commit.');
     if (offline) {
@@ -122,6 +133,7 @@ async function update(work: string, args: string[]) {
     }
 
     if (offline) await db.prepare();
+    else if (prior?.offline) await db.verifyDictionary();
     const current = await rail.status(true);
     requireThat(isDeepStrictEqual(current, start), 'Deployments changed during review. Preview again.');
     const now = await db.inspect();
@@ -130,7 +142,7 @@ async function update(work: string, args: string[]) {
     // Write before the first mutation. A restart re-reads actual database
     // and deployment state instead of trusting a local step counter.
     const record = { projectId, environmentId, from, to, offline: offline || prior?.offline || false,
-      rollback: prior?.rollback ?? previous };
+      restoring, previous: previous || prior?.previous || false };
     const next = join(work, 'next.json');
     writeFileSync(next, JSON.stringify(record), { mode: 0o600 });
     renameSync(next, pending);
@@ -147,7 +159,8 @@ async function update(work: string, args: string[]) {
     console.log('Applying the checked image plan and waiting for both services…');
     await apply();
     await rail.verify(to.image, Boolean(prior) || offline);
-    renameSync(pending, last);
+    if (restoring) rmSync(pending);
+    else renameSync(pending, last);
     console.log('Running ' + to.commit.slice(0, 12) + ' on web and worker. Both digests match. Web /health ok. Worker ready.');
   });
 }

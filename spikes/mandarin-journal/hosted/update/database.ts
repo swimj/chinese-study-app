@@ -1,6 +1,6 @@
 import { spawn } from 'node:child_process';
 import { Client } from 'pg';
-import { cleanEnv, requireThat, run, Stop } from './release.ts';
+import { cleanEnv, interrupted, requireThat, run, Stop } from './release.ts';
 
 type Contract = { app: string; versions: string[]; dictionary: { id: string; digest: string } };
 const tunnelError = 'Cannot open the private PostgreSQL tunnel. Check Railway login and the registered SSH key.';
@@ -9,6 +9,7 @@ const tunnelError = 'Cannot open the private PostgreSQL tunnel. Check Railway lo
 // and may include credentials. Never pipe them to the terminal or a log.
 export async function withDatabase(env: NodeJS.ProcessEnv, cwd: string, password: string, contract: Contract,
                                    action: (database: ReturnType<typeof operations>) => Promise<void>) {
+  interrupted.signal.throwIfAborted();
   const tunnel = spawn('railway', ['connect', 'postgres', '--tunnel-only'], {
     cwd, env, detached: true, stdio: ['ignore', 'ignore', 'pipe'],
   });
@@ -30,6 +31,7 @@ export async function withDatabase(env: NodeJS.ProcessEnv, cwd: string, password
         else failed();
       });
     });
+    interrupted.signal.throwIfAborted();
     db = new Client({ host: '127.0.0.1', port, user: 'journal_migrator', database: 'journal', password,
       ssl: false, connectionTimeoutMillis: 10_000, query_timeout: 20_000,
       options: '-c default_transaction_read_only=on' });
@@ -54,6 +56,7 @@ export async function withDatabase(env: NodeJS.ProcessEnv, cwd: string, password
 }
 
 function operations(db: Client, { app, versions, dictionary }: Contract, password: string, port: number) {
+  const env = { ...cleanEnv, JOURNAL_DB_PASSWORD: password, JOURNAL_TUNNEL_PORT: String(port) };
   async function inspect() {
     const { rows: [state] } = await db.query<{
       applied: string[]; forms: boolean; senses: boolean; idle: boolean;
@@ -79,9 +82,24 @@ function operations(db: Client, { app, versions, dictionary }: Contract, passwor
     if (!state.pending && !state.install) return;
     await run(app, process.execPath, ['hosted/operator.ts', 'migrate'],
       'Migration or dictionary installation failed. Check the release and database privately, then rerun the same command.',
-      { ...cleanEnv, JOURNAL_DB_PASSWORD: password, JOURNAL_TUNNEL_PORT: String(port) }, 600_000);
+      env, 600_000);
     const after = await inspect();
     requireThat(!after.pending && !after.install, 'Migration or dictionary installation is incomplete. Investigate and retry.');
   }
-  return { inspect, prepare, migrate };
+  // migrate() commits the schema before installLanguage() verifies the two
+  // indexes. Existing rows alone do not prove an interrupted verifier passed.
+  async function verifyDictionary() {
+    await run(app, process.execPath, ['--input-type=module', '-e', `
+      import { database } from './hosted/config.ts';
+      import { loadEntries } from './hosted/language.ts';
+      const pool = await database('migrator');
+      const client = await pool.connect();
+      try {
+        await client.query('begin read only');
+        await client.query('set local role journal_owner');
+        await loadEntries(client);
+      } finally { client.release(true); await pool.end(); }
+    `], 'Unable to verify the installed dictionary. Keep services stopped and check the database.', env);
+  }
+  return { inspect, prepare, migrate, verifyDictionary };
 }

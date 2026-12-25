@@ -60,7 +60,8 @@ test('operator command with a synthetic registry, local main, Railway stand-in a
   mkdirSync(app, { recursive: true });
   for (const file of ['.railway', 'package.json', 'hosted/storage', 'hosted/operator.ts', 'hosted/config.ts',
     'hosted/language.ts', 'hosted/language-import.ts', 'language-assets/releases', 'language-assets/registry',
-    'reader-language.ts', 'reader-language-release.ts']) cpSync(file, join(app, file), { recursive: true });
+    'lookup-experiment/sense-catalog.sample.json', 'reader-language.ts', 'reader-language-release.ts'])
+    cpSync(file, join(app, file), { recursive: true });
   // Observe entry to the real offline operator, including on SQL failure.
   const operator = join(app, 'hosted/operator.ts');
   writeFileSync(operator, `
@@ -165,6 +166,7 @@ exec "${binary}" "$@"`);
     assert.equal(read().worker, ordinary.ref);
     assert.equal(read().postgres, initial.postgres);
     assert.match(invoke().output, /Already up to date/);
+    assert.deepEqual(invoke('apply', ['--previous'], 'yes\n', false).mutations, ['apply']);
     assert.deepEqual(invoke('', ['--previous']).mutations, ['apply']);
     assert.equal(read().web, adopted.ref);
     assert.equal(read().worker, adopted.ref);
@@ -178,6 +180,11 @@ exec "${binary}" "$@"`);
       assert.doesNotMatch(failure.output, /Both digests match/);
       assert.match(invoke().output, /Resuming.*[\s\S]*Worker ready/);
     }
+    write(initial);
+    invoke('crash', [], 'y\n', false);
+    assert.deepEqual(invoke('crash', ['--previous']).mutations, ['apply']);
+    assert.equal(read().worker, adopted.ref);
+    assert.equal(read().web, adopted.ref);
   });
   await t.test('dictionary alone requires a confirmed stop and the real offline installer', async () => {
     write(initial);
@@ -189,7 +196,7 @@ exec "${binary}" "$@"`);
     assert.deepEqual(preview.mutations, []);
     const result = invoke();
     assert.deepEqual(result.mutations, ['stop web', 'stop worker', 'migrate', 'apply']);
-    assert.ok(result.actions.indexOf('confirmed') < result.actions.indexOf('migrate'));
+    assert.ok(result.actions.includes('confirmed') && result.actions.indexOf('confirmed') < result.actions.indexOf('migrate'));
     assert.equal((await db.query('select count(*)::int as n from dictionary.forms')).rows[0].n, 30000);
   });
   await t.test('interruption during stop, failed SQL, committed migration and source applied without restart', async () => {
@@ -207,6 +214,12 @@ exec "${binary}" "$@"`);
     const committed = invoke('apply', [], 'yes\n', false);
     assert.deepEqual(committed.mutations, ['migrate', 'apply']);
     assert.equal((await db.query("select from control.migrations where version='005_test'")).rowCount, 1);
+    assert.match(invoke('', ['--previous'], 'yes\n', false).output, /Cannot go back/);
+    await db.query("update dictionary.senses set label=label || '!' where sense_id='clever'");
+    const damaged = invoke('', [], 'yes\n', false);
+    assert.match(damaged.output, /verify the installed dictionary/);
+    assert.deepEqual(damaged.mutations, []);
+    await db.query("update dictionary.senses set label=left(label,-1) where sense_id='clever'");
     write({ ...read(), tags: [future.commit, schema.commit, ordinary.commit] });
     assert.deepEqual(invoke('interrupted', [], 'yes\n', false).mutations, ['apply']);
     const resumed = invoke();
