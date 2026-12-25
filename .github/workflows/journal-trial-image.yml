@@ -1,0 +1,60 @@
+name: Build Journal trial image
+on:
+  push:
+    branches: [build/journal-owner-53af22f3]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    if: github.repository == 'swimj/chinese-study-app' && github.event.created && !github.event.repository.fork && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      REV: 53af22f3ac448fa2e0842780ad2ab7cd14783e8a
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: 53af22f3ac448fa2e0842780ad2ab7cd14783e8a
+          persist-credentials: false
+      - name: Build and verify the pinned application
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REV"
+          test -z "$(git status --porcelain)"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --file spikes/mandarin-journal/Dockerfile \
+            --label "org.opencontainers.image.revision=$REV" --load -t "journal:$REV" .
+          test "$(docker inspect --format '{{.Os}}/{{.Architecture}}/{{.Config.User}}' "journal:$REV")" = linux/amd64/node
+          docker run --rm --network none "journal:$REV" ./node --no-experimental-sqlite --input-type=module -e "
+            import './hosted/worker.ts';
+            import { hostedManifest } from './hosted/language.ts';
+            hostedManifest();"
+      - name: Publish only the commit tag
+        shell: bash
+        env:
+          PACKAGE_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout ghcr.io >/dev/null 2>&1' EXIT
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mandarin-journal-trial-v2:$REV"
+          # Reuse the existing public package. Never replace a previously published tag.
+          if docker manifest inspect "$image" >/dev/null 2>&1; then
+            echo 'Commit tag already exists.'
+            exit 1
+          fi
+          printf '%s' "$PACKAGE_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin >/dev/null 2>&1
+          unset PACKAGE_TOKEN
+          docker tag "journal:$REV" "$image"
+          digest=$(docker push "$image" 2>&1 | grep -Eo 'digest: sha256:[0-9a-f]{64}' | cut -d' ' -f2)
+          [[ "$digest" =~ ^sha256:[0-9a-f]{64}$ ]]
+          echo "Published $digest"
+          docker logout ghcr.io >/dev/null 2>&1
+          export DOCKER_CONFIG="$(mktemp -d)"
+          ref="${image%:*}@$digest"
+          docker pull --quiet "$ref" >/dev/null
+          test "$(docker inspect --format '{{.Os}}/{{.Architecture}}/{{.Config.User}}' "$ref")" = linux/amd64/node
+          test "$(docker inspect --format '{{index .Config.Labels "org.opencontainers.image.revision"}}' "$ref")" = "$REV"
+          echo "Verified anonymous pull of $digest"
