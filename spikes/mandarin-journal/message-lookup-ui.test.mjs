@@ -227,6 +227,7 @@ test('the tutor follows the selected reading while document loads overlap, then 
     query('#tutor-draft').value = 'What am I reading?';
     query('#tutor-form').requestSubmit();
     await until(() => questions.length > count, 'tutor question');
+    await until(() => !query('#tutor-form button[type="submit"]').disabled, 'tutor result');
     return questions.at(-1);
   }
   window.location.hash = 'read/library/first';

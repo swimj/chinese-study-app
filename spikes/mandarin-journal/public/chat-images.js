@@ -54,7 +54,8 @@ export function createChatImages({ ui, persist, uploadScreenshot }) {
     clear(from);
   }
   function pending(id) {
-    return (ui.pending?.attachmentId && (ui.pending.type === 'tutor' ? 'tutor' : ui.pending.threadId) === id)
+    return (id === 'tutor' && ui.tutorRetry?.attachmentId)
+      || (ui.pending?.attachmentId && (ui.pending.type === 'tutor' ? 'tutor' : ui.pending.threadId) === id)
       || ui.quickPending?.[id]?.some(action => action.attachmentId);
   }
   function bind(field, key, { onAttach, onUpload } = {}) {
