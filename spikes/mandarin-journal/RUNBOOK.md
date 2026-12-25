@@ -21,6 +21,13 @@ On Linux the journal home is `$XDG_DATA_HOME/mandarin-journal`.
 
 ## Run the real journal from main
 
+After a [hosted switch](hosted/IMPORT.md#switch-to-hosted-study), leave the
+local journal stopped, including after merges. To deliberately return to
+the stopped journal, suspend hosted use first. From the original prepared
+primary checkout, `npm run start:live:journal` starts the local server
+without the paired ChatGPT tunnel. It can write to the original files
+and call models on startup. Later hosted study stays on the service.
+
 Before the first generated-mode start on an existing journal, [back up its database and sidecars](#select-install-or-roll-back-a-language-release).
 
 ```sh
@@ -92,11 +99,24 @@ before a [personal import](hosted/IMPORT.md).
 Only the operator on the source machine takes the copy. Agents use synthetic
 fixtures only. Keep the copy, its manifest and temporary storage private.
 
-1. Record the source checkout's full Git commit, the learner's confirmed IANA
-   time zone and the active language release ID. Have the [same release](#fetch-the-language-assets)
-   installed for the check. Close browser tabs, stop local and extension
-   intake, the Tutor bridge, CLI writers, workers and the server together.
-   Keep them stopped until the set is sealed and checked.
+1. Record the running source checkout's full Git commit and active language
+   release ID. Have the [same release](#fetch-the-language-assets) installed
+   for the check. Before stopping, confirm the saved IANA time zone privately.
+   On the Mac, set `SOURCE` to the actual database path. For the default home use
+
+   ```sh
+   SOURCE="$HOME/Library/Application Support/Mandarin Journal/live.sqlite"
+   ZONE=$(sqlite3 -readonly "$SOURCE" "SELECT json_extract(body, '$.settings.timeZone') FROM journal WHERE id=1;")
+   printf '%s\n' "$ZONE"
+   ```
+
+   Resolve an empty result or error before continuing. The last browser's
+   zone can differ from the Mac's. Finish drafts and close tabs on every
+   device, disable Chrome extension intake and stop CLI writers. Ctrl-C in
+   the `start:live` terminal stops the server and paired tunnel. Stop any
+   standalone tunnel or worker too. Check that no supervisor or login item
+   will relaunch them. For a move, keep them stopped through import and
+   afterwards. For a rehearsal follow the [restart steps](hosted/REHEARSAL.md).
 2. Create a fresh private parent directory outside the journal home and
    checkout with `umask 077`. Make an empty `copy/` inside it. Use physical
    paths throughout, without symbolic or hard links. Copy the standalone
@@ -135,7 +155,7 @@ fixtures only. Keep the copy, its manifest and temporary storage private.
    Retake a damaged copy. For storage drift update the [classification](hosted/source/tables.ts)
    and reader together. Never repair the sealed files or regenerate a
    manifest to clear a mismatch. After success secure and encrypt the set
-   and manifest before resuming local use. The command provides no encryption.
+   and manifest. The command provides no encryption.
 
 The checker reads the set into memory. Allow space for a disposable SQLite
 duplicate outside the set. Raw recovery compares the rebuilt WAL index with

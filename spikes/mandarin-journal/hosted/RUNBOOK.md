@@ -1,7 +1,8 @@
 # Run the hosted Journal
 
-Deploy web and worker from the same release against a **fresh, dedicated
-PostgreSQL 17 database**. The [Railway checklist](RAILWAY.md) covers the
+Deploy web and worker from the same release against the dedicated
+PostgreSQL 17 database. Start fresh only on first installation.
+The [Railway checklist](RAILWAY.md) covers the
 image, database bootstrap, private connections, settings and startup order.
 This guide covers verification, identity, account operations and provider
 access. Keep the prototype and its data separate. The old
@@ -57,8 +58,10 @@ still require operator observation in the intended environment.
 ## Clerk setup
 
 Use a dedicated instance. Set up the production domain and Clerk DNS for
-invited use. Use development only with synthetic accounts under Railway's
-trial profile. Choose [invite-only access](https://clerk.com/docs/guides/secure/restricting-access),
+invited use. Railway's [trial profile](RAILWAY.md#choose-the-deployment-profile)
+also allows the owner to use the generated address and development Clerk
+instance for their own journal for now, alongside disabled synthetic accounts.
+Choose [invite-only access](https://clerk.com/docs/guides/secure/restricting-access),
 single-session mode and a direct sign-in method such as email code. Use the
 exact public HTTPS origin with no trailing slash, redirect to `/` and keep
 server clocks synchronized. Do not log headers, query strings or bodies,
@@ -144,6 +147,9 @@ node --env-file=/etc/journal/migrator.env hosted/operator.ts disable "$DEST"
 ```
 
 Disabling immediately fences that learner's web and worker operations.
+The issuer and Clerk user ID remain bound even while disabled. If an
+intended sign-in is already bound to a synthetic account, create a separate
+Clerk user in the same instance and verify the new ID.
 Re-enabling resumes accepted work for that same person and requires a new
 browser view. Never reassign a subject or reuse a journal for somebody else.
 Use the Journal's Sign out button for a shared browser. Revoking in Clerk
@@ -181,8 +187,11 @@ socket checks.
   The same clients construct model requests. Tracing is disabled. Starting
   a worker or enabling a learner can immediately send pending work, images,
   reading context and practice evidence to providers. Verify consent and
-  billing limits before enabling. Confirm worker startup and use a synthetic
-  account for the first sign-in and save. Scripted cards and grades persist.
+  billing limits before enabling. Confirm worker startup. For the owner's
+  [personal import](IMPORT.md#switch-to-hosted-study), keep synthetic
+  accounts disabled and check the imported Practice session directly.
+* For a separate synthetic trial, use a synthetic account for the first
+  sign-in and save. Scripted cards and grades persist.
   An empty Practice deck can still have cards prepared in advance. For
   the live check, choose an account with no cards in `practice_cards` and
   no ready cards in `curation_preparations`. Check for selected work there

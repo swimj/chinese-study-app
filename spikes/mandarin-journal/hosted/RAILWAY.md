@@ -1,9 +1,10 @@
 # Deploy the Journal on Railway
 
-Use a **new, empty project** in Singapore with a fresh PostgreSQL 17 volume.
-This release does not upgrade the hosted prototype. Keep that project and its
-data separate. Its recovery commands target a different schema. This setup
-does not provision the old scheduled copy service or certify a restore.
+For an existing Journal deployment, [resume the trial](#pause-and-resume-a-trial)
+on its original PostgreSQL 17 volume. For first installation use a new,
+empty project in Singapore. Keep the older hosted prototype separate.
+Its recovery commands target a different schema. This setup does not
+provision the old scheduled copy service or certify a restore.
 
 The [service definition](../.railway/railway.ts) starts web and worker from
 one image. Only web has a public route. Both connect to PostgreSQL over
@@ -34,13 +35,17 @@ outbound article downloads and model calls. Check
 [registry access](https://docs.railway.com/builds/private-registries)
 before building. Trial and Hobby need an image that allows anonymous pulls.
 
-| Setting | Sign-in trial (`trial`) | Invited use (`standard`) |
+| Setting | Trial and owner use (`trial`) | Invited use (`standard`) |
 | --- | --- | --- |
 | Public origin | Generated Railway HTTPS domain | Custom HTTPS domain with DNS |
-| Clerk | Development instance, synthetic accounts | Production instance, invite-only |
-| Models | Off until scripted checks and spending review pass | Off until enabled on worker |
+| Clerk | Development instance, synthetic accounts and the owner's own journal only | Production instance, invite-only |
+| Models | Scripted for synthetic checks, live for the owner | Live for real accounts |
 
-Start either profile with `bootstrap` for the initial database only. Edit
+The owner may use the generated address and development instance for
+personal study for now. Use the standard profile before inviting anyone
+else. Keep the owner's account non-synthetic in either profile.
+
+Use `bootstrap` only to create the initial database. Edit
 [target.ts](../.railway/target.ts) in a private deployment copy. This file
 is tracked. Keep the build and review checkouts free of local values.
 Plan for one replica per service with the initial limits of one vCPU
@@ -228,7 +233,9 @@ from `spikes/mandarin-journal` in the matching operator checkout.
 
 ## Live checks
 
-Start with synthetic accounts and scripted answers. A 200 response with body `ok` from
+For a new synthetic trial start with scripted answers. For the owner's
+move, follow [the switch procedure](IMPORT.md#switch-to-hosted-study).
+A 200 response with body `ok` from
 `GET /health` confirms web startup. Check that worker is running the
 same digest and can finish work.
 
@@ -259,7 +266,9 @@ Verify zero active deployments and the original volume still attached.
 Check [Trial retention](https://docs.railway.com/pricing/free-plan)
 before relying on that volume for a later session.
 
-Keep the existing trial profile, volume size and pinned app digest.
+Keep the existing trial profile, volume size and domain. For an unchanged
+release keep the pinned app digest. For an update [build one image](#build-one-image)
+and use its digest for both processes.
 Review the plan for unexpected changes. Never repeat bootstrap. After
 `down`, `railway redeploy` can fail because there is no active deployment.
 Check status before retrying. In that case, use the prior deployment in
@@ -267,10 +276,18 @@ Check status before retrying. In that case, use the prior deployment in
 or the Railway API's `deploymentRedeploy` with the verified prior deployment
 ID and `usePreviousImageTag: true`. Verify the resulting image digest.
 
-Start PostgreSQL first and verify the saved data. Check the worker's
-intended model mode and spending controls before starting it. If switching
-modes, apply the reviewed worker settings together. Confirm worker readiness
-before bringing up web, then verify a signed-in read.
+Start PostgreSQL first and verify the saved accounts and migrations over
+the private connection. Check the worker settings even if the services
+were stopped. A previous deployment can already have live keys.
+
+For the owner's move, leave web and worker stopped while you
+[disable](RUNBOOK.md#create-or-suspend-an-account) both synthetic accounts.
+Confirm zero enabled accounts before applying any plan that could start
+a worker. Check [spending and live settings](RUNBOOK.md#operate-the-worker)
+before starting a live worker. Verify the plan preserves PostgreSQL, the
+volume, credentials and routing. Check each running image digest, worker
+readiness and web health separately. Only web should be public.
+Keep local study running through the [pre-import checks](IMPORT.md#before-stopping-local-study).
 
 ## Enabling models and updating the service
 

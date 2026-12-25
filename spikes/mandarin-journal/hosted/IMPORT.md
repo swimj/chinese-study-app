@@ -1,4 +1,4 @@
-# Import a local Journal into one invited account
+# Import a local Journal into a new hosted account
 
 Run this once from the operator's machine. Use the same checkout as the
 [hosted service](RUNBOOK.md), with its Node version, installed dependencies
@@ -11,6 +11,22 @@ and its disabled operator. See the [readiness note](READINESS.md) for
 what the local comparison established. The invitation and enablement steps
 below belong to an actual transfer.
 
+## Before stopping local study
+
+For the owner's move, [resume the existing services](RAILWAY.md#pause-and-resume-a-trial)
+and check remaining Railway credit and actual free space on the mounted
+database volume. Compare free bytes with the local database, WAL and
+sidecars, including learner and developer images. Allow room for PostgreSQL
+tables, indexes, write-ahead logs and continued study. If space is tight,
+leave local study running while the owner decides whether to increase capacity.
+
+Confirm the [saved time zone](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import),
+source revision and language release. Verify the intended Clerk user in
+the web service's instance. Check the issuer and subject against
+`control.learners` privately, including disabled accounts. Resolve any
+[existing binding](RUNBOOK.md#create-or-suspend-an-account) before the stop.
+Prepare the private operator connection and environment files below.
+
 ## Prepare the destination
 
 1. [Seal and check the stopped copy](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import).
@@ -18,7 +34,9 @@ below belong to an actual transfer.
    Review the inventory, especially `exclusions`, `unknown` and `outstanding`.
    Check space for the SQLite duplicate and memory for the journal plus
    sidecars. Keep both the originals and the sealed set private and intact.
-2. Use the current migration in a [fresh PostgreSQL 17 database](RAILWAY.md).
+2. Use the existing [Journal PostgreSQL 17 database](RAILWAY.md) with
+   current migrations and the matching language release. Other journals
+   may already exist. Only the destination account needs to be empty.
    Keep two private environment files outside the checkout. Each sets
    `JOURNAL_DB_PASSWORD` for its own login and exactly one transport,
    `JOURNAL_TUNNEL_PORT` for the protected operator tunnel to database
@@ -54,9 +72,18 @@ below belong to an actual transfer.
    BEGIN READ ONLY;
    SET LOCAL ROLE journal_owner;
    SELECT learner_id FROM control.learners
-     WHERE issuer = :'issuer' AND subject = :'subject' AND NOT enabled;
+     WHERE issuer = :'issuer' AND subject = :'subject' AND NOT enabled
+     \gset
+   \echo :learner_id
+   SET LOCAL journal.learner_id = :'learner_id';
+   SELECT operator, synthetic, time_zone, initialized FROM journal.settings
+     WHERE learner_id = :'learner_id';
    COMMIT;
    ```
+
+   Use a fresh session and stop on any error. For the owner's new account
+   expect operator true, synthetic false, the confirmed zone and initialized
+   false. The transaction sets the learner for row-level security.
 
 ## Load and verify before enabling
 
@@ -90,15 +117,43 @@ release privately. For an older SQLite layout, upgrade a separate duplicate
 with the current local app before taking a fresh stopped copy. Never edit
 the seal, reset the import receipt or clear a destination to force a retry.
 
-After both checks succeed, keep the real account disabled until the
-[worker is running in live mode](RUNBOOK.md#operate-the-worker). Never use
-the `--synthetic` flag for an actual journal. An offline worker refuses to
-open enabled real accounts because the demo tutor can grade pending work.
-Enabling lets background work resume immediately, including model calls
-before sign-in, and ends the comparison window.
+## Switch to hosted study
+
+After the three inventories match, confirm the [live worker](RUNBOOK.md#operate-the-worker)
+is ready and the destination is still disabled, with `synthetic=false`.
+The owner's journal also requires `operator=true`. Keep the local writers
+stopped. If local study resumes before the switch, take a fresh copy for
+the next attempt. A populated destination cannot accept a different seal.
+
+**Get the owner's explicit go-ahead immediately before enabling.** Enabling
+ends the comparison window. Pending work can reach providers before sign-in.
+From this point study only on the hosted service. Nothing copies changes
+back to SQLite, so returning to the stopped original leaves later study behind.
 
 ```sh
 node --env-file=/etc/journal/migrator.env hosted/operator.ts enable "$DEST"
+```
+
+On laptop and phone sign in, check Home, saved items and pictures in
+Scrapbook, reading positions, conversations and due Practice. Save something
+on one device and reopen it on the other. Try a Tutor follow-up, a new
+contextual lookup and a full Practice session. For a model grade, try a
+plausible typed alternative outside the accepted forms. Verify the attempt's
+`gradeSource` is `tutor` and the feedback call succeeded in Model activity.
+Automatic credit, fallback grades and background comparisons do not count.
+Keep journal content, identifiers and provider traces private.
+
+To verify a newly submitted answer without displaying it, run this in
+the private migrator session immediately after the grade appears, before
+answering another card. Use the verified learner ID from above.
+
+```sql
+BEGIN READ ONLY;
+SET LOCAL ROLE journal_owner;
+SET LOCAL journal.learner_id = :'learner_id';
+SELECT body->>'gradeSource' AS grade_source FROM journal.practice_attempts
+  WHERE learner_id = :'learner_id' ORDER BY sequence DESC LIMIT 1;
+COMMIT;
 ```
 
 ## What the inventory covers
