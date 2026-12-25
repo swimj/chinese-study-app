@@ -131,7 +131,7 @@ An intermediate draft asked what the pattern lets you say. It produced
 “Say what happened as soon as something else did” without 一…就… and put
 the whole request situation into the 劳驾 headline. I revised the guidance
 to suggest the Mandarin and a few everyday words, then ran
-[the final writer](../../../spikes/mandarin-journal/situations/reminder.ts)
+[the final writer](https://github.com/swimj/chinese-study-app/blob/f408fef9458be865353ca56d2a46edf656a8f046/spikes/mandarin-journal/situations/reminder.ts)
 on all five cases again. The comparison above uses every first draft from
 v2 and the final v3. One sample per case per prompt can't establish a rate.
 These cases informed the revision, so performance on fresh cases remains open.

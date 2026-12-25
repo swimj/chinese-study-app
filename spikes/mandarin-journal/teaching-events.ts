@@ -174,7 +174,7 @@ export function confirmDisplay(db: Store, displays: z.infer<typeof displayInput>
   });
 }
 
-// Offer excerpts, not blanket permission to remind: the comparison must
+// Offer excerpts for the exact point taught: the comparison must
 // establish that the specific sense or refinement appears in the delivered text.
 export function evidenceOfTeaching(db: Store, forms: string[], eventIds: string[]) {
   return matchingTeaching(db, forms, eventIds).flatMap(({ id, objective, excerpt, taught }) => {

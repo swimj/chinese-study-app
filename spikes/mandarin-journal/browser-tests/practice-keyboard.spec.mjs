@@ -109,10 +109,15 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
     }
   }
   await lesson(5);
-  await expect(practice.locator('.reminder-content .prompt')).toContainText('屠龙之技');
-  await press('1');
-  await expect(feedback.locator('.practice-judgment')).toHaveText('Good reminder');
+  await expect(practice.locator('.read-check')).toContainText('Read check');
+  await expect(practice.locator('.read-answer')).toHaveCount(0);
+  await press('r');
+  await expect(practice.locator('.read-answer')).toContainText('A group of people.');
+  await press('2');
+  await expect(feedback.locator('.practice-judgment')).toHaveText("Didn't know");
   await press('Space');
+
+  await expect(practice.locator('.reminder-content')).toHaveCount(0);
   await expect(answer).toBeFocused();
   await page.keyboard.insertText('分心');
   await press('Enter');
@@ -126,13 +131,6 @@ fixtureTest('works through the offline fixture by keyboard', async ({ page, fixt
   await press('Space');
 
   await lesson(7);
-  await expect(practice.locator('.read-check')).toContainText('Read check');
-  await expect(practice.locator('.read-answer')).toHaveCount(0);
-  await press('r');
-  await expect(practice.locator('.read-answer')).toContainText('A group of people.');
-  await press('2');
-  await expect(feedback.locator('.practice-judgment')).toHaveText("Didn't know");
-  await press('Space');
 
   await expect(answer).toBeFocused();
   await expect(practice.locator('.prompt')).toContainText('Train ticket');

@@ -1,6 +1,6 @@
 import { atomic } from './journal-repository.ts';
 import type { JournalStorage } from './journal-storage.ts';
-import { materialOnly } from './open-writing.ts';
+import { materialOnly, openWritingEnabled } from './open-writing.ts';
 // Comparisons only add plans. The original decision owns the card through
 // preparation, temporary holds, assignment or concrete retirement.
 import { randomUUID } from 'node:crypto';
@@ -109,16 +109,14 @@ function checkedGroups(groups: Group[], data: Snapshot, retired: ReturnType<Opti
   });
 }
 
-// Older records stored only a reason, an optional exercise kind and,
-// for reminders, the copy. Never guess which half of a word lesson failed.
+// Never guess which half of an older word lesson failed.
 function resumeAttempt(json: string, plan: Plan): Rejection {
-  const prior: Rejection & { reminderDraft?: unknown } = JSON.parse(json);
+  const prior: Rejection = JSON.parse(json);
   if (prior.step) return prior;
   const { introduction } = plan.group;
-  const step = introduction === 'reminder' || introduction === 'refresh' ? introduction
+  const step = introduction === 'refresh' ? introduction
     : introduction === 'lesson' ? undefined : 'exercise';
-  return { step, reason: prior.reason, kind: prior.kind,
-    rejectedDraft: prior.reminderDraft && { reminder: prior.reminderDraft } };
+  return { step, reason: prior.reason, kind: prior.kind };
 }
 
 type Row = Stock & { rejection?: Rejection };
@@ -161,14 +159,17 @@ function change(db: Store, id: string, status: string, detail: string, card?: Qu
 // outside SQLite will see the changed status before publishing its result.
 // Return unanswered requests to comparison, retaining the original decision,
 // card and attempt log. Never detach a request from an answered card.
-export function retireOpenWriting(db: Store, removed: Set<string>) {
+export function retireUnsupportedPractice(db: Store, removed: Map<string, string>) {
   for (const { plan, card, rejection } of pool(db)) {
-    if (card?.kind === 'open' || !card && !requested(plan) &&
-        (rejection?.kind === 'open' || materialOnly(plan.group, plan.members))) removed.add(plan.id);
+    if (card?.kind === 'reminder' || plan.group.introduction === 'reminder')
+      removed.set(plan.id, 'Reminder retired');
+    else if (!openWritingEnabled && (card?.kind === 'open' || !card && !requested(plan) &&
+        (rejection?.kind === 'open' || materialOnly(plan.group, plan.members))))
+      removed.set(plan.id, 'Open writing paused');
   }
-  for (const decision of removed) {
+  for (const [decision, reason] of removed) {
     storage.releaseRequests(db, decision);
-    change(db, decision, 'invalidated', 'Open writing paused');
+    change(db, decision, 'invalidated', reason);
   }
 }
 

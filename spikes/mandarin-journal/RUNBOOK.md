@@ -552,7 +552,7 @@ a day's worth is (3 + 4 × 10) / 5 = 8.6. Nine prepared openings suffice.
 Eight trigger a refill toward 18. Count a lesson and its quiz once and
 ignore resumed copies, requests, owed cards and retries.
 Valid cards on hold count. Subtract pending selections from vacancies.
-On upgrade the worker keeps validated cards, including old reserves,
+On upgrade the worker keeps supported validated cards, including old reserves,
 and sets aside the unwritten tail of earlier rankings.
 
 In [Model activity](#inspect-model-activity), open a **Curate practice**
@@ -563,7 +563,7 @@ or **quiet after changes**. When the live tutor compares the pool, open
 counts once toward the action and page totals, including any usage reported
 for a failed or incomplete comparison. The trace also shows **Reading admission**
 reviews. Writer labels show the introduction only, such as
-**Prepare curated practice · reminder**. Retries stay linked to the
+**Prepare curated practice · direct**. Retries stay linked to the
 original selection across restarts. Plans selected before the journal
 recorded these links can still appear under **Previously queued**.
 

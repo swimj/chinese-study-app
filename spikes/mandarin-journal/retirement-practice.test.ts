@@ -107,7 +107,7 @@ test('a rejudged lesson and miss stay in history, leave practice, and return whe
   await journal.act({ id: randomUUID(), type: 'answer', cardId: read.id, answer: 'Knew it' });
   await journal.act({ id: randomUUID(), type: 'next', cardId: read.id });
   await settle();
-  assert.equal(journal.get().practice.card, null, 'the retired word supplies neither read check nor reminder');
+  assert.equal(journal.get().practice.card, null, 'the retired word supplies no read check');
   assert.equal(journal.get().attempts.filter(a => a.card.answer === form).length, 1);
   assert.deepEqual((await rejudge([form])).gained.map(r => r.form), [form]);
   assert.deepEqual(journal.priority(due).find(row => row.target.form === form)?.life, before.life);

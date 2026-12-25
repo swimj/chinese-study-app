@@ -64,6 +64,12 @@ function recallWriter(onGenerate: () => Promise<void> = async () => {}) {
 
 const draft = '通用 means something works across contexts. 互换 means to swap.';
 const repaired = '通用 describes broad use. 这两个词基本上可以互换 says the words can usually replace each other.';
+function contrastDraft(explanation: string): TutorResult {
+  return { action: { kind: 'practice', title: 'Usage', detail: 'Compare words', exercise: {
+    kind: 'recall', prompt: '这张卡在全国各地都能____。', hint: 'be used universally',
+    translation: 'This card can be used throughout the country.', answer: '通用', choices: [], accepted: [], explanation,
+  } } };
+}
 function contrastFixture(t: TestContext, rewrite: () => string) {
   const calls: TurnContext[] = [];
   const result = fixture(t, { ...demo, async compare(input) {
@@ -71,14 +77,12 @@ function contrastFixture(t: TestContext, rewrite: () => string) {
     const targets = input.candidates.filter(c => c.target);
     const members = targets.map(({ id }) => ({ id, rationale: 'One contrast' }));
     const others = groups.filter(g => !members.some(m => m.id === g.id));
-    return [{ ...groups[0], id: members[0].id, members, rank: 1, decision: 'selected', introduction: 'reminder',
+    return [{ ...groups[0], id: members[0].id, members, rank: 1, decision: 'selected', introduction: 'direct',
       objectives: ['contrast'], focus: 'When two expressions are interchangeable',
       taughtAt: targets[0].teaching![0].id }, ...others.map(g => ({ ...g, decision: 'deferred' as const, rank: null }))];
   }, async tutor(ctx) {
     calls.push(ctx);
-    return { reminder: ctx.preparationRetry
-      ? { headline: 'When words can trade places', body: rewrite() }
-      : { headline: 'Two expressions', body: draft } };
+    return contrastDraft(ctx.preparationRetry ? rewrite() : draft);
   } });
   const at = new Date().toISOString();
   const forms = ['通用', '互换', '基本上可以互换'];
@@ -91,32 +95,30 @@ function contrastFixture(t: TestContext, rewrite: () => string) {
 test('the same writer retries the cited contrast and both attempts survive assignment in CLI trace', async t => {
   const { db, j, path, calls, activity } = contrastFixture(t, () => repaired);
   await idle(j);
-  assert.deepEqual(calls.map(c => c.trigger), ['reminder', 'reminder']);
+  assert.deepEqual(calls.map(c => c.trigger), ['practice', 'practice']);
   assert.equal(calls[0].preparationRetry, undefined);
-  assert.deepEqual(calls[1].reminder, calls[0].reminder);
-  assert.deepEqual(calls[1].preparationRetry?.rejectedDraft, { reminder: { headline: 'Two expressions', body: draft } });
-  assert.equal(calls[0].reminder?.focus, 'When two expressions are interchangeable');
-  assert.match(calls[0].reminder!.teaching, /基本上可以互换/);
+  assert.deepEqual(calls[1].writer, calls[0].writer);
+  assert.deepEqual(calls[1].preparationRetry?.rejectedDraft, contrastDraft(draft));
+  assert.equal(calls[0].writer?.focus, 'When two expressions are interchangeable');
+  assert.match(calls[0].writer!.earlierTeaching!, /基本上可以互换/);
   const row = db.prepare('SELECT decision, status, attempts FROM curation_preparations').get()!;
   const { actions } = activity.report(1);
   assert.deepEqual(actions.map(a => a.label), ['Curate practice · on restart']);
   const jobs = activity.trace(actions[0].id)!.spans.filter(s => s.kind === 'job' && s.reference === row.decision);
-  const label = 'Prepare curated practice · reminder';
+  const label = 'Prepare curated practice · direct';
   assert.deepEqual(jobs.map(job => job.label), [label, label]);
   db.prepare("UPDATE activity_spans SET label=label || ' private focus' WHERE label=?").run(label);
   assert.ok(!JSON.stringify(activity.trace(actions[0].id)).includes('private focus'));
   assert.equal(row.status, 'ready');
   const [first, retry] = JSON.parse(String(row.attempts));
   assert.deepEqual([first.activitySpanId, retry.activitySpanId], jobs.map(job => job.id));
-  assert.match(first.reason, /基本上可以互换/);
+  assert.match(first.reason, /selected contrast/);
   assert.equal(calls[1].preparationRetry?.reason, first.reason);
   assert.equal(retry.outcome, 'ready');
   const card = (await start(j)).practice.card!;
-  assert.equal(card.kind, 'reminder');
-  assert.equal(card.prompt, 'When words can trade places');
-  assert.equal(card.reminder?.meaning, repaired);
-  checkWriting(path, card.id, promptVersions.reminder);
-  assert.deepEqual(j.get().practice.removalForms, calls[0].reminder?.forms);
+  assert.equal(card.kind, 'recall');
+  checkWriting(path, card.id, promptVersions.practiceGen);
+  assert.deepEqual(j.get().practice.removalForms, ['通用', '互换', '基本上可以互换']);
   await j.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: card.id, form: '互换' });
   assert.equal(j.get().practice.card, null);
   const story = activity.trace(actions[0].id)!.preparation!;
@@ -124,12 +126,12 @@ test('the same writer retries the cited contrast and both attempts survive assig
   assert.equal(story.cards[0].exercises[0].servings[0].events[0].kind, 'admissionWithdrawn');
   const trace = execFileSync(process.execPath, [fileURLToPath(new URL('./journal-cli.ts', import.meta.url)),
     'trace', '--form', '通用'], { env: { ...process.env, JOURNAL_DB: path, OPENAI_API_KEY: '' }, encoding: 'utf8' });
-  assert.match(trace, /Attempt 1 · rejected · reminder · .*基本上可以互换/);
+  assert.match(trace, /Attempt 1 · rejected · exercise · .*selected contrast/);
   assert.match(trace, /Attempt 2 · ready · Validated/);
   assert.match(trace, /assigned · Taken from ready pool/);
 });
 
-test('a restart before retry recovers the rejected headline, body and reason together', async t => {
+test('a restart before retry recovers the rejected exercise and reason together', async t => {
   const { db, j, path } = contrastFixture(t, () => repaired);
   await idle(j);
   // Restore the durable state immediately after rejection, before the second call.
@@ -137,40 +139,19 @@ test('a restart before retry recovers the rejected headline, body and reason tog
   const retries: TurnContext[] = [];
   const restarted = openJournal(path, { ...demo, compare: async () => [], async tutor(ctx) {
     retries.push(ctx);
-    return { reminder: { headline: 'When two words can trade places', body: repaired } };
+    return contrastDraft(repaired);
   } });
   try {
     await idle(restarted);
     assert.equal(retries.length, 1);
-    assert.deepEqual(retries[0].preparationRetry?.rejectedDraft, { reminder: { headline: 'Two expressions', body: draft } });
-    assert.match(retries[0].preparationRetry!.reason, /omitted.*基本上可以互换/);
+    assert.deepEqual(retries[0].preparationRetry?.rejectedDraft, contrastDraft(draft));
+    assert.match(retries[0].preparationRetry!.reason, /selected contrast/);
     assert.equal(db.prepare('SELECT status FROM curation_preparations').get()!.status, 'ready');
     const card = (await start(restarted)).practice.card!;
-    const written = checkWriting(path, card.id, promptVersions.reminder);
-    await restarted.act({ id: 'acknowledge', type: 'answer', cardId: card.id, answer: 'Good reminder' });
-    checkWriting(path, 'acknowledge', promptVersions.reminder, written);
+    const written = checkWriting(path, card.id, promptVersions.practiceGen);
+    await restarted.act({ id: 'acknowledge', type: 'answer', cardId: card.id, answer: '通用' });
+    checkWriting(path, 'acknowledge', promptVersions.practiceGen, written);
   } finally { restarted.close(); }
-});
-
-test('trace and a pending retry can still read a reminder recorded before step attribution', async t => {
-  const { db, j, path } = contrastFixture(t, () => repaired);
-  await idle(j);
-  const reminderDraft = { headline: 'Two expressions', body: draft };
-  const old = { at: new Date().toISOString(), outcome: 'rejected', reason: 'Earlier rejection', reminderDraft };
-  db.prepare("UPDATE curation_preparations SET status='selected', card=NULL, attempts=?").run(JSON.stringify([old]));
-  assert.match(traceReport(path, ['--form', '通用']), /Attempt 1 · rejected · Earlier rejection/);
-  const calls: TurnContext[] = [];
-  const resumed = openJournal(path, { ...demo, compare: async () => [], async tutor(ctx) {
-    calls.push(ctx);
-    return { reminder: { headline: 'A contrast', body: repaired } };
-  } });
-  try {
-    await idle(resumed);
-    assert.deepEqual(calls.map(c => c.preparationRetry), [
-      { step: 'reminder', reason: old.reason, rejectedDraft: { reminder: reminderDraft } },
-    ]);
-    assert.match(traceReport(path, ['--form', '通用']), /Attempt 2 · ready · Validated/);
-  } finally { resumed.close(); }
 });
 
 test('a second miss defers the same decision with both reasons and no substitute', async t => {
@@ -179,7 +160,7 @@ test('a second miss defers the same decision with both reasons and no substitute
   assert.equal(calls.length, 2);
   const row = db.prepare('SELECT status,detail,card FROM curation_preparations').get()!;
   assert.equal(row.status, 'deferred');
-  assert.match(String(row.detail), /First attempt failed .*基本上可以互换.*Retry failed .*通用/);
+  assert.match(String(row.detail), /First attempt failed .*selected contrast.*Retry failed .*selected contrast/);
   const story = activity.trace(activity.report(1).actions[0].id)!.preparation!.cards[0];
   assert.equal(story.result, 'deferred');
   assert.deepEqual(story.attempts.map(a => a.outcome), ['rejected', 'deferred']);
@@ -192,12 +173,11 @@ test('a second miss defers the same decision with both reasons and no substitute
     assert.equal(attempt.count, 2);
 });
 
-test('a cooling reminder repairs content once and waits without being discarded', async t => {
+test('a skipped contrast repairs content once and waits without being discarded', async t => {
   const { db, j, calls } = contrastFixture(t, () => repaired);
-  const keys = db.prepare('SELECT id FROM targets').all().map(row => 'target:' + row.id).sort();
-  appendEvent(db, { kind: 'reminder', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
-    text: 'Good reminder', context: { pieceId: 'focus:' + keys.join('/') + '/1' } });
   await idle(j);
+  appendEvent(db, { kind: 'skip', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
+    text: '', targets: ['互换'] });
   assert.equal(calls.length, 2);
   const row = db.prepare('SELECT status,card FROM curation_preparations').get()!;
   assert.equal(row.status, 'ready');
@@ -358,7 +338,7 @@ test('a second connection can change evidence during the second draft and invali
   const row = db.prepare('SELECT status,card,attempts FROM curation_preparations').get()!;
   assert.equal(row.status, 'invalidated');
   assert.equal(row.card, null);
-  assert.match(String(row.attempts), /基本上可以互换.*Withdrawn form/);
+  assert.match(String(row.attempts), /selected contrast.*Withdrawn form/);
 });
 
 test('a retry cannot overwrite a withdrawn selection even when the source evidence is unchanged', async t => {
@@ -371,7 +351,7 @@ test('a retry cannot overwrite a withdrawn selection even when the source eviden
   assert.equal(row.status, 'invalidated');
   assert.equal(row.detail, 'Withdrawn form');
   assert.equal(row.card, null);
-  assert.match(String(row.attempts), /基本上可以互换.*Withdrawn form/);
+  assert.match(String(row.attempts), /selected contrast.*Withdrawn form/);
 });
 
 test('a direct recall retries a rejected cue once with the validator feedback', async t => {

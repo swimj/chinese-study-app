@@ -66,7 +66,7 @@ test('a complete import reopens in the Journal with the same records, lookup evi
   assert.equal(report.outstanding.pendingAnswers, 1);
   assert.equal(report.outstanding.wordPreparation, 1);
   assert.equal(report.outstanding.externalReviews, 1);
-  assert.equal(report.journal.attempts, 7);
+  assert.equal(report.journal.attempts, 8);
   assert.equal(report.journal.legacyLearning, 1);
   assert.equal(report.journal.withdrawnWords, 1);
   assert.deepEqual(report.exclusions.automaticPictures, {
@@ -161,6 +161,8 @@ test('a complete import reopens in the Journal with the same records, lookup evi
       }
       for (const thread of original.state.threads) assert.deepEqual(journal.getThread(thread.id)?.turns, thread.turns);
       for (const doc of original.state.reading.imports) assert.deepEqual(journal.readingParagraphs(doc.id), doc.paragraphs);
+      const legacyResponse = original.state.attempts.find(a => a.card.kind === 'reminder')!;
+      assert.equal(journal.getAttempt(legacyResponse.id)?.attempt.card.reminder?.form, '报刊亭');
       for (const row of original.state.attempts) {
         const attempt = journal.getAttempt(row.id)?.attempt;
         assert.equal(attempt?.answer, row.answer);

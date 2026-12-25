@@ -58,19 +58,24 @@ a cloze for 心得 gives no evidence that the learner struggles with 心得
 or wants to drop it. Skips supply no grades, teaching or candidate
 history. Feedback’s **Skip for today** stays out of this list.
 
-In `curate-v15`, the [tutor](../curation-report.ts) reads the whole pool
+In `curate-v16`, the [tutor](../curation-report.ts) reads the whole pool
 and returns only `additions` in preferred order. The journal supplies
 `vacancies` and a separate list of `prepared` coverage. Each entry identifies
 the forms, focus, objectives, exercise type and matching candidates in this
-snapshot. This includes unfinished selections. Only delivered teaching can
-justify a reminder.
+snapshot. This includes unfinished selections. A teaching citation must point to a
+delivered excerpt that covers the selected focus.
+
+Pick a point about Mandarin, including when revisiting an observation or
+reading earlier feedback. For example, the learner’s choice of 您 or 你
+may matter when addressing a customer. Advice to name the intended audience
+belongs beside the original answer and stays out of practice.
 
 For an expression with a vocabulary review or a one-time recall after
 a [retired comparison](../MODEL.md#typed-recall-and-choice), the tutor sees
 `practice.recallScheduled` in place of the review date and stage.
 The journal filters out proposals that would render that recall or its
 refresh. A mistake can still suggest a different exercise on the expression,
-such as a contrast lesson. Read checks and reminders remain tutor picks.
+such as a contrast lesson. The tutor still chooses read checks.
 
 Group IDs that support a single intention. Both halves of a joke about
 喝西北风 and 喝喝 may belong together. Trying to use the idiom elsewhere
@@ -125,13 +130,13 @@ that the selected form can teach or test that particular point.
 | Introduction | Example and limits |
 | --- | --- |
 | Direct practice | A read check tests recognition of an eligible sense. For a distinction such as 通用 versus 互换, plan [one blank for one expression](../MODEL.md#typed-recall-and-choice) in a fresh situation. A discretionary choice needs evidence of confusion. Typed recall and choice each test a clear target in about one line. |
-| Light reminder | A short comparison of 感觉 and 觉得 can recall an earlier explanation. Reminders compete on their own merits and open no follow-up. The tutor must cite a teaching event in the group that covers this focus. An answer alone cannot justify a reminder. |
 | Small lesson | Use the learner’s line to teach a refinement involving 怀旧 or 水瓶. Keep the intended meaning and show the change in context. A first vocabulary lesson needs a suitable grant or an unstudied imported stash word. A new lesson includes the first recall. |
 | [Contrast lesson](#contrast-lessons) | Teach a specific difference between two expressions, then ask which fits a fresh situation. One encounter in the group can anchor the pair. |
 | Vocabulary refresh | When the expression itself is unfamiliar, show a sentence in the encountered sense and offer help before a fresh recall. A distinction or a problem combining familiar words needs its own treatment. |
 
-A reminder without a citation, or citing only an expected answer, becomes
-a request for a lesson. The decision records the adjustment.
+Revisit a taught point through a supported exercise or a lesson with its
+own practice. If neither fits, leave it out. A teaching citation alone
+cannot qualify a point for a correction or first vocabulary lesson.
 A saved plan for standalone sentence revision still defers at preparation.
 Revisions reserved by open writing feedback follow their own session rules.
 There is no generic refresh fallback.
@@ -201,23 +206,7 @@ pair and ends any outstanding quiz. Later comparisons receive
 `knownContrasts`. The journal checks either order before preparing or
 serving discretionary work. No individual expression is excluded.
 
-### Reminders and preparation retries
-
-For a reminder, the comparison selects the focus and cites the teaching.
-The [reminder writer](../situations/reminder.ts) receives the cited excerpt,
-the focus, the tracked expressions and any available encounter.
-It writes a headline and body together during background preparation.
-The headline should make sense on its own, usually by giving the meaning
-or use of the expression. For a pattern, the body can show how the parts
-fit together. The writer reads the headline alone, then checks that the
-whole card makes the example clear without the original encounter.
-The journal adds only the usual controls. Older cards can still show a
-separate source excerpt.
-
-The card stores the headline in `prompt` and the body in `reminder.meaning`.
-The tracked form and group members still identify the expressions for
-lookup, withdrawal, skipping and duplicate checks. The piece, lookup sense
-or taught focus keeps its return interval even when the headline changes.
+### Preparation retries
 
 A selected plan has one retry for rejected content. Only the writer whose
 output failed gets the reason and its rejected draft. This applies both to
@@ -229,8 +218,7 @@ A word lesson and its first recall have separate writers. If the lesson
 fails, its writer revises it. The recall writer then gets the new lesson's
 examples in the usual way. If only the recall fails, the worker keeps the
 accepted lesson and asks for a new recall. A correction lesson, contrast lesson or
-refresh comes from a single call, so its writer gets the whole pair back. A reminder
-writer likewise gets both headline and body.
+refresh comes from a single call, so its writer gets the whole pair back.
 
 The private attempt record lets a restart resume the same step. A rejected
 draft stays out of card history, teaching receipts and all other prompts.

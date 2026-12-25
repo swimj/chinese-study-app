@@ -8,7 +8,7 @@ Words, expressions and sentence constructions share one table, `targets`. Each r
 
 **The journal saves the evidence and calculates what is due.** Suppose you learn **报备** on Monday under the schedule with one-day and three-day intervals. The lesson records the assigned schedule. If you recall the word correctly on Tuesday, the journal records the answer and its grade. When you return on Thursday, practice reads that history and calculates that the next scheduled recall is Friday. The tutor can supply a fresh cue or judge a plausible answer. The date comes from the recorded lesson, grades and scheduling rules. Separately, the journal saves the current deck and pending cards so you can resume an unfinished session. [Priority](priority.ts) · [Recall schedules](lifecycle.ts) · [Session storage](design/practice-storage.md)
 
-**Some practice belongs to an encounter or exercise.** If you write a question using both **可不可以** and **吗**, the tutor can give you another sentence to repair. The journal links that revision and its result to your original answer. That exercise alone creates no ongoing target for “forming yes/no questions.” Likewise, a lookup can remain evidence about one sense, and a reminder can belong to one saved piece. A [curation opportunity](design/practice-curation.md) groups evidence for one intention and links its revisions across comparisons. One spelling may support multiple intentions. [Sentence revision example](revision-callback.test.ts) · [Lookup encounters](lookup-encounters.ts) · [Reminders](reminders.ts)
+**Some practice belongs to an encounter or exercise.** If you write a question using both **可不可以** and **吗**, the tutor can give you another sentence to repair. The journal links that revision and its result to your original answer. That exercise alone creates no ongoing target for “forming yes/no questions.” Likewise, a lookup can remain evidence about one sense. A [curation opportunity](design/practice-curation.md) groups evidence for one intention and links its revisions across comparisons. One spelling may support multiple intentions. [Sentence revision example](revision-callback.test.ts) · [Lookup encounters](lookup-encounters.ts)
 
 ## Walkthroughs
 
@@ -87,7 +87,7 @@ Spans record operation, foreground or background phase, timing and outcome. Each
 
 ## Read-check evidence
 
-A lookup sense can qualify for a read check with lookups in two distinct sources. Each reading, practice card, or Tutor or Talk message with a lookup contributes one source for that sense. Two messages in one conversation can qualify a sense. Re-tapping the same sense in the same message still contributes one source. [Source counts](lookup-encounters.ts) · [Read checks in Daily mix](design/architecture/practice.md#read-checks-reminders-and-open-work)
+A lookup sense can qualify for a read check with lookups in two distinct sources. Each reading, practice card, or Tutor or Talk message with a lookup contributes one source for that sense. Two messages in one conversation can qualify a sense. Re-tapping the same sense in the same message still contributes one source. [Source counts](lookup-encounters.ts) · [Read checks in Daily mix](design/architecture/practice.md#read-checks-and-open-work)
 
 ## Open questions
 
@@ -100,12 +100,12 @@ flowchart LR
     A["lookup-encounters.ts<br/>form, sense and source"] -.-> V["Proposed per-word view"]
     B["admission.ts / lookup-admission.ts<br/>grants and withdrawals"] -.-> V
     C["priority.ts / lifecycle.ts / contrast.ts<br/>target, due date and confusion pair"] -.-> V
-    D["read-checks.ts / reminders.ts<br/>recognition and return windows"] -.-> V
+    D["read-checks.ts<br/>recognition and return windows"] -.-> V
     E["practice_attempts / session.ts<br/>answer and owed follow-up"] -.-> V
     F["curation-history.ts / teaching-events.ts<br/>intention, decision and teaching"] -.-> V
 ```
 
-The design choice is what to group. `targets.form` identifies a spelling, a catalog sense can identify one reading and meaning, and a reminder can belong to one saved piece. A lookup can exist before there is a target row. Attempts and their judgments join by submission/event ID, and a particular follow-up may belong to a card rather than to the word as a whole. Some read checks preserve a meaning and example without a stable sense ID. Should the learner see one timeline per spelling with sense-specific entries, or a separate review unit for each sense? How should the view present evidence whose sense cannot be recovered? [Practice history by form](practice.ts) · [Lookup encounter identity](lookup-encounters.ts) · [Read-check payload](read-checks.ts) · [Pieces, targets and opportunities](MODEL.md#the-learning-record)
+The design choice is what to group. `targets.form` identifies a spelling and a catalog sense can identify one reading and meaning. A lookup can exist before there is a target row. Attempts and their judgments join by submission/event ID, and a particular follow-up may belong to a card rather than to the word as a whole. Some read checks preserve a meaning and example without a stable sense ID. Should the learner see one timeline per spelling with sense-specific entries, or a separate review unit for each sense? How should the view present evidence whose sense cannot be recovered? [Practice history by form](practice.ts) · [Lookup encounter identity](lookup-encounters.ts) · [Read-check payload](read-checks.ts) · [Pieces, targets and opportunities](MODEL.md#the-learning-record)
 
 ### When should the read-check cap reset?
 

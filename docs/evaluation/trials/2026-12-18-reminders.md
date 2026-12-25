@@ -30,7 +30,7 @@ Only the drawer pair below uses that run. The loan draft omitted the exact
 pattern 向…借, so its old body below comes from the original repair call.
 
 I held each selected focus, forms and teaching fixed and passed them with
-the corresponding question to [the new writer](../../../spikes/mandarin-journal/situations/reminder.ts).
+the corresponding question to [the new writer](https://github.com/swimj/chinese-study-app/blob/5e04d8a3b8a1183a33e9cd6cb712952750e37d82/spikes/mandarin-journal/situations/reminder.ts).
 All six first drafts passed. This isolates writing from selection. It
 doesn't reproduce the load of the original comparison or measure how often
 either problem occurs. I reviewed the cards against the expectations above.

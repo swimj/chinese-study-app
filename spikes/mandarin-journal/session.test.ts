@@ -1883,8 +1883,6 @@ function wrapCards(): QueuedCard[] {
     { ...base, id: 'refresh', kind: 'refresh', prompt: '我很容易分心。',
       refresher: { note: 'To get distracted.', callback: 'A noisy room.' },
       followUp: { ...recall, followUpTo: 'refresh' } },
-    { ...base, id: 'reminder', kind: 'reminder', prompt: '分心', answer: '', choices: ["I've got this"],
-      reminder: { pieceId: 'note', form: '分心', meaning: 'Get distracted.' } },
     { ...base, id: 'read', kind: 'read', prompt: '分心', answer: '', choices: ['Knew it'],
       readCheck: { form: '分心', meaning: 'Get distracted.' } },
   ];
