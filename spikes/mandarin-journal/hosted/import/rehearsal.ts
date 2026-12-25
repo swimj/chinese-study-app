@@ -94,7 +94,19 @@ async function account(pool: Pool) {
   });
 }
 
-async function run([action, value]: string[]) {
+function summary(result: Awaited<ReturnType<typeof rehearse>>) {
+  const { steps, inventoriesMatch, dueWorkMatches, inventory } = result;
+  const present = (group: object) => Object.entries(group)
+    .filter(([, count]) => typeof count === 'number' && count > 0).map(([name]) => name);
+  return {
+    steps, inventoriesMatch, dueWorkMatches,
+    unknown: present(inventory.unknown), unreferenced: present(inventory.unreferenced),
+    outstanding: present(inventory.outstanding), exclusions: present(inventory.exclusions),
+    automaticPictures: present(inventory.exclusions.automaticPictures),
+  };
+}
+
+async function run([action, value, format]: string[]) {
   const socket = process.env.JOURNAL_SOCKET;
   if (!socket || !/^\/tmp\/journal\.[a-zA-Z0-9]{8}$/.test(socket) || process.env.JOURNAL_DATABASE ||
       (statSync(socket).mode & 0o077)) throw new Refusal('Expected private rehearsal socket');
@@ -116,7 +128,7 @@ async function run([action, value]: string[]) {
     try {
       const result = await rehearse(importer, learner, value);
       if (await account(migrator) !== learner) throw new Refusal('Account changed');
-      return { ...result, disabled: true };
+      return { ...(format === '--summary' ? summary(result) : result), disabled: true };
     } finally { await importer.end(); }
   } finally { await migrator.end(); }
 }

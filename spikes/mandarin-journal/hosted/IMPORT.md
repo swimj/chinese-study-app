@@ -7,7 +7,8 @@ reads a stopped copy. Later edits made locally will stay local. For a final
 switch, finish or save browser drafts first and keep local writers stopped.
 
 For a [private local rehearsal](REHEARSAL.md), use the socket-only session
-and its disabled operator. Stop there. The invitation and enablement steps
+and its disabled operator. See the [readiness note](READINESS.md) for
+what the local comparison established. The invitation and enablement steps
 below belong to an actual transfer.
 
 ## Prepare the destination

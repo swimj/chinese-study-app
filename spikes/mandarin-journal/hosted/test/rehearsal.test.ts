@@ -35,6 +35,12 @@ test('private socket rehearsal copies a stopped week and verifies twice while di
     assert.equal(verification.disabled, true);
     assert.deepEqual(verification.steps.map(({ mode, result }: { mode: string; result: string }) => [mode, result]),
       [['load', 'imported'], ['compare', 'verified only'], ['load', 'verified only']]);
+    const summary = JSON.parse(session('verify', dir, set, '--summary'));
+    assert.equal(summary.inventory, undefined);
+    assert.equal(summary.due, undefined);
+    assert.ok(summary.unknown.includes('eventTimes'));
+    assert.ok(summary.outstanding.includes('pendingAnswers'));
+    assert.ok(summary.automaticPictures.includes('items'));
     assert.deepEqual(JSON.parse(source('check')), report);
     assert.deepEqual(JSON.parse(session('status', dir)), status);
     assert.deepEqual(readdirSync(join(dir, 'scratch')), []);

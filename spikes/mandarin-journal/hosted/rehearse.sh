@@ -42,7 +42,8 @@ dir=${2:-}
 export JOURNAL_SOCKET="$dir" JOURNAL_DB_PASSWORD=unused TMPDIR="$dir/scratch"
 case "$action" in
   status) [[ $# == 2 ]] || refuse ;;
-  verify) [[ $# == 3 && "$3" == /* ]] || refuse ;;
+  verify)
+    [[ "${3:-}" == /* && ( $# == 3 || ( $# == 4 && "${4:-}" == --summary ) ) ]] || refuse ;;
   destroy)
     [[ $# == 2 ]] || refuse
     if [[ -e "$dir/db/postmaster.pid" ]]; then
@@ -55,4 +56,4 @@ case "$action" in
     exit ;;
   *) refuse ;;
 esac
-node hosted/import/rehearsal.ts "$action" "${3:-}"
+node hosted/import/rehearsal.ts "$action" "${3:-}" "${4:-}"

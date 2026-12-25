@@ -48,23 +48,56 @@ private paths, identifiers, records or raw errors. Ask before publishing counts.
 
 ## Stop only for the copy
 
-Record the stop time. Finish drafts, close browser tabs, pause extension and
-local intake, and stop the Tutor bridge, any CLI writers, workers and the
-server. Follow [Seal and check a stopped copy](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import).
+Finish drafts and saves, close Journal tabs on all devices, and avoid
+sending new imports from Chrome or learning moments from ChatGPT. Leave the
+extension installed and the empty rehearsal database running.
+
+Record the stop time with `STOPPED=$(date +%s)` in the rehearsal shell.
+If you use `npm run start:live`, press Ctrl-C once
+in that terminal and wait for the prompt. This stops the server, its
+background work and the [paired tunnel](../RUNBOOK.md#connect-the-live-journal-if-justin-chooses).
+If you started a separate tunnel, worker or command that can change the
+journal, stop that too. Follow [Seal and check a stopped copy](../RUNBOOK.md#seal-and-check-a-stopped-copy-for-hosted-import).
 Keep the set separate from the session. For the check, prefix the source
 command with `TMPDIR="$SESSION/scratch"` to confine disposable SQLite files.
 Use physical paths for the set (`pwd -P` on macOS). Only the operator copies
 the stopped originals. Do not point a rehearsal command at them.
 
+If the check refuses a time zone mismatch, preserve the entire refused set.
+The last browser to report a zone may have been elsewhere. To confirm the
+saved setting privately, verify the sealed bytes first and read just that
+field on the disposable SQLite duplicate. Do not share the output.
+
+```sh
+TMPDIR="$SESSION/scratch" node --input-type=module - "$SET" 2>/dev/null <<'JS'
+import { verifiedFiles } from './hosted/source/manifest.ts';
+import { readDatabase } from './hosted/source/sqlite.ts';
+import { validZone } from './day.ts';
+const dir = process.argv[2];
+const { root, files } = verifiedFiles(dir + '/copy', dir + '/manifest.json');
+const zone = readDatabase(root, files, db =>
+  JSON.parse(db.prepare('select body from journal where id=1').get().body).settings.timeZone);
+if (typeof zone !== 'string' || !validZone(zone)) process.exit(1);
+console.log(zone);
+JS
+```
+
+If confirmed, record the refused location separately and use the saved
+zone for a fresh stopped copy in a new private parent. Keep the old seal
+unchanged. After restarting the local journal, destroy the empty destination
+and create another with the confirmed zone before verifying. Include the
+refused set in the final retention decision.
+
 After the check succeeds, confirm the copy, manifest and temporary storage
 are private and encrypted. Restart the usual local journal from its original
-checkout and confirm it works. Record elapsed downtime. Normal local work
+checkout and confirm it works. Record elapsed downtime in the rehearsal
+shell with `echo $(( $(date +%s) - STOPPED )) seconds`. Normal local work
 can resume now. New work will be absent from this snapshot.
 
 ## Compare while disabled
 
 ```sh
-bash hosted/rehearse.sh verify "$SESSION" "$SET"
+bash hosted/rehearse.sh verify "$SESSION" "$SET" --summary
 bash hosted/rehearse.sh status "$SESSION"
 ```
 
@@ -79,8 +112,9 @@ same instant and zone. The check compares individual targets, recall stages,
 dates and comparison events before deck limits. A review can be due at local
 midnight while the practice day still runs to 4 a.m.
 
-Read the counts in overlapping groups. Review saved and hidden items, threads
-and turns, reading imports, positions, bookmarks, notes, attempts, session
+The summary shows timings, match flags and names of nonempty categories.
+Omit `--summary` for the full private inventory with overlapping counts.
+Review saved and hidden items, threads and turns, reading imports, positions, bookmarks, notes, attempts, session
 cards, due work, learner and developer screenshots, lookup decisions and
 wrong flags, learned entries, senses and growth receipts. Record every
 nonzero unknown, unreferenced or outstanding category. Review each
