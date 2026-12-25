@@ -183,9 +183,12 @@ socket checks.
   reading context and practice evidence to providers. Verify consent and
   billing limits before enabling. Confirm worker startup and use a synthetic
   account for the first sign-in and save. Scripted cards and grades persist.
-  For the live Practice check, verify that the live worker both prepared and
-  graded the cards in the session. Check provider usage and the account’s
-  Model activity where available.
+  An empty Practice deck can still have cards prepared in advance. For
+  the live check, choose an account with no cards in `practice_cards` and
+  no ready cards in `curation_preparations`. Check for selected work there
+  too. Verify that the live worker both prepared and graded the cards in
+  the session. Check provider usage and the account’s Model activity
+  where available.
 * To stop provider traffic, stop every worker and suspend web intake.
   Calls already dispatched may have reached providers. Preserve the queue.
   Restart in live mode to resume. To run a demo again, first disable all
