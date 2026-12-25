@@ -17,6 +17,7 @@ import { collectLookups, readingEvidence } from '../../lookup-encounters.ts';
 import { openReaderCatalog } from '../../reader-catalog.ts';
 import { readerLedger } from '../../reader-ledger.ts';
 import { runImport } from '../import/run.ts';
+import { rehearse } from '../import/rehearsal.ts';
 import { seal, verifiedFiles } from '../source/manifest.ts';
 import { inventory, readSource } from '../source/reader.ts';
 import { readDatabase } from '../source/sqlite.ts';
@@ -100,6 +101,16 @@ test('a complete import reopens in the Journal with the same records, lookup evi
   const review = expected[1].find(row => row.target.form === '修复');
   assert.equal(review?.stage, 'scheduled');
   assert.equal(review?.life?.due, '2026-02-10');
+
+  // The operator rehearsal uses the importer while disabled, including
+  // when a prior load committed but its response was lost.
+  for (const [i, now] of times.entries()) {
+    const result = await rehearse(importer, owner, dirname(copy), now);
+    assert.ok(result.steps.every(step => step.result === 'verified only'));
+    assert.equal(result.due, expected[i].filter(row => row.stage ||
+      (row.comparisonRecall && row.comparisonRecall.due <= (i ? '2026-02-10' : '2026-02-09'))).length);
+  }
+  assert.deepEqual(await versions(admin, owner), previous);
 
   await setEnabled(migrator, owner, true);
   const workspace = await transaction(worker, async client => {

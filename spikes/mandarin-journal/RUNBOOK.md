@@ -87,7 +87,8 @@ from `.local/live-copy.sqlite.attachments/`.
 
 ## Seal and check a stopped copy for hosted import
 
-Use this offline check before a [personal import](hosted/IMPORT.md).
+Use this offline check for a [private rehearsal](hosted/REHEARSAL.md) or
+before a [personal import](hosted/IMPORT.md).
 Only the operator on the source machine takes the copy. Agents use synthetic
 fixtures only. Keep the copy, its manifest and temporary storage private.
 

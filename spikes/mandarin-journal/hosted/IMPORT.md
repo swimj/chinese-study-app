@@ -6,10 +6,10 @@ and [verified v1 language assets](RUNBOOK.md#create-or-suspend-an-account). Work
 reads a stopped copy. Later edits made locally will stay local. For a final
 switch, finish or save browser drafts first and keep local writers stopped.
 
-For a rehearsal, `npm run test:hosted` uses a private PostgreSQL 17 cluster,
-the seed and pinned v1 language assets, [a synthetic week](test/sealed.ts) and
-the [real import commands](test/import.test.ts). It needs no invitation,
-model, outside connection or personal data.
+For a [private local rehearsal](REHEARSAL.md), use the socket-only session
+and its disabled operator. See the [readiness note](READINESS.md) for
+what the local comparison established. The invitation and enablement steps
+below belong to an actual transfer.
 
 ## Prepare the destination
 

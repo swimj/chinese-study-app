@@ -1,7 +1,7 @@
 #!/usr/bin/env bash
 set -euo pipefail
-[[ "$(postgres --version)" == *" 17."* ]] || { echo 'Put PostgreSQL 17 bin on PATH' >&2; exit 1; }
-dir=$(mktemp -d /tmp/journal.XXXXXXXX)
+source hosted/test/cluster.sh
+dir=$(new_cluster_directory)
 cleanup() {
   for cluster in db; do
     if [[ -e "$dir/$cluster/postmaster.pid" ]]; then
@@ -17,13 +17,8 @@ cleanup() {
   rm -rf "$dir"
 }
 trap cleanup EXIT
-# Private socket only. Never connect to a developer's existing database.
-initdb -c dynamic_shared_memory_type=mmap -U postgres -A trust --no-locale -E UTF8 -D "$dir/db" >/dev/null
+start_cluster "$dir" "$dir/log"
 export JOURNAL_TEST_SOCKET="$dir"
-pg_ctl -D "$dir/db" -l "$dir/log" -o "-c listen_addresses='' -k $dir -p 5432" -w start || {
-  cat "$dir/log"
-  exit 1
-}
 if [[ $(uname) == Darwin ]]; then
   export PLAYWRIGHT_BROWSERS_PATH="${PLAYWRIGHT_BROWSERS_PATH:-$HOME/Library/Caches/ms-playwright}"
 else
