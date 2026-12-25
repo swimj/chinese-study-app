@@ -109,6 +109,11 @@ It preserves order and the highest allocated sequence numbers. It checks
 the result through the same decoder used by the worker, including the
 full historical traces and image bytes for this comparison.
 
+The offline importer allows five minutes per PostgreSQL statement. The
+full comparison reads image bytes over the tunnel and can exceed the
+ten-second limit used by web, worker and migrator. Leave the tunnel open
+until both commands finish.
+
 If the connection drops, repeat the identical `load`. A committed import
 makes a repeat load verify only. A different seal, changed destination or
 missing data causes refusal. On refusal leave the account disabled. Run

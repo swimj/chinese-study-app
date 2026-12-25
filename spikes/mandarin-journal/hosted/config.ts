@@ -66,7 +66,9 @@ export async function database(role: 'web' | 'worker' | 'migrator' | 'importer')
   const user = 'journal_' + role;
   const name = socket && process.env.JOURNAL_DATABASE || 'journal';
   const pool = new Pool({ user, host, port, database: name, max: role === 'worker' ? 32 : 10,
-    password: required('JOURNAL_DB_PASSWORD'), connectionTimeoutMillis: 5000, statement_timeout: 10000 });
+    password: required('JOURNAL_DB_PASSWORD'), connectionTimeoutMillis: 5000,
+    // Offline comparisons can stream the full image library over a private tunnel.
+    statement_timeout: role === 'importer' ? 300_000 : 10_000 });
   // pg removes broken idle clients and reports them on the pool. Without
   // a listener the error event alone would terminate a healthy process.
   pool.on('error', () => console.warn('Journal lost an idle database connection.'));
