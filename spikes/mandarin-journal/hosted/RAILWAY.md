@@ -15,18 +15,40 @@ logs. Never put an environment file in the checkout.
 
 ## Choose the deployment profile
 
+Before creating services, check the workspace's remaining credit, expiry,
+usage forecast and [compute limit](https://docs.railway.com/pricing/cost-control).
+Include other running projects. Exhausting credit or reaching a workspace
+hard limit can stop them too. Agree on a spending checkpoint before starting.
+
+The `trial` profile describes sign-in and networking. Check the actual
+[Railway plan](https://docs.railway.com/pricing/plans) for Singapore placement,
+three services and one persistent [volume](https://docs.railway.com/volumes/reference).
+The ephemeral disk allowance does not measure database capacity.
+Check workspace capacity as well as per-project limits. In one Trial
+workspace Railway rejected the sixth service across two projects, even
+though the new project had only two. If this happens, leave the existing
+services and volume in place. Check the plan with the owner before any
+upgrade, then resume at the missing service. Never repeat bootstrap.
+[Limited Trial](https://docs.railway.com/pricing/free-plan) can restrict
+outbound article downloads and model calls. Check
+[registry access](https://docs.railway.com/builds/private-registries)
+before building. Trial and Hobby need an image that allows anonymous pulls.
+
 | Setting | Sign-in trial (`trial`) | Invited use (`standard`) |
 | --- | --- | --- |
 | Public origin | Generated Railway HTTPS domain | Custom HTTPS domain with DNS |
 | Clerk | Development instance, synthetic accounts | Production instance, invite-only |
-| Models | Off | Off until enabled on worker |
+| Models | Off until scripted checks and spending review pass | Off until enabled on worker |
 
 Start either profile with `bootstrap` for the initial database only. Edit
-[target.ts](../.railway/target.ts) in the deployment checkout, keep the
-checked-in placeholders out of the live settings and leave local values out
-of Git. Plan for one replica per service with the initial limits of one vCPU
-each, 512 MiB for web and 1 GiB each for worker and PostgreSQL. Check [capacity](../design/hosted-service.md#capacity)
-against concurrent active journals, background work and the shared
+[target.ts](../.railway/target.ts) in a private deployment copy. This file
+is tracked. Keep the build and review checkouts free of local values.
+Plan for one replica per service with the initial limits of one vCPU
+each, 512 MiB for web and 1 GiB each for worker and PostgreSQL. Verify the
+effective limits with `railway metrics --all --memory`. Trial can cap a
+1 GiB request at 1 GB (about 954 MiB). Check
+[capacity](../design/hosted-service.md#capacity) against concurrent
+active journals, background work and the shared
 dictionary. Allow headroom on the database volume for every learner’s
 images, history and write traffic.
 
@@ -42,10 +64,27 @@ the reviewed code.
 ```sh
 image=ghcr.io/REPLACE/mandarin-journal
 rev=$(git rev-parse HEAD)
-docker buildx build --platform linux/amd64 --provenance=false \
+docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+  --label "org.opencontainers.image.revision=$rev" \
   --file spikes/mandarin-journal/Dockerfile --tag "$image:$rev" --push .
 docker buildx imagetools inspect "$image:$rev"
 ```
+
+A one-off GitHub Actions job can run this build on a Linux runner when
+Docker is unavailable locally. Limit the job to the intended repository
+and operator, with `contents: read` and `packages: write`. Check out the
+tested application commit with `persist-credentials: false`. Verify HEAD
+and a clean tree before building. A separate workflow branch has its own
+commit, so use the application checkout for the revision label and tag.
+Authenticate to GitHub Container Registry with the
+[job token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
+Keep credentials out of build arguments and logs.
+
+New GitHub container packages start private. For anonymous pulls, verify
+the package and tag before changing
+[visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+Making a package public is irreversible. Verify an anonymous pull by
+digest, including the platform and revision label, before provisioning.
 
 Record the image reference as `registry/namespace/name@sha256:…` using the
 reported digest. Both app profiles require a digest. Configure registry
@@ -139,7 +178,9 @@ from `spikes/mandarin-journal` in the matching operator checkout.
    railway connect postgres --tunnel-only --port 15432
    ```
 
-   Check that only loopback is listening on the chosen port. In a separate
+   If the port is already occupied, leave that listener alone and pick
+   a free port for both `--port` and `JOURNAL_TUNNEL_PORT`. Verify that
+   the new tunnel listens only on loopback. In a separate
    terminal with no inherited PostgreSQL, Journal, model or Clerk variables,
    run the offline migration. Use Python 3 and Node 24.24.0 in the
    operator checkout. The migration converts the verified release and
@@ -187,15 +228,27 @@ from `spikes/mandarin-journal` in the matching operator checkout.
 
 ## Live checks
 
-Use synthetic accounts first. A 200 response with body `ok` from
+Start with synthetic accounts and scripted answers. A 200 response with body `ok` from
 `GET /health` confirms web startup. Check that worker is running the
-same digest and can finish work. Save a line and JPEG, reopen both after
-reloading, import an article and set a bookmark. Switch accounts in the same
-browser and inspect the second journal, including after Back. Check that a
-learner cannot access Model activity, the dictionary tools or developer
-notes. Restart each process and verify the entries and bookmark again.
-Check service logs privately for accidental disclosure and monitor memory
-and volume usage.
+same digest and can finish work.
+
+1. On Home choose **A word**, enter 散场 and choose **Save word**. Try
+   透透气 on the other device. For the second account use 图书馆 and 值得.
+   Stick to the [scripted examples](../word-intake-demo.ts). An “outside
+   the offline examples” message means the word did not save.
+2. Use **Photo or screenshot** and **Just keep it** with a different
+   nonpersonal image on each device. Reload, browse Scrapbook and reopen
+   the word and photo. Check that they also open on the other device.
+3. In **Library** choose **Import reading** and use a public article URL.
+   Scroll several paragraphs, choose **Set bookmark** and reopen the
+   article on the other device. Pasting text skips the network check.
+4. Switch accounts in the same browser. Check Back and copied links to
+   the first account’s entries and images. Check that a learner cannot
+   access Model activity, the dictionary tools or developer notes.
+5. Restart web, worker and PostgreSQL separately. After each restart,
+   verify both accounts’ saves, images and bookmarks. Check that work
+   interrupted by a restart completes once. Review service logs privately
+   for accidental disclosure and monitor memory and volume usage.
 
 ## Enabling models and updating the service
 
