@@ -10,6 +10,7 @@ notes, Model activity and dictionary diagnostics for their own journal.
 | I want to… | Start here |
 | --- | --- |
 | Build, test, invite or configure models | [Runbook](RUNBOOK.md) |
+| Save from ChatGPT on web or iPhone | [Connect the Mini](RUNBOOK.md#connect-chatgpt-from-the-mini) |
 | Deploy a fresh service | [Railway](RAILWAY.md) |
 | Transfer one local journal | [Import](IMPORT.md) |
 | Understand the guarantees, tradeoffs, measurements and SQLite exit criteria | [Service design](../design/hosted-service.md) |
@@ -26,8 +27,8 @@ notes, Model activity and dictionary diagnostics for their own journal.
   [Journal](../journal.ts). Both runtimes use the same action validation,
   receipts, preparation, model input construction and grading. Keep new
   hosted API paths explicit in [web.ts](web.ts). Check the role in the
-  worker too. Diagnostics, ChatGPT intake and browser extension import
-  stay on the local server.
+  worker too. ChatGPT saves require a [scoped connection](storage/connections.ts).
+  Diagnostics and browser extension import stay on the local server.
 * Web and worker run exclusively on PostgreSQL 17 with SQLite disabled.
   [Single-resource reads](storage/content.ts) use the verified learner's
   transaction. [Commands](worker.ts) claim a learner temporarily and

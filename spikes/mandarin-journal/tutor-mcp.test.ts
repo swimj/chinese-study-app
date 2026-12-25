@@ -1,8 +1,12 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
+import { chmodSync, mkdirSync, mkdtempSync, rmSync, symlinkSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
 import { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
-import test from 'node:test';
+import test, { type TestContext } from 'node:test';
+import { newConnectionToken } from './connection-token.ts';
 import type { z } from 'zod';
 import type { learningMomentSchema } from './external-learning-moment.ts';
 import { runTutorMcp } from './tutor-mcp.ts';
@@ -43,10 +47,10 @@ const call = (id: number, args: unknown) => ({
 });
 const lines = (requests: unknown[]) => requests.map(r => JSON.stringify(r) + '\n').join('');
 
-async function exchange(input: string, send: typeof fetch): Promise<ToolReply[]> {
+async function exchange(input: string, send: typeof fetch, destination: string | { hostedFile: string } = '4396'): Promise<ToolReply[]> {
   let stdout = '';
   const output = new Writable({ write(chunk, _encoding, done) { stdout += chunk.toString(); done(); } });
-  await runTutorMcp(Readable.from([input]), output, '4396', send);
+  await runTutorMcp(Readable.from([input]), output, destination, send);
   return stdout.trimEnd().split('\n').filter(Boolean).map(line => JSON.parse(line));
 }
 
@@ -102,6 +106,7 @@ test('confirmed calls return the titled receipt and its placement for proactive 
     assert.equal(request.url, 'http://127.0.0.1:4396/api/tutor-mcp/moments');
     assert.equal(request.method, 'POST');
     assert.equal(request.redirect, 'error');
+    assert.ok(!request.headers.has('authorization'));
     const { id, ...saved }: { id: string } & Record<string, unknown> = await request.json();
     assert.match(id, /^[a-f0-9-]{36}$/);
     assert.deepEqual(saved, expected);
@@ -160,4 +165,99 @@ test('a failed request or invalid receipt never reports success or echoes upstre
     assert.doesNotMatch(JSON.stringify(reply), /✅/);
     assert.doesNotMatch(JSON.stringify(reply), /private/);
   }
+});
+
+function connection(t: TestContext) {
+  const dir = mkdtempSync(join(tmpdir(), 'tutor-config-'));
+  t.after(() => rmSync(dir, { recursive: true, force: true }));
+  const config = join(dir, 'mandarin-journal');
+  mkdirSync(config);
+  const hostedFile = join(config, 'tutor-hosted.credentials');
+  const token = newConnectionToken();
+  const origin = 'https://journal.invalid';
+  writeFileSync(hostedFile, origin + '\n' + token + '\n', { mode: 0o600 });
+  return { dir, config, hostedFile, token, origin };
+}
+
+test('hosted mode sends the bearer only to the exact HTTPS route and requires a final matching receipt', async t => {
+  const { hostedFile, token, origin } = connection(t);
+  const responses = [
+    () => Response.redirect('https://other.invalid', 307),
+    (id: string) => Response.json({ id }, { status: 202 }),
+    () => new Response(token, { status: 503 }),
+    () => { throw new DOMException(token, 'TimeoutError'); },
+    () => { throw new Error(token); },
+    () => Response.json({ id: 'wrong' }),
+    (id: string) => Response.json({ id }),
+  ];
+  for (const [index, respond] of responses.entries()) {
+    const sent: Request[] = [];
+    const [reply] = await exchange(lines([call(1, moment)]), async (url, init) => {
+      const request = new Request(url, init);
+      sent.push(request);
+      return respond((await request.json()).id);
+    }, { hostedFile });
+    assert.equal(sent.length, 1);
+    assert.equal(sent[0].url, origin + '/api/tutor-mcp/moments');
+    assert.equal(sent[0].redirect, 'error');
+    assert.ok(sent[0].headers.get('Authorization') === 'Bearer ' + token);
+    assert.ok(!JSON.stringify(reply).includes(token));
+    const success = index === responses.length - 1;
+    assert.equal(!!reply.result?.isError, !success);
+    assert.match(reply.result!.content[0].text, success ? /✅ Saved/ : /Could not confirm/);
+  }
+});
+
+test('hosted credentials must be private, complete and bound to one HTTPS origin, with no local fallback', async t => {
+  const { hostedFile, token, origin } = connection(t);
+  let attempts = 0;
+  const attempt = (path: string) => exchange(lines([call(1, moment)]), async () => {
+    attempts++;
+    throw new Error('Unexpected request');
+  }, { hostedFile: path });
+  const refuse = (path: string) => assert.rejects(attempt(path), (error: Error) =>
+    error.message.includes('owner-only') && !error.message.includes(token));
+  await refuse(hostedFile + '.missing');
+  symlinkSync(hostedFile, hostedFile + '.link');
+  await refuse(hostedFile + '.link');
+  chmodSync(hostedFile, 0o640);
+  await refuse(hostedFile);
+  chmodSync(hostedFile, 0o600);
+  for (const url of ['http://journal.invalid', 'https://user@journal.invalid', origin + '/other',
+    origin + '?secret=' + token, origin + '#other', 'broken']) {
+    writeFileSync(hostedFile, url + '\n' + token + '\n');
+    await refuse(hostedFile);
+  }
+  for (const value of ['', token.slice(1), token + '\nmore']) {
+    writeFileSync(hostedFile, origin + '\n' + value + '\n');
+    await refuse(hostedFile);
+  }
+  assert.equal(attempts, 0);
+});
+
+test('standalone hosted launcher passes no Journal credential to the tunnel or its command', {
+  skip: spawnSync('zsh', ['--version']).status !== 0 && 'tutor tunnel requires zsh',
+}, t => {
+  const { dir, config, hostedFile, token } = connection(t);
+  const client = join(dir, 'fake-client');
+  writeFileSync(join(config, 'tutor-tunnel.credentials'), 'test-tunnel\ntest-key\n', { mode: 0o600 });
+  writeFileSync(client, `#!/usr/bin/env node
+const args = process.argv.slice(2);
+const command = args[args.indexOf('--mcp.command') + 1];
+if (process.env.CONTROL_PLANE_TUNNEL_ID !== 'test-tunnel' || !command.endsWith(' node tutor-mcp.ts --hosted')) process.exit(1);
+const token = require('node:fs').readFileSync(process.env.XDG_CONFIG_HOME + '/mandarin-journal/tutor-hosted.credentials', 'utf8').split('\\n')[1];
+if (JSON.stringify([process.env, args]).includes(token)) process.exit(2);
+process.stdout.write('ready');
+`, { mode: 0o700 });
+  const launch = () => spawnSync('zsh', ['-f', 'start-tutor-tunnel.zsh', '--hosted'], {
+    encoding: 'utf8', env: { PATH: process.env.PATH, HOME: dir, XDG_CONFIG_HOME: dir,
+      JOURNAL_TUNNEL_CLIENT_BIN: client, JOURNAL_PORT: 'invalid-local-port' },
+  });
+  const ok = launch();
+  assert.equal(ok.status, 0);
+  assert.ok(ok.stdout === 'ready' && !ok.stderr.includes(token));
+  chmodSync(hostedFile, 0o644);
+  const denied = launch();
+  assert.notEqual(denied.status, 0);
+  assert.ok(!denied.stdout && !denied.stderr.includes(token));
 });

@@ -26,7 +26,7 @@ Open the address printed at startup (**http://127.0.0.1:4320** for the default f
 
 To use the real agent, supply `OPENAI_API_KEY` in the environment or in an ignored `.env`. `npm run start:live` and `npm run start:copy` read the repository root `.env` and then this directory's `.env`, with values here winning. Plain `npm start` reads only this directory's `.env`, so the default fixture stays on the offline tutor in every worktree. The Tutor defaults to `gpt-6.2-sol` (`JOURNAL_MODEL`). Quick chats and Talk default to `gpt-6.1-terra` (`JOURNAL_CHAT_MODEL`). [Switch chat or contextual lookups independently](RUNBOOK.md#switch-contextual-lookups-or-casual-chat). Teaching a new word, a contrast or a noticed correction uses `gpt-6-luna` with high reasoning effort, as the hosted app's introductions did. Set `JOURNAL_TEACH_MODEL` to change that alone. A learner action can send its text, a Home screenshot, its source passage or exercise, and relevant journal history to the model. In live tutor mode a startup check can send journal evidence to the tutor before the learner opens Practice if supply is low, a request is waiting or a scheduled review needs a writer.
 
-Which journal opens is separate from the tutor mode. `npm start` opens this checkout's fixture, a realistic demo week built on first start. `npm run start:live` opens the real journal, which lives outside every checkout and only opens from the primary checkout. After [one-time tunnel setup](RUNBOOK.md#connect-the-live-journal-if-justin-chooses), the same command also connects the ChatGPT plugin. `npm run start:copy` opens a copy made with `npm run journal:copy-live`. The [runbook](RUNBOOK.md) covers paths, ports, updates, backups and restore.
+Which journal opens is separate from the tutor mode. `npm start` opens this checkout's fixture, a realistic demo week built on first start. `npm run start:live` opens the local live journal, which lives outside every checkout and only opens from the primary checkout. After [one-time tunnel setup](RUNBOOK.md#connect-the-live-journal-if-justin-chooses), the same command also connects the ChatGPT plugin. `npm run start:copy` opens a copy made with `npm run journal:copy-live`. The [runbook](RUNBOOK.md) covers paths, ports, updates, backups and restore.
 
 ## Leave developer feedback
 
@@ -35,6 +35,8 @@ Start with `JOURNAL_DEV_NOTES=1 npm start` and reload the journal. On desktop, c
 On the Mini, `npm run pull-dev-notes -- --from http://127.0.0.1:4317` submits each new observation and its context to the chief’s **pending** inbox. Run it only for notes you want to share. The script keeps screenshots in local scratch space and references them in the hand-in until `sm` supports attachments. See the [developer notes runbook](RUNBOOK.md#collect-developer-notes) and [desktop layout with chat overflow](design/dev-notes/overflow.png).
 
 ## Bring a moment from another tutor
+
+For hosted study, [connect the Mini to the hosted Journal](hosted/RUNBOOK.md#connect-chatgpt-from-the-mini) and leave the local app stopped.
 
 Select the Mandarin Journal plugin once in a ChatGPT tutoring chat. If a point matters, ask “please record this in my Mandarin journal.” ChatGPT can also save a moment when your own words show a specific difficulty. Each captured moment becomes a Scrapbook note labelled **External tutor · ChatGPT**, with your wording, what was difficult, and any explanation ChatGPT already gave.
 
