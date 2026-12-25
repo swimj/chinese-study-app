@@ -250,6 +250,28 @@ same digest and can finish work.
    interrupted by a restart completes once. Review service logs privately
    for accidental disclosure and monitor memory and volume usage.
 
+## Pause and resume a trial
+
+Confirm the linked project and environment before each change. To pause
+the entire trial, run [`railway down --service`](https://docs.railway.com/cli/down)
+for web, then worker, then postgres. This removes active deployments.
+Verify zero active deployments and the original volume still attached.
+Check [Trial retention](https://docs.railway.com/pricing/free-plan)
+before relying on that volume for a later session.
+
+Keep the existing trial profile, volume size and pinned app digest.
+Review the plan for unexpected changes. Never repeat bootstrap. After
+`down`, `railway redeploy` can fail because there is no active deployment.
+Check status before retrying. In that case, use the prior deployment in
+[Railway history](https://docs.railway.com/deployments/deployment-actions)
+or the Railway API's `deploymentRedeploy` with the verified prior deployment
+ID and `usePreviousImageTag: true`. Verify the resulting image digest.
+
+Start PostgreSQL first and verify the saved data. Check the worker's
+intended model mode and spending controls before starting it. If switching
+modes, apply the reviewed worker settings together. Confirm worker readiness
+before bringing up web, then verify a signed-in read.
+
 ## Enabling models and updating the service
 
 For authorized live use follow the [model procedure](RUNBOOK.md). On
