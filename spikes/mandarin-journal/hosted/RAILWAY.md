@@ -15,16 +15,30 @@ logs. Never put an environment file in the checkout.
 
 ## Choose the deployment profile
 
+Before creating services, check the workspace's remaining credit, expiry,
+usage forecast and [compute limit](https://docs.railway.com/pricing/cost-control).
+Include other running projects. Exhausting credit or reaching a workspace
+hard limit can stop them too. Agree on a spending checkpoint before starting.
+
+The `trial` profile describes sign-in and networking. Check the actual
+[Railway plan](https://docs.railway.com/pricing/plans) for Singapore placement,
+three services and one persistent [volume](https://docs.railway.com/volumes/reference).
+The ephemeral disk allowance does not measure database capacity.
+[Limited Trial](https://docs.railway.com/pricing/free-plan) can restrict
+outbound article downloads and model calls. Check
+[registry access](https://docs.railway.com/builds/private-registries)
+before building. Trial and Hobby need an image that allows anonymous pulls.
+
 | Setting | Sign-in trial (`trial`) | Invited use (`standard`) |
 | --- | --- | --- |
 | Public origin | Generated Railway HTTPS domain | Custom HTTPS domain with DNS |
 | Clerk | Development instance, synthetic accounts | Production instance, invite-only |
-| Models | Off | Off until enabled on worker |
+| Models | Off until scripted checks and spending review pass | Off until enabled on worker |
 
 Start either profile with `bootstrap` for the initial database only. Edit
-[target.ts](../.railway/target.ts) in the deployment checkout, keep the
-checked-in placeholders out of the live settings and leave local values out
-of Git. Plan for one replica per service with the initial limits of one vCPU
+[target.ts](../.railway/target.ts) in a private deployment copy. This file
+is tracked. Keep the build and review checkouts free of local values.
+Plan for one replica per service with the initial limits of one vCPU
 each, 512 MiB for web and 1 GiB each for worker and PostgreSQL. Check [capacity](../design/hosted-service.md#capacity)
 against concurrent active journals, background work and the shared
 dictionary. Allow headroom on the database volume for every learner’s

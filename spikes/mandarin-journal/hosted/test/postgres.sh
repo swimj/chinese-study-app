@@ -8,6 +8,12 @@ cleanup() {
       pg_ctl -D "$dir/$cluster" -m immediate -w stop || return 1
     fi
   done
+  # Firefox can give these temporary macOS home folders a deny-delete ACL.
+  if [[ $(uname) == Darwin ]]; then
+    for folder in "$dir/home/Downloads" "$dir/home/Library/Application Support" "$dir/home/Library"; do
+      if [[ -d "$folder" && ! -L "$folder" ]]; then chmod -N "$folder"; fi
+    done
+  fi
   rm -rf "$dir"
 }
 trap cleanup EXIT

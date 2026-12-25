@@ -162,9 +162,9 @@ export async function hostedJournal(t, scripts = {}, start = '2026-02-10T15:00:0
     page.setDefaultTimeout(10000);
     await page.clock.setFixedTime(new Date(now));
     await page.goto(origin);
-    // The signed-in shell fetches the screen and imports the Journal after
-    // the navigation. Wait for the same ready control as the local fixture.
-    await page.waitForSelector('#thread-picker:enabled', { state: 'attached' });
+    // The shell mounts an enabled, empty picker before app.js starts.
+    // Only the first journal render supplies the conversation options.
+    await page.waitForSelector('#thread-picker:enabled option', { state: 'attached' });
     return page;
   }
 
