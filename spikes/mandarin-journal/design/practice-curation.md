@@ -31,6 +31,30 @@ The everyday conversation candidate is also omitted. A resulting vacancy
 can stay empty. Building this input creates no targets, lessons or grades.
 Ordinary lookup admission runs separately before the comparison.
 
+The [practice list](../curation-eligibility.ts) comes from that history on
+each check. There is no second queue of words to keep in sync. Start with the
+imported practice summary when present, then replay the journal’s events in
+recorded order, including undated answers. Match a prepared card to the
+original members of its plan. A question, discussion or observation keeps
+its source event or thread identity through changes of focus. For a word,
+match the recorded sense ID or its reading and meaning when available.
+Practising 行 as “acceptable” leaves 行 as “line of work” available.
+
+| Evidence | Effect on the tutor’s list |
+| --- | --- |
+| No practice yet, or passed over in a comparison | Keep the subject open. |
+| Selected for writing, ready or waiting in the deck | Reserve it once. A mistake elsewhere while it waits needs no extra card. |
+| Display receipt or learner action, including Skip exercise | Count it as practised even if the learner never answers correctly. |
+| Writer gives up, or the card is discarded without evidence of display | Release the reservation. Withdrawal still excludes the subject. |
+| Missed grade, revealed answer, **Didn't know**, **I'd forgotten** or a newly noticed slip | Reopen it until the next practice. The miss on an exercise wins over seeing that exercise. A flag removes the mistake. |
+| Save, lookup, meaning question or passage of time | Leave earlier practice intact. An explicit practice request gets its own turn. |
+
+For example, after practising 轻微 with 微小, a new focus, reverse order
+or different exercise cannot bring the same pair back. A new mistake can.
+The tutor can still bring in 微小 as a familiar companion to clarify
+a different open expression. A learner’s **I already know this** continues
+to exclude that pair from discretionary comparisons.
+
 The journal keeps the full snapshot to match earlier decisions, carry
 prepared work forward and detect changes to the evidence. Background
 comparison and the private preview build the same [tutor input](../curation-view.ts)
@@ -58,11 +82,11 @@ a cloze for 心得 gives no evidence that the learner struggles with 心得
 or wants to drop it. Skips supply no grades, teaching or candidate
 history. Feedback’s **Skip for today** stays out of this list.
 
-In `curate-v15`, the [tutor](../curation-report.ts) reads the whole pool
-and returns only `additions` in preferred order. The journal supplies
-`vacancies` and a separate list of `prepared` coverage. Each entry identifies
-the forms, focus, objectives, exercise type and matching candidates in this
-snapshot. This includes unfinished selections. A teaching citation must point to a
+In `curate-v16`, the [tutor](../curation-report.ts) sees open candidates,
+their cited evidence and any explicit requests. A returning candidate’s
+`mistake` identifies the reason and, when recorded, the event. Attempt totals,
+the prepared inventory and the full history stay private. The tutor returns
+only `additions` in preferred order. A teaching citation must point to a
 delivered excerpt that covers the selected focus.
 
 Pick a point about Mandarin, including when revisiting an observation or
@@ -86,9 +110,8 @@ difficulty. There are no source quotas or daily word allowance.
 
 Each addition gives its members, precise focus, objectives, introduction,
 applicable citation or contrast pair and rationale. The journal enforces
-the discretionary limit and filters repeated coverage using the subject
-and objective, including unordered contrast pairs. A paraphrase cannot
-displace a prepared card. Unused candidates keep their evidence without
+the discretionary limit and checks subjects and unordered pairs again
+when publishing. Unused candidates keep their evidence without
 a new decision. Earlier passes can include explicit declines, deferrals
 and [usefulness ratings](../../../docs/evaluation/trials/2026-12-19-curation-value.md).
 
@@ -257,7 +280,12 @@ day's worth, count valid unassigned cards and pending selections toward
 the target and compare once for the remaining vacancies. Pending work
 also counts toward the refill threshold. Ten lessons waiting behind a
 single outstanding quiz still count as ten cards. With a daily average
-of ten, ten cards suffice and nine leave eleven vacancies.
+of ten, ten cards suffice and nine leave space for eleven. The comparison’s
+`vacancies` is capped at the number of open discretionary subjects. With
+three open subjects and room for thirty, at most three picks can be made.
+With none and no requests, the worker records the check locally, skips the
+model comparison and allows the ordinary break. New evidence starts the
+usual quiet period even after an empty check.
 
 Requests trigger a run even with a full supply. They take no vacancies,
 get prepared first and retain their decision until assignment or failure.
@@ -271,9 +299,13 @@ for ownership and recovery.
 The original decision and card ID survive later passes, additional activity
 and restarts. Withdrawal, a flagged source, changed sense or correction,
 a known contrast or loss of an exercise's prerequisites can retire the
-affected plan, including during comparison or writing. Cooldowns, pending
-corrections, lesson spacing and deck limits hold a card until it can be
-served. **Skip exercise** consumes the displayed assignment and rests
+affected plan, including during comparison or writing. Serve older eligible
+batches first and respect the tutor’s rank within each batch. Cooldowns,
+pending corrections, lesson spacing and deck limits can hold a card.
+If routine checks still find a tutor pick blocked after seven local days
+(one recognition cooldown), retire it and record the blocker. An available
+card has no expiry. This limit applies only to discretionary picks.
+**Skip exercise** consumes the displayed assignment and rests
 its expressions until 4 a.m. in the learner’s time zone. Other prepared
 cards on those expressions wait, even if preparation finishes after the
 skip. Feedback’s **Skip for today** holds its expression until midnight. The private pass trace records starting

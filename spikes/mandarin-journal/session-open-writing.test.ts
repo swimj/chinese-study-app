@@ -90,6 +90,7 @@ test('a topic nudge survives reopen and reaches the next material call with its 
   j.close();
   j = openJournal(box.path, backend);
   const before = calls.length;
+  await j.act({ type: 'chat', id: randomUUID(), message: '我最近在阳台上放了一些鸟食。', source: '' });
   await j.curate();
   await j.act({ id: randomUUID(), type: 'next', cardId: selected.id });
   await settle(j);
@@ -100,6 +101,7 @@ test('a topic nudge survives reopen and reaches the next material call with its 
   seedFinishedSession(box.path);
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse(preference.at) + 40 * 86_400_000 });
   const beforeNewMix = calls.length;
+  await j.act({ type: 'chat', id: randomUUID(), message: '我在图书馆老是 get distracted。', source: '' });
   await j.curate();
   await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   await settle(j);
@@ -119,7 +121,9 @@ test('Less of this topic on an earlier breakfast card keeps a mixed prompt histo
   await j.curate();
   await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
   for (const answer of ['茶还没凉。', '谢谢你借我伞。', '我吃面包。', '我听音乐。']) {
-    if (answer === '我吃面包。') await j.curate();
+    // A new queue entry supplies the later topic without repeating an everyday pick.
+    if (answer === '我吃面包。') seedQueued(box.path, [{ kind: 'open', format: 'question',
+      prompt: '忙了一天回到家，你通常怎么放松？', answer: '我一到家就听会儿音乐。', choices: [], explanation: 'A routine.' }]);
     await settle(j);
     await answerAndNext(j, answer);
   }

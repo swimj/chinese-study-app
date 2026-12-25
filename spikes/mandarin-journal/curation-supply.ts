@@ -1,9 +1,8 @@
 // Supply is measured in tutor-picked openings. A lesson and its closer share
 // a decision, and switching decks can assign the same opening more than once.
-import { previewRows, type LocalSnapshot } from './curation-local.ts';
+import { preparationRows, type LocalSnapshot } from './curation-local.ts';
 import type { Store } from './unit.ts';
 import { assignedOpenings } from './curation-storage.ts';
-import type { Candidate } from './curation-pool.ts';
 import type { Plan, Selection } from './curation-worker.ts';
 import { practiceDay } from './day.ts';
 import type { QueuedCard } from './journal.ts';
@@ -61,40 +60,16 @@ export function inventory(rows: Stock[], daily: number) {
   return { daily, target, supply, pending, vacancies: Math.max(0, target - supply - pending) };
 }
 
-function sense(c: Candidate) {
-  return c.lookups?.[0]?.gloss ?? c.readCheck?.meaning ?? c.target?.gloss;
-}
-
-// Compare stable subjects, never wording chosen by a planner. A lookup can
-// acquire a target key between passes. Keep distinct senses of one spelling.
-function sameSubject(a: Candidate, b: Candidate) {
-  if (a.key === b.key) return true;
-  if (!a.forms.some(f => b.forms.includes(f))) return false;
-  const first = a.lookups?.[0]?.acceptedSenseId, second = b.lookups?.[0]?.acceptedSenseId;
-  if (first && second) return first === second;
-  return !sense(a) || !sense(b) || sense(a) === sense(b);
-}
-
-export function coverage(rows: Stock[], candidates: Candidate[]) {
-  return rows.filter(row => !scheduled(row.plan, row.card)).map(({ plan, card }) => ({
-    candidates: candidates.filter(c => !c.request && plan.members.some(m => sameSubject(m, c))).map(c => c.id),
-    forms: plan.forms, focus: plan.group.focus, objectives: plan.group.objectives,
-    exercise: card?.contrastPair ? 'contrastLesson' : card?.kind ?? plan.group.introduction,
-  }));
-}
-
-export type Planning = { vacancies: number; prepared: ReturnType<typeof coverage> };
-export const emptySupply = (): Planning => ({ vacancies: 2 * INITIAL_DAILY_OPENINGS, prepared: [] });
+export type Planning = { vacancies: number; prepared: number };
+export const emptySupply = (): Planning => ({ vacancies: 2 * INITIAL_DAILY_OPENINGS, prepared: 0 });
 
 // Preview older snapshots without opening them for upgrade.
-export function previewSupply(db: LocalSnapshot, zone: string, candidates: Candidate[]): Planning {
-  const snapshot = previewRows(db);
-  if (!snapshot) return emptySupply();
+export function previewSupply(db: LocalSnapshot, zone: string): Planning {
   const rows: Stock[] = [];
-  for (const row of snapshot.preparations) {
+  for (const row of preparationRows(db, true)) {
     const plan: Plan = JSON.parse(String(row.plan));
-    if (!row.card && !snapshot.hasRetirement && !row.attempts && !requested(plan)) continue;
     rows.push({ plan, card: row.card ? JSON.parse(String(row.card)) : null });
   }
-  return { vacancies: inventory(rows, dailyOpenings(db, zone)).vacancies, prepared: coverage(rows, candidates) };
+  const { vacancies, supply, pending } = inventory(rows, dailyOpenings(db, zone));
+  return { vacancies, prepared: supply + pending };
 }

@@ -66,7 +66,7 @@ import { demoRefresh } from './demo-refresh.ts';
 import type { Beat, TeachTarget } from './teaching.ts';
 import { assignPolicy } from './lifecycle.ts';
 import { addDays, learnerZone, learningDay, practiceDay, validZone } from './day.ts';
-import { coolingReadForms, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
+import { coolingReadForms, isCooling, readCheckCandidates, READ_CHECKS_PER_SESSION, readResponses, type ReadCheck } from './read-checks.ts';
 import { conversationContext, quickChatTitle } from './conversation-context.ts';
 import { partnerTurnLimit, tutorTurnLimit } from './history-view.ts';
 import { friendTurn, RejectedDraft, situationPrompt, TUTOR_MODEL, tutorTurn, type TurnContext } from './tutor.ts';
@@ -1651,7 +1651,7 @@ function planHold(plan: Plan, card: QueuedCard, inputs: PracticeInputs, state: S
   if (plan.forms.some(f => skipped.has(normalized(f))) || restsToday(card, skipped)) return 'Skipped today';
   if (!card.correction && (blockedByCorrection(card, corrections) || plan.forms.some(f => corrections.heldForms.has(f))))
     return 'Pending correction';
-  if (card.kind === 'read' && inputs.coolingReadForms(now, zone).has(card.readCheck.form))
+  if (card.kind === 'read' && isCooling(inputs.coolingReadForms(now, zone), card.readCheck))
     return 'Recognition check is cooling down';
   if (card.purpose === 'settle' && card.targets?.some(form => {
     const row = inputs.states().get(form);
@@ -5050,7 +5050,9 @@ export function openJournal(path: JournalStorage, backend: Backend = engine, act
     if (a.type === 'externalLearningMoment' || a.type === 'retryExternalTriage') triage.wake();
     if (!practiceAction && s.wordIntakes.some(item => item.status === 'pending')) wakeWords();
     if (outbox.events.length) notices.wake();
-    if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length || ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
+    if (outbox.practiceRequest || outbox.events.length || outbox.judgments.length ||
+        a.type === 'practice' && formerlyShown && formerlyShown !== currentCard(s.practice)?.id ||
+        ['readingPosition','captureReading','lessOfThisTopic','deletePiece','timeZone'].includes(a.type))
       curation.dirty();
     if (outbox.practiceRequest) void curation.wake('request');
     // Check again may claim ready work, but an unchanged stop is not a new session end.

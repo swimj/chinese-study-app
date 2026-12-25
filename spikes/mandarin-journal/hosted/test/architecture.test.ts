@@ -12,6 +12,7 @@ test('shared learning workflows depend on repository operations, never database 
     'curation-worker',
     'curation-history',
     'curation-pool',
+    'curation-eligibility',
     'curation-supply',
     'activity',
     'practice-requests',

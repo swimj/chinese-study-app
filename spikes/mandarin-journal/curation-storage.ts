@@ -28,7 +28,7 @@ type Pass = Rows['curation_passes'][number] & import('./unit.ts').ComparisonTrac
 type Member = Rows['curation_members'][number];
 type Preparation = Rows['curation_preparations'][number];
 
-export function insertPass(db: Store, info: Comparison, { input, eventIds }: ReturnType<typeof collectCuration>,
+export function insertPass(db: Store, info: Comparison, { input, eventIds }: Pick<ReturnType<typeof collectCuration>, 'input' | 'eventIds'>,
   promptHash: string, lookupHash: string) {
   const pass: Omit<Pass, 'seq' | 'previous'> = {
     id: info.id, at: info.at, day: info.day, trigger: info.trigger, model: info.model, version: info.version,
@@ -171,17 +171,20 @@ export function teachingLinks(db: Store, revision: string) {
 // Preparation queue
 
 export function currentPreparations(db: Store) {
-  if (!isUnit(db)) return db.prepare(`SELECT p.plan,p.card,
+  if (!isUnit(db)) return db.prepare(`SELECT p.plan,p.card,p.at,p.detail,
       CASE WHEN p.status='selected' THEN p.attempts->0 END AS rejection FROM curation_preparations p
-    JOIN curation_decisions d ON d.id=p.decision
+    JOIN curation_decisions d ON d.id=p.decision JOIN curation_passes batch ON batch.id=d.pass
     WHERE p.status IN ('selected','ready')
-    ORDER BY EXISTS(SELECT 1 FROM practice_requests r WHERE r.decision=p.decision) DESC, d.rank, p.rowid`).all();
+    ORDER BY EXISTS(SELECT 1 FROM practice_requests r WHERE r.decision=p.decision) DESC, batch.seq, d.rank, p.rowid`).all();
   const requested = new Set(db.rows.practice_requests.map(r => r.decision));
-  const ranks = new Map(db.rows.curation_decisions.map(d => [d.id, d.rank ?? 0]));
+  const passes = new Map(db.rows.curation_passes.map(p => [p.id, p.seq]));
+  const decisions = new Map(db.rows.curation_decisions.map(d => [d.id, d]));
   return db.rows.curation_preparations.filter(p => p.status === 'ready' || p.status === 'selected')
     .sort((a, b) => Number(requested.has(b.decision)) - Number(requested.has(a.decision)) ||
-      ranks.get(a.decision)! - ranks.get(b.decision)!)
-    .map(p => ({ plan: p.plan, card: p.card, rejection: p.status === 'selected' ? JSON.stringify(JSON.parse(p.attempts)[0]) : null }));
+      passes.get(decisions.get(a.decision)!.pass)! - passes.get(decisions.get(b.decision)!.pass)! ||
+      (decisions.get(a.decision)!.rank ?? 0) - (decisions.get(b.decision)!.rank ?? 0))
+    .map(p => ({ plan: p.plan, card: p.card, at: p.at, detail: p.detail,
+      rejection: p.status === 'selected' ? JSON.stringify(JSON.parse(p.attempts)[0]) : null }));
 }
 
 export function waitingExercises(db: Store) {
@@ -239,16 +242,6 @@ export function requests(db: Store) {
   if (isUnit(db)) return db.rows.practice_requests;
   return db.prepare("SELECT 1 FROM sqlite_schema WHERE name='practice_requests'").get()
     ? db.prepare('SELECT * FROM practice_requests ORDER BY rowid').all() : undefined;
-}
-
-export function reservedKeys(db: Store) {
-  if (!isUnit(db)) return db.prepare(`SELECT m.key FROM practice_requests r
-      JOIN curation_preparations p ON p.decision=r.decision
-      JOIN curation_members m ON m.decision=p.decision WHERE p.status IN ('selected','ready')`).all();
-  const bound = new Set(db.rows.practice_requests.map(r => r.decision));
-  const reserved = new Set(db.rows.curation_preparations
-    .filter(p => bound.has(p.decision) && (p.status === 'selected' || p.status === 'ready')).map(p => p.decision));
-  return db.rows.curation_members.filter(m => m.decision && reserved.has(m.decision));
 }
 
 export function awaitingPreparation(db: Store) {
@@ -434,6 +427,7 @@ export function assignedOpenings(db: Store) {
         return { at: s.at, card: s.card, day: detail.day, purpose: detail.actual?.purpose };
       });
   }
+  if (!db.prepare("SELECT 1 FROM sqlite_schema WHERE name='curation_servings'").get()) return [];
   const requests = db.prepare("SELECT 1 FROM sqlite_schema WHERE name='practice_requests'").get();
   return db.prepare(`SELECT at, card, detail->>'$.day' AS day, detail->>'$.actual.purpose' AS purpose
     FROM curation_servings s WHERE reason='Prepared opening' AND decision IS NOT NULL
@@ -518,4 +512,30 @@ export function decisionPass(db: Store, decision: string) {
 export function comparisonOutcome(db: Store, id: string) {
   return isUnit(db) ? db.rows.curation_passes.find(row => row.id === id)
     : db.prepare('SELECT trigger,review_cause,failure FROM curation_passes WHERE id=?').get(id);
+}
+
+// The working set in PostgreSQL omits old comparison snapshots. The selected
+// plan itself retains the original subjects, including senses and non-words.
+export function preparationHistory(db: Store) {
+  const rows = isUnit(db) ? db.rows.curation_preparations : local.preparationRows(db);
+  return rows.map(row => ({
+    plan: JSON.parse(String(row.plan)) as Plan, status: String(row.status), detail: String(row.detail),
+    card: row.card ? (JSON.parse(String(row.card)) as QueuedCard).id : undefined,
+  }));
+}
+
+export function practiceDisplays(db: Store) {
+  const shown = new Map<string, string>();
+  const displays = isUnit(db) ? [...db.rows.practice_presentations,
+    ...db.rows.teaching_events.filter(t => t.receipt === 'read:' + t.card_id)] : local.displayRows(db);
+  for (const row of displays) {
+    const id = String(row.card_id);
+    if (!shown.has(id) || shown.get(id)! > String(row.at)) shown.set(id, String(row.at));
+  }
+  return shown;
+}
+
+export function servingDecisions(db: Store) {
+  const rows = isUnit(db) ? db.rows.curation_servings : local.servingRows(db);
+  return new Map(rows.filter(row => row.decision).map(row => [String(row.card), String(row.decision)]));
 }

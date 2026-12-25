@@ -82,6 +82,9 @@ test('a due recall comes first and the newly taught word’s read check preserve
   const priority = j.priority(nextDue);
   assert.equal(priority.find(row => row.target.form === form)?.life?.clean, 1);
   assert.equal(j.priority().find(row => row.target.form === form), undefined);
+  assert.equal(await freshDailyMix(j, record), null, 'a clean review alone cannot trigger a read check');
+  appendEvent(record, { kind: 'answer', id: randomUUID(), at: new Date().toISOString(), surface: 'practice',
+    targets: [form], text: "Didn't know", context: { kind: 'read', recognition: 'not_known', meaning: priority[0].target.gloss } });
   const read = await freshDailyMix(j, record);
   assert.ok(read?.kind === 'read');
   assert.equal(read.readCheck?.form, form);

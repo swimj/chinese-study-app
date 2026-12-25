@@ -110,14 +110,30 @@ request when its aim supports one. If preparation fails, Journal activity
 names the request. A question about meaning or practice status alone
 creates no request.
 
-Daily mix keeps about two days of tutor picks ready. A day’s worth is the
+For its own picks the tutor works through an [open list](design/practice-curation.md#what-the-tutor-compares).
+A subject starts there if it has never been practised. Preparing a card takes
+it off, even before the learner answers. If writing fails or the journal
+discards the card unseen, the subject returns unless it was withdrawn.
+Skipping a displayed card counts as seeing it.
+
+A miss anywhere, including on a scheduled review, can bring a subject back.
+So can revealing an answer, **Didn't know** on a read check, **I'd forgotten**
+on a refresh or a new slip in the learner’s Chinese. A flagged exercise
+supplies no mistake. A waiting card already covers its subject. Another save,
+lookup or change of day alone never reopens it. An explicit request always
+gets a preparation attempt. Review dates and work owed in a session still
+apply independently.
+
+Daily mix keeps up to about two days of tutor picks ready, limited to what
+the list supports. The tutor can leave items for later. A day’s worth is the
 mean number of distinct tutor-picked openings on the last five practice
 days with such openings, counting ten for each missing day. Scheduled
 reviews, requests, follow-ups and retries contribute nothing to the supply
 or its daily average.
 Below one day’s worth, the next check outside a sitting prompts a refill.
 [A valid card](design/practice-curation.md#background-comparison-local-serving)
-keeps its place even when temporarily unavailable.
+keeps its place through temporary holds. Cards still blocked after seven
+local days retire with a reason.
 
 Daily mix preserves the current card. When the next slot opens, it serves
 owed first recalls, follow-ups and retries as their gaps allow, then ready

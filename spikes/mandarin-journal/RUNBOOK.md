@@ -515,7 +515,9 @@ survive. Earlier sessions have no retroactive assignments.
 The [worker](design/practice-curation.md#background-comparison-local-serving)
 checks supply locally on restart, at the 4 a.m. rollover, after a session
 and after about ten quiet minutes following a change. Below one day's
-worth outside a sitting, it compares the pool once to fill two days.
+worth outside a sitting, it compares open subjects once, up to two days of stock.
+With no open subjects or requests the worker records a local check without
+a **Compare practice** call. A normal break can follow.
 A short batch or failure waits for another
 check. Explicit requests trigger a comparison even when full. The worker
 prepares them first, outside the budget. Routine reading admission also
@@ -588,7 +590,12 @@ node journal-cli.ts trace --session latest --json
   to a decision in `passes[].decisions`. Follow the group’s member IDs to `input.candidates`
   and their event numbers to `input.evidence[].seq`. Check `presented`,
   teaching and attempt events separately. An assignment can lack a display
-  receipt. [Record map](design/practice-curation.md#following-a-decision-back-from-practice)
+  receipt. From `curate-v16`, look for **On list** or **Off list** in the text
+  trace. In JSON, `snapshot.candidates[].eligibility` identifies the reason,
+  relevant event or decision and any released preparation. Use
+  `snapshot.excluded` for withdrawals and other excluded forms. The full
+  snapshot can contain many more candidates than the model saw.
+  [Record map](design/practice-curation.md#following-a-decision-back-from-practice)
 - Set `JOURNAL_PROFILE=copy` or `JOURNAL_DB` to inspect another copy.
   The reports refuse the live journal. Keep both text and JSON private.
   For retained reviews use a private directory outside the repository and
@@ -662,9 +669,10 @@ passes. An invalid or incomplete result leaves the previous file intact.
 There is no apply mode, journal write or Model activity entry.
 
 Open a saved preview with `node journal-cli.ts trace --report FILE`. Add
-`--json` for the complete record. This reads versions 1–4 without contacting
-the model or opening the journal. Version 4 includes vacancies and prepared
-coverage in `input` and reports only additions. Versions 3 and 4 keep
+`--json` for the complete record. This reads versions 1–5 without contacting
+the model or opening the journal. Version 5 limits `input` to open subjects
+and requests and keeps eligibility reasons in `snapshot`. Version 4 includes
+vacancies and prepared coverage in `input`. Versions 3–5 keep
 the full pool in `snapshot` and the event ID map in `eventIds`. In versions
 1 and 2 the whole pool was the input.
 Offline previews use scripted decisions.

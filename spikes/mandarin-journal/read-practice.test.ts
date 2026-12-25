@@ -11,7 +11,7 @@ import { openJournal } from './journal.ts';
 import { demoFriend, demoTutor } from './practice.ts';
 import { lookupReviews } from './lookup-admission.ts';
 import { readerLedger } from './reader-ledger.ts';
-import { eventById, events, judgments } from './record.ts';
+import { appendEvent, eventById, events, judgments } from './record.ts';
 import { evidenceOfTeaching } from './teaching-events.ts';
 import type { TurnContext, TutorResult } from './tutor.ts';
 import { seedFinishedSession, seedQueued } from './test/queued.ts';
@@ -144,6 +144,10 @@ test('a Read check needs distinct sources and records recognition only after rev
   t.mock.timers.setTime(Date.parse('2026-11-07T04:59:00Z'));
   assert.notEqual((await freshDailyMix())?.kind, 'read', 'still cooling down a minute before local midnight');
   t.mock.timers.setTime(Date.parse('2026-11-07T05:00:00Z'));
+  assert.equal(await freshDailyMix(), null, 'cooldown expiry alone does not put the word back');
+  const mistake = () => appendEvent(db, { kind: 'answer', id: randomUUID(), at: new Date().toISOString(),
+    surface: 'practice', targets: [form], text: '', context: { kind: 'recall', correct: false } });
+  mistake();
   const returned = await freshDailyMix();
   assert.ok(returned?.kind === 'read');
   assert.equal(returned.readCheck?.form, form);
@@ -157,6 +161,8 @@ test('a Read check needs distinct sources and records recognition only after rev
   assert.deepEqual(evidenceOfTeaching(db, [form], []), delivered, 'the flagged card no longer counts as teaching');
   assert.notEqual((await next(returned.id))?.kind, 'read', 'a flag still leaves the form served in this session');
 
+  assert.equal(await freshDailyMix(), null, 'a flagged exercise does not reopen the word');
+  mistake();
   const afterFlag = await freshDailyMix();
   assert.ok(afterFlag?.kind === 'read', 'the flagged answer imposes no cooldown');
   assert.equal(afterFlag.readCheck?.form, form);
