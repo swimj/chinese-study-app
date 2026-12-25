@@ -10,9 +10,23 @@ runs from a SQLite file and its adjacent files.
 For deployment use the [operator runbook](../hosted/RUNBOOK.md) and the
 [Railway checklist](../hosted/RAILWAY.md). To switch an existing account
 use the [sealed import](../hosted/IMPORT.md) into a new, disabled
-account in the current service database. The
-prototype migration history and [recovery checks](../hosted/RECOVERY.md)
-are incompatible with this service.
+account in the current service database. The prototype migration history
+and recovery checks are incompatible with this service.
+
+## Recovery during beta
+
+The owner's journal is already on Railway. The operator takes a
+[whole-database copy on the Mini](../hosted/RECOVERY.md) before every
+database-changing update. A move of the owner's journal always needs
+their separate, explicit approval and a copy first if available. Daily
+study and product work can continue while recovery tools are developed.
+
+Before beta invitations, the copy command must work against the hosted
+database. Tell each early learner this is a beta and their data could be
+lost. A local load preserves learner boundaries and pending work while
+keeping application connections closed. Point-in-time recovery, daily
+copies outside Railway, full restore drills and recovery of one learner
+come later. None blocks daily use, a move or invitations.
 
 ## One application
 

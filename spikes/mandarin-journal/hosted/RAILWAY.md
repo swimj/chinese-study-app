@@ -3,8 +3,8 @@
 For an existing Journal deployment, [resume the trial](#pause-and-resume-a-trial)
 on its original PostgreSQL 17 volume. For first installation use a new,
 empty project in Singapore. Keep the older hosted prototype separate.
-Its recovery commands target a different schema. This setup does not
-provision the old scheduled copy service or certify a restore.
+The [Mini copy](RECOVERY.md) uses the existing Railway login and the
+administrator socket. Leave the old scheduled copy service disabled.
 
 The [service definition](../.railway/railway.ts) starts web and worker from
 one image. Only web has a public route. Both connect to PostgreSQL over
@@ -43,7 +43,9 @@ before building. Trial and Hobby need an image that allows anonymous pulls.
 
 The owner may use the generated address and development instance for
 personal study for now. Use the standard profile before inviting anyone
-else. Keep the owner's account non-synthetic in either profile.
+else. First verify a successful [Mini save](RECOVERY.md) and warn early
+learners that this is a beta and their data could be lost. Keep the
+owner's account non-synthetic in either profile.
 
 Use `bootstrap` only to create the initial database. Edit
 [target.ts](../.railway/target.ts) in a private deployment copy. This file
@@ -280,7 +282,9 @@ Start PostgreSQL first and verify the saved accounts and migrations over
 the private connection. Check the worker settings even if the services
 were stopped. A previous deployment can already have live keys.
 
-For the owner's move, leave web and worker stopped while you
+A move requires the owner's separate, explicit go. Take a
+[Mini copy](RECOVERY.md) first if available. For that move, leave web and worker
+stopped while you
 [disable](RUNBOOK.md#create-or-suspend-an-account) both synthetic accounts.
 Confirm zero enabled accounts before applying any plan that could start
 a worker. Check [spending and live settings](RUNBOOK.md#operate-the-worker)
@@ -302,7 +306,9 @@ accounts disabled before restarting in demo mode. Removing credentials
 while a real account is enabled makes the worker fail closed.
 
 For later releases rebuild from the tested revision, set the new image
-digest and inspect the plan. Stop web and worker before any schema change.
+digest and inspect the plan. Before any update that changes the database,
+[save on the Mini](RECOVERY.md) and check the result. Stop web and worker
+before any schema change.
 Use the private tunnel and matching checkout for migration, then apply the
 new digest to both services and repeat the checks. Leave credentials,
 placement and the existing volume unchanged.

@@ -1,6 +1,8 @@
 # Offsite copies
 
-The prototype offsite export, upload and load procedures are incompatible
-with the current schema. Their commands refuse to run. See
-[recovery compatibility](RECOVERY.md) before interpreting any old checks.
-Preserve existing archives.
+Use the [manual Mini copy](RECOVERY.md) before database changes. Railway
+point-in-time recovery and automatic daily copies outside Railway come later.
+Neither blocks daily use, an authorized move or beta invitations.
+
+The prototype offsite export, upload and load commands target a different
+schema and remain disabled. Preserve existing archives.

@@ -13,7 +13,7 @@ notes, Model activity and dictionary diagnostics for their own journal.
 | Deploy a fresh service | [Railway](RAILWAY.md) |
 | Transfer one local journal | [Import](IMPORT.md) |
 | Understand the guarantees, tradeoffs, measurements and SQLite exit criteria | [Service design](../design/hosted-service.md) |
-| Check the old recovery commands | [Compatibility warning](RECOVERY.md) |
+| Save or load the hosted database | [Mini copies](RECOVERY.md) |
 
 ## Where to make changes
 

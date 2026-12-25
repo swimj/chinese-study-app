@@ -5,8 +5,11 @@ PostgreSQL 17 database. Start fresh only on first installation.
 The [Railway checklist](RAILWAY.md) covers the
 image, database bootstrap, private connections, settings and startup order.
 This guide covers verification, identity, account operations and provider
-access. Keep the prototype and its data separate. The old
-[backup and restore checks](RECOVERY.md) cannot verify this schema.
+access. Keep the prototype and its data separate. [Save on the Mini](RECOVERY.md)
+before any update that changes the database, including migrations. Moving
+the owner's journal needs separate, explicit approval and a copy first
+if available. [Later recovery work](../design/hosted-service.md#recovery-during-beta)
+does not block daily use, a move or invitations.
 
 ## Verify a release without outside services
 
@@ -93,6 +96,8 @@ openssl pkey -pubin -in clerk.pem -outform DER | openssl dgst -sha256
 
 ## Create or suspend an account
 
+Before inviting beta learners, verify a successful [hosted save](RECOVERY.md)
+and tell them this is a beta and their data could be lost.
 Send the Clerk invitation through its dashboard. After acceptance verify
 the Clerk user ID and the learner's IANA time zone. Neither an email address
 nor Clerk signup alone grants journal access. The separate account binding

@@ -1,0 +1,206 @@
+"""Operator-only whole-database copies. See hosted/RECOVERY.md."""
+import datetime
+import fcntl
+import hashlib
+import os
+from pathlib import Path
+import re
+import resource
+import shutil
+import signal
+import stat
+import subprocess as sp
+import sys
+import tempfile
+
+ROOT = Path.home() / ".mandarin-journal-copies"
+KEEP = 5
+COPY = re.compile(r"[0-9]{8}T[0-9]{12}Z-[a-f0-9]{12}")
+QUIET = dict(stdout=sp.DEVNULL, stderr=sp.DEVNULL)
+
+# A named pipe avoids storing another journal on Railway. Send a fixed-length
+# trailer only after pg_dump, tee and the independent reader have all succeeded.
+DUMP = b"""set -eo pipefail
+export PGHOST=/var/run/postgresql PGDATABASE=journal PGUSER=postgres
+test "$(psql -XAtw -c "
+  select rolsuper and current_setting('server_version_num')::int / 10000 = 17
+    and not pg_is_in_recovery() from pg_roles where rolname = current_user
+")" = t
+umask 077
+dir=$(mktemp -d)
+trap 'rm -f "$dir/pipe" "$dir/hash"; rmdir "$dir"' EXIT
+mkfifo "$dir/pipe"
+sha256sum < "$dir/pipe" > "$dir/hash" &
+reader=$!
+pg_dump -w -Fc --lock-wait-timeout=10s | tee "$dir/pipe"
+wait "$reader"
+cat "$dir/hash"
+"""
+
+
+def require(condition, message):
+    if not condition:
+        raise SystemExit(message)
+
+
+def tools(*names):
+    for name in names:
+        error = f"Put PostgreSQL 17 {name} on PATH."
+        require(shutil.which(name), error)
+        version = sp.check_output([name, "--version"], stderr=sp.DEVNULL)
+        require(b" 17." in version, error)
+
+
+def private(path, mode):
+    info = path.lstat()
+    require(info.st_uid == os.getuid() and info.st_mode == mode,
+            "Expected a private, owner-only copy folder and files.")
+
+
+def checksum(file):
+    file.seek(0)
+    digest = hashlib.sha256()
+    for chunk in iter(lambda: file.read(1024 * 1024), b""):
+        digest.update(chunk)
+    return digest.hexdigest()
+
+
+def prune():
+    # Never infer ownership from a filename alone. Bind the receipt to the
+    # actual file. Ignore unrelated contents, even inside a copy directory.
+    copies = []
+    for folder in sorted(ROOT.iterdir(), reverse=True):
+        if not COPY.fullmatch(folder.name) or not stat.S_ISDIR(folder.lstat().st_mode):
+            continue
+        archive, receipt = folder / "journal.dump", folder / "receipt"
+        try:
+            info = archive.lstat()
+            if (stat.S_ISREG(info.st_mode) and stat.S_ISREG(receipt.lstat().st_mode)
+                    and receipt.stat().st_size < 128
+                    and re.fullmatch(rb"[a-f0-9]{64} " + str(info.st_ino).encode(), receipt.read_bytes())):
+                copies.append(folder)
+        except FileNotFoundError:
+            continue
+    for folder in copies[KEEP:]:
+        archive = folder / "journal.dump"
+        with archive.open("rb") as old:
+            if checksum(old) != (folder / "receipt").read_text().split()[0]:
+                continue
+        archive.unlink()
+        (folder / "receipt").unlink()
+        if not any(folder.iterdir()):
+            folder.rmdir()
+
+
+def save():
+    require(shutil.which("railway"), "Install the Railway CLI and check the project link.")
+    ROOT.mkdir(mode=0o700, exist_ok=True)
+    private(ROOT, stat.S_IFDIR | 0o700)
+    fd = os.open(ROOT / ".lock", os.O_CREAT | os.O_RDWR | os.O_NOFOLLOW, 0o600)
+    with os.fdopen(fd, "r+b") as lock:
+        try:
+            fcntl.flock(lock, fcntl.LOCK_EX | fcntl.LOCK_NB)
+        except BlockingIOError:
+            sys.exit("Another save is running. Try again when it finishes.")
+        stamp = datetime.datetime.now(datetime.timezone.utc).strftime("%Y%m%dT%H%M%S%fZ")
+        final = ROOT / (stamp + "-" + os.urandom(6).hex())
+        with tempfile.TemporaryDirectory(dir=ROOT, prefix=".partial-") as tmp:
+            path = Path(tmp) / "journal.dump"
+            with path.open("x+b") as out:
+                sp.run(["railway", "ssh", "-s", "postgres", "--", "bash", "-s"],
+                       input=DUMP, stdout=out, stderr=sp.DEVNULL, check=True)
+                # sha256sum reads stdin and ends its output with "  -\n".
+                size = out.seek(0, os.SEEK_END) - 68
+                require(size > 0, "Save failed. Missing dump or checksum.")
+                out.seek(size)
+                trailer = out.read()
+                out.truncate(size)
+                os.fsync(out.fileno())
+                sha = checksum(out)
+                require(trailer == (sha + "  -\n").encode(), "Save failed. Stream checksum mismatch.")
+                inode = os.fstat(out.fileno()).st_ino
+            sp.run(["pg_restore", "--exit-on-error", "-f", os.devnull, path], check=True, **QUIET)
+            with (Path(tmp) / "receipt").open("x") as receipt:
+                receipt.write(f"{sha} {inode}")
+                receipt.flush()
+                os.fsync(receipt.fileno())
+            os.rename(tmp, final)
+        print(f"Saved and checked {final / 'journal.dump'} ({size:,} bytes).", flush=True)
+        try:
+            prune()
+        except OSError:
+            sys.exit("Copy saved. Could not finish removing old copies.")
+
+
+# Only accept a fresh local cluster. Role creation deliberately fails on
+# collisions, so existing logins can never inherit restored privileges.
+PREPARE = b"""
+begin;
+do $$
+begin
+  if current_setting('server_version_num')::int / 10000 <> 17 or
+     current_setting('listen_addresses') <> '' or inet_server_addr() is not null or
+     exists (select from pg_stat_activity where datname = current_database() and pid <> pg_backend_pid()) or
+     exists (select from pg_namespace where nspname !~ '^pg_' and nspname not in ('public','information_schema')) or
+     -- FirstNormalObjectId in PostgreSQL 17. Include objects in public.
+     exists (select from pg_class where oid >= 16384) or
+     exists (select from pg_proc where oid >= 16384) or
+     exists (select from pg_largeobject_metadata)
+  then raise exception 'Expected a private empty PostgreSQL 17 database'; end if;
+end $$;
+revoke all on database journal from public;
+create role journal_owner nologin;
+create role journal_migrator login noinherit;
+grant journal_owner to journal_migrator;
+create role journal_importer login;
+create role journal_web login;
+create role journal_worker login;
+"""
+
+
+def load(path, socket):
+    tools("psql")
+    require(socket.is_absolute(), "Specify the private local socket directory.")
+    private(socket, stat.S_IFDIR | 0o700)
+    private(path.parent, stat.S_IFDIR | 0o700)
+    private(path, stat.S_IFREG | 0o600)
+    receipt = path.with_name("receipt")
+    private(receipt, stat.S_IFREG | 0o600)
+    with path.open("rb") as archive:
+        require(receipt.read_bytes().partition(b" ")[0] == checksum(archive).encode(),
+                "Load failed. Archive checksum mismatch.")
+        archive.seek(0)
+        env = {"PATH": os.environ["PATH"], "PGHOST": str(socket), "PGPORT": "5432",
+               "PGOPTIONS": "-c log_statement=none -c log_min_messages=panic -c log_min_error_statement=panic"}
+        # An EOF from a failed producer must roll back, even between valid SQL
+        # statements. Only send COMMIT after pg_restore has exited successfully.
+        with sp.Popen(["psql", "-Xqw", "-v", "ON_ERROR_STOP=1", "-U", "postgres", "-d", "journal"],
+                      env=env, stdin=sp.PIPE, **QUIET) as sql:
+            with sql.stdin as stream:
+                stream.write(PREPARE)
+                stream.flush()
+                sp.run(["pg_restore", "--exit-on-error", "-f", "-"], stdin=archive,
+                       stdout=stream, stderr=sp.DEVNULL, env=env, check=True)
+                stream.write(b"\ncommit;\n")
+            require(sql.wait() == 0, "Load failed. Check the empty database, role names and tools.")
+    print("Loaded journal. Application connections are disabled.")
+
+
+if __name__ == "__main__":
+    os.umask(0o077)
+    resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+    signal.signal(signal.SIGTERM, signal.default_int_handler)
+    try:
+        tools("pg_restore")
+        if sys.argv[1:] == ["save"]:
+            save()
+        elif len(sys.argv) == 4 and sys.argv[1] == "load":
+            load(Path(sys.argv[2]), Path(sys.argv[3]))
+        else:
+            sys.exit("Usage: mini.py save | mini.py load COPY/journal.dump SOCKET_DIRECTORY")
+    except KeyboardInterrupt:
+        sys.exit("Interrupted. Check for a completed copy before retrying.")
+    except (OSError, sp.SubprocessError):
+        if sys.argv[1:2] == ["load"]:
+            sys.exit("Load failed. Check the copy, free space and empty socket-only cluster without Journal roles.")
+        sys.exit("Save failed. Check Railway SSH, PostgreSQL tools, permissions and disk space.")

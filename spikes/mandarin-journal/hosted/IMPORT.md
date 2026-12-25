@@ -13,9 +13,11 @@ below belong to an actual transfer.
 
 ## Before stopping local study
 
-For the owner's move, [resume the existing services](RAILWAY.md#pause-and-resume-a-trial)
-and check remaining Railway credit and actual free space on the mounted
-database volume. Compare free bytes with the local database, WAL and
+For the owner's move, get their separate, explicit approval. Then
+[resume the existing services](RAILWAY.md#pause-and-resume-a-trial).
+If the [Mini copy](RECOVERY.md) is available, save the hosted database
+before changing it. Check remaining Railway credit and actual free space
+on the mounted database volume. Compare free bytes with the local database, WAL and
 sidecars, including learner and developer images. Allow room for PostgreSQL
 tables, indexes, write-ahead logs and continued study. If space is tight,
 leave local study running while the owner decides whether to increase capacity.
