@@ -58,7 +58,7 @@ a cloze for 心得 gives no evidence that the learner struggles with 心得
 or wants to drop it. Skips supply no grades, teaching or candidate
 history. Feedback’s **Skip for today** stays out of this list.
 
-In `curate-v14`, the [tutor](../curation-report.ts) reads the whole pool
+In `curate-v15`, the [tutor](../curation-report.ts) reads the whole pool
 and returns only `additions` in preferred order. The journal supplies
 `vacancies` and a separate list of `prepared` coverage. Each entry identifies
 the forms, focus, objectives, exercise type and matching candidates in this
@@ -124,7 +124,7 @@ that the selected form can teach or test that particular point.
 
 | Introduction | Example and limits |
 | --- | --- |
-| Direct practice | A read check tests recognition of an eligible sense. Typed recall can elicit a distinction such as 通用 versus 互换 in a fresh situation. A discretionary choice needs evidence of confusion. Typed recall and choice each test a clear target in about one line. |
+| Direct practice | A read check tests recognition of an eligible sense. For a distinction such as 通用 versus 互换, plan [one blank for one expression](../MODEL.md#typed-recall-and-choice) in a fresh situation. A discretionary choice needs evidence of confusion. Typed recall and choice each test a clear target in about one line. |
 | Light reminder | A short comparison of 感觉 and 觉得 can recall an earlier explanation. Reminders compete on their own merits and open no follow-up. The tutor must cite a teaching event in the group that covers this focus. An answer alone cannot justify a reminder. |
 | Small lesson | Use the learner’s line to teach a refinement involving 怀旧 or 水瓶. Keep the intended meaning and show the change in context. A first vocabulary lesson needs a suitable grant or an unstudied imported stash word. A new lesson includes the first recall. |
 | [Contrast lesson](#contrast-lessons) | Teach a specific difference between two expressions, then ask which fits a fresh situation. One encounter in the group can anchor the pair. |

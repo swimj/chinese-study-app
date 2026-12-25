@@ -63,7 +63,7 @@ test('Model activity distinguishes ordinary practice and the Daily mix material 
     await tutorTurn({ ...practice, openWriting });
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['practiceGen-v13', 'practiceGen-material-v15']);
+    ['practiceGen-v15', 'practiceGen-material-v16']);
 });
 
 test('Model activity labels the paired recall and word retry prompts', async t => {
@@ -86,7 +86,7 @@ test('Model activity labels the paired recall and word retry prompts', async t =
     for (const turn of turns) await tutorTurn(turn);
   });
   assert.deepEqual(trace(store).filter(row => row.kind === 'model').map(row => row.label),
-    ['correctionLesson-v10', 'contrastLesson-v4', 'refresh-v9', 'wordVariant-v7']);
+    ['correctionLesson-v11', 'contrastLesson-v4', 'refresh-v10', 'wordVariant-v8']);
 });
 
 test('Model activity distinguishes screenshot routing, direct answers and guided answers without retaining pixels', async t => {

@@ -301,7 +301,7 @@ test('recall writers share construction boundaries while only flexible formats o
     assert.equal(instructions.split(clozeEnglish).length, 2, name);
     assert.match(instructions, /its own expression in the intended sense, even inside a longer answer/, name);
     assert.match(instructions, /从外看，这栋楼很普通。.*从外看不出来.*看 belongs to 看不出来/, name);
-    assert.match(instructions, /one main thing to retrieve/);
+    assert.match(instructions, /one expression, never a list of answers/);
     assert.match(instructions, /blank one complete part/);
     assert.match(instructions, /把这件事看得太绝对/);
     assert.match(instructions, /weave an idiom/);
@@ -310,6 +310,28 @@ test('recall writers share construction boundaries while only flexible formats o
     assert.equal(instructions.includes('producing a whole structure'), name === 'practiceGen', name);
     assert.equal(instructions.includes(recallFraming), name !== 'wordVariant' && name !== 'correctionLesson', name);
   }
+});
+
+test('recall checks individual answers without splitting punctuation in the cue or a single thought', () => {
+  const cue = { prompt: 'Mild nausea; a tiny crack.', explanation: 'Degree and size.', accepted: [] };
+  for (const separator of ['；', '; ', '\n']) {
+    const list = '轻微的恶心感' + separator + '微小的裂纹';
+    assert.match(recallCueError(list, cue) ?? '', /one expression/);
+    assert.match(recallCueError('轻微', { ...cue, accepted: [list] }) ?? '', /one expression/);
+  }
+  for (const [form, prompt] of [
+    ['锚点', 'Anchor point (figurative).'], ['围巾', 'Scarf.'], ['烛芯剪', 'Wick trimmer.'],
+    ['慢慢来，别着急', 'Take your time; no rush.'],
+  ]) assert.equal(recallCueError(form, { ...cue, prompt }), undefined);
+  assert.equal(recallCueError('把这件事看得太绝对', { ...cue, prompt: '别____。', hint: 'take too absolute a view of this',
+    translation: 'Don’t take too absolute a view of this.', accepted: ['把这事看得太绝对', '把這件事看得太絕對'] }), undefined);
+});
+
+test('typed comparisons need a cloze even when the answer is a single word', () => {
+  const ctx: TurnContext = { ...base, trigger: 'practice', compareForms: ['轻微', '微小'] };
+  const exercise = { kind: 'recall' as const, prompt: 'Mild.', answer: '轻微', accepted: [], choices: [],
+    explanation: '轻微 describes degree.' };
+  assert.throws(() => validateTurn('practiceGen', { action: { ...practice, exercise } }, ctx), /comparison recall/);
 });
 
 test('scheduled and requested demo recalls keep the construction together and concrete nouns concise', () => {
@@ -608,6 +630,25 @@ test('a correction cloze must leave the missed 是 for the learner to supply', (
   const recall = { prompt: '这部电影____是一部经典。', hint: 'is considered', translation: 'This film is considered a classic.', answer: '被认为',
     accepted: [], explanation: 'The film is regarded as a classic.' };
   assert.throws(() => validateTurn('correctionLesson', { correctionLesson: { ...lesson, recall } }, ctx), /outside the blank/);
+});
+
+test('a correction can teach the simpler verb or show a separable expression in context', () => {
+  const line = '公司又有了五千元的欠钱。';
+  const ctx: TurnContext = { ...base, trigger: 'correctionLesson', correctionLesson: {
+    line, flawedForm: '有了五千元的欠钱', form: '欠钱', relatedForms: ['欠'], note: 'Use a verb.', previousPrompts: [],
+  } };
+  assert.match(instructionsFor('correctionLesson'), /name and explain the wording actually used in corrected/);
+  for (const [change, corrected] of [
+    ['Use 欠 before the amount.', '公司又欠了五千元。'],
+    ['Use 欠钱 as a verb. Put 了 after 欠.', '公司又欠了钱，这次是五千元。'],
+  ]) {
+    const { beats } = validateTurn('correctionLesson', { correctionLesson: {
+      quote: line, meaning: 'You mean the company owes another five thousand yuan.', change, corrected, contrast: null,
+      recall: { prompt: '他到处借款，现在还____。', hint: 'owes money', translation: 'He borrowed widely and still owes money.',
+        answer: '欠钱', accepted: [], explanation: '欠钱 means to owe money.' },
+    } }, ctx);
+    assert.deepEqual(beats[1].parts, [{ kind: 'text', text: change }, { kind: 'chinese', text: corrected }]);
+  }
 });
 
 test('a correction recall can leave one clause visible while testing the missed connector', () => {

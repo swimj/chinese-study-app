@@ -274,7 +274,8 @@ for (const response of ['answer', 'reveal'] as const) test(
   }, async tutor(ctx) {
     calls.push(ctx);
     if (ctx.trigger === 'practice') return { action: { kind: 'practice', title: 'Data', detail: focus, exercise: {
-      kind: 'recall', prompt: 'Restore corrupted data.', answer: '修复', choices: [], accepted: [],
+      kind: 'recall', prompt: '技术员正在____损坏的数据。', hint: 'restore',
+      translation: 'The technician is restoring corrupted data.', answer: '修复', choices: [], accepted: [],
       explanation: '修复 works with data. 修理 fits a broken device.',
     } } };
     if (ctx.trigger === 'miss') return { reply: 'Use 修复 for data.', observation: 'Chose a repair verb for data.' };
@@ -1140,6 +1141,39 @@ test('Tutor, unguided Home and margin requests reach the same writer without est
   assert.equal(calls[0].learnerRequests![0].message, word.message);
   assert.deepEqual(calls[2].compareForms, ['级别', '档次']);
   assert.equal(db.prepare('SELECT count(*) n FROM targets').get()!.n, 0);
+});
+
+test('a comparison retries a list of answers once and serves one expression in one gap', async t => {
+  const calls: TurnContext[] = [];
+  const action = { kind: 'practice' as const, title: 'Degree or size?', detail: 'Distinguish symptoms from size.' };
+  const forms = ['轻微', '微小'];
+  const exercise = { kind: 'recall' as const, choices: [], accepted: [],
+    explanation: '轻微 describes how mild a symptom is. 微小 describes tiny size.' };
+  const rejected = { reply: '', action: { ...action, exercise: {
+    ...exercise, prompt: 'Mild nausea; a tiny crack.', answer: '轻微的恶心感；微小的裂纹',
+  } } };
+  const { j } = fixture(t, { ...demo, async tutor(ctx) {
+    if (ctx.trigger === 'ask') return { reply: 'Noted.', action: { ...action, forms } };
+    if (ctx.trigger !== 'practice') return demoTutor(ctx);
+    calls.push(ctx);
+    if (!ctx.preparationRetry) return rejected;
+    return { reply: '', action: { ...action, exercise: {
+      ...exercise, prompt: '症状很____，不影响睡觉。', hint: 'mild', answer: '轻微',
+      translation: 'The symptoms are mild and don’t interfere with sleep.',
+    } } };
+  } });
+  await idle(j);
+  await j.act(ask('Can I practise 轻微 vs 微小?'));
+  await idle(j);
+  assert.equal(calls.length, 2);
+  assert.deepEqual(calls[0].compareForms, forms);
+  assert.match(calls[1].preparationRetry!.reason, /one expression/);
+  assert.deepEqual(calls[1].preparationRetry!.rejectedDraft, rejected);
+  const card = (await start(j)).practice.card!;
+  assert.equal(card.kind, 'recall');
+  assert.equal(card.prompt, '症状很____，不影响睡觉。');
+  const result = await j.act({ type: 'answer', id: randomUUID(), cardId: card.id, answer: '轻微' });
+  assert.equal(result.practice.result?.correct, true);
 });
 
 test('an omitted or grouped request still gets a preparation', async t => {

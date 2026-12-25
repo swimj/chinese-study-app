@@ -183,8 +183,11 @@ exercise. Teach an unseen refinement before testing it.
   reserves one typed recall in a fresh situation. Only that recall supplies
   a grade. Opening pinyin adds no practice evidence.
 - **[Noticed correction](noticed-lessons.ts).** A lesson quotes the learner's
-  line and shows the change in context. Targets from one slip can share the
-  lesson. Its event stores a prepared recall, separate from vocabulary
+  line and shows the change in context. The explanation names the wording
+  used in the corrected sentence, including a simpler verb when that sounds
+  more natural. A separable verb can take an aspect marker between its parts.
+  Targets from one slip can share the lesson. Its event stores a prepared
+  recall, separate from vocabulary
   graduation. The recall and its spacing carry across sessions. Its answer
   supplies evidence for the original target. See the [practice examples](README.md#the-record-and-priority).
 
@@ -192,9 +195,14 @@ exercise. Teach an unseen refinement before testing it.
 
 ### Typed recall and choice
 
-A standalone word can use a short English cue. A new cloze starts with
-the shortest natural English hint that evokes the missing idea, then a
-Mandarin cue with one main thing to retrieve. Keep small words like 是
+Each typed recall asks for one expression. For a comparison, use one
+Mandarin sentence with one blank where the difference matters. Explain
+both expressions after the attempt. Each accepted alternative works alone.
+
+A standalone word can use a short English equivalent. Signal a specialized
+sense or field when needed. Mark any brief example with “e.g.” or similar.
+A new cloze starts with the shortest natural English hint that evokes the
+missing idea, then the Mandarin sentence. Keep small words like 是
 in 被认为是 and cue the object inside a short phrase like 把这件事看得太绝对.
 For a pattern across clauses, test one complete part and keep the rest
 visible, as in 我们____改坐火车，是因为航班取消了。 The learner supplies 之所以.
