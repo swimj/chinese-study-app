@@ -1,5 +1,6 @@
 import { strict as assert } from 'node:assert';
-import { execFileSync, spawnSync } from 'node:child_process';
+import { execFileSync, spawn, spawnSync } from 'node:child_process';
+import { once } from 'node:events';
 import { createHash } from 'node:crypto';
 import { chmodSync, cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, readdirSync,
   rmSync, symlinkSync, writeFileSync } from 'node:fs';
@@ -81,8 +82,8 @@ test('operator command with a synthetic registry, local main, Railway stand-in a
   const adopted = commit('Original', 'fixture/hand-built');
   const ordinary = commit('Show the saved word');
   const admin = join(app, 'hosted/storage/admin.ts');
-  writeFileSync(admin, readFileSync(admin, 'utf8').replace("'004_content']", "'004_content','005_test']"));
-  writeFileSync(join(app, 'hosted/storage/migrations/005_test.sql'), 'create table control.once_only(id int)');
+  writeFileSync(admin, readFileSync(admin, 'utf8') + "\nversions.push('999_test');\n");
+  writeFileSync(join(app, 'hosted/storage/migrations/999_test.sql'), 'create table control.once_only(id int)');
   const schema = commit('Add the test migration');
   const future = commit('Checks still running');
   // Exercise the real Git operations. Only the remote and package download are replaced.
@@ -117,14 +118,15 @@ exec "${binary}" "$@"`);
   const write = (state: typeof initial) => writeFileSync(stateFile, JSON.stringify(state));
   write(initial);
   writeFileSync(join(main, 'uncommitted'), 'untouched');
+  writeFileSync(join(app, '.railway/target.ts'), 'throw new Error("Do not read the private target");');
   const dirty = () => git('status', '--porcelain');
   const original = dirty();
+  const env = { HOME: home, PATH: bin + ':' + process.env.PATH, TMPDIR: home, OPENAI_API_KEY: 'dummy' };
   function invoke(problem = '', args: string[] = [], input = 'yes\n', success = true) {
     write({ ...read(), problem });
     writeFileSync(events, '');
     const result = spawnSync(process.execPath, ['--import', fixture, entry, ...args], {
-      cwd: main, input, encoding: 'utf8', timeout: 45_000,
-      env: { HOME: home, PATH: bin + ':' + process.env.PATH, TMPDIR: home, OPENAI_API_KEY: 'dummy' },
+      cwd: main, input, encoding: 'utf8', timeout: 45_000, env,
     });
     const output = result.stdout + result.stderr;
     const actions = readFileSync(events, 'utf8').trim().split('\n').filter(Boolean);
@@ -157,6 +159,20 @@ exec "${binary}" "$@"`);
     assert.match(invoke('', [future.commit], '', false).output, /No published image/);
     assert.deepEqual(readdirSync(folder), ['railway.json']);
     assert.equal(read().web, adopted.ref);
+  });
+  await t.test('interruption at the prompt closes the tunnel without applying', async () => {
+    write(initial);
+    writeFileSync(events, '');
+    const child = spawn(process.execPath, ['--import', fixture, entry], { cwd: main, env, timeout: 30_000 });
+    let text = '';
+    child.stdout.on('data', chunk => {
+      text += chunk;
+      if (text.includes('Proceed?')) child.kill('SIGTERM');
+    });
+    await once(child, 'close');
+    assert.match(text, /Proceed\?/);
+    assert.equal(readFileSync(events, 'utf8'), 'tunnel\nclosed\n');
+    assert.deepEqual(readdirSync(folder), ['railway.json']);
   });
   await t.test('image-only update, no-op and rollback to the hand-built digest', () => {
     const result = invoke();
@@ -213,7 +229,7 @@ exec "${binary}" "$@"`);
     await db.query('drop table control.once_only');
     const committed = invoke('apply', [], 'yes\n', false);
     assert.deepEqual(committed.mutations, ['migrate', 'apply']);
-    assert.equal((await db.query("select from control.migrations where version='005_test'")).rowCount, 1);
+    assert.equal((await db.query("select from control.migrations where version='999_test'")).rowCount, 1);
     assert.match(invoke('', ['--previous'], 'yes\n', false).output, /Cannot go back/);
     await db.query("update dictionary.senses set label=label || '!' where sense_id='clever'");
     const damaged = invoke('', [], 'yes\n', false);

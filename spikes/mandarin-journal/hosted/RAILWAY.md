@@ -1,6 +1,6 @@
 # Deploy the Journal on Railway
 
-For a running Journal, [update from the Mini](#update-from-the-mini).
+For a running Journal, [update from the Mini](UPDATE.md).
 For a stopped one, [resume the trial](#pause-and-resume-a-trial) on its
 original PostgreSQL 17 volume. For first installation use a new,
 empty project in Singapore. Keep the older hosted prototype separate.
@@ -14,94 +14,6 @@ using different database roles. The Journal needs no web or worker volume.
 Use a private terminal without tracing or recording for operator actions.
 Keep credentials, account identifiers, images, prompts and responses out of
 logs. Never put an environment file in the checkout.
-
-## Update from the Mini
-
-### One-time setup for an existing deployment
-
-1. Wait for [Journal PostgreSQL](../../../.github/workflows/journal-postgres.yml)
-   on main to publish `ghcr.io/swimj/mandarin-journal-main`. Check the package,
-   source and full commit tag yourself before making it
-   [public](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
-   **That change cannot be undone.** This command and the trial need anonymous
-   pulls. The workflow never contacts Railway.
-2. Use Git, official Node 24.24.0, npm, Python 3 and Railway CLI 5.91.2.
-   In a checkout containing the updater, run `npm ci` once in
-   `spikes/mandarin-journal`. Register an [SSH key](https://docs.railway.com/cli/ssh).
-   In a private terminal, link a directory **outside Git** to the existing
-   project and environment. Check the selection against the Railway dashboard.
-
-   ```sh
-   umask 077
-   mkdir -p ~/.config/mandarin-journal
-   cd ~/.config/mandarin-journal
-   chmod 700 .
-   railway login
-   railway link
-   touch railway.json
-   chmod 600 railway.json
-   ```
-
-3. Open that file in a private editor. Enter a JSON object with the following
-   fields. Copy the existing values, including any private edits to the old
-   target. Keep application credentials and model settings in Railway.
-
-   | Field | Value |
-   | --- | --- |
-   | `projectId`, `environmentId` | Exact IDs from Railway, both strings |
-   | `profile`, `domain` | `"trial"` and the generated bare hostname, or `"standard"` and the existing custom hostname |
-   | `volumeSizeMB` | Existing volume size in whole MB as a number |
-   | `migratorPassword` | Password for `journal_migrator` as a string |
-
-   The updater looks up the running digest's revision label even for another
-   public GHCR package. Only if that lookup is unavailable, verify the original
-   build record yourself and add `adopted`, an object with `image` (full
-   registry path pinned by digest) and `commit` (full main SHA). Keep that
-   image available for rollback. Never guess the revision.
-
-### After a merge
-
-From `spikes/mandarin-journal` run
-
-```sh
-npm run update:hosted
-```
-
-The command uses the newest first-parent commit on main with a published
-image. It clones into a private temporary directory. Your branch and local
-edits stay put. Check the two running revisions, target, included changes
-and database work. Answer **yes** once to proceed. Keep Railway changes
-and other operators paused during the update. A live worker can call models
-immediately. A migration or dictionary installation stops both services
-and rules out going back. No copy is made or verified. If you need one,
-decline and arrange it before proceeding.
-
-- `npm run update:hosted -- --preview` checks without applying.
-- `npm run update:hosted -- COMMIT` selects a published main commit by SHA.
-- `npm run update:hosted -- --previous` returns to the preceding verified
-  image after an image-only update. Keep the private update records.
-
-On the **first real update**, look for the intended commit, both digests
-matching, web `/health` returning `ok` and **Worker ready**. Confirm both
-active deployments in Railway, then open the Journal, sign in and check
-an existing entry and Practice. A working sign-in page alone is insufficient.
-
-### If the update stops
-
-Check the private deployment history and logs. Rerun the same command.
-An unfinished update pins its target in `pending.json`. The updater checks
-what is running and what PostgreSQL has committed. It skips completed work.
-A stopped service already configured for the new image can restart from
-that pinned source. A successful check moves the record to `last.json`.
-
-If an image-only rollout fails, `npm run update:hosted -- --previous`
-can restore the last working image while that update is pending.
-If migration fails, leave both services stopped. The schema can advance
-before dictionary installation fails. Resolve the cause and retry the same
-release. Never force the previous image, edit the migration history or
-repeat bootstrap. For unexpected plans, a changed link, unresolved rollout
-or unknown digest, check the link, staged changes, deployment status and
-private settings before retrying. Keep the original volume attached.
 
 ## Choose the deployment profile
 
@@ -135,7 +47,7 @@ personal study for now. Use the standard profile before inviting anyone
 else. Keep the owner's account non-synthetic in either profile.
 
 Use `bootstrap` only to create the initial database. For manual provisioning,
-create the same private file as [above](#one-time-setup-for-an-existing-deployment).
+create the same private file as in [the update guide](UPDATE.md#one-time-setup-for-an-existing-deployment).
 Set `export JOURNAL_RAILWAY_TARGET="$HOME/.config/mandarin-journal/railway.json"`
 in that terminal so [the graph](../.railway/target.ts) reads the file.
 Keep all local values out of Git.
@@ -204,7 +116,8 @@ from `spikes/mandarin-journal` in the matching operator checkout.
    `railway link` and `railway status`. Verify the selected project and
    environment before every change. Register a public
    [SSH key](https://docs.railway.com/cli/ssh) to reach the private database.
-2. Set `"profile": "bootstrap"` in the private JSON and omit `volumeSizeMB`. Run `railway config plan --verbose`. Expect just `postgres`
+2. Set `"profile": "bootstrap"` in the private JSON and omit `volumeSizeMB`.
+   Run `railway config plan --verbose`. Expect just `postgres`
    and `journal-data` to be added. Review
    [`railway config apply`](https://docs.railway.com/cli/config) interactively.
    Stop on unexpected changes, deletions, password resets or public endpoints.
@@ -357,7 +270,7 @@ Check [Trial retention](https://docs.railway.com/pricing/free-plan)
 before relying on that volume for a later session.
 
 Keep the existing trial profile, volume size and domain. For an unchanged
-release keep the pinned app digest. Resume the same release before [updating](#update-from-the-mini).
+release keep the pinned app digest. Resume the same release before [updating](UPDATE.md).
 Review the plan for unexpected changes. Never repeat bootstrap. After
 `down`, `railway redeploy` can fail because there is no active deployment.
 Check status before retrying. In that case, use the prior deployment in
@@ -390,4 +303,5 @@ after enabling. To turn calls off stop all workers and suspend web intake. Keep 
 accounts disabled before restarting in demo mode. Removing credentials
 while a real account is enabled makes the worker fail closed.
 
-For later releases use [the update command](#after-a-merge).
+For later releases, follow the [one-time setup](UPDATE.md), then run
+`npm run update:hosted` from `spikes/mandarin-journal`.

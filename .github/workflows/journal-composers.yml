@@ -1,7 +1,7 @@
 name: Journal composer browser tests
 on:
   pull_request:
-    paths: &journal_paths
+    paths:
       - 'spikes/mandarin-journal/**'
       - '!spikes/mandarin-journal/**/*.md'
       - '!spikes/mandarin-journal/design/**'
@@ -11,9 +11,8 @@ on:
       - 'src/lib/align-vocabulary-pinyin.ts'
       - 'src/lib/pinyin-syllable.js'
       - '.github/workflows/journal-composers.yml'
-  push:
-    branches: [main]
-    paths: *journal_paths
+  # The main workflow waits for these same checks before publishing.
+  workflow_call:
 jobs:
   scenarios:
     name: Journal learner scenarios

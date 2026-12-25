@@ -42,9 +42,9 @@ async function update(work: string, args: string[]) {
   requireThat(!extra.length && (!requested || previous || /^[0-9a-f]{7,40}$/.test(requested)),
     'Use npm run update:hosted -- [--preview] [COMMIT | --previous]');
   const path = join(directory, 'railway.json');
-  requireThat(existsSync(path), 'Set up ~/.config/mandarin-journal/railway.json first. See hosted/RAILWAY.md.');
+  requireThat(existsSync(path), 'Set up ~/.config/mandarin-journal/railway.json first. See hosted/UPDATE.md.');
   const parsed = settings.safeParse(privateFile(path));
-  requireThat(parsed.success, 'Check the private Railway settings against hosted/RAILWAY.md.');
+  requireThat(parsed.success, 'Check the private Railway settings against hosted/UPDATE.md.');
   const target = parsed.data;
   const { projectId, environmentId } = target;
   const rail = railway(directory, target);

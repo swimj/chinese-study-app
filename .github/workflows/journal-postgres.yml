@@ -8,6 +8,7 @@ on:
       - 'src/lib/align-vocabulary-pinyin.ts'
       - 'src/lib/pinyin-syllable.js'
       - '.github/workflows/journal-postgres.yml'
+      - '.github/workflows/journal-composers.yml'
   push:
     branches: [main]
     paths: *paths
@@ -57,9 +58,12 @@ jobs:
         with:
           persist-credentials: false
       - run: docker build --platform linux/amd64 -f spikes/mandarin-journal/Dockerfile .
+  journal-browser:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    uses: ./.github/workflows/journal-composers.yml
   publish:
     if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: isolation
+    needs: [isolation, journal-browser]
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     permissions:
