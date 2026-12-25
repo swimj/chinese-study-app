@@ -56,10 +56,27 @@ the reviewed code.
 ```sh
 image=ghcr.io/REPLACE/mandarin-journal
 rev=$(git rev-parse HEAD)
-docker buildx build --platform linux/amd64 --provenance=false \
+docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+  --label "org.opencontainers.image.revision=$rev" \
   --file spikes/mandarin-journal/Dockerfile --tag "$image:$rev" --push .
 docker buildx imagetools inspect "$image:$rev"
 ```
+
+A one-off GitHub Actions job can run this build on a Linux runner when
+Docker is unavailable locally. Limit the job to the intended repository
+and operator, with `contents: read` and `packages: write`. Check out the
+tested application commit with `persist-credentials: false`. Verify HEAD
+and a clean tree before building. A separate workflow branch has its own
+commit, so use the application checkout for the revision label and tag.
+Authenticate to GitHub Container Registry with the
+[job token](https://docs.github.com/en/packages/working-with-a-github-packages-registry/working-with-the-container-registry).
+Keep credentials out of build arguments and logs.
+
+New GitHub container packages start private. For anonymous pulls, verify
+the package and tag before changing
+[visibility](https://docs.github.com/en/packages/learn-github-packages/configuring-a-packages-access-control-and-visibility).
+Making a package public is irreversible. Verify an anonymous pull by
+digest, including the platform and revision label, before provisioning.
 
 Record the image reference as `registry/namespace/name@sha256:…` using the
 reported digest. Both app profiles require a digest. Configure registry
