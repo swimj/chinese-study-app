@@ -49,7 +49,7 @@ function appendSentence(element, { text, targetRanges, pinyin }) {
     const word = node('span', undefined, 'beat-word');
     // Leave room for attached punctuation if the reading itself fills a line.
     const punctuation = start - offset + stop - end;
-    if (punctuation) word.style.maxWidth = `calc(100% - ${punctuation}em)`;
+    if (punctuation) word.style.setProperty('--punctuation-width', punctuation + 'em');
     appendMarkedText(unit, text, targetRanges, offset, start);
     word.append(label(reading));
     appendMarkedText(word, text, targetRanges, start, end);

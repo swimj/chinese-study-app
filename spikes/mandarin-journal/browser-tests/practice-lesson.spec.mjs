@@ -250,6 +250,7 @@ fixtureTest('lesson characters share a line when their word fits, with or withou
     await document.fonts.ready;
   });
   const lines = intro.locator('.beat-sentence');
+  await expect(lines).toHaveCount(2);
   const positions = line => line.locator('.beat-word').evaluateAll(words => words.map(word => {
     const text = word.querySelector('mark')?.firstChild ?? word.lastChild;
     const range = document.createRange();

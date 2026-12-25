@@ -85,10 +85,33 @@ function sourceHref(ref) {
   if (ref.kind === 'reflection') return href('chat', 'reflection', ref.id);
   if (ref.kind === 'reading') return href('read', 'source', ref.id);
 }
-function originalTutorNoteHref(noteId) {
+function visibleTutorNoteId(noteId) {
   if (noteId && !state.board?.deletedPieces?.some(piece => piece.kind === 'saved' && piece.pieceId === noteId))
-    return savedPieceHref(noteId);
+    return noteId;
 }
+function practiceNote(noteId) {
+  if (!visibleTutorNoteId(noteId)) return;
+  const note = state.saved.find(item => item.id === noteId && item.kind === 'Note');
+  if (note) return { title: note.title, source: note.source, detail: note.detail };
+}
+
+const noteDialog = get('practice-note');
+noteDialog.querySelector('button').onclick = () => noteDialog.close();
+noteDialog.onkeydown = event => event.stopPropagation();
+function practiceNoteButton({ title, source, detail }) {
+  const opener = button('Original tutor note', () => {
+    const body = noteDialog.querySelector('.practice-note-body');
+    body.replaceChildren(node('p', source, 'small'), node('strong', title), node('p', detail));
+    // WebKit doesn't focus a tapped button. Give the dialog a return target.
+    opener.focus({ preventScroll: true });
+    noteDialog.showModal();
+    body.scrollTop = 0;
+  }, 'text-button');
+  opener.setAttribute('aria-haspopup', 'dialog');
+  opener.setAttribute('aria-controls', noteDialog.id);
+  return opener;
+}
+
 function thread() {
   return state.threads.find((item) => item.id === state.activeThreadId);
 }
@@ -739,12 +762,12 @@ function renderTutor() {
   const existing = [...log.querySelectorAll('[data-turn]')];
   state.tutor.forEach((message, i) => {
     const item = wordForTurn(state, message);
-    const originalNote = originalTutorNoteHref(item?.externalNoteId);
+    const originalNote = visibleTutorNoteId(item?.externalNoteId);
     const stamp = JSON.stringify([message, item?.status, originalNote, message.reference && sourceHref(message.reference)]);
     if (existing[i]?.dataset.turn === stamp) return;
     const el = messageNode(message);
     if (originalNote) {
-      const original = link('Original tutor note ↗', originalNote, 'text-button');
+      const original = link('Original tutor note ↗', savedPieceHref(originalNote), 'text-button');
       original.dataset.lookupIgnore = '';
       el.append(original);
     }
@@ -862,7 +885,9 @@ function practiceAnswer(tag, text, cls, reading) {
   if (annotation && compact(annotation[1]) === compact(pinyin)) after = after.slice(annotation[0].length);
   const hanzi = node('span', form);
   hanzi.lang = 'zh';
-  el.replaceChildren(before, hanzi, pinyinDisclosure(reading), after);
+  const disclosure = pinyinDisclosure(reading);
+  if (index < 0) el.replaceChildren(hanzi, disclosure, after);
+  else el.replaceChildren(before, hanzi, after, disclosure);
   return el;
 }
 
@@ -1268,7 +1293,7 @@ function renderPractice() {
   // The hook has its own live region. Update it in place so a waiting learner keeps
   // keyboard focus and can still use Ask, Flag or Continue as the hook arrives.
   const displayed = historical ? attempt?.card : card;
-  const originalNote = originalTutorNoteHref(displayed?.externalNoteId);
+  const originalNote = practiceNote(displayed?.externalNoteId);
   const readingLink = readingOriginHref(displayed);
   const attemptError = attemptPage?.error;
   const canResume = Boolean(card || session?.waiting);
@@ -1294,7 +1319,7 @@ function renderPractice() {
           : attempt.card.kind === 'refresh' ? refreshPrompt(attempt.card, 'h2')
           : exercisePrompt(attempt.card, 'h2', true),
         attemptContent(attempt, attempt.card, attempt.result));
-      if (originalNote) record.append(link('Original tutor note ↗', originalNote, 'text-button'));
+      if (originalNote) record.append(practiceNoteButton(originalNote));
     } else {
       record.append(node('p', attemptError || 'Opening feedback…'));
       if (attemptError && attemptPage.retry) record.append(button('Retry', () => navigate(), 'text-button'));
@@ -1324,7 +1349,7 @@ function renderPractice() {
   }
   renderPracticeCard(body, card, result, attempt, session, hadFocus, settleFocus);
   if (session?.id) trackDisplay(body.firstElementChild, { kind: 'card', session: session.id, id: card.id });
-  if (originalNote) body.append(link('Original tutor note ↗', originalNote, 'text-button'));
+  if (originalNote) body.append(practiceNoteButton(originalNote));
   if (!pendingRecall) appendPracticeFormActions(body, {
     card, skipItems, removalForms, answered: !!result || !!card.refreshChoice,
   }, submit);
@@ -1675,6 +1700,7 @@ async function navigate(initial = false) {
   cancelPracticePoll();
   practiceWaiting = false;
   if ((previous === 'read' || previous === 'scrapbook') && !ui.pending && !loadFailed) showError('');
+  if (noteDialog.open) noteDialog.close();
   if (get('board-actions').open) get('board-actions').close();
   if (location.hash === '#read/import' || location.hash === '#read/import/') {
     history.replaceState(null, '', '#home/import');
@@ -2163,7 +2189,7 @@ function startPractice(retry = false) {
 }
 get('wrap-practice').onclick = () => submit({ type: 'wrapPractice', sessionId: state.practice.session.id });
 document.addEventListener('keydown', (e) => {
-  if (account?.signal.aborted || page !== 'practice' || e.defaultPrevented) return;
+  if (account?.signal.aborted || page !== 'practice' || noteDialog.open || e.defaultPrevented) return;
   const session = get('active-practice');
   const target = e.target instanceof Element ? e.target : document.activeElement;
   const current = route();
