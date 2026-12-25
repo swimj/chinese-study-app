@@ -63,7 +63,10 @@ async function request(path, init = {}) {
   });
   check();
   if (response.status === 401 || response.status === 403) {
-    closeView('Access changed or this account has no invitation.', { canSignOut: true });
+    const message = response.status === 403 && !session
+      ? 'This account doesn’t have journal access. Contact the person who invited you, then reload.'
+      : 'Access changed. Reload to sign in again.';
+    closeView(message, { canSignOut: true });
     signal.throwIfAborted();
   }
   return response;
@@ -241,17 +244,25 @@ function watchSession() {
 
 async function boot() {
   const initial = localStorage.getItem(activeKey);
+  const invitation = new URLSearchParams(location.search).get('__clerk_ticket');
   await Clerk.load({ ui: { ClerkUI: window.__internal_ClerkUICtor } });
   clerkSession = Clerk.session;
   if (!clerkSession) {
-    if (location.search === '?photo' || location.search.startsWith('?operator=') ||
-        (location.hash && !location.hash.startsWith('#/')))
-      history.replaceState(null, '', '/');
     forgetDrafts();
     showAccess();
-    Clerk.mountSignIn(gate, { routing: 'hash', forceRedirectUrl: location.origin });
+    const options = { routing: 'hash', forceRedirectUrl: location.origin };
+    if (invitation) {
+      // Clerk reads and verifies the ticket from the URL during sign-up.
+      Clerk.mountSignUp(gate, { ...options, signInUrl: location.origin });
+    } else {
+      if (location.search === '?photo' || location.search.startsWith('?operator=') ||
+          (location.hash && !location.hash.startsWith('#/')))
+        history.replaceState(null, '', '/');
+      Clerk.mountSignIn(gate, options);
+    }
     return;
   }
+  if (invitation) return location.replace('/');
   const { view, operator } = await identity();
   const current = localStorage.getItem(activeKey);
   if (current === 'closed:' + view) return signOut();

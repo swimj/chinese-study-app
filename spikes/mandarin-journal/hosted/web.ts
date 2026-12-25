@@ -115,7 +115,11 @@ async function route(req: IncomingMessage, res: ServerResponse) {
       (req.headers['transfer-encoding'] || length > 0)) return send(400);
   if (req.method === 'GET') {
     if (url === '/health') return send(200, 'ok');
-    if (path === '/') return send(200, shell, 'text/html; charset=utf-8');
+    if (path === '/') {
+      // Keep invitation tickets out of asset requests, including same-origin ones.
+      if (new URL(url, config.origin).searchParams.has('__clerk_ticket')) res.setHeader('Referrer-Policy', 'no-referrer');
+      return send(200, shell, 'text/html; charset=utf-8');
+    }
     if (path === '/sign-in.js') return send(200, client, 'text/javascript');
     if (path === '/sign-in.css') return send(200, style, 'text/css');
     if (!operatorOnly(path)) {
