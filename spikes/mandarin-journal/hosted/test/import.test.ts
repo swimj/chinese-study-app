@@ -254,6 +254,17 @@ test('operator import command verifies the selected account without logging priv
       JOURNAL_DB_PASSWORD: 'synthetic', CLERK_ISSUER: issuer,
     },
   });
+  const limits = command(['--input-type=module', '-e', `
+    import { database } from './hosted/config.ts';
+    for (const role of ['importer', 'web', 'worker', 'migrator']) {
+      const pool = await database(role);
+      const { rows: [limit] } = await pool.query("select setting from pg_settings where name='statement_timeout'");
+      console.log(limit.setting);
+      await pool.end();
+    }
+  `]);
+  assert.equal(limits.status, 0);
+  assert.deepEqual(limits.stdout.trim().split('\n'), ['300000', '10000', '10000', '10000']);
   const created = command(['hosted/operator.ts', 'operator', subject, zone, '--disabled']);
   assert.equal(created.status, 0);
   const learner = created.stdout.trim();

@@ -9,7 +9,8 @@ runs from a SQLite file and its adjacent files.
 
 For deployment use the [operator runbook](../hosted/RUNBOOK.md) and the
 [Railway checklist](../hosted/RAILWAY.md). To switch an existing account
-use the [sealed import](../hosted/IMPORT.md). Use a fresh database. The
+use the [sealed import](../hosted/IMPORT.md) into a new, disabled
+account in the current service database. The
 prototype migration history and [recovery checks](../hosted/RECOVERY.md)
 are incompatible with this service.
 
