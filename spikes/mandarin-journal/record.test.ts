@@ -658,7 +658,8 @@ async function startTypoCheck(t: TestContext, missFeedback?: TutorResult) {
   const activity = createActivity(db);
   // 垂 has a catalog reading. For 锤 only the saved target supplies the reading.
   importHosted(db, { learner: 'fixture', exportedAt: '2026-11-01T00:00:00Z',
-    words: [hosted({ hanzi: '锤', meaning: 'hammer', pinyin: 'chuí', dueAt: '2026-11-02T00:00:00Z', attempts: 4 })] });
+    words: [hosted({ hanzi: '锤', meaning: 'hammer', pinyin: 'chuí', dueAt: '2026-11-02T00:00:00Z', attempts: 4,
+      incorrect: 1, lastPractisedAt: '2026-10-31T12:00:00Z', lastIncorrectAt: '2026-10-31T12:00:00Z' })] });
   const calls: string[] = [];
   const reader = createLookupService({ release, catalogSnapshot: openReaderCatalog(box.path, release).snapshot,
     contextEnabled: true, async context() { calls.push('reader'); throw new Error('Unexpected reader lookup'); } });
@@ -693,7 +694,7 @@ test('a tutor-endorsed recall retains its feedback and earns the correct priorit
   const rows = judgments(db).filter(row => row.eventId === action.id);
   assert.deepEqual(rows.filter(row => row.source === 'tutor').map(row => row.body), [{
     kind: 'valid_alternative', reason: reply, text: '榔头', reference: '锤', correct: true,
-    model: 'demo', prompt: 'feedback-v19',
+    model: 'demo', prompt: 'feedback-v20',
   }]);
   const byId = new Map(events(db).map(event => [event.id, event]));
   assert.deepEqual(signalsFrom(rows, byId).map(s => [s.form, s.role, s.exercise]), [['锤', 'correct', 'recall']]);
@@ -757,8 +758,10 @@ test('an imported review accepts normalized forms immediately and sends an unlis
     exportedAt: '2026-11-01T00:00:00.000Z',
     learner: 'test',
     words: [
-      hosted({ hanzi: '战胜', pinyin: 'zhànshèng', meaning: 'to prevail over; to defeat', dueAt: '2026-11-05T00:00:00.000Z', intervalHours: 240, attempts: 13, incorrect: 4 }),
-      hosted({ hanzi: '难得', pinyin: 'nándé', meaning: 'seldom; hard to come by', dueAt: '2026-11-05T00:00:00.000Z', intervalHours: 240, attempts: 9, incorrect: 3 }),
+      hosted({ hanzi: '战胜', pinyin: 'zhànshèng', meaning: 'to prevail over; to defeat', dueAt: '2026-11-05T00:00:00.000Z', intervalHours: 240, attempts: 13, incorrect: 4,
+        lastPractisedAt: '2026-10-31T12:00:00Z', lastIncorrectAt: '2026-10-31T12:00:00Z' }),
+      hosted({ hanzi: '难得', pinyin: 'nándé', meaning: 'seldom; hard to come by', dueAt: '2026-11-05T00:00:00.000Z', intervalHours: 240, attempts: 9, incorrect: 3,
+        lastPractisedAt: '2026-10-31T12:00:00Z', lastIncorrectAt: '2026-10-31T12:00:00Z' }),
     ],
   });
   db.close();

@@ -65,7 +65,7 @@ lesson. Curation decides whether to offer one.
 A lookup on a card leaves the card open and records no practice attempt.
 One lookup can inform an intake judgment. Two independent gestures for a
 form and sense can trigger [lookup admission](lookup-admission.ts) on their
-own. [Read checks and reminders](design/architecture/practice.md#read-checks-reminders-and-open-work)
+own. [Read checks](design/architecture/practice.md#read-checks-and-open-work)
 have separate eligibility rules.
 
 Losing the last grant retires that exact form from practice, including queued
@@ -110,14 +110,30 @@ request when its aim supports one. If preparation fails, Journal activity
 names the request. A question about meaning or practice status alone
 creates no request.
 
-Daily mix keeps about two days of tutor picks ready. A day’s worth is the
+For its own picks the tutor works through an [open list](design/practice-curation.md#what-the-tutor-compares).
+A subject starts there if it has never been practised. Preparing a card takes
+it off, even before the learner answers. If writing fails or the journal
+discards the card unseen, the subject returns unless it was withdrawn.
+Skipping a displayed card counts as seeing it.
+
+A miss anywhere, including on a scheduled review, can bring a subject back.
+So can revealing an answer, **Didn't know** on a read check, **I'd forgotten**
+on a refresh or a new slip in the learner’s Chinese. A flagged exercise
+supplies no mistake. A waiting card already covers its subject. Another save,
+lookup or change of day alone never reopens it. An explicit request always
+gets a preparation attempt. Review dates and work owed in a session still
+apply independently.
+
+Daily mix keeps up to about two days of tutor picks ready, limited to what
+the list supports. The tutor can leave items for later. A day’s worth is the
 mean number of distinct tutor-picked openings on the last five practice
 days with such openings, counting ten for each missing day. Scheduled
 reviews, requests, follow-ups and retries contribute nothing to the supply
 or its daily average.
 Below one day’s worth, the next check outside a sitting prompts a refill.
 [A valid card](design/practice-curation.md#background-comparison-local-serving)
-keeps its place even when temporarily unavailable.
+keeps its place through temporary holds. Cards still blocked after seven
+local days retire with a reason.
 
 Daily mix preserves the current card. When the next slot opens, it serves
 owed first recalls, follow-ups and retries as their gaps allow, then ready
@@ -152,7 +168,13 @@ wrap-up or exhaustion. After a voluntary finish, the session summary offers
 reply's first confirmed display, an explicit reveal or lesson completion.
 Assignment, display and teaching have separate records. A mention or an
 undelivered reply cannot establish teaching. A reveal of the expected answer
-alone cannot justify a reminder.
+alone does not establish that the learner saw an explanation.
+
+A point already taught can return as a supported exercise or a lesson
+with practice. Otherwise the tutor leaves it out. Feedback observations
+and practice selections concern the learner’s Mandarin, such as word
+choice, grammar, usage and register. Comments on completeness, reasoning
+or the strength of an argument stay with the exercise.
 
 A [language notice](situations/notice.ts) records evidence about individual
 expressions. Talk is open-ended, so the notice leaves overall communication
@@ -340,8 +362,6 @@ graduation.
 - **Read check.** Revealing the meaning records teaching even if the learner
   leaves. **Knew it** or **Didn't know** then records an ungraded recognition
   attempt. Neither changes admission, recall strength or graduation.
-- **Reminder.** A cited explanation can return on its own. The response
-  sets a [return interval](reminders.ts) without recall credit or a follow-up.
 - **Open writing.** New open cards are paused by default, including everyday
   questions, material-based prompts, retries and requested cards. Opening
   the journal removes unanswered open cards from every practice queue,

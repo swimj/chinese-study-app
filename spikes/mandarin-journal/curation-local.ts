@@ -70,6 +70,13 @@ export function initializeCuration(db: DatabaseSync) {
   initializeRequests(db);
   // An older server may still own a comparison or request writer outside
   // SQLite. Its publication must obey the new policy even on that connection.
+  db.exec(`CREATE TRIGGER IF NOT EXISTS retire_reminders
+    AFTER UPDATE OF status ON curation_preparations
+    WHEN NEW.status='ready' AND (NEW.card->>'kind'='reminder' OR NEW.plan->>'$.group.introduction'='reminder')
+    BEGIN
+      UPDATE practice_requests SET decision=NULL WHERE decision=NEW.decision;
+      UPDATE curation_preparations SET status='invalidated',detail='Reminder retired' WHERE decision=NEW.decision;
+    END`);
   if (openWritingEnabled) db.exec('DROP TRIGGER IF EXISTS pause_open_writing');
   else db.exec(`CREATE TRIGGER IF NOT EXISTS pause_open_writing
     AFTER UPDATE OF status ON curation_preparations
@@ -131,9 +138,12 @@ export function assignmentTrace(db: LocalSnapshot, session?: string, form?: stri
     UNION SELECT d.pass, d.id FROM curation_decisions d JOIN curation_revisions r ON r.id=d.revision,
       json_each(r.forms_json) f WHERE r.introduction='contrastLesson' AND f.value=?`;
   const keys = session ? [session] : [form!, form!];
+  const showExcluded = !session && db.prepare("SELECT 1 FROM pragma_table_info('curation_passes') WHERE name='snapshot_json'").get();
   const passIds = db.prepare(`SELECT id FROM curation_passes WHERE id IN (${session
     ? 'SELECT d.pass FROM curation_decisions d JOIN curation_servings s ON d.id=s.decision WHERE s.session=?'
-    : 'SELECT pass FROM (' + match + ')'}) ORDER BY seq`).all(...keys);
+    : 'SELECT pass FROM (' + match + ')'})
+    ${showExcluded ? "OR EXISTS (SELECT 1 FROM json_each(snapshot_json,'$.excluded') WHERE key=?)" : ''}
+    ORDER BY seq`).all(...keys, ...showExcluded ? [form!] : []);
   const events = db.prepare(`WITH actions AS (
       SELECT * FROM events WHERE ref=? AND kind IN ('answer','lesson','reminder','refresh','knownContrast','skip','admissionWithdrawn')
       AND coalesce(context_json ->> '$.sessionId',?)=?
@@ -155,10 +165,28 @@ export function assignmentTrace(db: LocalSnapshot, session?: string, form?: stri
 }
 
 
-export function previewRows(db: LocalSnapshot) {
+export function preparationRows(db: LocalSnapshot, activeOnly = false) {
   const columns = new Set(db.prepare('PRAGMA table_info(curation_preparations)').all().map(row => row.name));
-  if (!columns.size) return;
-  const preparations = db.prepare(`SELECT plan,card,${columns.has('attempts') ? 'json_array_length(attempts)' : '0'} AS attempts
-    FROM curation_preparations WHERE status IN ('ready','reserve','selected')`).iterate();
-  return { preparations, hasRetirement: columns.has('retired_in') };
+  if (!columns.size) return [];
+  // Match the upgrade of an old unwritten ranking in a read-only preview.
+  const legacy = !columns.has('retired_in');
+  const attempts = columns.has('attempts') ? 'json_array_length(attempts)' : '0';
+  return db.prepare(`SELECT plan, card, status, detail FROM curation_preparations
+    WHERE ${activeOnly ? "status IN ('ready','reserve','selected')" : '1'}
+    ${legacy ? `AND (status!='selected' OR card IS NOT NULL OR ${attempts}>0 OR
+      EXISTS (SELECT 1 FROM json_each(plan,'$.members') WHERE value->'request' IS NOT NULL))` : ''}
+    ORDER BY rowid`).all();
+}
+
+export function displayRows(db: LocalSnapshot) {
+  const presentations = db.prepare("SELECT 1 FROM sqlite_schema WHERE name='practice_presentations'").get()
+    ? db.prepare('SELECT card_id, at FROM practice_presentations ORDER BY at').all() : [];
+  const reveals = db.prepare("SELECT 1 FROM sqlite_schema WHERE name='teaching_events'").get()
+    ? db.prepare("SELECT card_id, at FROM teaching_events WHERE receipt='read:' || card_id").all() : [];
+  return [...presentations, ...reveals];
+}
+
+export function servingRows(db: LocalSnapshot) {
+  return db.prepare("SELECT 1 FROM sqlite_schema WHERE name='curation_servings'").get()
+    ? db.prepare('SELECT card, decision FROM curation_servings WHERE decision IS NOT NULL ORDER BY rowid').all() : [];
 }

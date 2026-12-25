@@ -40,7 +40,7 @@ async function fixture(t: TestContext, options: {
     mode: 'demo', friend: async ctx => demoFriend(ctx),
     async compare(input) {
       const groups = comparePair(input, options.pair);
-      if (options.compete) for (const c of input.candidates) {
+      if (options.compete && groups.length) for (const c of input.candidates) {
         if (!['终于', '分心'].includes(c.label)) continue;
         const group = { ...groups[0], pair: undefined, id: c.id, members: [{ id: c.id, rationale: 'Another possibility.' }] };
         groups.push(group);
@@ -143,6 +143,9 @@ for (const quiz of [false, true]) test('already known on ' + (quiz ? 'the quiz' 
   assert.deepEqual(events(db).at(-1)?.targets, []);
   t.mock.timers.tick(86_400_000);
   options.pair = quiz ? ['只', '只是'] : ['只是', '只'];
+  // Reopen the word itself. Its known contrast must still stay retired.
+  appendEvent(db, { id: randomUUID(), at: new Date().toISOString(), kind: 'answer', surface: 'practice',
+    targets: ['只是'], text: '', context: { kind: 'recall', correct: false } });
   const resumed = await reopen();
   await resumed.curate();
   assert.equal(decision().decision, 'deferred');
@@ -251,7 +254,7 @@ test('both words can be practised today after dismissing a one-sided contrast', 
   assert.equal((await next(j)).practice.card?.prompt, 'Cue for 只是');
 });
 
-test('skip on the lesson records no teaching or quiz and expires on a new learner day', async t => {
+test('a skipped lesson opens no quiz and stays off the tutor list on the next day', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.now() });
   const { j, db, reopen } = await fixture(t);
   await start(j);
@@ -262,7 +265,7 @@ test('skip on the lesson records no teaching or quiz and expires on a new learne
   t.mock.timers.tick(86_400_000);
   const resumed = await reopen();
   await resumed.curate();
-  assert.equal((await start(resumed)).practice.card?.kind, 'lesson');
+  assert.equal((await start(resumed)).practice.card, null);
 });
 
 test('Skip exercise keeps the contrast owed but replaces its stored quiz', async t => {

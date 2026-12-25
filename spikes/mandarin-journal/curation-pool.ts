@@ -8,6 +8,7 @@ import { hasComparisons, topicPreferences } from './curation-storage.ts';
 import { openSnapshot } from './curation-local.ts';
 import { isAdmission, type AdmissionBody } from './admission.ts';
 import { describeAnnotation, JournalConflict } from './annotations.ts';
+import { practiceList, type Eligibility } from './curation-eligibility.ts';
 import { addPrior } from './curation-history.ts';
 import { previewSupply } from './curation-supply.ts';
 import { learningDay } from './day.ts';
@@ -19,7 +20,7 @@ import { practiceHistoryByForm } from './practice.ts';
 import { practiceContext } from './practice-storage.ts';
 import { requireJournalCopy } from './private-report.ts';
 import { signalsFrom, type Signal } from './priority.ts';
-import { coolingReadForms, readCheckCandidates, type ReadCheck } from './read-checks.ts';
+import { coolingReadForms, isCooling, readCheckCandidates, type ReadCheck } from './read-checks.ts';
 import { documentsFor } from './reading.ts';
 import { events, hasRecord, judgments, skippedPracticeForms, targets, type RecordedEvent, type Target } from './record.ts';
 import type { ExternalTriage } from './situations/external-triage.ts';
@@ -34,6 +35,7 @@ export type Candidate = {
   key: string;
   label: string;
   forms: string[];
+  eligibility?: Eligibility;
   request?: PracticeRequest & { message: string };
   prior?: { focus: string; rationale: string; infeasibilityReason?: string; decision: string; at: string; revision: string };
   teaching?: { id: number; objective: string; excerpt: string }[];
@@ -182,9 +184,10 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
     }
   }
 
-  const { ledger, flagged, history, byId, signals, admissions, notices, triage, judgmentIds } = learningRecord(db);
+  const record = learningRecord(db);
+  const { ledger, flagged, history, byId, signals, admissions, notices, triage, judgmentIds } = record;
 
-  const { requestedEvents, unplanned, reserved } = requestsForCuration(db);
+  const { requestedEvents, unplanned } = requestsForCuration(db);
   const { candidates, byForm, create, formItem, link } = candidatePool(excluded);
   for (const request of unplanned) {
     const event = byId.get(request.eventId);
@@ -227,7 +230,7 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
   const cooling = coolingReadForms(db, now, zone);
   const checks = readCheckCandidates(db, encounters, now, zone, (form, id) =>
     context.saved?.find(piece => piece.id === id && piece.title === form)?.word,
-    new Set(), retired);
+    new Set(), retired, 'allSenses');
   // A selection can be the only record of interest. It need not have a target.
   for (const e of ledger) {
     if (e.kind === 'addWord' && e.context.intent === 'save' && !admissions.has(e.id)) {
@@ -267,7 +270,7 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
     const related = byForm.get(form);
     const anchored = related && !related.lookups && (
       (related.target && sameGloss(related.target.gloss, related.target.pinyin)(encounter)) ||
-      (related.sources.includes('reading-save') && !related.target && !related.admission && senseCounts.get(form) === 1));
+      (!related.target?.gloss && senseCounts.get(form) === 1));
     const sense = acceptedSenseId ?? [pinyin, gloss];
     const key = 'lookup:' + JSON.stringify([form, sense]);
     const item = anchored ? related : create(key, form, [form]);
@@ -292,7 +295,7 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
   }
   for (const check of checks) {
     const sense = senses.get(check.form)?.find(c => c.lookups?.some(sameGloss(check.meaning, check.pinyin)));
-    if (cooling.has(check.form)) {
+    if (isCooling(cooling, check)) {
       // Keep the timing distinction private. A cooling check must neither
       // introduce a candidate nor offer the tutor a recognition exercise.
       const existing = sense ?? byForm.get(check.form);
@@ -425,10 +428,11 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
     if (topics?.length) item.topicPreferences = topics;
     link(item, 'material');
   }
-  for (let i = candidates.length - 1; i >= 0; i--)
-    if (reserved.has(candidates[i].key)) candidates.splice(i, 1);
+  const { pairs, detached } = practiceList(db, candidates, record);
   const eventIds = new Map(ledger.map(e => [e.seq, e.id]));
   for (const item of candidates) {
+    const state = item.eligibility;
+    if (state?.mistake && state.event && !item.events.includes(state.event)) item.events.push(state.event);
     item.events.sort((a, b) => a - b);
     const ids = [...item.events, ...(item.lookupCardEvents ?? [])].map(seq => eventIds.get(seq)!);
     const teaching = evidenceOfTeaching(db, item.forms, ids);
@@ -442,6 +446,7 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
     kind === 'skip' && context.skipExercise && at && at >= since && at <= now.toISOString()
       ? [{ at, exercise: context.kind, prompt: excerpt(context.prompt, 180), forms: targets }] : []).slice(-10);
   const input = {
+    ...(pairs.length && { practisedPairs: pairs }),
     ...(recentSkips.length && { recentSkips }),
     asOf: now.toISOString(), zone, today: learningDay(now, zone), cutoff: ledger.at(-1)?.seq ?? 0, lookupLedger,
     excluded: Object.fromEntries(excluded), candidates, ...(knownContrasts.length && { knownContrasts }),
@@ -450,7 +455,15 @@ export function collectCuration(db: Store, path: JournalStorage, now: Date, look
       judgmentIds: judgmentIds.get(e.id) ?? [],
     })),
   };
-  return { input, eventIds: Object.fromEntries(citedEvents.map(e => [e.seq, e.id])) };
+  return { input, detached, eventIds: Object.fromEntries(citedEvents.map(e => [e.seq, e.id])) };
+}
+
+// Re-read only the facts that can close an opportunity while the model
+// is running. Keep the original IDs and evidence in the frozen pass.
+export function recheckList(db: Store, original: Candidate[]) {
+  const candidates = original.map(c => ({ ...c }));
+  const { pairs } = practiceList(db, candidates, learningRecord(db));
+  return { pairs, closed: new Set(candidates.filter(c => !c.eligibility?.open).map(c => c.id)) };
 }
 
 function hasLookupCopy(path: string) {
@@ -482,7 +495,7 @@ export function curationPool(snapshot: string, now: Date) {
   try {
     const snapshot = collectCuration(db, path, now, lookupLedger);
     if (hasComparisons(db)) addPrior(db, snapshot.input);
-    const planning = previewSupply(db, snapshot.input.zone, snapshot.input.candidates);
+    const planning = previewSupply(db, snapshot.input.zone);
     return { ...snapshot, planning };
   } finally {
     db.close();

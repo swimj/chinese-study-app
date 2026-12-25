@@ -261,7 +261,6 @@ test('serialized SDK messages, tools and selected schemas', async t => {
     contrastLesson: { forms: ['只', '只是'], onlyFirstMet: false, encounter: text, focus: text, previousPrompts: [] },
     correctionLesson: { form: text, relatedForms: [], line: text, flawedForm: text, note: text, previousPrompts: [] },
     refresh: { form: text, gloss: text, pinyin: text, previousPrompts: [], taughtWith: [] },
-    reminder: { focus: text, forms: [], teaching: text, encounter: text },
     wordVariant: { form: text, original: { prompt: text, explanation: text }, previousPrompts: [] },
   };
   async function inspect(name: keyof typeof modelCalls, run: Promise<unknown>, variant?: 'photo' | 'openWriting') {

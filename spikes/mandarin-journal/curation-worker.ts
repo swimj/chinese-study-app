@@ -1,6 +1,6 @@
 import { atomic } from './journal-repository.ts';
 import type { JournalStorage } from './journal-storage.ts';
-import { materialOnly } from './open-writing.ts';
+import { materialOnly, openWritingEnabled } from './open-writing.ts';
 // Comparisons only add plans. The original decision owns the card through
 // preparation, temporary holds, assignment or concrete retirement.
 import { randomUUID } from 'node:crypto';
@@ -11,16 +11,17 @@ export { initializeCuration, waitingExercises } from './curation-storage.ts';
 import type { ActivityStore } from './activity.ts';
 import { addPrior, appendPass, reviewTriggerLabel, tutorTriggers,
   type HistoricalDecision, type ReviewTrigger } from './curation-history.ts';
-import { collectCuration, type Candidate } from './curation-pool.ts';
+import { collectCuration, recheckList, type Candidate } from './curation-pool.ts';
 import { curate, honorRequests, instructions, version, type Group } from './curation-report.ts';
-import { coverage, dailyOpenings, inventory, requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
+import { dailyOpenings, inventory, requested, scheduled, scheduledTarget, type Stock } from './curation-supply.ts';
 import { curationView, type CurationView } from './curation-view.ts';
-import { learningDay, practiceDay } from './day.ts';
+import { addDays, learningDay, practiceDay } from './day.ts';
+import { READ_CHECK_KNOWN_DAYS } from './read-checks.ts';
 import type { QueuedCard, State } from './journal.ts';
 import type { CardKind } from './session.ts';
 import { TUTOR_MODEL, type PreparationRetry } from './tutor.ts';
 
-type Snapshot = ReturnType<typeof collectCuration>;
+type Snapshot = Pick<ReturnType<typeof collectCuration>, 'input' | 'eventIds'>;
 export type Compare = (input: CurationView) => Promise<Group[]>;
 export type Selection = Pick<HistoricalDecision, 'group' | 'members'> & { forms: string[]; events: string[]; cutoff?: number };
 export type Plan = Selection & Pick<HistoricalDecision, 'id' | 'revision'>;
@@ -109,23 +110,23 @@ function checkedGroups(groups: Group[], data: Snapshot, retired: ReturnType<Opti
   });
 }
 
-// Older records stored only a reason, an optional exercise kind and,
-// for reminders, the copy. Never guess which half of a word lesson failed.
+// Never guess which half of an older word lesson failed.
 function resumeAttempt(json: string, plan: Plan): Rejection {
-  const prior: Rejection & { reminderDraft?: unknown } = JSON.parse(json);
+  const prior: Rejection = JSON.parse(json);
   if (prior.step) return prior;
   const { introduction } = plan.group;
-  const step = introduction === 'reminder' || introduction === 'refresh' ? introduction
+  const step = introduction === 'refresh' ? introduction
     : introduction === 'lesson' ? undefined : 'exercise';
-  return { step, reason: prior.reason, kind: prior.kind,
-    rejectedDraft: prior.reminderDraft && { reminder: prior.reminderDraft } };
+  return { step, reason: prior.reason, kind: prior.kind };
 }
 
-type Row = Stock & { rejection?: Rejection };
+const heldPrefix = 'Held · ';
+type Row = Stock & { rejection?: Rejection; heldSince?: string };
 function pool(db: Store): Row[] {
   return storage.currentPreparations(db).map(row => {
     const plan: Plan = JSON.parse(String(row.plan));
     return { plan,
+      heldSince: String(row.detail).startsWith(heldPrefix) ? String(row.at) : undefined,
       rejection: row.rejection ? resumeAttempt(String(row.rejection), plan) : undefined,
       card: row.card ? JSON.parse(String(row.card)) : null,
     };
@@ -161,14 +162,17 @@ function change(db: Store, id: string, status: string, detail: string, card?: Qu
 // outside SQLite will see the changed status before publishing its result.
 // Return unanswered requests to comparison, retaining the original decision,
 // card and attempt log. Never detach a request from an answered card.
-export function retireOpenWriting(db: Store, removed: Set<string>) {
+export function retireUnsupportedPractice(db: Store, removed: Map<string, string>) {
   for (const { plan, card, rejection } of pool(db)) {
-    if (card?.kind === 'open' || !card && !requested(plan) &&
-        (rejection?.kind === 'open' || materialOnly(plan.group, plan.members))) removed.add(plan.id);
+    if (card?.kind === 'reminder' || plan.group.introduction === 'reminder')
+      removed.set(plan.id, 'Reminder retired');
+    else if (!openWritingEnabled && (card?.kind === 'open' || !card && !requested(plan) &&
+        (rejection?.kind === 'open' || materialOnly(plan.group, plan.members))))
+      removed.set(plan.id, 'Open writing paused');
   }
-  for (const decision of removed) {
+  for (const [decision, reason] of removed) {
     storage.releaseRequests(db, decision);
-    change(db, decision, 'invalidated', 'Open writing paused');
+    change(db, decision, 'invalidated', reason);
   }
 }
 
@@ -239,10 +243,23 @@ export function curationWorker(options: Options) {
   function recheck() {
     const held: { decision: string; reason: string }[] = [];
     const rows: Row[] = [];
+    const zone = options.zone();
+    const today = learningDay(new Date(), zone);
     for (const { row, reason, wait } of inspectPool(db, options.retirement(), options.checks())) {
       if (reason) {
         change(db, row.plan.id, 'invalidated', reason);
         continue;
+      }
+      // Give temporary holds a full recognition cooldown to clear. Otherwise
+      // a persistent duplicate or correction can tie up a subject forever.
+      // Use the ready row's transition time. An available card never ages out.
+      if (row.card && !requested(row.plan) && !scheduled(row.plan, row.card)) {
+        if (wait && row.heldSince && addDays(learningDay(row.heldSince, zone), READ_CHECK_KNOWN_DAYS) <= today) {
+          change(db, row.plan.id, 'invalidated', 'Still held after ' + READ_CHECK_KNOWN_DAYS + ' days · ' + wait);
+          continue;
+        }
+        if (wait && !row.heldSince) change(db, row.plan.id, 'ready', heldPrefix + wait);
+        if (!wait && row.heldSince) change(db, row.plan.id, 'ready', 'Validated');
       }
       if (wait) held.push({ decision: row.plan.id, reason: wait });
       rows.push(row);
@@ -287,12 +304,19 @@ export function curationWorker(options: Options) {
     const { data, input, stock } = write(() => {
       const { rows, ...stock } = recheck();
       if (why !== 'manual' && options.sitting()) stock.vacancies = 0;
-      const data = collectCuration(db, path, new Date());
+      let data = collectCuration(db, path, new Date());
+      if (data.detached.length) {
+        for (const decision of data.detached) {
+          storage.releaseRequests(db, decision);
+          change(db, decision, 'invalidated', 'Left the deck unseen');
+        }
+        data = collectCuration(db, path, new Date());
+      }
       // Requests arriving during admission are already in this snapshot.
       if (trigger === 'request') trigger = undefined;
       observed = stamp();
       addPrior(db, data.input);
-      const input = curationView(data.input, { vacancies: stock.vacancies, prepared: coverage(rows, data.input.candidates) });
+      const input = curationView(data.input, stock);
       return { data, input, stock: { ...stock, kept: rows.filter(row => row.card).map(row => row.plan.id) } };
     });
     const info = { id, input, stock, at: data.input.asOf, trigger: why, instructions, version,
@@ -321,8 +345,10 @@ export function curationWorker(options: Options) {
       const retired = options.retirement();
       // A card parked during comparison can return to stock. Never expand
       // the frozen budget if a card was taken or retired in the meantime.
+      const { closed: taken, pairs } = groups.length ? recheckList(db, data.input.candidates)
+        : { closed: new Set<string>(), pairs: [] };
       const bounded = honorRequests({ ...input, vacancies: Math.min(input.vacancies, current.vacancies),
-        prepared: coverage(current.rows, data.input.candidates) }, groups);
+        candidates: input.candidates.filter(c => !taken.has(c.id)) }, groups, pairs);
       const checked = checkedGroups(bounded, data, retired, options.feasibility());
       const history = appendPass(db, data, { ...info, usage, raw }, checked);
       return publish(db, data, history, retired);
@@ -362,7 +388,7 @@ export function curationWorker(options: Options) {
     const history = appendPass(db, data, {
       id, at: input.asOf, day: practiceDay(now, zone), trigger: 'schedule', reviewCause,
       model: 'local rule', version: 'schedule-v1', effort: 'none', instructions: '',
-      input: curationView(input, { vacancies: 0, prepared: [] }),
+      input: curationView(input, { vacancies: 0 }),
     }, groups);
     const selected = publish(db, data, history, retired);
     return { batch: reviewBatch(id, input.asOf, reviewCause), decisions: selected.map(plan => plan.id) };

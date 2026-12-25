@@ -90,7 +90,7 @@ test('a word the judgment does not admit stays a piece and is never taught for r
     const lesson = j.get().practice.card;
     assert.equal(lesson?.kind, 'lesson');
     await j.act({ id: randomUUID(), type: 'next', cardId: lesson!.id });
-    assert.equal(j.get().practice.card?.reminder?.form, '图书馆', 'the declined ask can fill the next slot');
+    assert.notEqual(j.get().practice.card?.kind, 'reminder', 'the declined ask stays out of the mix');
     assert.ok(asked.some(ctx => ctx.trigger === 'teach'), 'the admitted word was taught');
     assert.ok(asked.every((ctx) => !JSON.stringify([ctx.source, ctx.teach ?? null]).includes('图书馆')), 'not material for exercises either');
   } finally {
@@ -256,8 +256,7 @@ test('a quiet save cannot become a recall through another meaning question or an
   await j.act({ type: 'practice', id: randomUUID(), mode: 'Daily mix' });
   await settle(j);
   assert.equal(proposedRecalls, 0, 'the discussion alone never commissions a drill');
-  assert.equal(j.get().practice.card?.kind, 'reminder', 'the quiet form can resurface through teaching evidence');
-  assert.equal(j.get().practice.card?.reminder?.form, form);
+  assert.equal(j.get().practice.card, null, 'a taught point with no suitable exercise stays out');
 });
 
 test('a new judgment can read a selection and a separately noticed reach in the learner’s conversation', async t => {

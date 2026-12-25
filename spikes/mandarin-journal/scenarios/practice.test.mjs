@@ -86,6 +86,7 @@ test('a saved word returns for first recall, then a fresh review on the next loc
   assert.equal(early.practice.card, null);
   await eventually('empty mix before midnight', async () => (await app.practice()).practice.session.availability === 'empty');
   assert.equal(app.calls('refresh').length, 0);
+  assert.equal(app.calls('practice_curation').length, 1, 'no second comparison after the only word was practised');
 
   await app.at('2026-02-11T05:01:00Z');
   await app.restart();

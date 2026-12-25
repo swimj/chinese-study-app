@@ -118,6 +118,21 @@ test('feedback may be silent, may carry one nonempty observation, and rejects qu
   assert.throws(() => validateTurn('feedback', { reply: 'Clear.', action: practice, landed: true }, answer), /cannot change the journal/);
 });
 
+test('feedback keeps content judgments beside the exercise and can save a Mandarin distinction', () => {
+  const instructions = instructionsFor('feedback');
+  assert.match(instructions, /completeness, logic, persuasiveness.*reply alone/);
+  const ctx: TurnContext = { ...base, trigger: 'answer', surface: 'practice',
+    source: JSON.stringify({ kind: 'open', prompt: 'Describe a service and who it helps.' }),
+    message: '我们提供上门维修服务。' };
+  const incomplete = validateTurn('feedback', { reply: 'Who would benefit from this service?',
+    landed: false, observation: null }, ctx);
+  assert.ok(incomplete.reply);
+  assert.equal(incomplete.observation, null);
+  const wording = { ...ctx, source: JSON.stringify({ kind: 'open', prompt: 'Say you are only waiting.' }),
+    message: '我只在等朋友。' };
+  assert.match(validateTurn('feedback', demoTutor(wording), wording).observation!, /只是在等/);
+});
+
 test('open feedback explains a redundant question marker and edits only that marker', () => {
   const ctx: TurnContext = { ...base, trigger: 'answer', surface: 'practice',
     source: JSON.stringify({ kind: 'open', format: 'express', prompt: 'Ask to explain your idea in English first.',

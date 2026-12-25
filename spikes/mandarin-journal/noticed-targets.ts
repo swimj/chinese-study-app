@@ -50,10 +50,8 @@ export function recallsForm(prompt: string, answer: string, form: string): boole
     (i === anchors.length - 1 || anchorSpan(right, anchors.slice(i + 1))));
 }
 
-export function recordNoticedTargets(db: Store, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string,
-  options: { teachAttributedSlips?: boolean } = {}) {
+export function attributedSlips(event: Pick<RecordedEvent, 'text'>, notice: Notice) {
   const flaws = notice.uses.filter(use => use.quality === 'flawed');
-  const entries = [...notice.needs, ...flaws];
   const lines = [...new Set(event.text.split(/\r?\n/).filter(line => line.trim()))];
   function source(evidence: string, flawedForm: string): Slip | undefined {
     const matches = lines.filter(line => line.includes(evidence));
@@ -85,6 +83,13 @@ export function recordNoticedTargets(db: Store, event: Pick<RecordedEvent, 'id' 
     }
   }
 
+  return slips;
+}
+
+export function recordNoticedTargets(db: Store, event: Pick<RecordedEvent, 'id' | 'text'>, notice: Notice, at: string,
+  options: { teachAttributedSlips?: boolean } = {}) {
+  const entries = [...notice.needs, ...notice.uses.filter(use => use.quality === 'flawed')];
+  const slips = attributedSlips(event, notice);
   // A general notice introduces newly noticed forms. External review can
   // specifically request the first correction lesson for an existing word.
   // Retain any lesson already attributed to that form.

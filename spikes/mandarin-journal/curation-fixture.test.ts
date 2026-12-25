@@ -88,7 +88,7 @@ test('the fixture CLI identifies requested practice and traces a prepared openin
   assert.equal(chosen.group.introduction, 'refresh');
   assert.ok(chosen.group.rationale.trim());
   assert.ok(pass.members.some(m => m.decision === null), 'the report includes unchosen alternatives');
-  assert.equal(pass.members.length, pass.input.candidates.length);
+  assert.equal(pass.members.length, pass.snapshot.candidates.length);
   for (const { id, key } of pass.snapshot.candidates) {
     const member = pass.members.find(m => m.candidate === id && m.key === key)!;
     if (!member.decision) {
@@ -104,13 +104,15 @@ test('the fixture CLI identifies requested practice and traces a prepared openin
   assert.ok(text.includes('decision ' + chosen.id + ' · pass ' + pass.id));
   assert.ok(text.includes(chosen.group.rationale));
 
-  // Compare the form search against all frozen inputs, including passes that served no cards.
+  // Compare the form search against all frozen snapshots, including passes that served no cards.
   using db = new DatabaseSync(path, { readOnly: true });
-  const frozen = db.prepare('SELECT id, input_json FROM curation_passes ORDER BY seq').all().map(row => ({
+  const frozen = db.prepare('SELECT id, input_json, snapshot_json FROM curation_passes ORDER BY seq').all().map(row => ({
     id: row.id, input: JSON.parse(String(row.input_json)) as CurationView,
+    snapshot: JSON.parse(String(row.snapshot_json)) as CurationInput,
   }));
   assert.deepEqual(pass.input, frozen.find(p => p.id === pass.id)?.input);
-  const expected = frozen.filter(p => p.input.candidates.some(c => c.forms.includes('分心')));
+  const expected = frozen.filter(p => p.snapshot.candidates.some(c => c.forms.includes('分心')));
+  assert.ok(!expected.at(-1)!.input.candidates.some(c => c.forms.includes('分心')));
   assert.ok(expected.length >= 2);
   const history: Trace = JSON.parse(cli('--form', '分心', '--json'));
   assert.equal(history.form, '分心');

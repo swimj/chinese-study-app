@@ -70,4 +70,8 @@ test('bring a word from Home to a lesson, resume a draft, answer and wrap up', a
   await expect(practice.locator('.feedback')).toContainText('Correct');
   await page.locator('#wrap-practice').click();
   await expect(practice.getByRole('button', { name: /Practice again/ })).toBeVisible();
+  await practice.getByRole('button', { name: /Practice again/ }).click();
+  await expect(practice.getByRole('heading', { name: 'Good time for a break' })).toBeVisible();
+  await practice.getByRole('button', { name: /Check again/ }).click();
+  await expect(practice.getByRole('heading', { name: 'Good time for a break' })).toBeVisible();
 });

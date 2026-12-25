@@ -1,3 +1,9 @@
+import { groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery } from '../../test/practice-list.ts';
+import { demo, idle } from '../../test/curation.ts';
+import { reminder, reminderDeck } from '../../test/legacy-reminders.ts';
+import { catalogue } from '../../practice.ts';
+import { openJournal } from '../../journal.ts';
+import { upsertTarget } from '../../record.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
 import { test } from 'node:test';
@@ -94,7 +100,6 @@ test('confirm exactly the preview from each tab across worker replacement withou
   const owner = randomUUID();
   await provision(migrator, owner, 'UTC');
   const [scope] = await queue(worker);
-  const { openJournal } = await import('../../journal.ts');
   const { createActivity } = await import('../../activity.ts');
   const { extractArticle } = await import('../../article.ts');
   const { ImportPreview } = await import('../../import-validation.ts');
@@ -165,3 +170,72 @@ test('a bookmark only rewrites progress, and a stale worker cannot publish over 
   assert.deepEqual(db.rows.receipts,[]);
   assert.deepEqual(await versions(),before);
 });
+
+test('restart retires unanswered reminders and fences a late PostgreSQL writer', async t => {
+  const { worker, migrator } = await database(t);
+  const id = randomUUID();
+  await provision(migrator, id, 'UTC');
+  const [scope] = await queue(worker);
+  const load = (initialized = true) => scoped(worker, scope, client => hydrate(client, id, 'UTC', initialized, { workingSet: true }));
+  const save = (workspace: Awaited<ReturnType<typeof load>>) => scoped(worker, scope, detach(workspace)!);
+  const initial = await load(false);
+  const { db } = initial;
+  const journal = openJournal(initial, demo);
+  for (const [form, gloss] of Object.entries({ 车票: 'Ticket', 机场: 'Airport', 出口: 'Exit' }))
+    upsertTarget(db, { form, gloss, origin: 'noticed', at: new Date().toISOString() });
+  await idle(journal);
+  journal.close();
+  const [shown, ready, writing] = db.rows.curation_preparations;
+  assert.equal(writing.status, 'ready');
+  shown.status = 'assigned';
+  shown.card = JSON.stringify(reminder('shown', shown.decision));
+  ready.card = JSON.stringify(reminder('ready', ready.decision));
+  const plan = JSON.parse(writing.plan);
+  plan.group.introduction = 'reminder';
+  writing.plan = JSON.stringify(plan);
+  writing.card = null;
+  writing.status = 'selected';
+  db.practice = reminderDeck(shown.decision);
+  db.pending = [reminder('parked')];
+  await save(initial);
+
+  const stale = await load();
+  const upgraded = await load();
+  const resumed = openJournal(upgraded, demo);
+  assert.equal(resumed.get().practice.card?.id, catalogue[0].id);
+  assert.equal(resumed.get().practice.session?.ready, 0);
+  resumed.close();
+  await save(upgraded);
+  const late = stale.db.rows.curation_preparations.find(row => row.decision === writing.decision)!;
+  late.status = 'ready';
+  late.card = JSON.stringify(reminder('late'));
+  await assert.rejects(save(stale), /Stale journal write/);
+
+  const again = await load();
+  const rows = again.db.rows.curation_preparations;
+  assert.deepEqual(rows.map(row => row.status), Array(3).fill('invalidated'));
+  const before = structuredClone(rows);
+  const reopened = openJournal(again, demo);
+  assert.equal(reopened.get().practice.card?.id, catalogue[0].id);
+  assert.deepEqual(again.db.rows.events, []);
+  assert.deepEqual(again.db.pending, []);
+  assert.deepEqual(again.db.practice.cards, [catalogue[0]]);
+  assert.deepEqual(rows, before);
+  reopened.close();
+});
+
+for (const run of [groupedSubjects, historyAndSenses, scheduledMistake, stockAndRecovery]) {
+  test('PostgreSQL practice list · ' + run.name, async t => {
+    const { worker, migrator } = await database(t);
+    const id = randomUUID();
+    await provision(migrator, id, 'UTC');
+    const [scope] = await queue(worker);
+    const load = (initialized: boolean) => scoped(worker, scope, client => hydrate(client, id, 'UTC', initialized, { workingSet: true }));
+    let path = await load(false);
+    await run({ db: path.db, path }, async () => {
+      await scoped(worker, scope, detach(path)!);
+      path = await load(true);
+      return { db: path.db, path };
+    });
+  });
+}

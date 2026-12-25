@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { createActivity } from '../../activity.ts';
+import { collectCuration } from '../../curation-pool.ts';
 import { readAttachment, readJpeg } from '../../attachments.ts';
 import { devNotes } from '../../dev-notes.ts';
 import { openJournal, practiceAdmission, practicePriorities } from '../../journal.ts';
@@ -66,7 +67,7 @@ test('a complete import reopens in the Journal with the same records, lookup evi
   assert.equal(report.outstanding.pendingAnswers, 1);
   assert.equal(report.outstanding.wordPreparation, 1);
   assert.equal(report.outstanding.externalReviews, 1);
-  assert.equal(report.journal.attempts, 7);
+  assert.equal(report.journal.attempts, 8);
   assert.equal(report.journal.legacyLearning, 1);
   assert.equal(report.journal.withdrawnWords, 1);
   assert.deepEqual(report.exclusions.automaticPictures, {
@@ -119,6 +120,10 @@ test('a complete import reopens in the Journal with the same records, lookup evi
   });
   const { db } = workspace;
   try {
+    const list = (input: ReturnType<typeof collectCuration>['input']) =>
+      input.candidates.map(c => [c.key, c.eligibility]).sort(([a], [b]) => String(a).localeCompare(String(b)));
+    const sqlite = readDatabase(root, files, source => list(collectCuration(source, join(copy, 'journal.sqlite'), times[1]).input));
+    assert.deepEqual(list(collectCuration(db, workspace, times[1]).input), sqlite);
     const {pid,owner,review_pid,review_owner} = db.rows.curation_worker[0];
     assert.deepEqual([pid,owner,review_pid,review_owner], [null, null, null, null]);
     assert.equal(db.rows.activity_recall_shadows[0].ownerPid, null);
@@ -161,6 +166,8 @@ test('a complete import reopens in the Journal with the same records, lookup evi
       }
       for (const thread of original.state.threads) assert.deepEqual(journal.getThread(thread.id)?.turns, thread.turns);
       for (const doc of original.state.reading.imports) assert.deepEqual(journal.readingParagraphs(doc.id), doc.paragraphs);
+      const legacyResponse = original.state.attempts.find(a => a.card.kind === 'reminder')!;
+      assert.equal(journal.getAttempt(legacyResponse.id)?.attempt.card.reminder?.form, '报刊亭');
       for (const row of original.state.attempts) {
         const attempt = journal.getAttempt(row.id)?.attempt;
         assert.equal(attempt?.answer, row.answer);

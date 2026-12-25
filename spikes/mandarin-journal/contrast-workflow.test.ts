@@ -21,6 +21,13 @@ const explanation = '偶尔 means occasionally.';
 const firstPractice = '2026-11-28T05:05:00.000Z'; // Nov 28 in New York
 const laterPractice = '2026-11-29T17:00:00.000Z';
 
+// Reopen the word without altering the directed contrast's correct-day history.
+function missReadCheck(path: string) {
+  using db = new DatabaseSync(path);
+  appendEvent(db, { id: randomUUID(), at: new Date().toISOString(), kind: 'answer', surface: 'practice',
+    targets: [form], text: "Didn't know", context: { kind: 'read', meaning: 'occasionally', recognition: 'not_known' } });
+}
+
 function seedHistory(path: string, historicalChoices = choices) {
   const db = new DatabaseSync(path);
   try {
@@ -48,6 +55,7 @@ function seedHistory(path: string, historicalChoices = choices) {
         card: { id: cardId, kind, prompt, choices: historicalChoices, answer: form, explanation, source: '', targets: [form] },
       });
     }
+    missReadCheck(path);
     // Before answer events included the options, they lived on retained attempt cards.
     const insert = db.prepare('INSERT INTO practice_attempts (id, body) VALUES (?, ?)');
     for (const attempt of kept) insert.run(attempt.id, JSON.stringify(attempt));
@@ -193,6 +201,7 @@ test('Daily mix retires a practised contrast across learner days and offers it a
 
     t.mock.timers.setTime(Date.parse(laterPractice));
     seedFinishedSession(path);
+    missReadCheck(path);
     await journal.curate();
     const recall = (await start()).practice.card;
     assert.equal(recall?.kind, 'recall');
@@ -208,6 +217,7 @@ test('Daily mix retires a practised contrast across learner days and offers it a
     assert.notEqual(flagged.practice.card?.id, waiting, 'flagging restores retirement before advancing past the canceled retry');
 
     seedFinishedSession(path);
+    missReadCheck(path);
     await journal.curate();
     const anotherRecall = (await start()).practice.card;
     assert.equal(anotherRecall?.kind, 'recall');
