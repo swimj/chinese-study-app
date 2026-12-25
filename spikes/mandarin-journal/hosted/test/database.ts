@@ -10,6 +10,10 @@ function connect(user: string, database: string) {
 
 if (import.meta.main) {
   const admin = connect('postgres', 'postgres');
+  const { rows: [server] } = await admin.query(`select current_setting('listen_addresses') as listeners,
+    current_setting('unix_socket_directories') as sockets, inet_server_addr() as address`);
+  if (server.listeners !== '' || server.sockets !== process.env.JOURNAL_TEST_SOCKET || server.address !== null)
+    throw new Error('Expected a private socket-only cluster');
   await admin.query('create database journal');
   await admin.end();
   const template = connect('postgres', 'journal');
