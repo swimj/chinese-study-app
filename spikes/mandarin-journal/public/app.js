@@ -29,6 +29,11 @@ function readUi() {
   }
 }
 const ui = readUi();
+// On reload, use the usual receipt recovery for an interrupted Tutor turn.
+if (ui.tutorRetry && !ui.pending) {
+  ui.pending = ui.tutorRetry;
+  delete ui.tutorRetry;
+}
 delete ui.scrapView; // Discard the old table position on the next session write.
 function persist() {
   try {
@@ -133,7 +138,11 @@ let page;
 let busy = false;
 let pendingError = '';
 const getPending = () => ({ action: ui.pending, busy, error: pendingError });
-const retryPending = () => ui.pending && runAction(ui.pending);
+const retryPending = () => {
+  const action = ui.pending || ui.tutorRetry;
+  if (action) return runAction(action);
+};
+const tutorInterrupted = 'The tutor’s reply hasn’t arrived. Retry to recover it.';
 const turnProgress = createTurnProgress({ get, retryPending });
 let requestRevision = 0;
 let loadFailed = false;
@@ -529,7 +538,7 @@ get('tutor').addEventListener('keydown', (e) => {
   if (e.key === 'Escape') { e.preventDefault(); setTutor(false, true); }
 });
 function defaultReply() {
-  if (page !== 'home' || ui.pending?.type === 'tutor' || ui.tutorContext || !state || importDialog.open) return;
+  if (page !== 'home' || ui.pending?.type === 'tutor' || ui.tutorRetry || ui.tutorContext || !state || importDialog.open) return;
   const reply = replyTarget(state, state.tutor.at(-1));
   const target = route();
   if (target.kind === 'words' && target.id && reply?.wordReplyTo?.intakeId !== target.id) return;
@@ -607,7 +616,7 @@ function showError(message) {
   if (account?.signal.aborted) return;
   get('error-message').textContent = message;
   get('notice').hidden = !message;
-  get('retry').hidden = !(loadFailed || ui.pending);
+  get('retry').hidden = !(loadFailed || ui.pending || ui.tutorRetry);
   if (message) get('notice').scrollIntoView({ block: 'nearest' });
 }
 function renderPending() {
@@ -624,8 +633,9 @@ function markBusy(value) {
   get('pending').textContent = chatting ? 'Waiting for a reply…' : '';
   renderPending();
   for (const el of document.querySelectorAll(
-    '#chat-form .primary, #tutor-form button[type="submit"], #thread-form button[type="submit"], #thread-form button:not([type]), #practice-body form button, [data-mutation]',
+    '#chat-form .primary, #thread-form button[type="submit"], #thread-form button:not([type]), #practice-body form button, [data-mutation]',
   )) el.disabled = waiting;
+  get('tutor-form').querySelector('button[type="submit"]').disabled = waiting || Boolean(ui.tutorRetry);
   images.refresh();
   get('wrap-practice').disabled = waiting || Boolean(state?.practice.pendingRecall);
   const lastSnapshot = state && threadReflections().at(-1);
@@ -673,8 +683,10 @@ function messageNode(message, casual = false) {
 // The visible draft turn sits beside the live history. Only committed messages
 // enter that history, so assistive technology gets one reply announcement.
 function renderConversationTurn() {
-  const action = ui.pending;
   for (const kind of ['chat', 'tutor']) {
+    const interrupted = kind === 'tutor' && ui.tutorRetry;
+    const action = interrupted || ui.pending;
+    const error = interrupted ? tutorInterrupted : pendingError;
     const box = get(kind + '-turn');
     const history = kind === 'tutor' ? state.tutor : state.chat;
     const relevant = action?.type === kind && !history.some(m => m.id === action.id)
@@ -700,10 +712,11 @@ function renderConversationTurn() {
     }
     box.hidden = false;
     const incoming = box.querySelector('[data-preview]');
-    incoming.hidden = Boolean(pendingError) && incoming.classList.contains('turn-status');
+    incoming.hidden = Boolean(error) && incoming.classList.contains('turn-status');
     const failure = box.lastChild;
-    failure.hidden = !pendingError;
-    failure.firstChild.textContent = pendingError;
+    failure.hidden = !error;
+    failure.firstChild.textContent = error;
+    failure.lastChild.disabled = busy || Boolean(interrupted && ui.pending);
     if (follow) followConversation(kind);
   }
 }
@@ -733,6 +746,13 @@ function appendConversationText(kind, text) {
   if (follow) followConversation(kind);
 }
 function renderTutor() {
+  // A full refresh (for example on leaving practice) can also bring the receipt.
+  if (ui.tutorRetry && hasCommittedTurn(ui.tutorRetry)) {
+    delete ui.tutorRetry;
+    delete ui.pendingTutorContext;
+    persist();
+    if (get('error-message').textContent === tutorInterrupted) showError('');
+  }
   const scroll = get('tutor-messages');
   const log = get('tutor-history');
   const atEnd = scroll.scrollHeight - scroll.scrollTop - scroll.clientHeight < 48;
@@ -776,7 +796,7 @@ function renderTutor() {
   for (const extra of existing.slice(state.tutor.length)) extra.remove();
   tutorPreviews.render(state);
   labelTutorToggle();
-  if (!state.tutor.length && ui.pending?.type !== 'tutor') log.replaceChildren(node('p', 'What’s on your mind?', 'sub'));
+  if (!state.tutor.length && ui.pending?.type !== 'tutor' && !ui.tutorRetry) log.replaceChildren(node('p', 'What’s on your mind?', 'sub'));
   if (atEnd || !existing.length) scroll.scrollTop = scroll.scrollHeight;
   renderTutorContext();
 }
@@ -1959,41 +1979,68 @@ function hasCommittedTurn(action) {
   return false;
 }
 function showPendingError(message) {
-  pendingError = message;
+  // Keep one unanswered Tutor turn beside its preview, outside the foreground
+  // slot. Practice can use that slot (including its own Retry) independently.
+  if (ui.pending?.type === 'tutor') {
+    ui.tutorRetry = ui.pending;
+    delete ui.pending;
+    persist();
+  } else pendingError = message;
   markBusy(false);
   displayPendingError();
 }
 function displayPendingError() {
-  if (!pendingError || !ui.pending) return;
+  const error = ui.pending ? pendingError : ui.tutorRetry && !busy ? tutorInterrupted : '';
+  if (!error) return;
   const surface = document.querySelector('dialog[open]') || document;
-  const inline = [...surface.querySelectorAll('[data-turn-retry]')].some(el => el.checkVisibility() && !el.closest('[inert]'));
-  const message = inline ? '' : pendingError;
+  const inline = [...surface.querySelectorAll('[data-turn-retry]')].some(el => !el.disabled && el.checkVisibility() && !el.closest('[inert]'));
+  const message = inline ? '' : error;
   if (get('error-message').textContent !== message) showError(message);
 }
 // Answer also has a compact reply, but grading may wait on a model.
 const quickPracticeTypes = new Set(['reveal', 'next', 'skipExercise', 'skipForToday', 'withdrawAdmission', 'undoAdmissionWithdrawal',
   'contrastFeedback', 'refreshChoice', 'flagExercise', 'wrapPractice']);
 const practiceTimeoutMs = 10_000;
+// Grading and the first text can both wait on a model. Bound silence at the
+// page, including the final receipt, without limiting a progressing stream.
+const replySilenceMs = 90_000;
 async function sendAction(action, append = text => appendConversationText(action.type, text)) {
   actionRequests++;
   cancelPracticePoll();
-  const controller = quickPracticeTypes.has(action.type) ? new AbortController() : undefined;
-  const timeout = controller && setTimeout(() => controller.abort(), practiceTimeoutMs);
-  try {
-    const chat = action.type === 'chat' || action.type === 'tutor';
+  const chat = action.type === 'chat' || action.type === 'tutor';
+  const limit = quickPracticeTypes.has(action.type) ? practiceTimeoutMs
+    : chat || action.type === 'answer' ? replySilenceMs : 0;
+  const controller = new AbortController();
+  const expired = Promise.withResolvers();
+  let timeout;
+  function resetTimeout() {
+    clearTimeout(timeout);
+    timeout = setTimeout(() => {
+      expired.reject(new Error(chat ? 'The reply hasn’t arrived. Retry to recover it.' : 'The journal hasn’t confirmed this yet.'));
+      controller.abort();
+    }, limit);
+  }
+  async function receive() {
     const interval = practiceClock.report();
     const response = await journalRequest('/api/action', {
-      method: 'POST', signal: controller?.signal,
+      method: 'POST', signal: controller.signal,
       headers: { 'Content-Type': 'application/json', ...(chat ? { Accept: 'application/x-ndjson' } : {}),
         ...(interval && { 'X-Practice-Interval': JSON.stringify(interval) }) },
       body: JSON.stringify(action),
     });
     if (chat && response.ok && response.headers.get('content-type')?.startsWith('application/x-ndjson'))
-      return await readChatStream(response, append);
-    return await responseJson(response);
-  } catch (err) {
-    if (controller?.signal.aborted) throw new Error('The journal hasn’t confirmed this yet.');
-    throw err;
+      return readChatStream(response, text => {
+        controller.signal.throwIfAborted();
+        if (text) resetTimeout();
+        append(text);
+      });
+    return responseJson(response);
+  }
+  try {
+    if (!limit) return await receive();
+    resetTimeout();
+    // Also settle if a hosted token refresh or response reader ignores abort.
+    return await Promise.race([receive(), expired.promise]);
   } finally {
     clearTimeout(timeout);
     actionRequests--;
@@ -2007,7 +2054,8 @@ async function runAction(action) {
   const isImport = action.type === 'importReading' || action.type === 'importPdf';
   const tracksImport = isImport && reader.trackImport(action);
   const currentImport = () => tracksImport && tracksImport() && location.hash === startingHash;
-  const isRetry = ui.pending?.id === action.id;
+  const isRetry = ui.pending?.id === action.id || ui.tutorRetry?.id === action.id;
+  if (action === ui.tutorRetry) delete ui.tutorRetry;
   if (!isRetry && action.type === 'chat' && chatDraft.value.trim() === action.message) {
     writeChatDraft(action.threadId || state.activeThreadId, '');
   }
@@ -2060,7 +2108,7 @@ async function runAction(action) {
       delete ui.practiceDraft;
     }
     delete ui.pending;
-    delete ui.pendingTutorContext;
+    if (action.type === 'tutor') delete ui.pendingTutorContext;
     persist();
     if (practiceOnly) renderPractice();
     else renderState();
@@ -2146,6 +2194,10 @@ async function runAction(action) {
 }
 function submit(fields) {
   if (busy || !state) return;
+  if (fields.type === 'tutor' && ui.tutorRetry) {
+    showError(tutorInterrupted);
+    return;
+  }
   if (ui.pending) {
     const { id, ...old } = ui.pending;
     if (JSON.stringify(old) === JSON.stringify(fields)) return runAction(ui.pending);
@@ -2156,7 +2208,7 @@ function submit(fields) {
 }
 get('retry').onclick = () => {
   if (loadFailed || !state) load();
-  else if (ui.pending) runAction(ui.pending);
+  else retryPending();
 };
 function startPractice(retry = false) {
   return submit({ type: 'practice', mode: 'Daily mix', ...(retry ? { continue: true } : {}) });
@@ -2281,7 +2333,7 @@ function tutorDestination() {
 }
 get('tutor-form').onsubmit = (e) => {
   e.preventDefault();
-  if (!state || busy || ui.pending) return;
+  if (!state || busy || ui.pending || ui.tutorRetry) return;
   tutorDraft.focus({ preventScroll: true });
   const message = tutorDraft.value.trim();
   const expectedLastTurnId = state.tutor.at(-1)?.id ?? null;
