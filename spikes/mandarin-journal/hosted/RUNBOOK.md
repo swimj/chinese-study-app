@@ -186,9 +186,17 @@ socket checks.
   An empty Practice deck can still have cards prepared in advance. For
   the live check, choose an account with no cards in `practice_cards` and
   no ready cards in `curation_preparations`. Check for selected work there
-  too. Verify that the live worker both prepared and graded the cards in
-  the session. Check provider usage and the account’s Model activity
-  where available.
+  too. Saving a word does not guarantee an immediate exercise. If Practice
+  says **No practice ready yet**, ask Tutor directly, for example “Please
+  queue typed recall for 迫不及待 in Practice.” A practice request
+  [starts selection](../journal.ts) without waiting for the
+  [quiet period](../curation-worker.ts). Once preparation finishes, choose
+  **Check again**. Check provider usage and the account’s Model activity
+  where available. Verify card preparation and grading separately. An
+  [accepted typed answer](../journal.ts) earns immediate rule credit.
+  To exercise model feedback on a synthetic card, submit a plausible
+  alternative outside the accepted forms and check the recorded grade
+  source and feedback call. Background comparisons can run independently.
 * To stop provider traffic, stop every worker and suspend web intake.
   Calls already dispatched may have reached providers. Preserve the queue.
   Restart in live mode to resume. To run a demo again, first disable all
