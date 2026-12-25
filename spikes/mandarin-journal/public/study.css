@@ -172,6 +172,22 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
   padding: .75rem 1rem;
   white-space: pre-wrap;
 }
+html:has(#practice-note[open]) { overflow: hidden; }
+#practice-note[open] {
+  display: flex;
+  flex-direction: column;
+  gap: .75rem;
+  overflow-wrap: anywhere;
+}
+.practice-note-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: .5rem;
+}
+.practice-note-header button { flex: none; min-height: 2.75rem; }
+.practice-note-body { overflow: auto; overscroll-behavior: contain; }
+.practice-note-body p { white-space: pre-wrap; }
 .pinyin-disclosure {
   margin-inline-start: .3rem;
   font: .86rem/1.5 var(--sans);
@@ -219,14 +235,22 @@ html:root .conversation-sheet:has(#thread-picker:empty) { border-bottom-color: t
 /* Only the button description needs the full string in the accessibility tree. */
 .beat-sentence .pinyin-disclosure > [lang="zh-Latn-pinyin"] { display: none; }
 .beat-chinese:has(.beat-pinyin) { line-height: 1.25; }
+/* Constrain a reading group against the sentence column. Its own shrink-to-fit
+   box can be narrower than the word plus the estimated punctuation allowance. */
+.beat-sentence .beat-chinese:has(.beat-unit) {
+  width: 100%;
+  container-type: inline-size;
+}
 /* Inline blocks keep punctuation with its word and preserve continuous
    text on copy. Flex items introduce line breaks in browser selections. */
-.beat-unit, .beat-word {
+.beat-unit { display: inline-block; max-width: 100%; white-space: nowrap; }
+.beat-word {
   display: inline-block;
-  max-width: 100%;
+  width: max-content;
+  max-width: calc(100cqi - var(--punctuation-width, 0em));
+  white-space: normal;
+  text-align: center;
 }
-.beat-unit { white-space: nowrap; }
-.beat-word { white-space: normal; text-align: center; }
 .beat-word .whole-word { display: inline-block; width: 100%; }
 .beat-pinyin {
   display: block;

@@ -123,11 +123,19 @@ test('the saved note updates in place through retry and links its destinations a
     ['#practice', '#practice-body'], ['#practice/attempt/correction', '#attempt-detail'], ['#practice/attempt/word', '#attempt-detail'],
   ]) {
     window.location.hash = route;
-    const back = await until(() => [...document.querySelectorAll(selector + ' a')].find(a => a.hash === noteHref));
-    assert.equal(back.textContent, 'Original tutor note ↗');
-    back.click();
-    await until(() => window.location.hash === noteHref && document.activeElement === noteCard());
+    const opener = await until(() => document.querySelector(selector + ' [aria-controls="practice-note"]'));
+    assert.equal(opener.textContent, 'Original tutor note');
+    opener.click();
+    const dialog = document.querySelector('#practice-note');
+    assert.ok(dialog.open);
+    assert.deepEqual([...dialog.querySelector('.practice-note-body').children].map(el => el.textContent),
+      [note.source, note.title, detail]);
+    dialog.querySelector('button').click();
+    assert.equal(dialog.open, false);
+    assert.equal(window.location.hash, route);
   }
+
+  assert.equal(actions.length, 1);
 
   async function revisitScrapbook() {
     window.location.hash = '#home';

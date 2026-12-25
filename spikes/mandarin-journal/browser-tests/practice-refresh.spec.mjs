@@ -81,7 +81,8 @@ for (const { key, label, answer, check } of journeys) {
         } else {
           await expect(meaning).toContainText(/audience/i);
           await expect(callback).toContainText('在图书馆');
-          await expect(practice.getByRole('button', { name: 'Pinyin for 分心' })).toBeAttached();
+          await expect(meaning.getByRole('button', { name: 'Pinyin for 分心' })).toBeAttached();
+          await expect(meaning).toContainText(/分心 means .*audience.*pinyin/s);
         }
         if (input === 'keyboard') {
           await expect(next).toBeFocused();

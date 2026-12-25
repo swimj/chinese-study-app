@@ -233,3 +233,58 @@ fixtureTest('reading groups wrap, reserve space and stay out of copied Chinese',
     }
   }
 });
+
+fixtureTest('lesson characters share a line when their word fits, with or without pinyin', async ({ page, fixtureURL, isMobile }, info) => {
+  await page.goto(fixtureURL + '/#practice');
+  const intro = page.getByRole('region', { name: 'Introduction' });
+  // Include both a narrow comma and a full-width stop. The last reading
+  // deliberately groups more characters than fit on a narrow line.
+  await intro.locator('.beat').first().evaluate(async beat => {
+    const { renderBeat } = await import('/teaching.js');
+    beat.replaceWith(renderBeat({ parts: [
+      { kind: 'chinese', text: '边际成本,边际成本。', pinyin: 'biānjì chéngběn, biānjì chéngběn.',
+        targetRanges: [{ start: 2, end: 4 }, { start: 5, end: 7 }] },
+      { kind: 'chinese', text: '成本'.repeat(8) + '。', pinyin: 'chéngběn'.repeat(8) + '.' },
+    ] }, 0));
+    document.querySelector('.beat-sentence:last-child').style.maxWidth = '12rem';
+    await document.fonts.ready;
+  });
+  const lines = intro.locator('.beat-sentence');
+  await expect(lines).toHaveCount(2);
+  const positions = line => line.locator('.beat-word').evaluateAll(words => words.map(word => {
+    const text = word.querySelector('mark')?.firstChild ?? word.lastChild;
+    const range = document.createRange();
+    return Array.from(text.data, (_, i) => {
+      range.setStart(text, i);
+      range.setEnd(text, i + 1);
+      const { x, y } = range.getBoundingClientRect();
+      return [x + scrollX, y + scrollY];
+    });
+  }));
+  for (const size of [100, 150]) {
+    await page.evaluate(size => { document.documentElement.style.fontSize = size + '%'; }, size);
+    for (const [index, line] of (await lines.all()).entries()) {
+      const button = line.getByRole('button', { name: 'Pinyin' });
+      const visible = line.locator('.beat-pinyin:visible');
+      await expect(visible).toHaveCount(0);
+      const before = await positions(line);
+      expect(before).toHaveLength(index === 0 ? 4 : 1);
+      if (isMobile) await button.tap();
+      else await button.press('Enter');
+      await expect(visible).toHaveCount(before.length);
+      const after = await positions(line);
+      expect(after).toEqual(before);
+      if (index === 0) {
+        for (const [first, second] of after) {
+          expect.soft(second[1], JSON.stringify(after)).toBe(first[1]);
+          expect.soft(second[0]).toBeGreaterThan(first[0]);
+        }
+      } else {
+        expect(after[0].at(-1)[1]).toBeGreaterThan(after[0][0][1]);
+      }
+      expect.soft(await line.evaluate(el => el.scrollWidth <= el.clientWidth + 1)).toBe(true);
+      await line.screenshot({ path: info.outputPath('characters-' + size + '-' + index + '.png'), scale: 'css' });
+      await button.press('Escape');
+    }
+  }
+});

@@ -366,3 +366,115 @@ test('a linked answer picks up tutor feedback as soon as it is written', async (
   await expect.poll(feedback).toBe('今天 means today.');
   await expect(detail.getByRole('link', { name: /Older|Newer/ })).toHaveCount(0);
 });
+
+test('original tutor note preserves the lesson, draft, translation and feedback', async ({ page, request, isMobile }, info) => {
+  const note = { id: 'outside', kind: 'Note', title: 'Changing plans', source: 'External tutor · ChatGPT',
+    detail: '“明天再去。”\n\n' + 'A sentence about changing our plans.\n'.repeat(50) + 'End.',
+    triage: { status: 'done', words: [], corrections: [], reason: 'Review only' } };
+  const card = { ...tomorrow, externalNoteId: note.id, hint: 'tomorrow', prompt: '我们____再去吧。',
+    translation: 'Let’s go tomorrow instead.',
+    teaching: ['When plans change', '今天 or 明天？'].map(text => ({ parts: [{ kind: 'note', text }] })) };
+  const { full, compact } = await journalFixture(page, request, { card });
+  full.saved.push(note);
+  const attempt = correctAttempt(card);
+  await feedbackReads(page, [attempt], full.practiceRevision + 1);
+  const writes = [];
+  await page.route('**/api/action', route => {
+    const action = route.request().postDataJSON();
+    writes.push(action.type);
+    return route.fulfill({ json: { ...compact, revision: full.practiceRevision + 1, attempts: [{ ...attempt, id: action.id }],
+      practice: { ...compact.practice, result: attempt.result } } });
+  });
+  if (!isMobile) await page.setViewportSize({ width: 560, height: 640 });
+  await page.goto('/#practice');
+  await page.addStyleTag({ content: 'html:root { font-size: 150%; }' });
+  const opener = page.getByRole('button', { name: 'Original tutor note' });
+  const dialog = page.getByRole('dialog', { name: 'Original tutor note' });
+  const close = dialog.getByRole('button', { name: 'Close' });
+  const next = page.getByRole('region', { name: 'Introduction' }).getByRole('button', { name: 'Continue' });
+  await next.click();
+  await opener.press('Enter');
+  await expect(close).toBeFocused();
+  await page.keyboard.press('Escape');
+  await expect(opener).toBeFocused();
+  await expect(page.locator('.beat.current')).toContainText('今天 or 明天？');
+  await next.click();
+  const field = page.getByRole('textbox', { name: 'Your answer' });
+  await field.fill('明');
+  await page.getByRole('button', { name: 'Show translation' }).click();
+  await opener.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const scroll = await page.evaluate(() => scrollY);
+  if (isMobile) await opener.tap();
+  else await opener.click();
+  await expect(dialog).toContainText(note.title);
+  await expect(dialog).toContainText(note.source);
+  await expect(dialog).not.toContainText(note.triage.reason);
+  expect(await dialog.locator('p').last().textContent()).toBe(note.detail);
+  await page.screenshot({ path: info.outputPath('original-note.png') });
+  await page.keyboard.press('t');
+  await page.keyboard.press('r');
+  const body = dialog.locator('.practice-note-body');
+  expect(await body.evaluate(el => {
+    el.scrollTop = el.scrollHeight;
+    return el.scrollTop > 0 && el.scrollWidth <= el.clientWidth + 1;
+  })).toBe(true);
+  if (isMobile) await close.tap();
+  else await close.click();
+  await expect(opener).toBeFocused();
+  expect(await page.evaluate(() => scrollY)).toBe(scroll);
+  await expect(field).toHaveValue('明');
+  await expect(page.getByText(card.translation)).toBeVisible();
+  expect(writes).toEqual([]);
+  await field.fill(card.answer);
+  await field.press('Enter');
+  for (const section of ['#practice-body', '#attempt-detail']) {
+    if (section === '#attempt-detail') await page.goto('/' + attemptHref(attempt.id));
+    await expect(page.locator(section + ' .feedback')).toContainText('Correct');
+    await opener.press('Space');
+    await expect(dialog).toContainText(note.title);
+    await page.keyboard.press('Escape');
+    await expect(opener).toBeFocused();
+  }
+  expect(writes).toEqual(['answer']);
+  full.board.deletedPieces.push({ kind: 'saved', pieceId: note.id });
+  await page.reload();
+  await expect(page.locator('#attempt-detail .feedback')).toContainText('Correct');
+  await expect(opener).toHaveCount(0);
+});
+
+test('feedback keeps the sentence together and preserves tap offsets after the answer', async ({ page, request, isMobile }) => {
+  const card = { ...tomorrow, answerReading: { form: '明天', pinyin: 'míngtiān' } };
+  const text = 'Use 明天 for tomorrow and 今天 for today.';
+  const result = { correct: false, feedback: text };
+  const { full } = await journalFixture(page, request, { card, result });
+  full.attempts.push({ id: 'mix-up', card, answer: '今天', result });
+  await page.route('**/api/reader-lookup', route => route.fulfill({ status: 404, json: { error: 'No entry' } }));
+  await page.goto('/#practice');
+  const explanation = page.locator('#practice-body .feedback .result');
+  const toggle = explanation.getByRole('button', { name: 'Pinyin for 明天' });
+  await expect(toggle).toBeVisible();
+  expect((await explanation.textContent()).startsWith(text)).toBe(true);
+  if (isMobile) await toggle.tap();
+  else await toggle.hover();
+  await expect(toggle).toHaveAccessibleDescription('míngtiān');
+  if (!isMobile) await page.mouse.move(0, 0);
+  await toggle.press('Escape');
+  await toggle.press('Enter');
+  await expect(toggle).toHaveAccessibleDescription('míngtiān');
+  await explanation.evaluate(el => el.scrollIntoView({ block: 'center' }));
+  const point = await explanation.evaluate(el => {
+    const tail = el.querySelector('[lang="zh"]').nextSibling;
+    const start = tail.data.indexOf('今');
+    const range = document.createRange();
+    range.setStart(tail, start);
+    range.setEnd(tail, start + 1);
+    const rect = range.getBoundingClientRect();
+    return { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+  });
+  const lookup = page.waitForRequest('**/api/reader-lookup');
+  if (isMobile) await page.touchscreen.tap(point.x, point.y);
+  else await page.mouse.click(point.x, point.y);
+  const start = text.indexOf('今');
+  expect((await lookup).postDataJSON()).toMatchObject({ text, kind: 'tap', start, end: start + 1,
+    source: { kind: 'practice', cardId: card.id, part: 'feedback' } });
+});

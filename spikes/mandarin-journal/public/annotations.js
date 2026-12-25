@@ -39,8 +39,8 @@ function sourceAt(node) {
   return el?.closest(sourceSelector);
 }
 
-// A practice explanation can have a pinyin control inside the sentence. Keep
-// its label, disclosure and keyboard shortcuts out of context and UTF-16 offsets.
+// Keep pinyin labels, disclosures and keyboard shortcuts out of the
+// source text used for lookup context and UTF-16 offsets.
 function sourceNodes(block) {
   if (block.childNodes.length === 1 && block.firstChild.nodeType === Node.TEXT_NODE) return [block.firstChild];
   const walker = document.createTreeWalker(block, NodeFilter.SHOW_TEXT);
