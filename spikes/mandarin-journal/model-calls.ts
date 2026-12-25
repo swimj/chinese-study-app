@@ -212,11 +212,6 @@ export const modelCalls = {
       corrected: 'model sentence', contrast: { role: 'contrast framing', sentence: 'contrast example', meaning: 'contrast translation' },
       recall: { ...recall, answer: 'grader' } } },
   },
-  reminder: {
-    purpose: 'Bring back a previously taught point.',
-    input: { focus: 'objective', forms: 'expressions', teaching: 'delivered explanation', encounter: 'original use', preparationRetry },
-    output: { reminder: { headline: 'reminder heading', body: 'reminder card' } },
-  },
   refresh: {
     purpose: 'Pair recognition in context with later recall.',
     input: { target: { ...target, encounter: 'original use', previousPrompts, taughtWith: 'avoid taught sentences' }, ...writer },

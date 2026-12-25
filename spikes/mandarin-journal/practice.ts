@@ -835,15 +835,6 @@ function demoTurn(input: TurnContext): TutorResult {
     case 'correctionLesson':
       if (!input.correctionLesson) throw new Error('Missing correction lesson target');
       return { correctionLesson: demoCorrectionLesson(input.correctionLesson) };
-    case 'reminder': {
-      if (!input.reminder) throw new Error('Missing reminder teaching');
-      const { forms, teaching } = input.reminder;
-      if (forms[0] === '屠龙之技') return { reminder: {
-        headline: '屠龙之技 · An impressive skill nobody needs',
-        body: 'Imagine training for years to slay dragons. With no dragons to fight, that skill is 屠龙之技.',
-      } };
-      return { reminder: { headline: forms.join(' / '), body: teaching } };
-    }
     case 'refresh': {
       if (!input.refresh) throw new Error('Missing refresh target');
       const refresh = demoRefresh(input.refresh);

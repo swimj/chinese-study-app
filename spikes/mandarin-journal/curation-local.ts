@@ -70,6 +70,13 @@ export function initializeCuration(db: DatabaseSync) {
   initializeRequests(db);
   // An older server may still own a comparison or request writer outside
   // SQLite. Its publication must obey the new policy even on that connection.
+  db.exec(`CREATE TRIGGER IF NOT EXISTS retire_reminders
+    AFTER UPDATE OF status ON curation_preparations
+    WHEN NEW.status='ready' AND (NEW.card->>'kind'='reminder' OR NEW.plan->>'$.group.introduction'='reminder')
+    BEGIN
+      UPDATE practice_requests SET decision=NULL WHERE decision=NEW.decision;
+      UPDATE curation_preparations SET status='invalidated',detail='Reminder retired' WHERE decision=NEW.decision;
+    END`);
   if (openWritingEnabled) db.exec('DROP TRIGGER IF EXISTS pause_open_writing');
   else db.exec(`CREATE TRIGGER IF NOT EXISTS pause_open_writing
     AFTER UPDATE OF status ON curation_preparations

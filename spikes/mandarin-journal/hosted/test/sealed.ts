@@ -1,3 +1,4 @@
+import { recordOldReminder } from '../../test/legacy-reminders.ts';
 import { randomUUID } from 'node:crypto';
 import { mkdirSync, mkdtempSync, realpathSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -228,6 +229,7 @@ export async function sealedJournal(release = 'seed', { pending = true, marker =
     ]));
     if (pending) {
       scheduleReview(db);
+      recordOldReminder(db);
       const card = { ...JSON.parse(String(db.prepare('select body from practice_attempts where id=?').get(answer.id)!.body)).card,
         id: randomUUID() };
       const receipt = { id: randomUUID(), type: 'answer', cardId: card.id, answer: '待定' };

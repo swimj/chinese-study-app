@@ -131,13 +131,10 @@ if (process.argv[2] === 'preparation') {
     journal.close();
   }
 } else if (process.argv[2] === 'keyboard') {
-  // Keep only learner requests until the reminder has its teaching receipt.
+  // Keep only learner requests until the scripted deck is ready.
   await buildFixture(process.env.JOURNAL_DB, input => demoCuration({ ...input, vacancies: 0 }));
-  // This journey opens the tutor halfway through practice. Model a learner
-  // who already read these replies, so viewport height cannot change which
-  // previously taught points are eligible for the reminder shortcuts.
   const journal = openJournal(process.env.JOURNAL_DB, {
-    ...demo, compare: lessonDeck('分心', '透透气', '屠龙之技', '报备', '一群', '车票'),
+    ...demo, compare: lessonDeck('分心', '透透气', '报备', '一群', '车票'),
   });
   try {
     seedTicket();

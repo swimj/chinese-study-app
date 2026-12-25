@@ -34,7 +34,7 @@ export function requested(plan: Pick<Selection, 'members'>) {
 }
 
 // Also recognize pending and ready reviews selected by older comparisons.
-// A read check or reminder on that same candidate still belongs to the tutor.
+// A read check on that same candidate still belongs to the tutor.
 export function recallIntroduction({ introduction, objectives }: Pick<Selection['group'], 'introduction' | 'objectives'>) {
   return introduction === 'refresh' ||
     introduction === 'direct' && !(objectives.length === 1 && objectives[0] === 'recognition');

@@ -83,11 +83,13 @@ When no established target supports the requested comparison or pattern, [practi
 
 New cards mark `sourceIsEncounter` and store the original encounter in `source`, or an empty string when none is available. Feedback, Show me, observations and follow-ups use only marked sources. Older cards keep their stored text. Session skips and writing counts use the selection key independently of the card text.
 
-## Read checks, reminders and open work
+## Read checks and open work
 
-**Read checks** require two [distinct lookup sources](../../lookup-encounters.ts) for a sense or a vocabulary lesson within the last 14 local calendar days. Each reading, practice card or individual Tutor or Talk message counts once. Without a sense ID, lookup samples must agree on reading and meaning. [Selection](../../read-checks.ts) keeps the latest eligible sense per form and uses a matching example when available. **Knew it** suppresses checks and reminders for that form for seven local days. **Didn't know** adds no cooldown. Daily mix allows up to three checks in the current deck per waking day.
+**Read checks** require two [distinct lookup sources](../../lookup-encounters.ts) for a sense or a vocabulary lesson within the last 14 local calendar days. Each reading, practice card or individual Tutor or Talk message counts once. Without a sense ID, lookup samples must agree on reading and meaning. [Selection](../../read-checks.ts) keeps the latest eligible sense per form and uses a matching example when available. **Knew it** suppresses checks for that form for seven local days. **Didn't know** adds no cooldown. A flag discounts the response. Daily mix allows up to three checks in the current deck per waking day.
 
-**Reminders** require a teaching citation for the focus. [The journal](../../journal.ts) writes a `reminder` event. [Return intervals](../../reminders.ts) use the latest unflagged response per piece, lookup group or taught focus. **Good reminder** sets three days and **I've got this** sets 21. Flags also discount read-check responses.
+**Earlier reminders.** The [journal](../../journal.ts) removes unanswered reminders from the active deck and queue on startup, preserving completed cards and feedback. In the same transaction the [worker](../../curation-worker.ts) invalidates their preparations and any other ready or unfinished reminders. Unanswered requests return to comparison without a failure notice. The journal records no skip, miss or response. A later comparison can choose an exercise for the point.
+
+Past responses and their links survive. [Practice history](../../practice.ts) still counts unflagged responses as exposure to the expressions shown. They carry no recall credit.
 
 ### Counting active practice
 

@@ -55,7 +55,7 @@ export type Pass = {
 };
 // Saved plans and previews can predate the current response schema.
 type RecordedGroup = Omit<Group, 'introduction'> & {
-  introduction: Group['introduction'] | 'revision';
+  introduction: Group['introduction'] | 'revision' | 'reminder';
 };
 export type HistoricalDecision = { id: string; revision: string; group: RecordedGroup; members: Candidate[] };
 

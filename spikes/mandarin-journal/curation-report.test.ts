@@ -53,7 +53,7 @@ test('offline CLI compares the actual fixture without changing the database, led
   const file = path + '.curation.json';
   const report = JSON.parse(readFileSync(file, 'utf8'));
   assert.equal(statSync(file).mode & 0o777, 0o600);
-  assert.equal(report.version, 'curate-v14');
+  assert.equal(report.version, 'curate-v15');
   assert.equal(report.feasibilityChecked, false);
   assert.equal(report.counts.selected, 0, 'the scripted lesson is already covered');
   const trace = traceReport(path, ['--report', file]);
@@ -247,7 +247,7 @@ test('one strong tutor request across sources, with membership and objective che
   lookup('青');
   ledger.flag(lookup('清'));
   setDecisionKey(t, 'OPENAI_API_KEY', 'stub-key');
-  const head = { taughtAt: null, focus: 'Distinguish color words', introduction: 'reminder',
+  const head = { taughtAt: null, focus: 'Distinguish color words', introduction: 'direct',
     objectives: ['contrast', 'refinement'], rationale: 'The save and question converge.' };
   const response = (overrides: object = {}) => ({ additions: [{ ...head, members: ['C1', 'C2'], ...overrides }] });
   let raw: unknown = response();
@@ -256,8 +256,10 @@ test('one strong tutor request across sources, with membership and objective che
     assert.equal(request.model, TUTOR_MODEL);
     assert.equal(request.store, false);
     assert.equal(request.text.format.strict, true);
-    assert.doesNotMatch(JSON.stringify(request.text.format.schema), /"revision"/);
-    assert.doesNotMatch(request.instructions, /standalone sentence revision|open writing|everyday question/i);
+    assert.doesNotMatch(JSON.stringify(request.text.format.schema), /"revision"|"reminder"/);
+    assert.doesNotMatch(request.instructions, /standalone sentence revision|open writing|everyday question|remind/i);
+    assert.match(request.instructions, /only Mandarin language points/);
+    assert.match(request.instructions, /completeness, logic, argument quality/);
     assert.deepEqual(request.text.format.schema.required, ['additions']);
     assert.equal(request.text.format.schema.properties.additions.maxItems, 20);
     const input: CurationView = JSON.parse(request.input);
@@ -268,12 +270,12 @@ test('one strong tutor request across sources, with membership and objective che
   });
   const summary = await curationReport(path, args);
   assert.equal(http.mock.callCount(), 1);
-  assert.match(summary, /C1 \+ C2 · contrast \+ refinement · lesson/);
+  assert.match(summary, /C1 \+ C2 · contrast \+ refinement · direct/);
   assert.ok(!summary.includes('A private comparison'));
   const previous = readFileSync(out, 'utf8');
   const { input, usage } = JSON.parse(previous);
   assert.equal(usage.input, 100);
-  assert.ok(decisions(input, raw)[0].adjustment);
+  assert.throws(() => decisions(input, response({ introduction: 'reminder' })), /valid additions/);
   assert.throws(() => decisions(input, response({ introduction: 'revision' })), /valid additions/);
   assert.throws(() => decisions(input, response({ members: ['C1', 'C1'] })), /repeated/);
   assert.throws(() => decisions(input, response({ taughtAt: 2 })), /Teaching event/);
@@ -409,19 +411,21 @@ test('a practice lookup can cite the source card’s feedback without inheriting
   assert.deepEqual(input.candidates[0].lookupCardEvents, [1]);
   assert.deepEqual(input.evidence[0].targets, ['方法']);
   const raw = { additions: [{ members: ['C1'], taughtAt: 33,
-    focus: 'Recall 办法 in context', objectives: ['recognition'], introduction: 'reminder',
+    focus: 'Recall 办法 in context', objectives: ['recognition'], introduction: 'direct',
     rationale: 'The earlier feedback discussed the sense.' }] };
   assert.throws(() => decisions(curationView(input), raw), /Teaching event/);
   input.candidates[0].teaching = [{ id: 33, objective: 'Understand 办法', excerpt: '办法 is a way to solve a problem.' }];
   const [group] = decisions(curationView(input), raw);
   assert.equal(group.taughtAt, 33);
-  assert.equal(group.introduction, 'reminder');
+  assert.equal(group.introduction, 'direct');
   assert.ok(!('reminder' in group));
   assert.throws(() => decisions(curationView(input), { additions: [{ ...raw.additions[0], reminder: 'old text' }] }),
     /valid additions/);
   input.candidates[0].teaching = [{ id: 33, objective: 'Expected answer only', excerpt: '办法' }];
   const [bare] = decisions(curationView(input), raw);
-  assert.equal(bare.introduction, 'lesson', 'the answer alone did not teach this distinction');
+  assert.equal(bare.introduction, 'direct', 'no automatic lesson substitution');
+  assert.throws(() => decisions(curationView(input), { additions: [{ ...raw.additions[0], introduction: 'reminder' }] }),
+    /valid additions/);
 });
 
 test('lookup senses and private observations have stable identity independent of response order and no learning side effects', t => {

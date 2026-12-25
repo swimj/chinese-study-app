@@ -60,7 +60,6 @@ export async function finishFixtureCard(j: Journal, path: string) {
   const card = j.get().practice.card!;
   if (card.kind === 'lesson') await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
   else if (card.kind === 'refresh') await j.act({ id: randomUUID(), type: 'refreshChoice', cardId: card.id, choice: 'remembered' });
-  else if (card.kind === 'reminder') await answerAndNext(j, "I've got this");
   else if (card.kind === 'read') {
     await j.act({ id: randomUUID(), type: 'reveal', cardId: card.id });
     await answerAndNext(j, 'Knew it');

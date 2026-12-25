@@ -26,8 +26,7 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
   const calls: TurnContext['trigger'][] = [];
   const j = openJournal(path, {
     mode: 'demo',
-    // Script read checks ahead of competing reminders so the tests exercise
-    // their cap and the exact-form reservations in both directions.
+    // Prioritize read checks to exercise the cap and form reservations.
     compare: input => demoCuration({ ...input, candidates: [
       ...input.candidates.filter(c => c.readCheck), ...input.candidates.filter(c => !recognitionOnly && !c.readCheck),
     ] }),
@@ -94,8 +93,6 @@ function setup(t: TestContext, respond?: (turn: TurnContext) => TutorResult | un
 test('a Read check needs distinct sources and records recognition only after reveal', async t => {
   // The learner starts on October 31, before the clocks change in New York.
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-01T03:30:00Z') });
-  // Keep the scripted comparison on recognition. A reminder prepared
-  // during cooldown would still cover this sense after the wait.
   const { j, db, calls, tap, start, freshDailyMix, reveal, next } = setup(t, undefined, undefined, true);
   await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
   const form = '氍毹';
@@ -186,7 +183,7 @@ test('reveal can supply a missing pronunciation from the local practice catalog'
   assert.equal((await reveal(card.id)).practice.card?.readCheck?.pinyin, 'luò');
 });
 
-test('removing a read check also retires its reminder after new reading evidence earns admission', async t => {
+test('removing a read check keeps the form out of practice after new reading evidence earns admission', async t => {
   const form = '屠龙之技';
   let admit = false;
   const { j, db, tap, settle, start, freshDailyMix, next, reveal } = setup(t, ctx => {
@@ -203,7 +200,7 @@ test('removing a read check also retires its reminder after new reading evidence
   assert.ok(read?.readCheck?.form === form);
   const removed = await j.act({ id: randomUUID(), type: 'withdrawAdmission', cardId: read.id });
   assert.deepEqual(removed.attempts, []);
-  assert.equal(removed.practice.card?.reminder?.form, '蜘蛛', 'the other reminder stays in the session');
+  assert.equal(removed.practice.card, null);
   admit = true;
   tap(form, 'third');
   for (const source of ['first', 'second']) tap('屠龙', source);
@@ -213,23 +210,20 @@ test('removing a read check also retires its reminder after new reading evidence
   assert.ok(component?.readCheck?.form === '屠龙');
   await reveal(component.id);
   await j.act({ id: randomUUID(), type: 'answer', cardId: component.id, answer: known });
-  const reminder = await next(component.id);
-  assert.ok(reminder?.reminder?.form === '蜘蛛');
-  await j.act({ id: randomUUID(), type: 'answer', cardId: reminder.id, answer: 'Good reminder' });
-  assert.equal(await next(reminder.id), null, 'no read check, lesson or reminder for the removed spelling');
+  assert.equal(await next(component.id), null, 'no read check or lesson for the removed spelling');
 });
 
-test('Read cards share forms with reminders and a resumed sitting keeps the same session cap', async t => {
+test('A resumed sitting keeps the same session cap', async t => {
   const { j, tap, settle, start, freshDailyMix, reveal, next } = setup(t);
   const shared = '屠龙之技';
   const reads = [shared, '氍毹', '糖葫芦'];
-  const ordinaryReminder = '蜘蛛';
-  for (const form of [shared, ordinaryReminder]) {
+  const savedOnly = '蜘蛛';
+  for (const form of [shared, savedOnly]) {
     await j.act({ id: randomUUID(), type: 'addWord', text: form, context: '我看到了' + form + '。' });
     await settle();
     assert.equal(j.confirmDisplay([{ kind: 'tutor', id: j.get().tutor.at(-1)!.id! }]), 1);
   }
-  assert.ok(j.get().saved.some(item => item.title === ordinaryReminder && item.word?.meaning));
+  assert.ok(j.get().saved.some(item => item.title === savedOnly && item.word?.meaning));
   for (const form of reads) {
     tap(form, 'one');
     tap(form, 'two');
@@ -246,11 +240,7 @@ test('Read cards share forms with reminders and a resumed sitting keeps the same
     card = await next(card.id);
   }
   assert.deepEqual(seen, new Set(reads));
-  assert.ok(card?.kind === 'reminder');
-  assert.equal(card.reminder?.form, ordinaryReminder, 'a Read form does not also appear as a reminder');
-  await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: 'Good reminder' });
-  const wrapped = await j.act({ id: randomUUID(), type: 'wrapPractice', sessionId: j.get().practice.session!.id });
-  assert.equal(wrapped.practice.done, true);
+  assert.equal(card, null, 'a displayed explanation alone adds no extra card');
 
   const added = '砂锅';
   tap(added, 'one');

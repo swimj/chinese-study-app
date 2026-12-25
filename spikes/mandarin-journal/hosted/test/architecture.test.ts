@@ -9,7 +9,6 @@ test('shared learning workflows depend on repository operations, never database 
     'record',
     'teaching-events',
     'read-checks',
-    'reminders',
     'curation-worker',
     'curation-history',
     'curation-pool',

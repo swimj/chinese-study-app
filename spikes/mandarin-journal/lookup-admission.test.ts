@@ -51,7 +51,7 @@ function setup(t: TestContext, respond = (ctx: TurnContext): TutorResult => demo
   return { j, db, ledger, calls, tap, settle, start };
 }
 
-test('Daily mix teaches an admitted lookup and offers a declined lookup with its reading sentence', async t => {
+test('Daily mix teaches an admitted lookup and leaves a declined lookup with no eligible exercise out', async t => {
   const { j, db, ledger, calls, tap, start } = setup(t);
   const sentence = '戏开场前，师傅把氍毹铺好。';
   // Independent earlier read help, left before self-assessment. Repeated
@@ -78,14 +78,8 @@ test('Daily mix teaches an admitted lookup and offers a declined lookup with its
   assert.deepEqual(events(db), []);
   assert.deepEqual(j.get().saved, []);
   const next = await j.act({ type: 'next', cardId: lesson.id, id: randomUUID() });
-  const reminder = next.practice.card;
-  assert.equal(reminder?.kind, 'reminder');
-  assert.equal(reminder.reminder?.form, '氍毹');
-  assert.equal(calls.find(c => c.trigger === 'reminder' && c.reminder?.forms.includes('氍毹'))?.reminder?.encounter, sentence);
-  assert.equal(reminder.reminder?.context, undefined);
-  assert.equal(reminder.reminder?.meaning, meaning);
-  await j.act({ type: 'answer', cardId: reminder.id, answer: "I've got this", id: randomUUID() });
-  assert.deepEqual(events(db).map(e => e.kind), ['lesson', 'reminder']);
+  assert.notEqual(next.practice.card?.kind, 'reminder');
+  assert.deepEqual(events(db).map(e => e.kind), ['lesson']);
   assert.deepEqual([...ledger.rows()], before);
 });
 

@@ -19,7 +19,6 @@ import type { AlternativeJudgment, AmbiguousCueJudgment, FeedbackCallback, Retry
 import type { Notice, NoticeRequest } from './situations/notice.ts';
 import type { ContrastLessonRequest, ContrastLesson } from './situations/contrast-lesson.ts';
 import type { CorrectionLessonRequest, CorrectionLesson } from './situations/correction-lesson.ts';
-import type { ReminderRequest, ReminderCopy } from './situations/reminder.ts';
 import type { RawBeat } from './situations/teach.ts';
 import type { RefreshRequest, RefreshPair } from './situations/refresh.ts';
 import type { WordVariantRequest, WordVariantExample } from './situations/word-variant.ts';
@@ -44,7 +43,7 @@ export class RejectedDraft extends Error {
 }
 
 export interface TurnContext {
-  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'notice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'reminder' | 'refresh' | 'wordVariant' | 'admit';
+  trigger: 'externalTriage' | 'capture' | 'guidedAsk' | 'ask' | 'miss' | 'reveal' | 'practice' | 'topicPreference' | 'reflect' | 'answer' | 'wordIntake' | 'notice' | 'teach' | 'correctionLesson' | 'contrastLesson' | 'refresh' | 'wordVariant' | 'admit';
   /** Normalized JPEG bytes for the current submission. */
   image?: Buffer;
   earlierImage?: { label: string; bytes: Buffer };
@@ -57,7 +56,6 @@ export interface TurnContext {
   correctionLesson?: CorrectionLessonRequest;
   contrastLesson?: ContrastLessonRequest;
   refresh?: RefreshRequest;
-  reminder?: ReminderRequest;
   preparationRetry?: PreparationRetry;
   wordVariant?: WordVariantRequest;
   reveal?: RevealCard;
@@ -127,7 +125,6 @@ export type TutorResult = {
   /** Feedback on an open answer: whether the reply landed as an apt response. */
   landed?: boolean | null;
   notice?: Notice | null;
-  reminder?: ReminderCopy;
   beats?: RawBeat[] | null;
   correctionLesson?: CorrectionLesson | null;
   contrastLesson?: ContrastLesson | null;
@@ -298,7 +295,7 @@ export async function runSituation(name: SituationName, input: TurnContext, onRe
     let invalid: RejectedDraft | undefined;
     const result = await journalRunner.run(agent, messages, {
       ...options,
-      errorHandlers: input.writer || input.reminder || input.contrastLesson ? {
+      errorHandlers: input.writer || input.contrastLesson ? {
         invalidFinalOutput({ runData }) {
           const message = runData.rawResponses.at(-1)?.output.findLast(item => item.type === 'message');
           const raw = message?.type === 'message' && message.role === 'assistant'

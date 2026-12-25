@@ -1,64 +1,22 @@
+import { recordOldReminder, reminder, reminderDeck } from './test/legacy-reminders.ts';
+import { demo, fixture, idle, start, type Journal } from './test/curation.ts';
 import assert from 'node:assert/strict';
 import { randomUUID } from 'node:crypto';
-import { mkdtempSync, rmSync } from 'node:fs';
-import { tmpdir } from 'node:os';
-import { join } from 'node:path';
-import { DatabaseSync } from 'node:sqlite';
-import test, { type TestContext } from 'node:test';
+import type { DatabaseSync } from 'node:sqlite';
+import test from 'node:test';
 import { openJournal } from './journal.ts';
 import { seedFinishedSession } from './test/queued.ts';
 import { GRADUATION_VERSION } from './lifecycle.ts';
-import { demoFriend, demoTutor } from './practice.ts';
-import { addJudgment, appendEvent, eventById, events, judgments } from './record.ts';
-import type { TurnContext, TutorResult } from './tutor.ts';
+import { catalogue, demoTutor, practiceHistoryByForm } from './practice.ts';
+import { addJudgment, appendEvent, events, upsertTarget } from './record.ts';
 
-type Journal = ReturnType<typeof openJournal>;
 const quietForm = '屠龙之技';
 const encounter = 'I came across 屠龙之技 in a literary footnote.';
-const good = 'Good reminder';
-const known = "I've got this";
-
-function setup(t: TestContext, tutor?: (ctx: TurnContext) => TutorResult) {
-  const folder = mkdtempSync(join(tmpdir(), 'journal-reminders-'));
-  const path = join(folder, 'journal.db');
-  const calls: TurnContext['trigger'][] = [];
-  const j = openJournal(path, {
-    mode: 'demo',
-    friend: async ctx => demoFriend(ctx),
-    tutor: async ctx => {
-      calls.push(ctx.trigger);
-      return tutor?.(ctx) ?? demoTutor(ctx);
-    },
-  });
-  const record = new DatabaseSync(path);
-  t.after(() => {
-    record.close();
-    j.close();
-    rmSync(folder, { recursive: true, force: true });
-  });
-  return { j, record, calls };
-}
-
-async function settle(j: Journal) {
-  for (let i = 0; i < 100 && j.busy(); i++) await new Promise(resolve => setTimeout(resolve, 20));
-  assert.equal(j.busy(), false, 'background work should finish');
-}
-
-async function saveQuietWord(j: Journal) {
-  await settle(j); // Avoid preparing other material before intake finishes.
-  await j.act({ id: randomUUID(), type: 'capture', text: quietForm, context: encounter });
-  await settle(j);
-  const piece = j.get().saved.find(item => item.title === quietForm);
-  assert.ok(piece?.word?.meaning, 'the intake kept a word with its meaning');
-  const reply = j.get().tutor.at(-1)!;
-  assert.equal(j.confirmDisplay([{ kind: 'tutor', id: reply.id! }]), 1);
-  return { pieceId: piece.id, form: quietForm };
-}
 
 async function dailyMix(j: Journal) {
   await j.curate();
   await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' });
-  await settle(j);
+  await idle(j);
   return j.get().practice.card;
 }
 
@@ -67,11 +25,11 @@ async function freshDailyMix(j: Journal, record: DatabaseSync) {
   return dailyMix(j);
 }
 
-test('a generated reply allows no reminder until its first confirmed display', async t => {
-  const { j, record } = setup(t);
-  await settle(j);
+test('a teaching receipt alone never fills an opening', async t => {
+  const { j, db: record } = fixture(t, demo);
+  await idle(j);
   await j.act({ id: randomUUID(), type: 'capture', text: quietForm, context: encounter });
-  await settle(j);
+  await idle(j);
   const reply = j.get().tutor.at(-1)!;
   assert.ok(reply.id && reply.text.includes(quietForm));
   assert.equal(await dailyMix(j), null, 'the unseen explanation is not teaching');
@@ -80,196 +38,23 @@ test('a generated reply allows no reminder until its first confirmed display', a
   const receipt = { kind: 'tutor' as const, id: reply.id };
   assert.equal(j.confirmDisplay([receipt]), 1);
   assert.equal(j.confirmDisplay([receipt]), 0, 'a second display does not create new evidence');
-  const card = await freshDailyMix(j, record);
-  assert.equal(card?.reminder?.form, quietForm);
-  const evidence = record.prepare(`SELECT t.excerpt FROM curation_servings s
-    JOIN curation_decisions d ON d.id=s.decision
-    JOIN opportunity_teaching o ON o.revision=d.revision AND o.teaching_id=d.body_json->>'$.taughtAt'
-    JOIN teaching_events t ON t.id=o.teaching_id WHERE s.card=?`).get(card.id);
-  assert.equal(evidence?.excerpt, reply.text, 'the served decision cites that exact explanation');
-});
-
-for (const [response, eligibleAt] of [
-  [good, '2026-11-03T05:00:00Z'],
-  [known, '2026-11-21T05:00:00Z'],
-]) {
-  test(`${response} records a neutral response and sets a local-day cooldown`, async t => {
-    // This instant is October 31 in New York, the night before the clocks change.
-    t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-01T03:30:00Z') });
-    const { j, record, calls } = setup(t);
-    await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'America/New_York' });
-    const reminder = await saveQuietWord(j);
-    assert.deepEqual(j.priority(), [], 'looking up the quiet word did not admit it for recall');
-    const before = j.get();
-    const callsBefore = calls.length;
-
-    await j.curate();
-    assert.deepEqual(calls.slice(callsBefore), ['reminder'], 'background preparation writes the card');
-    const card = (await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card;
-    assert.ok(card?.kind === 'reminder');
-    assert.notEqual(card.prompt, quietForm);
-    assert.deepEqual(card.reminder, { ...reminder, meaning: 'Imagine training for years to slay dragons. With no dragons to fight, that skill is 屠龙之技.' });
-    assert.deepEqual(card.answerReading, { form: quietForm, pinyin: 'túlóngzhījì' });
-    assert.deepEqual(card.choices, [good, known]);
-    await assert.rejects(j.act({ id: randomUUID(), type: 'reveal', cardId: card.id }), /reminder response/);
-    await assert.rejects(j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: quietForm }), /reminder response/);
-    const answer = { id: randomUUID(), type: 'answer' as const, cardId: card.id, answer: response };
-    const answered = await j.act(answer);
-    assert.deepEqual(calls.slice(callsBefore), ['reminder'], 'serving and answering use the prepared card');
-    assert.ok(answered.practice.result, 'the choice reaches the normal result state');
-    assert.equal(answered.practice.result.correct ?? null, null, 'neither response has a grade');
-    assert.equal(answered.attempts.at(-1)?.id, answer.id, 'the response can be flagged through its attempt');
-    assert.equal(answered.attempts.at(-1)?.answer, response);
-    const replayed = await j.act(answer);
-    assert.equal(replayed.attempts.length, before.attempts.length + 1);
-    await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
-    await settle(j);
-
-    const responses = events(record).filter(e => e.kind === 'reminder');
-    assert.equal(responses.length, 1, 'replaying the answer appends nothing');
-    const [event] = responses;
-    assert.ok(event);
-    assert.equal(event.id, answer.id);
-    assert.equal(event.text, response);
-    assert.equal(event.context.pieceId, reminder.pieceId);
-    assert.deepEqual(event.targets, []);
-    assert.ok(!judgments(record).some(entry => entry.eventId === answer.id));
-    assert.deepEqual(j.priority(), []);
-    assert.deepEqual(j.get().tutor, before.tutor, 'a reminder starts no tutor follow-up');
-    assert.equal(j.get().notice, before.notice);
-    assert.equal(event.context.form, quietForm);
-    assert.equal(event.context.headline, card.prompt);
-    assert.notEqual(j.get().practice.card?.kind, 'reminder', 'the session does not repeat its only reminder');
-
-    t.mock.timers.setTime(Date.parse(eligibleAt) - 60_000);
-    assert.notEqual((await freshDailyMix(j, record))?.kind, 'reminder', 'still cooling down a minute before local midnight');
-    t.mock.timers.setTime(Date.parse(eligibleAt));
-    const returned = await freshDailyMix(j, record);
-    assert.equal(returned?.kind, 'reminder', 'the same saved word returns on its eligible local day');
-    assert.equal(returned?.reminder?.pieceId, reminder.pieceId);
-  });
-}
-
-test('a rejected incomplete card goes back to the writer with its original wording and reason', async t => {
-  const requests: TurnContext[] = [];
-  const previousAttempt = { headline: '', body: 'A skill you can never use.' };
-  const { j } = setup(t, ctx => {
-    if (ctx.trigger !== 'reminder') return demoTutor(ctx);
-    requests.push(ctx);
-    return requests.length === 1 ? { reminder: previousAttempt } : demoTutor(ctx);
-  });
-  await saveQuietWord(j);
-  await j.curate();
-  assert.equal(requests.length, 2);
-  assert.deepEqual(requests[1].preparationRetry?.rejectedDraft, { reminder: previousAttempt });
-  assert.match(requests[1].preparationRetry!.reason, /headline and a body/);
-});
-
-test('a flagged reminder response has no effect on when its piece can return', async t => {
-  let drafts = 0;
-  const { j, record } = setup(t, ctx => ctx.trigger === 'reminder'
-    ? { reminder: { headline: 'A useless skill ' + ++drafts, body: '屠龙之技 describes a skill with no practical use.' } }
-    : demoTutor(ctx));
-  const piece = await saveQuietWord(j);
-  const card = await dailyMix(j);
-  assert.ok(card?.kind === 'reminder');
-  assert.equal(card.reminder?.pieceId, piece.pieceId);
-  const attemptId = randomUUID();
-  await j.act({ id: attemptId, type: 'answer', cardId: card.id, answer: known });
-  const flagId = randomUUID();
-  const flagged = await j.act({ id: flagId, type: 'flagExercise', attemptId });
-  assert.ok(flagged.attempts.find(attempt => attempt.id === attemptId)?.flagged);
-  assert.equal(eventById(record, flagId)?.ref, attemptId);
-  assert.equal(eventById(record, attemptId)?.kind, 'reminder', 'flagging preserves the response in the record');
-  await j.curate();
-  assert.ok(drafts > 1, 'another headline was prepared for the same word');
-  await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
-  await settle(j);
-  assert.notEqual(j.get().practice.card?.kind, 'reminder', 'flagging does not repeat the card in the same session');
-  assert.equal((await freshDailyMix(j, record))?.reminder?.pieceId, piece.pieceId);
-  assert.deepEqual(j.priority(), []);
-});
-
-test('skipping a tracked word today excludes an already written reminder with a different headline', async t => {
-  t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-12-10T18:00:00Z') });
-  const { j, record } = setup(t);
-  await saveQuietWord(j);
-  await j.curate();
-  const prepared = record.prepare("SELECT card FROM curation_preparations WHERE status='ready'").get()!;
-  const card = JSON.parse(String(prepared.card));
-  assert.notEqual(card.prompt, quietForm);
-  assert.equal(card.reminder.form, quietForm);
-  appendEvent(record, { id: randomUUID(), at: new Date().toISOString(), kind: 'skip',
-    surface: 'practice', text: '', targets: [quietForm] });
-  assert.equal((await j.act({ id: randomUUID(), type: 'practice', mode: 'Daily mix' })).practice.card, null);
-  await settle(j);
-  assert.equal(record.prepare("SELECT card->>'id' id FROM curation_preparations WHERE status='ready'").get()?.id, card.id);
-  t.mock.timers.tick(86_400_000);
-  assert.equal((await dailyMix(j))?.id, card.id);
-});
-
-test('a reminder cannot block a lesson earned by a later encounter', async t => {
-  let admit = false;
-  const { j, record } = setup(t, ctx => ctx.trigger === 'admit'
-    ? { admission: { decisions: [{ form: quietForm, admit, reason: 'Reviewed this encounter.' }] } }
-    : demoTutor(ctx));
-  await saveQuietWord(j);
-  const card = await dailyMix(j);
-  assert.ok(card?.kind === 'reminder');
-  await j.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: known });
-  await j.act({ id: randomUUID(), type: 'next', cardId: card.id });
-  await settle(j);
-  admit = true;
-  await j.act({ id: randomUUID(), type: 'addWord', text: quietForm, context: '我们又聊到了屠龙之技。' });
-  await settle(j);
-  const lesson = await freshDailyMix(j, record);
-  assert.equal(lesson?.kind, 'lesson');
-  assert.equal(lesson?.prompt, quietForm);
-});
-
-test('a saved margin passage informs the writer without appearing between headline and body', async t => {
-  const { j } = setup(t, ctx => {
-    if (ctx.trigger === 'reminder') {
-      assert.ok(ctx.reminder?.encounter?.includes(block.text));
-      assert.equal(ctx.reminder?.teaching, '旧报刊亭 means an old newspaper kiosk.');
-      return { reminder: { headline: 'An old newsstand', body: '那家旧报刊亭还在卖报纸。 The old kiosk still sells newspapers.' } };
-    }
-    if (ctx.trigger === 'ask') return { reply: '旧报刊亭 means an old newspaper kiosk.', action: {
-      kind: 'stash', title: '旧报刊亭', detail: 'An old newspaper kiosk.',
-    } };
-    if (ctx.trigger === 'practice') return { reply: '', action: null };
-    return demoTutor(ctx);
-  });
-  const doc = j.get().reading.documents.find(d => d.id === 'riverside-kiosk')!;
-  const block = j.readingParagraphs(doc.id)![0];
-  const quote = '旧报刊亭';
-  const start = block.text.indexOf(quote);
-  const annotation = randomUUID();
-  await j.act({ id: annotation, type: 'annotationPost', message: 'Save 旧报刊亭', askTutor: true,
-    anchor: { surface: 'read', ownerId: doc.id, startId: block.id, endId: block.id,
-      startOffset: start, endOffset: start + quote.length, quote } });
-  await settle(j);
-  assert.equal(j.confirmDisplay([{ kind: 'annotation', id: annotation, index: 1 }]), 1);
-  const card = await dailyMix(j);
-  assert.equal(card?.prompt, 'An old newsstand');
-  assert.equal(card.reminder?.form, quote);
-  assert.equal(card.reminder.context, undefined);
-  assert.match(card.reminder.meaning, /still sells newspapers/);
+  assert.equal(await freshDailyMix(j, record), null);
+  assert.equal(record.prepare('SELECT 1 FROM curation_preparations').get(), undefined);
 });
 
 test('a due recall comes first and the newly taught word’s read check preserves its schedule', async t => {
   t.mock.timers.enable({ apis: ['Date'], now: Date.parse('2026-11-24T12:00:00Z') });
   const form = '值得';
-  const { j, record } = setup(t, ctx => {
+  const { j, db: record } = fixture(t, { ...demo, async tutor(ctx) {
     if (ctx.trigger !== 'practice') return demoTutor(ctx);
     if (ctx.practiceWord?.title !== form) return { reply: '', action: null };
     return { reply: '', action: { kind: 'practice', title: 'Recall', detail: 'Review this expression.', exercise: {
       kind: 'recall', prompt: 'Be worth doing.', answer: form, choices: [], accepted: [], explanation: 'Use 值得.',
     } } };
-  });
+  } });
   await j.act({ id: randomUUID(), type: 'timeZone', timeZone: 'UTC' });
   await j.act({ id: randomUUID(), type: 'addWord', text: form });
-  await settle(j);
+  await idle(j);
   assert.equal(j.priority().find(row => row.target.form === form)?.purpose, 'teach');
 
   // A previous lesson and same-day recall leave a scheduled recall for tomorrow.
@@ -291,7 +76,7 @@ test('a due recall comes first and the newly taught word’s read check preserve
   const answered = await j.act({ id: randomUUID(), type: 'answer', cardId: recall.id, answer: form });
   assert.equal(answered.practice.result?.correct, true);
   await j.act({ id: randomUUID(), type: 'next', cardId: recall.id });
-  await settle(j);
+  await idle(j);
 
   const nextDue = new Date('2026-11-28T12:00:00Z');
   const priority = j.priority(nextDue);
@@ -303,18 +88,84 @@ test('a due recall comes first and the newly taught word’s read check preserve
   assert.equal(read.readCheck.context, undefined, 'the lesson has no recorded encounter sentence');
   await j.act({ id: randomUUID(), type: 'reveal', cardId: read.id });
   await j.act({ id: randomUUID(), type: 'answer', cardId: read.id, answer: "Didn't know" });
-  await settle(j);
+  await idle(j);
   assert.equal(j.priority().find(row => row.target.form === form), undefined);
   assert.deepEqual(j.priority(nextDue), priority, 'recognition changes neither priority nor lifecycle when the recall is due');
-  // A later session can offer a missed word, but a known word also rests from reminders.
+  // A later session can offer a missed word, but a known word rests.
   await j.act({ id: randomUUID(), type: 'next', cardId: read.id });
   const again = await freshDailyMix(j, record);
   assert.ok(again?.kind === 'read');
   await j.act({ id: randomUUID(), type: 'reveal', cardId: again.id });
   await j.act({ id: randomUUID(), type: 'answer', cardId: again.id, answer: 'Knew it' });
   await j.act({ id: randomUUID(), type: 'next', cardId: again.id });
-  const reminder = await freshDailyMix(j, record);
-  assert.notEqual(reminder?.reminder?.form, form);
-  assert.notEqual(reminder?.readCheck?.form, form);
+  assert.equal(await freshDailyMix(j, record), null);
   assert.deepEqual(j.priority(nextDue), priority);
+});
+
+test('upgrade retires unanswered reminders once and preserves an earlier linked response', async t => {
+  const { j, db, path } = fixture(t, demo);
+  for (const [form, gloss] of Object.entries({ 车票: 'Ticket', 机场: 'Airport', 出口: 'Exit' }))
+    upsertTarget(db, { form, gloss, origin: 'noticed', at: new Date().toISOString() });
+  await idle(j);
+  j.close();
+  const rows = db.prepare("SELECT decision FROM curation_preparations WHERE status='ready'").all();
+  assert.equal(rows.length, 3);
+  const [shown, ready, writing] = rows.map(row => String(row.decision));
+  const old = recordOldReminder(db);
+  const before = events(db);
+  const rejected = JSON.stringify([{ outcome: 'rejected', reason: 'Incomplete', reminderDraft: { headline: 'Earlier' } }]);
+  db.prepare("UPDATE curation_preparations SET status='assigned', card=? WHERE decision=?")
+    .run(JSON.stringify(reminder('shown', shown)), shown);
+  db.prepare('UPDATE curation_preparations SET card=? WHERE decision=?')
+    .run(JSON.stringify(reminder('ready', ready)), ready);
+  db.prepare(`UPDATE curation_preparations SET status='selected',card=NULL,attempts=?,
+    plan=json_set(plan,'$.group.introduction','reminder') WHERE decision=?`).run(rejected, writing);
+  db.prepare('UPDATE practice_state SET practice=?, pending=?').run(
+    JSON.stringify(reminderDeck(shown)), JSON.stringify([reminder('parked')]));
+
+  const check = async () => {
+    const resumed = openJournal(path, { ...demo, compare: async () => [] });
+    try {
+      await idle(resumed);
+      const view = resumed.get();
+      assert.equal(view.practice.card?.id, catalogue[0].id);
+      assert.equal(view.practice.session?.finished, 0);
+      assert.equal(view.practice.session?.ready, 0);
+      await assert.rejects(resumed.act({ id: randomUUID(), type: 'answer', answer: 'Good reminder', cardId: 'shown' }),
+        /This exercise changed/);
+      assert.deepEqual(events(db), before);
+      assert.deepEqual(view.attempts.map(a => a.id), [old.id]);
+      assert.deepEqual(resumed.getAttempt(old.id)?.attempt.card.reminder, old.card.reminder);
+      assert.equal(resumed.getAttempt(old.id)?.attempt.answer, old.answer);
+      assert.deepEqual(practiceHistoryByForm(events(db)).get('报刊亭')?.map(e => e.id), [old.id]);
+      const state = db.prepare('SELECT practice,pending,revision FROM practice_state').get()!;
+      assert.equal(state.pending, '[]');
+      assert.deepEqual(JSON.parse(String(state.practice)).cards, [catalogue[0]]);
+      const stock = db.prepare('SELECT decision,status,at,attempts FROM curation_preparations').all();
+      assert.deepEqual(stock.map(row => row.status), Array(3).fill('invalidated'));
+      assert.equal(stock.find(row => row.decision === writing)?.attempts, rejected);
+      return { state, stock };
+    } finally { resumed.close(); }
+  };
+  const first = await check();
+  assert.deepEqual(await check(), first);
+  // An older process finishing its model call cannot publish through its own connection.
+  db.prepare("UPDATE curation_preparations SET status='ready',card=? WHERE decision=?")
+    .run(JSON.stringify(reminder('late')), writing);
+  assert.equal(db.prepare("SELECT 1 FROM curation_preparations WHERE status='ready'").get(), undefined);
+});
+
+test('a request bound to a retired reminder returns for an exercise without a failure notice', async t => {
+  const { j, db, path } = fixture(t, demo);
+  await j.act({ type: 'tutor', id: randomUUID(), surface: 'home', source: '', message: 'Queue practice for 有所.' });
+  await idle(j);
+  j.close();
+  const { decision } = db.prepare('SELECT decision FROM practice_requests').get()!;
+  db.prepare('UPDATE curation_preparations SET card=? WHERE decision=?').run(JSON.stringify(reminder('old')), decision);
+  const resumed = openJournal(path, demo);
+  t.after(() => resumed.close());
+  await idle(resumed);
+  assert.equal((await start(resumed)).practice.card?.kind, 'recall');
+  assert.notEqual(db.prepare('SELECT decision FROM practice_requests').get()?.decision, decision);
+  assert.ok(!resumed.get().activity.some(a => a.text.includes('Couldn’t prepare')));
 });
