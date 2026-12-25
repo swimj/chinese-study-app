@@ -627,6 +627,7 @@ function renderPending() {
 function markBusy(value) {
   if (account?.signal.aborted) return;
   busy = value;
+  get('retry').disabled = value;
   schedulePracticePoll();
   const waiting = value || !state || Boolean(ui.pending);
   const chatting = value && (ui.pending?.type === 'chat' || ui.pending?.type === 'tutor');
@@ -2083,7 +2084,9 @@ async function runAction(action) {
   if (isRetry && (action.type === 'chat' || action.type === 'tutor')) delete get(action.type + '-turn').dataset.action;
   persist();
   markBusy(true);
-  showError('');
+  // Keep the minimized Tutor's notice in place. Showing it again on the next
+  // pointerdown would move the practice controls out from under the click.
+  if (!ui.tutorRetry || get('error-message').textContent !== tutorInterrupted) showError('');
   try {
     // Keep the originating reading link with the pending bookmark for a retry, and off the wire.
     const { bookmarkOrigin, ...request } = action;
@@ -2187,6 +2190,7 @@ async function runAction(action) {
     return false;
   } finally {
     markBusy(false);
+    if (ui.tutorRetry && !ui.pending) displayPendingError();
     // The learner may have left the card before its small response arrived.
     const target = route();
     if (refreshAfterPractice && target.page !== 'practice') await navigate();

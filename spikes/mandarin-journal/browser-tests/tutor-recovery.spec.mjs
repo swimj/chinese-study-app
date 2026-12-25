@@ -76,6 +76,7 @@ for (const partial of [false, true]) {
     await page.locator('.practice-next').click();
     const prompt = page.locator('#practice-body .prompt mark');
     await expect(prompt).toHaveText('分心');
+    await expect(page.locator('#retry')).toBeVisible();
     expect(sent).toHaveLength(1);
     await page.evaluate(() => window.held.finish());
     await page.clock.fastForward(1000);
@@ -97,7 +98,11 @@ for (const partial of [false, true]) {
     await expect(page.locator('#tutor-turn')).toBeHidden();
     const history = page.locator('#tutor-history');
     await expect(history.getByText(question, { exact: true })).toHaveCount(1);
-    await expect(history.getByText(reply, { exact: true })).toHaveCount(1);
+    // The reply also contains an accessible lookup button.
+    await expect(history.locator('.message-text').filter({ hasText: reply })).toHaveCount(1);
+    const { tutor } = await (await page.request.get(fixtureURL + '/api/state')).json();
+    expect(tutor.filter(turn => turn.text === question || turn.text === reply).map(turn => turn.text))
+      .toEqual([question, reply]);
     expect(sent).toEqual([sent[0], sent[0]]);
     if (!partial) await expect(prompt).toHaveText('分心');
   });
