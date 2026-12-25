@@ -9,6 +9,7 @@ import { test } from 'node:test';
 import { isDeepStrictEqual } from 'node:util';
 import type { Pool } from 'pg';
 import { createActivity } from '../../activity.ts';
+import { collectCuration } from '../../curation-pool.ts';
 import { readAttachment, readJpeg } from '../../attachments.ts';
 import { devNotes } from '../../dev-notes.ts';
 import { openJournal, practiceAdmission, practicePriorities } from '../../journal.ts';
@@ -119,6 +120,10 @@ test('a complete import reopens in the Journal with the same records, lookup evi
   });
   const { db } = workspace;
   try {
+    const list = (input: ReturnType<typeof collectCuration>['input']) =>
+      input.candidates.map(c => [c.key, c.eligibility]).sort(([a], [b]) => String(a).localeCompare(String(b)));
+    const sqlite = readDatabase(root, files, source => list(collectCuration(source, join(copy, 'journal.sqlite'), times[1]).input));
+    assert.deepEqual(list(collectCuration(db, workspace, times[1]).input), sqlite);
     const {pid,owner,review_pid,review_owner} = db.rows.curation_worker[0];
     assert.deepEqual([pid,owner,review_pid,review_owner], [null, null, null, null]);
     assert.equal(db.rows.activity_recall_shadows[0].ownerPid, null);

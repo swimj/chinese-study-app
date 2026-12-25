@@ -206,9 +206,25 @@ function passTrace(db: LocalSnapshot, id: string) {
   };
 }
 
-export const previewFormat = 'journal-curation-v4';
+export const previewFormat = 'journal-curation-v5';
 export function isPreviewFormat(format: unknown) {
-  return format === previewFormat || format === 'journal-curation-v3' || format === 'journal-curation-v2' || format === 'journal-curation-v1';
+  return format === previewFormat || typeof format === 'string' && /^journal-curation-v[1-4]$/.test(format);
+}
+
+function listTrace(snapshot?: CurationInput, form?: string) {
+  if (!snapshot) return [];
+  const lines: string[] = [];
+  for (const c of snapshot.candidates) {
+    const state = c.eligibility;
+    if (!state || form && !c.forms.includes(form)) continue;
+    lines.push(`  ${state.open ? 'On' : 'Off'} list · ${c.label} · ${c.key} · ${state.reason}` +
+      (state.event ? ' · event ' + state.event : '') + (state.decision ? ' · decision ' + state.decision : ''));
+    if (state.released) lines.push(`    Released ${state.released.decision} · ${state.released.reason}`);
+  }
+  for (const [word, reason] of Object.entries(snapshot.excluded)) {
+    if (!form || word === form) lines.push(`  Off list · ${word} · ${reason}`);
+  }
+  return lines;
 }
 
 function verdict(group: RecordedGroup) {
@@ -226,7 +242,7 @@ function tracePreview(path: string, json: boolean) {
     throw new Error('Expected a private curation report.');
   if (json) return JSON.stringify(report, null, 2);
   const groups: RecordedGroup[] = report.groups;
-  return ['Dry run · ' + report.model + ' · ' + report.version, 'Card feasibility was not checked.', ...groups.map(g =>
+  return ['Dry run · ' + report.model + ' · ' + report.version, 'Card feasibility was not checked.', ...listTrace(report.snapshot), ...groups.map(g =>
     g.members.map(m => m.id).join(' + ') + ' · ' + verdict(g) +
       ' · ' + g.focus + ' · ' + g.rationale)].join('\n');
 }
@@ -272,6 +288,7 @@ export function traceReport(path: string, args: string[]) {
         for (const item of pass.stock.held) lines.push(`    Held ${item.decision} · ${item.reason}`);
         for (const item of pass.stock.retired) lines.push(`    Retired ${item.decision} · ${item.reason}`);
       }
+      lines.push(...listTrace(pass.snapshot, report.form));
       if (pass.failure) lines.push(`  Failed · ${pass.failure}`);
       for (const { id, revision, group, forms, preparation } of pass.decisions) {
         if (report.form && !forms.includes(report.form)) continue;

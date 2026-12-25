@@ -1,3 +1,4 @@
+import type { Store } from '../unit.ts';
 import { randomUUID } from 'node:crypto';
 import type { DatabaseSync } from 'node:sqlite';
 import type { openJournal } from '../journal.ts';
@@ -8,7 +9,7 @@ import type { TurnContext } from '../tutor.ts';
 import { seedQueued } from './queued.ts';
 
 // One clean recall under policy A leaves the second due a calendar day later.
-export function scheduledWord(db: DatabaseSync, form: string, gloss: string, clean = '2026-12-11') {
+export function scheduledWord(db: Store, form: string, gloss: string, clean = '2026-12-11') {
   const at = new Date(Date.parse(clean + 'T12:00:00Z') - 86_400_000).toISOString();
   upsertTarget(db, { form, origin: 'noticed', at, gloss });
   appendEvent(db, { kind: 'lesson', id: randomUUID(), at, surface: 'practice', text: '', targets: [form],
@@ -16,7 +17,7 @@ export function scheduledWord(db: DatabaseSync, form: string, gloss: string, cle
   cleanRecall(db, form, clean + 'T12:00:00.000Z');
 }
 
-export function cleanRecall(db: DatabaseSync, form: string, at: string) {
+export function cleanRecall(db: Store, form: string, at: string) {
   const eventId = randomUUID();
   appendEvent(db, { kind: 'answer', id: eventId, at, surface: 'practice', text: form, targets: [form], context: { kind: 'recall' } });
   addJudgment(db, { id: randomUUID(), eventId, at, source: 'rule:recall-v1', body: { correct: true, targets: [form] } });

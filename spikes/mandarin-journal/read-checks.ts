@@ -10,6 +10,13 @@ const RECENT_LESSON_DAYS = 14;
 const MIN_LOOKUP_SOURCES = 2;
 
 export type ReadCheck = { form: string; meaning: string; pinyin?: string; context?: string; contextStart?: number };
+function coolingKey(form: string, meaning: unknown, pinyin: unknown) {
+  return meaning ? JSON.stringify([form, meaning, pinyin || null]) : form;
+}
+export function isCooling(cooling: ReadonlySet<string>, check: ReadCheck) {
+  return cooling.has(check.form) || cooling.has(coolingKey(check.form, check.meaning, check.pinyin)) ||
+    cooling.has(coolingKey(check.form, check.meaning, undefined));
+}
 type SavedLesson = (form: string, savedWordId: string | undefined, taughtAt: string) =>
   { meaning?: string; pinyin?: string; context?: string } | undefined;
 
@@ -18,7 +25,8 @@ export function coolingReadForms(db: Store, now: Date, zone: string): Set<string
   const cooling = new Set<string>();
   for (const event of unflagged(db, 'answer', addDays(today, -READ_CHECK_KNOWN_DAYS))) {
     if (event.context.kind !== 'read' || event.context.recognition !== 'known') continue;
-    if (addDays(learningDay(event.at!, zone), READ_CHECK_KNOWN_DAYS) > today) cooling.add(event.targets[0]);
+    if (addDays(learningDay(event.at!, zone), READ_CHECK_KNOWN_DAYS) > today)
+      cooling.add(coolingKey(event.targets[0], event.context.meaning, event.context.pinyin));
   }
   return cooling;
 }
@@ -27,14 +35,15 @@ export function coolingReadForms(db: Store, now: Date, zone: string): Set<string
  * recent lesson already establishes relevance for the particular sense taught. */
 export function readCheckCandidates(db: Store, encounters: LookupEncounter[], now: Date, zone: string,
   savedForLesson: SavedLesson, cooling: ReadonlySet<string> = coolingReadForms(db, now, zone),
-  retired: ReadonlySet<string> = new Set(), prepared?: ReadCheck): ReadCheck[] {
+  retired: ReadonlySet<string> = new Set(), selection?: ReadCheck | 'allSenses'): ReadCheck[] {
+  const prepared = selection === 'allSenses' ? undefined : selection;
   const today = learningDay(now, zone);
   const oldestLesson = addDays(today, 1 - RECENT_LESSON_DAYS);
   const candidates: { at: number; check: ReadCheck; sense?: string | null }[] = [];
   function offer(at: string, form: string, gloss: string | null | undefined, pinyin: string | null | undefined,
     sources: ReadSource[], sense?: string | null) {
     const meaning = gloss?.trim();
-    if (!meaning || retired.has(form) || cooling.has(form) || !/\p{Script=Han}/u.test(form)) return;
+    if (!meaning || retired.has(form) || isCooling(cooling, { form, meaning, pinyin: pinyin?.trim() }) || !/\p{Script=Han}/u.test(form)) return;
     // Recency and the newest eligible sense govern new proposals only.
     if (prepared && (form !== prepared.form || meaning !== prepared.meaning ||
         (pinyin?.trim() || undefined) !== prepared.pinyin)) return;
@@ -68,14 +77,15 @@ export function readCheckCandidates(db: Store, encounters: LookupEncounter[], no
   const byForm = new Map<string, typeof candidates[number]>();
   for (const candidate of candidates) {
     const { check, sense } = candidate;
-    const prior = byForm.get(check.form);
-    if (!prior) byForm.set(check.form, candidate);
+    const key = selection === 'allSenses' ? JSON.stringify([check.form, check.meaning, check.pinyin]) : check.form;
+    const prior = byForm.get(key);
+    if (!prior) byForm.set(key, candidate);
     else if (!prior.check.context && check.context) {
       // Keep the sense of the most recent encounter. An older lesson or lookup
       // can supply its example if the sense is identifiable on both records.
       const same = sense && prior.sense ? sense === prior.sense
         : check.meaning === prior.check.meaning && check.pinyin === prior.check.pinyin;
-      if (same) byForm.set(check.form, candidate);
+      if (same) byForm.set(key, candidate);
     }
   }
   return [...byForm.values()].map(c => c.check);

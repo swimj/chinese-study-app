@@ -224,17 +224,15 @@ export const modelCalls = {
       pinyin: 'reading check', accepted: 'individually valid alternatives', explanation: 'answer review' } },
   },
   curate: {
-    purpose: 'Choose additions to Daily mix within available vacancies.',
+    purpose: 'Choose Daily mix additions from unpractised subjects, mistakes and requests.',
     input: {
-      vacancies: 'maximum discretionary additions', prepared: { candidates: 'covered subjects', forms: 'expression group',
-        focus: 'intended sense or capability', objectives: 'skills covered', exercise: 'type of practice already planned' },
+      vacancies: 'maximum discretionary additions',
       asOf: 'evidence cutoff', today: 'learning day', excluded: 'unavailable forms', knownContrasts: 'pairs the learner already knows',
       recentSkips: { at: 'recency', exercise: 'skipped task kind', prompt: 'cue shown', forms: 'expressions practised' },
       candidates: {
-        id: 'group membership and prepared coverage', learnerRequest: 'required practice aim', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
-        target: { kind: 'expression type', gloss: 'meaning', pinyin: 'reading', origin: 'provenance', createdAt: 'age', correction,
-          hosted: { addedAt: 'first save', lastPractisedAt: 'recency', dueAt: 'review timing', attempts: 'exposure',
-            incorrect: 'error count', lastIncorrectAt: 'last miss', recentMistakes: 'error pattern' } },
+        id: 'group membership', learnerRequest: 'required practice aim', label: 'subject', forms: 'expressions', sources: 'origin signals', events: 'join evidence',
+        mistake: { kind: 'what reopened the subject', event: 'join the relevant evidence' },
+        target: { kind: 'expression type', gloss: 'meaning', pinyin: 'reading', origin: 'provenance', createdAt: 'age', correction },
         practice: { recallScheduled: 'journal owns recall and refresh', newLesson: 'lesson available', correction: 'repair available',
           refresh: 'refresh available', contrast: 'contrast available' },
         admission: 'prior eligibility', readCheck: { form: 'recognition target', meaning: 'sense', pinyin: 'reading',

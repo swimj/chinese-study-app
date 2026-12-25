@@ -330,8 +330,10 @@ test('each card carries its purpose, a new word gets a lesson, and a recent weak
     exportedAt: '2026-11-20T00:00:00.000Z',
     learner: 'test',
     words: [
-      hosted({ hanzi: '分心', meaning: 'be distracted', dueAt: '2026-11-01T00:00:00.000Z', intervalHours: 240, attempts: 6, incorrect: 2 }),
-      hosted({ hanzi: '修复', meaning: 'restore', dueAt: '2026-11-01T00:00:00.000Z', intervalHours: 240, attempts: 4, incorrect: 1 }),
+      hosted({ hanzi: '分心', meaning: 'be distracted', dueAt: '2026-11-01T00:00:00.000Z', intervalHours: 240, attempts: 6, incorrect: 2,
+        lastPractisedAt: '2026-10-30T00:00:00Z', lastIncorrectAt: '2026-10-30T00:00:00Z' }),
+      hosted({ hanzi: '修复', meaning: 'restore', dueAt: '2026-11-01T00:00:00.000Z', intervalHours: 240, attempts: 4, incorrect: 1,
+        lastPractisedAt: '2026-10-30T00:00:00Z', lastIncorrectAt: '2026-10-30T00:00:00Z' }),
     ],
   });
   db.close();
@@ -582,6 +584,9 @@ for (const [choice, outcome] of [
       const saved = j.getAttempt(action.id)!.attempt;
       assert.equal(saved.answer, choice);
       assert.equal(saved.checkOutcome, outcome);
+      const subject = collectCuration(db, box.path, at).input.candidates.find(c => c.label === '分心');
+      assert.equal(subject?.eligibility?.open, outcome === 'forgotten');
+      assert.equal(subject?.eligibility?.mistake, outcome === 'forgotten' ? 'forgotten' : undefined);
       assert.equal(saved.result.correct, null);
       assert.equal(j.get().attempts.filter(a => a.card.id === opening.id).length, 1);
       assert.deepEqual(events(db).filter(e => e.kind === 'refresh'), openings);
@@ -1860,7 +1865,7 @@ test('yesterday’s exhausted search expires even when a prepared starter still 
   await finishFixtureCard(j, box.path);
   const lastStarter = j.get().practice.card!;
   body(box.path, ({ practice }) => { practice.session.stopped = 'exhausted'; });
-  await j.act({ type: 'addWord', text: '透透气', id: randomUUID() });
+  await j.act({ type: 'addWord', text: '分心', id: randomUUID() });
   await settle(j);
 
   t.mock.timers.setTime(Date.parse('2026-12-10T09:00:00Z'));
@@ -1870,7 +1875,7 @@ test('yesterday’s exhausted search expires even when a prepared starter still 
   assert.equal(returned.session?.stopped, null);
   await finishFixtureCard(j, box.path);
   assert.equal(j.get().practice.card?.kind, 'lesson');
-  assert.equal(j.get().practice.card?.prompt, '透透气');
+  assert.equal(j.get().practice.card?.prompt, '分心');
 });
 
 function wrapCards(): QueuedCard[] {
@@ -2160,6 +2165,8 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
     const event = eventById(record, id)!;
     assert.deepEqual([event.kind, event.text, event.targets, event.context.outcome, event.context.stage],
       ['answer', '', [target], 'revealed', 'scheduled']);
+    const subject = () => collectCuration(record, box.path, new Date()).input.candidates.find(c => c.label === target)?.eligibility;
+    assert.equal(subject()?.mistake, 'revealed');
     const evidence = judgments(record).filter((entry) => entry.eventId === id);
     assert.deepEqual(evidence.map(({ source, body }) => [source, body]),
       [['rule:recall-v1', { correct: false, targets: [target] }]]);
@@ -2173,11 +2180,15 @@ test('revealing a scheduled recall resets clean progress like a wrong answer, an
     assert.equal(finished.attempts.length, revealed.attempts.length);
     await j.act({ id: randomUUID(), type: 'flagExercise', attemptId: id });
     assert.deepEqual(priority(), before, 'flagging restores the learner’s clean progress and due recall');
+    assert.equal(subject()?.open, false);
 
     const typed = openJournal(branch, lessonTutor());
     try {
       const wrong = await typed.act({ id: randomUUID(), type: 'answer', cardId: card.id, answer: '散步' });
       assert.equal(wrong.practice.result?.correct, false);
+      using typedRecord = new DatabaseSync(branch, { readOnly: true });
+      const selection = collectCuration(typedRecord, branch, new Date()).input.candidates.find(c => c.label === target);
+      assert.equal(selection?.eligibility?.mistake, 'miss');
       assert.equal(wrong.attempts.at(-1)?.answer, '散步');
       assert.deepEqual(typed.priority(afterMissAt).find(r => r.target.form === target), reset,
         'a reveal and a typed miss have the same effect on priority');

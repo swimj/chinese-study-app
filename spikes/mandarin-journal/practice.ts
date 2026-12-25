@@ -184,8 +184,12 @@ const tomorrowRequest = '我可不可以明天再交吗？';
 const series: Series[] = [
   {
     match: /级别.*档次|档次.*级别/, title: '级别 vs 档次', introduction: 'Compare rank and quality.',
-    exercises: [choice('暴雨预警从黄色升为橙色，预警____提高了。', ['级别', '档次'], '级别',
-      '级别 marks an official level on a scale. 档次 suggests a tier of quality or price.')],
+    exercises: [
+      choice('暴雨预警从黄色升为橙色，预警____提高了。', ['级别', '档次'], '级别',
+        '级别 marks an official level on a scale. 档次 suggests a tier of quality or price.'),
+      choice('从平价到高端，这家店各种____的家具都有。', ['级别', '档次'], '档次',
+        '档次 describes tiers of price and quality here. 级别 fits a formal ranking.'),
+    ],
   },
   {
     target: '挪', match: /^挪$|挪一下/, title: 'Move something over', introduction: 'Shift an object a little.',

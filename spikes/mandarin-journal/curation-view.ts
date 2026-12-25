@@ -13,24 +13,21 @@ function sense({ pinyin, gloss, sentence, contextStart, source }: ReadingSense) 
   return { pinyin, gloss, sentence, contextStart, source: lookupSourceView(source) };
 }
 
-export function curationView({ asOf, today, excluded, knownContrasts, recentSkips, candidates, evidence }: CurationInput, planning: Planning = emptySupply()) {
+export function curationView({ asOf, today, excluded, knownContrasts, recentSkips, candidates, evidence }: CurationInput, planning: Pick<Planning, 'vacancies'> = emptySupply()) {
+  const open = candidates.filter(c => c.eligibility?.open !== false);
+  const cited = new Set(open.flatMap(c => [...c.events, ...(c.lookupCardEvents ?? [])]));
   return {
-    vacancies: planning.vacancies, prepared: planning.prepared,
+    vacancies: Math.min(planning.vacancies, open.filter(c => !c.request).length),
     asOf, today, excluded: Object.keys(excluded), ...(knownContrasts && { knownContrasts }),
     ...(recentSkips && { recentSkips }),
-    candidates: candidates.map(c => {
+    candidates: open.map(c => {
       const { id, label, forms, sources, events, target, practice, prior, material } = c;
-      const hosted = target?.hosted;
       return {
         id, label, forms, sources, events, learnerRequest: c.request?.detail,
+        ...(c.eligibility?.mistake && { mistake: { kind: c.eligibility.mistake, event: c.eligibility.event } }),
         target: target && {
           kind: target.kind, gloss: target.gloss, pinyin: target.pinyin, origin: target.origin, createdAt: target.createdAt,
           correction: target.correction && correction(target.correction),
-          hosted: hosted ? {
-            addedAt: hosted.addedAt, lastPractisedAt: hosted.lastPractisedAt, dueAt: hosted.dueAt,
-            attempts: hosted.attempts, incorrect: hosted.incorrect, lastIncorrectAt: hosted.lastIncorrectAt,
-            recentMistakes: hosted.recentMistakes,
-          } : undefined,
         },
         practice: practice && {
           newLesson: practice.newLesson, correction: practice.correction, contrast: practice.contrast,
@@ -49,7 +46,7 @@ export function curationView({ asOf, today, excluded, knownContrasts, recentSkip
           infeasibilityReason: prior.infeasibilityReason },
       };
     }),
-    evidence: evidence.map(e => ({
+    evidence: evidence.filter(e => cited.has(e.seq)).map(e => ({
       seq: e.seq, at: e.at, kind: e.kind, surface: e.surface, text: e.text, targets: e.targets,
       respondingTo: e.respondingTo, tutorSaid: e.tutorSaid, signals: e.signals,
       forms: e.forms, difficulty: e.difficulty, explicitSave: e.explicitSave, triage: e.triage,
