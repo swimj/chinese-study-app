@@ -34,7 +34,8 @@
     "journal:rejudge": "node --env-file-if-exists=../../.env --env-file-if-exists=.env admission-rerun.ts",
     "journal:import-hosted": "node hosted-import.ts",
     "pull-dev-notes": "node pull-dev-notes.ts",
-    "test:hosted": "bash hosted/test/postgres.sh"
+    "test:hosted": "bash hosted/test/postgres.sh",
+    "update:hosted": "node hosted/update/main.ts"
   },
   "dependencies": {
     "@openai/agents": "0.22.0",

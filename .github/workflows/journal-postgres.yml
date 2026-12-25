@@ -49,8 +49,39 @@ jobs:
       - name: Compare large synthetic journals
         run: bash hosted/test/postgres.sh benchmark
   containers:
+    if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
       - uses: actions/checkout@v4
-      - run: docker build -f spikes/mandarin-journal/Dockerfile .
+        with:
+          persist-credentials: false
+      - run: docker build --platform linux/amd64 -f spikes/mandarin-journal/Dockerfile .
+  publish:
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    needs: isolation
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    permissions:
+      contents: read
+      packages: write
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Build the checked revision
+        run: |
+          test "$(git rev-parse HEAD)" = "$GITHUB_SHA"
+          test -z "$(git status --porcelain)"
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mandarin-journal-main:$GITHUB_SHA"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false --load \
+            --label "org.opencontainers.image.revision=$GITHUB_SHA" \
+            --label "org.opencontainers.image.source=$GITHUB_SERVER_URL/$GITHUB_REPOSITORY" \
+            --file spikes/mandarin-journal/Dockerfile --tag "$image" .
+          echo "IMAGE=$image" >> "$GITHUB_ENV"
+      - name: Publish the single-platform image
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          printf '%s' "$GH_TOKEN" | docker login ghcr.io -u "$GITHUB_ACTOR" --password-stdin
+          docker push "$IMAGE"

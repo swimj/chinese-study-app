@@ -1,8 +1,13 @@
-// Edit only in the operator checkout. Bootstrap is for an empty environment only.
+import { readFileSync } from 'node:fs';
+
 export type Profile = 'bootstrap' | 'trial' | 'standard';
-// Leave unset for bootstrap. Then copy the existing volume capacity in MB.
-export const volumeSizeMB: number | undefined = undefined;
-export const profile: Profile = 'standard';
-export const domain = 'journal.invalid';
-// Both application profiles use one tested image pinned by SHA-256 digest.
-export const appImage: string = '';
+
+// Opt in only for manual provisioning. Tests and builds never read a live target.
+// The updater calls definitionFor with the release it verified, including when
+// going back to a revision with the old, placeholder target.ts.
+const path = process.env.JOURNAL_RAILWAY_TARGET;
+const target = path ? JSON.parse(readFileSync(path, 'utf8')) : {};
+export const profile: Profile = target.profile ?? 'standard';
+export const volumeSizeMB: number | undefined = target.volumeSizeMB;
+export const domain: string = target.domain ?? 'journal.invalid';
+export const appImage: string = target.appImage ?? '';
