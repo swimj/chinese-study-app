@@ -1,0 +1,51 @@
+name: Build Journal trial image
+on:
+  push:
+    branches: [build/journal-trial-e7bf5659]
+permissions:
+  contents: read
+  packages: write
+jobs:
+  publish:
+    if: github.event.created && !github.event.repository.fork && github.actor == github.repository_owner
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    env:
+      REV: e7bf5659c5bb7b99b07fec4edc2bb0695799dbd7
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262 # v4
+        with:
+          ref: e7bf5659c5bb7b99b07fec4edc2bb0695799dbd7
+          persist-credentials: false
+      - name: Build and verify the pinned application
+        shell: bash
+        run: |
+          set -euo pipefail
+          test "$(git rev-parse HEAD)" = "$REV"
+          test -z "$(git status --porcelain)"
+          docker buildx build --platform linux/amd64 --provenance=false --sbom=false \
+            --file spikes/mandarin-journal/Dockerfile \
+            --label "org.opencontainers.image.revision=$REV" --load -t "journal:$REV" .
+          test "$(docker inspect --format '{{.Os}}/{{.Architecture}}/{{.Config.User}}' "journal:$REV")" = linux/amd64/node
+          docker run --rm --network none "journal:$REV" ./node --no-experimental-sqlite --input-type=module -e "
+            import './hosted/worker.ts';
+            import { hostedManifest } from './hosted/language.ts';
+            hostedManifest();"
+      - name: Publish only the commit tag
+        shell: bash
+        env:
+          PACKAGE_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          export DOCKER_CONFIG="$(mktemp -d)"
+          trap 'docker logout ghcr.io >/dev/null 2>&1' EXIT
+          image="ghcr.io/${GITHUB_REPOSITORY_OWNER,,}/mandarin-journal-trial-v2:$REV"
+          package=${image##*/}
+          status=$(curl --silent --output /dev/null --write-out '%{http_code}' \
+            --header "Authorization: Bearer $PACKAGE_TOKEN" \
+            "$GITHUB_API_URL/users/$GITHUB_REPOSITORY_OWNER/packages/container/${package%:*}")
+          test "$status" = 404 || { echo "Package check returned $status. Stopping before push."; exit 1; }
+          printf '%s' "$PACKAGE_TOKEN" | docker login ghcr.io --username "$GITHUB_ACTOR" --password-stdin >/dev/null 2>&1
+          unset PACKAGE_TOKEN
+          docker tag "journal:$REV" "$image"
+          docker push "$image" 2>&1 | grep -Eo 'digest: sha256:[0-9a-f]{64}'
