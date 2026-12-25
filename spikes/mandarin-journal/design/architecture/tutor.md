@@ -70,7 +70,9 @@ During [practice preparation](../practice-curation.md), only the failed writer r
 
 ## Typed recall and the answer-evidence ledger
 
-[Recall writers](../../situations/core.ts) put the blanked Mandarin sentence in `prompt` and supply `hint` and `translation` separately. A word retry starts with a complete sentence and [blanks the target locally](../../situations/word-variant.ts). [Cue checks](../../situations/recall.ts) cover the English fields as well as the sentence. For spellings without a saved reading, including accepted forms, pinyin-pro supplies a local pronunciation check.
+[Recall writers](../../situations/core.ts) give a short English meaning in `prompt` or put a blanked Mandarin sentence there and supply `hint` and `translation` separately. A typed comparison of multiple supplied forms requires the second format. The shared validator checks each answer separately for Mandarin on both sides of a semicolon or line break. Commas can belong to one phrase. The [synthetic trial](../../../../docs/evaluation/trials/2026-12-25-single-answer/README.md) compares the cues and correction lessons.
+
+A word retry starts with a complete sentence and [blanks the target locally](../../situations/word-variant.ts). [Cue checks](../../situations/recall.ts) cover the English fields as well as the sentence. For spellings without a saved reading, including accepted forms, pinyin-pro supplies a local pronunciation check.
 
 For a single character, the check requires a tone mark or number. “You” passes for 有, while “yǒu” and “you3” give away its reading. For longer answers the check also catches toneless readings such as “bei ren wei shi”. It allows a sequence of common English function words separated by spaces, so “I found you an unusually dark room” works for 幽暗. Writing “you’an” or “youan” still gives away the reading.
 

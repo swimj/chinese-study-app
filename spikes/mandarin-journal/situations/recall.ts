@@ -82,6 +82,9 @@ export function recallCueError(form: string, recall: Cue & { accepted: string[];
   const answers = [form, ...recall.accepted].map(answer => answer.trim());
   if (!prompt || !recall.explanation.trim() || answers.some(answer => !/\p{Script=Han}/u.test(answer)))
     return 'A follow-up needs a complete typed recall cue and explanation';
+  // Commas can belong to a single thought. Check each alternative independently.
+  if (answers.some(answer => answer.split(/[;；\r\n]/u).filter(part => /\p{Script=Han}/u.test(part)).length > 1))
+    return 'Ask for one expression per recall. Put alternative answers separately in accepted';
   const blanks = prompt.match(/[_＿]+/g) ?? [];
   if (splitsRecallTarget(target, prompt, answers))
     return 'A recall cloze leaves part of the target outside the blank';

@@ -34,8 +34,8 @@ export const recallResults = {
     reference, savedAt: 'when saved' },
 };
 
-const recall = { prompt: 'practice card', hint: 'card cue', translation: 'translation disclosure',
-  accepted: 'recall grader', explanation: 'answer review' };
+const recall = { prompt: 'visible task, one expression for recall', hint: 'cloze meaning', translation: 'translation disclosure',
+  accepted: 'individually valid alternatives', explanation: 'answer review' };
 const action = {
   kind: 'action dispatch', title: 'item or card title', detail: 'saved practice card rationale',
   exercise: { ...recall, kind: 'card renderer', format: 'writing renderer', choices: 'choice buttons', answer: 'grader and review' },
@@ -178,7 +178,7 @@ export const modelCalls = {
     purpose: 'Write one practice card for the selected focus.',
     input: { trigger: 'unused', surface: 'practice mode', message: 'task', target, ...writer, previousPrompts,
       learnerRequests: { title: 'requested subject', detail: 'learner aim', message: 'original request' },
-      difficulty: 'known obstacle', compareForms: 'contrast set', taughtWith: 'avoid taught sentences',
+      difficulty: 'known obstacle', compareForms: 'distinguish the forms in one situation', taughtWith: 'avoid taught sentences',
       encounter: 'personal context', allowedForms: 'eligible card types', requestedOpenFormat: 'comparison format',
       choiceContrast: { target: 'correct option', confusedForms: 'observed distractors' } },
     output: { reply: 'unused', action },
@@ -208,7 +208,7 @@ export const modelCalls = {
   correctionLesson: {
     purpose: 'Teach a repair to the learner’s own line and test it later.',
     input: { target: { ...correction, previousPrompts }, ...writer },
-    output: { correctionLesson: { quote: 'lesson opening', meaning: 'intention beat', change: 'repair explanation',
+    output: { correctionLesson: { quote: 'lesson opening', meaning: 'intention beat', change: 'explain the wording in corrected',
       corrected: 'model sentence', contrast: { role: 'contrast framing', sentence: 'contrast example', meaning: 'contrast translation' },
       recall: { ...recall, answer: 'grader' } } },
   },
@@ -226,7 +226,7 @@ export const modelCalls = {
     purpose: 'Retry a missed word in a different sentence.',
     input: { target: { form: 'answer', gloss: 'sense', pinyin: 'reading', original: { ...cue, explanation: 'original usage' }, previousPrompts } },
     output: { wordVariant: { sentence: 'local blanking', hint: 'card cue', translation: 'translation disclosure',
-      pinyin: 'reading check', accepted: 'recall grader', explanation: 'answer review' } },
+      pinyin: 'reading check', accepted: 'individually valid alternatives', explanation: 'answer review' } },
   },
   curate: {
     purpose: 'Choose additions to Daily mix within available vacancies.',
