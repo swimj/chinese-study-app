@@ -3,8 +3,8 @@
 For an existing Journal deployment, [resume the trial](#pause-and-resume-a-trial)
 on its original PostgreSQL 17 volume. For first installation use a new,
 empty project in Singapore. Keep the older hosted prototype separate.
-The [Mini copy](RECOVERY.md) uses the existing Railway login and the
-administrator socket. Leave the old scheduled copy service disabled.
+The owner uses the live service daily. [Save on the Mini](RECOVERY.md)
+before the next database-changing update and each one thereafter.
 
 The [service definition](../.railway/railway.ts) starts web and worker from
 one image. Only web has a public route. Both connect to PostgreSQL over
@@ -235,8 +235,7 @@ from `spikes/mandarin-journal` in the matching operator checkout.
 
 ## Live checks
 
-For a new synthetic trial start with scripted answers. For the owner's
-move, follow [the switch procedure](IMPORT.md#switch-to-hosted-study).
+Use a separate synthetic trial with scripted answers for the checks below.
 A 200 response with body `ok` from
 `GET /health` confirms web startup. Check that worker is running the
 same digest and can finish work.
@@ -282,16 +281,11 @@ Start PostgreSQL first and verify the saved accounts and migrations over
 the private connection. Check the worker settings even if the services
 were stopped. A previous deployment can already have live keys.
 
-A move requires the owner's separate, explicit go. Take a
-[Mini copy](RECOVERY.md) first if available. For that move, leave web and worker
-stopped while you
-[disable](RUNBOOK.md#create-or-suspend-an-account) both synthetic accounts.
-Confirm zero enabled accounts before applying any plan that could start
-a worker. Check [spending and live settings](RUNBOOK.md#operate-the-worker)
+Keep synthetic accounts disabled on the live service.
+Check [spending and live settings](RUNBOOK.md#operate-the-worker)
 before starting a live worker. Verify the plan preserves PostgreSQL, the
 volume, credentials and routing. Check each running image digest, worker
 readiness and web health separately. Only web should be public.
-Keep local study running through the [pre-import checks](IMPORT.md#before-stopping-local-study).
 
 ## Enabling models and updating the service
 
@@ -306,9 +300,7 @@ accounts disabled before restarting in demo mode. Removing credentials
 while a real account is enabled makes the worker fail closed.
 
 For later releases rebuild from the tested revision, set the new image
-digest and inspect the plan. Before any update that changes the database,
-[save on the Mini](RECOVERY.md) and check the result. Stop web and worker
-before any schema change.
+digest and inspect the plan. Stop web and worker before any schema change.
 Use the private tunnel and matching checkout for migration, then apply the
 new digest to both services and repeat the checks. Leave credentials,
 placement and the existing volume unchanged.

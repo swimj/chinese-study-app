@@ -22,8 +22,10 @@ QUIET = dict(stdout=sp.DEVNULL, stderr=sp.DEVNULL)
 # trailer only after pg_dump, tee and the independent reader have all succeeded.
 DUMP = b"""set -eo pipefail
 export PGHOST=/var/run/postgresql PGDATABASE=journal PGUSER=postgres
+export PGOPTIONS='-c default_transaction_read_only=on'
 test "$(psql -XAtw -c "
-  select rolsuper and current_setting('server_version_num')::int / 10000 = 17
+  select rolsuper and current_setting('transaction_read_only') = 'on'
+    and current_setting('server_version_num')::int / 10000 = 17
     and not pg_is_in_recovery() from pg_roles where rolname = current_user
 ")" = t
 umask 077

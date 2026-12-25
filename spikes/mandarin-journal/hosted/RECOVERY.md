@@ -1,10 +1,12 @@
 # Save the hosted Journal on the Mini
 
-Run this before **every update that changes the database**. Web and worker
-can stay up during the copy. Get a successful hosted save before inviting
-anyone and tell early users this is a beta and their data could be lost.
-The owner's journal is already hosted. Any move still needs the owner's
-separate, explicit go. Save first if the command is available at that point.
+The owner uses the hosted Journal daily. It contains private data and
+has no backup yet. **Run the first save before the next update that
+changes the database.** Repeat before every database-changing update.
+Saving is read-only on Railway. Web and worker can stay up.
+
+Verify a successful hosted save before beta invitations. Tell early users
+this is a beta and their data could be lost.
 
 ## Save
 

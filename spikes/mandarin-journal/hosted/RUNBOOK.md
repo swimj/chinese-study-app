@@ -5,11 +5,11 @@ PostgreSQL 17 database. Start fresh only on first installation.
 The [Railway checklist](RAILWAY.md) covers the
 image, database bootstrap, private connections, settings and startup order.
 This guide covers verification, identity, account operations and provider
-access. Keep the prototype and its data separate. [Save on the Mini](RECOVERY.md)
-before any update that changes the database, including migrations. Moving
-the owner's journal needs separate, explicit approval and a copy first
-if available. [Later recovery work](../design/hosted-service.md#recovery-during-beta)
-does not block daily use, a move or invitations.
+access. Keep the prototype and its data separate.
+The owner studies here daily. Treat the database as live and private.
+[Save on the Mini](RECOVERY.md) before the next database-changing update
+and every such update thereafter. [Later recovery work](../design/hosted-service.md#recovery-during-beta)
+does not block daily use or invitations.
 
 ## Verify a release without outside services
 
@@ -192,9 +192,8 @@ socket checks.
   The same clients construct model requests. Tracing is disabled. Starting
   a worker or enabling a learner can immediately send pending work, images,
   reading context and practice evidence to providers. Verify consent and
-  billing limits before enabling. Confirm worker startup. For the owner's
-  [personal import](IMPORT.md#switch-to-hosted-study), keep synthetic
-  accounts disabled and check the imported Practice session directly.
+  billing limits before enabling. Confirm worker startup. Keep synthetic
+  accounts disabled on the owner's live service.
 * For a separate synthetic trial, use a synthetic account for the first
   sign-in and save. Scripted cards and grades persist.
   An empty Practice deck can still have cards prepared in advance. For

@@ -15,18 +15,18 @@ and recovery checks are incompatible with this service.
 
 ## Recovery during beta
 
-The owner's journal is already on Railway. The operator takes a
-[whole-database copy on the Mini](../hosted/RECOVERY.md) before every
-database-changing update. A move of the owner's journal always needs
-their separate, explicit approval and a copy first if available. Daily
-study and product work can continue while recovery tools are developed.
+The owner uses the hosted Journal daily. The live database contains
+private learner data and has no backup yet. Before the next update that
+changes the database and each such update thereafter, the operator
+[saves a whole-database copy on the Mini](../hosted/RECOVERY.md).
+Saving reads from the running database without changing it.
 
 Before beta invitations, the copy command must work against the hosted
 database. Tell each early learner this is a beta and their data could be
 lost. A local load preserves learner boundaries and pending work while
 keeping application connections closed. Point-in-time recovery, daily
 copies outside Railway, full restore drills and recovery of one learner
-come later. None blocks daily use, a move or invitations.
+come later. None blocks daily use, product work or invitations.
 
 ## One application
 
@@ -215,15 +215,13 @@ by area and paging long histories are the next useful scaling work.
 
 ## When SQLite can be removed
 
-Keep local SQLite available while the developer uses it. Retire local
-writing only after the developer elects to switch, the stopped journal and
-sidecars compare completely in the intended account, the exclusion list is
-accepted and the hosted screens, due work and provider configuration have
-been verified for everyday use. Preserve a readable source until migration
-and any outstanding work are accounted for. One location should then own
-new writes.
+The developer's daily journal has moved to Railway. New study writes
+belong there. Preserve a readable local source until any outstanding work
+is accounted for. For other imports, verify the stopped journal and sidecars,
+exclusions, hosted screens, due work and provider settings before retiring
+local writing.
 
-After the switch remove the local adapter branches, server and local-only
+Remove the local adapter branches, server and local-only
 tools when no remaining workflow depends on them. Preserve tests for
 ordering, retries, isolation, day boundaries, selection and recovery on
 PostgreSQL. The offline importer still needs SQLite to read old journals.

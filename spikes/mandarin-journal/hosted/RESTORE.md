@@ -20,6 +20,6 @@ The operator must explicitly grant database access, for example
 Starting services can then immediately admit learners and dispatch work.
 
 Full service drills and single-learner restore come later. Neither blocks
-daily use, an authorized move or invitations. The prototype restore checks
+daily use or invitations. The prototype restore checks
 remain disabled. [Import](IMPORT.md) transfers a stopped local journal into
 an empty account.

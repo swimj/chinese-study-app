@@ -141,6 +141,6 @@ test ! -e "$SESSION"
 Confirm teardown even after a failed verification. This stops the private
 cluster and removes its database and scratch space. Remove any separate
 upgrade duplicates. The operator decides whether to keep the encrypted
-sealed set and manifest together or delete them. A real move will require
+sealed set and manifest together or delete them. A subsequent import requires
 a new stopped copy, a verified destination identity and a separate decision
 about resuming pending work.

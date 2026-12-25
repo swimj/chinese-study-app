@@ -34,8 +34,8 @@ prove there is a task to retry.
 The first source check refused a mismatch between the supplied and stored
 time zones before import. The operator preserved that seal, confirmed the
 saved zone, took a separate stopped copy and used a fresh destination with
-the matching zone. For a future move, confirm the last browser's zone
-before the stop window.
+the matching zone. For other imports, confirm the last browser's
+zone before the stop window.
 
 The owner accepted all five [exclusions](IMPORT.md#what-the-inventory-covers). The
 previous word catalog was a recovery copy. The SQLite shared-memory index
@@ -54,12 +54,8 @@ The operator confirmed that the original local Journal worked after restart
 and removed the temporary database, its scratch space and both sealed sets,
 including their manifests.
 
-## Before the move
+## Scope of this result
 
-Repeat the [stopped-copy procedure](REHEARSAL.md) on current data. Later
-local changes are absent from this snapshot. Confirm the final release,
-language assets, zone, capacity and intended operator identity. Finish
-drafts, stop all local changes through cutover, and repeat the comparison
-while disabled. Decide when to resume pending work with a properly configured
-live worker. The rehearsal establishes local transfer fidelity. It does
+The owner now studies on the hosted Journal. See [Mini copies](RECOVERY.md)
+for the live database. The rehearsal establishes local transfer fidelity. It does
 not test a deployed environment, sign-in, live grading or provider behavior.
