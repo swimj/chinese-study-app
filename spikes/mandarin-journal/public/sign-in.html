@@ -7,13 +7,15 @@
     <title>Mandarin journal</title>
     <link rel="stylesheet" href="/sign-in.css">
     <script type="module" src="/sign-in.js"></script>
+    <link rel="modulepreload" href="/app.js">
     <script defer crossorigin="anonymous" src="ISSUER/npm/@clerk/ui@1/dist/ui.browser.js"></script>
     <script defer crossorigin="anonymous" data-clerk-publishable-key="PUBLISHABLE" src="ISSUER/npm/@clerk/clerk-js@6/dist/clerk.browser.js"></script>
   </head>
   <body>
-    <main id="access">
+    <progress id="opening" aria-label="Opening journal"></progress>
+    <main id="access" hidden>
       <h1>Mandarin <i>journal</i></h1>
-      <div id="gate" role="status">Checking sign-in…</div>
+      <div id="gate" role="status"></div>
       <button id="reload" hidden>Reload</button>
       <button id="exit" type="button" hidden>Sign out</button>
     </main>

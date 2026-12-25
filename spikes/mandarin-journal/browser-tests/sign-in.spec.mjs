@@ -5,6 +5,7 @@ import { fixtureTest as test } from './isolated-fixture.mjs';
 const asset = name => readFile(new URL('../public/' + name, import.meta.url), 'utf8');
 const issuer = 'https://clerk.fixture.invalid';
 const shell = (await asset('sign-in.html')).replaceAll('ISSUER', issuer).replaceAll('PUBLISHABLE', 'fixture');
+const identity = account => ({ sid: 'session-' + account, view: 'view-' + account, operator: account === 'Ada' });
 const clerk = `
   const who = localStorage.getItem('fixture-user');
   window.Clerk = {
@@ -42,8 +43,7 @@ async function signIn(page, fixtureURL) {
         body: await asset(pathname.slice(1)) });
     const headers = await request.allHeaders();
     const account = /^Bearer token-(Ada|Bo)$/.exec(headers.authorization)?.[1];
-    const operator = account === 'Ada';
-    const view = 'view-' + account;
+    const { operator, view } = identity(account);
     const tools = /^\/(?:api\/)?(?:operator|dev-notes|model-activity|preparation-story|html2canvas)/.test(pathname);
     if (tools || pathname.startsWith('/api/')) {
       if (!account || (tools && !operator) ||
@@ -52,7 +52,7 @@ async function signIn(page, fixtureURL) {
         failures.push(pathname);
         return route.fulfill({ status: 403 });
       }
-      if (pathname === '/api/view') return route.fulfill({ json: { sid: 'session-' + account, view, operator } });
+      if (pathname === '/api/view') return route.fulfill({ json: identity(account) });
       if (pathname === '/api/sign-out') return route.fulfill({ status: 204 });
       if (pathname === '/api/screen') {
         const response = await route.fetch({ url: fixtureURL });
@@ -68,6 +68,36 @@ async function signIn(page, fixtureURL) {
 }
 
 test.use({ devNotes: true });
+
+test('reload goes straight to the journal unless access needs attention', async ({ page, fixtureURL, isMobile }) => {
+  if (!isMobile) await page.setViewportSize({ width: 480, height: 720 });
+  const failures = await signIn(page, fixtureURL);
+  const pending = Promise.withResolvers();
+  await page.route('**/api/view', async route => {
+    await pending.promise;
+    await route.fulfill({ json: identity('Ada') });
+  }, { times: 1 });
+  const checking = page.waitForRequest('**/api/view');
+  await page.reload();
+  await checking;
+  const opening = page.getByRole('progressbar', { name: 'Opening journal' });
+  await expect(page.locator('#access')).toBeHidden();
+  await expect(opening).toHaveCSS('opacity', '1');
+  await expect(page.locator('.journal')).toHaveCount(0);
+  pending.resolve();
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  await expect(opening).toHaveCount(0);
+
+  await page.route('**/api/view', route => route.fulfill({ status: 403 }), { times: 1 });
+  await page.reload();
+  await page.addStyleTag({ content: ':root { font-size: 125%; }' });
+  await expect(page.locator('#gate')).toContainText('Access changed');
+  await expect(opening).toHaveCount(0);
+  await expect(page.locator('#exit')).toBeVisible();
+  await page.getByRole('button', { name: 'Reload' }).press('Enter');
+  await expect(page.locator('#new-quick-chat')).toBeEnabled();
+  expect(failures).toEqual([]);
+});
 
 test('a returning draft stays in its tab and signing out closes all views before a late reply', async ({ page, fixtureURL }) => {
   const failures = await signIn(page, fixtureURL);
