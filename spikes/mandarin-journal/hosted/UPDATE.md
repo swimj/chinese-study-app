@@ -71,6 +71,19 @@ an existing entry and Practice. A working sign-in page alone is insufficient.
 
 ## If the update stops
 
+The updater checks for staged changes during preview and again after **yes**.
+If database work delays an image change, it checks again just before applying
+the plan. For a missing or `null` count it reads the patch. An empty
+`STAGED` record is normal.
+
+- **Railway has staged changes.** Review them privately with whoever staged
+  them. Retry once they are resolved.
+- **Couldn't tell whether changes are staged in Railway.** Check the CLI login
+  and connection. Wait for any changes in progress to finish, then retry.
+
+If database work has started, keep stopped services down. Deploying staged
+changes could start the old version against the updated database.
+
 Check the private deployment history and logs. Rerun the same command.
 An unfinished update pins its target in `pending.json`. The updater checks
 what is running and what PostgreSQL has committed. It skips completed work.

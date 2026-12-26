@@ -37,15 +37,17 @@ if (process.argv[1].endsWith('main.ts')) {
     return new Response(url.pathname.includes('/blobs/') ? image.config : image.manifest);
   };
 } else {
-  for (const secret of [projectId, environmentId, domain, migratorPassword, 'fixture-token']) {
+  for (const secret of [projectId, environmentId, domain, migratorPassword, 'fixture-token', 'synthetic-content', 'PRIVATE_KEY']) {
     if (args.join(' ').includes(secret)) log('leak');
   }
   if (process.env.JOURNAL_DB_PASSWORD || process.env.OPENAI_API_KEY) log('leak');
   console.error(projectId, domain, migratorPassword, 'synthetic-content');
   const services = ['web', 'worker'];
+  const { count } = state.staging;
   if (args[0] === 'environment') {
     if (problem === 'login') process.exit(1);
-    json({ environments: [{ id: problem === 'link' ? 'other' : environmentId, isLinked: true }] });
+    json({ environments: [{ id: problem === 'link' ? 'other' : environmentId, isLinked: true,
+      unmergedChangesCount: count ?? undefined }] });
   } else if (args[0] === 'status') {
     const edges = [...services, 'postgres'].map(serviceName => {
       const image = state[serviceName];
@@ -61,7 +63,7 @@ if (process.argv[1].endsWith('main.ts')) {
     });
     if (services.every(name => state.down.includes(name))) log('confirmed');
     json({ id: problem === 'project' ? 'other' : projectId, environments: { edges: [{ node: {
-      id: environmentId, unmergedChangesCount: problem === 'staged' ? 1 : 0, serviceInstances: { edges },
+      id: environmentId, unmergedChangesCount: count, serviceInstances: { edges },
     } }] } });
   } else if (args[0] === 'connect') {
     assert.deepEqual(args, ['connect', 'postgres', '--tunnel-only']);
@@ -125,11 +127,27 @@ if (process.argv[1].endsWith('main.ts')) {
     save();
     json({ success: true });
   } else if (args[0] === 'api') {
-    assert.equal(value('--variables'), '@-');
+    assert.deepEqual(args.slice(2), ['--variables', '@-']);
     const input = JSON.parse(readFileSync(0, 'utf8'));
-    assert.equal(input.id, 'worker-' + state.worker.slice(-12));
-    assert.equal(input.filter, '"Journal worker ready"');
-    json({ data: { deploymentLogs: problem === 'ready' ? [] : [{ message: 'Journal worker ready' }] } });
+    if (args[1].includes('environmentStagedChanges')) {
+      assert.equal(args[1].replace(/\s+/g, ' '), 'query StagedChanges($environmentId: String!) { ' +
+        'environmentStagedChanges(environmentId: $environmentId) { status patch(decryptVariables: false) } }');
+      assert.deepEqual(input, { environmentId });
+      log('staging');
+      if (problem === 'query-failed') process.exit(1);
+      if (problem === 'bad-json') console.log('synthetic-content');
+      else if (state.staging.replies?.length) {
+        const reply = state.staging.replies.shift();
+        save();
+        json(reply);
+      } else {
+        json({ data: { environmentStagedChanges: { status: 'STAGED', patch: { services: {}, volumes: null } } } });
+      }
+    } else {
+      assert.equal(input.id, 'worker-' + state.worker.slice(-12));
+      assert.equal(input.filter, '"Journal worker ready"');
+      json({ data: { deploymentLogs: problem === 'ready' ? [] : [{ message: 'Journal worker ready' }] } });
+    }
   } else {
     process.exit(1);
   }

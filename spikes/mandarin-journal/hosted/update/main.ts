@@ -48,7 +48,7 @@ async function update(work: string, args: string[]) {
   const target = parsed.data;
   const { projectId, environmentId } = target;
   const rail = railway(directory, target);
-  const start = await rail.status(true);
+  const start = await rail.status('review');
   const prior = existsSync(pending) ? receipt.parse(privateFile(pending)) : undefined;
   const completed = existsSync(last) ? receipt.parse(privateFile(last)) : undefined;
   for (const record of [prior, completed]) if (record) {
@@ -106,7 +106,7 @@ async function update(work: string, args: string[]) {
   console.log('Target ' + to.commit.slice(0, 12) + ' for web and worker');
   const backwards = await main.describe(from, to);
   const contract = await main.prepare(to.commit);
-  const apply = await rail.plan(contract.app, start, to.image);
+  const { changes, apply } = await rail.plan(contract.app, start, to.image);
   await withDatabase(rail.env, directory, target.migratorPassword, contract, async db => {
     const before = await db.inspect();
     const offline = before.pending > 0 || before.install;
@@ -134,11 +134,12 @@ async function update(work: string, args: string[]) {
 
     if (offline) await db.prepare();
     else if (prior?.offline) await db.verifyDictionary();
-    const current = await rail.status(true);
-    requireThat(isDeepStrictEqual(current, start), 'Deployments changed during review. Preview again.');
     const now = await db.inspect();
     requireThat(now.pending === before.pending && now.install === before.install,
       'The database changed during review. Preview again.');
+    // Make staging the last remote check before stopping services or applying images.
+    const current = await rail.status('review');
+    requireThat(isDeepStrictEqual(current, start), 'Deployments changed during review. Preview again.');
     // Write before the first mutation. A restart re-reads actual database
     // and deployment state instead of trusting a local step counter.
     const record = { projectId, environmentId, from, to, offline: offline || prior?.offline || false,
@@ -154,6 +155,11 @@ async function update(work: string, args: string[]) {
       catch (error) {
         console.error('Web and worker remain stopped. No new version started. The schema may have advanced.');
         throw error;
+      }
+      // Config apply can merge staged edits made during the migration.
+      if (changes) {
+        console.log('Database work complete. Web and worker are stopped. Rechecking Railway before changing images…');
+        await rail.status('before-apply');
       }
     }
     console.log('Applying the checked image plan and waiting for both services…');
