@@ -1,7 +1,7 @@
 import { expect } from '@playwright/test';
 import { fixtureTest as test } from './isolated-fixture.mjs';
 
-test('a card lookup opens under its session and keeps its context check and flag after advancing', { tag: '@chrome-phone' }, async ({ page, request, fixtureURL }, info) => {
+test('a card lookup opens under its session and keeps its context check and flag after advancing', { tag: '@chrome-phone' }, async ({ page, request, fixtureURL, isMobile }, info) => {
   const post = async (path, data) => {
     const response = await request.post(fixtureURL + '/api/' + path, { data, headers: { Origin: fixtureURL } });
     expect(response.ok()).toBe(true);
@@ -59,7 +59,7 @@ test('a card lookup opens under its session and keeps its context check and flag
   };
   await checkRows();
   await actions.locator('..').screenshot({ path: info.outputPath('long-session.png'), scale: 'css' });
-  if (!info.project.name.endsWith('-phone')) {
+  if (!isMobile) {
     await page.keyboard.press('Tab');
     await expect(actions.getByRole('button').first()).toBeFocused();
   }
@@ -75,7 +75,7 @@ test('a card lookup opens under its session and keeps its context check and flag
   await expect(trace.locator('.byline')).toContainText('America/New_York');
   await top.first().scrollIntoViewIfNeeded();
   await page.screenshot({ path: info.outputPath('session.png') });
-  if (!info.project.name.endsWith('-phone')) await page.setViewportSize({ width: 650, height: 900 });
+  if (!isMobile) await page.setViewportSize({ width: 650, height: 900 });
   await page.addStyleTag({ content: ':root { font-size: 150% !important; }' });
   await expect(opener).toHaveAttribute('aria-expanded', 'true');
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth + 1)).toBe(true);

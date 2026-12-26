@@ -272,10 +272,10 @@ test('a missing attempt bookmark still gives an active learner a way back', asyn
   expect(fullReads).toEqual(['?view=attempt', '']);
 });
 
-test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes', { tag: '@chrome-phone' }, async ({ page, request }, testInfo) => {
+test('reads the fixture’s recorded feedback by keyboard at enlarged text sizes', { tag: '@chrome-phone' }, async ({ page, request, isMobile }, testInfo) => {
   const { attempts } = await (await request.get('/api/state')).json();
   const latest = attempts.at(-1);
-  await page.setViewportSize({ width: testInfo.project.name.endsWith('-phone') ? 390 : 560, height: 800 });
+  await page.setViewportSize({ width: isMobile ? 390 : 560, height: 800 });
   await page.goto('/' + attemptHref(latest.id));
   await page.addStyleTag({ content: ':root { font-size: 150%; }' });
   await expect(page.locator('html')).toHaveCSS('font-size', '24px');
