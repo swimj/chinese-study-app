@@ -13,7 +13,7 @@ try {
     await installLanguage(pool);
   } else if (command === 'connection') {
     const [action, learner, arg] = args;
-    if (action === 'create' && args.length === 3 && arg === 'save_learning_moment') {
+    if (action === 'create' && args.length === 3 && (arg === 'save_learning_moment' || arg === 'import_article')) {
       const { id, token } = await createConnection(pool, learner, arg);
       console.log('Connection', id);
       process.stdout.write(token + '\n');
@@ -21,7 +21,7 @@ try {
       console.log(JSON.stringify(await listConnections(pool, learner), null, 2));
     } else if (action === 'revoke' && args.length === 3) {
       await revokeConnection(pool, learner, arg);
-    } else throw new Error('Expected connection create UUID save_learning_moment | list UUID | revoke UUID CONNECTION_UUID');
+    } else throw new Error('Expected connection create UUID (save_learning_moment or import_article) | list UUID | revoke UUID CONNECTION_UUID');
   } else if ((command === 'invite' || command === 'operator') && /^user_[A-Za-z0-9]+$/.test(id) && zone &&
       new Set(extra).size === extra.length && extra.every(flag => ['--disabled', '--synthetic'].includes(flag))) {
     const account = { issuer: origin('CLERK_ISSUER'), subject: id };
