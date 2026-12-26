@@ -1,3 +1,12 @@
+#opening {
+  position: fixed;
+  inset: 0 0 auto;
+  width: 100%;
+  height: .25rem;
+  accent-color: #142cdb;
+  animation: wait-to-show 600ms step-end;
+}
+@keyframes wait-to-show { from { opacity: 0; } to { opacity: 1; } }
 #access {
   max-width: 28rem;
   margin: 8vh auto;

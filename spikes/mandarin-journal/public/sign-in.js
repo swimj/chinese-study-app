@@ -2,6 +2,8 @@ import { bindSession, forgetDrafts, operatorModule, session } from './session.js
 import { attachmentUrl, showScreenshot } from './images.js';
 
 const entrance = document.body;
+const opening = document.getElementById('opening');
+const access = document.getElementById('access');
 const gate = document.getElementById('gate');
 const reload = document.getElementById('reload');
 const exit = document.getElementById('exit');
@@ -16,6 +18,11 @@ function restart() {
 }
 reload.onclick = restart;
 
+function showAccess() {
+  opening.remove();
+  access.hidden = false;
+}
+
 function closeView(message, { keepDrafts = false, canSignOut = false } = {}) {
   controller.abort();
   if (!keepDrafts) {
@@ -27,7 +34,8 @@ function closeView(message, { keepDrafts = false, canSignOut = false } = {}) {
   if (entrance !== document.body) document.body.replaceWith(entrance);
   document.documentElement.classList.remove('verifying');
   document.title = 'Mandarin journal';
-  document.getElementById('access').append(exit);
+  showAccess();
+  access.append(exit);
   gate.textContent = message;
   reload.hidden = false;
   exit.hidden = !canSignOut;
@@ -240,7 +248,7 @@ async function boot() {
         (location.hash && !location.hash.startsWith('#/')))
       history.replaceState(null, '', '/');
     forgetDrafts();
-    gate.textContent = '';
+    showAccess();
     Clerk.mountSignIn(gate, { routing: 'hash', forceRedirectUrl: location.origin });
     return;
   }
