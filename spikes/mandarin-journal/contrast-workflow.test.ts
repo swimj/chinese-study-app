@@ -105,7 +105,11 @@ test('a rejected recall stays a recall even when the original plan also permits 
     },
   });
   t.after(() => { journal.close(); rmSync(folder, { recursive: true, force: true }); });
+  // The two seeded choices fall on one New York day but two UTC days.
+  await journal.act({ type: 'timeZone', id: randomUUID(), timeZone: 'America/New_York' });
+  await settle(journal);
   seedHistory(path);
+  await journal.curate();
   await settle(journal);
   assert.deepEqual(calls.map(c => c.exerciseForms), [['recall', 'choice'], ['recall']]);
   assert.match(calls[1].preparationRetry!.reason, /The cue tests a different expression/);
